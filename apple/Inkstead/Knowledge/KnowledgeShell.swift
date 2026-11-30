@@ -346,7 +346,8 @@ final class KnowledgeActions {
         case newChecklist(parent: String)
         case tasks
         /// Flow 13: `inkstead://open?path=…&page=…&line=…`, a copied link to an item (ItemLink).
-        case openItem(path: String, pageID: String?, line: Int?)
+        /// Only `window`, the one the link came to, opens it; nil: the first window to take it.
+        case openItem(ItemLink.Target, window: String?)
     }
 
     var request: Request?
@@ -355,10 +356,10 @@ final class KnowledgeActions {
 
     /// `inkstead://capture?kind=note&via=widget`, `inkstead://daily`, `inkstead://tasks`,
     /// `inkstead://open?path=…` (flow 13, Copy link).
-    func handle(_ url: URL) -> Bool {
+    func handle(_ url: URL, window: String? = nil) -> Bool {
         guard url.scheme == "inkstead" else { return false }
         if let target = ItemLink.target(of: url) {
-            request = .openItem(path: target.path, pageID: target.pageID, line: target.line)
+            request = .openItem(target, window: window)
             return true
         }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -374,6 +375,14 @@ final class KnowledgeActions {
         default:
             return false
         }
+        return true
+    }
+
+    /// Takes a link's request off for `window`. Every window sees it: false when another one has already taken it, or
+    /// when the link came to another window.
+    func takeItem(_ item: Request, window: String) -> Bool {
+        guard request == item, case .openItem(_, let owner) = item, owner == nil || owner == window else { return false }
+        request = nil
         return true
     }
 }
@@ -404,6 +413,7 @@ private struct KnowledgeChrome: ViewModifier {
     @Bindable var store: LibraryStore
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.inksteadWindow) private var window
     @State private var actions = KnowledgeActions.shared
     @State private var reminders = ReminderScheduler.shared
     @State private var templateParent: String?
@@ -414,7 +424,7 @@ private struct KnowledgeChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onOpenURL { url in _ = actions.handle(url) }
+            .onOpenURL { url in _ = actions.handle(url, window: window.id) }
             .onAppear {
                 let current = store
                 ReminderScheduler.shared.libraryProvider = { [weak current] in current?.backend }
@@ -554,20 +564,23 @@ private struct KnowledgeChrome: ViewModifier {
     }
 
     private func perform(_ request: KnowledgeActions.Request) {
-        actions.request = nil
-        // The next request waiting for the unlock, once this one is handled.
-        defer { WaitingRequests.shared.handOn() }
-        if case .openItem(let path, let pageID, let line) = request {
+        if case .openItem(let target, let owner) = request {
+            guard actions.takeItem(request, window: window.id) else { return }
+            // The next request waiting for the unlock, once this one is handled.
+            defer { WaitingRequests.shared.handOn() }
             // Flow 13: a copied link. While the app lock is on it waits for the unlock; an item that has gone
             // shows the store's "no longer in the library".
             if KnowledgeLockGate.step(for: request, lockedNow: AppLockController.shared.isLockedNow,
                                       capturesWhileLocked: false) == .waitForUnlock {
-                WaitingRequests.shared.add(.openNote(path))
+                WaitingRequests.shared.add(.openItem(target, window: owner ?? window.id))
                 return
             }
-            store.open(path: path, line: line, pageID: pageID)
+            store.open(link: target)
             return
         }
+        actions.request = nil
+        // The next request waiting for the unlock, once this one is handled.
+        defer { WaitingRequests.shared.handOn() }
         guard let knowledge = store.backend?.knowledge else { return }
         do {
             switch request {

@@ -159,6 +159,14 @@ enum InksteadWindows {
 
     static func coreID(_ value: String) -> String { value == mainValue ? WorkspaceState.mainWindow : value }
 
+    /// Whether the window with this core id is in front now.
+    static func isInFront(_ id: String) -> Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            (scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive)
+                && live[ObjectIdentifier(scene)].map(coreID) == id
+        }
+    }
+
     /// The core ids of the windows this device still has (on screen or in
     /// the app switcher).
     static var sessionWindows: Set<String> {

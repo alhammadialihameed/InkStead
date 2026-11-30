@@ -2,10 +2,18 @@
 
 import SwiftUI
 
+/// Where in an item to open, and the screen it was opened from: kept while it waits for a password or Face ID.
+struct OpenPlace: Equatable {
+    var line: Int?
+    var origin: String?
+    var pageID: String?
+    var searchBoxes: [CGRect] = []
+}
+
 /// Something to do with an item once the library is unlocked or the
 /// person confirmed.
 enum EncryptionAction: Identifiable, Equatable {
-    case open(LibraryEntry)
+    case open(LibraryEntry, at: OpenPlace)
     case encrypt(LibraryEntry)
     case decrypt(LibraryEntry)
     /// M9: lock a notebook, and remove its lock (PAG-25).
@@ -14,7 +22,7 @@ enum EncryptionAction: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .open(let e): "open:\(e.path)"
+        case .open(let e, _): "open:\(e.path)"
         case .encrypt(let e): "encrypt:\(e.path)"
         case .decrypt(let e): "decrypt:\(e.path)"
         case .lock(let e): "lock:\(e.path)"
@@ -24,7 +32,7 @@ enum EncryptionAction: Identifiable, Equatable {
 
     var entry: LibraryEntry {
         switch self {
-        case .open(let e), .encrypt(let e), .decrypt(let e), .lock(let e), .removeLock(let e): e
+        case .open(let e, _), .encrypt(let e), .decrypt(let e), .lock(let e), .removeLock(let e): e
         }
     }
 }
@@ -150,9 +158,7 @@ extension LibraryStore {
     }
 
     /// Asks for Face ID or the passcode, then opens a locked notebook (M9).
-    func authenticateThenOpen(
-        _ entry: LibraryEntry, line: Int?, from origin: String?, pageID: String?, searchBoxes: [CGRect]
-    ) {
+    func authenticateThenOpen(_ entry: LibraryEntry, at place: OpenPlace) {
         guard let backend else { return }
         Task {
             // The system's sheet shows the reason before anyone is checked: no hidden title in it.
@@ -161,11 +167,11 @@ extension LibraryStore {
             do {
                 try backend.grantNotebook(entry.path)
             } catch {
-                encryptionPrompt = .unlock(then: .open(entry))
+                encryptionPrompt = .unlock(then: .open(entry, at: place))
                 return
             }
             changed()
-            open(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
+            open(entry, line: place.line, from: place.origin, pageID: place.pageID, searchBoxes: place.searchBoxes)
         }
     }
 
@@ -210,10 +216,11 @@ extension LibraryStore {
         refreshEncryption()
         guard let action else { return }
         switch action {
-        case .open(let entry):
+        case .open(let entry, let place):
             // The password was just typed: a locked notebook doesn't ask again.
             if entry.locked { try? backend?.grantNotebook(entry.path) }
-            open(path: entry.path)
+            open(path: entry.path, line: place.line, from: place.origin, pageID: place.pageID,
+                 searchBoxes: place.searchBoxes)
         case .lock:
             encryptionConfirm = action
         case .removeLock(let entry):

@@ -13,6 +13,8 @@ enum WaitingRequest: Codable, Equatable {
     case daily
     /// A quick capture with "Quick capture while locked" off.
     case capture(kind: String, via: String)
+    /// inkstead://open: the item with its page or line, and the window the link came to.
+    case openItem(ItemLink.Target, window: String?)
 }
 
 /// The requests waiting for the unlock, in turn and kept on disk: one slot lost the first of two
@@ -34,6 +36,9 @@ final class WaitingRequests {
     static let maxAge: TimeInterval = 10 * 60
     /// How long "Start a recording" waits: the microphone only for a request just made.
     static let recordMaxAge: TimeInterval = 2 * 60
+
+    /// How many requests wait at most; the oldest goes first. Any app can send links.
+    static let maxCount = 20
 
     /// Whether `entry` may still be handed on at `now` (a clock set back counts as too old).
     nonisolated static func isFresh(_ entry: Entry, now: Date) -> Bool {
@@ -61,10 +66,15 @@ final class WaitingRequests {
     }
 
     func add(_ request: WaitingRequest, now: Date = Date()) {
+        // Of the links to an item only the newest waits, so many links don't open one after another.
+        if case .openItem = request {
+            entries.removeAll { if case .openItem = $0.request { true } else { false } }
+        }
         if entries.last?.request == request {
             entries[entries.count - 1].at = now
         } else {
             entries.append(Entry(request: request, at: now))
+            if entries.count > Self.maxCount { entries.removeFirst(entries.count - Self.maxCount) }
         }
         save()
     }
@@ -107,6 +117,10 @@ final class WaitingRequests {
             KnowledgeActions.shared.request = .daily
         case .capture(let kind, let via):
             KnowledgeActions.shared.request = .capture(kind: kind, via: via)
+        case .openItem(let target, let window):
+            // In the window the link came to, while that is in front; else in the first to take it.
+            let shown = window.flatMap { InksteadWindows.isInFront($0) ? $0 : nil }
+            KnowledgeActions.shared.request = .openItem(target, window: shown)
         }
     }
 

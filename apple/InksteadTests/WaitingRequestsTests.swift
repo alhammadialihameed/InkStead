@@ -100,5 +100,34 @@ final class WaitingRequestsTests: XCTestCase {
         XCTAssertEqual(delivered, [])
         XCTAssertEqual(queue.items, [.daily])
     }
-}
 
+    /// Review of #992: the page and line were lost while a link waited.
+    func testALinkKeepsItsPageLineAndWindowOnDisk() {
+        let link = WaitingRequest.openItem(ItemLink.Target(path: "Physics/Pendulum.md", pageID: "2", line: 7), window: "w-2")
+        WaitingRequests(defaults: defaults, key: "waiting").add(link)
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").take(), link)
+    }
+
+    /// What was saved before links had their own request is still read.
+    func testRequestsSavedBeforeLinksStillDecode() {
+        let saved = """
+        [{"request":{"openNote":{"_0":"Physics/Pendulum.md"}},"at":1000},
+         {"request":{"capture":{"kind":"task","via":"shortcut"}},"at":1000},{"request":{"daily":{}},"at":1000}]
+        """
+        defaults.set(Data(saved.utf8), forKey: "waiting")
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").items,
+                       [.openNote("Physics/Pendulum.md"), .capture(kind: "task", via: "shortcut"), .daily])
+    }
+
+    /// Review of #992: any app can send links, so only the newest one waits, and the queue has a limit.
+    func testOnlyTheNewestLinkWaitsAndTheQueueHasALimit() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        queue.add(.openItem(ItemLink.Target(path: "a.md"), window: nil))
+        queue.add(.daily)
+        queue.add(.openItem(ItemLink.Target(path: "b.md"), window: nil))
+        XCTAssertEqual(queue.items, [.daily, .openItem(ItemLink.Target(path: "b.md"), window: nil)])
+        for n in 0..<(WaitingRequests.maxCount + 5) { queue.add(.capture(kind: "note", via: "\(n)")) }
+        XCTAssertEqual(queue.items.count, WaitingRequests.maxCount)
+        XCTAssertEqual(queue.items.last, .capture(kind: "note", via: "\(WaitingRequests.maxCount + 4)"))
+    }
+}
