@@ -647,6 +647,7 @@ fun GuidesMenu(screen: CanvasScreenState, expanded: Boolean, onDismiss: () -> Un
 fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val ports = org.inkstead.app.ui.LocalExchangePorts.current
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     when (screen.dialog) {
@@ -680,12 +681,14 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             screen.state,
             onDismiss = { screen.dialog = CanvasDialog.None },
             pageCount = canvas.editor.state.pages.size,
-            imagesOffered = org.inkstead.app.exchange.ExchangeBridge.support != null,
+            imagesOffered = ports.support != null,
         ) { choice: ExportChoice ->
             screen.dialog = CanvasDialog.None
             // Format: Images (owner-kept rows, flow 13): every page as a PNG, through the library's export, then shared.
             if (choice.images) {
-                val support = org.inkstead.app.exchange.ExchangeBridge.support
+                val support = ports.support
+                // The export reads each page's saved picture, so what was just written is saved first.
+                canvas.editor.saveAll()
                 val lib = canvas.editor.libraryHandle
                 val path = canvas.editor.notebookPath
                 val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -695,7 +698,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                         support.export(lib, path, org.inkstead.app.exchange.ExportFormat.Png, dir.absolutePath, 300, false).map(::File)
                     }.getOrNull()
                     main.post {
-                        if (files.isNullOrEmpty()) onDone(uiResources.getString(R.string.toast_edit_failed)) else org.inkstead.app.ui.shareFiles(context, files)
+                        if (files.isNullOrEmpty()) onDone(uiResources.getString(R.string.toast_edit_failed)) else ports.share(context, files)
                     }
                 }.start()
                 return@ExportPdfDialog
