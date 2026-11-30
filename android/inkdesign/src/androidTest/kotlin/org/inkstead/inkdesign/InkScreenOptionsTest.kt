@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -73,7 +74,7 @@ class InkScreenOptionsTest {
                 InkIconToggleButton(painterResource(InkIcon.Close.res), "Star", on, { on = it }, onText = "Starred", modifier = Modifier.testTag("star"))
             }
         }
-        compose.onNodeWithTag("star").assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithTag("star").assertIsOff().assertTouchHeightIsEqualTo(48.dp).performClick()
         compose.onNodeWithTag("star").assertIsOn()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Starred"))
     }

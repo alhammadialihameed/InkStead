@@ -5,6 +5,7 @@ package org.inkstead.app.ui
 import android.Manifest
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -28,7 +29,7 @@ import org.junit.runner.RunWith
  * Phase 4, flows 5 (Recording) and 12 (Ink tools), their prototypes' main paths in a new notebook, on the phone, the
  * tablet and the foldable. Flow 5 as Apple's Flow5E2E walks it: Record → write while it records → Stop → the player →
  * the transcript. The emulator's microphone records silence, so the transcript's words are not checked. Flow 12 as
- * Apple's testFlow12PenEraserAndUndo: the pen writes, the precise eraser cuts through it, Undo and Redo. On the
+ * Apple's testFlow12PenEraserAndUndo: the ballpoint writes, the precise eraser cuts through it, Undo and Redo. On the
  * native core, in an empty library of its own.
  */
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +45,10 @@ class RecordingInkFlowTest {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
         library = FlowLibrary("recording-ink-flow")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.RECORD_AUDIO)
+        val app = instrumentation.targetContext.packageName
+        instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.RECORD_AUDIO)
+        // The recording's notification asks for this on Android 13 and later; a system dialog would cover the app.
+        if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
@@ -53,6 +57,9 @@ class RecordingInkFlowTest {
     }
 
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    /** Recording: the bar under the title bar on a phone, the red capsule in the title bar beside the sidebar. */
+    private fun recording() = exists("recordingBar") || exists("recordingCapsule")
 
     /** All notes → New › Notebook → the editor (the first notebook on a device opens at once, flow 11). */
     private fun newNotebook() {
@@ -67,6 +74,12 @@ class RecordingInkFlowTest {
         }
         compose.waitForTag("inkSurface", 20_000)
         compose.waitForIdle()
+    }
+
+    /** Waits until [tag] (Undo or Redo) is on or off. */
+    private fun undoRedo(tag: String, on: Boolean) = compose.waitOrSay("$tag ${if (on) "on" else "off"}") {
+        val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()
+        node != null && (SemanticsProperties.Disabled !in node.config) == on
     }
 
     private fun write(y: Float) {
@@ -84,12 +97,25 @@ class RecordingInkFlowTest {
             compose.waitForTag("recordFromMore")
             compose.onNodeWithTag("recordFromMore").performClick()
         }
-        compose.waitForTag("recordingBar")
+        // The first recording in a notebook asks first (AUD-05): Start recording.
+        compose.waitOrSay("recording or noticeStart") { recording() || exists("noticeStart") }
+        if (exists("noticeStart")) compose.onNodeWithTag("noticeStart").performClick()
+        compose.waitOrSay("recordingBar or recordingCapsule") { recording() }
         write(0.4f)
         Thread.sleep(1_500)
+        // Stop is in the bar on a phone; beside the sidebar the title bar's capsule opens the card that has it.
+        if (!exists("recStop")) compose.onNodeWithTag("recordingCapsule").performClick()
+        compose.waitForTag("recStop")
         compose.onNodeWithTag("recStop").performClick()
 
-        compose.waitForTag("audioPlayer", 20_000)
+        // The recording plays from the player: folded under its button on a phone, the title bar's capsule beside the sidebar.
+        compose.waitOrSay("audioPlayer, showPlayer or playbackCapsule", 20_000) {
+            exists("audioPlayer") || exists("showPlayer") || exists("playbackCapsule")
+        }
+        if (exists("showPlayer") && !exists("audioPlayer")) {
+            compose.onNodeWithTag("showPlayer").performClick()
+            compose.waitForTag("audioPlayer")
+        }
         assumeTrue("this build has no transcript", exists("transcriptButton"))
         compose.onNodeWithTag("transcriptButton").performClick()
         compose.waitUntil(30_000) { exists("transcriptPanel") || exists("transcriptSheet") || exists("transcriptNoSpeech") }
@@ -99,10 +125,10 @@ class RecordingInkFlowTest {
     fun flow12PenEraserUndoAndRedo() {
         newNotebook()
         compose.onNodeWithTag("undo").assertIsNotEnabled()
-        compose.tapTool("Pen")
+        // A new notebook writes with the ballpoint (choosing it again opens its pen box).
         write(0.45f)
-        compose.waitForIdle()
-        compose.onNodeWithTag("undo").assertIsEnabled()
+        // The core keeps the stroke off the main thread; Undo turns on when it has.
+        undoRedo("undo", on = true)
 
         // The precise eraser, down through the middle of the line.
         compose.tapTool("Eraser")
@@ -110,10 +136,9 @@ class RecordingInkFlowTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("undo").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("redo").assertIsEnabled().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("redo").assertIsNotEnabled()
+        undoRedo("redo", on = true)
+        compose.onNodeWithTag("redo").performClick()
+        undoRedo("redo", on = false)
         compose.onNodeWithTag("undo").assertIsEnabled()
     }
 }

@@ -67,7 +67,8 @@ class SettingsFirstRunFlowTest {
         compose.waitUntil(10_000) { exists("library") || exists("notesHome") || exists("bottomBar") }
         openSettings()
         compose.onNodeWithTag("settingsGroup-Privacy").performScrollTo().performClick()
-        compose.waitForTag("appLockSettings")
+        // App lock leads the Privacy page.
+        compose.waitForTag("appLockToggle")
         compose.onNodeWithTag("settingsLockPreview").performScrollTo().performClick()
         compose.waitForTag("lockPreview")
         compose.onNodeWithTag("lockPreviewBack").performClick()
