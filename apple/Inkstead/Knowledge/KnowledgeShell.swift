@@ -441,15 +441,40 @@ final class KnowledgeActions {
     }
 
     var request: Request?
+    /// The newest link to an item (`openItem`), apart from `request` so links never replace anything else.
+    private(set) var itemRequest: Request?
     /// Bumped by `inkstead://tasks`; the shells show the Tasks place.
     var tasksRevision = 0
 
+    /// Set while a link to an item waits for a window, so one the app quit with is told at the next launch.
+    static let unopenedKey = "link.unopened"
+    @ObservationIgnored private let defaults: UserDefaults
+    /// The app quit before a window took a link.
+    @ObservationIgnored private var leftLink: Bool
+    // The tests pass their own.
+    @ObservationIgnored var waiting: WaitingRequests?
+    @ObservationIgnored var lockedNow: @MainActor () -> Bool = { AppLockController.shared.isLockedNow }
+    @ObservationIgnored var capturesWhileLocked: @MainActor () -> Bool = { AppLockController.shared.capturesWhileLocked }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        leftLink = defaults.bool(forKey: Self.unopenedKey)
+    }
+
+    @MainActor private var queue: WaitingRequests { waiting ?? .shared }
+
     /// `inkstead://capture?kind=note&via=widget`, `inkstead://daily`, `inkstead://tasks`,
     /// `inkstead://open?path=…` (flow 13, Copy link).
+    /// While the app lock is on, a link waits with the other requests, or is refused when too many wait.
+    @MainActor
     func handle(_ url: URL, window: String? = nil) -> Bool {
         guard url.scheme == "inkstead" else { return false }
         if let target = ItemLink.target(of: url) {
-            request = .openItem(target, window: window)
+            if lockedNow() {
+                queue.add(.openItem(target, window: window), from: .link)
+            } else {
+                postItem(target, window: window)
+            }
             return true
         }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -457,23 +482,75 @@ final class KnowledgeActions {
         switch url.host() {
         case "capture":
             let kind = value("kind") ?? KnowledgeSettings.shared.captureKind
-            request = .capture(kind: kind == "notebook" || kind == "write" ? "notebook" : "note", via: value("via") ?? "link")
+            post(.capture(kind: kind == "notebook" || kind == "write" ? "notebook" : "note", via: value("via") ?? "link"),
+                 from: .link)
         case "daily":
-            request = .daily
+            post(.daily, from: .link)
         case "tasks":
-            request = .tasks
+            // Only shows a place: never in the way of a request that waits.
+            if request == nil { request = .tasks } else { tasksRevision += 1 }
         default:
             return false
         }
         return true
     }
 
+    /// Posts a capture or today's note. It never replaces a request that no window has taken yet: then it waits its
+    /// turn after that one. A link that must wait for the unlock goes straight to the queue, where links are limited.
+    @MainActor
+    func post(_ new: Request, from origin: WaitingRequests.Origin) {
+        let waits: WaitingRequest? = switch new {
+        case .daily: .daily
+        case .capture(let kind, let via): .capture(kind: kind, via: via)
+        default: nil
+        }
+        let step = KnowledgeLockGate.step(for: new, lockedNow: lockedNow(), capturesWhileLocked: capturesWhileLocked())
+        if let waits, request != nil || (origin == .link && step == .waitForUnlock) {
+            queue.add(waits, from: origin)
+        } else {
+            request = new
+        }
+    }
+
+    /// Posts a link to an item; only the newest one opens.
+    func postItem(_ target: ItemLink.Target, window: String?) {
+        itemRequest = .openItem(target, window: window)
+        defaults.set(true, forKey: Self.unopenedKey)
+    }
+
     /// Takes a link's request off for `window`. Every window sees it: false when another one has already taken it, or
-    /// when the link came to another window.
+    /// when the link came to another window that is still open.
     func takeItem(_ item: Request, window: String) -> Bool {
-        guard request == item, case .openItem(_, let owner) = item, owner == nil || owner == window else { return false }
-        request = nil
+        guard itemRequest == item, case .openItem(_, let owner) = item, owner == nil || owner == window else { return false }
+        clearItem()
         return true
+    }
+
+    private func clearItem() {
+        itemRequest = nil
+        defaults.removeObject(forKey: Self.unopenedKey)
+    }
+
+    /// `window` closed, and `open` are left. Its link goes to whichever of them takes it first. With none left, the
+    /// next launch (or next window) says that the link wasn't opened, instead of opening it out of the blue.
+    @MainActor
+    func windowClosed(_ window: String, open: Set<String>) {
+        guard case .openItem(let target, let owner) = itemRequest else { return }
+        if open.isEmpty {
+            queue.note(.linkNotOpened)
+            clearItem()
+        } else if owner == window {
+            itemRequest = .openItem(target, window: nil)
+        }
+    }
+
+    /// Once a library has loaded: says that the app quit before it could open a link.
+    @MainActor
+    func reportLeftLink() {
+        guard leftLink else { return }
+        leftLink = false
+        queue.note(.linkNotOpened)
+        if itemRequest == nil { defaults.removeObject(forKey: Self.unopenedKey) }
     }
 }
 
@@ -527,14 +604,15 @@ private struct KnowledgeChrome: ViewModifier {
                 await reminders.reschedule(library: backend)
                 if !openedDailyOnLaunch, KnowledgeSettings.shared.openDailyOnLaunch, store.presented == nil {
                     openedDailyOnLaunch = true
-                    actions.request = .daily
+                    actions.post(.daily, from: .person)
                 }
-                if let request = actions.request {
-                    perform(request)
-                } else {
-                    // Requests that waited for an unlock before the system ended the app.
-                    WaitingRequests.shared.handOn()
-                }
+                LoadedWindows.add(store, window: window.id)
+                actions.reportLeftLink()
+                if let request = actions.request { perform(request) }
+                // After a request, so what the link opens stays on top.
+                if let item = actions.itemRequest { perform(item) }
+                // Requests that waited for an unlock or for the library, also before the system ended the app.
+                WaitingRequests.shared.handOn()
             }
             .task(id: store.revision) {
                 // Widgets and reminders follow the library, a moment after the last change.
@@ -546,6 +624,8 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
             // ORG-20: "Open a note" and "Start a recording" from Siri and Shortcuts.
             .onReceive(NotificationCenter.default.publisher(for: AssistantRequests.posted)) { _ in
+                // A window whose library hasn't loaded leaves it to one whose library has.
+                guard store.isLoaded || !LoadedWindows.hasLoaded else { return }
                 if let request = AssistantRequests.takeForApp() { performAssistant(request) }
             }
             // ORG-08: a note's title tapped in Spotlight.
@@ -560,13 +640,13 @@ private struct KnowledgeChrome: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in
                 if let pending = CaptureShared.takeRequest() {
-                    actions.request = .capture(kind: pending.kind, via: pending.via)
+                    actions.post(.capture(kind: pending.kind, via: pending.via), from: .person)
                 }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     if let pending = CaptureShared.takeRequest() {
-                        actions.request = .capture(kind: pending.kind, via: pending.via)
+                        actions.post(.capture(kind: pending.kind, via: pending.via), from: .person)
                     }
                     Task { await reminders.checkMissed(library: store.backend) }
                 }
@@ -574,6 +654,10 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: actions.request) { _, request in
                 guard let request, store.isLoaded else { return }
                 perform(request)
+            }
+            .onChange(of: actions.itemRequest) { _, item in
+                guard let item, store.isLoaded else { return }
+                perform(item)
             }
             .onChange(of: reminders.openRequest) { _, request in
                 guard let request else { return }
@@ -630,22 +714,19 @@ private struct KnowledgeChrome: ViewModifier {
         defer { WaitingRequests.shared.handOn() }
         let lock = AppLockController.shared
         // `isLockedNow`: Siri or Shortcuts may open the app before it is active again, while
-        // `isLocked` only turns on when it is.
-        if lock.isLockedNow {
+        // `isLocked` only turns on when it is. Without a library yet it waits the same way, so a second request
+        // can't replace the first.
+        if lock.isLockedNow || !store.isLoaded || store.backend == nil {
             switch request {
             case .open(let path): WaitingRequests.shared.add(.openNote(path))
             case .record: WaitingRequests.shared.add(.record)
             }
             return
         }
-        guard store.isLoaded, let backend = store.backend else {
-            // Picked up when the library has loaded.
-            AssistantRequests.keep(request)
-            return
-        }
         switch request {
         case .open(let path):
-            if let entry = try? backend.item(path) { store.open(entry) }
+            // A note that has gone says so.
+            store.open(path: path)
         case .record:
             // As the library's Record (flow 1): a hands-free voice note.
             VoiceNotesRequest.recordOnOpen = true

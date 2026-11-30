@@ -80,7 +80,7 @@ private struct LibraryChrome: ViewModifier {
             store.open(path: request.path, pageID: request.page)
         } else if action == .newNote {
             // Settings › General › Open at startup (flow 8).
-            KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
+            KnowledgeActions.shared.post(.capture(kind: KnowledgeSettings.shared.captureKind, via: "app"), from: .person)
         } else if action == .openFrontTab, let tab = workspace.active {
             store.presentedAtLaunch = true
             // Without Resume where you left off the notebook opens on its first page.

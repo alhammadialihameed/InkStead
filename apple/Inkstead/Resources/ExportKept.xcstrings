@@ -98,7 +98,7 @@
       }
     },
     "A link asks to open it. Open it only if you expected this." : {
-      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "comment" : "Provisional dialog and texts: waiting for the owner (flow 13).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -117,6 +117,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Een link vraagt om het te openen. Open het alleen als je dit verwachtte."
+          }
+        }
+      }
+    },
+    "A link wasn't opened. Open it again." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُفتح أحد الروابط. افتحه مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link wasn't opened. Open it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een link is niet geopend. Open hem opnieuw."
           }
         }
       }
@@ -698,7 +722,7 @@
       }
     },
     "Open this locked notebook?" : {
-      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "comment" : "Provisional dialog and texts: waiting for the owner (flow 13).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -837,6 +861,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afbeeldingen delen"
+          }
+        }
+      }
+    },
+    "Some requests from links or widgets weren't done, because too many were waiting. Try them again." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُنفَّذ بعض الطلبات الواردة من الروابط أو الأدوات لأن عددًا كبيرًا منها كان قيد الانتظار. حاول مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some requests from links or widgets weren't done, because too many were waiting. Try them again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sommige verzoeken van links of widgets zijn niet uitgevoerd, omdat er te veel wachtten. Probeer ze opnieuw."
+          }
+        }
+      }
+    },
+    "Some requests waited too long and weren't done. Try them again." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتظرت بعض الطلبات وقتًا طويلًا ولم تُنفَّذ. حاول مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some requests waited too long and weren't done. Try them again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sommige verzoeken hebben te lang gewacht en zijn niet uitgevoerd. Probeer ze opnieuw."
           }
         }
       }

@@ -135,6 +135,8 @@ final class KnowledgeTests: XCTestCase {
             let actions = KnowledgeActions.shared
             XCTAssertTrue(actions.handle(URL(string: "inkstead://capture?kind=notebook&via=widget")!))
             XCTAssertEqual(actions.request, .capture(kind: "notebook", via: "widget"))
+            // Taken by a window first: the next one would wait behind it.
+            actions.request = nil
             XCTAssertTrue(actions.handle(URL(string: "inkstead://daily")!))
             XCTAssertEqual(actions.request, .daily)
             XCTAssertFalse(actions.handle(URL(string: "https://example.org")!))

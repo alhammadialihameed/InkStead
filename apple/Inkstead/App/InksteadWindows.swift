@@ -200,7 +200,12 @@ enum InksteadWindows {
         NotificationCenter.default.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { note in
             guard let scene = note.object as? UIScene else { return }
             let key = ObjectIdentifier(scene)
-            MainActor.assumeIsolated { _ = live.removeValue(forKey: key) }
+            MainActor.assumeIsolated {
+                guard let closed = live.removeValue(forKey: key).map(coreID) else { return }
+                let open = Set(live.values.map(coreID))
+                if !open.contains(closed) { LoadedWindows.remove(closed) }
+                KnowledgeActions.shared.windowClosed(closed, open: open)
+            }
         }
     }
 }
