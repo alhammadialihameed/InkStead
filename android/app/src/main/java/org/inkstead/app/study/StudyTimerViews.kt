@@ -304,7 +304,7 @@ fun TimerMenuItems(subject: String, close: () -> Unit) {
  * timer settings, and Stopwatch. [anchor] is the button that opens the menu.
  */
 @Composable
-fun TimerPresetsMenu(anchor: @Composable (open: () -> Unit) -> Unit) {
+fun TimerPresetsMenu(onStart: (String) -> Unit = { StudyTimer.start(it, "") }, anchor: @Composable (open: () -> Unit) -> Unit) {
     val repository = org.inkstead.app.editor.LocalInkRepository.current
     var open by remember { mutableStateOf(false) }
     var minutes by remember { mutableStateOf(TimerSettingsInfo()) }
@@ -327,7 +327,7 @@ fun TimerPresetsMenu(anchor: @Composable (open: () -> Unit) -> Unit) {
                     leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
                     onClick = {
                         open = false
-                        StudyTimer.start(phase, "")
+                        onStart(phase)
                     },
                     modifier = Modifier.testTag("timerPreset-$phase"),
                 )
