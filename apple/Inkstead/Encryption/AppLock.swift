@@ -327,7 +327,7 @@ struct AppLockScreen: View {
                 // Flow 8: a blank note over the lock, when quick capture is allowed.
                 if controller.capturesWhileLocked {
                     InkButton(variant: .secondary) {
-                        KnowledgeActions.shared.request = .capture(kind: "note", via: "app")
+                        KnowledgeActions.shared.post(.capture(kind: "note", via: "app"), from: .person)
                     } label: {
                         Label(EL.tr("Quick note"), systemImage: "square.and.pencil")
                             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)

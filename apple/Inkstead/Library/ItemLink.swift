@@ -104,7 +104,7 @@ extension LibraryStore {
     }
 }
 
-/// "Open this locked notebook?" for a link, over the open items when they cover the library. It never names the
+/// Provisional, until the owner has seen it: "Open this locked notebook?" for a link, over the open items when they cover the library. It never names the
 /// notebook, whose title may be hidden.
 private struct LinkedItemPrompt: ViewModifier {
     let store: LibraryStore

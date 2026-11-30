@@ -66,6 +66,7 @@ final class WaitingRequestsTests: XCTestCase {
     func testRequestsAreHandedOnOneTurnAtATime() {
         let queue = WaitingRequests(defaults: defaults, key: "waiting")
         queue.lockedNow = { false }
+        queue.ready = { true }
         var delivered: [WaitingRequest] = []
         queue.deliver = { request in
             delivered.append(request)
@@ -90,6 +91,7 @@ final class WaitingRequestsTests: XCTestCase {
     func testNothingIsHandedOnWhileLocked() {
         let queue = WaitingRequests(defaults: defaults, key: "waiting")
         queue.lockedNow = { true }
+        queue.ready = { true }
         var delivered: [WaitingRequest] = []
         queue.deliver = { delivered.append($0) }
         queue.add(.daily)
@@ -119,15 +121,123 @@ final class WaitingRequestsTests: XCTestCase {
                        [.openNote("Physics/Pendulum.md"), .capture(kind: "task", via: "shortcut"), .daily])
     }
 
-    /// Review of #992: any app can send links, so only the newest one waits, and the queue has a limit.
-    func testOnlyTheNewestLinkWaitsAndTheQueueHasALimit() {
+    private func link(_ n: Int) -> WaitingRequest { .capture(kind: "note", via: "link-\(n)") }
+
+    /// Any app can send links, so only the newest link to an item waits. It takes no one's place.
+    func testOnlyTheNewestLinkToAnItemWaits() {
         let queue = WaitingRequests(defaults: defaults, key: "waiting")
-        queue.add(.openItem(ItemLink.Target(path: "a.md"), window: nil))
+        queue.add(.openItem(ItemLink.Target(path: "a.md"), window: nil), from: .link)
         queue.add(.daily)
-        queue.add(.openItem(ItemLink.Target(path: "b.md"), window: nil))
+        queue.add(.openItem(ItemLink.Target(path: "b.md"), window: nil), from: .link)
         XCTAssertEqual(queue.items, [.daily, .openItem(ItemLink.Target(path: "b.md"), window: nil)])
-        for n in 0..<(WaitingRequests.maxCount + 5) { queue.add(.capture(kind: "note", via: "\(n)")) }
-        XCTAssertEqual(queue.items.count, WaitingRequests.maxCount)
-        XCTAssertEqual(queue.items.last, .capture(kind: "note", via: "\(WaitingRequests.maxCount + 4)"))
+        XCTAssertEqual(queue.notices, [])
+    }
+
+    /// The person's own requests, between two floods of links: all stay, in order, also after a relaunch. The links
+    /// that don't fit are refused, and that is told.
+    func testAFloodOfLinksNeverPushesOutWhatThePersonAsked() {
+        let mine: [WaitingRequest] = [.capture(kind: "notebook", via: "intent"), .openNote("Siri.md"), .record]
+        for own in mine {
+            UserDefaults().removePersistentDomain(forName: suite)
+            let queue = WaitingRequests(defaults: defaults, key: "waiting")
+            let before = (0..<5).map(link)
+            let after = (100..<(100 + WaitingRequests.maxCount - 6)).map(link)
+            for request in before { XCTAssertTrue(queue.add(request, from: .link)) }
+            XCTAssertTrue(queue.add(own))
+            for request in after { XCTAssertTrue(queue.add(request, from: .link)) }
+            XCTAssertEqual(queue.items.count, WaitingRequests.maxCount)
+            for n in 1000..<1100 { XCTAssertFalse(queue.add(link(n), from: .link)) }
+            XCTAssertFalse(queue.add(.openItem(ItemLink.Target(path: "a.md"), window: nil), from: .link))
+            XCTAssertEqual(queue.items, before + [own] + after)
+            XCTAssertEqual(queue.notices, [.full])
+
+            let again = WaitingRequests(defaults: defaults, key: "waiting")
+            XCTAssertEqual(again.notices, [.full])
+            var taken: [WaitingRequest] = []
+            while let next = again.take() { taken.append(next) }
+            XCTAssertEqual(taken, before + [own] + after)
+        }
+    }
+
+    /// A queue full of links still takes what the person asks, after what already waits.
+    func testAFullQueueStillTakesWhatThePersonAsks() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        let links = (0..<WaitingRequests.maxCount).map(link)
+        for request in links { XCTAssertTrue(queue.add(request, from: .link)) }
+        let mine: [WaitingRequest] = [.capture(kind: "note", via: "intent"), .openNote("Siri.md"), .record]
+        for own in mine { XCTAssertTrue(queue.add(own)) }
+        XCTAssertFalse(queue.add(link(500), from: .link))
+        XCTAssertEqual(queue.items, links + mine)
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").items, links + mine)
+    }
+
+    /// A full queue still lets a newer link to an item replace the one that waits: nothing else goes.
+    func testAFullQueueReplacesOnlyTheOlderLinkToAnItem() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        queue.add(.openItem(ItemLink.Target(path: "a.md"), window: nil), from: .link)
+        let links = (1..<WaitingRequests.maxCount).map(link)
+        for request in links { XCTAssertTrue(queue.add(request, from: .link)) }
+        let newer = WaitingRequest.openItem(ItemLink.Target(path: "b.md"), window: nil)
+        XCTAssertTrue(queue.add(newer, from: .link))
+        XCTAssertEqual(queue.items, links + [newer])
+    }
+
+    /// Nothing is taken off the disk until a library has loaded; a relaunch in between keeps all of it in order.
+    func testRequestsStayOnDiskUntilALibraryHasLoaded() {
+        let first = WaitingRequests(defaults: defaults, key: "waiting")
+        first.lockedNow = { false }
+        first.ready = { false }
+        first.deliver = { _ in XCTFail("handed on without a library") }
+        first.add(.openNote("Siri.md"))
+        first.add(.capture(kind: "note", via: "intent"))
+        first.handOn()
+        turn()
+        let again = WaitingRequests(defaults: defaults, key: "waiting")
+        XCTAssertEqual(again.items, [.openNote("Siri.md"), .capture(kind: "note", via: "intent")])
+    }
+
+    /// What didn't happen is said after the last request, once a window can show it; until then it is kept on disk.
+    func testWhatDidNotHappenIsSaidOnceAWindowCanShowIt() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        queue.add(.capture(kind: "note", via: "intent"), now: start)
+        XCTAssertNil(queue.take(now: start.addingTimeInterval(3600)), "older than ten minutes")
+        XCTAssertEqual(queue.notices, [.tooOld])
+        queue.add(.daily)
+
+        var locked = true, shows = false, said: [String] = [], delivered: [WaitingRequest] = []
+        let again = WaitingRequests(defaults: defaults, key: "waiting")
+        XCTAssertEqual(again.notices, [.tooOld])
+        again.lockedNow = { locked }
+        again.ready = { true }
+        again.notify = { message in
+            guard shows else { return false }
+            said.append(message)
+            return true
+        }
+        again.deliver = { request in
+            delivered.append(request)
+            again.handOn()
+        }
+        again.handOn()
+        turn()
+        XCTAssertEqual(delivered, [], "behind the lock screen")
+        locked = false
+        again.handOn()
+        turn()
+        turn()
+        XCTAssertEqual(delivered, [.daily])
+        XCTAssertEqual(again.notices, [.tooOld], "no window showed it, but it is gone")
+        shows = true
+        again.handOn()
+        turn()
+        XCTAssertEqual(said, [WaitingRequests.Notice.tooOld.text])
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").notices, [])
+    }
+
+    private func turn() {
+        let turn = expectation(description: "turn")
+        DispatchQueue.main.async { turn.fulfill() }
+        wait(for: [turn], timeout: 2)
     }
 }
