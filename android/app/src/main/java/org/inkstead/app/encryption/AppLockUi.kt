@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -46,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +81,8 @@ import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import java.util.UUID
+import java.util.WeakHashMap
 import kotlin.coroutines.resume
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkIconButton
@@ -146,10 +151,16 @@ fun rememberSystemCheck(): SystemCheck? {
 }
 
 /**
- * The app lock of this device (UI-26): the setting in private preferences, whether the app is
- * locked now, and when it left the screen. One per process, so every activity locks together.
+ * The app lock of this device (UI-26): the setting in private preferences, whether the app is locked now, and how long
+ * each window has been away ([LockWindows] has the rules). One per process, so every window locks together. Windows
+ * are named by [windowKey]. Everything but [isLockedNow] and [awaitUnlock] is for the main thread.
  */
-class AppLockController(private val prefs: SharedPreferences, private val rules: AppLockRules) {
+class AppLockController(
+    private val prefs: SharedPreferences,
+    private val rules: AppLockRules,
+    /** Goes on while the device sleeps, and doesn't follow its date and time. */
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     @Volatile
     private var rule = rules.parse(prefs.getString(AppLockSettings.KEY, null))
 
@@ -157,49 +168,56 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
         private set
 
     @Volatile
-    private var lockedFlag = rules.locksOnReturn(rule, null, System.currentTimeMillis())
+    private var windows = LockWindows(locked = rules.locksOnReturn(rule, null, clock()))
 
-    /** The lock screen covers the app. Before anything is answered or changed, use [isLockedNow]. */
-    var locked by mutableStateOf(lockedFlag)
+    /** The lock screen covers the app. Before anything is answered, opened or changed, use [isLockedNow]. */
+    var locked by mutableStateOf(windows.locked)
         private set
 
-    /** No window of the app is in front, so the next one to come back decides whether it locks. */
-    var away by mutableStateOf(false)
-        private set
+    /** Changes at each change of the locks, for [awaitUnlock]. */
+    private var change by mutableIntStateOf(0)
 
     /** Set by the app frame: a tab shows a locked notebook. */
     var lockedNotebookOpen by mutableStateOf(false)
-
-    /** The windows in front, each from its start to its stop. Main thread. */
-    private val front = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Any, Boolean>())
-
-    @Volatile
-    private var leftAtMs: Long? = null
-    private var checking = false
-
-    /**
-     * The app is locked, or its lock is due: it has been away long enough to lock when it comes back. From any thread.
-     * The time is read first. [returned] sets the lock before it clears that time, so there is no moment in between.
-     */
-    fun isLockedNow(nowMs: Long = System.currentTimeMillis()): Boolean {
-        val left = leftAtMs
-        return (left != null && rules.locksOnReturn(rule, left, nowMs)) || lockedFlag
-    }
-
-    /** Waits until the app is back in front and unlocked; returns at once when it isn't locked and no lock is due. */
-    suspend fun awaitUnlock() {
-        while (isLockedNow()) snapshotFlow { away || locked }.first { !it }
-    }
 
     /** How often the app was unlocked since it started. */
     @Volatile
     var unlocks = 0
         private set
 
-    private fun setLocked(value: Boolean) {
-        if (lockedFlag && !value) unlocks++
-        lockedFlag = value
-        locked = value
+    /** Told at once when the app locks, before anything is drawn again, in whichever window that was. */
+    internal val onLock = LinkedHashSet<() -> Unit>()
+
+    private var checking = false
+
+    private fun due(leftAtMs: Long, nowMs: Long): Boolean = rules.locksOnReturn(rule, leftAtMs, nowMs)
+
+    private fun update(next: LockWindows) {
+        val before = windows
+        if (before.locked && !next.locked) unlocks++
+        windows = next
+        locked = next.locked
+        change++
+        if (!before.locked && next.locked) onLock.toList().forEach { it() }
+    }
+
+    /**
+     * Whether something for [window] must wait for an unlock: the app is locked, or its lock is due there, before the
+     * lock screen shows. Without a window it counts from when the app was last on screen. From any thread.
+     */
+    fun isLockedNow(window: String? = null, nowMs: Long = clock()): Boolean = windows.isLockedFor(window, nowMs, ::due)
+
+    /**
+     * Waits until [isLockedNow] is false for [window]. A lock that is due is decided when that window comes back, so
+     * this waits for that first. Returns at once when nothing is locked or due.
+     */
+    suspend fun awaitUnlock(window: String? = null) {
+        while (true) {
+            // Read first: a change after this ends the wait below.
+            val seen = change
+            if (!isLockedNow(window)) return
+            snapshotFlow { change }.first { it != seen }
+        }
     }
 
     val hidesInAppSwitcher: Boolean get() = rules.hidesInAppSwitcher(settings, lockedNotebookOpen)
@@ -210,27 +228,26 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
         rule = rules.parse(rules.json(next))
         settings = rule
         prefs.edit().putString(AppLockSettings.KEY, rules.json(settings)).apply()
+        change++
     }
 
-    /** [window] left the screen (onStop). The app is away once none of its windows is in front. Main thread. */
-    fun left(nowMs: Long = System.currentTimeMillis(), window: Any = this) {
-        front.remove(window)
-        if (front.isNotEmpty() || leftAtMs != null) return
-        leftAtMs = nowMs
-        away = true
+    /** [window] left the screen (onStop). With [madeAgain] the system makes it again, as for a rotation. */
+    fun left(nowMs: Long = clock(), window: String = ONE_WINDOW, madeAgain: Boolean = false) =
+        update(windows.left(window, nowMs, madeAgain))
+
+    /** [window] goes without having stopped, as when its screen is replaced. */
+    fun gone(window: String, madeAgain: Boolean) {
+        if (windows.isInFront(window)) left(window = window, madeAgain = madeAgain)
     }
 
-    /** [window] is back (onStart). Main thread. */
-    fun returned(nowMs: Long = System.currentTimeMillis(), window: Any = this) {
-        front.add(window)
-        val left = leftAtMs
-        if (left != null && rules.locksOnReturn(rule, left, nowMs)) setLocked(true)
-        leftAtMs = null
-        away = false
-    }
+    /** [window] is on screen (onStart). Locks the app when that window has been away too long. */
+    fun returned(nowMs: Long = clock(), window: String = ONE_WINDOW) = update(windows.returned(window, nowMs, ::due))
 
-    /** Asks for the person and opens the app on success. */
-    suspend fun unlock(check: suspend () -> Boolean) {
+    /** [window] is gone for good (it finished). */
+    fun closed(nowMs: Long = clock(), window: String = ONE_WINDOW) = update(windows.closed(window, nowMs))
+
+    /** Asks for the person in [window] and opens the app on success. */
+    suspend fun unlock(window: String? = null, nowMs: () -> Long = clock, check: suspend () -> Boolean) {
         if (!locked || checking) return
         checking = true
         val ok = try {
@@ -238,11 +255,12 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
         } finally {
             checking = false
         }
-        if (ok) setLocked(false)
+        if (ok) update(windows.unlocked(window, nowMs()))
     }
 
     companion object {
         private const val PREFS = "inkstead-privacy"
+        private const val ONE_WINDOW = "window"
 
         @Volatile
         private var shared: AppLockController? = null
@@ -251,9 +269,24 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
             shared ?: AppLockController(
                 context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
                 AppLockBridge.rules,
+                clock = android.os.SystemClock::elapsedRealtime,
             ).also { shared = it }
         }
     }
+}
+
+private val windowKeys = WeakHashMap<ComponentActivity, String>()
+private const val WINDOW_STATE = "org.inkstead.app.lockWindow"
+
+/**
+ * The name of this activity's window for the app lock. It stays the same when the system makes the activity again, also
+ * after it removed it in the background, so the window's time isn't lost. A new window gets a new name. Main thread,
+ * after the activity's onCreate.
+ */
+internal fun ComponentActivity.windowKey(): String = windowKeys.getOrPut(this) {
+    val name = savedStateRegistry.consumeRestoredStateForKey(WINDOW_STATE)?.getString(WINDOW_STATE) ?: UUID.randomUUID().toString()
+    savedStateRegistry.registerSavedStateProvider(WINDOW_STATE) { Bundle().apply { putString(WINDOW_STATE, name) } }
+    name
 }
 
 /**
@@ -267,11 +300,13 @@ fun AppLockGate() {
     val activity = context.fragmentActivity() ?: return
     val lock = remember { AppLockController.of(context) }
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner, lock) {
+    val window = remember(activity) { activity.windowKey() }
+    DisposableEffect(owner, lock, window) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> lock.left(window = activity)
-                Lifecycle.Event.ON_START -> lock.returned(window = activity)
+                Lifecycle.Event.ON_STOP -> lock.left(window = window, madeAgain = activity.isChangingConfigurations)
+                Lifecycle.Event.ON_START -> lock.returned(window = window)
+                Lifecycle.Event.ON_DESTROY -> if (activity.isFinishing) lock.closed(window = window)
                 else -> Unit
             }
         }
@@ -279,7 +314,7 @@ fun AppLockGate() {
         onDispose {
             owner.lifecycle.removeObserver(observer)
             // Gone while it was in front: it must not keep the app from counting as away.
-            lock.left(window = activity)
+            lock.gone(window, madeAgain = activity.isChangingConfigurations)
         }
     }
     val hide = lock.hidesInAppSwitcher
@@ -287,7 +322,7 @@ fun AppLockGate() {
     if (!lock.locked) return
     val title = stringResource(R.string.applock_check_app)
     val scope = rememberCoroutineScope()
-    val ask: () -> Unit = { scope.launch { lock.unlock { DeviceAuth.check(activity, title, null) } } }
+    val ask: () -> Unit = { scope.launch { lock.unlock(window) { DeviceAuth.check(activity, title, null) } } }
     LaunchedEffect(Unit) { ask() }
     InkDialog(
         onDismissRequest = {},

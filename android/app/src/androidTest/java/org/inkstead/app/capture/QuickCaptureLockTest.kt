@@ -135,12 +135,12 @@ class QuickCaptureLockTest {
     /** Locks as leaving the app and coming back does. */
     private fun lockApp(quickCapture: Boolean = true) = instrumentation.runOnMainSync {
         lock.save(AppLockSettings(on = true, afterMinutes = 0, quickCapture = quickCapture))
-        val window = Any()
-        lock.returned(nowMs = 0, window = window)
-        lock.left(nowMs = 1_000, window = window)
-        lock.returned(nowMs = 2_000, window = window)
+        val window = "test"
+        lock.returned(window = window)
+        lock.left(window = window)
+        lock.returned(window = window)
         // Only the lock is wanted, not a window in front.
-        lock.left(nowMs = 3_000, window = window)
+        lock.closed(window = window)
         assertTrue(lock.isLockedNow())
     }
 
@@ -228,9 +228,9 @@ class QuickCaptureLockTest {
     fun inksteadsLockIsDue() = assertLimited {
         instrumentation.runOnMainSync {
             lock.save(AppLockSettings(on = true, afterMinutes = 1))
-            val window = Any()
+            val window = "test"
             lock.returned(window = window)
-            lock.left(nowMs = System.currentTimeMillis() - 61_000, window = window)
+            lock.left(nowMs = SystemClock.elapsedRealtime() - 61_000, window = window)
             assertFalse(lock.locked)
             assertTrue(lock.isLockedNow())
         }
