@@ -60,4 +60,9 @@
     <string name="ex_finding_unsupported_detail">Frames en ingesloten objecten komen niet mee. De rest van de notitie wel.</string>
     <string name="ex_finding_app_links">Links naar notities buiten de export: %1$d</string>
     <string name="ex_finding_app_links_detail">Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen.</string>
+    <!-- Provisional, waiting for Ali: an export that finished while Inkstead was locked or closed, and one that did not finish. -->
+    <string name="ex_waiting_title">Je export is klaar</string>
+    <string name="ex_waiting_text">Hij is niet gedeeld, omdat Inkstead vergrendeld of gesloten was. Deel hem nu of verwijder deze kopie. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_waiting_remove">Kopie verwijderen</string>
+    <string name="ex_export_unfinished">Een export is niet afgemaakt, dus er is niets gedeeld. Je notities zijn niet veranderd. Je kunt opnieuw exporteren.</string>
 </resources>

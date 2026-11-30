@@ -291,6 +291,8 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         AppFrameBody(layout, coreVersion, repository, encryption)
         encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
         looks?.let { org.inkstead.app.looks.LooksDialogs(it) }
+        // An export that waited for the unlock, whatever is open.
+        WaitingExportHost()
     }
 }
 

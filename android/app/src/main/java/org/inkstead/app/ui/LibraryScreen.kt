@@ -342,7 +342,7 @@ fun LibraryScreen(
         }
     }
     // M8: export and import (SYN-21, SYN-22); null without the core API.
-    val exchange = rememberExchange(repository, snackbar)
+    val exchange = rememberExchange(repository)
 
     val actions = ItemActions(
         onOpen = onOpen,

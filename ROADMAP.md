@@ -554,6 +554,11 @@ Devices:
   times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
   once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
   (the pages beside show whole there, as on iPad), also in an Arabic notebook
+- [ ] Exports and the app lock on Android, on a phone and a tablet with a real screen lock, with Lock after on
+  Immediately and on a delay. Start a large library export, then lock the device, switch apps or let the screen go off
+  before it ends, also in two windows and after the system has ended the app. Nothing opens above the lock or by
+  itself, and no name shows. After the unlock, Inkstead asks whether to share the export or remove it, whatever is open.
+  Sharing it works, removing it leaves the notes alone, and one that didn't finish is reported. Test notes only
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set

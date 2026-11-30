@@ -60,4 +60,9 @@
     <string name="ex_finding_unsupported_detail">الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل.</string>
     <string name="ex_finding_app_links">روابط إلى ملاحظات خارج التصدير: %1$d</string>
     <string name="ex_finding_app_links_detail">ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا.</string>
+    <!-- Provisional, waiting for Ali: an export that finished while Inkstead was locked or closed, and one that did not finish. -->
+    <string name="ex_waiting_title">تصديرك جاهز</string>
+    <string name="ex_waiting_text">لم تتم مشاركته لأن Inkstead كان مقفلًا أو مغلقًا. شاركه الآن أو أزل هذه النسخة. تبقى ملاحظاتك كما هي.</string>
+    <string name="ex_waiting_remove">إزالة النسخة</string>
+    <string name="ex_export_unfinished">لم يكتمل أحد التصديرات، لذلك لم تتم مشاركة أي شيء. لم تتغير ملاحظاتك. يمكنك التصدير مجددًا.</string>
 </resources>
