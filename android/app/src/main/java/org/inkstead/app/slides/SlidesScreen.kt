@@ -246,10 +246,12 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     // External display: a Presentation on the first presentation display.
     val presentation = remember { mutableStateOf<SlidePresentation?>(null) }
     val external = settings[KnowledgeSettings.PRESENT_ON_EXTERNAL] != "never"
-    DisposableEffect(external) {
+    // Not while the app is locked: the slide leaves the other display, and comes back after the unlock.
+    val appLocked = org.inkstead.inkdesign.LocalAppLocked.current
+    DisposableEffect(external, appLocked) {
         val displays = context.getSystemService(DisplayManager::class.java)
         fun attach() {
-            if (!external || presentation.value != null) return
+            if (!external || appLocked || presentation.value != null) return
             val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull() ?: return
             val p = runCatching { SlidePresentation(context, display).also { it.show() } }.getOrNull()
             presentation.value = p

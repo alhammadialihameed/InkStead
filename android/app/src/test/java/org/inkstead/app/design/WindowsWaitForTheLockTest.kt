@@ -46,7 +46,12 @@ class WindowsWaitForTheLockTest {
     @Test
     fun theAppMakesNoWindowsAnotherWay() {
         val views = Regex("""(?<![\w])(PopupWindow|ListPopupWindow|PopupMenu|AlertDialog\.Builder|MaterialAlertDialogBuilder|Presentation)\(|[wW]indowManager\w*\??\.addView\(|DialogFragment\(""")
-        assertEquals("These windows skip the app lock's rule", emptyList<String>(), found(views, app, design))
+        // The slide on another display closes itself while the app is locked (SlidesScreen).
+        val others = found(views, app, design) { _, lines, at -> lines[at].startsWith("class SlidePresentation(") }
+        assertEquals("These windows skip the app lock's rule", emptyList<String>(), others)
+        val slides = File(app, "main/java/org/inkstead/app/slides/SlidesScreen.kt").readText()
+        assertTrue("if (!external || appLocked || presentation.value != null) return" in slides)
+        assertEquals(1, slides.split("SlidePresentation(context, display).").size - 1)
     }
 
     @Test
