@@ -25,6 +25,8 @@ use pdfium_render::prelude::{
     FPDF_TEXTPAGE, FPDF_WCHAR, FS_MATRIX, FS_POINTF, FS_RECTF, Pdfium, PdfiumLibraryBindings,
 };
 
+#[cfg(test)]
+use super::test_library;
 use crate::error::{Error, Result};
 
 /// `FPDF_ERR_PASSWORD`.
@@ -129,27 +131,64 @@ static ENGINE: Mutex<Option<&'static Engine>> = Mutex::new(None);
 static LIBRARY_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Tells the core where the PDFium library is (the app bundle on iPad, for
-/// example). Takes effect if PDFium is not loaded yet.
+/// example): then it is only loaded from there. Takes effect if PDFium is
+/// not loaded yet.
 pub fn set_library_path(path: Option<PathBuf>) {
     *LIBRARY_PATH.lock().unwrap_or_else(|e| e.into_inner()) = path;
 }
 
-fn candidates() -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    if let Some(p) = LIBRARY_PATH
+/// Where PDFium is looked for when no path is set depends on this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Platform {
+    Android,
+    /// Also iPad apps on a Mac, and Apple's other devices.
+    Ios,
+    Mac,
+    Other,
+}
+
+impl Platform {
+    fn current() -> Platform {
+        if cfg!(target_os = "android") {
+            Platform::Android
+        } else if cfg!(target_os = "macos") {
+            Platform::Mac
+        } else if cfg!(target_vendor = "apple") {
+            Platform::Ios
+        } else {
+            Platform::Other
+        }
+    }
+}
+
+/// The path the app set. The core's own tests use `INKSTEAD_PDFIUM` when
+/// there is none. Nothing else reads that variable: whoever starts the app
+/// could name any library in it.
+fn given_path() -> Option<PathBuf> {
+    LIBRARY_PATH
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
-    {
-        out.push(p);
+        .or_else(test_library)
+}
+
+#[cfg(not(test))]
+fn test_library() -> Option<PathBuf> {
+    None
+}
+
+/// The libraries to try, in order: only the `given` one when there is one.
+fn candidates(given: Option<PathBuf>, platform: Platform) -> Vec<PathBuf> {
+    if let Some(path) = given {
+        return vec![path];
     }
-    if let Some(p) = std::env::var_os("INKSTEAD_PDFIUM") {
-        out.push(PathBuf::from(p));
-    }
+    let mut out = Vec::new();
     // By name: the app's own library folder (Android jniLibs), then the
-    // system search path.
-    out.push(PathBuf::from(Pdfium::pdfium_platform_library_name()));
-    if cfg!(target_vendor = "apple") {
+    // system search path. Not on iOS, where the app brings its own.
+    if platform != Platform::Ios {
+        out.push(PathBuf::from(Pdfium::pdfium_platform_library_name()));
+    }
+    if matches!(platform, Platform::Ios | Platform::Mac) {
         out.push(PathBuf::from("@rpath/PDFium.framework/PDFium"));
         out.push(PathBuf::from(
             "@executable_path/Frameworks/PDFium.framework/PDFium",
@@ -159,6 +198,21 @@ fn candidates() -> Vec<PathBuf> {
     out
 }
 
+/// Loads the first of `paths` that is PDFium.
+fn bind(paths: &[PathBuf]) -> Result<Box<dyn PdfiumLibraryBindings>> {
+    let mut errors = Vec::new();
+    for path in paths {
+        match Pdfium::bind_to_library(path) {
+            Ok(bindings) => return Ok(bindings),
+            Err(e) => errors.push(format!("{}: {e}", path.display())),
+        }
+    }
+    Err(Error::InvalidArgument(format!(
+        "the PDF engine (PDFium) could not be loaded ({})",
+        errors.join("; ")
+    )))
+}
+
 impl Engine {
     /// The engine, loading PDFium the first time.
     pub(crate) fn get() -> Result<&'static Engine> {
@@ -166,26 +220,15 @@ impl Engine {
         if let Some(engine) = *slot {
             return Ok(engine);
         }
-        let mut errors = Vec::new();
-        for path in candidates() {
-            match Pdfium::bind_to_library(&path) {
-                Ok(bindings) => {
-                    // SAFETY: called once, before any other PDFium call.
-                    unsafe { bindings.FPDF_InitLibrary() };
-                    let engine: &'static Engine = Box::leak(Box::new(Engine {
-                        bindings,
-                        lock: Mutex::new(()),
-                    }));
-                    *slot = Some(engine);
-                    return Ok(engine);
-                }
-                Err(e) => errors.push(format!("{}: {e}", path.display())),
-            }
-        }
-        Err(Error::InvalidArgument(format!(
-            "the PDF engine (PDFium) could not be loaded ({})",
-            errors.join("; ")
-        )))
+        let bindings = bind(&candidates(given_path(), Platform::current()))?;
+        // SAFETY: called once, before any other PDFium call.
+        unsafe { bindings.FPDF_InitLibrary() };
+        let engine: &'static Engine = Box::leak(Box::new(Engine {
+            bindings,
+            lock: Mutex::new(()),
+        }));
+        *slot = Some(engine);
+        Ok(engine)
     }
 
     pub(crate) fn lock(&self) -> Guard<'_> {
@@ -840,4 +883,52 @@ pub(crate) fn png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
             .map_err(|e| Error::InvalidArgument(format!("PNG: {e}")))?;
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_given_library_is_the_only_one_tried() {
+        let given = PathBuf::from("/app/Frameworks/PDFium.framework/PDFium");
+        for platform in [
+            Platform::Android,
+            Platform::Ios,
+            Platform::Mac,
+            Platform::Other,
+        ] {
+            let paths = candidates(Some(given.clone()), platform);
+            assert_eq!(paths, [given.clone()], "{platform:?}");
+        }
+        // When it can't be loaded, the error names it.
+        let dir = tempfile::tempdir().unwrap();
+        for (name, content) in [("missing", None), ("no-library", Some("text"))] {
+            let path = dir.path().join(name);
+            if let Some(content) = content {
+                std::fs::write(&path, content).unwrap();
+            }
+            let paths = candidates(Some(path.clone()), Platform::current());
+            let error = bind(&paths).err().unwrap().to_string();
+            let start = "the PDF engine (PDFium) could not be loaded (";
+            assert!(error.contains(start), "{error}");
+            assert!(error.contains(path.to_str().unwrap()), "{error}");
+        }
+    }
+
+    #[test]
+    fn without_one_each_platform_tries_its_own() {
+        let name = PathBuf::from(Pdfium::pdfium_platform_library_name());
+        let bundle = [
+            "@rpath/PDFium.framework/PDFium",
+            "@executable_path/Frameworks/PDFium.framework/PDFium",
+            "@executable_path/Frameworks/libpdfium.dylib",
+        ]
+        .map(PathBuf::from);
+        assert_eq!(candidates(None, Platform::Android), [name.clone()]);
+        assert_eq!(candidates(None, Platform::Other), [name.clone()]);
+        assert_eq!(candidates(None, Platform::Ios), bundle);
+        let mac = candidates(None, Platform::Mac);
+        assert_eq!((&mac[0], &mac[1..]), (&name, &bundle[..]));
+    }
 }

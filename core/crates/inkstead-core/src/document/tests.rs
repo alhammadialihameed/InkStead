@@ -2,8 +2,9 @@
 
 //! Document tests with the fixtures in `tests/fixtures/documents/`. The
 //! PDF tests need the PDFium library: `core/scripts/fetch-pdfium.sh`
-//! downloads it and the tests find it through `INKSTEAD_PDFIUM`. Without it
-//! they print SKIPPED and pass.
+//! downloads it and the tests find it through `INKSTEAD_PDFIUM`. When that
+//! isn't set and there is no PDFium, they print SKIPPED and pass. When it is
+//! set and PDFium can't be loaded, they fail.
 
 use std::path::{Path, PathBuf};
 
@@ -20,9 +21,7 @@ fn fixture(name: &str) -> PathBuf {
 fn engine() -> bool {
     let ok = crate::pdf::pdf_engine_available();
     if !ok {
-        eprintln!(
-            "SKIPPED: PDFium not found. Run core/scripts/fetch-pdfium.sh and set INKSTEAD_PDFIUM to the library."
-        );
+        crate::pdf::skip_without_pdfium("PDFium could not be loaded");
     }
     ok
 }
