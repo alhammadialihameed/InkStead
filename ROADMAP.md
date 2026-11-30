@@ -308,19 +308,34 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   core walks the links and lays the graph out the same way on every device and every time; locked encrypted notes
   show their name only. Tried on the iPad simulator and the Android tablet emulator; HarmonyOS builds and passes
   its tests but has not run on a device.
-- [x] App lock and locked notebooks. On iPad, Android and HarmonyOS: Inkstead can ask for the face, finger or
-  device passcode when it opens and after a chosen time away (a setting of each device), covers every window and
-  sheet while locked, keeps the app switcher blank, and can let a quick note be written while locked. A notebook
-  can be locked: it is encrypted with the M8 password and asks for the face, finger or passcode each time it opens,
-  also while the other encrypted notes are unlocked and on every device; search, the graph, tabs, covers and
-  widgets don't show what is in it; until it is opened its title is hidden too ("Locked notebook" in the library,
-  Recent, search, tabs and the graph, a synced setting). The rules and the formats are the core's
-  ([app-lock.md](docs/formats/app-lock.md)). Clicked through on the iPad simulator (simulated Touch ID) and the
-  Android tablet emulator (a screen lock PIN); the hidden titles on both, with the stub core and then the real
-  core (a unit test on the iPad simulator and an instrumented test on the Android emulator, both against the real
-  core, and clicked through on the iPad simulator); the system check before it opens no longer names a notebook
-  whose title is hidden. HarmonyOS builds and passes its tests, quick capture while locked included, but has not run on a device.
-  Trying it on real tablets is under [Before release](#before-release).
+- [ ] App lock. On iPad, Android and HarmonyOS, Inkstead can ask for the face, finger or device passcode when it
+  opens and after a chosen time away (a setting of each device). Locked, it has to cover every window and
+  everything open in them, keep the app switcher blank, and can let a quick note be written. The rules are the
+  core's ([app-lock.md](docs/formats/app-lock.md)). Open again since 30 November 2026. These gaps were found by
+  reading the code and haven't been reproduced on a device. Fixes are being made or planned, and none is merged:
+  - HarmonyOS: the main window isn't covered, and sheets, dialogs and menus may not be either.
+  - Android: dialogs, sheets and menus that open while it's locked may not be covered.
+  - iPad and iPhone: the keyboard and VoiceOver need tests while it's locked, and so do several windows with a time
+    away.
+  - All three: requests to add a device or join a library have to wait for the unlock and be checked again right
+    before the answer. An external display has to follow the lock too. What an export does when it finishes while
+    locked still has to be checked on each platform.
+  - The quick note while locked has to be limited to that one new note. On iPad and iPhone its editor isn't. On
+    HarmonyOS it's the normal editor, and on Android a handwritten note opens in a notebook editor. What those two
+    can reach hasn't been fully checked. Android's typed note has a simple text field.
+  - Earlier checks: clicked through on the iPad simulator (simulated Touch ID) and the Android tablet emulator (a
+    screen lock PIN). HarmonyOS's builds and tests passed, but it hasn't run on a device. These checks didn't cover
+    the gaps above.
+- [x] Locked notebooks. On iPad, Android and HarmonyOS, a notebook can be locked: it is encrypted with the M8
+  password and asks for the face, finger or passcode each time it opens, also while the other encrypted notes are
+  unlocked and on every device; search, the graph, tabs, covers and widgets don't show what is in it; until it is
+  opened its title is hidden too ("Locked notebook" in the library, Recent, search, tabs and the graph, a synced
+  setting). The rules and the formats are the core's ([app-lock.md](docs/formats/app-lock.md)). Clicked through on
+  the iPad simulator (simulated Touch ID) and the Android tablet emulator (a screen lock PIN); the hidden titles on
+  both, with the stub core and then the real core (a unit test on the iPad simulator and an instrumented test on the
+  Android emulator, both against the real core, and clicked through on the iPad simulator); the system check before
+  it opens no longer names a notebook whose title is hidden. HarmonyOS builds and passes its tests, but has not run
+  on a device. Trying it on real tablets is under [Before release](#before-release).
 - [x] Phone layouts on all three platforms; Mac through the iPad app. One set of rules for a compact width
   ([design/phone.md](design/phone.md)), kept with its tests in one place per platform: a tab bar, the Notes tab as
   the sidebar (with Pinned and the folders' colors and symbols), one tab pane, panels and the graph as sheets, and a
@@ -571,7 +586,11 @@ Devices:
 - [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
 - [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and ML Kit's own usage
   reporting checked against the Play Data safety form
-- [ ] App lock and locked notebooks on real tablets (face, finger, passcode)
+- [ ] App lock, after the gaps under M9 are fixed, on real phones and tablets on all three platforms (face, finger,
+  passcode): every window and everything open in it, several windows, an external display, the quick note, requests
+  that arrive while locked, a real keyboard, and VoiceOver, TalkBack and the HarmonyOS screen reader
+- [ ] Locked notebooks on real tablets (face, finger, passcode)
+- [ ] Security checks for pairing, invites and removing devices. They're still open
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
   and every transition on a HarmonyOS tablet (none seen running yet)
