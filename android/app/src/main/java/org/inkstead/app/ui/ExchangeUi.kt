@@ -103,8 +103,11 @@ class Exchange internal constructor(
     var busy by mutableStateOf<Int?>(null)
         private set
 
-    /** Exports the item at [path] ("" is the whole library) as [format]. */
-    fun export(path: String, format: ExportFormat) {
+    /**
+     * Exports the item at [path] ("" is the whole library) as [format]. [withHistory] adds every note's history to a
+     * .zip of the whole library; the core leaves it out of anything else (SYN-21: off).
+     */
+    fun export(path: String, format: ExportFormat, withHistory: Boolean = false) {
         val support = ports.support ?: return
         if (busy != null) return
         busy = R.string.ex_exporting
@@ -113,7 +116,7 @@ class Exchange internal constructor(
                 withContext(Dispatchers.IO) {
                     // Only the cache's export/ folder is shared through the FileProvider.
                     val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
-                    support.export(repository.library, path, format, dir.absolutePath, 300, false).map(::File)
+                    support.export(repository.library, path, format, dir.absolutePath, 300, withHistory).map(::File)
                 }
             }
             busy = null

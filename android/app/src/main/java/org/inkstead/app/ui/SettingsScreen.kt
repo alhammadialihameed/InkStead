@@ -1094,28 +1094,24 @@ private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow
  */
 @Composable
 private fun ExportLibraryCard() {
-    val repository = remember { org.inkstead.app.editor.InkRepository.sharedOrNull() } ?: return
+    val repository = org.inkstead.app.editor.LocalInkRepository.current ?: return
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val exchange = rememberExchange(repository, snackbar) ?: return
     val ink = LocalInkColors.current
     SettingsSectionHeader(stringResource(R.string.backup_export_title))
     androidx.compose.material3.Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
-            ExportLibraryRow(exchange.busy) { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip) }
+            val busy = exchange.busy
+            SettingsLinkRow(
+                stringResource(R.string.backup_export_library),
+                // The row promises every note's history; no other export takes it along.
+                { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip, withHistory = true) },
+                "settingsExportLibrary",
+                detail = stringResource(busy ?: R.string.backup_export_library_detail),
+            )
             androidx.compose.material3.SnackbarHost(snackbar)
         }
     }
-}
-
-/** The row of [ExportLibraryCard]; [busy] is the text while an export runs. */
-@Composable
-internal fun ExportLibraryRow(busy: Int?, onExport: () -> Unit) {
-    SettingsLinkRow(
-        stringResource(R.string.backup_export_library),
-        onExport,
-        "settingsExportLibrary",
-        detail = stringResource(busy ?: R.string.backup_export_library_detail),
-    )
 }
 
 /** "What leaves this device" (flow 8, set_privacy_data): each part of Inkstead that can send anything, and when. */

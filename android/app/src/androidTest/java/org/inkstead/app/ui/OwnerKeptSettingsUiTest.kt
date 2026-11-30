@@ -22,8 +22,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.exchange.ExchangeBridge
-import org.inkstead.app.exchange.ExportFormat
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.scan.OcrBridge
 import org.junit.After
@@ -52,6 +53,10 @@ class OwnerKeptSettingsUiTest {
     private val knowledge by lazy { KnowledgeSettings.forApp(InstrumentationRegistry.getInstrumentation().targetContext) }
     private var syntaxBefore: String? = null
 
+    /** The files the share sheet would get. */
+    @Volatile
+    private var shared: List<File>? = null
+
     @After
     fun tearDown() {
         syntaxBefore?.let { knowledge.set(KnowledgeSettings.TASKS_SYNTAX, it) }
@@ -60,9 +65,17 @@ class OwnerKeptSettingsUiTest {
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     /** Settings › [group]: from the sidebar beside the library, from Today's bar on a phone. */
-    private fun open(group: SettingsGroup) {
+    private fun open(
+        group: SettingsGroup,
+        repository: InkRepository? = null,
+        ports: ExchangePorts = ExchangePorts(null) { _, _ -> },
+    ) {
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalInkRepository provides repository,
+                LocalExchangePorts provides ports,
+            ) {
                 InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
@@ -173,29 +186,31 @@ class OwnerKeptSettingsUiTest {
         assertEquals(listOf(first), settings.ocrLanguages)
     }
 
+    /** The real row, up to the share sheet: the .zip has the note and the files with its history. */
     @Test
-    fun exportTheWholeLibraryStartsTheExport() {
-        var exports = 0
-        compose.setContent { InksteadTheme { ExportLibraryRow(busy = null) { exports++ } } }
-        compose.onNodeWithTag("settingsExportLibrary").performClick()
-        compose.runOnIdle { assertEquals(1, exports) }
-    }
-
-    /** The row's export itself, up to the share sheet. */
-    @Test
-    fun theWholeLibraryBecomesOneZip() {
+    fun exportTheWholeLibraryTakesItsHistory() {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
-        val support = ExchangeBridge.support
-        assumeTrue("needs the core's export", support != null)
+        assumeTrue("needs the core's export", ExchangeBridge.support != null)
         val lib = FlowLibrary("settings-okr")
         try {
-            File(lib.root, "Waves.md").writeText("# Waves\n")
-            val out = File(lib.dir, "out").apply { mkdirs() }
-            val files = support!!.export(lib.repository.library, "", ExportFormat.Zip, out.absolutePath, 300, false).map(::File)
+            val note = lib.repository.library.createNote("", "Waves")
+            lib.repository.library.openNote(note.path).apply {
+                setText("# Waves\n\nSaved once.\n")
+                save()
+            }
+            val ports = ExchangePorts(ExchangeBridge.support) { _, files -> shared = files }
+            open(SettingsGroup.Backup, lib.repository, ports)
+            compose.onNodeWithText(text(R.string.backup_export_library_detail)).performScrollTo().assertExists()
+            compose.onNodeWithTag("settingsExportLibrary").performScrollTo().performClick()
+            compose.waitOrSay("the exported .zip", 30_000) { shared != null }
+            val files = shared.orEmpty()
             assertEquals(1, files.size)
             ZipFile(files[0]).use { zip ->
-                val names = zip.entries().asSequence().map { it.name }.toList()
-                assertTrue("no Waves.md in $names", names.any { it.endsWith("Waves.md") })
+                val entries = zip.entries().asSequence().toList()
+                val names = entries.map { it.name }
+                assertTrue("no Waves.md in $names", names.any { it.endsWith("/Waves.md") })
+                // Files, not just the folder.
+                assertTrue("no history in $names", entries.any { "/.inkstead/crdt/" in it.name && !it.isDirectory && it.size > 0 })
             }
         } finally {
             lib.delete()
