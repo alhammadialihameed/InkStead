@@ -81,4 +81,6 @@
     <!-- Provisional, waiting for Ali: a shared link that wasn't kept. -->
     <string name="share_full">De laatste link die je deelde, is niet bewaard omdat er al te veel wachten. Wacht tot die klaar zijn en deel hem dan opnieuw.</string>
     <string name="share_too_old">Een link die je deelde, wachtte langer dan 10 minuten en is niet bewaard. Deel hem opnieuw.</string>
+    <!-- Provisional, waiting for Ali: the request was gone before the answer. -->
+    <string name="pair_gone">Dat verzoek is voorbij. Je antwoord is niet verstuurd.</string>
 </resources>

@@ -22,9 +22,7 @@ object PairingAnswers {
      * Answers [seen], the request the person saw. Both checks run on the thread that answers, right
      * before the answer. A tap made before the lock whose turn comes after it changes nothing.
      *
-     * The core's answer has no request id, so it could still go to a request that takes [seen]'s
-     * place between the check and the call, or that has the same name, platform and code. Only an
-     * id in the core can rule that out.
+     * The core will check the request too, once its requests have an id.
      */
     fun answer(sync: LibrarySync, seen: PairingRequest, accept: Boolean, locked: () -> Boolean): Result {
         if (sync.pairingRequest() != seen) return Result.Gone

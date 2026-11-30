@@ -210,6 +210,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         else -> Answer.TurnedAway
                     }
                     if (result == PairingAnswers.Result.Sent) answered = to
+                    if (result == PairingAnswers.Result.Gone) repository.notePairingGone()
                 }
                 .onFailure {
                     answer = Answer.None
@@ -570,6 +571,7 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                 else -> Answer.TurnedAway
                             }
                             if (result == PairingAnswers.Result.Sent) answered = request
+                            if (result == PairingAnswers.Result.Gone) repository.notePairingGone()
                         }
                         .onFailure {
                             answer = Answer.None

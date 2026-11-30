@@ -449,6 +449,13 @@ private fun AppFrameBody(
             ?: uiResources.getString(R.string.pair_missed_many)
         scope.launch { snackbar.showSnackbar(text, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long) }
     }
+    // The request the person answered was gone by then: nothing was added or turned away.
+    var seenGone by remember(repository) { mutableStateOf(repository.pairingGone) }
+    LaunchedEffect(repository.pairingGone, appLocked) {
+        if (appLocked || repository.pairingGone == seenGone) return@LaunchedEffect
+        seenGone = repository.pairingGone
+        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.pair_gone)) }
+    }
     // A library that was joined while the app was locked, when the system ended the app before the unlock.
     LaunchedEffect(repository, appLocked) {
         if (!appLocked) {

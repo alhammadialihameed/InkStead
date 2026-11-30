@@ -81,4 +81,6 @@
     <!-- Provisional, waiting for Ali: a shared link that wasn't kept. -->
     <string name="share_full">The last link you shared wasn\'t kept, because too many are waiting. Let those finish, then share it again.</string>
     <string name="share_too_old">A link you shared waited more than 10 minutes, so it wasn\'t saved. Share it again.</string>
+    <!-- Provisional, waiting for Ali: the request was gone before the answer. -->
+    <string name="pair_gone">That request has ended. Your answer wasn\'t sent.</string>
 </resources>

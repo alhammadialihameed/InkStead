@@ -451,6 +451,14 @@ class InkRepository(
         missedPairings = (missedPairings + before.deviceName).distinct()
     }
 
+    /** Counts answers that went nowhere because the request the person saw was gone; the frame says so. */
+    var pairingGone by mutableIntStateOf(0)
+        private set
+
+    fun notePairingGone() {
+        pairingGone++
+    }
+
     /** The names in [missedPairings], to tell the person once. Main thread, and only after the unlock. */
     fun takeMissedPairings(): List<String> = missedPairings.also { missedPairings = emptyList() }
 

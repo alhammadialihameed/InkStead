@@ -539,6 +539,15 @@ Devices:
   times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
   once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
   (the pages beside show whole there, as on iPad), also in an Arabic notebook
+- [ ] Nothing above the app lock on Android, on a phone and a tablet with a real screen lock (Android 10, 12 and 13 or
+  later), with Lock after on Immediately. Try each with something open before the lock and again after it: a dialog, a
+  sheet, a menu, a popover, the time picker, an image, a password field and the question about a new device. Nothing
+  shows above the lock screen, and nothing behind it takes a touch, the pen, a key or a shortcut from a real keyboard,
+  or a command from TalkBack or Switch Access. After the unlock, it's all there again with its text.
+  Do it again after turning the device, with the system ending the app while it's locked, in two windows, and with a
+  slide on another display. Also: a new device that asks, gives up or is answered around the lock, over the server,
+  the same Wi-Fi and a cloud folder; someone who asks to join a shared library; a join that finishes while locked; a
+  link, an invite and a shared page while locked; and signing in to a cloud and OneNote with another redirect first
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set
