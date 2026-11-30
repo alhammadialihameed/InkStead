@@ -496,7 +496,10 @@ cd apple
 ./scripts/generate.sh         # embeds Frameworks/PDFium.xcframework when present
 ```
 
-The app sets `INKSTEAD_PDFIUM` to the embedded `PDFium.framework/PDFium` before it opens the library.
+The app gives the core the path of the embedded `PDFium.framework/PDFium` (`setPdfiumLibraryPath`) before it opens
+the library. It removes an `INKSTEAD_PDFIUM` environment variable set from outside, so that never chooses the library.
+(`INKSTEAD_PDFIUM=YES` or `NO` in `generate.sh` only says whether the framework is embedded.)
+`tools/pdfium-load-check/README.md` has the checks for a release build.
 Without PDFium the reader still shows PDFs with PDFKit and excerpts are drawn by PDFKit; export then fails
 with the core's error.
 Xcode resolves the Readium package on first open (File › Packages › Resolve Package Versions).
