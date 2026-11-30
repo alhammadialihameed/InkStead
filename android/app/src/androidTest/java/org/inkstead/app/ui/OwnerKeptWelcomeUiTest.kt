@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.design.InksteadTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,5 +33,16 @@ class OwnerKeptWelcomeUiTest {
         compose.waitForTag("onboardingLanguage-Arabic")
         compose.waitForText("العربية")
         compose.waitForTag("onboardingLanguage-System")
+    }
+
+    /** The menu alone: through the app's settings, the choice would change the test device's app language. */
+    @Test
+    fun aLanguageCanBeChosen() {
+        var picked: LanguageChoice? = null
+        compose.setContent { InksteadTheme { WelcomeLanguageMenu(LanguageChoice.System) { picked = it } } }
+        compose.onNodeWithTag("onboardingLanguage").performClick()
+        compose.waitForTag("onboardingLanguage-Arabic")
+        compose.onNodeWithTag("onboardingLanguage-Arabic").performClick()
+        compose.runOnIdle { assertEquals(LanguageChoice.Arabic, picked) }
     }
 }

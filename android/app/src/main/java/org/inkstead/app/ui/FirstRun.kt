@@ -308,10 +308,16 @@ fun BrandMark(modifier: Modifier = Modifier) {
 @Composable
 private fun WelcomeLanguage() {
     val settings = LocalAppSettings.current ?: return
+    WelcomeLanguageMenu(settings.language) { settings.updateLanguage(it) }
+}
+
+/** The button of [WelcomeLanguage] and its menu. */
+@Composable
+internal fun WelcomeLanguageMenu(language: LanguageChoice, onPick: (LanguageChoice) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         InkButton(
-            languageLabel(settings.language),
+            languageLabel(language),
             { open = true },
             style = InkButtonStyle.Quiet,
             icon = painterResource(R.drawable.ic_globe),
@@ -323,7 +329,7 @@ private fun WelcomeLanguage() {
                     text = { Text(languageLabel(choice)) },
                     onClick = {
                         open = false
-                        settings.updateLanguage(choice)
+                        onPick(choice)
                     },
                     modifier = Modifier.testTag("onboardingLanguage-${choice.name}"),
                 )
