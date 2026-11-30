@@ -24,6 +24,23 @@ export function defaultAppLock(): AppLock {
   return lock;
 }
 
+// One change of the setting each, so it leaves what another change set.
+
+export function turnedOff(now: AppLock): AppLock {
+  const next: AppLock = { on: false, afterMinutes: now.afterMinutes, quickCapture: now.quickCapture };
+  return next;
+}
+
+export function withAfter(now: AppLock, minutes: number): AppLock {
+  const next: AppLock = { on: now.on, afterMinutes: minutes, quickCapture: now.quickCapture };
+  return next;
+}
+
+export function withQuickCapture(now: AppLock, allowed: boolean): AppLock {
+  const next: AppLock = { on: now.on, afterMinutes: now.afterMinutes, quickCapture: allowed };
+  return next;
+}
+
 /** The rules the core has; see docs/formats/app-lock.md. */
 export interface AppLockRules {
   parse(json: string | null): AppLock;

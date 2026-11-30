@@ -911,8 +911,11 @@ for the rest of the app: what may not act or show while locked waits there for t
   has "Show titles of locked notebooks" (synced, off). The stub (`core/StubEncryption.ets`) follows
   the core's rules.
 - Strings: `resources/{base,nl,ar}/element/string_applock.json`.
-- Tests: the AppLockModel, LockCovers and StubLockedNotebooks suites (rules, covers that fail, what waits for the
-  unlock, captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a
+- A change of the setting counts, and shows, only once `flush` has saved it (`LockSetting`, with the preferences in
+  `LockPreferences`). One that can't be saved is taken out of the preferences again, and the screen says so. Changes
+  run one at a time, and each changes only its own part.
+- Tests: the AppLockModel, LockCovers, LockSetting and StubLockedNotebooks suites (rules, covers that fail, saving
+  that fails, what waits for the unlock, captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a
   device, without the system's prompt (`applock.test` and `applock.fail`, debug builds only).
 - None of the app lock has run on a device yet (the phone and tablet emulator images are China-only). The steps are in
   `docs/release/app-lock-harmony-device.md`. Until they pass, nothing here shows that the lock covers everything, or

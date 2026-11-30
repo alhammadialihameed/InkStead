@@ -5,9 +5,11 @@ import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { AppLockCenter } from './AppLockCenter';
-import { APP_LOCK_AFTER } from './AppLockModel';
+import { inkToast } from '../design/SheetStyle';
+import { APP_LOCK_AFTER, turnedOff, withAfter, withQuickCapture } from './AppLockModel';
+import { LockChange } from './LockSetting';
 import { autoLockLabel } from './EncryptionSettingsView';
 import { Announcer } from '../common/Accessibility';
 import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
@@ -38,6 +40,13 @@ export function lockedNotebookText(context: Context): string {
 /** "Lock after" labels: Immediately, then the encrypted notes' minute labels. */
 export function afterLabel(minutes: number): Resource {
   return minutes === 0 ? $r('app.string.applock_immediately') : autoLockLabel(minutes);
+}
+
+/** Says so when a change of the lock could not be saved. The screen still shows what is saved, so it can try again. */
+export function lockChangeDone(result: LockChange): void {
+  if (result === 'failed') {
+    inkToast({ message: $r('app.string.applock_not_saved'), duration: Motion.toastHold });
+  }
 }
 
 /** Where a lock screen is: the page, the layer above it (LockLayer) or the lock's own window (LockPage). */
@@ -152,8 +161,6 @@ export struct AppLockSettingsView {
   @StorageProp('inkstead.appLockSetting') @Watch('reload') appLockSetting: number = 0;
   @State lock: AppLock = AppLockCenter.value();
   @State available: boolean = false;
-  /** The switch, two-way bound so a failed check flips it back. */
-  @State on: boolean = false;
   onBack: () => void = () => {
   };
 
@@ -163,7 +170,6 @@ export struct AppLockSettingsView {
 
   reload(): void {
     this.lock = AppLockCenter.value();
-    this.on = this.lock.on;
     this.available = AppLockCenter.available();
   }
 
@@ -196,14 +202,12 @@ export struct AppLockSettingsView {
               .fontColor(this.available || this.lock.on ? this.c().onSurface : this.c().onSurfaceMuted)
               .layoutWeight(1)
             InkSwitch({
-              isOn: this.on,
+              isOn: this.lock.on,
               available: this.available || this.lock.on,
               label: $r('app.string.applock_toggle'),
               controlId: 'appLockToggle',
-              onToggle: (on: boolean) => {
-                this.on = on; // as the old two-way binding did
-                this.setOn(on);
-              }
+              // It shows the new choice once that is saved.
+              onToggle: (on: boolean) => this.setOn(on)
             })
           }
           .width('100%')
@@ -233,7 +237,7 @@ export struct AppLockSettingsView {
                 .width('100%')
                 .constraintSize({ minHeight: Size.hitTarget })
                 .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-                .onClick(() => this.save(m, this.lock.quickCapture))
+                .onClick(() => this.change((now: AppLock) => withAfter(now, m)))
                 .id(`appLockAfter-${m}`)
               }, (m: number) => `${m}`)
             }
@@ -251,7 +255,7 @@ export struct AppLockSettingsView {
                 isOn: this.lock.quickCapture,
                 label: $r('app.string.applock_quick_capture'),
                 controlId: 'appLockQuickCapture',
-                onToggle: (on: boolean) => this.save(this.lock.afterMinutes, on)
+                onToggle: (on: boolean) => this.change((now: AppLock) => withQuickCapture(now, on))
               })
             }
             .width('100%')
@@ -279,22 +283,20 @@ export struct AppLockSettingsView {
   private setOn(on: boolean): void {
     if (!on) {
       // Turning the lock off asks for the device's unlock first.
-      this.save(this.lock.afterMinutes, this.lock.quickCapture, false);
+      this.change((now: AppLock) => turnedOff(now));
       return;
     }
     // One check first, so nobody locks themselves out.
-    AppLockCenter.turnOn(text(getContext(this), $r('app.string.applock_check_turn_on'))).then((ok: boolean) => {
-      if (!ok) {
-        this.on = false;
-      }
+    AppLockCenter.turnOn(text(getContext(this), $r('app.string.applock_check_turn_on'))).then((r: LockChange) => {
+      lockChangeDone(r);
       this.reload();
     });
   }
 
   /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
-  private save(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
-    const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.change(next, text(getContext(this), $r('app.string.applock_check_change'))).then(() => {
+  private change(edit: (now: AppLock) => AppLock): void {
+    AppLockCenter.change(edit, text(getContext(this), $r('app.string.applock_check_change'))).then((r: LockChange) => {
+      lockChangeDone(r);
       this.reload();
     });
   }

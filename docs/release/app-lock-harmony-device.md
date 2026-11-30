@@ -72,6 +72,14 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     also after turning the lock on while they run. Turn the lock off: both name them again. Look at reminders, live
     views, service cards and recent documents too, and write down each one that shows a name or text.
 
+17. **Saving the setting.** In a debug build, use `--ps applock.fail open`, then `put`, then `flush`. With each, turn
+    the lock on, and on another run off, and change Lock after and quick capture. After a check that passes, a message
+    says that the change couldn't be saved, and the screen keeps showing the old choice. Close the app and start it
+    again: the old choice still applies. Repeat with a full disk. Then use `--ps applock.fail none`: the same changes
+    work, and still apply after a restart. Change two things quickly, also while one is still being saved: both are
+    still there after a restart. The switch may move for a moment after a tap (at most 0.15 seconds in the code), but
+    it shows the new choice only once that is saved.
+
 The device tests in `ohosTest/ets/test/AppLock.test.ets` (debug builds) also run the real lock screens and covers, but
 without the prompt. They don't replace these steps. Show once, in a copy that you throw away, that they fail:
 
@@ -79,6 +87,8 @@ without the prompt. They don't replace these steps. Show once, in a copy that yo
   open before the lock;
 - with `MarkdownEditor` instead of `LockedNote` in LockPage: `theQuickNoteOverTheLockShowsNothingElse`;
 - without `LockState.whileUnlocked` in `saveExports`: `anExportThatTheLockOvertakesWaitsForTheUnlock`;
-- without `coverFailed`: `withoutAnyCoverInksteadLeavesAndLosesNothing`.
+- without `coverFailed`: `withoutAnyCoverInksteadLeavesAndLosesNothing`;
+- with the way main saved the setting (memory first, without waiting for `flush`) in `LockSetting.apply`: the tests in
+  the local suite `LockSetting`.
 
 Main has no `applock.test`, so the tests can't show this there.

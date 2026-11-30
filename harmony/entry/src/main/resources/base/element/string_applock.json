@@ -119,6 +119,10 @@
     {
       "name": "applock_reminder_public",
       "value": "Reminder"
+    },
+    {
+      "name": "applock_not_saved",
+      "value": "The change to the app lock couldn't be saved. Try again."
     }
   ]
 }

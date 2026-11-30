@@ -39,7 +39,8 @@ import { LocationView } from '../location/LocationModel';
 import { locationSummary } from '../location/LocationSettingsView';
 import { InkThemeSwitch } from '../design/Motion';
 import { AppLock } from 'libinkstead_ohos.so';
-import { APP_LOCK_AFTER } from '../encryption/AppLockModel';
+import { APP_LOCK_AFTER, turnedOff, withAfter, withQuickCapture } from '../encryption/AppLockModel';
+import { LockChange } from '../encryption/LockSetting';
 import { StudyReminder } from '../study/StudyReminder';
 import { DEFAULT_REMINDER_TIME, reminderParts, seenDay, TEXT_SCALES } from '../common/SettingsChoices';
 import { SeenTip, TipId } from '../common/Onboarding';
@@ -53,7 +54,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { ReaderSettings } from '../document/EpubBook';
 import { BackupCenter } from '../backup/BackupCenter';
 import { coreCrates } from './SettingsParts';
-import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
+import { afterLabel, AppLockScreen, lockChangeDone } from '../encryption/AppLockView';
 import { DeviceSettings, FingerDrawing, palmSizeOf } from '../common/DeviceSettings';
 import { WritingHand } from '../common/Onboarding';
 import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
@@ -241,7 +242,6 @@ export struct SettingsView {
   // Flow 11: "Tips you have seen".
   @State seenTips: SeenTip[] = DeviceSettings.tips.seenList();
   @State lock: AppLock = AppLockCenter.value();
-  @State lockSwitch: boolean = AppLockCenter.value().on;
   @State lockAvailable: boolean = false;
   @State penTestSheet: boolean = false;
   @State shortcutsSheet: boolean = false;
@@ -314,7 +314,6 @@ export struct SettingsView {
 
   reloadLock(): void {
     this.lock = AppLockCenter.value();
-    this.lockSwitch = this.lock.on;
     this.lockAvailable = AppLockCenter.available();
   }
 
@@ -1478,15 +1477,13 @@ export struct SettingsView {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         InkSwitch({
-          isOn: this.lockSwitch,
+          isOn: this.lock.on,
           available: this.lockAvailable || this.lock.on,
           label: $r('app.string.applock_toggle'),
           hint: this.lockAvailable ? '' : $r('app.string.applock_no_screen_lock'),
           controlId: 'appLockToggle',
-          onToggle: (on: boolean) => {
-            this.lockSwitch = on; // as the old two-way binding did
-            this.setLockOn(on);
-          }
+          // It shows the new choice once that is saved.
+          onToggle: (on: boolean) => this.setLockOn(on)
         })
       }
       .width('100%')
@@ -1494,7 +1491,8 @@ export struct SettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       Divider().color(this.c().outline)
       this.switchRow($r('app.string.applock_quick_capture'), $r('app.string.applock_quick_capture_footer'), 'device',
-        this.lock.quickCapture, 'appLockQuickCapture', (on: boolean) => this.saveLock(this.lock.afterMinutes, on), this.lock.on)
+        this.lock.quickCapture, 'appLockQuickCapture', (on: boolean) => this.changeLock((now: AppLock) => withQuickCapture(now, on)),
+        this.lock.on)
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -1522,7 +1520,7 @@ export struct SettingsView {
         .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
         .enabled(this.lock.on)
         .accessibilitySelected(this.lock.afterMinutes === m)
-        .onClick(() => this.saveLock(m, this.lock.quickCapture))
+        .onClick(() => this.changeLock((now: AppLock) => withAfter(now, m)))
         .id(`appLockAfter-${m}`)
       }, (m: number) => `${m}`)
     }
@@ -1655,7 +1653,7 @@ export struct SettingsView {
 
   private setLockOn(on: boolean): void {
     if (!on) {
-      this.saveLock(this.lock.afterMinutes, this.lock.quickCapture, false);
+      this.changeLock((now: AppLock) => turnedOff(now));
       return;
     }
     // One check first, so nobody locks themselves out.
@@ -1665,24 +1663,22 @@ export struct SettingsView {
     } catch (e) {
       reason = '';
     }
-    AppLockCenter.turnOn(reason).then((ok: boolean) => {
-      if (!ok) {
-        this.lockSwitch = false;
-      }
+    AppLockCenter.turnOn(reason).then((r: LockChange) => {
+      lockChangeDone(r);
       this.reloadLock();
     });
   }
 
   /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
-  private saveLock(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
-    const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
+  private changeLock(edit: (now: AppLock) => AppLock): void {
     let reason = '';
     try {
       reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_change').id);
     } catch (e) {
       reason = '';
     }
-    AppLockCenter.change(next, reason).then(() => {
+    AppLockCenter.change(edit, reason).then((r: LockChange) => {
+      lockChangeDone(r);
       this.reloadLock();
     });
   }

@@ -119,6 +119,10 @@
     {
       "name": "applock_reminder_public",
       "value": "تذكير"
+    },
+    {
+      "name": "applock_not_saved",
+      "value": "تعذّر حفظ التغيير في قفل التطبيق. حاول مرة أخرى."
     }
   ]
 }

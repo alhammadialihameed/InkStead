@@ -119,6 +119,10 @@
     {
       "name": "applock_reminder_public",
       "value": "Herinnering"
+    },
+    {
+      "name": "applock_not_saved",
+      "value": "De wijziging van de app-vergrendeling kon niet worden opgeslagen. Probeer het opnieuw."
     }
   ]
 }
