@@ -64,10 +64,9 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     Close the app while one waits, and start it again: the app's cache has no copy left. Also lock the app while a
     save screen or share panel is open, and write down what it shows: that screen is the system's own, so the lock
     can't cover it.
-15. **The setting can't be read.** Use a test device where the app's `inkstead-privacy` preferences can't be read:
-    the app starts locked, and Unlock asks for the face, fingerprint or PIN. Once they can be read again, Unlock
-    follows them. Do the same on a device without a PIN: the app stays locked until the setting can be read or a PIN
-    is set. Write down what the person sees.
+15. **The setting can't be read.** Today a read error counts as off, so the app opens unlocked. Ali has to decide what
+    should happen instead, also on a device without a PIN. This stays open before release. Don't pass this step
+    before that decision and its tests are in.
 16. **Outside the app while the lock is on,** also while it is unlocked. Play a recording and a voice note, and run
     the study timer with a subject. The media controls say "Inkstead", and the notification doesn't name the subject,
     also after turning the lock on while they run. Turn the lock off: both name them again. Look at reminders, live

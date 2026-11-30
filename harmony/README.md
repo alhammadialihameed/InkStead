@@ -881,8 +881,8 @@ fingerprint at ATL1), the windows' privacy mode and the locked notebook calls;
 `encryption/AppLockView.ets` the lock screen and Settings › App lock. `encryption/LockState.ets` is the locked state
 for the rest of the app: what may not act or show while locked waits there for the unlock.
 
-- App lock: each ability starts it and passes the background and foreground. Until the setting is read, and while it
-  can't be read, the app counts as locked. Index and WindowPage draw the lock screen over their page. ArkUI draws
+- App lock: each ability starts it and passes the background and foreground. Until the setting has been
+  read, the app counts as locked. If reading it fails, the lock counts as off; that is open before release. Index and WindowPage draw the lock screen over their page. ArkUI draws
   sheets, dialogs, menus and popups above the page, so each window also gets two covers (`LockCovers.add`): the lock
   screen as a dialog that goes back to the top when something opens (`LockLayer`), and a window of its own
   (`LockWindow`). They go up when Inkstead is left with the lock on. Nothing under them closes, so typed text stays.
@@ -895,7 +895,7 @@ for the rest of the app: what may not act or show while locked waits there for t
   core's own time limit still applies. The second display of a presentation turns black.
 - While the lock is on, also when unlocked, media controls and the study timer's notification don't name the recording
   or the subject (`LockState.hidesNames`), and reminders leave out their text.
-- Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, its setting can't be read, or a
+- Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, or a
   locked notebook or a recovery code is open. The last two wait until it is on, or until each try failed; then they
   show without it, so nobody loses access. It is tried again when the app comes back to the front.
 - Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a typed note. The

@@ -100,8 +100,6 @@ export class AppLockCenter {
   private static privacy: boolean = false;
   /** The lock is on and Inkstead was left: it is covered already, so a return that locks never shows it first. */
   private static armed: boolean = false;
-  /** The setting could not be read, so nobody knows whether the lock is on: locked until it can, or until a check. */
-  private static unknown: boolean = false;
   /** The system's prompt came up for this lock; after that only the button asks. */
   private static asked: boolean = false;
   private static retry: number = -1;
@@ -126,7 +124,7 @@ export class AppLockCenter {
     }
     AppLockCenter.context = context;
     AppLockCenter.rules = appLockRules();
-    AppLockCenter.unknown = !AppLockCenter.readSetting();
+    AppLockCenter.readSetting();
     LockState.onLayer = () => {
       AppLockCenter.wins.forEach((w: CoveredWindow) => {
         w.raise();
@@ -140,26 +138,23 @@ export class AppLockCenter {
         AppLockCenter.lockIfDue();
       }
     };
-    AppLockCenter.setLocked(AppLockCenter.unknown ||
-      AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
+    AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
     AppLockCenter.updatePrivacy();
   }
 
-  /** False when it can't be read; then the setting stays as it was. */
-  private static readSetting(): boolean {
+  /** A read error counts as off at the first start, and later leaves the setting as it was. Open before release. */
+  private static readSetting(): void {
     const context = AppLockCenter.context;
     if (context === undefined) {
-      return false;
+      return;
     }
     try {
       const prefs = preferences.getPreferencesSync(context, { name: PREFS });
       const stored = prefs.getSync(APP_LOCK_KEY, '') as string;
       AppLockCenter.prefs = prefs;
       AppLockCenter.setting = AppLockCenter.rules.parse(stored.length > 0 ? stored : null);
-      return true;
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
-      return false;
     }
   }
 
@@ -260,7 +255,7 @@ export class AppLockCenter {
    * the background too) nothing is known, so it counts as locked.
    */
   static isLockedNow(): boolean {
-    if (AppLockCenter.context === undefined || (AppLockCenter.unknown && AppLockCenter.leftAtMs !== null)) {
+    if (AppLockCenter.context === undefined) {
       return true;
     }
     return lockedNow(AppLockCenter.rules, AppLockCenter.setting, true, AppLockCenter.locked,
@@ -271,7 +266,7 @@ export class AppLockCenter {
     if (BuildProfile.DEBUG && AppLockCenter.tested) {
       return AppLockCenter.testedCapture;
     }
-    return !AppLockCenter.unknown && AppLockCenter.rules.capturesWhileLocked(AppLockCenter.setting);
+    return AppLockCenter.rules.capturesWhileLocked(AppLockCenter.setting);
   }
 
   static save(next: AppLock): void {
@@ -283,7 +278,6 @@ export class AppLockCenter {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app lock: saving the setting failed: %{public}s', errorText(e));
     }
-    AppLockCenter.unknown = false;
     AppLockCenter.updatePrivacy();
     bump(APP_LOCK_SETTING_KEY);
     if (AppLockCenter.setting.on !== wasOn) {
@@ -321,7 +315,7 @@ export class AppLockCenter {
   static onBackground(window: string = ''): void {
     if (AppLockCenter.inFront.leave(window)) {
       AppLockCenter.leftAtMs = Date.now();
-      AppLockCenter.armed = AppLockCenter.setting.on || AppLockCenter.unknown;
+      AppLockCenter.armed = AppLockCenter.setting.on;
       AppLockCenter.updateCovers();
     }
   }
@@ -346,11 +340,7 @@ export class AppLockCenter {
   static lockIfDue(): void {
     const left = AppLockCenter.leftAtMs;
     AppLockCenter.leftAtMs = null;
-    if (AppLockCenter.unknown) {
-      AppLockCenter.unknown = !AppLockCenter.readSetting();
-    }
-    if (left !== null && (AppLockCenter.unknown ||
-      AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now()))) {
+    if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now())) {
       AppLockCenter.tested = false;
       AppLockCenter.setLocked(true);
     }
@@ -428,8 +418,8 @@ export class AppLockCenter {
    * failed is tried again here, also when Inkstead comes back to the front.
    */
   private static async updatePrivacy(): Promise<void> {
-    LockState.setHidesNames(AppLockCenter.setting.on || AppLockCenter.unknown);
-    AppLockCenter.privacy = AppLockCenter.secretsShown > 0 || AppLockCenter.unknown ||
+    LockState.setHidesNames(AppLockCenter.setting.on);
+    AppLockCenter.privacy = AppLockCenter.secretsShown > 0 ||
       AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
     const hide = AppLockCenter.privacy;
     await Promise.all(AppLockCenter.wins.map((w: CoveredWindow) => w.privacy.want(hide)));
@@ -451,15 +441,6 @@ export class AppLockCenter {
   static async unlock(reason: string): Promise<void> {
     if (!AppLockCenter.locked || AppLockCenter.checking || AppLockCenter.tested) {
       return;
-    }
-    if (AppLockCenter.unknown && AppLockCenter.readSetting()) {
-      // Now it's known: without the lock, there is nothing to ask for.
-      AppLockCenter.unknown = false;
-      if (!AppLockCenter.setting.on) {
-        AppLockCenter.setLocked(false);
-        AppLockCenter.updatePrivacy();
-        return;
-      }
     }
     AppLockCenter.checking = true;
     try {
