@@ -301,30 +301,6 @@
         }
       }
     },
-    "An export wasn't shared. Export it again." : {
-      "comment" : "Provisional, until the owner has seen it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم تتم مشاركة ملف تم تصديره. صدّره مرة أخرى."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An export wasn't shared. Export it again."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een export is niet gedeeld. Exporteer opnieuw."
-          }
-        }
-      }
-    },
     "App lock" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2161,6 +2137,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Titels van vergrendelde notitieboeken tonen"
+          }
+        }
+      }
+    },
+    "Something wasn't shared. Share it again." : {
+      "comment" : "Provisional, until the owner has seen it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تتم مشاركة شيء ما. شاركه مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something wasn't shared. Share it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iets is niet gedeeld. Deel het opnieuw."
           }
         }
       }

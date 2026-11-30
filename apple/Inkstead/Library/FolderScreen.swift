@@ -121,6 +121,8 @@ struct FolderScreen: View {
     @State private var showsAISettings = false
     // M8: export and import (SYN-21, SYN-22).
     @State private var exchange = ExchangeController()
+    /// Where each item's Share points.
+    @State private var shareAnchors = ShareAnchors()
     /// The open picker is for a vault or archive, not for files; kept until
     /// its result arrives, after the picker clears its flags.
     @State private var pickerIsExchange = false
@@ -295,6 +297,7 @@ struct FolderScreen: View {
                 ForEach(items) { entry in
                     InkTapArea(inList: true) { activate(entry) } label: {
                         EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
+                            .shareAnchor(shareAnchors.anchor(for: entry.path))
                     }
                     .listRowBackground(colors.surface)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -335,6 +338,7 @@ struct FolderScreen: View {
             ForEach(entries) { entry in
                 InkTapArea { activate(entry) } label: {
                     EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                        .shareAnchor(shareAnchors.anchor(for: entry.path))
                 }
                 .contextMenu { menu(for: entry) }
                 .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
@@ -358,6 +362,7 @@ struct FolderScreen: View {
                 ForEach(subfolders) { entry in
                     InkTapArea { activate(entry) } label: {
                         EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                            .shareAnchor(shareAnchors.anchor(for: entry.path))
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
@@ -729,8 +734,10 @@ struct FolderScreen: View {
         }
         Section {
             if entry.kind != .folder, let url = store.backend?.fileURL(for: entry.path) {
-                ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("item.share")
+                InkMenuItemButton { shareAnchors.anchor(for: entry.path).share(.file(url)) } label: {
+                    Label("Share…", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("item.share")
             }
             ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
             switch EncryptionMenu.entry(for: entry) {

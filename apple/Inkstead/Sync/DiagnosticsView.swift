@@ -12,6 +12,7 @@ struct DiagnosticsView: View {
 
     @State private var test: TestState = .idle
     @State private var logURL: URL?
+    @State private var shareAnchor = ShareAnchor()
 
     enum TestState: Equatable {
         case idle, running
@@ -72,9 +73,10 @@ struct DiagnosticsView: View {
 
             Section {
                 if let logURL {
-                    ShareLink(item: logURL) {
+                    InkButton(variant: .quiet) { shareAnchor.share(.file(logURL)) } label: {
                         Label("Export diagnostic log", systemImage: "square.and.arrow.up")
                     }
+                    .shareAnchor(shareAnchor)
                 }
             } footer: {
                 Text("The log holds times, states, counts and error messages. No note names, text, device names or keys.")

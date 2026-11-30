@@ -249,6 +249,7 @@ struct QuizRunView: View {
     @Environment(\.inkColors) private var colors
     @State private var model: QuizModel?
     @State private var exportURL: URL?
+    @State private var shareAnchor = ShareAnchor()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -478,7 +479,10 @@ struct QuizRunView: View {
                         .accessibilityIdentifier("quiz.done")
                 }
                 if let exportURL {
-                    ShareLink(item: exportURL) { SLabel("Share the quiz file", systemImage: "square.and.arrow.up") }
+                    InkButton(variant: .quiet) { shareAnchor.share(.file(exportURL)) } label: {
+                        SLabel("Share the quiz file", systemImage: "square.and.arrow.up")
+                    }
+                    .shareAnchor(shareAnchor)
                 }
             }
             .padding(Tokens.Spacing.s8)

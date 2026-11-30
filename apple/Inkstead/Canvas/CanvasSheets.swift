@@ -362,6 +362,7 @@ struct ExportSheet: View {
     @State private var chosenLayers: Set<String> = []
     @State private var tape = true
     @State private var result: URL?
+    @State private var shareAnchor = ShareAnchor()
     @Environment(\.dismiss) private var dismiss
 
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
@@ -392,9 +393,10 @@ struct ExportSheet: View {
                 InkToggle(isOn: $tape) { Text(canvas: "Include tape") }
                 Section {
                     if let result {
-                        ShareLink(item: result) {
+                        InkButton(variant: .quiet) { shareAnchor.share(.file(result)) } label: {
                             Label { Text(canvas: "Share PDF") } icon: { Image(systemName: "square.and.arrow.up") }
                         }
+                        .shareAnchor(shareAnchor)
                     } else {
                         InkButton(CanvasL10n.tr("Make PDF"), variant: .quiet) {
                             let pages = allPages ? model.pages.map(\.id) : [model.currentPage?.id].compactMap { $0 }

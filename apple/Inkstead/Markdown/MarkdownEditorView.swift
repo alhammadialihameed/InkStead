@@ -847,6 +847,7 @@ private struct TagSheetItem: Identifiable {
 /// button, the folder above the title, then undo, redo, the view switch,
 /// info, share and more.
 private struct MarkdownTitleBar: View {
+    @State private var shareAnchor = ShareAnchor()
     let model: MarkdownEditorModel
     let isCompact: Bool
     let backTitle: Text
@@ -969,12 +970,14 @@ private struct MarkdownTitleBar: View {
                 barDivider
             }
             if !isCompact, let url = model.library.fileURL(for: model.path) {
-                ShareLink(item: url) {
+                InkTapArea { shareAnchor.share(.file(url)) } label: {
                     Image(systemName: "square.and.arrow.up")
                         .foregroundStyle(colors.onSurface)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Share"))
+                .shareAnchor(shareAnchor)
             }
             InkMenuButton {
                 if isCompact && model.editorMode == .advanced {

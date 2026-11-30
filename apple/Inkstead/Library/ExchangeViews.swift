@@ -320,7 +320,7 @@ private struct ActivityPresenter: UIViewControllerRepresentable {
     func updateUIViewController(_ host: UIViewController, context: Context) {
         guard !isLocked, let shared = item, context.coordinator.shown != shared.id, host.presentedViewController == nil else { return }
         context.coordinator.shown = shared.id
-        let activity = UIActivityViewController(activityItems: shared.urls, applicationActivities: nil)
+        let activity = UIActivityViewController(activityItems: shared.urls, applicationActivities: nil) // ink-share: the lock is checked below, right before it opens
         activity.completionWithItemsHandler = { _, _, _, _ in
             context.coordinator.shown = nil
             isOpen = false

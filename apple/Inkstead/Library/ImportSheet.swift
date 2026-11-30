@@ -889,6 +889,7 @@ struct ImportReportView: View {
     @ScaledMetric(relativeTo: .body) private var issueIcon: CGFloat = 36
     /// The report as a text file, written when the report shows, for Save full report.
     @State private var reportURL: URL?
+    @State private var shareAnchor = ShareAnchor()
     @State private var unlockHelp: String?
 
     var body: some View {
@@ -1041,12 +1042,13 @@ struct ImportReportView: View {
             // The system's share sheet, from this button (a popover on iPad).
             Group {
                 if let reportURL {
-                    ShareLink(item: reportURL) { saveLabel }
+                    InkTapArea { shareAnchor.share(.file(reportURL)) } label: { saveLabel }
                 } else {
                     saveLabel.opacity(0.5)
                 }
             }
             .accessibilityIdentifier("report.save")
+            .shareAnchor(shareAnchor)
             InkTapArea {
                 store.folderRequest = summary.folder
                 onClose()

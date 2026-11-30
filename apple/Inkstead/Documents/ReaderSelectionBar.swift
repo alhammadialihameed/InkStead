@@ -39,6 +39,7 @@ protocol ReaderSelectionHost: AnyObject {
 
 /// Over a text selection: the highlight colors, then the actions and More.
 struct SelectionMenu<Host: ReaderSelectionHost>: View {
+    @State private var shareAnchor = ShareAnchor()
     let model: Host
     let onLookUp: (String) -> Void
     let onFlashcard: (String, Int) -> Void
@@ -136,7 +137,7 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
             }
             .accessibilityIdentifier("\(model.selectionIDPrefix).selection.searchBook")
             if model.allowsCopying, let text = model.selectionShareText {
-                ShareLink(item: text) {
+                InkMenuItemButton { shareAnchor.share(.text(text)) } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
                 .accessibilityIdentifier("\(model.selectionIDPrefix).selection.share")
@@ -145,6 +146,7 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
             label("More", fills: fills)
         }
         .accessibilityIdentifier("\(model.selectionIDPrefix).selection.more")
+        .shareAnchor(shareAnchor)
     }
 
     private func label(_ title: LocalizedStringKey, fills: Bool) -> some View {

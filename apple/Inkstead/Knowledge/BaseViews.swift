@@ -483,6 +483,7 @@ struct BaseTasksBar: View {
 
 /// The bar, the view switcher, the filters and the chosen layout.
 private struct BaseContent: View {
+    @State private var shareAnchor = ShareAnchor()
     @Bindable var model: BaseModel
     let compact: Bool
     let onClose: (() -> Void)?
@@ -647,13 +648,13 @@ private struct BaseContent: View {
                 if !searching { model.search = "" }
             }
             if model.isFileSource, let url = model.library.fileURL(for: model.source) {
-                ShareLink(item: url) {
+                InkTapArea { shareAnchor.share(.file(url)) } label: {
                     Image(systemName: "square.and.arrow.up")
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(k: "Share"))
+                .shareAnchor(shareAnchor)
             }
             if model.canEditView {
                 InkMenuButton {

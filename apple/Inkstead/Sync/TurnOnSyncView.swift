@@ -161,6 +161,7 @@ struct RecoveryCodeView: View {
     @State private var failure: String?
     /// The one-page PDF for Save as file.
     @State private var fileURL: URL?
+    @State private var shareAnchor = ShareAnchor()
     /// After I saved it: two parts of the code typed back (recovery-confirm).
     @State private var check: RecoveryCheck?
     @State private var typed = ["", ""]
@@ -365,11 +366,11 @@ struct RecoveryCodeView: View {
                 .accessibilityIdentifier("sync.recoveryCopy")
                 if let fileURL {
                     // A one-page PDF with the code and its QR code, saved where the person picks (Files, AirDrop, print).
-                    ShareLink(item: fileURL) {
+                    InkButton(variant: .secondary) { shareAnchor.share(.secretFile(fileURL)) } label: {
                         Label("Save as file", systemImage: "square.and.arrow.down")
                     }
-                    .buttonStyle(.inkSecondary)
                     .accessibilityIdentifier("sync.recoverySaveFile")
+                    .shareAnchor(shareAnchor)
                 }
             }
             if copied {

@@ -6,6 +6,7 @@ import UIKit
 /// The people of the open library: your name, who is in, who asks to join,
 /// and invites (SYN-24, SYN-25).
 struct ShareLibraryView: View {
+    @State private var shareAnchor = ShareAnchor()
     @Environment(LibraryStore.self) private var store
     @Environment(\.inksteadWindow) private var window
     @Environment(\.dismiss) private var dismiss
@@ -159,9 +160,10 @@ struct ShareLibraryView: View {
                         .lineLimit(wrappingAtLargeSizes: 3)
                         .accessibilityIdentifier("collab.inviteLink")
                     HStack {
-                        ShareLink(item: created.link) {
-                            Label(CLB.tr("Send…"), systemImage: "square.and.arrow.up")
+                        InkButton(CLB.tr("Send…"), systemImage: "square.and.arrow.up", variant: .quiet) {
+                            shareAnchor.share(.secretText(created.link))
                         }
+                        .shareAnchor(shareAnchor)
                         Spacer()
                         InkButton(CLB.tr("Copy"), systemImage: "doc.on.doc", variant: .quiet) {
                             UIPasteboard.general.string = created.link
@@ -331,6 +333,7 @@ private struct MemberRow: View {
 private struct InviteRow: View {
     let invite: CollabInvite
     let onRevoke: () -> Void
+    @State private var shareAnchor = ShareAnchor()
 
     var body: some View {
         HStack {
@@ -342,10 +345,8 @@ private struct InviteRow: View {
             }
             Spacer()
             if !invite.link.isEmpty {
-                ShareLink(item: invite.link) {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .buttonStyle(.borderless)
+                InkIconButton("Share", systemImage: "square.and.arrow.up") { shareAnchor.share(.secretText(invite.link)) }
+                    .shareAnchor(shareAnchor)
             }
             InkButton(CLB.tr("Revoke"), variant: .quietDanger, role: .destructive, action: onRevoke)
         }

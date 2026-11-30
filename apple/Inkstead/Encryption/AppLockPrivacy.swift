@@ -32,13 +32,13 @@ enum LockedSheet {
     static func waits(locked: Bool, isOpen: Bool) -> Bool { locked && !isOpen }
 }
 
-/// Exports that wait for the unlock. Only that one waits is kept, never its name or files, so the next launch can say
-/// that it wasn't shared.
+/// Exports and shares that wait for the unlock. Only that one waits is kept, never its name, text or files, so the next
+/// launch can say that it wasn't shared.
 @MainActor
 enum WaitingExports {
     static let key = "export.waiting"
 
-    static var lostText: String { EL.tr("An export wasn't shared. Export it again.") }
+    static var lostText: String { EL.tr("Something wasn't shared. Share it again.") }
 
     static func mark(_ id: String, waits: Bool, in defaults: UserDefaults = .standard) {
         _ = leftOver
@@ -59,30 +59,6 @@ enum WaitingExports {
     static func takeLeftOver() -> Bool {
         defer { leftOver = false }
         return leftOver
-    }
-}
-
-/// A share sheet that UIKit code opens itself.
-@MainActor
-enum UnlockedShare {
-    /// Calls `open` now, or after the unlock when the lock of `window` came on since the tap. `open` is false when its
-    /// screen has gone: then `lost` says so.
-    static func run(
-        in window: String, lock: AppLockController = .shared, defaults: UserDefaults = .standard,
-        lost: @escaping @MainActor () -> Void = { ToastCenter.post(WaitingExports.lostText) },
-        open: @escaping @MainActor () -> Bool
-    ) {
-        guard lock.isLocked(in: window) else {
-            _ = open()
-            return
-        }
-        let id = UUID().uuidString
-        WaitingExports.mark(id, waits: true, in: defaults)
-        Task {
-            await lock.unlocked(in: window)
-            WaitingExports.mark(id, waits: false, in: defaults)
-            if !open() { lost() }
-        }
     }
 }
 

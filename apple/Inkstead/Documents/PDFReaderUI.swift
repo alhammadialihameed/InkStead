@@ -12,6 +12,9 @@ import UniformTypeIdentifiers
 /// (half Split View on an 11-inch iPad, the open iPhone Duo); below it the iPhone layout, with the reader tools in a
 /// bottom bar and the page pill over the page.
 struct PDFReaderView: View {
+    /// Share's own button, and Share in More.
+    @State private var shareAnchor = ShareAnchor()
+    @State private var moreAnchor = ShareAnchor()
     @Bindable var model: PDFReaderModel
     let backTitle: Text
     let startPage: Int
@@ -100,6 +103,8 @@ struct PDFReaderView: View {
             readerBody
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationBarBackButtonHidden(true)
+                .shareAnchorBackup(shareAnchor)
+                .shareAnchorBackup(moreAnchor)
                 .toolbar { titleBarItems }
                 .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
                 .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
@@ -750,14 +755,14 @@ struct PDFReaderView: View {
     /// P3: a flattened copy straight to the share sheet, made when it is picked. More › Export as PDF… has the
     /// choices.
     private var shareButton: some View {
-        ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
-            Label("Share", systemImage: "square.and.arrow.up")
+        DocBarButton(label: "Share", id: "pdf.share") { shareAnchor.share(flattenedCopy) } content: {
+            Image(systemName: "square.and.arrow.up")
         }
-        .accessibilityIdentifier("pdf.share")
+        .shareAnchor(shareAnchor)
     }
 
-    private var flattenedCopy: FlattenedPDF {
-        FlattenedPDF(backend: model.backend, fileName: L10n.tr("\(LibraryPath.stem(model.path)) (annotated)") + ".pdf")
+    private var flattenedCopy: ShareContent {
+        FlattenedPDF(backend: model.backend, fileName: L10n.tr("\(LibraryPath.stem(model.path)) (annotated)") + ".pdf").content
     }
 
     /// The context line (the document) over the title (where you are), as the toolbar element has them. The title
@@ -880,7 +885,7 @@ struct PDFReaderView: View {
             }
             // Below 780 pt Share folds into More (the page field is Go to page… above).
             if !isNarrow, !hasRoomForAll {
-                ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
+                InkMenuItemButton { moreAnchor.share(flattenedCopy) } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
                 .accessibilityIdentifier("pdf.more.share")
@@ -950,6 +955,7 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("More"))
         .accessibilityIdentifier("pdf.more")
+        .shareAnchor(moreAnchor)
     }
 
     /// A number, or the PDF's own page label such as "xii" (DOC-04).
@@ -985,17 +991,17 @@ extension ReaderTool {
 }
 
 /// The PDF with its marks drawn into the pages, made when the share sheet asks for it (P3).
-struct FlattenedPDF: Transferable, @unchecked Sendable {
+struct FlattenedPDF: @unchecked Sendable {
     let backend: DocumentBackend
     let fileName: String
 
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .pdf) { item in
+    var content: ShareContent {
+        .made(name: fileName, type: .pdf) {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let url = dir.appendingPathComponent(item.fileName)
-            try item.backend.exportPDF(to: url.path(percentEncoded: false), flatten: true)
-            return SentTransferredFile(url)
+            let url = dir.appendingPathComponent(fileName)
+            try backend.exportPDF(to: url.path(percentEncoded: false), flatten: true)
+            return url
         }
     }
 }

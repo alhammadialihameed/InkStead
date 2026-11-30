@@ -517,7 +517,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     var onDone: ((Bool) -> Void)?
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil) // ink-share: only unlockedSheet shows a ShareSheet, and it waits for the unlock
         if let onDone {
             controller.completionWithItemsHandler = { _, completed, _, _ in onDone(completed) }
         }

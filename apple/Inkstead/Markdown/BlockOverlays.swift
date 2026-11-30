@@ -668,9 +668,11 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
     private func share(_ url: URL?) {
         guard let url else { return }
         // The lock may have come on since the tap (UI-26).
-        UnlockedShare.run(in: AppLockController.shared.window(of: window?.windowScene)) { [weak self] in
-            guard let self, self.window != nil, let controller = self.hostController else { return false }
-            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        let lock = AppLockController.shared
+        let id = lock.windowID(of: window?.windowScene)
+        UnlockedShare.run(in: id) { [weak self] in
+            guard let self, let controller = self.hostController, id == lock.windowID(of: self.window?.windowScene),
+                  let sheet = ShareContent.file(url).sheet() else { return false }
             sheet.popoverPresentationController?.sourceView = self
             sheet.popoverPresentationController?.sourceRect = self.bounds
             controller.present(sheet, animated: true)
@@ -702,6 +704,7 @@ struct DiagramViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
+    @State private var shareAnchor = ShareAnchor()
 
     var body: some View {
         NavigationStack {
@@ -720,13 +723,18 @@ struct DiagramViewer: View {
                 )
             }
             .background(Color(uiColor: .systemBackground))
+            .shareAnchorBackup(shareAnchor)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     InkBarButton { dismiss() } label: { Text(k: "Done") }
                 }
-                if let svg, let url = DiagramExport.file(svg: svg) {
+                if let svg {
                     ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
+                        InkBarButton {
+                            if let url = DiagramExport.file(svg: svg) { shareAnchor.share(.file(url)) }
+                        } label: { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel(Text(k: "Share"))
+                        .shareAnchor(shareAnchor)
                     }
                 }
             }

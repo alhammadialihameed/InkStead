@@ -423,9 +423,10 @@ final class AppLockController {
     }
     #endif
 
-    /// The window that `scene` shows, for views that only know their scene.
-    func window(of scene: UIWindowScene?) -> String {
-        scene.flatMap { covers[ObjectIdentifier($0)]?.windowID } ?? InksteadWindow.main.id
+    /// The window that `scene` shows. Nil when that isn't known: then its lock isn't either.
+    func windowID(of scene: UIWindowScene?) -> String? {
+        guard let scene, let cover = covers[ObjectIdentifier(scene)], cover.window.windowScene === scene else { return nil }
+        return cover.windowID
     }
 
     /// The lock over `scene`, for the tests.
