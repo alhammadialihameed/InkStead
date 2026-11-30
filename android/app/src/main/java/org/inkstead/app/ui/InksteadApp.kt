@@ -825,9 +825,19 @@ private fun AppFrameBody(
             StartupTrace.planned = true
             workspace.restore(show = plan.showTabs, keepPages = plan.keepPages)
             if (plan.newNote) newNote(currentFolder)
-        } else {
-            windowPath?.let { openPath(it) }
         }
+    }
+    // That item opens as an inkstead://open link does (LinkSafety): while the app is locked it waits.
+    val windowLink = remember(windowPath) { org.inkstead.app.knowledge.LinkSafety.window(windowPath) }
+    val windowLock = org.inkstead.app.encryption.AppLockController.of(context)
+    val windowLocked = windowLock.locked
+    var windowOpened by remember(workspace) { mutableStateOf(false) }
+    LaunchedEffect(workspace, windowLink, windowLocked) {
+        val link = windowLink ?: return@LaunchedEffect
+        val step = org.inkstead.app.knowledge.LinkSafety.step(link, windowLocked, windowLock.capturesWhileLocked)
+        if (windowOpened || step != org.inkstead.app.knowledge.LinkSafety.Step.Follow) return@LaunchedEffect
+        windowOpened = true
+        openPath(link.path, link.line)
     }
     val switcher: @Composable () -> Unit = {
         if (showSwitcher) {

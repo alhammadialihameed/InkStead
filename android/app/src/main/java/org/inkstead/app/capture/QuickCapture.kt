@@ -89,6 +89,30 @@ object LockedCaptures {
 }
 
 /**
+ * Quick capture over the device's lock screen, by its setting. The manifest lets the activity show there, which the
+ * notes role needs, so the activity itself decides each time it starts.
+ */
+internal enum class OverLockScreen(val shows: Boolean) {
+    /** The device isn't locked. Once it is, this window must not stay over the lock screen. */
+    NotLocked(false),
+
+    /** Started on the lock screen, which the setting allows. */
+    Allowed(true),
+
+    /** The setting is off: nothing shows and nothing is written. */
+    Refused(false),
+    ;
+
+    companion object {
+        fun of(deviceLocked: Boolean, allowed: Boolean): OverLockScreen = when {
+            !deviceLocked -> NotLocked
+            allowed -> Allowed
+            else -> Refused
+        }
+    }
+}
+
+/**
  * Quick capture (ORG-14): a new note or handwritten page in `Inbox/`, named after the time.
  * Started by the notes role (the stylus button and the lock screen), the widget, the tile and
  * the app shortcuts. Over the lock screen it is write-only: no library, no search, no other
@@ -98,11 +122,21 @@ class QuickCaptureActivity : ComponentActivity() {
     private var unlockReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val settings = KnowledgeSettings.forApp(this)
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        val locked = keyguard?.isKeyguardLocked == true
+        val over = OverLockScreen.of(locked, settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN))
+        setShowWhenLocked(over.shows)
+        // Before the library opens or anything is drawn.
+        if (over == OverLockScreen.Refused) {
+            finish()
+            return
+        }
         if (InkRepository.sharedOrNull() == null) {
             val app = applicationContext
             Thread({ runCatching { InkRepository.shared(app).library } }, "inkstead-capture").start()
         }
-        super.onCreate(savedInstanceState)
         // M9: with the app lock on and quick capture while locked off, Inkstead's lock screen
         // comes first (UI-26).
         val appLock = org.inkstead.app.encryption.AppLockController.of(this)
@@ -111,10 +145,6 @@ class QuickCaptureActivity : ComponentActivity() {
             finish()
             return
         }
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        val locked = keyguard?.isKeyguardLocked == true
-        val settings = KnowledgeSettings.forApp(this)
-        if (locked && settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN)) setShowWhenLocked(true)
         if (!locked) LockedCaptures.items.clear()
 
         val notesRole = intent?.action == ACTION_CREATE_NOTE

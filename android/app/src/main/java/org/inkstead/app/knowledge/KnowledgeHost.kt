@@ -156,7 +156,11 @@ fun KnowledgeAppEffects(
                 org.inkstead.app.ui.SearchRequest.query = l.query
                 go(Place.Search)
             }
-            is KnowledgeRoutes.Link.Open -> openPath(l.path, l.line)
+            is KnowledgeRoutes.Link.Open -> {
+                // A reminder's bar first: a handwritten task's notebook opens at its page. The app isn't locked here.
+                org.inkstead.app.tasks.ArrivedReminder.arrive(repository, l.path)
+                openPath(l.path, l.line)
+            }
             KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
                 repository.changed()
                 openPath(it.path, null)

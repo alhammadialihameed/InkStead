@@ -539,6 +539,12 @@ Devices:
   times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
   once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
   (the pages beside show whole there, as on iPad), also in an Arabic notebook
+- [ ] What other apps can reach on Android, on real devices (Android 10, 12 and 13 or later):
+  - playback from the notification, the lock screen, a wired and a Bluetooth headset, a watch and Android Auto; with
+    the app lock on, each of them says only "Recording", with no notebook name or picture;
+  - quick capture from the lock screen (the stylus button, the tile and the shortcut): with its setting off, nothing
+    shows and no note is made; with it on, it works as before. A capture opened on an unlocked device goes behind the
+    lock screen when the device locks, also after it is turned
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set
