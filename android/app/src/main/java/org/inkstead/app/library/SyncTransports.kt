@@ -174,14 +174,18 @@ object TransportText {
         return path == "oauth"
     }
 
-    /** A query parameter of [url], decoded; null when missing. Fragments count too. */
+    /**
+     * A query parameter of [url], decoded; null when it is missing, there more than once or can't
+     * be decoded. Fragments count too.
+     */
     fun queryParam(url: String, name: String): String? {
         val query = url.substringAfter('?', "").replace('#', '&')
-        if (query.isEmpty()) return null
+        if (query.isEmpty() || query.length > LinkQuery.MAX_LENGTH) return null
         return query.split('&')
-            .firstOrNull { it.substringBefore('=') == name }
+            .filter { it.substringBefore('=') == name }
+            .singleOrNull()
             ?.substringAfter('=', "")
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+            ?.let(LinkQuery::decode)
     }
 
     /** True when the provider sent the user back without a code (cancelled or refused). */

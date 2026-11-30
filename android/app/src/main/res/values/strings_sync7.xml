@@ -78,4 +78,7 @@
     <!-- Provisional, waiting for Ali: a device whose request to be added ended while the app was locked; said after the unlock. -->
     <string name="pair_missed_one">%1$s asked to be added while Inkstead was locked. That request has ended. To add it, try again on that device.</string>
     <string name="pair_missed_many">Several devices asked to be added while Inkstead was locked. Those requests have ended. To add one, try again on that device.</string>
+    <!-- Provisional, waiting for Ali: a shared link that wasn't kept. -->
+    <string name="share_full">The last link you shared wasn\'t kept, because too many are waiting. Let those finish, then share it again.</string>
+    <string name="share_too_old">A link you shared waited more than 10 minutes, so it wasn\'t saved. Share it again.</string>
 </resources>

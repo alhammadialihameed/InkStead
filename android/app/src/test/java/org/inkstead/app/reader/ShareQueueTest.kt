@@ -67,6 +67,8 @@ class ShareQueueTest {
         clock += 3 * 24 * 3600 * 1000L
         assertNull(queue.head)
         assertNull(queue.claim())
+        // It goes when the person is told.
+        assertEquals(1, queue.dropOld())
         assertEquals(emptyList<SharedLink>(), stored)
         // One shared just now is saved.
         queue.add("https://b.example/two")
@@ -81,5 +83,36 @@ class ShareQueueTest {
         queue.claim()
         queue.done("https://a.example/one")
         assertNull(queue.head)
+    }
+
+    @Test
+    fun aFullQueueRefusesANewLinkAndKeepsEveryOneThatWaits() {
+        var stored = emptyList<SharedLink>()
+        val queue = queue { stored = it }
+        repeat(ShareQueue.MAX_LINKS) { assertNull(queue.add("https://a.example/$it")) }
+        assertEquals(ShareProblem.Full, queue.add("https://b.example/new"))
+        assertEquals(List(ShareQueue.MAX_LINKS) { "https://a.example/$it" }, stored.map { it.url })
+        // Sharing the last one again takes no extra place.
+        assertNull(queue.add("https://a.example/${ShareQueue.MAX_LINKS - 1}"))
+        // Once one is saved, there is room again.
+        queue.done(queue.claim()!!)
+        assertNull(queue.add("https://b.example/new"))
+        assertEquals("https://b.example/new", stored.last().url)
+        assertEquals(ShareProblem.TooLong, queue.add("https://c.example/" + "a".repeat(ShareQueue.MAX_URL)))
+    }
+
+    @Test
+    fun aLinkThatWaitedTooLongIsCountedWhenItGoes() {
+        var stored = emptyList<SharedLink>()
+        val queue = queue { stored = it }
+        queue.add("https://a.example/old")
+        clock += ShareQueue.MAX_AGE_MS + 1
+        queue.add("https://b.example/new")
+        // It isn't saved, and stays until it is reported.
+        assertEquals("https://b.example/new", queue.head)
+        assertEquals(2, stored.size)
+        assertEquals(1, queue.dropOld())
+        assertEquals(0, queue.dropOld())
+        assertEquals(listOf("https://b.example/new"), stored.map { it.url })
     }
 }

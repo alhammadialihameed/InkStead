@@ -2,6 +2,7 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.library.LinkQuery
 import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.ui.Place
 
@@ -49,13 +50,12 @@ object KnowledgeRoutes {
         data class Find(val query: String) : Link
     }
 
+    /** Null for a link Inkstead can't follow, also a damaged, too long or ambiguous one. Never throws. */
     fun parseLink(uri: String): Link? {
-        if (!uri.startsWith("inkstead://")) return null
+        if (!uri.startsWith("inkstead://") || uri.length > LinkQuery.MAX_LENGTH) return null
         val rest = uri.removePrefix("inkstead://")
         val host = rest.substringBefore('?').trimEnd('/')
-        val query = rest.substringAfter('?', "").split('&').filter { '=' in it }.associate {
-            it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8")
-        }
+        val query = LinkQuery.params(rest.substringAfter('?', "")) ?: return null
         return when (host) {
             "daily", "today" -> Link.Daily
             "tasks" -> Link.Go(Place.Tasks)

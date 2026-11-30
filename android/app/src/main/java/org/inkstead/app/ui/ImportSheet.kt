@@ -95,8 +95,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
@@ -262,13 +262,15 @@ class ImportFlow internal constructor(
             val redirect = if (ImportOptionsBridge.oneNoteOverride != null) {
                 "${OneNoteConfig.REDIRECT_URI}?code=stub&state=${request.state}"
             } else {
-                OneNoteRedirects.take()
+                // Only this sign-in's redirect counts: any other is ignored, and this one keeps waiting.
+                OneNoteRedirects.expect(request.state)
                 if (!CloudSignIn.open(context, request.url)) {
+                    OneNoteRedirects.forget(request.state)
                     signingIn = false
                     signInError = context.getString(R.string.ex_import_failed)
                     return@launch
                 }
-                OneNoteRedirects.urls.filterNotNull().first().also { OneNoteRedirects.take() }
+                OneNoteRedirects.urls.mapNotNull { OneNoteRedirects.take(request.state) }.first().also { OneNoteRedirects.forget(request.state) }
             }
             val session = withContext(Dispatchers.IO) {
                 runCatching {

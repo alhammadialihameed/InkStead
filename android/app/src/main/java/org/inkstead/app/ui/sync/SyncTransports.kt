@@ -326,7 +326,7 @@ class CloudSignInState internal constructor(
     internal var onJoinRedirect: (CloudProvider, String) -> Unit = { _, _ -> }
 
     /** The provider whose sign-in page is open, waiting for the redirect. */
-    val waiting: CloudProvider? get() = pending()?.first
+    val waiting: CloudProvider? get() = pending()?.provider
 
     /** The provider the core is connecting to (or joining through) now. */
     var working by mutableStateOf<CloudProvider?>(null)
@@ -334,48 +334,66 @@ class CloudSignInState internal constructor(
 
     val busy: Boolean get() = waiting != null || working != null
 
-    private fun pending(): Pair<CloudProvider, Boolean>? {
-        val value = pendingState.value ?: return null
-        val provider = CloudProvider.entries.firstOrNull { it.name == value.substringAfter(':') } ?: return null
-        return provider to value.startsWith("join:")
+    /** The sign-in that is waiting. [state] names it, and is null until the core has started it. */
+    private class Pending(val provider: CloudProvider, val join: Boolean, val state: String?)
+
+    private fun pending(): Pending? {
+        val (kind, name, state) = (pendingState.value ?: return null).split(':', limit = 3).let { Triple(it[0], it.getOrNull(1), it.getOrNull(2)) }
+        val provider = CloudProvider.entries.firstOrNull { it.name == name } ?: return null
+        return Pending(provider, join = kind == "join", state = state)
     }
 
     fun start(provider: CloudProvider, join: Boolean) {
         if (busy) return
         val clientId = CloudConfig.clientId(provider)
-        // A redirect left over from an earlier, abandoned sign-in must not finish this one.
-        OAuthRedirects.take()
-        pendingState.value = (if (join) "join:" else "connect:") + provider.name
+        val starting = (if (join) "join:" else "connect:") + provider.name
+        pendingState.value = starting
         scope.launch {
             runCatching {
                 val request = if (join) repository.cloudAuthStartForJoin(provider, clientId) else repository.cloudAuthStart(provider, clientId)
+                // Cancelled while the core was starting it.
+                if (pendingState.value != starting) return@launch
+                // Only this sign-in's redirect counts, not one left over from an earlier one or sent by someone else.
+                OAuthRedirects.expect(request.state)
+                pendingState.value = "$starting:${request.state}"
                 if (!repository.core.isNative) {
                     OAuthRedirects.deliver("${TransportText.redirectUri(provider)}?code=stub&state=${request.state}")
                 } else if (!openPage(request.url)) {
                     throw IllegalStateException(noBrowser())
                 }
             }.onFailure {
-                pendingState.value = null
+                this@CloudSignInState.cancel()
                 onFailed(it)
             }
         }
     }
 
     fun cancel() {
+        pending()?.state?.let(OAuthRedirects::forget)
         pendingState.value = null
     }
 
-    /** Hands a waiting redirect to the core, when this screen started the sign-in. */
+    /** After a rotation or a restart: this screen still waits for its own redirect, and only that one. */
+    internal fun expectAgain() {
+        pending()?.state?.let(OAuthRedirects::expect)
+    }
+
+    /**
+     * Hands the redirect of the sign-in this screen started to the core. Any other redirect changes
+     * nothing: the sign-in keeps waiting, and the real one still finishes it.
+     */
     internal suspend fun handleRedirect() {
-        val (provider, join) = pending() ?: return
-        val url = OAuthRedirects.take() ?: return
+        val signIn = pending() ?: return
+        val state = signIn.state ?: return
+        val url = OAuthRedirects.take(state) ?: return
+        OAuthRedirects.forget(state)
         pendingState.value = null
-        if (join) {
+        if (signIn.join) {
             // The join page takes over: it shows the code and waits for the other device.
-            onJoinRedirect(provider, url)
+            onJoinRedirect(signIn.provider, url)
             return
         }
-        working = provider
+        working = signIn.provider
         // onDone runs before this coroutine suspends again: the screen may leave composition
         // as soon as the new status shows.
         runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(it) }.onFailure(onFailed)
@@ -401,9 +419,11 @@ fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String
     }
     state.onDone = onDone
     state.onFailed = onFailed
-    val redirect by OAuthRedirects.urls.collectAsState()
-    LaunchedEffect(redirect, pending.value) {
-        if (redirect != null) state.handleRedirect()
+    LaunchedEffect(state) { state.expectAgain() }
+    val redirects by OAuthRedirects.urls.collectAsState()
+    LaunchedEffect(redirects, pending.value) {
+        // In the screen's scope: taking the redirect restarts this effect, which would cancel the sign-in it finishes.
+        if (redirects.isNotEmpty()) scope.launch { state.handleRedirect() }
     }
     return state
 }

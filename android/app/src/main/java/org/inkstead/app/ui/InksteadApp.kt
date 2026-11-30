@@ -626,6 +626,8 @@ private fun AppFrameBody(
         if (org.inkstead.app.knowledge.LinkSafety.share(shareLocked) == org.inkstead.app.knowledge.LinkSafety.Step.AfterUnlock) {
             return@LaunchedEffect
         }
+        // What waited too long is removed and reported below.
+        PendingShare.dropOld()
         // Read again: another screen may have taken it already.
         val url = PendingShare.claim() ?: return@LaunchedEffect
         // Clearing the pending link restarts this effect, which would cancel the saving, so it
@@ -668,6 +670,19 @@ private fun AppFrameBody(
                     }
                 }
         }
+    }
+
+    // A shared link that wasn't kept is never dropped without a word; the word waits for the unlock too.
+    LaunchedEffect(PendingShare.problem, shareLocked) {
+        if (shareLocked) return@LaunchedEffect
+        PendingShare.dropOld()
+        val text = when (PendingShare.takeProblem()) {
+            org.inkstead.app.reader.ShareProblem.Full -> R.string.share_full
+            org.inkstead.app.reader.ShareProblem.TooLong -> R.string.doc_web_page_failed
+            org.inkstead.app.reader.ShareProblem.TooOld -> R.string.share_too_old
+            null -> return@LaunchedEffect
+        }
+        scope.launch { snackbar.showSnackbar(uiResources.getString(text), withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long) }
     }
 
     // DOC-16: "Save this web page", from New › Web page or a shared link.
@@ -746,9 +761,10 @@ private fun AppFrameBody(
 
     // M8: an invite link from outside (inkstead://join?…) opens the join screen with it.
     val invite = org.inkstead.app.collab.PendingInvite.link
-    LaunchedEffect(invite, collab) {
+    // Like every link, it waits while the app is locked.
+    LaunchedEffect(invite, collab, shareLocked) {
         val link = invite ?: return@LaunchedEffect
-        if (collab == null) return@LaunchedEffect
+        if (collab == null || shareLocked) return@LaunchedEffect
         org.inkstead.app.collab.PendingInvite.link = null
         collab.joinLink = link
     }

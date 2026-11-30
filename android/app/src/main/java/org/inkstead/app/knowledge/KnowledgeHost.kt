@@ -66,7 +66,7 @@ object PendingLink {
     fun take(intent: Intent?) {
         val data = intent?.dataString ?: return
         // M8: an invite link opens the join screen instead (SYN-25).
-        if (org.inkstead.app.collab.CollabText.looksLikeInvite(data)) {
+        if (data.length <= org.inkstead.app.library.LinkQuery.MAX_LENGTH && org.inkstead.app.collab.CollabText.looksLikeInvite(data)) {
             org.inkstead.app.collab.PendingInvite.link = data
             return
         }
@@ -190,7 +190,10 @@ fun KnowledgeAppEffects(
         val uri = link ?: return@LaunchedEffect
         val l = KnowledgeRoutes.parseLink(uri)
         if (l == null) {
+            // Said after the unlock, as nothing shows above the lock.
+            if (locked) return@LaunchedEffect
             PendingLink.uri = null
+            scope.launch { snackbar?.showSnackbar(context.getString(R.string.toast_cannot_open)) }
             return@LaunchedEffect
         }
         when (LinkSafety.step(l, locked, lock.capturesWhileLocked)) {

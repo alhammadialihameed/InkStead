@@ -275,7 +275,7 @@ object SyncText {
         return qrPayload.substringAfter('?').split('&')
             .firstOrNull { it.startsWith("s=") }
             ?.removePrefix("s=")
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+            ?.let(LinkQuery::decode)
             ?.takeIf { it.isNotEmpty() && it != "lan" }
     }
 

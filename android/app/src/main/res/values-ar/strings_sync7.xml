@@ -86,4 +86,7 @@
     <!-- Provisional, waiting for Ali: a device whose request to be added ended while the app was locked; said after the unlock. -->
     <string name="pair_missed_one">طلب %1$s إضافته بينما كان Inkstead مقفلًا. انتهى ذلك الطلب. لإضافته، حاول مجددًا على ذلك الجهاز.</string>
     <string name="pair_missed_many">طلبت عدة أجهزة إضافتها بينما كان Inkstead مقفلًا. انتهت تلك الطلبات. لإضافة جهاز، حاول مجددًا عليه.</string>
+    <!-- Provisional, waiting for Ali: a shared link that wasn't kept. -->
+    <string name="share_full">لم يُحفظ آخر رابط شاركته لأن روابط كثيرة تنتظر. انتظر حتى تنتهي، ثم شاركه مجددًا.</string>
+    <string name="share_too_old">انتظر رابط شاركته أكثر من 10 دقائق، لذلك لم يُحفظ. شاركه مجددًا.</string>
 </resources>
