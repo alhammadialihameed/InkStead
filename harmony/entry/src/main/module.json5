@@ -53,6 +53,11 @@
       {
         "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
       },
+      // The task view and screenshots show nothing while the app lock is on, a locked notebook is open or a recovery
+      // code shows (UI-26): setWindowPrivacyMode fails without it. Granted at install.
+      {
+        "name": "ohos.permission.PRIVACY_WINDOW"
+      },
       // M8: unlocking encrypted notes with a fingerprint or face (User Authentication Kit, SYN-23).
       {
         "name": "ohos.permission.ACCESS_BIOMETRIC",

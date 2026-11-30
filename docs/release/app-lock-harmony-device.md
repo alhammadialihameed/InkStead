@@ -32,9 +32,14 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
 9. **Quick capture while locked, on.** Start a capture with a sheet open before the lock. Only the note shows. Writing,
    the soft keyboard, the menus, pictures and recording work. Back goes to the lock screen, which asks for the unlock.
    Lock again while the note is open: the note closes and its text is saved. Off: the capture waits for the unlock.
-10. **The second display of a presentation.** Lock while presenting. Write down what the other display shows: the lock
+10. **Task view and screenshots.** The app also didn't ask for the permission `ohos.permission.PRIVACY_WINDOW`, which
+    hiding Inkstead there needs. With the lock on, with a locked notebook open, with the recovery code on screen and
+    with a quick note over the lock: the task view shows nothing of Inkstead, also right after leaving, and a
+    screenshot and a screen recording show nothing. The log has no "privacy mode failed". With the lock off and none of
+    these open, they work as usual (the control).
+11. **The second display of a presentation.** Lock while presenting. Write down what the other display shows: the lock
     doesn't cover it today.
-11. **If the lock's window can't be made,** the log says "app lock: its window could not be shown". The lock screen in
+12. **If the lock's window can't be made,** the log says "app lock: its window could not be shown". The lock screen in
     the page is still there, but a sheet that was open could be above it. Write down any device where this happens: it
     must be fixed before release.
 
