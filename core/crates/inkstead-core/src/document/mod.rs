@@ -1567,10 +1567,10 @@ impl Document {
         Ok((Some(order), Some(pdf)))
     }
 
-    /// The recognized words of the chosen pages, in visible page points,
-    /// without those off the page or under the tape or ink of the export
-    /// (`pages`). A file that was never recognized, or whose words can't be
-    /// read, has none.
+    /// The recognized words of the chosen pages, in visible page points. A
+    /// page has them only when all of them can be seen under the ink of the
+    /// export (`pages`). A file that was never recognized, or whose words
+    /// can't be read, has none.
     #[cfg(feature = "pdfium")]
     fn export_hidden(
         &self,
@@ -1578,7 +1578,7 @@ impl Document {
         takes: &dyn Fn(u32) -> bool,
         pages: &BTreeMap<u32, crate::pdf::export::ExportPage>,
     ) -> Result<Vec<crate::pdf::notebook::HiddenPage>> {
-        use crate::pdf::shown::shown_under;
+        use crate::pdf::shown::sees_scan;
         use crate::recognize::files::{ocr_path, read_ocr};
         if !options.searchable_text {
             return Ok(Vec::new());
@@ -1597,19 +1597,23 @@ impl Document {
             let (width, height) = self.page_size(page.page)?;
             let (sx, sy) = (width / page.width, height / page.height);
             let strokes = pages.get(&page.page).map_or(&[][..], |p| &p.strokes[..]);
+            let words: Vec<([f64; 4], String)> = page
+                .words
+                .iter()
+                .map(|w| {
+                    let [x0, y0, x1, y1] = w.bbox;
+                    ([x0 * sx, y0 * sy, x1 * sx, y1 * sy], w.text.clone())
+                })
+                .collect();
+            let boxes: Vec<[f64; 4]> = words.iter().map(|(bbox, _)| *bbox).collect();
+            if !sees_scan(&boxes, (width, height), strokes) {
+                continue;
+            }
             out.push(crate::pdf::notebook::HiddenPage {
                 page: page.page,
                 width,
                 height,
-                words: page
-                    .words
-                    .iter()
-                    .map(|w| {
-                        let [x0, y0, x1, y1] = w.bbox;
-                        ([x0 * sx, y0 * sy, x1 * sx, y1 * sy], w.text.clone())
-                    })
-                    .filter(|(bbox, _)| shown_under(bbox, (width, height), strokes))
-                    .collect(),
+                words,
             });
         }
         Ok(out)

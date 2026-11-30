@@ -37,11 +37,12 @@ pub struct PdfOptions {
   that page (`/Dest`) when it is in the export. Every other link is left out, also an `inkstead://` one: it would
   carry the name or path of a note. A link box without a title shows its address only when it is one of the above.
 - **Recognized text:** per page, the words from the recognition index (`recognize`, the same data search uses)
-  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. A word is written only
-  when it is sure that a reader of this export can see it (`pdf/shown.rs`). The result must be up to date with the
-  page's ink. All the word's strokes must be in the export, where the word is, on the page and in a color that shows
-  on white. Tape, filled shapes, objects or much other ink must not cover it. Anything unsure is left out. Pages
-  never recognized have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
+  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. A page has
+  it only when **all** the ink that was read can be seen in this export (`pdf/shown.rs`): which strokes make up which
+  word is an estimate, so one hidden stroke anywhere means none for that page. The result must be up to date with the
+  page's ink. Every stroke must be in the export, on the page and in a color that shows on what is under it, and tape,
+  filled shapes, objects or much other ink must not cover it. Pages never recognized
+  have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
 - **Template:** a flag on the page renderer that skips the paper layer.
 
 **FFI:** one record instead of more positional parameters, so later options don't break the call again:
@@ -163,8 +164,8 @@ impl Document { pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExp
   (DOC-05). `LeaveOut` writes the page without the margin and clips the ink at the page edge.
 - **Searchable text:** the words of `ocr_path(file)` (`OcrFile`, page by page, the scan bar's recognition) written as
   text objects in render mode 3 through PDFium (`FPDFPageObj_NewTextObj`, `FPDFText_SetText`), on scanned pages only.
-  Pages with their own text keep it. This is the document twin of plan 1's `recognized_text`: words off the page, or
-  under tape or much other ink of the export, are left out (`pdf/shown.rs`).
+  Pages with their own text keep it. This is the document twin of plan 1's `recognized_text`: a page
+  with tape, or with a word that is off it or under much other ink of the export, has no hidden text (`pdf/shown.rs`).
 - **Protect with a password:** Apple sets it with PDFKit. PDFium can't write encryption, so for Android and HarmonyOS
   the core would need its own AES-256 writer (a PDF 2.0 security handler over the finished bytes). That's L, and a
   separate item, so it is left out here.

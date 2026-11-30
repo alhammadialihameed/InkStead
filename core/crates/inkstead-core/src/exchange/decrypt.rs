@@ -5,9 +5,10 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Read, Seek, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use age::secrecy::SecretString;
@@ -28,9 +29,15 @@ const WORK_FACTOR: u8 = 18;
 /// [`WORK_FACTOR`], so nothing higher is needed.
 const MAX_WORK_FACTOR: u8 = WORK_FACTOR;
 
-/// The longest header that is read. One with a passphrase takes about 150
-/// bytes; the parser keeps all of it in memory.
-const MAX_HEADER: u64 = 64 * 1024;
+/// The longest header that is read, with the newline of its last line. One
+/// with a passphrase takes about 150 bytes; age keeps all of it in memory.
+const MAX_HEADER: usize = 64 * 1024;
+/// How the last line of a header starts, and how long it is without its
+/// newline: 43 characters of base64 follow.
+const HEADER_END: &[u8] = b"--- ";
+const HEADER_END_LEN: usize = HEADER_END.len() + 43;
+/// What age reads between the header and the content.
+const NONCE: usize = 16;
 
 /// Why [`decrypt_export`] could not open a file. Nothing was written.
 #[derive(Debug, thiserror::Error)]
@@ -151,28 +158,90 @@ fn is_other_version(head: &[u8]) -> bool {
         .is_some_and(|v| !v.is_empty() && v.iter().all(u8::is_ascii_digit) && v != b"1")
 }
 
+/// Where a header ends, its last newline included. Its last line is the
+/// first one that starts with [`HEADER_END`], which neither a stanza nor
+/// base64 can. `None` when that isn't all there, or not as long as it is.
+fn header_len(head: &[u8]) -> Option<usize> {
+    let mut start = 0;
+    loop {
+        let line = head[start..].iter().position(|b| *b == b'\n')?;
+        if head[start..].starts_with(HEADER_END) {
+            return (line == HEADER_END_LEN).then_some(start + line + 1);
+        }
+        start += line + 1;
+    }
+}
+
+/// Reads no more than `left` bytes, or everything at `usize::MAX`. age reads
+/// each line of a header whole, however long it is, so it only gets as much
+/// as the header takes.
+struct Limited<R> {
+    from: R,
+    left: Arc<AtomicUsize>,
+}
+
+impl<R: BufRead> BufRead for Limited<R> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        let left = self.left.load(Ordering::Relaxed);
+        let buf = self.from.fill_buf()?;
+        if left == 0 && !buf.is_empty() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(&buf[..buf.len().min(left)])
+    }
+
+    fn consume(&mut self, n: usize) {
+        self.from.consume(n);
+        let left = self.left.load(Ordering::Relaxed);
+        if left != usize::MAX {
+            self.left.store(left.saturating_sub(n), Ordering::Relaxed);
+        }
+    }
+}
+
+impl<R: BufRead> Read for Limited<R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let buf = self.fill_buf()?;
+        let n = buf.len().min(out.len());
+        out[..n].copy_from_slice(&buf[..n]);
+        self.consume(n);
+        Ok(n)
+    }
+}
+
+type Content<R> =
+    age::stream::StreamReader<Limited<io::Chain<io::Cursor<Vec<u8>>, io::BufReader<R>>>>;
+
 /// The decrypted content of `src`, checked part by part as it is read.
-fn open(
+fn open(src: &Path, passphrase: &str) -> Result<Content<fs::File>, DecryptExportError> {
+    let file = fs::File::open(src).map_err(|e| DecryptExportError::io(src, e))?;
+    open_from(file, src, passphrase)
+}
+
+/// [`open`], from what is in `src`. Until the header is checked, this reads
+/// [`MAX_HEADER`] bytes, and one buffer more when the nonce is after them.
+fn open_from<R: Read>(
+    mut from: R,
     src: &Path,
     passphrase: &str,
-) -> Result<age::stream::StreamReader<io::BufReader<fs::File>>, DecryptExportError> {
-    let failed = |e| DecryptExportError::io(src, e);
-    let mut file = fs::File::open(src).map_err(failed)?;
+) -> Result<Content<R>, DecryptExportError> {
     let mut head = Vec::new();
-    (&mut file)
-        .take(MAX_HEADER)
+    (&mut from)
+        .take(MAX_HEADER as u64)
         .read_to_end(&mut head)
-        .map_err(failed)?;
+        .map_err(|e| DecryptExportError::io(src, e))?;
     if is_other_version(&head) {
         return Err(DecryptExportError::UnknownFormat);
     }
-    // The line with the header's check value ends it.
-    if !head.windows(5).any(|w| w == b"\n--- ") {
-        return Err(DecryptExportError::Damaged);
-    }
-    file.seek(io::SeekFrom::Start(0)).map_err(failed)?;
-    let decryptor = age::Decryptor::new_buffered(io::BufReader::new(file))
-        .map_err(|e| DecryptExportError::opening(src, e))?;
+    let header = header_len(&head).ok_or(DecryptExportError::Damaged)?;
+    let left = Arc::new(AtomicUsize::new(header + NONCE));
+    let limited = Limited {
+        from: io::Cursor::new(head).chain(io::BufReader::new(from)),
+        left: Arc::clone(&left),
+    };
+    let decryptor =
+        age::Decryptor::new_buffered(limited).map_err(|e| DecryptExportError::opening(src, e))?;
+    left.store(usize::MAX, Ordering::Relaxed);
     if !decryptor.is_scrypt() {
         return Err(DecryptExportError::EncryptedToKey);
     }
@@ -517,6 +586,137 @@ mod tests {
         damaged(&endless, "a header without an end");
         let late = [endless, b"\n--- ".to_vec()].concat();
         damaged(&late, "a header that is too long");
+    }
+
+    /// Fails when more than `left` bytes are read from it: the header has to
+    /// be refused or opened before.
+    struct Counted<R> {
+        from: R,
+        left: usize,
+    }
+
+    impl<R: Read> Read for Counted<R> {
+        fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+            let n = self.from.read(out)?;
+            self.left = self.left.checked_sub(n).expect("too much was read");
+            Ok(n)
+        }
+    }
+
+    /// Opens `file` followed by bytes without an end, and without a newline.
+    fn open_endless(file: &[u8], extra: usize) -> Result<(), DecryptExportError> {
+        let from = Counted {
+            from: file.chain(io::repeat(b'A')),
+            left: MAX_HEADER + extra,
+        };
+        open_from(from, Path::new("endless.age"), PASSPHRASE).map(drop)
+    }
+
+    #[test]
+    fn no_header_makes_it_read_more_than_the_limit() {
+        let start = &b"age-encryption.org/v1\n-> scrypt AAAAAAAAAAAAAAAAAAAAAA 11\n"[..];
+        let body = &[b'A'; 43][..];
+        let end = [&b"\n--- "[..], body].concat();
+        for (what, parts) in [
+            ("nothing", vec![]),
+            ("no end", vec![start, body]),
+            (
+                "a last line without an end",
+                vec![start, body, &b"\n--- "[..]],
+            ),
+            (
+                "a last line that is too short",
+                vec![start, body, b"\n--- AAAA\n"],
+            ),
+            (
+                "a last line that is too long",
+                vec![start, body, &end[..], b"A\n"],
+            ),
+            (
+                "a short one in a stanza",
+                vec![start, b"--- \n", body, &end[..], b"\n"],
+            ),
+            (
+                "a whole one in a stanza",
+                vec![start, &end[1..], b"\n", body, &end[..], b"\n"],
+            ),
+            (
+                "a stanza without an end",
+                vec![start, &[b'A'; 64][..], b"\n"],
+            ),
+        ] {
+            let error = open_endless(&parts.concat(), 0).unwrap_err();
+            assert!(
+                matches!(error, DecryptExportError::Damaged),
+                "{what}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_header_may_be_as_long_as_the_limit() {
+        // Where it ends is found, with its newline inside the limit only.
+        let end = [&b"--- "[..], &[b'A'; 43], b"\n"].concat();
+        let lines = |len: usize| {
+            let mut head = b"x\n".repeat(len / 2);
+            head.resize(len - 1, b'x');
+            head.push(b'\n');
+            head
+        };
+        let at_limit = [lines(MAX_HEADER - end.len()), end.clone()].concat();
+        assert_eq!(header_len(&at_limit), Some(MAX_HEADER));
+        let over = [lines(MAX_HEADER - end.len() + 1), end].concat();
+        assert_eq!(over[MAX_HEADER], b'\n');
+        assert_eq!(header_len(&over[..MAX_HEADER]), None);
+        assert_eq!(header_len(&over), Some(MAX_HEADER + 1));
+
+        // A real one is opened without reading any more.
+        let s = Setup::new();
+        let file = sealed(&vec![7u8; 200_000]);
+        assert_eq!(header_len(&file), Some(header_end(&file)));
+        open_endless(&file, 0).unwrap();
+        assert_eq!(s.decrypt(&file, PASSPHRASE).unwrap(), vec![7u8; 200_000]);
+    }
+
+    /// A valid header close to the limit: 98 bytes for each recipient. The
+    /// last 2 KiB are for what age adds.
+    #[test]
+    fn a_long_header_is_read_whole() {
+        let recipients: Vec<age::x25519::Recipient> = (0..(MAX_HEADER - 2048) / 98)
+            .map(|_| age::x25519::Identity::generate().to_public())
+            .collect();
+        let recipients = recipients.iter().map(|r| r as &dyn age::Recipient);
+        let encryptor = age::Encryptor::with_recipients(recipients).unwrap();
+        let file = sealed_by(encryptor, b"a backup");
+        let header = header_end(&file);
+        assert!((60_000..=MAX_HEADER).contains(&header), "{header}");
+        let error = open_endless(&file, 0).unwrap_err();
+        assert!(
+            matches!(error, DecryptExportError::EncryptedToKey),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn age_never_gets_more_than_the_limit() {
+        let left = Arc::new(AtomicUsize::new(5));
+        let mut limited = Limited {
+            from: &b"0123456789"[..],
+            left: Arc::clone(&left),
+        };
+        let mut line = Vec::new();
+        let error = limited.read_until(b'\n', &mut line).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(line, b"01234");
+        left.store(usize::MAX, Ordering::Relaxed);
+        limited.read_to_end(&mut line).unwrap();
+        assert_eq!(line, b"0123456789");
+        // At the limit and the end at once, it is only the end.
+        let mut whole = Limited {
+            from: &b"01"[..],
+            left: Arc::new(AtomicUsize::new(2)),
+        };
+        assert_eq!(whole.read_until(b'\n', &mut Vec::new()).unwrap(), 2);
     }
 
     #[test]
