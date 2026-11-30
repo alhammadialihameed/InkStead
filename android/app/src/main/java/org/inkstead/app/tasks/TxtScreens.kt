@@ -532,7 +532,14 @@ private fun LineEditDialog(title: String, initial: String, onDismiss: () -> Unit
  * an input bar that adds to the chosen day, "Add the days of a year", and "Sort and merge".
  */
 @Composable
-fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun CalendarTxtScreen(
+    repository: InkRepository,
+    path: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** Asks for a date, starting at the one given: the system's date picker. */
+    askDate: (android.content.Context, LocalDate, (LocalDate) -> Unit) -> Unit = ::askSystemDate,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -646,11 +653,10 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     KbChip(stringResource(R.string.kb_today)) { anchor = today; picked = today }
                     // Go to a date… (owner-kept rows, flow 9, `9:calendar`): the system's date picker.
                     KbChip(stringResource(R.string.calendar_go_to_date)) {
-                        android.app.DatePickerDialog(context, { _, y, m, d ->
-                            val date = LocalDate.of(y, m + 1, d)
+                        askDate(context, picked) { date ->
                             anchor = date
                             picked = date
-                        }, picked.year, picked.monthValue - 1, picked.dayOfMonth).show()
+                        }
                     }
                     KbIconButton(R.drawable.ic_chevron_right, stringResource(if (view == "month") R.string.kb_next_month else R.string.kb_next_week)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
                 }
@@ -796,4 +802,9 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
             confirmButton = { InkButton(stringResource(R.string.close), { pickDate = false }, style = InkButtonStyle.Quiet) },
         )
     }
+}
+
+/** The system's date picker, starting at [from]. */
+private fun askSystemDate(context: android.content.Context, from: LocalDate, onDate: (LocalDate) -> Unit) {
+    android.app.DatePickerDialog(context, { _, y, m, d -> onDate(LocalDate.of(y, m + 1, d)) }, from.year, from.monthValue - 1, from.dayOfMonth).show()
 }
