@@ -13,6 +13,7 @@ import appLockNowTest from './AppLockNow.test';
 import lockCoversTest from './LockCovers.test';
 import layerStackTest from './LayerStack.test';
 import lockSettingTest from './LockSetting.test';
+import quickNoteTest from './QuickNote.test';
 import windowTimesTest from './WindowTimes.test';
 import linkWritesTest from './LinkWrites.test';
 import startupQueueTest from './StartupQueue.test';
@@ -233,6 +234,7 @@ export default function testsuite() {
   lockCoversTest();
   lockSettingTest();
   layerStackTest();
+  quickNoteTest();
   windowTimesTest();
   linkWritesTest();
   startupQueueTest();

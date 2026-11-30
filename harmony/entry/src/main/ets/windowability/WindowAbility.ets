@@ -9,9 +9,8 @@ import { AppSettings } from '../common/AppSettings';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { appLibrary, isLibraryOpen } from '../core/CoreBridge';
-import { cleanExports } from '../core/ExchangeFiles';
 import { AppLockCenter } from '../encryption/AppLockCenter';
-import { LockCovers, watchInput } from '../encryption/LockCovers';
+import { LockCovers, lockTestWant, watchInput } from '../encryption/LockCovers';
 import { WINDOW_PAGE_KEY, WINDOW_PATH_KEY, WindowCenter } from '../workspace/WindowCenter';
 import { forgetWindow } from '../workspace/WorkspaceStore';
 
@@ -37,19 +36,20 @@ export default class WindowAbility extends UIAbility {
       AppSettings.init(this.context);
       DeviceSettings.init(this.context);
     }
-    cleanExports(this.context);
     this.windowId = WindowCenter.idOf(want);
     if (this.windowId.length === 0) {
       this.windowId = WindowCenter.newId();
     }
     // Also when the system brings this window back without the main one: it starts locked too (UI-26).
     AppLockCenter.start(this.context, this.windowId);
+    lockTestWant(want);
     this.storage.setOrCreate<string>(WINDOW_STORAGE_ID, this.windowId);
     this.take(want);
   }
 
   /** The same window asked for again, maybe with another item. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    lockTestWant(want);
     this.take(want);
   }
 

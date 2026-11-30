@@ -440,12 +440,12 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
 }
 
 class WaitingSetting implements WaitingStore {
-  get(): string {
-    return DeviceSettings.waitingLibrary();
+  get(): string[] {
+    return DeviceSettings.waitingLibraries();
   }
 
-  set(path: string): void {
-    DeviceSettings.setWaitingLibrary(path);
+  set(paths: string[]): void {
+    DeviceSettings.setWaitingLibraries(paths);
   }
 }
 
@@ -460,18 +460,17 @@ async function adoptUnlocked(context: common.Context, lib: InkLibrary, path: str
   return waitingLibrary.adopt<InkLibrary>(native ? path : '', () => adopt(context, lib, path, native));
 }
 
-/** At start, once Inkstead is unlocked: opens the library that still waited when the app ended. True when it did. */
+/** At start, once Inkstead is unlocked: opens the libraries that still waited when the app ended. True if any did. */
 export function openWaitingLibrary(context: common.Context): boolean {
   return waitingLibrary.openAfterStart((path: string): boolean => {
     try {
       if (!hasNativeSync() || !fs.accessSync(path)) {
         return false;
       }
-      if (isSharedLibraryPath(context, path)) {
-        switchLibrary(context, path);
-      } else {
-        switchInkLibrary(context, path, '', false);
-      }
+      const keys = libraryDirs(context).keys;
+      keysReady(keys);
+      // As right after the join or restore. null keeps the device id that the core gave it then.
+      adopt(context, inkstead.openLibraryWith(path, keys, null), path, true);
       return true;
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'core: the waiting library did not open: %{public}s', errorText(e));

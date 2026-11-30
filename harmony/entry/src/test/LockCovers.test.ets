@@ -12,7 +12,7 @@ import {
 import { Cover, CoverLoop } from '../main/ets/encryption/CoverLoop';
 import { LockState, WindowPlace } from '../main/ets/encryption/LockState';
 import { answerWhileUnlocked, PairingAnswers } from '../main/ets/encryption/PairingAnswer';
-import { WaitingLibrary, WaitingStore } from '../main/ets/encryption/WaitingLibrary';
+import { WaitingLibrary, waitingPaths, WaitingStore } from '../main/ets/encryption/WaitingLibrary';
 
 /** A cover whose steps end when the test says so, or fail the next `failures` times. */
 class FakeCover implements Cover {
@@ -60,14 +60,14 @@ class FakeAnswers implements PairingAnswers {
 
 /** The device's settings. They outlive a WaitingLibrary, as they outlive the app's process. */
 class FakeStore implements WaitingStore {
-  path: string = '';
+  saved: string = '';
 
-  get(): string {
-    return this.path;
+  get(): string[] {
+    return waitingPaths(this.saved);
   }
 
-  set(path: string): void {
-    this.path = path;
+  set(paths: string[]): void {
+    this.saved = JSON.stringify(paths);
   }
 }
 
@@ -386,7 +386,7 @@ export default function lockCoversTest() {
       });
       await later();
       expect(open).assertEqual('mine');
-      expect(store.path).assertEqual('/joined');
+      expect(store.get().join()).assertEqual('/joined');
       // The same process opens it once, by itself.
       let again = 0;
       expect(waiting.openAfterStart(() => {
@@ -397,7 +397,7 @@ export default function lockCoversTest() {
       LockState.set(false);
       expect(await joining).assertEqual('joined');
       expect(open).assertEqual('joined');
-      expect(store.path).assertEqual('');
+      expect(store.get().join()).assertEqual('');
     });
 
     it('aLibraryThatWaitedWhenTheAppEndedOpensAfterTheNextUnlock', 0, async () => {
@@ -412,14 +412,14 @@ export default function lockCoversTest() {
       // The next process. One that can't open it yet keeps it.
       const next = new WaitingLibrary(store);
       expect(next.openAfterStart(() => false)).assertFalse();
-      expect(store.path).assertEqual('/joined');
+      expect(store.get().join()).assertEqual('/joined');
       let opened = '';
       expect(next.openAfterStart((path: string) => {
         opened = path;
         return true;
       })).assertTrue();
       expect(opened).assertEqual('/joined');
-      expect(store.path).assertEqual('');
+      expect(store.get().join()).assertEqual('');
       expect(next.openAfterStart(() => true)).assertFalse();
       LockState.set(false);
       await ended;
@@ -438,11 +438,48 @@ export default function lockCoversTest() {
       });
       await later();
       expect(opened.length).assertEqual(0);
-      expect(store.path).assertEqual('/joined');
+      expect(store.get().join()).assertEqual('/restored,/joined');
       LockState.set(false);
       await Promise.all([first, second]);
       expect(opened.join()).assertEqual('restored,joined');
-      expect(store.path).assertEqual('');
+      expect(store.get().join()).assertEqual('');
+    });
+
+    it('whenTwoWaitedAsTheAppEndedBothOpenInTheirOrder', 0, async () => {
+      // A restore, which becomes the person's own library, and then a shared library.
+      const store = new FakeStore();
+      const ended = new WaitingLibrary(store);
+      LockState.set(true);
+      const both = [ended.adopt<void>('/restored', () => {
+      }), ended.adopt<void>('/shared', () => {
+      })];
+      await later();
+      const next = new WaitingLibrary(store);
+      const opened: string[] = [];
+      let canOpen = false;
+      const open = (path: string): boolean => {
+        if (path === '/restored' && !canOpen) {
+          return false;
+        }
+        opened.push(path);
+        return true;
+      };
+      // One that can't open yet doesn't stop the other, and isn't forgotten.
+      expect(next.openAfterStart(open)).assertTrue();
+      expect(opened.join()).assertEqual('/shared');
+      expect(store.get().join()).assertEqual('/restored');
+      canOpen = true;
+      expect(next.openAfterStart(open)).assertTrue();
+      expect(opened.join()).assertEqual('/shared,/restored');
+      expect(store.get().length).assertEqual(0);
+      store.set(['/restored', '/shared']);
+      opened.length = 0;
+      expect(new WaitingLibrary(store).openAfterStart(open)).assertTrue();
+      expect(opened.join()).assertEqual('/restored,/shared');
+      expect(waitingPaths('{oops').length).assertEqual(0);
+      expect(waitingPaths('{"a":1}').length).assertEqual(0);
+      LockState.set(false);
+      await Promise.all(both);
     });
 
     it('aLibraryThatCannotOpenKeepsWaitingForTheNextStart', 0, async () => {
@@ -458,7 +495,7 @@ export default function lockCoversTest() {
         failed = true;
       }
       expect(failed).assertTrue();
-      expect(store.path).assertEqual('/joined');
+      expect(store.get().join()).assertEqual('/joined');
     });
 
     it('whatEndsDoesNotShowWhatAnotherReasonStillHides', 0, () => {

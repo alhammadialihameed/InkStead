@@ -46,6 +46,13 @@ export async function startWith(parameters: Record<string, Object>): Promise<voi
   await delegator().startAbility({ bundleName: BUNDLE, abilityName: 'EntryAbility', parameters: parameters });
 }
 
+/** Starts the extra window `id`, or brings it back, with the note at `path` when it isn't ''. */
+export async function startWindow(id: string, path: string, parameters: Record<string, Object> = {}): Promise<void> {
+  parameters['inkstead.window'] = id;
+  parameters['inkstead.path'] = path;
+  await delegator().startAbility({ bundleName: BUNDLE, abilityName: 'WindowAbility', parameters: parameters });
+}
+
 /**
  * Locks the app as the app lock would, without its setting or a PIN, or takes that lock off (debug builds only). `fail`
  * names the covers that can't open meanwhile ('layer', 'window' and 'privacy', with commas; LockFaults). With

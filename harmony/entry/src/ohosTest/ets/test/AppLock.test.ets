@@ -16,6 +16,7 @@ import {
   shows,
   showsText,
   startApp,
+  startWindow,
   startWith,
   uniqueName
 } from './GateSupport';
@@ -36,6 +37,24 @@ async function typeUnsaved(driver: Driver, text: string): Promise<void> {
   await input.inputText(text);
 }
 
+const MINUTE: number = 60 * 1000;
+
+/** A new note with a name of its own, in the library's root. Returns to the library; the result is its path. */
+async function newNote(driver: Driver, stem: string): Promise<string> {
+  const name = uniqueName(stem);
+  await (await find(driver, 'newButton')).click();
+  await (await find(driver, 'new-note')).click();
+  await (await find(driver, 'noteTitle')).click();
+  const title = await find(driver, 'namePromptInput');
+  await title.clearText();
+  await title.inputText(name);
+  await (await find(driver, 'namePromptDone')).click();
+  await gone(driver, 'namePromptInput');
+  await (await find(driver, 'noteBack')).click();
+  await find(driver, 'newButton');
+  return `${name}.md`;
+}
+
 /** Whether a window of Inkstead is in front. */
 async function inFront(driver: Driver): Promise<boolean> {
   const window = await driver.findWindow({ bundleName: BUNDLE, focused: true });
@@ -49,7 +68,7 @@ export default function appLockTest() {
       await startApp(driver);
     });
     afterEach(async () => {
-      // Also after a test that failed while it was locked; without such a lock this does nothing.
+      // Also after a test that failed while it was locked or moved the clock; else this does nothing.
       await lockApp(driver, false);
     });
 
@@ -123,6 +142,64 @@ export default function appLockTest() {
       expect(await (await find(driver, 'namePromptInput')).getText()).assertEqual(typed);
       await driver.pressBack();
       await gone(driver, 'namePromptInput');
+    });
+
+    // Two real windows over each other (full screen, not next to each other), with Lock after 5 minutes. The clock of
+    // the times away moves with each start.
+    for (const mainFirst of [true, false]) {
+      it(`aWindowAwayTooLongLocksAllWhileTheOtherWasUsed_${mainFirst ? 'main' : 'extra'}`, 0, async () => {
+        const path = await newNote(driver, 'Two windows');
+        const id = uniqueName('lock').replace(' ', '');
+        const main = async (minutes: number): Promise<void> =>
+          startWith({ 'applock.test': 'timed', 'applock.clock': minutes * MINUTE });
+        const extra = async (minutes: number): Promise<void> =>
+          startWindow(id, path, { 'applock.test': 'timed', 'applock.clock': minutes * MINUTE });
+        const away = mainFirst ? main : extra;
+        const used = mainFirst ? extra : main;
+        await away(0);
+        await driver.delayMs(1500);
+        // The control: 4 minutes away while the other one is used.
+        await used(0);
+        await driver.delayMs(1500);
+        await away(4);
+        await driver.delayMs(1500);
+        expect(await shows(driver, 'appLockWindow')).assertFalse();
+        // 6 minutes away, from here.
+        await used(4);
+        await driver.delayMs(1500);
+        await away(10);
+        await find(driver, 'appLockWindow');
+        // The one that was used until now is locked too.
+        await used(10);
+        await find(driver, 'appLockWindow');
+        // Unlocked: no old time locks it again, in either window.
+        await startWith({ 'applock.test': 'off' });
+        await gone(driver, 'appLockWindow');
+        await extra(0);
+        await driver.delayMs(1500);
+        expect(await shows(driver, 'appLockWindow')).assertFalse();
+        // Its note's tab closes it.
+        await driver.pressBack();
+        await startWith({ 'applock.test': 'off' });
+        await find(driver, 'newButton');
+      });
+    }
+
+    it('onlyTheExtraWindowComesBackAndLocks', 0, async () => {
+      const path = await newNote(driver, 'One window');
+      const id = uniqueName('lock').replace(' ', '');
+      await startWith({ 'applock.test': 'timed', 'applock.clock': 0 });
+      await startWindow(id, path);
+      await driver.delayMs(1500);
+      await driver.pressHome();
+      await driver.delayMs(1500);
+      expect(await inFront(driver)).assertFalse();
+      await startWindow(id, '', { 'applock.test': 'timed', 'applock.clock': 6 * MINUTE });
+      await find(driver, 'appLockWindow');
+      expect(await shows(driver, 'noteEditor')).assertFalse();
+      await startWith({ 'applock.test': 'off' });
+      await gone(driver, 'appLockWindow');
+      await find(driver, 'newButton');
     });
 
     it('backOnTheLockLeavesAndAReturnIsStillLocked', 0, async () => {

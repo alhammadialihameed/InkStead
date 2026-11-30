@@ -3,6 +3,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { waitingPaths } from '../encryption/WaitingLibrary';
 import { parseHand, TipSession, Tips, TipStore, WritingHand } from './Onboarding';
 
 /** PEN-04 "Draw with finger". */
@@ -64,7 +65,7 @@ export class DeviceSettings {
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
   private static homeDir: string = '';
-  private static waitingDir: string = '';
+  private static waitingDirs: string[] = [];
   private static libraryUriValue: string = '';
   private static libraryInFolder: boolean = false;
   private static device: string = '';
@@ -83,7 +84,7 @@ export class DeviceSettings {
       DeviceSettings.palm = palmSizeOf(store.getSync('pen.palmSensitivity', 'medium') as string);
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
       DeviceSettings.homeDir = store.getSync('library.home', '') as string;
-      DeviceSettings.waitingDir = store.getSync('library.waiting', '') as string;
+      DeviceSettings.waitingDirs = waitingPaths(store.getSync('library.waiting', '') as string);
       DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
       DeviceSettings.libraryInFolder = store.getSync('library.cloudFolder', false) as boolean;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
@@ -161,14 +162,14 @@ export class DeviceSettings {
     DeviceSettings.write('library.home', path);
   }
 
-  /** A library that was joined or restored while Inkstead was locked: it opens after the unlock ('' for none). */
-  static waitingLibrary(): string {
-    return DeviceSettings.waitingDir;
+  /** Libraries that were joined or restored while Inkstead was locked: they open after the unlock, the oldest first. */
+  static waitingLibraries(): string[] {
+    return DeviceSettings.waitingDirs;
   }
 
-  static setWaitingLibrary(path: string): void {
-    DeviceSettings.waitingDir = path;
-    DeviceSettings.write('library.waiting', path);
+  static setWaitingLibraries(paths: string[]): void {
+    DeviceSettings.waitingDirs = paths;
+    DeviceSettings.write('library.waiting', JSON.stringify(paths));
   }
 
   /**
