@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
@@ -77,19 +79,34 @@ object ArrivedReminder {
 
     private var asked: Asked? = null
 
-    /** Takes which reminder the open intent is from; [arrive] looks it up. */
+    /** What [find] found for a reminder that was asked for. [arrival] is null when the library has no such task there. */
+    class Found internal constructor(internal val asked: Asked, val arrival: Arrival?)
+
+    /** Takes which reminder the open intent is from; [find] looks it up. */
     fun take(intent: Intent?) {
         asked = intent?.getStringExtra(Reminders.EXTRA_TASK)?.let { Asked(it, intent.getLongExtra(Reminders.EXTRA_AT, 0L)) }
     }
 
     /**
-     * Shows the bar of the reminder that was asked for, as the library knows it, over the item at [path] about to
-     * open. Nothing when the library has no such task there. Call it only when the app isn't locked.
+     * Looks up the reminder that was asked for, as the library knows it, for the item at [path]. It shows nothing, and
+     * the reminder keeps waiting until [show]. Null when no reminder was asked for.
      */
-    suspend fun arrive(repository: InkRepository, path: String) {
-        val from = asked ?: return
-        asked = null
-        current = runCatching { repository.know { arrivalFor(this, from, path) } }.getOrNull()
+    suspend fun find(repository: InkRepository, path: String): Found? {
+        val from = asked ?: return null
+        val arrival = runCatching { repository.know { arrivalFor(this, from, path) } }.getOrNull()
+        // Not a lookup that was cancelled because the app locked or another link came.
+        currentCoroutineContext().ensureActive()
+        return Found(from, arrival)
+    }
+
+    /**
+     * Shows the bar for [found] as its item opens, with [arrival] as it is now (a notebook's page is known by then).
+     * Only right after the app lock was checked. A reminder that was asked for since then keeps waiting.
+     */
+    fun show(found: Found?, arrival: Arrival?) {
+        if (found == null) return
+        if (asked == found.asked) asked = null
+        current = arrival
     }
 
     /** The arrival for [from], all from [library]; null unless its task is in the item at [path]. Blocks. */

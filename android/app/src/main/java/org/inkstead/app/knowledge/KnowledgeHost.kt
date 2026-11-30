@@ -117,6 +117,8 @@ fun knowledgeDocFor(context: Context, item: LibraryItem): OpenDoc.Knowledge? {
 fun KnowledgeAppEffects(
     repository: InkRepository,
     openPath: (String, Int?) -> Unit,
+    /** Opens the item unless the app is locked by then; the last argument runs only when it opens (OutsideOpen). */
+    openFromOutside: suspend (String, Int?, org.inkstead.app.tasks.ArrivedReminder.Found?, () -> Unit) -> Boolean,
     openDoc: (OpenDoc) -> Unit,
     go: (Place) -> Unit,
     snackbar: androidx.compose.material3.SnackbarHostState? = null,
@@ -134,19 +136,22 @@ fun KnowledgeAppEffects(
         settings.syncWriter = { key, value -> repository.setSetting(key, value) }
         Reminders.reschedule(context)
     }
+    val lock = org.inkstead.app.encryption.AppLockController.of(context)
+
+    /** Opens what was just made. When the app locked meanwhile it opens after the unlock, and is never made twice. */
+    suspend fun openMade(path: String) = OutsideOpen.untilOpened({ lock.locked }) { openFromOutside(path, null, null) {} }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(repository) {
         if (launched) return@LaunchedEffect
         launched = true
         if (settings.bool(KnowledgeSettings.DAILY_ON_LAUNCH) && PendingLink.uri == null) {
-            runCatching { repository.know { dailyNote("") } }.onSuccess { openPath(it.path, null) }
+            runCatching { repository.know { dailyNote("") } }.onSuccess { openMade(it.path) }
         }
     }
     val link = PendingLink.uri
     // Security review of ORG-20: links come from anywhere, a web page too. Nothing runs while the
     // app is locked (the effect runs again once it is unlocked), and a link that writes or records
     // asks the person first (LinkSafety).
-    val lock = org.inkstead.app.encryption.AppLockController.of(context)
     val locked = lock.locked
     suspend fun follow(l: KnowledgeRoutes.Link) {
         when (l) {
@@ -156,28 +161,25 @@ fun KnowledgeAppEffects(
                 org.inkstead.app.ui.SearchRequest.query = l.query
                 go(Place.Search)
             }
-            is KnowledgeRoutes.Link.Open -> {
-                // A reminder's bar first: a handwritten task's notebook opens at its page. The app isn't locked here.
-                org.inkstead.app.tasks.ArrivedReminder.arrive(repository, l.path)
-                openPath(l.path, l.line)
-            }
+            // Handled below: it waits until it really opens.
+            is KnowledgeRoutes.Link.Open -> Unit
             KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
                 repository.changed()
-                openPath(it.path, null)
+                openMade(it.path)
             }
             is KnowledgeRoutes.Link.Capture -> runCatching { repository.know { quickCapture(l.kind, l.via) } }.onSuccess {
                 repository.changed()
-                openPath(it.path, null)
+                openMade(it.path)
             }
             is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text, lock.locked, lock.capturesWhileLocked) } }.onSuccess {
                 repository.changed()
-                openPath(it.path, null)
+                openMade(it.path)
             }
             is KnowledgeRoutes.Link.AddToNote -> runCatching {
                 repository.know { assistantAddToNote(l.path, l.text, lock.locked, lock.capturesWhileLocked) }
             }.onSuccess {
                 repository.changed()
-                openPath(l.path, null)
+                openMade(l.path)
             }
             // Only after the person said yes: the recording starts as Voice notes opens.
             KnowledgeRoutes.Link.Record -> {
@@ -199,7 +201,15 @@ fun KnowledgeAppEffects(
         }
         when (LinkSafety.step(l, locked, lock.capturesWhileLocked)) {
             LinkSafety.Step.AfterUnlock -> return@LaunchedEffect
-            LinkSafety.Step.Follow -> {
+            LinkSafety.Step.Follow -> if (l is KnowledgeRoutes.Link.Open) {
+                // The link and its reminder keep waiting until the item really opens. If the app locks first, this
+                // starts again after the unlock.
+                OutsideOpen.untilOpened({ lock.locked }) {
+                    openFromOutside(l.path, l.line, org.inkstead.app.tasks.ArrivedReminder.find(repository, l.path)) {
+                        if (PendingLink.uri == uri) PendingLink.uri = null
+                    }
+                }
+            } else {
                 PendingLink.uri = null
                 scope.launch { follow(l) }
             }

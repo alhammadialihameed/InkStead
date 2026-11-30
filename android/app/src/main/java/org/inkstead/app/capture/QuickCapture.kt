@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,29 @@ import org.inkstead.app.ui.ThemeChoice
  */
 object LockedCaptures {
     val items = mutableStateListOf<LibraryItem>()
+
+    /** Told when the device is unlocked, with the last capture made while it was locked. Main thread. */
+    internal val onUnlock = LinkedHashSet<(LibraryItem?) -> Unit>()
+
+    private var watching = false
+
+    /** Listens for the unlock as long as the app runs, also after the capture screen has closed. */
+    fun watch(context: Context) {
+        if (watching) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = unlocked()
+        }
+        watching = runCatching {
+            context.applicationContext.registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
+        }.isSuccess
+    }
+
+    /** The device is unlocked: the next time it's locked, the list starts empty. */
+    internal fun unlocked() {
+        val last = items.lastOrNull()
+        items.clear()
+        onUnlock.toList().forEach { it(last) }
+    }
 }
 
 /**
@@ -104,8 +128,9 @@ internal enum class OverLockScreen(val shows: Boolean) {
     ;
 
     companion object {
-        fun of(deviceLocked: Boolean, allowed: Boolean): OverLockScreen = when {
-            !deviceLocked -> NotLocked
+        /** [wasUnlocked]: this screen was used on an unlocked device before, so it may show other notes. */
+        fun of(deviceLocked: Boolean, allowed: Boolean, wasUnlocked: Boolean = false): OverLockScreen = when {
+            !deviceLocked || wasUnlocked -> NotLocked
             allowed -> Allowed
             else -> Refused
         }
@@ -119,14 +144,17 @@ internal enum class OverLockScreen(val shows: Boolean) {
  * notes, only what was captured since the device was locked.
  */
 class QuickCaptureActivity : ComponentActivity() {
-    private var unlockReceiver: BroadcastReceiver? = null
+    /** Started on the lock screen, and the device hasn't been unlocked since. */
+    private var overLock by mutableStateOf(false)
+    private val onUnlock: (LibraryItem?) -> Unit = ::deviceUnlocked
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settings = KnowledgeSettings.forApp(this)
         val keyguard = getSystemService(KeyguardManager::class.java)
         val locked = keyguard?.isKeyguardLocked == true
-        val over = OverLockScreen.of(locked, settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN))
+        val wasUnlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED) == true
+        val over = OverLockScreen.of(locked, settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN), wasUnlocked)
         setShowWhenLocked(over.shows)
         // Before the library opens or anything is drawn.
         if (over == OverLockScreen.Refused) {
@@ -146,6 +174,12 @@ class QuickCaptureActivity : ComponentActivity() {
             return
         }
         if (!locked) LockedCaptures.items.clear()
+        overLock = over.shows
+        if (overLock) {
+            // Whatever "Open after unlocking" says: after the unlock this is an ordinary screen.
+            LockedCaptures.watch(this)
+            LockedCaptures.onUnlock += onUnlock
+        }
 
         val notesRole = intent?.action == ACTION_CREATE_NOTE
         val link = intent?.dataString?.let(KnowledgeRoutes::parseLink) as? KnowledgeRoutes.Link.Capture
@@ -160,8 +194,6 @@ class QuickCaptureActivity : ComponentActivity() {
             link != null -> link.via
             else -> "shortcut"
         }
-        if (locked && settings.bool(KnowledgeSettings.CAPTURE_OPEN_AFTER)) listenForUnlock()
-
         enableEdgeToEdge()
         setContent {
             val appSettings = remember { AppSettings.forApp(this) }
@@ -175,7 +207,8 @@ class QuickCaptureActivity : ComponentActivity() {
                     QuickCaptureScreen(
                         kind = kind,
                         via = via,
-                        locked = locked,
+                        locked = overLock,
+                        stillLocked = { overLock },
                         firstTime = savedInstanceState == null,
                         onOpenInApp = ::openInApp,
                         onClose = ::finish,
@@ -188,13 +221,16 @@ class QuickCaptureActivity : ComponentActivity() {
     /** Opens [item] in the app, asking to unlock first when the device is locked. */
     private fun openInApp(item: LibraryItem) {
         val keyguard = getSystemService(KeyguardManager::class.java)
+        // Once: after the person unlocked for it, the unlock is announced too.
         val go = {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(KnowledgeRoutes.openLink(item.path)))
-                    .setClass(this, KnowledgeLinkActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            finish()
+            if (!isFinishing) {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(KnowledgeRoutes.openLink(item.path)))
+                        .setClass(this, KnowledgeLinkActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                finish()
+            }
         }
         if (keyguard?.isKeyguardLocked == true) {
             keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
@@ -205,26 +241,35 @@ class QuickCaptureActivity : ComponentActivity() {
         }
     }
 
-    /** After unlocking, the last capture opens in the app (`quickCapture.openAfterUnlock`). */
-    private fun listenForUnlock() {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val last = LockedCaptures.items.lastOrNull()
-                LockedCaptures.items.clear()
-                if (last != null) openInApp(last)
-            }
-        }
-        unlockReceiver = receiver
-        runCatching { registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED) }
+    /**
+     * The device was unlocked: this screen keeps working, but never shows over the lock screen again, and what is
+     * written from now on isn't in [LockedCaptures]. With `quickCapture.openAfterUnlock` on, [last] opens in the app.
+     */
+    private fun deviceUnlocked(last: LibraryItem?) {
+        if (!overLock) return
+        overLock = false
+        setShowWhenLocked(false)
+        if (last != null && KnowledgeSettings.forApp(this).bool(KnowledgeSettings.CAPTURE_OPEN_AFTER)) openInApp(last)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // In case the unlock's announcement comes late.
+        if (overLock && getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false) LockedCaptures.unlocked()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UNLOCKED, !overLock)
     }
 
     override fun onDestroy() {
-        unlockReceiver?.let { runCatching { unregisterReceiver(it) } }
-        unlockReceiver = null
+        LockedCaptures.onUnlock -= onUnlock
         super.onDestroy()
     }
 
     companion object {
+        private const val STATE_UNLOCKED = "unlocked"
         const val ACTION_CREATE_NOTE = "android.intent.action.CREATE_NOTE"
         const val EXTRA_USE_STYLUS_MODE = "android.intent.extra.USE_STYLUS_MODE"
 
@@ -241,6 +286,8 @@ private fun QuickCaptureScreen(
     kind: String,
     via: String,
     locked: Boolean,
+    /** Read when a capture is done: the device may have been unlocked meanwhile. */
+    stillLocked: () -> Boolean,
     firstTime: Boolean,
     onOpenInApp: (LibraryItem) -> Unit,
     onClose: () -> Unit,
@@ -250,6 +297,9 @@ private fun QuickCaptureScreen(
     val scope = rememberCoroutineScope()
     var repository by remember { mutableStateOf<InkRepository?>(null) }
     var current by remember { mutableStateOf<LibraryItem?>(null) }
+    // For when the activity is made again (a rotation) on an unlocked device.
+    var currentPath by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(current) { current?.let { currentPath = it.path } }
     var failed by remember { mutableStateOf(false) }
 
     fun capture(repo: InkRepository, what: String) {
@@ -257,7 +307,7 @@ private fun QuickCaptureScreen(
             runCatching { repo.know { quickCapture(what, via) } }
                 .onSuccess {
                     repo.changed()
-                    if (locked) LockedCaptures.items.add(it)
+                    if (stillLocked()) LockedCaptures.items.add(it)
                     current = it
                 }
                 .onFailure { failed = true }
@@ -278,7 +328,7 @@ private fun QuickCaptureScreen(
             runCatching { withContext(Dispatchers.IO) { PhotoCapture.notebookWithPhoto(context, repo, f, via) } }
                 .onSuccess {
                     repo.changed()
-                    if (locked) LockedCaptures.items.add(it)
+                    if (stillLocked()) LockedCaptures.items.add(it)
                     current = it
                 }
                 .onFailure { failed = true }
@@ -294,7 +344,12 @@ private fun QuickCaptureScreen(
         }
         repository = repo
         // A recreated activity (rotation) keeps the capture it already made.
-        val kept = if (!firstTime) LockedCaptures.items.lastOrNull() else null
+        // Over the lock screen only one made since the device was locked.
+        val kept = when {
+            firstTime -> null
+            stillLocked() -> LockedCaptures.items.lastOrNull()
+            else -> currentPath?.let { path -> runCatching { repo.io { item(path) } }.getOrNull() }
+        }
         if (kept != null) current = kept else capture(repo, kind)
     }
 
