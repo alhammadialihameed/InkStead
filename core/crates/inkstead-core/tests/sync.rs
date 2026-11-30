@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use inkstead_core::sync::SyncState;
-use inkstead_core::{Library, OpenOptions};
+use inkstead_core::{Library, OpenOptions, PairingState};
 
 fn server_binary() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
@@ -160,7 +160,7 @@ fn join(from: &Device, offer: &str, server_url: Option<&str>, name: &str) -> Dev
     let request = from.lib.pairing_request().unwrap();
     assert_eq!(request.confirm_code, code);
     assert_eq!(request.device_name, name);
-    from.lib.answer_pairing(true).unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     wait_until("the request cleared", 5_000, || {
         from.lib.pairing_request().is_none()
@@ -781,15 +781,78 @@ fn pairing_waits_for_the_offering_device() {
     );
     // Nothing reached the server before the answer.
     assert_eq!(a.lib.devices().len(), 1);
-    a.lib.answer_pairing(false).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, false).unwrap();
     let err = pending.finish().err().expect("refused");
     assert!(err.to_string().contains("did not add"), "{err}");
     wait_until("the request cleared", 5_000, || {
         a.lib.pairing_request().is_none()
     });
-    assert!(a.lib.answer_pairing(true).is_err());
+    // Answered once: the same request can't be added after all.
+    assert_eq!(a.lib.pairing_state(&request.id), PairingState::Answered);
+    assert!(a.lib.answer_pairing(&request.id, true).is_err());
     assert_eq!(a.lib.devices().len(), 1);
     assert!(pending.finish().is_err());
+}
+
+/// Two offers at once: the second device waits its turn. A yes for a device
+/// that left adds neither it nor the one that came after it.
+#[test]
+fn a_yes_never_adds_another_device_than_the_one_shown() {
+    let server = start_server();
+    let a = first_device(&server);
+    let start = |name: &str| {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let pending = inkstead_core::sync::start_join(
+            &a.lib.pairing_offer().unwrap().qr_payload,
+            None,
+            root.path().to_str().unwrap(),
+            data.path().to_str().unwrap(),
+            name,
+            "android",
+        )
+        .unwrap();
+        (Arc::new(pending), root, data)
+    };
+    let (first, _r1, _d1) = start("First");
+    wait_until("the first request", 10_000, || {
+        a.lib.pairing_request().is_some()
+    });
+    let shown = a.lib.pairing_request().unwrap();
+    assert_eq!(shown.device_name, "First");
+    let (second, _r2, _d2) = start("Second");
+    std::thread::sleep(Duration::from_millis(1_500));
+    assert_eq!(a.lib.pairing_request(), Some(shown.clone()));
+    assert_eq!(a.lib.pairing_state(&shown.id), PairingState::Waiting);
+
+    // The first leaves and the second takes its turn, just before the tap.
+    let waiting = Arc::clone(&first);
+    let finish = std::thread::spawn(move || waiting.finish());
+    std::thread::sleep(Duration::from_millis(300));
+    first.cancel();
+    assert!(finish.join().unwrap().is_err());
+    wait_until("the second request", 10_000, || {
+        a.lib
+            .pairing_request()
+            .is_some_and(|r| r.device_name == "Second")
+    });
+    let now = a.lib.pairing_request().unwrap();
+    assert_ne!(now.id, shown.id);
+    assert_eq!(now.confirm_code, second.confirm_code());
+    assert_eq!(a.lib.pairing_state(&shown.id), PairingState::Withdrawn);
+    let error = a.lib.answer_pairing(&shown.id, true).unwrap_err();
+    assert!(error.to_string().contains("no longer connected"), "{error}");
+    assert_eq!(a.lib.pairing_request(), Some(now.clone()));
+    assert_eq!(a.lib.devices().len(), 1);
+
+    // A yes for the second adds it, and only it.
+    a.lib.answer_pairing(&now.id, true).unwrap();
+    let joined = second.finish().unwrap();
+    wait_until("both devices", 10_000, || a.lib.devices().len() == 2);
+    let names: Vec<String> = a.lib.devices().into_iter().map(|d| d.name).collect();
+    assert!(names.contains(&"Second".to_owned()), "{names:?}");
+    drop(joined);
 }
 
 #[test]
@@ -924,7 +987,8 @@ fn wrong_words_fail_and_tries_run_out() {
         a.lib.pairing_request().unwrap().confirm_code,
         pending.confirm_code()
     );
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     assert_eq!(lib.recovery_code().unwrap(), a.lib.recovery_code().unwrap());
     drop((lib, root, data));

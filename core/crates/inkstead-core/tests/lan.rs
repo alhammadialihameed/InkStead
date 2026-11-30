@@ -82,7 +82,7 @@ fn join(net: &Arc<Net>, from: &Device, name: &str) -> Device {
     let request = from.lib.pairing_request().unwrap();
     assert_eq!(request.confirm_code, code);
     assert_eq!(request.device_name, name);
-    from.lib.answer_pairing(true).unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     lib.set_lan_adapter(Some(net.adapter(&lib)));
     Device {
@@ -627,7 +627,8 @@ fn files_with_server_and_lan_download_once() {
     )
     .unwrap();
     wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let c = pending.finish().unwrap();
     c.set_lan_enabled(false).unwrap();
     let want = fs::read(fixture("text.pdf")).unwrap();

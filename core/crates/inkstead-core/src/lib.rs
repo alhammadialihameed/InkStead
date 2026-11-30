@@ -138,8 +138,8 @@ pub use sync::transport::{
     CloudAuthRequest, CloudProvider, LAN_SERVICE_TYPE, LanAdapter, LanPeer, Transport,
 };
 pub use sync::{
-    DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, is_pairing_word,
-    recover_library, start_join,
+    DeviceInfo, JoinPending, PairingOffer, PairingRequest, PairingState, SyncState, SyncStatus,
+    is_pairing_word, recover_library, start_join,
 };
 pub use sync::{start_join_from_cloud, start_join_from_folder, start_join_from_webdav};
 pub use template::builtin_templates;

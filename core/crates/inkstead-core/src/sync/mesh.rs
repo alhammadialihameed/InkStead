@@ -33,12 +33,11 @@ use super::crypto::{
 };
 use super::engine::{Engine, open_meta, seal_meta};
 use super::lan::Lan;
-use super::pairing::Pending;
 use super::roster::{Member, Roster};
 use super::store::Store;
 use super::trace;
 use super::transport::{LanPeer, Link, Transport};
-use super::{DeviceInfo, PairingRequest, SyncState};
+use super::{DeviceInfo, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_encode, now_ms};
 
@@ -556,46 +555,6 @@ impl Mesh {
                 })
             })
             .collect()
-    }
-
-    // A device waiting to be added (the same flow as server pairing).
-
-    /// Asks this device's user to add a device; `None` while another
-    /// request is waiting. The app hears `Status` and reads
-    /// `pairing_request()`.
-    pub(crate) fn ask_user(
-        &self,
-        engine: &Engine,
-        request: PairingRequest,
-    ) -> Option<tokio::sync::oneshot::Receiver<bool>> {
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        {
-            let mut slot = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
-            if slot.is_some() {
-                return None;
-            }
-            *slot = Some(Pending::new(request, tx));
-        }
-        engine.notify_status_change();
-        Some(rx)
-    }
-
-    /// Clears the request named by `code` once it is answered or gone.
-    pub(crate) fn done_asking(&self, engine: &Engine, code: &str) {
-        let had = {
-            let mut slot = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
-            if slot
-                .as_ref()
-                .is_some_and(|p| p.request.confirm_code == code)
-            {
-                slot.take().is_some()
-            } else {
-                false
-            }
-        };
-        if had {
-            engine.notify_status_change();
-        }
     }
 }
 

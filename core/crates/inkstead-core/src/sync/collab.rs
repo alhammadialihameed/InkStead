@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
+use super::asking::bound_id;
 use super::config::{Shared, SyncConfig};
 use super::crypto::{BoxKey, decrypt, encrypt, random, seal};
 use super::engine::Engine;
@@ -243,6 +244,26 @@ struct Pending {
     invite_key: [u8; 32],
 }
 
+impl Pending {
+    /// The id the app answers with. It covers the keys that would be let in
+    /// and what the person sees: another request, or the same one with
+    /// another role, has another id. The joining device picks `request_id`
+    /// and the server names the role, so `request_id` alone isn't enough.
+    fn answer_id(&self) -> String {
+        bound_id(&[
+            &self.request_id,
+            &self.invite_id,
+            &self.person,
+            &self.device,
+            &self.box_pk,
+            self.name.as_bytes(),
+            self.platform.as_bytes(),
+            self.role.as_str().as_bytes(),
+            self.confirm_code.as_bytes(),
+        ])
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct RequestWire {
     v: u32,
@@ -336,7 +357,9 @@ pub(crate) struct Collab {
     /// Bumped when those changed: the LAN sessions pass them on.
     pub(crate) members_changed: tokio::sync::watch::Sender<u64>,
     /// Join requests over the LAN waiting for the user, by request id.
-    lan_answers: Mutex<HashMap<Vec<u8>, tokio::sync::oneshot::Sender<LanAnswer>>>,
+    /// By request id: the [`Pending::answer_id`] and where its answer goes.
+    #[allow(clippy::type_complexity)]
+    lan_answers: Mutex<HashMap<Vec<u8>, (String, tokio::sync::oneshot::Sender<LanAnswer>)>>,
 }
 
 impl Collab {
@@ -1476,7 +1499,7 @@ pub(crate) fn lan_request(
         .lan_answers
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(request_id.clone(), tx);
+        .insert(request_id.clone(), (pending.answer_id(), tx));
     if let Some(lib) = engine.lib_arc() {
         lib.notify(ChangeKind::Members, None);
     }
@@ -1943,7 +1966,7 @@ impl Library {
             .unwrap_or_else(|e| e.into_inner())
             .iter()
             .map(|p| JoinRequest {
-                id: b64_encode(&p.request_id),
+                id: p.answer_id(),
                 name: p.name.clone(),
                 platform: p.platform.clone(),
                 role: p.role,
@@ -1966,7 +1989,9 @@ impl Library {
         })
     }
 
-    /// Lets the person of a join request in, or not. Blocks on the network.
+    /// Lets the person of join request `id` in, or not. When that request
+    /// is gone, or anything of it changed since it was read, this changes
+    /// nothing and returns an error. Blocks on the network.
     pub fn answer_join_request(&self, id: &str, accept: bool) -> Result<()> {
         let engine = self.collab_ready()?;
         let pending = engine
@@ -1975,11 +2000,11 @@ impl Library {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .iter()
-            .find(|p| b64_encode(&p.request_id) == id)
+            .find(|p| p.answer_id() == id)
             .cloned()
             .ok_or_else(|| Error::InvalidArgument("that request is no longer waiting".into()))?;
         if !engine.has_server() {
-            return answer_on_lan(&engine, &pending.request_id, accept);
+            return answer_on_lan(&engine, &pending, accept);
         }
         block(async {
             if accept {
@@ -2323,13 +2348,24 @@ impl Library {
 
 /// Gives the user's yes or no to the connection that waits for it, and
 /// waits for the outcome.
-fn answer_on_lan(engine: &Engine, request_id: &[u8], accept: bool) -> Result<()> {
-    let waiting = engine
-        .collab
-        .lan_answers
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(request_id);
+fn answer_on_lan(engine: &Engine, pending: &Pending, accept: bool) -> Result<()> {
+    let request_id = &pending.request_id;
+    let waiting = {
+        let mut answers = engine
+            .collab
+            .lan_answers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        // Another device may have come with the same request id meanwhile.
+        match answers.get(request_id) {
+            Some((id, _)) if *id != pending.answer_id() => {
+                return Err(Error::InvalidArgument(
+                    "that request is no longer waiting".into(),
+                ));
+            }
+            _ => answers.remove(request_id).map(|(_, tx)| tx),
+        }
+    };
     let Some(waiting) = waiting else {
         remove_pending(engine, request_id);
         return Err(Error::Sync(
@@ -2940,6 +2976,41 @@ pub(crate) fn next_presence(engine: &Engine) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The server names the role, and the joining device picks the request
+    /// id: an answer for what the person saw is for nothing else.
+    #[test]
+    fn a_join_request_that_changed_has_another_id() {
+        let shown = Pending {
+            request_id: vec![1; 16],
+            invite_id: vec![2; 16],
+            person: vec![3; 32],
+            device: vec![4; 32],
+            box_pk: vec![5; 32],
+            name: "Sara".into(),
+            platform: "android".into(),
+            role: MemberRole::Reader,
+            confirm_code: "123456".into(),
+            created_ms: 1,
+            invite_key: [6; 32],
+        };
+        let changed = |change: fn(&mut Pending)| {
+            let mut other = shown.clone();
+            change(&mut other);
+            other.answer_id() != shown.answer_id()
+        };
+        assert!(changed(|p| p.request_id = vec![9; 16]));
+        assert!(changed(|p| p.invite_id = vec![9; 16]));
+        assert!(changed(|p| p.person = vec![9; 32]));
+        assert!(changed(|p| p.device = vec![9; 32]));
+        assert!(changed(|p| p.box_pk = vec![9; 32]));
+        assert!(changed(|p| p.name = "Noor".into()));
+        assert!(changed(|p| p.platform = "ios".into()));
+        assert!(changed(|p| p.role = MemberRole::Admin));
+        assert!(changed(|p| p.confirm_code = "654321".into()));
+        // Read again without a change, it is the same request.
+        assert!(!changed(|p| p.created_ms = 2));
+    }
 
     /// A LAN invite for a library id this device already has in another folder writes nothing into
     /// that library's data: the members, roster and hints stay its own (#543).

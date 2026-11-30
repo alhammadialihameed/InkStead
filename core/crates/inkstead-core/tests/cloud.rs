@@ -722,7 +722,7 @@ fn join(from: &Device, provider: CloudProvider, name: &str) -> Device {
     assert_eq!(request.confirm_code, code);
     assert_eq!(request.device_name, name);
     assert_eq!(request.platform, "android");
-    from.lib.answer_pairing(true).unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     wait_until("the request cleared", 5_000, || {
         from.lib.pairing_request().is_none()
@@ -1018,7 +1018,8 @@ fn icloud_folder_two_devices() {
         a.lib.pairing_request().unwrap().confirm_code,
         pending.confirm_code()
     );
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let b = Device {
         lib: pending.finish().unwrap(),
         _root: root,

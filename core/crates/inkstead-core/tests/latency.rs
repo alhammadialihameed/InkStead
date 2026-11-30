@@ -290,7 +290,8 @@ fn pair_with(server: Option<&Server>, lan: bool) -> (Device, Device, Arc<Net>) {
     wait_until("the request on A", 10_000, || {
         a.lib.pairing_request().is_some()
     });
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     if lan {
         lib.set_lan_adapter(Some(net.adapter(&lib)));

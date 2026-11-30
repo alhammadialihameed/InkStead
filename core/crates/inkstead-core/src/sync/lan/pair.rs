@@ -25,6 +25,8 @@ use tokio::net::TcpStream;
 use super::wire::{self, Channel, KIND_PAIR, PAIR_PATTERN, spawn_reader};
 use super::{lan_err, local_addresses};
 use crate::error::{Error, Result};
+use crate::sync::PairingOffer;
+use crate::sync::asking::{Asked, NewDevice};
 use crate::sync::config::Shared;
 use crate::sync::crypto::{
     BoxKey, SignKey, confirm_code, crockford_groups, pair_channel_key, pair_from_code, random, seal,
@@ -32,7 +34,6 @@ use crate::sync::crypto::{
 use crate::sync::engine::Engine;
 use crate::sync::mesh::LanOffer;
 use crate::sync::pairing::OFFER_TIME;
-use crate::sync::{PairingOffer, PairingRequest};
 use crate::util::{b64_encode, now_ms};
 
 fn pair_prologue(pair_id: &[u8]) -> Vec<u8> {
@@ -179,13 +180,14 @@ pub(crate) async fn respond(engine: &Arc<Engine>, mut stream: TcpStream) -> Resu
             .await;
         return Err(lan_err("the new device sent invalid keys"));
     }
-    let code = confirm_code(&offer.secret, &first);
-    let Some(answer) = engine.mesh.ask_user(
+    let Some(mut asked) = Asked::new(
         engine,
-        PairingRequest {
-            device_name: request.name.clone(),
-            platform: request.platform.clone(),
-            confirm_code: code.clone(),
+        &NewDevice {
+            device_pk: &request.device_pk,
+            box_pk: &request.box_pk,
+            name: &request.name,
+            platform: &request.platform,
+            confirm_code: confirm_code(&offer.secret, &first),
         },
     ) else {
         let _ = chan
@@ -196,12 +198,11 @@ pub(crate) async fn respond(engine: &Arc<Engine>, mut stream: TcpStream) -> Resu
         return Ok(());
     };
     // The answer, unless the new device leaves or time runs out.
-    let accepted = tokio::select! {
-        a = answer => a.unwrap_or(false),
-        _ = frames.recv() => false,
-        _ = tokio::time::sleep(OFFER_TIME) => false,
+    let left = async {
+        frames.recv().await;
     };
-    engine.mesh.done_asking(engine, &code);
+    let accepted = asked.answer(left).await.unwrap_or(false);
+    drop(asked);
     if !accepted {
         let _ = chan
             .send(&frame(pair_frame::M::Reject(pb::PairReject {

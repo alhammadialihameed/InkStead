@@ -37,12 +37,13 @@ use tokio::sync::Notify;
 
 use self::mailbox::{Account, Mailbox, log_path, parse_log_path};
 use self::oauth::{Endpoints, Tokens};
+use super::asking::{Asked, NewDevice};
 use super::config::Shared;
 use super::crypto::{BoxKey, SignKey, confirm_code, person_meta_key, seal};
 use super::engine::{Engine, seal_meta};
 use super::roster::Roster;
 use super::transport::{CloudAuthRequest, CloudProvider, Link, Transport};
-use super::{PairingRequest, SyncState, SyncStatus, runtime};
+use super::{SyncState, SyncStatus, runtime};
 use crate::error::{Error, IoContext, Result};
 use crate::library::Library;
 use crate::util::{b64_decode, b64_encode, hex, now_ms, unhex, write_atomic};
@@ -684,13 +685,16 @@ impl CloudLink {
                 .and_then(|s| cfg.boxes().open(&s).ok())
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                 .unwrap_or(Value::Null);
-            let code = cloud_code(&bytes);
-            let request = PairingRequest {
-                device_name: meta["name"].as_str().unwrap_or("").to_owned(),
-                platform: meta["platform"].as_str().unwrap_or("").to_owned(),
-                confirm_code: code.clone(),
+            let name = meta["name"].as_str().unwrap_or("").to_owned();
+            let platform = meta["platform"].as_str().unwrap_or("").to_owned();
+            let device = NewDevice {
+                device_pk: &device_pk,
+                box_pk: &box_pk,
+                name: &name,
+                platform: &platform,
+                confirm_code: cloud_code(&bytes),
             };
-            let Some(answer) = engine.mesh.ask_user(engine, request.clone()) else {
+            let Some(mut asked) = Asked::new(engine, &device) else {
                 // Another device is being added; try again next round.
                 self.handled
                     .lock()
@@ -708,14 +712,12 @@ impl CloudLink {
             };
             let engine = Arc::clone(engine);
             runtime().spawn(async move {
-                let accepted = tokio::time::timeout(super::pairing::OFFER_TIME, answer)
-                    .await
-                    .ok()
-                    .and_then(|a| a.ok())
-                    .unwrap_or(false);
-                engine.mesh.done_asking(&engine, &code);
+                // A cloud folder doesn't show when the device leaves.
+                let answer = asked.answer(std::future::pending()).await;
+                let accepted = answer.unwrap_or(false);
+                drop(asked);
                 if let Err(e) = link
-                    .answer(&engine, &device_pk, &box_pk, &request, accepted)
+                    .answer(&engine, &device_pk, &box_pk, (&name, &platform), accepted)
                     .await
                 {
                     engine.set_state_message(
@@ -735,7 +737,7 @@ impl CloudLink {
         engine: &Arc<Engine>,
         device_pk: &[u8],
         box_pk: &[u8],
-        request: &PairingRequest,
+        (name, platform): (&str, &str),
         accept: bool,
     ) -> Result<()> {
         let device_hex = hex(device_pk);
@@ -751,22 +753,11 @@ impl CloudLink {
                 .map_err(fail)?;
             return Ok(());
         }
-        engine.mesh.add_device(
-            engine,
-            device_pk,
-            box_pk,
-            &request.device_name,
-            &request.platform,
-        )?;
+        engine
+            .mesh
+            .add_device(engine, device_pk, box_pk, name, platform)?;
         if engine.has_server() {
-            register_on_server(
-                engine,
-                device_pk,
-                box_pk,
-                &request.device_name,
-                &request.platform,
-            )
-            .await?;
+            register_on_server(engine, device_pk, box_pk, name, platform).await?;
         }
         let cfg = engine.config();
         let mut shared = cfg.shared.clone();

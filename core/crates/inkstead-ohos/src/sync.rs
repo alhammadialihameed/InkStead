@@ -83,6 +83,8 @@ pub struct PairingOffer {
 /// A new device waiting to be added; its screen shows the same code.
 #[napi(object)]
 pub struct PairingRequest {
+    /// Names this request in answerPairing; new for each request.
+    pub id: String,
     pub device_name: String,
     pub platform: String,
     pub confirm_code: String,
@@ -350,16 +352,33 @@ impl InkLibrary {
     #[napi]
     pub fn pairing_request(&self) -> Option<PairingRequest> {
         self.inner.pairing_request().map(|r| PairingRequest {
+            id: r.id,
             device_name: r.device_name,
             platform: r.platform,
             confirm_code: r.confirm_code,
         })
     }
 
-    /// Adds the waiting device, or turns it away.
+    /// Adds the device of request `id` (the one the person saw), or turns
+    /// it away. An error that changes nothing when that request was
+    /// answered or ended, also when another one took its place.
     #[napi]
-    pub fn answer_pairing(&self, accept: bool) -> Result<()> {
-        self.inner.answer_pairing(accept).map_err(to_js_error)
+    pub fn answer_pairing(&self, id: String, accept: bool) -> Result<()> {
+        self.inner.answer_pairing(&id, accept).map_err(to_js_error)
+    }
+
+    /// What became of request `id`: `waiting`, `answered`, `withdrawn`,
+    /// `expired` or `unknown`.
+    #[napi]
+    pub fn pairing_state(&self, id: String) -> String {
+        match self.inner.pairing_state(&id) {
+            core::PairingState::Waiting => "waiting",
+            core::PairingState::Answered => "answered",
+            core::PairingState::Withdrawn => "withdrawn",
+            core::PairingState::Expired => "expired",
+            core::PairingState::Unknown => "unknown",
+        }
+        .into()
     }
 
     #[napi]
