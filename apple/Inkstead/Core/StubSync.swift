@@ -21,6 +21,9 @@ struct StubSyncState {
     var position: (path: String, pageID: String?)?
     /// The made-up device that answered the latest offer.
     var request: PairingRequestInfo?
+    /// Tests: people who wait to join, and who was let in.
+    var joinRequests: [CollabJoinRequest] = []
+    var letIn: [String] = []
     /// Counts offers, so a late answer to an earlier one is dropped.
     var offerNumber = 0
     /// The words of the latest offer; a join with other words is refused.

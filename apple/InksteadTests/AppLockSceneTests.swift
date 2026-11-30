@@ -29,7 +29,7 @@ final class AppLockSceneTests: XCTestCase {
         super.tearDown()
     }
 
-    private func scene() throws -> UIWindowScene {
+    private func appScene() throws -> UIWindowScene {
         try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.session.role == .windowApplication },
                       "the test app has no window scene")
     }
@@ -57,7 +57,7 @@ final class AppLockSceneTests: XCTestCase {
         return controller
     }
 
-    private func cover(_ scene: UIWindowScene) -> AppLockSceneCover {
+    private func makeCover(_ scene: UIWindowScene) -> AppLockSceneCover {
         let cover = AppLockSceneCover(scene: scene, windowID: "w-1", content: UIViewController())
         covers.append(cover)
         return cover
@@ -68,7 +68,7 @@ final class AppLockSceneTests: XCTestCase {
     /// The case that was wrong: the blank cover is up from leaving the app, and the lock comes on over it. The lock's
     /// window must be key, and what was typed in must not take text any more, but keep what was typed.
     func testALockThatComesOnOverTheBlankCoverTakesTheKeyboard() async throws {
-        let scene = try scene()
+        let scene = try appScene()
         let controller = await unlockedController()
         controller.install(in: scene, window: "w-1")
         let cover = try XCTUnwrap(controller.cover(of: scene))
@@ -78,7 +78,7 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(field.becomeFirstResponder())
         field.text = "not saved yet"
 
-        controller.willResignActive()
+        controller.willResignActive("w-1")
         XCTAssertFalse(cover.window.isHidden, "the app switcher shows the app")
         controller.didEnterBackground("w-1")
         XCTAssertTrue(cover.window.isKeyWindow, "reachable on the way back")
@@ -99,7 +99,7 @@ final class AppLockSceneTests: XCTestCase {
     /// A cover whose scene is gone is replaced: a new scene can get the identity of one that is gone, and it must not
     /// show without its lock.
     func testACoverWithoutItsSceneIsReplaced() throws {
-        let scene = try scene()
+        let scene = try appScene()
         defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
         let controller = AppLockController(defaults: defaults)
         controller.install(in: scene, window: "w-1")
@@ -122,7 +122,7 @@ final class AppLockSceneTests: XCTestCase {
 
     /// Back within the time the lock allows: nothing is locked, and the focus is where it was.
     func testComingBackInTimeLetsGo() async throws {
-        let scene = try scene()
+        let scene = try appScene()
         let later = await unlockedController(after: 15)
         later.install(in: scene, window: "w-1")
         let cover = try XCTUnwrap(later.cover(of: scene))
@@ -143,7 +143,7 @@ final class AppLockSceneTests: XCTestCase {
 
     /// Unlocking puts back the window, the field and what they allowed before.
     func testLettingGoPutsBackWhatWasThere() throws {
-        let scene = try scene()
+        let scene = try appScene()
         let (window, field) = appWindow(in: scene)
         let plain = UIWindow(windowScene: scene)
         plain.rootViewController = UIViewController()
@@ -155,7 +155,7 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(field.becomeFirstResponder())
         field.text = "kept"
 
-        let cover = cover(scene)
+        let cover = makeCover(scene)
         cover.update(shows: true, holds: true, locked: true)
         XCTAssertTrue(cover.window.isKeyWindow)
         // Again, as each change of the lock does.
@@ -173,9 +173,9 @@ final class AppLockSceneTests: XCTestCase {
 
     /// A window, and a field that takes the focus by itself, that come while it is locked stay out of reach too.
     func testAWindowAndAFieldThatComeLaterStayOutOfReach() throws {
-        let scene = try scene()
+        let scene = try appScene()
         let (first, oldField) = appWindow(in: scene)
-        let cover = cover(scene)
+        let cover = makeCover(scene)
         cover.update(shows: true, holds: true, locked: true)
 
         let (late, lateField) = appWindow(in: scene)
@@ -200,7 +200,7 @@ final class AppLockSceneTests: XCTestCase {
     /// An app that starts locked covers its scene as soon as it is known, before its window shows anything: RootView
     /// installs the lock before it lets the shell show.
     func testAStartWithTheLockOnCoversAtOnce() throws {
-        let scene = try scene()
+        let scene = try appScene()
         let (window, _) = appWindow(in: scene)
         defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
         let controller = AppLockController(defaults: defaults)
@@ -230,13 +230,13 @@ final class AppLockSceneTests: XCTestCase {
 
     /// Menus that are open when the lock comes on are closed; the cover for the app switcher alone leaves them.
     func testOpenMenusCloseWhenTheLockComesOn() throws {
-        let scene = try scene()
+        let scene = try appScene()
         let (_, field) = appWindow(in: scene)
         let delegate = NoMenu()
         let context = ContextMenu(delegate: delegate), edit = EditMenu(delegate: nil)
         field.superview?.addInteraction(context)
         field.superview?.addInteraction(edit)
-        let cover = cover(scene)
+        let cover = makeCover(scene)
         cover.update(shows: true, holds: true, locked: false)
         XCTAssertEqual(context.closed + edit.closed, 0)
         cover.update(shows: true, holds: true, locked: true)
@@ -245,12 +245,79 @@ final class AppLockSceneTests: XCTestCase {
         withExtendedLifetime(delegate) {}
     }
 
+    private final class MenuButton: UIButton {
+        var shown = 0, ended = 0
+        override func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                             willDisplayMenuFor configuration: UIContextMenuConfiguration,
+                                             animator: (any UIContextMenuInteractionAnimating)?) {
+            super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+            shown += 1
+        }
+
+        override func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                             willEndFor configuration: UIContextMenuConfiguration,
+                                             animator: (any UIContextMenuInteractionAnimating)?) {
+            super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+            ended += 1
+        }
+    }
+
+    private final class EditMenuDelegate: NSObject, UIEditMenuInteractionDelegate {
+        var shown = 0, ended = 0
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
+            UIMenu(children: [UIAction(title: "Choose") { _ in XCTFail("the lock chose something in a menu") }])
+        }
+
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, willPresentMenuFor configuration: UIEditMenuConfiguration,
+                                 animator: any UIEditMenuInteractionAnimating) { shown += 1 }
+
+        func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration,
+                                 animator: any UIEditMenuInteractionAnimating) { ended += 1 }
+    }
+
+    /// A button's real menu and a real edit menu. AppLockMenuUITests has SwiftUI's menu, a long press and selected text.
+    func testRealMenusCloseWhenTheLockComesOn() async throws {
+        let scene = try appScene()
+        let (window, _) = appWindow(in: scene)
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        let button = MenuButton(type: .system)
+        button.frame = CGRect(x: 20, y: 200, width: 120, height: 44)
+        button.setTitle("Menu", for: .normal)
+        button.menu = UIMenu(children: [UIAction(title: "Choose") { _ in XCTFail("the lock chose something in a menu") }])
+        button.showsMenuAsPrimaryAction = true
+        view.addSubview(button)
+        let delegate = EditMenuDelegate()
+        let edit = UIEditMenuInteraction(delegate: delegate)
+        view.addInteraction(edit)
+        window.layoutIfNeeded()
+
+        for kind in ["button", "edit"] {
+            let isOpen = { kind == "button" ? button.shown > button.ended : delegate.shown > delegate.ended }
+            if kind == "button" {
+                button.performPrimaryAction()
+            } else {
+                edit.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: 80, y: 300)))
+            }
+            for _ in 0..<50 where !isOpen() { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(isOpen(), "the control: the \(kind) menu did not open")
+            try await Task.sleep(for: .seconds(1))
+            XCTAssertTrue(isOpen(), "the control: the \(kind) menu closed by itself")
+            let cover = makeCover(scene)
+            cover.update(shows: true, holds: true, locked: true)
+            for _ in 0..<30 where isOpen() { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertFalse(isOpen(), "a real \(kind) menu stays over the lock")
+            cover.update(shows: false, holds: false, locked: false)
+            window.makeKey()
+        }
+    }
+
     // MARK: External display
 
     /// A display locks with the app's windows, from its first frame, and never takes the keyboard from the device. The
     /// test app's own scene stands in for the display's.
     func testAnExternalDisplayLocksWithTheApp() async throws {
-        let scene = try scene()
+        let scene = try appScene()
         let (window, _) = appWindow(in: scene)
         defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
         let locked = AppLockController(defaults: defaults)
@@ -262,14 +329,13 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(window.isKeyWindow, "the display's cover took the keyboard")
 
         let controller = await unlockedController()
+        controller.didBecomeActive("w-1")
         controller.coverDisplay(scene)
         let cover = try XCTUnwrap(controller.displayCover(of: scene))
         made.append(cover)
-        XCTAssertTrue(cover.isHidden, "the control: unlocked, the display shows the slide")
-        controller.install(in: scene, window: "w-1")
-        covers.append(try XCTUnwrap(controller.cover(of: scene)))
-        controller.willResignActive()
-        XCTAssertTrue(cover.isHidden, "Control Center doesn't cover the slide")
+        XCTAssertTrue(cover.isHidden, "the control: a window is in use, and the display is covered")
+        controller.willResignActive("w-1")
+        XCTAssertTrue(cover.isHidden, "Control Center covers the slide")
         controller.didEnterBackground("w-1")
         XCTAssertFalse(cover.isHidden, "no window of the app is in use")
         controller.didBecomeActive("w-1")
@@ -279,10 +345,10 @@ final class AppLockSceneTests: XCTestCase {
 
     /// Back in time, or with another window in use, the slide goes on.
     func testAnExternalDisplayShowsTheSlideWhileTheAppIsInUse() async throws {
-        let scene = try scene()
+        let scene = try appScene()
         let controller = await unlockedController(after: 15)
-        controller.install(in: scene, window: "w-1")
-        covers.append(try XCTUnwrap(controller.cover(of: scene)))
+        controller.didBecomeActive("w-1")
+        controller.didBecomeActive("w-2")
         controller.coverDisplay(scene)
         let cover = try XCTUnwrap(controller.displayCover(of: scene))
         made.append(cover)
@@ -295,62 +361,293 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(cover.isHidden)
     }
 
+    /// With no window left the display stays covered, also one that connects then; the first window that comes back
+    /// decides.
+    func testADisplayStaysCoveredWithNoWindowLeft() async throws {
+        for due in [true, false] {
+            let display = try appScene()
+            let setup = await sceneController(after: 15)
+            let (controller, center, clock) = (setup.controller, setup.center, setup.clock)
+            controller.coverDisplay(display)
+            let cover = try XCTUnwrap(controller.displayCover(of: display))
+            made.append(cover)
+            XCTAssertFalse(cover.isHidden, "shown before any window is in use")
+            controller.sceneState = { _ in .foregroundActive }
+            controller.install(in: display, window: "w-1")
+            covers.append(try XCTUnwrap(controller.cover(of: display)))
+            XCTAssertTrue(cover.isHidden, "the control: a window is in use")
+            try leaveAndDisconnect(display, controller, center)
+            XCTAssertNil(controller.cover(of: display))
+            controller.coverDisplay(display)
+            XCTAssertFalse(cover.isHidden, "the display shows the slide with no window left")
+            clock.time += due ? 16 * 60 : 60
+            XCTAssertEqual(controller.isLockedNow, due)
+            XCTAssertFalse(cover.isHidden, "the display shows the slide with no window left")
+
+            // Another window, with an id of its own: first on its way to the front, then in use.
+            controller.sceneState = { _ in .foregroundInactive }
+            controller.install(in: display, window: "w-new")
+            let back = try XCTUnwrap(controller.cover(of: display))
+            covers.append(back)
+            XCTAssertTrue(back.holds, "its library can be reached before the lock has decided")
+            XCTAssertFalse(back.window.isHidden)
+            XCTAssertFalse(cover.isHidden)
+            center.post(name: UIScene.didActivateNotification, object: display)
+            XCTAssertEqual(controller.isLocked, due)
+            XCTAssertEqual(back.holds, due)
+            XCTAssertEqual(cover.isHidden, !due)
+            back.update(shows: false, holds: false, locked: false)
+        }
+    }
+
     // MARK: Two windows
 
-    /// One window comes back locked while the other is in use: only the first is locked, also while `isLockedNow`,
-    /// which is for the whole app, says so.
+    private final class Clock {
+        var time = Date(timeIntervalSince1970: 1_000_000)
+    }
+
+    /// An unlocked controller with a clock of its own, and scenes' events from a center of its own, so the app's other
+    /// observers don't hear them.
+    private func sceneController(
+        after minutes: Int
+    ) async -> (controller: AppLockController, center: NotificationCenter, clock: Clock) {
+        defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: minutes)), forKey: AppLockRules.key)
+        let center = NotificationCenter(), clock = Clock()
+        let controller = AppLockController(defaults: defaults, center: center)
+        controller.now = { clock.time }
+        await unlock(controller)
+        XCTAssertFalse(controller.isLocked)
+        return (controller, center, clock)
+    }
+
+    /// The scene goes to the background and away. A real scene takes its windows with it; the test app's stays, so the
+    /// old cover lets go of them, or the next one would remember them as out of reach.
+    private func leaveAndDisconnect(
+        _ scene: UIWindowScene, _ controller: AppLockController, _ center: NotificationCenter
+    ) throws {
+        let old = try XCTUnwrap(controller.cover(of: scene))
+        center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+        XCTAssertTrue(old.holds, "reachable in the background")
+        center.post(name: UIScene.didDisconnectNotification, object: scene)
+        old.update(shows: false, holds: false, locked: false)
+    }
+
+    /// Until it is unlocked: the app's own unlock may be asking still. Only the system's answer is replaced.
+    private func unlock(_ controller: AppLockController) async {
+        UserDefaults.standard.set(true, forKey: "applock.fakeAuth")
+        defer { UserDefaults.standard.removeObject(forKey: "applock.fakeAuth") }
+        for _ in 0..<100 where controller.isLocked {
+            await controller.unlock()
+            if controller.isLocked { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+    }
+
+    /// One window is away while the other is in use: only the first is locked, and the app as a whole is in use. As the
+    /// first comes back, every window locks.
     func testOnlyTheWindowThatWasAwayIsLocked() async {
         let controller = await unlockedController()
+        controller.didBecomeActive("w-1")
+        controller.didBecomeActive("w-2")
         controller.didEnterBackground("w-1")
-        XCTAssertTrue(controller.isLockedNow)
+        XCTAssertFalse(controller.isLockedNow)
         XCTAssertTrue(controller.isLocked(in: "w-1"))
         XCTAssertFalse(controller.isLocked(in: "w-2"))
         XCTAssertThrowsError(try controller.requireUnlocked(in: "w-1")) { XCTAssertTrue($0 is AppLockWaits) }
         XCTAssertNoThrow(try controller.requireUnlocked(in: "w-2"))
-        // Its lock screen comes up as it comes back, and then over every window.
         controller.didBecomeActive("w-1")
         XCTAssertTrue(controller.isLocked(in: "w-1"))
         XCTAssertTrue(controller.isLocked(in: "w-2"))
     }
 
+    /// Another window that comes back, also in time, doesn't clear a window's own time.
+    func testAnotherWindowDoesNotClearAWindowsTime() async {
+        let (controller, _, clock) = await sceneController(after: 15)
+        controller.didBecomeActive("a")
+        controller.didEnterBackground("a")
+        clock.time += 60
+        controller.didBecomeActive("b")
+        XCTAssertFalse(controller.isLocked)
+        clock.time += 5 * 60
+        controller.didEnterBackground("b")
+        controller.didBecomeActive("b")
+        clock.time += 10 * 60
+        XCTAssertFalse(controller.isLockedNow, "a window is in use")
+        XCTAssertFalse(controller.isLocked(in: "b"))
+        XCTAssertTrue(controller.isLocked(in: "a"))
+        controller.didBecomeActive("a")
+        XCTAssertTrue(controller.isLocked, "a window that was away too long opened without locking")
+
+        // An unlock checks the person for every window: one still away starts its time again, and no sooner.
+        controller.didEnterBackground("b")
+        clock.time += 60 * 60
+        await unlock(controller)
+        XCTAssertFalse(controller.isLocked)
+        clock.time += 14 * 60
+        XCTAssertFalse(controller.isLocked(in: "b"))
+        clock.time += 60
+        XCTAssertTrue(controller.isLocked(in: "b"))
+        XCTAssertFalse(controller.isLocked(in: "a"), "refused in the window in use")
+        controller.didBecomeActive("b")
+        XCTAssertTrue(controller.isLocked)
+    }
+
+    /// Its scene goes away and a new one shows the same window: in use already, or only later. Never stuck behind the
+    /// cover, and a lock that's due comes on.
+    func testANewSceneForAWindowIsNeverStuckAndKeepsItsTime() async throws {
+        let scene = try appScene()
+        for due in [true, false] {
+            for state in [UIScene.ActivationState.foregroundActive, .foregroundInactive, .background] {
+                let (controller, center, clock) = await sceneController(after: 15)
+                controller.sceneState = { _ in .foregroundActive }
+                controller.install(in: scene, window: "main")
+                covers.append(try XCTUnwrap(controller.cover(of: scene)))
+                try leaveAndDisconnect(scene, controller, center)
+                XCTAssertNil(controller.cover(of: scene))
+                clock.time += due ? 16 * 60 : 60
+                XCTAssertEqual(controller.isLocked(in: "main"), due)
+                // Comes to the front before its window is known: no one hears that.
+                center.post(name: UIScene.didActivateNotification, object: scene)
+
+                controller.sceneState = { _ in state }
+                controller.install(in: scene, window: "main")
+                let cover = try XCTUnwrap(controller.cover(of: scene))
+                covers.append(cover)
+                let what = "\(state.rawValue), due: \(due)"
+                if state != .foregroundActive {
+                    XCTAssertTrue(cover.holds, "\(what): reachable before the lock has decided")
+                    center.post(name: UIScene.didActivateNotification, object: scene)
+                }
+                XCTAssertEqual(controller.isLocked, due, "\(what): the new scene lost its time")
+                XCTAssertEqual(cover.holds, due, "\(what): the window is stuck behind the cover")
+                XCTAssertEqual(cover.window.isHidden, !due, "\(what): the window is stuck behind the cover")
+                await unlock(controller)
+                XCTAssertTrue(cover.window.isHidden, what)
+                XCTAssertFalse(controller.isLocked(in: "main"), what)
+            }
+        }
+    }
+
+    /// An old scene whose events come late, when a new one shows the same window, changes nothing. A second real scene
+    /// can't be made here, so a plain object gives the old scene's events.
+    func testALateEventOfAnOldSceneChangesNothing() async throws {
+        let scene = try appScene()
+        let (controller, center, _) = await sceneController(after: 0)
+        controller.sceneState = { _ in .foregroundActive }
+        controller.install(in: scene, window: "old")
+        covers.append(try XCTUnwrap(controller.cover(of: scene)))
+        // The window now shows in another scene.
+        controller.windowMoved("old", to: ObjectIdentifier(center))
+        center.post(name: UIScene.willDeactivateNotification, object: scene)
+        center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+        center.post(name: UIScene.didDisconnectNotification, object: scene)
+        XCTAssertFalse(controller.isLocked(in: "old"), "a late event locked a window in use")
+        XCTAssertFalse(controller.isLockedNow)
+        XCTAssertFalse(controller.isShielded)
+        XCTAssertNil(controller.cover(of: scene), "the old scene's cover stays")
+    }
+
+    /// A window that leaves doesn't put its blank cover over another that stays in use.
+    func testALeavingWindowDoesNotCoverTheOther() async throws {
+        let scene = try appScene()
+        let controller = await unlockedController(after: 15)
+        controller.sceneState = { _ in .foregroundActive }
+        controller.install(in: scene, window: "w-1")
+        let cover = try XCTUnwrap(controller.cover(of: scene))
+        covers.append(cover)
+        controller.didBecomeActive("w-2")
+        controller.willResignActive("w-2")
+        controller.didEnterBackground("w-2")
+        XCTAssertTrue(cover.window.isHidden, "a window in use is covered")
+        XCTAssertFalse(cover.holds)
+        controller.willResignActive("w-1")
+        XCTAssertFalse(cover.window.isHidden, "the control: its own cover doesn't come")
+    }
+
+    /// What was asked in a window that has gone follows the app as a whole, so it can't wait forever.
+    func testAWindowThatHasGoneFollowsTheApp() async throws {
+        let scene = try appScene()
+        let (controller, center, _) = await sceneController(after: 0)
+        controller.sceneState = { _ in .foregroundActive }
+        controller.install(in: scene, window: "w-1")
+        covers.append(try XCTUnwrap(controller.cover(of: scene)))
+        try leaveAndDisconnect(scene, controller, center)
+        XCTAssertTrue(controller.isLocked(in: "w-1"))
+        controller.didBecomeActive("w-2")
+        XCTAssertTrue(controller.isLocked, "a new window opened without the lock")
+        await unlock(controller)
+        XCTAssertFalse(controller.isLocked(in: "w-1"))
+        await controller.unlocked(in: "w-1")
+    }
+
     // MARK: Accepting
 
-    /// Add, Not mine, Let in and Decline change nothing in a locked window, and the request stays; in the other window
-    /// the same call goes on to the library.
-    func testNothingIsAcceptedOrDeclinedInALockedWindow() async throws {
-        let controller = await unlockedController()
-        controller.didEnterBackground("w-1")
+    /// A library with a device that waits to be added, and the same for a person who waits to join.
+    private func waitingLibrary() -> StubLibraryBackend {
         let backend = StubLibraryBackend()
-        let store = LibraryStore(backend: backend)
-        let before = backend.pairingRequest()
-        for accept in [true, false] {
-            do {
-                try await store.answerPairing(accept: accept, in: "w-1", lock: controller)
-                XCTFail("answered while locked")
-            } catch {
-                XCTAssertTrue(error is AppLockWaits, "\(error)")
-            }
-            XCTAssertEqual(backend.pairingRequest(), before)
-            do {
-                try await store.answerJoinRequest(id: "r", accept: accept, in: "w-1", lock: controller)
-                XCTFail("answered while locked")
-            } catch {
-                XCTAssertTrue(error is AppLockWaits, "\(error)")
-            }
-            // The control: past the lock, the library answers (the stub has no request to answer).
-            do {
-                try await store.answerPairing(accept: accept, in: "w-2", lock: controller)
-            } catch {
-                XCTAssertFalse(error is AppLockWaits)
-            }
-            try await store.answerJoinRequest(id: "r", accept: accept, in: "w-2", lock: controller)
+        backend.syncState.enabled = true
+        backend.syncState.request = request("Tablet")
+        backend.syncState.joinRequests = [
+            CollabJoinRequest(id: "r-1", name: "Sam", platform: "ios", role: .editor, confirmCode: "123456"),
+        ]
+        return backend
+    }
+
+    /// `answer` in the locked window changes nothing and throws AppLockWaits. The control: the same call, with a request
+    /// of its own, in the other window, which is in use, does change it.
+    private func checkAnswer(
+        _ message: String, changes: (StubLibraryBackend) -> Bool,
+        answer: (LibraryStore, String, AppLockController) async throws -> Void
+    ) async throws {
+        let controller = await unlockedController()
+        controller.didBecomeActive("w-1")
+        controller.didBecomeActive("w-2")
+        controller.didEnterBackground("w-1")
+        XCTAssertTrue(controller.isLocked(in: "w-1"))
+        XCTAssertFalse(controller.isLocked(in: "w-2"))
+
+        let locked = waitingLibrary()
+        do {
+            try await answer(LibraryStore(backend: locked), "w-1", controller)
+            XCTFail(message)
+        } catch {
+            XCTAssertTrue(error is AppLockWaits, "\(error)")
         }
+        XCTAssertFalse(changes(locked), message)
+
+        let open = waitingLibrary()
+        try await answer(LibraryStore(backend: open), "w-2", controller)
+        XCTAssertTrue(changes(open), "the control: nothing changed in the window in use")
+    }
+
+    func testAddChangesNothingInALockedWindow() async throws {
+        let before = waitingLibrary().syncState.devices.count
+        try await checkAnswer("Add added a device while locked", changes: {
+            $0.pairingRequest() == nil && $0.syncState.devices.count == before + 1
+        }, answer: { try await $0.answerPairing(accept: true, in: $1, lock: $2) })
+    }
+
+    func testNotMineChangesNothingInALockedWindow() async throws {
+        try await checkAnswer("Not mine refused a device while locked", changes: { $0.pairingRequest() == nil },
+                              answer: { try await $0.answerPairing(accept: false, in: $1, lock: $2) })
+    }
+
+    func testLetInChangesNothingInALockedWindow() async throws {
+        try await checkAnswer("Let in let someone in while locked", changes: {
+            $0.joinRequests().isEmpty && $0.syncState.letIn == ["r-1"]
+        }, answer: { try await $0.answerJoinRequest(id: "r-1", accept: true, in: $1, lock: $2) })
+    }
+
+    func testDeclineChangesNothingInALockedWindow() async throws {
+        try await checkAnswer("Decline refused someone while locked", changes: {
+            $0.joinRequests().isEmpty && $0.syncState.letIn.isEmpty
+        }, answer: { try await $0.answerJoinRequest(id: "r-1", accept: false, in: $1, lock: $2) })
     }
 
     /// A join that was already started waits for the unlock before the open library changes, also when its task is
     /// cancelled meanwhile.
     func testAStartedJoinWaitsForTheUnlock() async {
         let controller = await unlockedController()
+        controller.didBecomeActive("w-1")
         controller.didEnterBackground("w-1")
         controller.didBecomeActive("w-1")
         XCTAssertTrue(controller.isLocked)

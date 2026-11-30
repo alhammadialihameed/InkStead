@@ -61,8 +61,10 @@ final class AppLockController {
     private(set) var value: AppLockValue
     /// The lock screen covers the app.
     private(set) var isLocked: Bool
-    /// The blank cover for the app switcher, while Inkstead isn't active.
-    private(set) var isShielded = false
+    /// The windows with the blank cover for the app switcher, while they aren't active. Each has its own: one that
+    /// leaves must not cover another that stays in use and gets no event.
+    private var shielded: Set<String> = []
+    var isShielded: Bool { !shielded.isEmpty }
     /// A quick note written while locked; the lock screen shows only it.
     var capture: LibraryEntry? {
         didSet { if capture != nil { SystemAuth.cancel() } }
@@ -87,33 +89,57 @@ final class AppLockController {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
     /// What waited for the lock to go: a capture without "Quick capture while locked".
-    @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
     /// Each scene's lock window.
     @ObservationIgnored private var covers: [ObjectIdentifier: AppLockSceneCover] = [:]
     /// The cover over each external display.
     @ObservationIgnored private var displayCovers: [ObjectIdentifier: UIWindow] = [:]
-    /// The windows (InksteadWindow's ids) that went to the background and aren't active again.
-    private(set) var awayWindows: Set<String> = []
+    /// The scene that shows each window now. Another scene's events for that window are late, and don't count.
+    @ObservationIgnored private var showing: [String: ObjectIdentifier] = [:]
+    /// What tells when each covered scene comes and goes.
+    @ObservationIgnored private var sceneObservers: [ObjectIdentifier: [NSObjectProtocol]] = [:]
+    /// When each window (InksteadWindow's id) that isn't in use went to the background. Only that window's return, after
+    /// its own check, clears it; also when its scene went away and another shows it later.
+    private var away: [String: Date] = [:]
+    /// The windows in use: active, or only interrupted (Control Center, a system prompt).
+    private var inUse: Set<String> = []
+    /// The windows whose scene went away and that no scene shows again yet.
+    private var gone: Set<String> = []
+    /// When the last window in use went away, for what belongs to no window; nil while one is in use.
+    private var appLeftAt: Date?
     /// What waits for a window's unlock (`unlocked(in:)`).
     @ObservationIgnored private var waiters: [(window: String, resume: CheckedContinuation<Void, Never>)] = []
     @ObservationIgnored weak var store: LibraryStore?
 
-    init(defaults: UserDefaults = .standard) {
+    @ObservationIgnored private let center: NotificationCenter
+    // The tests pass their own.
+    @ObservationIgnored var now: () -> Date = { Date() }
+    @ObservationIgnored var sceneState: (UIWindowScene) -> UIScene.ActivationState = { $0.activationState }
+
+    /// `center` is where the scenes' events come from; the tests pass their own.
+    init(defaults: UserDefaults = .standard, center: NotificationCenter = .default) {
         self.defaults = defaults
+        self.center = center
         let stored = AppLockRules.parse(defaults.string(forKey: AppLockRules.key))
         value = stored
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
         updateNames()
     }
 
-    /// The lock screen or the blank cover is up in every window.
+    /// The lock screen is up in every window, or the blank cover in any.
     var isCovering: Bool { isLocked || isShielded }
 
     /// Whether `window` is locked: the lock screen is up, or the window is coming back and its lock screen comes up as
-    /// it does. Unlike `isLockedNow`, another window in the background doesn't count: this one may be in use.
+    /// it does. Another window's time doesn't count: this one may be in use. A window that has gone can't come back to
+    /// be unlocked, so for what was asked there the whole app counts.
     func isLocked(in window: String) -> Bool {
-        isLocked || (awayWindows.contains(window) && AppLockRules.lockedNow(value, isLocked: false, leftAt: leftAt))
+        isLocked || (gone.contains(window) ? isDue(appLeftAt) : isDue(away[window]))
+    }
+
+    /// Whether a window, or the app, that left at `time` must lock; nil is in use.
+    private func isDue(_ time: Date?) -> Bool {
+        guard let time else { return false }
+        return AppLockRules.locksOnReturn(value, leftAt: time, now: now())
     }
 
     /// Throws while `window` is locked. For right before a change, with no `await` in between: the lock changes on the
@@ -132,7 +158,7 @@ final class AppLockController {
     /// Whether nothing under `window`'s cover may be reached. From when the window goes to the background until it is
     /// active again, so there is no moment on the way back; then for as long as it is locked.
     private func holds(_ window: String) -> Bool {
-        isLocked || (value.on && awayWindows.contains(window))
+        isLocked || (value.on && away[window] != nil)
     }
 
     /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
@@ -183,39 +209,49 @@ final class AppLockController {
 
     // MARK: Coming and going
 
-    /// The scene went to the background: remember when, and keep the cover
+    /// The window went to the background: remember when, and keep the cover
     /// up for the snapshot.
-    func didEnterBackground(_ window: String? = nil) {
-        leftAt = Date()
-        if let window { awayWindows.insert(window) }
-        shieldIfNeeded()
+    func didEnterBackground(_ window: String = "") {
+        leave(window)
+        shieldIfNeeded(window)
         updateWindows()
     }
 
-    /// The scene is no longer active (the app switcher, a system sheet).
-    func willResignActive() {
-        shieldIfNeeded()
+    private func leave(_ window: String) {
+        inUse.remove(window)
+        // The first time counts: a second event is no return. A window that is new while the app was away already
+        // was away as long as the app.
+        if away[window] == nil { away[window] = appLeftAt ?? now() }
+        if inUse.isEmpty, appLeftAt == nil { appLeftAt = now() }
     }
 
-    func didBecomeActive(_ window: String? = nil) {
+    /// The scene is no longer active (the app switcher, a system sheet).
+    func willResignActive(_ window: String = "") {
+        shieldIfNeeded(window)
+    }
+
+    /// The window is in use. Its own time is checked before it is cleared, and when no window was in use, the app's is
+    /// too (a new window after the last one has gone). When one is due, every window locks.
+    func didBecomeActive(_ window: String = "") {
         // Coming back from the system's own prompt is no return: asking
         // again there would loop after a cancel.
         var locksNow = false
-        if let leftAt, AppLockRules.locksOnReturn(value, leftAt: leftAt) {
+        if isDue(away[window]) || (inUse.isEmpty && isDue(appLeftAt)) {
             isLocked = true
             capture = nil
             locksNow = true
         }
-        leftAt = nil
-        if let window { awayWindows.remove(window) }
-        isShielded = false
+        away[window] = nil
+        inUse.insert(window)
+        appLeftAt = nil
+        shielded.remove(window)
         updateWindows()
         if locksNow { Task { await unlock() } }
     }
 
-    private func shieldIfNeeded() {
+    private func shieldIfNeeded(_ window: String) {
         guard sensitiveScreens > 0 || AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
-        isShielded = true
+        shielded.insert(window)
         updateWindows()
     }
 
@@ -228,6 +264,10 @@ final class AppLockController {
         guard ok else { return }
         isLocked = false
         capture = nil
+        // The person was checked just now, for the whole app: the windows still away start their time again.
+        let unlockedAt = now()
+        away = away.mapValues { _ in unlockedAt }
+        if appLeftAt != nil { appLeftAt = unlockedAt }
         updateWindows()
         // What waited for the unlock, in turn (kept on disk while it waited).
         WaitingRequests.shared.handOn()
@@ -237,8 +277,10 @@ final class AppLockController {
     var capturesWhileLocked: Bool { AppLockRules.capturesWhileLocked(value) }
 
     /// Whether Inkstead counts as locked now, also while it is in the background (Siri,
-    /// Shortcuts): `isLocked` only turns on when the app comes back.
-    var isLockedNow: Bool { AppLockRules.lockedNow(value, isLocked: isLocked, leftAt: leftAt) }
+    /// Shortcuts): `isLocked` only turns on when the app comes back. With a window in use it is as locked as that
+    /// window, whatever other windows are away; without one, the time since the last one left counts. Also for what
+    /// belongs to no window.
+    var isLockedNow: Bool { isLocked || isDue(appLeftAt) }
 
     // MARK: The window
 
@@ -249,9 +291,87 @@ final class AppLockController {
         if covers[key]?.window.windowScene !== scene {
             covers[key] = AppLockSceneCover(scene: scene, windowID: window,
                                             content: UIHostingController(rootView: AppLockCover(controller: self)))
+            gone.remove(window)
+            showing[window] = key
+            follow(scene, window: window)
+            // Events before now were missed: the scene's own state says where it is.
+            switch sceneState(scene) {
+            case .foregroundActive: didBecomeActive(window)
+            case .background: didEnterBackground(window)
+            default:
+                // On its way to the front. After the app was away, also with no window left, it's held until then.
+                if away[window] == nil, let appLeftAt { away[window] = appLeftAt }
+            }
+            #if DEBUG
+            if self === Self.shared { Self.listenForTestLock() }
+            #endif
         }
         updateWindows()
     }
+
+    /// The scene's events, from UIKit itself: SwiftUI's scene phase can change before the view knows its window.
+    private func follow(_ scene: UIWindowScene, window: String) {
+        let key = ObjectIdentifier(scene)
+        sceneObservers[key]?.forEach(center.removeObserver)
+        func on(_ name: Notification.Name, _ run: @escaping @MainActor (AppLockController) -> Void) -> NSObjectProtocol {
+            center.addObserver(forName: name, object: scene, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.showing[window] == key else { return }
+                    run(self)
+                }
+            }
+        }
+        sceneObservers[key] = [
+            on(UIScene.didActivateNotification) { $0.didBecomeActive(window) },
+            on(UIScene.willDeactivateNotification) { $0.willResignActive(window) },
+            on(UIScene.didEnterBackgroundNotification) { $0.didEnterBackground(window) },
+            // A late one too: its cover goes.
+            center.addObserver(forName: UIScene.didDisconnectNotification, object: scene, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.didDisconnect(key, window: window) }
+            },
+        ]
+    }
+
+    /// The scene went away. Its window's time stays for when a scene shows that window again, unless one does already:
+    /// then this is the old scene, and it's late.
+    private func didDisconnect(_ key: ObjectIdentifier, window: String) {
+        sceneObservers.removeValue(forKey: key)?.forEach(center.removeObserver)
+        covers[key] = nil
+        if showing[window] == key {
+            showing[window] = nil
+            shielded.remove(window)
+            leave(window)
+            gone.insert(window)
+        }
+        updateWindows()
+    }
+
+    #if DEBUG
+    /// Unit tests only: another scene shows `window` now.
+    func windowMoved(_ window: String, to key: ObjectIdentifier) { showing[window] = key }
+
+    /// UI tests only (`-applock.testLock YES`): the real lock comes on when the test posts this Darwin notification, so
+    /// a test can have a real menu open then.
+    static let testLockName = "org.inkstead.test.lock"
+    private static var listens = false
+
+    private static func listenForTestLock() {
+        guard !listens, UserDefaults.standard.bool(forKey: "applock.testLock") else { return }
+        listens = true
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        AppLockController.shared.isLocked = true
+                        AppLockController.shared.updateWindows()
+                    }
+                }
+            },
+            testLockName as CFString, nil, .deliverImmediately
+        )
+    }
+    #endif
 
     /// The lock over `scene`, for the tests.
     func cover(of scene: UIWindowScene) -> AppLockSceneCover? { covers[ObjectIdentifier(scene)] }
@@ -275,10 +395,8 @@ final class AppLockController {
     func displayCover(of scene: UIWindowScene) -> UIWindow? { displayCovers[ObjectIdentifier(scene)] }
 
     /// The display is covered with the lock (UI-26: every window locks together), and with the lock on also while no
-    /// window of the app is in use, until one is active again and the lock has decided.
-    private var coversDisplays: Bool {
-        isLocked || (value.on && !covers.isEmpty && covers.values.allSatisfy { awayWindows.contains($0.windowID) })
-    }
+    /// window of the app is in use or there is none, until one is active and the lock has decided.
+    private var coversDisplays: Bool { isLocked || (value.on && inUse.isEmpty) }
 
     private func updateWindows() {
         covers = covers.filter { $0.value.window.windowScene != nil }
@@ -287,7 +405,7 @@ final class AppLockController {
         for window in displayCovers.values { window.isHidden = !covered }
         for cover in covers.values {
             let out = holds(cover.windowID)
-            cover.update(shows: isCovering || out, holds: out, locked: isLocked)
+            cover.update(shows: isLocked || shielded.contains(cover.windowID) || out, holds: out, locked: isLocked)
         }
         let ready = waiters.filter { !isLocked(in: $0.window) }
         waiters.removeAll { !isLocked(in: $0.window) }

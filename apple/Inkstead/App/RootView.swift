@@ -93,17 +93,8 @@ struct RootView: View {
         // The handwriting queue waits while the screen is touched.
         .background(TouchWatcherHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in
-            switch phase {
-            case .active:
-                EyeComfortOverlay.shared.refresh()
-                AppLockController.shared.didBecomeActive(window?.id)
-            case .inactive:
-                AppLockController.shared.willResignActive()
-            case .background:
-                AppLockController.shared.didEnterBackground(window?.id)
-            @unknown default:
-                break
-            }
+            // The app lock follows the scene itself (AppLockController.follow).
+            if phase == .active { EyeComfortOverlay.shared.refresh() }
         }
     }
 }
