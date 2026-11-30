@@ -96,6 +96,30 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(cover.window.accessibilityViewIsModal)
     }
 
+    /// A cover whose scene is gone is replaced: a new scene can get the identity of one that is gone, and it must not
+    /// show without its lock.
+    func testACoverWithoutItsSceneIsReplaced() throws {
+        let scene = try scene()
+        defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
+        let controller = AppLockController(defaults: defaults)
+        controller.install(in: scene, window: "w-1")
+        let first = try XCTUnwrap(controller.cover(of: scene))
+        covers.append(first)
+        controller.install(in: scene, window: "w-1")
+        XCTAssertTrue(controller.cover(of: scene) === first, "a cover that still has its scene stays")
+
+        first.update(shows: false, holds: false, locked: false)
+        first.window.windowScene = nil
+        controller.install(in: scene, window: "w-2")
+        let second = try XCTUnwrap(controller.cover(of: scene))
+        covers.append(second)
+        XCTAssertFalse(second === first)
+        XCTAssertEqual(second.windowID, "w-2")
+        XCTAssertTrue(second.window.windowScene === scene)
+        XCTAssertFalse(second.window.isHidden, "locked, and no lock screen")
+        XCTAssertTrue(second.window.isKeyWindow)
+    }
+
     /// Back within the time the lock allows: nothing is locked, and the focus is where it was.
     func testComingBackInTimeLetsGo() async throws {
         let scene = try scene()

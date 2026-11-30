@@ -236,7 +236,8 @@ final class AppLockController {
     /// Covers `scene`, which shows `window`. Called before the window shows anything of the library.
     func install(in scene: UIWindowScene, window: String) {
         let key = ObjectIdentifier(scene)
-        if covers[key] == nil {
+        // A cover whose scene is gone doesn't count: the system can give a new scene the same identity.
+        if covers[key]?.window.windowScene !== scene {
             covers[key] = AppLockSceneCover(scene: scene, windowID: window,
                                             content: UIHostingController(rootView: AppLockCover(controller: self)))
         }
