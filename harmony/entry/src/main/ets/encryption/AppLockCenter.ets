@@ -21,6 +21,7 @@ import {
   LOCKED_CAPTURE_KEY,
   NotebookAccess,
   PrivacyReasons,
+  startsLocked,
   UNSAVED_QUICK_KEY,
   WINDOW_PRIVACY_KEY,
   weakensAppLock
@@ -30,6 +31,7 @@ import { PrivacyCover } from './PrivacyCover';
 import { EncryptionCenter } from './EncryptionCenter';
 import { LockPreferences } from './LockPreferences';
 import { LockChange, LockSetting } from './LockSetting';
+import { PromptWait } from './PromptWait';
 import { QuickNote, UnsavedQuickNotes } from './QuickNote';
 import { WindowPrivacy } from './PrivateView';
 import { LockState, WindowPlace } from './LockState';
@@ -101,7 +103,6 @@ export class AppLockCenter {
   /** The setting as it is saved on this device; undefined before start(). */
   private static saved: LockSetting | undefined = undefined;
   private static locked: boolean = false;
-  private static checking: boolean = false;
   /** M9: every window of the app (the main one and the extra windows). */
   private static wins: CoveredWindow[] = [];
   private static times: WindowTimes = new WindowTimes();
@@ -126,14 +127,11 @@ export class AppLockCenter {
   /** The quick note that shows over the lock. */
   private static quick: QuickNote | undefined = undefined;
   private static quickCount: number = 0;
-  private static unsaved: UnsavedQuickNotes = new UnsavedQuickNotes();
-  private static unsavedTimer: number = -1;
+  private static unsaved: UnsavedQuickNotes = new UnsavedQuickNotes(SAVE_AGAIN_MS);
   private static reasons: PrivacyReasons = new PrivacyReasons();
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
-  /** Ends the wait for that prompt as not passed. */
-  private static endPrompt: () => void = () => {
-  };
+  private static promptWait: PromptWait | undefined = undefined;
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
   static onTurned: (() => void) | undefined = undefined;
 
@@ -175,12 +173,10 @@ export class AppLockCenter {
         AppLockCenter.lock();
       }
     };
-    AppLockCenter.unsaved.onChange = () => AppLockCenter.unsavedChanged();
+    AppLockCenter.unsaved.onChange = () => bump(UNSAVED_QUICK_KEY);
     LockState.inFront = (where: Object) => AppLockCenter.placeOf(where);
     LockState.onDropped = () => inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
-    // A lock that is on stays on, whatever the setting says now: only a real unlock takes it off.
-    AppLockCenter.setLocked(AppLockCenter.locked ||
-      AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), null, Date.now()));
+    AppLockCenter.setLocked(startsLocked(AppLockCenter.locked, AppLockCenter.rules, AppLockCenter.value()));
     AppLockCenter.updatePrivacy();
   }
 
@@ -265,14 +261,22 @@ export class AppLockCenter {
     if (known !== undefined) {
       return known;
     }
+    // The context can be another object for the same ability.
+    let own = -1;
     try {
-      // The context can be another object for the same ability.
-      const win = (where as common.UIAbilityContext).windowStage.getMainWindowSync().getWindowProperties().id;
-      return AppLockCenter.wins.find((w: CoveredWindow) => w.win.getWindowProperties().id === win);
+      own = (where as common.UIAbilityContext).windowStage.getMainWindowSync().getWindowProperties().id;
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app lock: no window for this screen: %{public}s', errorText(e));
       return undefined;
     }
+    return AppLockCenter.wins.find((w: CoveredWindow) => {
+      try {
+        return w.win.getWindowProperties().id === own;
+      } catch (e) {
+        // That one is going away. It doesn't stop the others from being found.
+        return false;
+      }
+    });
   }
 
   private static placeOf(where: Object): WindowPlace {
@@ -346,20 +350,7 @@ export class AppLockCenter {
 
   /** Saves them again now. True when none is left. */
   static saveQuickNotes(): boolean {
-    return AppLockCenter.unsaved.save();
-  }
-
-  /** Tries to save them again from time to time, while there are any. */
-  private static unsavedChanged(): void {
-    bump(UNSAVED_QUICK_KEY);
-    clearTimeout(AppLockCenter.unsavedTimer);
-    if (AppLockCenter.unsaved.count() > 0) {
-      AppLockCenter.unsavedTimer = setTimeout(() => {
-        if (!AppLockCenter.unsaved.save()) {
-          AppLockCenter.unsavedChanged();
-        }
-      }, SAVE_AGAIN_MS);
-    }
+    return AppLockCenter.unsaved.save(true);
   }
 
   /** A window of the app, once its page is loaded (LockCovers.add makes its covers). */
@@ -592,11 +583,15 @@ export class AppLockCenter {
     await AppLockCenter.secretIn(OPENING, true);
     try {
       // The check can end after the app lock came on.
-      await LockState.unlocked();
-      AppLockCenter.opening = true;
-      open();
+      await LockState.afterUnlock(() => {
+        AppLockCenter.opening = true;
+        try {
+          open();
+        } finally {
+          AppLockCenter.opening = false;
+        }
+      });
     } finally {
-      AppLockCenter.opening = false;
       // From here on, the tab that shows the notebook keeps Inkstead hidden.
       AppLockCenter.secretIn(OPENING, false);
     }
@@ -631,18 +626,17 @@ export class AppLockCenter {
     AppLockCenter.unlock(reason);
   }
 
-  /** The lock screen's button. Cancelled or failed, it stays locked, and the button asks again. */
+  /**
+   * The lock screen's button. Cancelled or failed, it stays locked, and the button asks again. That also ends the wait
+   * for a prompt that the system took away without a result, so the person can always try again.
+   */
   static async unlock(reason: string): Promise<void> {
-    if (!AppLockCenter.locked || AppLockCenter.checking || AppLockCenter.tested) {
+    if (!AppLockCenter.locked || AppLockCenter.tested) {
       return;
     }
-    AppLockCenter.checking = true;
-    try {
-      if (await AppLockCenter.check(reason)) {
-        AppLockCenter.setLocked(false);
-      }
-    } finally {
-      AppLockCenter.checking = false;
+    AppLockCenter.cancelCheck();
+    if (await AppLockCenter.check(reason) && AppLockCenter.locked) {
+      AppLockCenter.setLocked(false);
     }
   }
 
@@ -660,38 +654,38 @@ export class AppLockCenter {
 
   /** The face, fingerprint or PIN, as the system asks for it; true when the person passed. */
   static check(title: string): Promise<boolean> {
-    return new Promise<boolean>((resolve: (ok: boolean) => void) => {
-      try {
-        const challenge = new Uint8Array(16);
-        for (let i = 0; i < challenge.length; i++) {
-          challenge[i] = Math.floor(Math.random() * 256);
-        }
-        const param: userAuth.AuthParam = {
-          challenge: challenge,
-          authType: TYPES,
-          authTrustLevel: userAuth.AuthTrustLevel.ATL1
-        };
-        const widget: userAuth.WidgetParam = { title: title };
-        const instance = userAuth.getUserAuthInstance(param, widget);
-        instance.on('result', new CheckCallback((ok: boolean) => {
-          try {
-            instance.off('result');
-          } catch (e) {
-            // Already off.
-          }
-          if (AppLockCenter.prompt === instance) {
-            AppLockCenter.prompt = undefined;
-          }
-          resolve(ok);
-        }));
-        AppLockCenter.prompt = instance;
-        AppLockCenter.endPrompt = () => resolve(false);
-        instance.start();
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
-        resolve(false);
+    const wait = new PromptWait();
+    try {
+      const challenge = new Uint8Array(16);
+      for (let i = 0; i < challenge.length; i++) {
+        challenge[i] = Math.floor(Math.random() * 256);
       }
-    });
+      const param: userAuth.AuthParam = {
+        challenge: challenge,
+        authType: TYPES,
+        authTrustLevel: userAuth.AuthTrustLevel.ATL1
+      };
+      const widget: userAuth.WidgetParam = { title: title };
+      const instance = userAuth.getUserAuthInstance(param, widget);
+      instance.on('result', new CheckCallback((ok: boolean) => {
+        try {
+          instance.off('result');
+        } catch (e) {
+          // Already off.
+        }
+        if (AppLockCenter.prompt === instance) {
+          AppLockCenter.prompt = undefined;
+        }
+        wait.result(ok);
+      }));
+      AppLockCenter.prompt = instance;
+      AppLockCenter.promptWait = wait;
+      instance.start();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
+      wait.cancel();
+    }
+    return wait.passed;
   }
 
   /** Takes the system's prompt away: a quick capture shows its note over the lock screen instead. */
@@ -702,7 +696,7 @@ export class AppLockCenter {
     }
     AppLockCenter.prompt = undefined;
     // Its wait ends here, whether the system reports the cancel or not. A result that still comes counts no more.
-    AppLockCenter.endPrompt();
+    AppLockCenter.promptWait?.cancel();
     try {
       prompt.cancel();
     } catch (e) {

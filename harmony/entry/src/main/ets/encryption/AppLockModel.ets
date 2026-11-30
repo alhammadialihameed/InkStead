@@ -231,6 +231,11 @@ export class PrivacyReasons {
   }
 }
 
+/** Whether the app is locked when it starts. A lock that is on stays on: only a real unlock takes it off. */
+export function startsLocked(locked: boolean, rules: AppLockRules, saved: AppLock): boolean {
+  return locked || rules.locksOnReturn(saved, null, 0);
+}
+
 /** Whether the item of a capture may show over the lock: a typed note that anyone can read, nothing else. */
 export function isLockedNoteItem(item: LibraryItem): boolean {
   return `${item.kind}` === 'note' && item.encrypted !== true && item.locked !== true;

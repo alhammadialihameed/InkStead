@@ -61,9 +61,6 @@ export class QuickNoteLibrary implements QuickNoteStore {
   create(): string {
     const item: LibraryItem = Knowledge.of(this.context).quickCapture('note', 'shortcut');
     bumpLibrary();
-    if (!isLockedNoteItem(item)) {
-      throw new Error('the new note is not one that anyone can read');
-    }
-    return item.path;
+    return isLockedNoteItem(item) ? item.path : '';
   }
 }

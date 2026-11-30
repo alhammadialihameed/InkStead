@@ -913,7 +913,8 @@ for the rest of the app: what may not act or show while locked waits there for t
   apps can show the content.
 - Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a typed note. The
   main window's lock window shows only that note, in a plain text field (`LockedNote`), not in the Markdown editor. If
-  that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. `QuickNote`
+  that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. If it can't be
+  saved, the first time says so, and the next one closes it all the same, so Unlock can always be reached. `QuickNote`
   checks the note's own id and text before it shows and before each save. When something else changed the note, it
   leaves it alone, and the whole text goes to a new note. The check and the write aren't one step in the core yet
   (CG-1). Text that can't be saved stays in memory, is tried again, and can be read, saved and copied after the unlock

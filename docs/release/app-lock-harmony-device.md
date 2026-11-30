@@ -37,7 +37,8 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
    - changing the device's clock and time zone forward and back, and letting the device sleep for 6 minutes
    After an unlock, no old time locks it again, and a window that's still away counts from the unlock. With
    "Immediately", each return locks, also from one full-screen window to another, and opening a new window may ask for
-   the unlock. **Unlock 10 times in a row with each kind of check (PIN, face and fingerprint): it may never ask again
+   the unlock. **Make the system's prompt go away in every way** (cancel, Home, a call,
+   recent apps, locking the device, too many tries): Unlock always asks again. **Unlock 10 times in a row with each kind of check (PIN, face and fingerprint): it may never ask again
    right after a successful unlock.** If it does, write down the order of the events. It must be fixed before release.
 8. **Back.** On the lock screen, Back (the gesture and the key) leaves the app. Coming back, it is still locked.
 9. **Quick capture while locked, on.** First make another note with a name and a text you can recognize. Start a
@@ -49,12 +50,18 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
    - **Another device changes the note while you type in it:** its text never shows over the lock. After the unlock, its
      text is still in that note, and all of yours is in a new one. Do the same with a file that another app changes.
    - **The note is deleted on another device,** and another note gets its name: that note doesn't change or show.
-   - **A full disk:** the note stays open with a message. Lock again and unlock: a sheet shows the text. Save again and
+   - **A full disk, Done and Back:** the first time keeps the note open with a message. The second goes to the lock
+     screen, and Unlock works. Typing in between brings the message back first. Close the sheet after the unlock: it
+     doesn't come back by itself, only after the next unlock or for another note. Close and open the main window while
+     an extra one stays open: the sheet shows again.
+   - **A full disk while typing:** the note stays open with a message. Lock again and unlock: a sheet shows the text. Save again and
      Copy work. Lock while that sheet is open: it doesn't show. Closing the app now loses the text, which is open before
      release.
    - **Paste:** it only pastes when you choose it. Write down what the system shows or asks. Also find out whether a
      capture can open **while the device itself is locked**. If it can, write down how. Paste must be off there.
    Off: the capture waits for the unlock. With an extra window open, only the main window shows the note.
+   **All windows closed while the app still runs** (for example during a recording): after the time away, an assistant
+   request counts as locked, and so does the next window.
 10. **Task view and screenshots.** The app also didn't ask for the permission `ohos.permission.PRIVACY_WINDOW`, which
     hiding Inkstead there needs. With the lock on, with a locked notebook open, with the recovery code on screen and
     with a quick note over the lock: the task view shows nothing of Inkstead, also right after leaving, and a
@@ -71,6 +78,8 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     message says that it works. Make it fail again while it shows: the warning comes back. With two of these screens
     open, closing one changes nothing for the other, also in two windows. **Screenshots may work when privacy mode
     fails, and no text may promise otherwise.**
+    **A locked notebook in a tab that came back at the start,** in the main and an extra window, and one that is locked
+    while it's open: the task view and screenshots show nothing of it.
 11. **The second display of a presentation.** Leave the app while presenting with the lock on, come back and let it
     lock: the other display is black from the moment you leave until the unlock, also in a recording. A presentation
     that starts while the app is covered starts black.
@@ -84,7 +93,8 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     all of them failing (`aa force-stop org.inkstead.app` first): the lock screen shows, with Unlock. Then repeat this
     for an extra window, and for one window that comes back alone. Open and close many sheets and menus right before
     and after each lock, turn the device, and change the theme and language while locked: after each unlock, no lock
-    screen stays behind. In a build without these switches, also check that the log never says "a cover could not be
+    screen stays behind. Also look for a layer whose content is gone while the layer stays, and for a step that never
+    ends. **A cover that stays after the unlock or after a short absence blocks the release:** write down the events. In a build without these switches, also check that the log never says "a cover could not be
     shown or closed". If it does, write down the device: it must be fixed before release.
 13. **Opening while locked, and closing the app.** While one of these runs, lock the app: joining a shared library,
     adding this device to a library, restoring a backup, and recovering with the code. The open library doesn't

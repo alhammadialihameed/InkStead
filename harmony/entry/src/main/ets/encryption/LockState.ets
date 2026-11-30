@@ -100,15 +100,16 @@ export class LockState {
     LockState.waiting.set(key, run);
   }
 
-  /** Resolves while Inkstead is unlocked: now, or after the unlock. */
-  static async unlocked(): Promise<void> {
-    LockState.lockIfDue();
-    while (LockState.on) {
+  /** Runs `open` while Inkstead is unlocked, checked in the same step. While it is locked, it waits for the unlock. */
+  static async afterUnlock<T>(open: () => T): Promise<T> {
+    while (true) {
+      LockState.lockIfDue();
+      if (!LockState.on) {
+        return open();
+      }
       await new Promise<void>((resolve: () => void) => {
         LockState.waiters.push(resolve);
       });
-      // It may have locked again before this went on.
-      LockState.lockIfDue();
     }
   }
 

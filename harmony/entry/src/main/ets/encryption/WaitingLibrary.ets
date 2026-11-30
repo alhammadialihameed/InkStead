@@ -42,8 +42,7 @@ export class WaitingLibrary {
       this.here.push(path);
     }
     try {
-      await LockState.unlocked();
-      const opened = open();
+      const opened = await LockState.afterUnlock(open);
       if (path.length > 0) {
         this.store.set(this.without(path));
       }

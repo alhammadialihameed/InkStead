@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { QuickNote, QuickNoteFile, QuickNoteStore, UnsavedQuickNotes } from '../main/ets/encryption/QuickNote';
+import {
+  QuickNote,
+  QuickNoteDone,
+  QuickNoteFile,
+  QuickNoteStore,
+  unsavedSheetShows,
+  UnsavedQuickNotes
+} from '../main/ets/encryption/QuickNote';
 
 const CANARY: string = 'CANARY-TEXT';
 const PATH: string = 'Inbox/Now.md';
@@ -54,6 +61,8 @@ class FakeLibrary implements QuickNoteStore {
   openNow: boolean = true;
   failCreate: boolean = false;
   made: number = 0;
+  /** A new note is made, but it can't be read; or it isn't one that can be used here. */
+  badNotes: string = '';
 
   isOpen(): boolean {
     return this.openNow;
@@ -73,8 +82,8 @@ class FakeLibrary implements QuickNoteStore {
     }
     this.made++;
     const path = this.made === 1 ? PATH : `Inbox/Now ${this.made}.md`;
-    this.notes.set(path, new FakeNote(`id${this.made}`, '# Now\n'));
-    return path;
+    this.notes.set(path, new FakeNote(this.badNotes === 'no id' ? '' : `id${this.made}`, '# Now\n'));
+    return this.badNotes === 'not usable' ? '' : path;
   }
 
   note(path: string): FakeNote {
@@ -89,6 +98,12 @@ class FakeLibrary implements QuickNoteStore {
     });
     return n;
   }
+}
+
+async function wait(ms: number): Promise<void> {
+  await new Promise<void>((resolve: () => void) => {
+    setTimeout(() => resolve(), ms);
+  });
 }
 
 /** A capture's new note. */
@@ -206,7 +221,7 @@ export default function quickNoteTest() {
     it('anOldDraftDoesNotOverwriteWhatWasTypedLater', 0, () => {
       const lib = new FakeLibrary();
       const quick = capture(lib);
-      const unsaved = new UnsavedQuickNotes();
+      const unsaved = new UnsavedQuickNotes(100000);
       lib.note(PATH).failSaves = 1;
       quick.text = '# Now\nOld draft';
       expect(quick.save()).assertFalse();
@@ -215,7 +230,7 @@ export default function quickNoteTest() {
       const note = lib.note(PATH);
       note.body = `${note.body} and ${CANARY}`;
       note.save();
-      expect(unsaved.save()).assertTrue();
+      expect(unsaved.save(false)).assertTrue();
       expect(note.file).assertEqual(`# Now\nOld draft and ${CANARY}`);
       expect(lib.filesWith('Old draft')).assertEqual(2);
     });
@@ -237,7 +252,7 @@ export default function quickNoteTest() {
 
     it('textThatCannotBeSavedStaysUntilItIs', 0, () => {
       const lib = new FakeLibrary();
-      const unsaved = new UnsavedQuickNotes();
+      const unsaved = new UnsavedQuickNotes(100000);
       let changes = 0;
       unsaved.onChange = () => {
         changes++;
@@ -254,13 +269,107 @@ export default function quickNoteTest() {
       unsaved.keep(first);
       expect(unsaved.texts().join()).assertEqual('# Now\nFirst');
       expect(changes).assertEqual(1);
-      expect(unsaved.save()).assertFalse();
+      expect(unsaved.save(false)).assertFalse();
       expect(unsaved.texts().join()).assertEqual('# Now\nFirst');
       lib.failCreate = false;
-      expect(unsaved.save()).assertTrue();
+      expect(unsaved.save(false)).assertTrue();
       expect(unsaved.count()).assertEqual(0);
       expect(changes).assertEqual(2);
       expect(lib.filesWith('First')).assertEqual(1);
+    });
+
+    it('aNewNoteThatCannotBeUsedIsNotMadeAgainAndAgain', 0, () => {
+      for (const bad of ['no id', 'not usable']) {
+        const lib = new FakeLibrary();
+        const quick = capture(lib);
+        lib.note(PATH).body = CANARY;
+        quick.text = '# Now\nMine';
+        lib.badNotes = bad;
+        for (let i = 0; i < 5; i++) {
+          expect(quick.save()).assertFalse();
+        }
+        expect(lib.made).assertEqual(2);
+        expect(lib.note(PATH).body).assertEqual(CANARY);
+        // Only when the person asks, once each time.
+        expect(quick.save(true)).assertFalse();
+        expect(quick.save()).assertFalse();
+        expect(lib.made).assertEqual(3);
+        lib.badNotes = '';
+        expect(quick.save(true)).assertTrue();
+        expect(lib.made).assertEqual(4);
+        expect(lib.filesWith('Mine')).assertEqual(1);
+      }
+    });
+
+    it('doneAndBackAlwaysReachTheLockScreen', 0, () => {
+      const lib = new FakeLibrary();
+      const quick = capture(lib);
+      const closing = new QuickNoteDone();
+      // Nothing to save.
+      expect(closing.done(quick)).assertTrue();
+      quick.text = '# Now\nMine';
+      lib.openNow = false;
+      // The first failed Done stays, and says so; the next one closes it.
+      expect(closing.done(quick)).assertFalse();
+      expect(closing.done(quick)).assertTrue();
+      expect(quick.text).assertEqual('# Now\nMine');
+      // Typed in between, also when that was undone, or saved in between: it warns again.
+      expect(closing.done(quick)).assertFalse();
+      closing.changed();
+      expect(closing.done(quick)).assertFalse();
+      expect(closing.done(quick)).assertTrue();
+      expect(closing.done(quick)).assertFalse();
+      lib.openNow = true;
+      expect(closing.done(quick)).assertTrue();
+      quick.text = '# Now\nMore';
+      lib.openNow = false;
+      expect(closing.done(quick)).assertFalse();
+    });
+
+    it('aRetryThatFailsIsNotToldAndDoesNotOpenTheSheetAgain', 0, async () => {
+      const lib = new FakeLibrary();
+      const unsaved = new UnsavedQuickNotes(5);
+      let told = 0;
+      let open = false;
+      let count = 0;
+      // As Index does.
+      unsaved.onChange = () => {
+        told++;
+        open = unsavedSheetShows(open, count, unsaved.count());
+        count = unsaved.count();
+      };
+      const first = capture(lib);
+      const second = capture(lib);
+      first.text = '# Now\nFirst';
+      second.text = '# Now\nSecond';
+      lib.openNow = false;
+      unsaved.keep(first);
+      expect(open).assertTrue();
+      // The person closes it. Retries fail for a while.
+      open = false;
+      await wait(60);
+      expect(told).assertEqual(1);
+      expect(open).assertFalse();
+      expect(unsaved.texts().length).assertEqual(1);
+      // A new one opens it. When one of them is saved, it stays as it is.
+      unsaved.keep(second);
+      expect(told).assertEqual(2);
+      expect(open).assertTrue();
+      open = false;
+      lib.note('Inbox/Now 2.md').failSaves = 1000;
+      lib.openNow = true;
+      await wait(60);
+      expect(told).assertEqual(3);
+      expect(open).assertFalse();
+      expect(unsaved.texts().join()).assertEqual('# Now\nSecond');
+      // Opened again after the next unlock; it closes once everything is saved.
+      open = unsavedSheetShows(open, 0, unsaved.count());
+      expect(open).assertTrue();
+      lib.note('Inbox/Now 2.md').failSaves = 0;
+      await wait(60);
+      expect(told).assertEqual(4);
+      expect(open).assertFalse();
+      expect(unsaved.count()).assertEqual(0);
     });
 
     it('moreThanTwoChangesFromOutsideDoNotStopIt', 0, () => {
