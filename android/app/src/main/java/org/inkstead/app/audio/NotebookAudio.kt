@@ -474,16 +474,13 @@ class NotebookAudio(
         val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
         background({
             val dir = java.io.File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
-            val name = rec.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Recording" }
-            val audioFile = java.io.File(path).copyTo(java.io.File(dir, "$name.${rec.ext}"), overwrite = true)
             val transcript = speech?.let { lib ->
                 runCatching {
                     val pause = org.inkstead.app.speech.SpeechPrefs(context).load().pauseMs
-                    val text = lib.exportTranscript(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), org.inkstead.app.speech.TranscriptFormat.Markdown, pause)
-                    text.takeIf { it.isNotBlank() }?.let { java.io.File(dir, "$name.md").apply { writeText(it) } }
+                    lib.exportTranscript(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), org.inkstead.app.speech.TranscriptFormat.Markdown, pause)
                 }.getOrNull()
             }
-            listOfNotNull(audioFile, transcript)
+            recordingFiles(java.io.File(path), dir, rec.title, rec.ext, transcript)
         }) { result ->
             val files = result.getOrNull()
             if (files.isNullOrEmpty()) {

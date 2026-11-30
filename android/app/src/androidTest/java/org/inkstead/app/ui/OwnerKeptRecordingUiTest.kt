@@ -18,16 +18,24 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
+import org.inkstead.app.audio.LongRecordingDialog
+import org.inkstead.app.audio.LowStorageDialog
+import org.inkstead.app.audio.recordingFiles
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.speech.RetranscribeDialog
+import org.inkstead.app.speech.SpeechModel
+import org.inkstead.app.speech.SpeechModelTier
 import org.inkstead.app.speech.VoiceNotesScreen
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * Flow 5's owner-kept rows, each used once: Search voice notes, the quick switcher's Search everywhere and commands,
@@ -177,5 +185,58 @@ class OwnerKeptRecordingUiTest {
         compose.onAllNodes(hasTagStarting("recordingMenu-"))[0].performClick()
         compose.waitOrSay("Export with transcript") { compose.onAllNodes(hasTagStarting("recordingExportTranscript-")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(compose.onAllNodes(hasTagStarting("recordingExportTranscript-")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun aLongRecordingKeepsGoingOrStops() {
+        var keep = 0
+        var stop = 0
+        compose.setContent { InksteadTheme { LongRecordingDialog({ keep++ }, { stop++ }) } }
+        compose.waitForTag("recKeepGoing")
+        compose.onNodeWithTag("recKeepGoingYes").performClick()
+        compose.runOnIdle { assertEquals(1 to 0, keep to stop) }
+        compose.onNodeWithTag("recKeepGoingStop").performClick()
+        compose.runOnIdle { assertEquals(1 to 1, keep to stop) }
+    }
+
+    @Test
+    fun littleStorageOffersToFreeUpSpace() {
+        var freeUp = 0
+        var others = 0
+        compose.setContent { InksteadTheme { LowStorageDialog(120, onRecord = { others++ }, onFreeUp = { freeUp++ }, onCancel = { others++ }) } }
+        compose.waitForTag("recFreeUpSpace")
+        compose.onNodeWithTag("recFreeUpSpace").performClick()
+        compose.runOnIdle { assertEquals(1 to 0, freeUp to others) }
+    }
+
+    @Test
+    fun anotherLanguageAndModelTranscribeAgain() {
+        fun model(id: String, tier: SpeechModelTier) =
+            SpeechModel(id, tier, "$id.bin", 100, 500, false, id == "base", true, true, true, 0L, null, null, 0L, false, "MIT")
+        var asked: Pair<String, String>? = null
+        compose.setContent {
+            InksteadTheme {
+                RetranscribeDialog("auto", "base", listOf(model("base", SpeechModelTier.Fast), model("small", SpeechModelTier.Standard)), onDismiss = {}) { lang, id ->
+                    asked = lang to id
+                }
+            }
+        }
+        compose.waitForTag("retranscribe")
+        compose.onNodeWithTag("retranscribeLang-nl").performScrollTo().performClick()
+        compose.onNodeWithTag("retranscribeModel-small").performScrollTo().performClick()
+        compose.onNodeWithTag("retranscribeGo").performClick()
+        compose.runOnIdle { assertEquals("nl" to "small", asked) }
+    }
+
+    /** What the recording's Export with transcript hands to the share sheet. */
+    @Test
+    fun theTranscriptIsSharedWithItsRecording() {
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "okr-export-${System.nanoTime()}").apply { mkdirs() }
+        val audio = File(dir, "source").apply { writeText("audio") }
+        val both = recordingFiles(audio, dir, "Lecture 4: waves", "m4a", "# Waves")
+        assertEquals(listOf("Lecture 4  waves.m4a", "Lecture 4  waves.md"), both.map { it.name })
+        assertEquals("# Waves", both[1].readText())
+        assertEquals(listOf("Recording.m4a"), recordingFiles(audio, dir, " ", "m4a", " ").map { it.name })
+        assertEquals(1, recordingFiles(audio, dir, "Alone", "m4a", null).size)
     }
 }

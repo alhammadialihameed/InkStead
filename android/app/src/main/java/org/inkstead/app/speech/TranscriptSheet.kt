@@ -935,7 +935,7 @@ private fun recordingDay(r: Recording): String {
  * the languages Settings offers and the models on this device, the current ones picked.
  */
 @Composable
-private fun RetranscribeDialog(
+internal fun RetranscribeDialog(
     language: String,
     model: String,
     models: List<SpeechModel>,
