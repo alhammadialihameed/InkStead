@@ -20,11 +20,16 @@ import java.nio.file.attribute.BasicFileAttributes
  *
  * - **An export is only offered when every file on its list is there, in its full size.** One that isn't whole is
  *   reported instead, also after a restart. One that can't be checked is neither: it's kept, and looked at again.
+ *   Whatever goes wrong with one export says nothing about the others.
  * - **To remove one, its folder is renamed first** ([GONE]), so from then on it isn't an export any more. Whatever
  *   can't be deleted is tried again at each look.
  *
  * Call [make], [waiting] and [remove] off the main thread. [take], [putBack] and [opened] only rename, apart from
- * deleting the small list, and [letGo] only marks. Every change of an export's state happens under one lock.
+ * deleting the small list, and [letGo] only marks. Every change of an export's state happens under one lock. Only
+ * [make] throws, when the export fails.
+ *
+ * Two limits: while [root] can't be listed, nothing waits. And an export's folder that can't be told to be one looks
+ * as if it's gone, so [remove] can then say that it was removed. It's there again at a later look.
  */
 class WaitingExports(
     private val root: File,
@@ -117,7 +122,7 @@ class WaitingExports(
             if (made.isEmpty()) throw IOException("The export made no files")
             val list = made.map { file ->
                 val name = file.absoluteFile.relativeTo(files.absoluteFile).invariantSeparatorsPath
-                require(!name.startsWith("..") && '\n' !in name) { "The export made a file outside its folder" }
+                require(isInside(name, files) && '\n' !in name) { "The export made a file outside its folder" }
                 if (!file.isFile) throw IOException("A file of the export is missing")
                 "${file.length()} $name"
             }
@@ -193,7 +198,7 @@ class WaitingExports(
         if (id in session.taken || folder(id) == null) return null
         val found = state(id) as? State.Whole ?: return null
         val target = File(shared, id)
-        if (found.place != target && (!disk.makeFolder(shared) || target.exists() || !disk.rename(found.place, target))) {
+        if (found.place != target && (!tried { disk.makeFolder(shared) } || target.exists() || !rename(found.place, target))) {
             session.notOpened += id
             return null
         }
@@ -217,7 +222,7 @@ class WaitingExports(
         synchronized(session) {
             session.notOpened -= id
             // If its list can't go, it isn't offered again until a restart.
-            if (folder(id) == null || disk.rename(File(root, id), File(root, id + GONE))) session.taken -= id
+            if (folder(id) == null || rename(File(root, id), File(root, id + GONE))) session.taken -= id
         }
         deleteAll(File(root, id + GONE))
         tell()
@@ -237,7 +242,7 @@ class WaitingExports(
                 id in session.held || id in session.taken || folder(id) == null -> Removal.Removed
                 onlyNotWhole && state(id) != State.NotWhole -> Removal.Kept
                 // Its files first, so that nothing stays in the shared folder.
-                !bringBack(id) || !disk.rename(File(root, id), File(root, id + GONE)) -> Removal.Failed
+                !bringBack(id) || !rename(File(root, id), File(root, id + GONE)) -> Removal.Failed
                 else -> {
                     session.notOpened -= id
                     Removal.Removed
@@ -260,10 +265,10 @@ class WaitingExports(
         // Without a list, its files were never taken. When that can't be told, they stay where they are.
         val hasList = try {
             disk.length(File(folder, READY)) != null
-        } catch (e: IOException) {
+        } catch (e: Exception) {
             return false
         }
-        return !hasList || disk.rename(moved, files)
+        return !hasList || rename(moved, files)
     }
 
     /** What export [id] is now. Only what is certainly missing, shorter or damaged makes it [State.NotWhole]. */
@@ -272,23 +277,41 @@ class WaitingExports(
         val ready = File(folder, READY)
         try {
             if (disk.length(ready) == null) return State.NotWhole
-            val list = disk.read(ready).lines().map { line ->
+            val list = disk.read(ready).split('\n').map { line ->
                 line.substringAfter(' ', "") to (line.substringBefore(' ').toLongOrNull() ?: return State.NotWhole)
             }
-            if (list.any { (name, _) -> name.isEmpty() }) return State.NotWhole
+            // Before any of them is used as a path.
+            if (list.any { (name, _) -> !isInside(name, File(folder, FILES)) }) return State.NotWhole
             val place = listOf(File(folder, FILES), File(shared, id)).firstOrNull { place ->
                 list.all { (name, length) -> disk.length(File(place, name)) == length }
             } ?: return State.NotWhole
             return State.Whole(place, list.map { it.first })
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Whatever it is, it says nothing about what's on disk.
             return State.Unreadable
         }
     }
 
+    /** Whether [name] is the path of something inside [folder], for a name that may come from a damaged list. */
+    private fun isInside(name: String, folder: File): Boolean {
+        if (name.isEmpty() || '\u0000' in name || name.startsWith('/')) return false
+        if (name.split('/').any { it.isEmpty() || it == "." || it == ".." }) return false
+        return File(folder, name).normalize().startsWith(folder.normalize())
+    }
+
     /** Deletes [file] and everything in it. True when nothing is left of it. */
     private fun deleteAll(file: File): Boolean {
-        if (file.exists()) file.walkBottomUp().forEach { disk.delete(it) }
+        if (file.exists()) file.walkBottomUp().forEach { part -> tried { disk.delete(part) } }
         return !file.exists()
+    }
+
+    private fun rename(from: File, to: File): Boolean = tried { disk.rename(from, to) }
+
+    /** [step], or false when it throws: then it didn't work either. */
+    private inline fun tried(step: () -> Boolean): Boolean = try {
+        step()
+    } catch (e: Exception) {
+        false
     }
 
     private fun isId(name: String): Boolean = name.length in 1..18 && name.all { it in '0'..'9' }

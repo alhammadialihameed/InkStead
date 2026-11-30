@@ -287,6 +287,86 @@ class WaitingExportsTest {
         assertEquals(WaitingExports.Waiting(unfinished = listOf(id)), exports().waiting())
     }
 
+    /**
+     * EX-8: a damaged list can have any name in it, also one that can't be a path. Only that export isn't whole. A good
+     * one, older or newer, is still offered, nothing outside its folder counts or goes, and nothing throws.
+     */
+    @Test
+    fun aBadNameInAListOnlyAffectsItsOwnExport() {
+        val outside = File(temp.root, "outside.txt").apply { writeText("outside") }
+        for (list in listOf(
+            "2 Page\u0000.png",
+            "13 Page 1.png\n2 Page\u0000.png",
+            // Each of these would be there in its full size, if it counted.
+            "11 ../ready",
+            "16 x/../../ready",
+            "7 ../../../outside.txt",
+            "7 ${outside.path}",
+            "0 .",
+            "0 ",
+            "0 Page 1.png/",
+            "0 x//Page 1.png",
+        )) {
+            val older = make("Older.zip")
+            val bad = make("Page 1.png")
+            val newer = make("Newer.zip")
+            File(root, "$bad/ready").writeText(list)
+            assertEquals(list, WaitingExports.Waiting(listOf(older, newer), listOf(bad)), exports().waiting())
+            assertNull(list, exports().take(bad))
+            assertEquals(list, WaitingExports.Waiting(listOf(older, newer), listOf(bad)), exports().waiting())
+            assertEquals(list, "in Older.zip", open(older)!!.single().readText())
+            assertEquals(list, Removal.Removed, exports().remove(bad, onlyNotWhole = true))
+            assertEquals(list, "in Newer.zip", open(newer)!!.single().readText())
+            assertEquals(list, WaitingExports.Waiting(), exports().waiting())
+            assertEquals(list, "outside", outside.readText())
+        }
+    }
+
+    /** EX-8: any other error with one export only makes that one unreadable. It's kept, and nothing throws. */
+    @Test
+    fun anUnexpectedErrorOnlyAffectsItsOwnExport() {
+        for (error in listOf(IllegalStateException("unexpected"), SecurityException("not allowed"), java.nio.file.InvalidPathException("x", "bad"))) {
+            val older = make("Older.zip")
+            val bad = make("Page 1.png")
+            val newer = make("Newer.zip")
+            val disk = object : WaitingExports.Disk() {
+                private fun failFor(file: File) {
+                    if (bad in file.path.split(File.separatorChar)) throw error
+                }
+                override fun read(file: File): String = super.read(file.also(::failFor))
+                override fun length(file: File): Long? = super.length(file.also(::failFor))
+                override fun rename(from: File, to: File): Boolean = super.rename(from.also(::failFor), to)
+                override fun delete(file: File): Boolean = super.delete(file.also(::failFor))
+            }
+            assertEquals("$error", WaitingExports.Waiting(listOf(older, newer), unreadable = listOf(bad)), exports(disk).waiting())
+            assertNull("$error", exports(disk).take(bad))
+            assertEquals("$error", Removal.Kept, exports(disk).remove(bad, onlyNotWhole = true))
+            assertEquals("$error", Removal.Failed, exports(disk).remove(bad))
+            assertEquals("$error: all of it is still there", WaitingExports.Waiting(listOf(older, bad, newer)), exports().waiting())
+            // Also while it's being opened.
+            exports().take(bad)!!
+            exports(disk).putBack(bad, failed = true)
+            assertEquals("$error", WaitingExports.Waiting(listOf(older, bad, newer), notOpened = setOf(bad)), exports().waiting())
+            exports().take(bad)!!
+            exports(disk).opened(bad)
+            restart()
+            assertEquals("$error: asked again after a restart", WaitingExports.Waiting(listOf(older, bad, newer)), exports().waiting())
+            for (id in listOf(older, bad, newer)) assertTrue("$error", remove(id))
+        }
+    }
+
+    /** A folder that can't be made, or that throws, is the same as one that isn't there: the export waits. */
+    @Test
+    fun aSharedFolderThatCantBeMadeThrowsNothing() {
+        val id = make()
+        val disk = object : WaitingExports.Disk() {
+            override fun makeFolder(folder: File): Boolean = throw SecurityException("not allowed")
+        }
+        assertNull(exports(disk).take(id))
+        assertEquals(WaitingExports.Waiting(listOf(id), notOpened = setOf(id)), exports().waiting())
+        assertEquals(1, open(id)!!.size)
+    }
+
     /** Removing stopped halfway: whatever is left isn't an export, and goes at the next look. */
     @Test
     fun halfRemovedIsNeverOffered() {
