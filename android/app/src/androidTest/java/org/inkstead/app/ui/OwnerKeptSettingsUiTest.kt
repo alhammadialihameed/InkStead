@@ -18,15 +18,21 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.exchange.ExchangeBridge
+import org.inkstead.app.exchange.ExportFormat
 import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.scan.OcrBridge
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * Flow 8's owner-kept rows in Settings, each opened and used once on the stub library: PDF and ePub's four rows,
@@ -95,6 +101,8 @@ class OwnerKeptSettingsUiTest {
         open(SettingsGroup.Accessibility)
         pick("settingsContrast", 1)
         assertEquals(1, settings.contrastChoice)
+        pick("settingsReduceMotion", 2)
+        assertEquals(2, settings.motionChoice)
         compose.onNodeWithTag("settingsColorBlind").performScrollTo().performClick()
         assertTrue(settings.colorBlindPalette)
         compose.onNodeWithTag("settingsReadHandwriting").performScrollTo().performClick()
@@ -146,5 +154,47 @@ class OwnerKeptSettingsUiTest {
         assertTrue(settings.display.eyeComfortSunset)
         // The set times give way to today's estimate.
         assertFalse(exists("eyeComfortFrom"))
+    }
+
+    @Test
+    fun recognitionLanguagesAreTicked() {
+        val first = OcrBridge.known().firstOrNull()
+        assumeTrue("needs text recognition", OcrBridge.available && first != null)
+        open(SettingsGroup.Documents)
+        compose.onNodeWithTag("settingsOcrLanguages").performScrollTo().performClick()
+        compose.waitForTag("ocrLanguages")
+        compose.onNodeWithTag("ocrLanguage-$first").performScrollTo().performClick()
+        compose.onNodeWithTag("ocrLanguagesDone").performClick()
+        compose.waitForNoTag("ocrLanguages")
+        assertEquals(listOf(first), settings.ocrLanguages)
+    }
+
+    @Test
+    fun exportTheWholeLibraryStartsTheExport() {
+        var exports = 0
+        compose.setContent { InksteadTheme { ExportLibraryRow(busy = null) { exports++ } } }
+        compose.onNodeWithTag("settingsExportLibrary").performClick()
+        compose.runOnIdle { assertEquals(1, exports) }
+    }
+
+    /** The row's export itself, up to the share sheet. */
+    @Test
+    fun theWholeLibraryBecomesOneZip() {
+        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        val support = ExchangeBridge.support
+        assumeTrue("needs the core's export", support != null)
+        val lib = FlowLibrary("settings-okr")
+        try {
+            File(lib.root, "Waves.md").writeText("# Waves\n")
+            val out = File(lib.dir, "out").apply { mkdirs() }
+            val files = support!!.export(lib.repository.library, "", ExportFormat.Zip, out.absolutePath, 300, false).map(::File)
+            assertEquals(1, files.size)
+            ZipFile(files[0]).use { zip ->
+                val names = zip.entries().asSequence().map { it.name }.toList()
+                assertTrue("no Waves.md in $names", names.any { it.endsWith("Waves.md") })
+            }
+        } finally {
+            lib.delete()
+        }
     }
 }

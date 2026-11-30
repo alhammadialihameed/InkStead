@@ -1101,16 +1101,21 @@ private fun ExportLibraryCard() {
     SettingsSectionHeader(stringResource(R.string.backup_export_title))
     androidx.compose.material3.Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
-            val busy = exchange.busy
-            SettingsLinkRow(
-                stringResource(R.string.backup_export_library),
-                { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip) },
-                "settingsExportLibrary",
-                detail = stringResource(busy ?: R.string.backup_export_library_detail),
-            )
+            ExportLibraryRow(exchange.busy) { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip) }
             androidx.compose.material3.SnackbarHost(snackbar)
         }
     }
+}
+
+/** The row of [ExportLibraryCard]; [busy] is the text while an export runs. */
+@Composable
+internal fun ExportLibraryRow(busy: Int?, onExport: () -> Unit) {
+    SettingsLinkRow(
+        stringResource(R.string.backup_export_library),
+        onExport,
+        "settingsExportLibrary",
+        detail = stringResource(busy ?: R.string.backup_export_library_detail),
+    )
 }
 
 /** "What leaves this device" (flow 8, set_privacy_data): each part of Inkstead that can send anything, and when. */
