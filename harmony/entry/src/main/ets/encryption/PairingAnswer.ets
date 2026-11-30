@@ -9,8 +9,9 @@ export interface PairingAnswers {
 
 /**
  * Adds the waiting device, or turns it away, with the lock checked right before the core's call (UI-26). While Inkstead
- * is locked it does neither: false, and the device still waits. Plain logic, so it can be unit tested.
+ * is locked it does neither: false, and the device still waits. `where` is the context of the window that the person
+ * tapped in: its own time away counts. Plain logic, so it can be unit tested.
  */
-export function answerWhileUnlocked(answers: () => PairingAnswers, accept: boolean): boolean {
-  return LockState.guard(() => answers().answerPairing(accept));
+export function answerWhileUnlocked(answers: () => PairingAnswers, accept: boolean, where: Object): boolean {
+  return LockState.guard(() => answers().answerPairing(accept), where);
 }

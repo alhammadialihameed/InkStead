@@ -364,15 +364,27 @@ export default function lockCoversTest() {
         LockState.set(true);
       };
       LockState.lockIfDue = lockNow;
-      expect(answerWhileUnlocked(() => core, true)).assertFalse();
-      expect(answerWhileUnlocked(() => core, false)).assertFalse();
+      expect(answerWhileUnlocked(() => core, true, MAIN)).assertFalse();
+      expect(answerWhileUnlocked(() => core, false, MAIN)).assertFalse();
       expect(core.answers.length).assertEqual(0);
       // The unlock answers nothing. A new tap does.
       LockState.set(false);
       expect(core.answers.length).assertEqual(0);
-      expect(answerWhileUnlocked(() => core, false)).assertTrue();
-      expect(answerWhileUnlocked(() => core, true)).assertTrue();
+      expect(answerWhileUnlocked(() => core, false, MAIN)).assertTrue();
+      expect(answerWhileUnlocked(() => core, true, MAIN)).assertTrue();
       expect(core.answers.join()).assertEqual('false,true');
+      // The time away that counts is the one of the window with the buttons.
+      LockState.lockIfDue = (where?: Object) => {
+        if (where === EXTRA) {
+          LockState.set(true);
+        }
+      };
+      expect(answerWhileUnlocked(() => core, true, MAIN)).assertTrue();
+      expect(answerWhileUnlocked(() => core, true, EXTRA)).assertFalse();
+      expect(core.answers.length).assertEqual(3);
+      LockState.lockIfDue = () => {
+      };
+      LockState.set(false);
     });
 
     it('aLibraryThatIsJoinedWhileLockedOpensAfterTheUnlock', 0, async () => {

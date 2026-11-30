@@ -573,7 +573,7 @@ export struct ShareSheet {
       return;
     }
     // Not while Inkstead is locked, also when this sheet opened before (UI-26): the request still waits.
-    LockState.guard(() => this.sendAnswer(lib, r, accept));
+    LockState.guard(() => this.sendAnswer(lib, r, accept), getContext(this));
   }
 
   private sendAnswer(lib: InkLibrary, r: JoinRequest, accept: boolean): void {

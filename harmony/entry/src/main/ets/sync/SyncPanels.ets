@@ -775,7 +775,7 @@ export struct PairingPanel {
     const name = this.requestName();
     this.answerFailure = '';
     try {
-      if (!SyncCenter.answerPairing(accept)) {
+      if (!SyncCenter.answerPairing(accept, getContext(this))) {
         // Locked meanwhile: nothing was answered.
         return;
       }

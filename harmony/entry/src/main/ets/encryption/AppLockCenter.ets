@@ -123,6 +123,9 @@ export class AppLockCenter {
   private static reasons: PrivacyReasons = new PrivacyReasons();
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
+  /** Ends the wait for that prompt as not passed. */
+  private static endPrompt: () => void = () => {
+  };
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
   static onTurned: (() => void) | undefined = undefined;
 
@@ -167,7 +170,9 @@ export class AppLockCenter {
     AppLockCenter.unsaved.onChange = () => AppLockCenter.unsavedChanged();
     LockState.inFront = (where: Object) => AppLockCenter.placeOf(where);
     LockState.onDropped = () => inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
-    AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), null, Date.now()));
+    // A lock that is on stays on, whatever the setting says now: only a real unlock takes it off.
+    AppLockCenter.setLocked(AppLockCenter.locked ||
+      AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), null, Date.now()));
     AppLockCenter.updatePrivacy();
   }
 
@@ -393,6 +398,7 @@ export class AppLockCenter {
 
   /** The saved setting changed. */
   private static settingChanged(was: AppLock): void {
+    AppLockCenter.updateCovers();
     AppLockCenter.updatePrivacy();
     bump(APP_LOCK_SETTING_KEY);
     if (AppLockCenter.value().on !== was.on) {
@@ -613,6 +619,7 @@ export class AppLockCenter {
           resolve(ok);
         }));
         AppLockCenter.prompt = instance;
+        AppLockCenter.endPrompt = () => resolve(false);
         instance.start();
       } catch (e) {
         hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
@@ -624,9 +631,14 @@ export class AppLockCenter {
   /** Takes the system's prompt away: a quick capture shows its note over the lock screen instead. */
   static cancelCheck(): void {
     const prompt = AppLockCenter.prompt;
+    if (prompt === undefined) {
+      return;
+    }
     AppLockCenter.prompt = undefined;
+    // Its wait ends here, whether the system reports the cancel or not. A result that still comes counts no more.
+    AppLockCenter.endPrompt();
     try {
-      prompt?.cancel();
+      prompt.cancel();
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app lock: cancelling the check failed: %{public}s', errorText(e));
     }

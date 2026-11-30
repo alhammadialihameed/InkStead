@@ -881,18 +881,28 @@ fingerprint at ATL1), the windows' privacy mode and the locked notebook calls;
 `encryption/AppLockView.ets` the lock screen and Settings › App lock. `encryption/LockState.ets` is the locked state
 for the rest of the app: what may not act or show while locked waits there for the unlock.
 
-- App lock: each ability starts it and passes the background and foreground. Until the setting has been
-  read, the app counts as locked. If reading it fails, the lock counts as off; that is open before release. Index and WindowPage draw the lock screen over their page. ArkUI draws
-  sheets, dialogs, menus and popups above the page, so each window also gets two covers (`LockCovers.add`): the lock
-  screen as a dialog that goes back to the top when something opens (`LockLayer`), and a window of its own
-  (`LockWindow`). They go up when Inkstead is left with the lock on. Nothing under them closes, so typed text stays.
-  A cover that can't open is tried again. A window that was used and has neither goes to the background, still locked,
-  until one works; a window that only opened after the lock has nothing above its page, so its page's lock screen is
-  enough. The person gets one prompt per lock; after that, the button asks.
-- While locked, dialogs, toasts, share panels and save screens wait for the unlock. A join, restore or recovery that
-  ends while locked changes the open library only after the unlock (`adoptUnlocked` in `CoreBridge.ets`; kept across a
-  restart). Requests from other devices and people can't be answered while locked, and a lock answers none. The
-  core's own time limit still applies. The second display of a presentation turns black.
+- App lock: each ability starts it and passes its window's background and foreground. Until the setting has been
+  read, the app counts as locked. If reading it fails, the lock counts as off, which is open before release. A later
+  change reads it again: if it turns out to be on, the app locks straight away, and the change isn't made.
+- Each window has its own time away (`WindowTimes`), on a clock that nobody can set. It ends only after that window's
+  return was checked. When one was away too long, every window locks. A real unlock ends all old times, and a window
+  that is still away counts from then. With "Immediately", each return locks, also from one full-screen window to
+  another.
+- Index and WindowPage draw the lock screen over their page. ArkUI draws sheets, dialogs, menus and popups above the
+  page, so each window also gets two covers (`LockCovers.add`): the lock screen as a dialog (`LockLayer`) and a window
+  of its own (`LockWindow`). They go up when that window is left with the lock on. The dialog goes back to the top when
+  a sheet, cover or menu opens through the shared helpers. `LayerStack` keeps each dialog until it has really closed,
+  and notices when one goes away. Nothing under the covers closes, so typed text stays. A cover that can't open is
+  tried again. A window that was used and has neither goes to the background once both have failed, still locked. **How
+  the person reaches Unlock then isn't solved yet.** A window that only opened after the lock has nothing above its
+  page, so its page's lock screen is enough. The person gets one prompt per lock; after that, the button asks.
+- While locked, dialogs and toasts wait for the unlock. Share panels, save screens and the print dialog also wait
+  until their own window is in front (`LockState.whileUnlocked`). If that window is gone, they don't open, and a message
+  says that it didn't work.
+- A join, restore or recovery that ends while locked changes the open library only after the unlock
+  (`WaitingLibrary`). Each one opens in the order it ended, also after a restart.
+- Requests from other devices and people can't be answered while locked, and a lock answers none. The core's own time
+  limit still applies. The second display of a presentation turns black.
 - While the lock is on, also when unlocked, media controls and the study timer's notification don't name the recording
   or the subject (`LockState.hidesNames`), and reminders leave out their text.
 - Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, or a
@@ -900,8 +910,11 @@ for the rest of the app: what may not act or show while locked waits there for t
   show without it, so nobody loses access. It is tried again when the app comes back to the front.
 - Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a typed note. The
   main window's lock window shows only that note, in a plain text field (`LockedNote`), not in the Markdown editor. If
-  that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. With the
-  switch off, and for any other launch, the intent waits and runs after unlocking (`lockedIntent` in
+  that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. `QuickNote`
+  checks the note's own id and text before it shows and before each save. When something else changed the note, it
+  leaves it alone, and the whole text goes to a new note. The check and the write aren't one step in the core yet
+  (CG-1). Text that can't be saved stays in memory, is tried again, and can be read, saved and copied after the unlock
+  (`UnsavedNotesSheet`). **It is lost if the app ends first.** With the switch off, and for any other launch, the intent waits and runs after unlocking (`lockedIntent` in
   `AppLockModel.ets`).
 - Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
   More menu, a shield lock on the tile; Index and TabPane ask `notebookAccess` before opening, and a
@@ -914,9 +927,11 @@ for the rest of the app: what may not act or show while locked waits there for t
 - A change of the setting counts, and shows, only once `flush` has saved it (`LockSetting`, with the preferences in
   `LockPreferences`). One that can't be saved is taken out of the preferences again, and the screen says so. Changes
   run one at a time, and each changes only its own part.
-- Tests: the AppLockModel, LockCovers, LockSetting and StubLockedNotebooks suites (rules, covers that fail, saving
-  that fails, what waits for the unlock, captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a
-  device, without the system's prompt (`applock.test` and `applock.fail`, debug builds only).
+- Tests: the AppLockModel, AppLockNow, LockCovers, LayerStack, LockSetting, QuickNote, WindowTimes and
+  StubLockedNotebooks suites (rules, times away, covers that fail, saving that fails, what waits for the unlock,
+  captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a device,
+  also with two windows, but without the system's prompt (`applock.test`, `applock.clock` and `applock.fail`, debug
+  builds only).
 - None of the app lock has run on a device yet (the phone and tablet emulator images are China-only). The steps are in
   `docs/release/app-lock-harmony-device.md`. Until they pass, nothing here shows that the lock covers everything, or
   that the task view and screenshots hide the app.

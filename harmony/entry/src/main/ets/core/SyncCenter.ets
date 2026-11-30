@@ -213,8 +213,8 @@ export class SyncCenter {
    * Adds the waiting device, or turns it away. While Inkstead is locked it does neither, also when its screen opened
    * before the lock (UI-26): false, and the device still waits.
    */
-  static answerPairing(accept: boolean): boolean {
-    const answered = answerWhileUnlocked(() => SyncCenter.required(), accept);
+  static answerPairing(accept: boolean, where: Object): boolean {
+    const answered = answerWhileUnlocked(() => SyncCenter.required(), accept, where);
     if (answered) {
       SyncCenter.refreshStatus();
     }
