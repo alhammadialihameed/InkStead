@@ -3,6 +3,8 @@
 package org.inkstead.app.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -19,6 +21,8 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.SortOrder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -93,5 +97,25 @@ class OwnerKeptLibraryUiTest {
         compose.waitForTag("importApp-Goodnotes")
         compose.onNodeWithTag("importApp-Goodnotes").performScrollTo().performClick()
         compose.waitForTag("importOnlyPdfs")
+    }
+
+    @Test
+    fun aTakenNameCanBeChangedInstead() {
+        compose.onNodeWithTag("newButton").performClick()
+        compose.waitForTag("new-Folder")
+        compose.onNodeWithTag("new-Folder").performClick()
+        compose.waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Physics")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        compose.waitForTag("nameClashOther")
+        compose.onNodeWithTag("nameClashOther").performClick()
+        // The name dialog again, with the taken name in it.
+        compose.waitForTag("nameField")
+        val field = compose.onNodeWithTag("nameField").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+        assertEquals("Physics", field)
+        compose.onNodeWithTag("nameField").performTextReplacement("Chemistry")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        compose.waitUntil(5_000) { "Chemistry" in names("") }
+        assertFalse("Physics (2)" in names(""))
     }
 }
