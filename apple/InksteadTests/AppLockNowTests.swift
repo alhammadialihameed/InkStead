@@ -54,6 +54,14 @@ final class KnowledgeLockGateTests: XCTestCase {
         XCTAssertEqual(KnowledgeLockGate.step(for: .daily, lockedNow: false, capturesWhileLocked: true), .run)
     }
 
+    func testALinkToAnItemWaitsForTheUnlock() {
+        let link = KnowledgeActions.Request.openItem(ItemLink.Target(path: "a.md", line: 3), window: nil)
+        for captures in [true, false] {
+            XCTAssertEqual(KnowledgeLockGate.step(for: link, lockedNow: true, capturesWhileLocked: captures), .waitForUnlock)
+            XCTAssertEqual(KnowledgeLockGate.step(for: link, lockedNow: false, capturesWhileLocked: captures), .run)
+        }
+    }
+
     func testACaptureFollowsTheLockedRules() {
         let capture = KnowledgeActions.Request.capture(kind: "task", via: "shortcut")
         XCTAssertEqual(KnowledgeLockGate.step(for: capture, lockedNow: true, capturesWhileLocked: true), .captureLocked)

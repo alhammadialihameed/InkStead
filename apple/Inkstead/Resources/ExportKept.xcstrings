@@ -97,6 +97,30 @@
         }
       }
     },
+    "A link asks to open it. Open it only if you expected this." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطلب رابط فتحه. لا تفتحه إلا إذا كنت تتوقع ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link asks to open it. Open it only if you expected this."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een link vraagt om het te openen. Open het alleen als je dit verwachtte."
+          }
+        }
+      }
+    },
     "All items worked this time" : {
       "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
       "extractionState" : "manual",
@@ -141,6 +165,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle notities"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuleren"
           }
         }
       }
@@ -621,6 +669,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe spraaknotitie"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Openen"
+          }
+        }
+      }
+    },
+    "Open this locked notebook?" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد فتح هذا الدفتر المقفل؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this locked notebook?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit vergrendelde notitieboek openen?"
           }
         }
       }

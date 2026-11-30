@@ -223,6 +223,7 @@ private struct LibraryChrome: ViewModifier {
                     .studyTimerOverlay()
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
+                    .linkedItemPrompt(store, isCovering: true)
                     .inkOpenDestination(openTilePath, in: openNamespace, fromTile: !store.presentedAtLaunch)
                     .onAppear { cover.coverAppeared(stillShown: showsWorkspace.wrappedValue) }
             }
@@ -311,6 +312,7 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .pairingRequestPrompt(store)
+            .linkedItemPrompt(store)
             .knowledgeChrome(store)
             // UI tests (flow 13, Copy details): `-test.storeError <text>` shows that error once the library is up.
             .task(id: store.isLoaded) {

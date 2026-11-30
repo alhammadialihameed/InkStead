@@ -139,6 +139,8 @@ final class LibraryStore {
     var encryption = EncryptionInfo.off
     /// A password screen over the library: choose, unlock, recover, or the new recovery code.
     var encryptionPrompt: EncryptionPrompt?
+    /// Flow 13: the locked notebook a link from outside the app asks to open (LinkedItemPrompt).
+    var linkedItem: LinkedItem?
     /// An encryption change waiting for the person to confirm it.
     var encryptionConfirm: EncryptionAction?
 
@@ -479,6 +481,7 @@ final class LibraryStore {
         searchBoxes: [CGRect] = []
     ) {
         guard let backend else { return }
+        let place = OpenPlace(line: line, origin: origin, pageID: pageID, searchBoxes: searchBoxes)
         // An encrypted note opens only after unlocking (SYN-23), a locked
         // notebook only after Face ID or the passcode (M9, PAG-25).
         if entry.encrypted || entry.locked, entry.kind == .note || entry.kind == .notebook {
@@ -486,10 +489,10 @@ final class LibraryStore {
             case .open:
                 break
             case .unlock:
-                encryptionPrompt = .unlock(then: .open(entry))
+                encryptionPrompt = .unlock(then: .open(entry, at: place))
                 return
             case .authenticate:
-                authenticateThenOpen(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
+                authenticateThenOpen(entry, at: place)
                 return
             }
         }
