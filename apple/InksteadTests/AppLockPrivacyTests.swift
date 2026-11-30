@@ -70,6 +70,46 @@ final class AppLockPrivacyTests: XCTestCase {
         XCTAssertFalse(WaitingExports.wasLeftOver(in: defaults))
     }
 
+    @MainActor
+    private final class Count {
+        var opened = 0
+        var lost = 0
+    }
+
+    /// A share sheet that UIKit opens (a diagram's): the lock comes on between the tap and the sheet. It opens once,
+    /// after the unlock; when its screen has gone, that is told. Unlocked it opens at once (the control).
+    func testALockBetweenTheTapAndTheShareSheetHoldsIt() async {
+        for stays in [true, false] {
+            defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
+            let lock = AppLockController(defaults: defaults)
+            XCTAssertTrue(lock.isLocked)
+            let count = Count()
+            let own: UserDefaults = defaults
+            func share() {
+                UnlockedShare.run(in: "w-1", lock: lock, defaults: own, lost: { count.lost += 1 }) {
+                    count.opened += 1
+                    return stays
+                }
+            }
+            share()
+            for _ in 0..<5 { await Task.yield() }
+            XCTAssertEqual(count.opened, 0, "the share sheet opened after the lock came on")
+            XCTAssertEqual(defaults.stringArray(forKey: WaitingExports.key)?.count, 1)
+
+            UserDefaults.standard.set(true, forKey: "applock.fakeAuth")
+            await lock.unlock()
+            UserDefaults.standard.removeObject(forKey: "applock.fakeAuth")
+            XCTAssertFalse(lock.isLocked)
+            for _ in 0..<50 where count.opened == 0 { try? await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(count.opened, 1, "it did not open once after the unlock")
+            XCTAssertEqual(count.lost, stays ? 0 : 1)
+            XCTAssertNil(defaults.stringArray(forKey: WaitingExports.key))
+
+            share()
+            XCTAssertEqual(count.opened, 2, "the control: unlocked, it did not open at once")
+        }
+    }
+
     private struct Shared: Identifiable {
         let id = 1
     }

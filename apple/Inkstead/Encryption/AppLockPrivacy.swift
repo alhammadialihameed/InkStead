@@ -62,6 +62,30 @@ enum WaitingExports {
     }
 }
 
+/// A share sheet that UIKit code opens itself.
+@MainActor
+enum UnlockedShare {
+    /// Calls `open` now, or after the unlock when the lock of `window` came on since the tap. `open` is false when its
+    /// screen has gone: then `lost` says so.
+    static func run(
+        in window: String, lock: AppLockController = .shared, defaults: UserDefaults = .standard,
+        lost: @escaping @MainActor () -> Void = { ToastCenter.post(WaitingExports.lostText) },
+        open: @escaping @MainActor () -> Bool
+    ) {
+        guard lock.isLocked(in: window) else {
+            _ = open()
+            return
+        }
+        let id = UUID().uuidString
+        WaitingExports.mark(id, waits: true, in: defaults)
+        Task {
+            await lock.unlocked(in: window)
+            WaitingExports.mark(id, waits: false, in: defaults)
+            if !open() { lost() }
+        }
+    }
+}
+
 /// Marks that this view's export waits for the unlock.
 struct WaitingExportMark: ViewModifier {
     let waits: Bool

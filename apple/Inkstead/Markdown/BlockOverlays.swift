@@ -666,11 +666,16 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
     }
 
     private func share(_ url: URL?) {
-        guard let url, let controller = hostController else { return }
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = self
-        sheet.popoverPresentationController?.sourceRect = bounds
-        controller.present(sheet, animated: true)
+        guard let url else { return }
+        // The lock may have come on since the tap (UI-26).
+        UnlockedShare.run(in: AppLockController.shared.window(of: window?.windowScene)) { [weak self] in
+            guard let self, self.window != nil, let controller = self.hostController else { return false }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = self
+            sheet.popoverPresentationController?.sourceRect = self.bounds
+            controller.present(sheet, animated: true)
+            return true
+        }
     }
 }
 
