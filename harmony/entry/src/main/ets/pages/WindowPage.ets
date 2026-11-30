@@ -97,6 +97,28 @@ struct WindowPage {
 
   build() {
     Stack() {
+      this.unlocked()
+
+      // The app lock over the page; LockWindow covers the sheets, dialogs and menus too, as in the main window.
+      if (this.appLocked) {
+        AppLockScreen()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
+    .backgroundColor(inkColors(this.colorMode).surface)
+    .keyboardShortcut('o', [ModifierKey.CTRL], () => {
+      if (!this.appLocked) {
+        this.showSwitcher = true;
+      }
+    })
+  }
+
+  /** The window's tabs. While Inkstead is locked, no key and no screen reader reaches them. */
+  @Builder
+  unlocked() {
+    Stack() {
       if (this.workspace.tabs.length > 0) {
         WorkspaceView({
           workspace: this.workspace,
@@ -135,17 +157,10 @@ struct WindowPage {
 
       // The eye comfort tint, as in the main window.
       ComfortTintLayer()
-
-      if (this.appLocked) {
-        AppLockScreen()
-      }
     }
     .width('100%')
     .height('100%')
-    .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
-    .backgroundColor(inkColors(this.colorMode).surface)
-    .keyboardShortcut('o', [ModifierKey.CTRL], () => {
-      this.showSwitcher = true;
-    })
+    .enabled(!this.appLocked)
+    .accessibilityLevel(this.appLocked ? 'no-hide-descendants' : 'auto')
   }
 }

@@ -562,6 +562,8 @@ Devices:
   side by side on one line each get their answer; a sum written over other ink (not fixed, see #172)
 - [ ] The note menu (⋯) on the owner's iPad and an iPhone (#174): every item and submenu does what it says, the menu
   fits without scrolling in portrait and landscape, and on iPad it leaves the whiteboard overview free
+- [ ] **The app lock on HarmonyOS devices:** until November 2026 it never covered the main window. Every step in
+  [app-lock-harmony-device.md](docs/release/app-lock-harmony-device.md) must pass on a phone, a tablet and a 2-in-1
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a

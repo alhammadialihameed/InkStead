@@ -8,6 +8,8 @@ import { AppLock, LibraryItem } from 'libinkstead_ohos.so';
 
 /** Bumped when the app lock locks or unlocks; Index shows or hides the lock screen. */
 export const APP_LOCK_STATE_KEY: string = 'inkstead.appLockState';
+/** The quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
+export const LOCKED_CAPTURE_KEY: string = 'inkstead.lockedCapture';
 /** Bumped when the app lock setting changes. */
 export const APP_LOCK_SETTING_KEY: string = 'inkstead.appLockSetting';
 /** The key in this device's preferences. */
@@ -128,6 +130,47 @@ export function backWhileLocked(appLocked: boolean, capturing: boolean): LockedB
     return 'app';
   }
   return capturing ? 'closeCapture' : 'leave';
+}
+
+/**
+ * What the app frame does about a device that asks to be added (SYN-06), while it may be locked (UI-26) or Add a
+ * device is open and answers itself: ask, let it wait for the unlock, say that a request that waited has ended, or
+ * nothing. A lock never answers a request.
+ */
+export type PairingStep = 'none' | 'ask' | 'wait' | 'ended';
+
+export function pairingStep(locked: boolean, answersItself: boolean, pending: boolean, waited: boolean): PairingStep {
+  if (locked) {
+    return pending ? 'wait' : 'none';
+  }
+  if (!pending) {
+    return waited ? 'ended' : 'none';
+  }
+  return answersItself ? 'none' : 'ask';
+}
+
+/**
+ * Which of the app's windows are in front, so the time away counts only while none is: switching between the main
+ * window and an extra one is not leaving Inkstead.
+ */
+export class WindowsInFront {
+  private ids: string[] = [];
+
+  /** True when none was in front: Inkstead comes back. */
+  enter(id: string): boolean {
+    const back = this.ids.length === 0;
+    if (this.ids.indexOf(id) < 0) {
+      this.ids.push(id);
+    }
+    return back;
+  }
+
+  /** True when none is in front any more: Inkstead was left. */
+  leave(id: string): boolean {
+    const had = this.ids.length > 0;
+    this.ids = this.ids.filter((other: string) => other !== id);
+    return had && this.ids.length === 0;
+  }
 }
 
 export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, kind: string): LockedIntent {

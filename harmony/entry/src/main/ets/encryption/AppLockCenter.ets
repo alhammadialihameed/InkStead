@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import BuildProfile from 'BuildProfile';
 import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { preferences } from '@kit.ArkData';
@@ -16,11 +17,16 @@ import {
   APP_LOCK_STATE_KEY,
   AppLockRules,
   defaultAppLock,
+  LOCKED_CAPTURE_KEY,
   lockedNow,
   NotebookAccess,
-  weakensAppLock
+  weakensAppLock,
+  WindowsInFront
 } from './AppLockModel';
+import { CoverLoop } from './CoverLoop';
 import { EncryptionCenter } from './EncryptionCenter';
+import { LockState } from './LockState';
+import { LockWindow } from './LockWindow';
 
 // The app's side of the app lock (UI-26) and locked notebooks (PAG-25) of M9: the setting on this
 // device, whether the app is locked, the system's check (User Authentication Kit: face or
@@ -47,6 +53,17 @@ class CheckCallback implements userAuth.IAuthCallback {
   }
 }
 
+/** A window of the app and the app lock's own window over it. */
+class CoveredWindow {
+  win: window.Window;
+  cover: CoverLoop;
+
+  constructor(win: window.Window, cover: CoverLoop) {
+    this.win = win;
+    this.cover = cover;
+  }
+}
+
 export class AppLockCenter {
   private static context: common.UIAbilityContext | undefined = undefined;
   private static prefs: preferences.Preferences | undefined = undefined;
@@ -56,7 +73,10 @@ export class AppLockCenter {
   private static leftAtMs: number | null = null;
   private static checking: boolean = false;
   /** M9: every window of the app (the main one and the extra windows). */
-  private static wins: window.Window[] = [];
+  private static wins: CoveredWindow[] = [];
+  private static inFront: WindowsInFront = new WindowsInFront();
+  /** Locked by a device test (testLock): nothing asks for the face, finger or PIN, which UiTest can't give. */
+  private static tested: boolean = false;
   private static privacy: boolean = false;
   /** How many secrets (the recovery code) are on screen now: the task view and screenshots hide the app meanwhile. */
   private static secretsShown: number = 0;
@@ -64,8 +84,6 @@ export class AppLockCenter {
   private static lockedNotebookOpen: boolean = false;
   /** M9: the windows that show a locked notebook. */
   private static lockedIn: string[] = [];
-  /** Counts the times the app locked, so a quick note shown over the lock knows it is still that lock. */
-  private static generation: number = 0;
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
@@ -82,18 +100,57 @@ export class AppLockCenter {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
     }
-    AppLockCenter.locked = AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now());
-    if (AppLockCenter.locked) {
-      AppLockCenter.generation++;
-    }
-    bump(APP_LOCK_STATE_KEY);
+    LockState.lockIfDue = () => {
+      if (AppLockCenter.isLockedNow()) {
+        AppLockCenter.lockIfDue();
+      }
+    };
+    AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
   }
 
-  /** A window of the app; the task view's privacy mode covers each one. */
-  static setWindow(win: window.Window): void {
-    if (AppLockCenter.wins.indexOf(win) < 0) {
-      AppLockCenter.wins.push(win);
+  /** An extra window, which the system can bring back without the main one: the lock counts there too. */
+  static startOnce(context: common.UIAbilityContext): void {
+    if (AppLockCenter.context === undefined) {
+      AppLockCenter.start(context);
     }
+  }
+
+  /** The one place that locks and unlocks: the lock screens, their windows and what waits all follow it. */
+  private static setLocked(locked: boolean): void {
+    AppLockCenter.locked = locked;
+    // A quick note shown while locked goes with each lock and with the unlock, as on iPad.
+    AppLockCenter.showCapture('');
+    LockState.set(locked);
+    bump(APP_LOCK_STATE_KEY);
+    AppLockCenter.updateCovers();
+  }
+
+  /** The lock's window over each window of the app, or none; one that failed is tried again. */
+  private static updateCovers(): void {
+    AppLockCenter.wins.forEach((w: CoveredWindow) => {
+      w.cover.want(AppLockCenter.locked).then(() => {
+        if (w.cover.isOpen() !== AppLockCenter.locked) {
+          hilog.error(0x0000, 'Inkstead', 'app lock: its window could not be %{public}s',
+            AppLockCenter.locked ? 'shown' : 'closed');
+        }
+      });
+    });
+  }
+
+  /** The quick note of a capture while locked ('' for none): the main window's lock window shows it. */
+  static showCapture(path: string): void {
+    AppStorage.setOrCreate<string>(LOCKED_CAPTURE_KEY, path);
+  }
+
+  static capturing(): boolean {
+    return (AppStorage.get<string>(LOCKED_CAPTURE_KEY) ?? '').length > 0;
+  }
+
+  /** A window of the app: the lock's own window and the task view's privacy mode cover each one. */
+  static addWindow(stage: window.WindowStage, win: window.Window, storage: LocalStorage): void {
+    const covered = new CoveredWindow(win, new CoverLoop(new LockWindow(stage, win, storage)));
+    AppLockCenter.wins.push(covered);
+    AppLockCenter.updateCovers();
     if (AppLockCenter.privacy) {
       AppLockCenter.applyPrivacy(win, true);
     }
@@ -101,7 +158,7 @@ export class AppLockCenter {
   }
 
   static removeWindow(win: window.Window): void {
-    AppLockCenter.wins = AppLockCenter.wins.filter((w: window.Window) => w !== win);
+    AppLockCenter.wins = AppLockCenter.wins.filter((w: CoveredWindow) => w.win !== win);
   }
 
   static value(): AppLock {
@@ -171,14 +228,19 @@ export class AppLockCenter {
     return true;
   }
 
-  // Coming and going (EntryAbility)
+  // Coming and going (EntryAbility with '', and each WindowAbility with its window id)
 
-  static onBackground(): void {
-    AppLockCenter.leftAtMs = Date.now();
+  static onBackground(window: string = ''): void {
+    if (AppLockCenter.inFront.leave(window)) {
+      AppLockCenter.leftAtMs = Date.now();
+    }
   }
 
-  static onForeground(): void {
-    AppLockCenter.lockIfDue();
+  static onForeground(window: string = ''): void {
+    if (AppLockCenter.inFront.enter(window)) {
+      AppLockCenter.lockIfDue();
+    }
+    AppLockCenter.updateCovers();
   }
 
   /**
@@ -189,14 +251,26 @@ export class AppLockCenter {
     const left = AppLockCenter.leftAtMs;
     AppLockCenter.leftAtMs = null;
     if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now())) {
-      AppLockCenter.locked = true;
-      AppLockCenter.generation++;
-      bump(APP_LOCK_STATE_KEY);
+      AppLockCenter.tested = false;
+      AppLockCenter.setLocked(true);
     }
   }
 
-  static lockGeneration(): number {
-    return AppLockCenter.generation;
+  /**
+   * The device tests' lock (EntryAbility `applock.test`, debug builds only): locks at once without changing the
+   * setting. It can only take off a lock that it made itself, never one the app made.
+   */
+  static testLock(on: boolean): void {
+    if (!BuildProfile.DEBUG) {
+      return;
+    }
+    if (on && !AppLockCenter.locked) {
+      AppLockCenter.tested = true;
+      AppLockCenter.setLocked(true);
+    } else if (!on && AppLockCenter.locked && AppLockCenter.tested) {
+      AppLockCenter.tested = false;
+      AppLockCenter.setLocked(false);
+    }
   }
 
   /** A window ('' for the main one) shows a locked notebook in a tab, or no longer does. */
@@ -230,7 +304,7 @@ export class AppLockCenter {
       return;
     }
     AppLockCenter.privacy = hide;
-    AppLockCenter.wins.forEach((w: window.Window) => AppLockCenter.applyPrivacy(w, hide));
+    AppLockCenter.wins.forEach((w: CoveredWindow) => AppLockCenter.applyPrivacy(w.win, hide));
   }
 
   private static applyPrivacy(win: window.Window, hide: boolean): void {
@@ -241,14 +315,13 @@ export class AppLockCenter {
 
   /** The lock screen's button, and the prompt when it shows. */
   static async unlock(reason: string): Promise<void> {
-    if (!AppLockCenter.locked || AppLockCenter.checking) {
+    if (!AppLockCenter.locked || AppLockCenter.checking || AppLockCenter.tested) {
       return;
     }
     AppLockCenter.checking = true;
     try {
       if (await AppLockCenter.check(reason)) {
-        AppLockCenter.locked = false;
-        bump(APP_LOCK_STATE_KEY);
+        AppLockCenter.setLocked(false);
       }
     } finally {
       AppLockCenter.checking = false;

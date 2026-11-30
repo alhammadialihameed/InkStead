@@ -10,6 +10,7 @@ import selectionToolsTest from './SelectionTools.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
+import lockCoversTest from './LockCovers.test';
 import linkWritesTest from './LinkWrites.test';
 import startupQueueTest from './StartupQueue.test';
 import inkDesignTest from './InkDesign.test';
@@ -226,6 +227,7 @@ export default function testsuite() {
   fontChoicesTest();
   wetInkTest();
   appLockNowTest();
+  lockCoversTest();
   linkWritesTest();
   startupQueueTest();
   systemSearchSettingTest();

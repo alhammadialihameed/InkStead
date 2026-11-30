@@ -40,6 +40,7 @@ import {
 } from './SyncModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
+import { LockState } from '../encryption/LockState';
 import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
 import { SafeMode } from '../crash/CrashModel';
 import { WebDavAddress } from '../backup/WebDavAddress';
@@ -208,10 +209,16 @@ export class SyncCenter {
     }
   }
 
-  /** Adds the waiting device, or turns it away. */
-  static answerPairing(accept: boolean): void {
-    SyncCenter.required().answerPairing(accept);
-    SyncCenter.refreshStatus();
+  /**
+   * Adds the waiting device, or turns it away. While Inkstead is locked it does neither, also when its screen opened
+   * before the lock (UI-26): false, and the device still waits.
+   */
+  static answerPairing(accept: boolean): boolean {
+    const answered = LockState.guard(() => SyncCenter.required().answerPairing(accept));
+    if (answered) {
+      SyncCenter.refreshStatus();
+    }
+    return answered;
   }
 
   static revoke(id: string): void {

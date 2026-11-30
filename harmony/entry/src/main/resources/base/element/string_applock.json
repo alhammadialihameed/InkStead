@@ -41,6 +41,10 @@
       "value": "Inkstead is locked"
     },
     {
+      "name": "applock_pairing_ended",
+      "value": "A device asked to be added while Inkstead was locked, but the request has ended. Try again on that device."
+    },
+    {
       "name": "applock_locked_message",
       "value": "Unlock with your face, fingerprint or PIN to see your notes."
     },

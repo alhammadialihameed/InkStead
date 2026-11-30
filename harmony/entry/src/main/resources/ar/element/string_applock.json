@@ -41,6 +41,10 @@
       "value": "Inkstead مقفل"
     },
     {
+      "name": "applock_pairing_ended",
+      "value": "طلب جهاز الإضافة أثناء قفل Inkstead، لكن الطلب انتهى. أعد المحاولة على ذلك الجهاز."
+    },
+    {
       "name": "applock_locked_message",
       "value": "افتح القفل بوجهك أو بصمتك أو رمز PIN لرؤية ملاحظاتك."
     },

@@ -15,6 +15,7 @@ import { CloudAuth } from '../core/CloudAuth';
 import { isOneNoteRedirect } from '../core/ImportOptions';
 import { SyncCenter } from '../core/SyncCenter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { LOCK_SHOWS_CAPTURE } from '../encryption/LockWindow';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
@@ -36,6 +37,8 @@ const TAG = 'Inkstead';
 export default class EntryAbility extends UIAbility {
   /** The main window's own storage: its breakpoint (each window has its own; WindowAbility too). */
   private storage: LocalStorage = new LocalStorage();
+  private win: window.Window | undefined = undefined;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // M9: crash reports and safe mode first, before the library opens (PLT-14).
     CrashCenter.start(this.context);
@@ -83,6 +86,7 @@ export default class EntryAbility extends UIAbility {
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     this.testLanguage(want);
+    this.testLock(want);
     this.testScan(want);
     this.route(want.uri);
     IntentRouter.handle(want);
@@ -105,6 +109,20 @@ export default class EntryAbility extends UIAbility {
     const choice: LanguageChoice = lang === 'ar' ? 'ar' : lang === 'nl' ? 'nl' : lang === 'en' ? 'en' : 'system';
     if (AppSettings.language() !== choice) {
       AppSettings.setLanguage(choice);
+    }
+  }
+
+  /**
+   * The device tests lock the app without its setting and without a PIN (`--pb applock.test on|off`, debug builds
+   * only); see AppLockCenter.testLock.
+   */
+  private testLock(want: Want): void {
+    if (!BuildProfile.DEBUG) {
+      return;
+    }
+    const lock = want.parameters?.['applock.test'];
+    if (lock === 'on' || lock === 'off') {
+      AppLockCenter.testLock(lock === 'on');
     }
   }
 
@@ -174,8 +192,11 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((win: window.Window) => {
-      // M9: the task view hides the window while the app lock is on (UI-26).
-      AppLockCenter.setWindow(win);
+      // M9: the app lock covers the window, and the task view hides it while the lock is on (UI-26). Only this
+      // window shows the quick note of a capture while locked.
+      this.win = win;
+      this.storage.setOrCreate<boolean>(LOCK_SHOWS_CAPTURE, true);
+      AppLockCenter.addWindow(windowStage, win, this.storage);
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       this.storeFolds(win);
       win.on('windowSizeChange', (size: window.Size) => {
@@ -199,6 +220,13 @@ export default class EntryAbility extends UIAbility {
         }
       });
     });
+  }
+
+  onWindowStageDestroy(): void {
+    if (this.win !== undefined) {
+      AppLockCenter.removeWindow(this.win);
+      this.win = undefined;
+    }
   }
 
   /** The system mode, unless Settings forces Light or Dark (then the forced one). */

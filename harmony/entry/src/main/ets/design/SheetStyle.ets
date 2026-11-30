@@ -4,6 +4,7 @@ import { promptAction } from '@kit.ArkUI';
 import { InkOverlay, InkOverlayLook } from 'inkdesign';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { clearOfCrease } from '../common/Folds';
+import { LockState } from '../encryption/LockState';
 import { DisplayKeys } from '../common/DisplaySettings';
 import { AppKeys } from '../common/Breakpoints';
 import { DEFAULT_COLOR_MODE, EINK_COLOR_MODE, inkColors } from './Theme';
@@ -113,9 +114,14 @@ export struct ComfortTintLayer {
 
 /**
  * Every toast goes through here (HDS foldables): on a half-folded screen it moves into the larger
- * half, off the crease, and on API 14+ it uses hover mode too.
+ * half, off the crease, and on API 14+ it uses hover mode too. While Inkstead is locked none shows: it can name a note
+ * or a person, and would lie over the lock. The newest one shows after the unlock.
  */
 export function inkToast(options: promptAction.ShowToastOptions): void {
+  LockState.whenUnlocked('toast', () => showToast(options));
+}
+
+function showToast(options: promptAction.ShowToastOptions): void {
   const fit = clearOfCrease(AppStorage.get<string>('inkstead.folds') ?? '', TOAST_WIDTH);
   if (fit[0] !== 0) {
     options.offset = { dx: fit[0], dy: 0 };

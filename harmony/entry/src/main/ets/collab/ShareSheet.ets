@@ -6,11 +6,12 @@ import { promptAction } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { systemShare } from '@kit.ShareKit';
-import { Invite, JoinRequest, Member, MemberRole } from 'libinkstead_ohos.so';
+import { InkLibrary, Invite, JoinRequest, Member, MemberRole } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
+import { LockState } from '../encryption/LockState';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ConfirmCode, copyText, ltr } from '../sync/SyncPanels';
@@ -571,6 +572,11 @@ export struct ShareSheet {
     if (lib === undefined || this.answering.length > 0) {
       return;
     }
+    // Not while Inkstead is locked, also when this sheet opened before (UI-26): the request still waits.
+    LockState.guard(() => this.sendAnswer(lib, r, accept));
+  }
+
+  private sendAnswer(lib: InkLibrary, r: JoinRequest, accept: boolean): void {
     this.answering = r.id;
     lib.answerJoinRequest(r.id, accept).then(() => {
       this.answering = '';

@@ -41,6 +41,23 @@ export async function startApp(driver: Driver, language: string = ''): Promise<v
   await driver.waitForComponent(ON.id('newButton'), SHOWS_WITHIN);
 }
 
+/** Locks the app as the app lock would, without its setting or a PIN, or takes that lock off (debug builds). */
+export async function lockApp(driver: Driver, on: boolean): Promise<void> {
+  await delegator().startAbility({
+    bundleName: BUNDLE,
+    abilityName: 'EntryAbility',
+    parameters: { 'applock.test': on ? 'on' : 'off' }
+  });
+  if (on) {
+    await find(driver, 'appLockWindow');
+  } else {
+    await gone(driver, 'appLockWindow');
+    await gone(driver, 'appLockScreen');
+  }
+  // The window's own animation.
+  await driver.delayMs(500);
+}
+
 /** The app's own string named `name` in `language`, the app's choice (which may not be the device's). */
 export async function appStringIn(name: string, language: string): Promise<string> {
   const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);

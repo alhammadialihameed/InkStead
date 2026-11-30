@@ -770,7 +770,10 @@ export struct PairingPanel {
     const name = this.requestName();
     this.answerFailure = '';
     try {
-      SyncCenter.answerPairing(accept);
+      if (!SyncCenter.answerPairing(accept)) {
+        // Locked meanwhile: nothing was answered.
+        return;
+      }
     } catch (e) {
       this.answerFailure = errorText(e);
       hilog.error(0x0000, 'Inkstead', 'pairing answer failed: %{public}s', this.answerFailure);

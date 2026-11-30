@@ -41,6 +41,10 @@
       "value": "Inkstead is vergrendeld"
     },
     {
+      "name": "applock_pairing_ended",
+      "value": "Een apparaat wilde worden toegevoegd terwijl Inkstead vergrendeld was, maar het verzoek is verlopen. Probeer het op dat apparaat opnieuw."
+    },
+    {
       "name": "applock_locked_message",
       "value": "Ontgrendel met je gezicht, vingerafdruk of pincode om je notities te zien."
     },

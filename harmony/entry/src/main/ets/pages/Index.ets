@@ -47,9 +47,9 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
-import { backWhileLocked, LockedBack, lockedIntent } from '../encryption/AppLockModel';
+import { lockedIntent, pairingStep } from '../encryption/AppLockModel';
+import { LockState } from '../encryption/LockState';
 import { WaitingIntents } from '../encryption/WaitingIntents';
-import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
@@ -127,11 +127,6 @@ struct Index {
   @State showAppLock: boolean = false;
   /** M9: the app lock's screen covers everything. */
   @State appLocked: boolean = false;
-  /** M9: the quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
-  @State lockedCapture: string = '';
-  /** M9: an intent that came while locked and waits for the unlock. */
-  /** M9: the lock the quick note was made under; a later lock takes it away. */
-  private captureLock: number = -1;
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
@@ -179,6 +174,8 @@ struct Index {
   @State crashSheet: boolean = false;
   /** A device asks to be added while Add a device is closed (own cloud, SYN-29). */
   @State askPairing: boolean = false;
+  /** One asked while Inkstead was locked: it is asked about after the unlock, or said to have ended. */
+  private pairingWaited: boolean = false;
   /** M6: quick capture, a shortcut or a reminder button, set by the ability (capture/IntentRouter). */
   @StorageLink('inkstead.intent') @Watch('onIntent') intent: string = '';
 
@@ -250,6 +247,10 @@ struct Index {
   }
 
   private offerEink(): void {
+    LockState.whenUnlocked('eink', () => this.showEinkOffer());
+  }
+
+  private showEinkOffer(): void {
     const ink = inkColors(this.colorMode);
     promptAction.showDialog(inkDialog({
       title: $r('app.string.eink_offer_title'),
@@ -286,10 +287,8 @@ struct Index {
       case 'capture': {
         const captured: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, asTypedCapture(raw));
         if (captured.item !== undefined) {
+          AppLockCenter.showCapture(captured.item.path);
           AppLockCenter.cancelCheck();
-          this.captureLock = AppLockCenter.lockGeneration();
-          this.lockedCapture = captured.item.path;
-          this.appLocked = true;
         }
         return;
       }
@@ -338,19 +337,28 @@ struct Index {
   }
 
   checkPairing(): void {
-    if (!this.askPairing && !SyncCenter.addDeviceOpen && SyncCenter.pairingRequest() !== undefined) {
-      this.askPairing = true;
+    const pending = SyncCenter.pairingRequest() !== undefined;
+    switch (pairingStep(LockState.isLocked(), SyncCenter.addDeviceOpen, pending, this.pairingWaited)) {
+      case 'ask':
+        this.pairingWaited = false;
+        this.askPairing = true;
+        break;
+      case 'wait':
+        this.pairingWaited = true;
+        break;
+      case 'ended':
+        this.pairingWaited = false;
+        this.toast($r('app.string.applock_pairing_ended'));
+        break;
+      default:
+        break;
     }
   }
 
   onBackPress(): boolean {
     // The app lock (UI-26): Back never acts on the app under it (closing tabs, leaving focus mode).
-    const locked: LockedBack = backWhileLocked(this.appLocked, this.lockedCapture.length > 0);
-    if (locked === 'closeCapture') {
-      this.lockedCapture = '';
-      return true;
-    }
-    if (locked === 'leave') {
+    // The quick note of a capture while locked has its own Back (LockPage).
+    if (this.appLocked) {
       return false;
     }
     // Back leaves focus mode first, wherever it was started.
@@ -448,6 +456,65 @@ struct Index {
   }
 
   build() {
+    Stack() {
+      this.unlocked()
+
+      // M9: the app lock over the page (UI-26); touches, pen strokes and keys stop here. The lock's own window
+      // (LockWindow) covers the sheets, dialogs and menus too, which ArkUI draws above this page.
+      if (this.appLocked) {
+        AppLockScreen()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .id('inkRoot')
+    .onAreaChange((_old: Area, area: Area) => {
+      this.rootWidth = Number(area.width);
+      this.rootHeight = Number(area.height);
+    })
+    // The first touch ends the open notebook transition, so the pen writes on the page it sees.
+    .onTouch((event: TouchEvent) => {
+      // The handwriting queue waits while the screen is touched (scrolling, zooming).
+      HandwritingEdits.touched();
+      if (this.openActive && event.type === TouchType.Down) {
+        this.endOpen();
+      }
+    })
+    .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
+    .backgroundColor(inkColors(this.colorMode).surface)
+    .keyboardShortcut('o', [ModifierKey.CTRL], () => {
+      if (!this.appLocked) {
+        this.showSwitcher = true;
+      }
+    })
+    .bindSheet($$this.encSheet, this.encryptionSheetContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.encSheet = false;
+        EncryptionCenter.finish(this.encRequest, false);
+      }
+    }))
+    .bindSheet($$this.askPairing, this.pairingSheet(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.askPairing = false;
+      }
+    }))
+    .bindSheet($$this.crashSheet, this.crashSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        this.crashSheet = false;
+        CrashCenter.closePrompt();
+      }
+    }))
+  }
+
+  /** The app itself. While it is locked, no key and no screen reader reaches it; it keeps its state. */
+  @Builder
+  unlocked() {
     Stack() {
       // The language epoch alternates two identical branches, so changing the language rebuilds
       // every component and each $r() string is looked up again.
@@ -571,47 +638,8 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .id('inkRoot')
-    .onAreaChange((_old: Area, area: Area) => {
-      this.rootWidth = Number(area.width);
-      this.rootHeight = Number(area.height);
-    })
-    // The first touch ends the open notebook transition, so the pen writes on the page it sees.
-    .onTouch((event: TouchEvent) => {
-      // The handwriting queue waits while the screen is touched (scrolling, zooming).
-      HandwritingEdits.touched();
-      if (this.openActive && event.type === TouchType.Down) {
-        this.endOpen();
-      }
-    })
-    .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
-    .backgroundColor(inkColors(this.colorMode).surface)
-    .keyboardShortcut('o', [ModifierKey.CTRL], () => {
-      this.showSwitcher = true;
-    })
-    .bindSheet($$this.encSheet, this.encryptionSheetContent(), inkSheet({
-      height: SheetSize.LARGE,
-      dragBar: true,
-      onDisappear: () => {
-        this.encSheet = false;
-        EncryptionCenter.finish(this.encRequest, false);
-      }
-    }))
-    .bindSheet($$this.askPairing, this.pairingSheet(), inkSheet({
-      height: SheetSize.LARGE,
-      dragBar: true,
-      onDisappear: () => {
-        this.askPairing = false;
-      }
-    }))
-    .bindSheet($$this.crashSheet, this.crashSheetContent(), inkSheet({
-      height: SheetSize.MEDIUM,
-      dragBar: true,
-      onDisappear: () => {
-        this.crashSheet = false;
-        CrashCenter.closePrompt();
-      }
-    }))
+    .enabled(!this.appLocked)
+    .accessibilityLevel(this.appLocked ? 'no-hide-descendants' : 'auto')
   }
 
   @Builder
@@ -624,16 +652,6 @@ struct Index {
           }
         })
       }
-
-      // M9: the app lock over everything; touches and pen strokes stop here (UI-26). A quick
-      // capture while locked shows only its note's editor; Back goes to the lock screen.
-      if (this.appLocked) {
-        if (this.lockedCapture.length > 0) {
-          this.lockedCaptureEditor()
-        } else {
-          AppLockScreen()
-        }
-      }
     }
     .width('100%')
     .height('100%')
@@ -642,15 +660,14 @@ struct Index {
   onAppLockState(): void {
     this.appLocked = AppLockCenter.isLocked();
     if (this.appLocked) {
-      // Sheets sit above the page; none stays open over the lock. A quick note shown while
-      // locked goes too, as on iPad.
+      // Only the lock's own window covers the sheets, so those about other people and devices also close. Closing
+      // "Add this device?" doesn't answer it: it is asked again after the unlock.
       this.shareSheet = false;
       this.showSwitcher = false;
-      if (AppLockCenter.lockGeneration() !== this.captureLock) {
-        this.lockedCapture = '';
-      }
+      this.askPairing = false;
+      this.checkPairing();
     } else {
-      this.lockedCapture = '';
+      this.checkPairing();
       // A capture, link or reminder that came while locked opens now; the next one when it is handled.
       this.handOnWaiting();
     }
@@ -667,27 +684,6 @@ struct Index {
         this.intent = next;
       }
     }, 0);
-  }
-
-  /** The quick note of a capture while locked: its editor alone, no tabs and no library. */
-  @Builder
-  lockedCaptureEditor() {
-    Column() {
-      MarkdownEditor({
-        notePath: this.lockedCapture,
-        onClose: () => {
-          this.lockedCapture = '';
-        },
-        onRenamed: (path: string) => {
-          this.lockedCapture = path;
-        }
-      })
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(inkColors(this.colorMode).surface)
-    .hitTestBehavior(HitTestMode.Block)
-    .id('appLockCapture')
   }
 
   onOpenSettingsRequest(): void {
@@ -742,9 +738,11 @@ struct Index {
   }
 
   onCrashPrompt(): void {
-    if (this.crashPrompt > 0 && !this.crashSheet) {
-      this.crashSheet = true;
-    }
+    LockState.whenUnlocked('crash', () => {
+      if (this.crashPrompt > 0 && !this.crashSheet) {
+        this.crashSheet = true;
+      }
+    });
   }
 
   @Builder

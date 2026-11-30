@@ -35,6 +35,8 @@ export default class WindowAbility extends UIAbility {
       AppSettings.init(this.context);
       DeviceSettings.init(this.context);
     }
+    // Also when the system brings this window back without the main one: it starts locked too (UI-26).
+    AppLockCenter.startOnce(this.context);
     this.windowId = WindowCenter.idOf(want);
     if (this.windowId.length === 0) {
       this.windowId = WindowCenter.newId();
@@ -65,8 +67,8 @@ export default class WindowAbility extends UIAbility {
       // HDS sizes: this window's own breakpoint, from its own width (not the main window's).
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       win.on('windowSizeChange', (size: window.Size) => this.storeBreakpoint(size.width, windowDensity(win)));
-      // The app lock's privacy mode covers this window too (UI-26).
-      AppLockCenter.setWindow(win);
+      // The app lock covers this window too (UI-26).
+      AppLockCenter.addWindow(windowStage, win, this.storage);
     }).catch((err: BusinessError) => {
       hilog.error(0x0000, 'Inkstead', 'getMainWindow failed: %{public}s', JSON.stringify(err));
     });
@@ -80,6 +82,15 @@ export default class WindowAbility extends UIAbility {
   /** Window sizes arrive in px; breakpoints are in vp. */
   private storeBreakpoint(widthPx: number, density: number): void {
     this.storage.setOrCreate<string>(AppKeys.BREAKPOINT, Breakpoints.fromWidth(widthPx / density));
+  }
+
+  /** The time away counts while no Inkstead window is in front, so a return to this one can lock too. */
+  onForeground(): void {
+    AppLockCenter.onForeground(this.windowId);
+  }
+
+  onBackground(): void {
+    AppLockCenter.onBackground(this.windowId);
   }
 
   onWindowStageDestroy(): void {

@@ -49,6 +49,8 @@ export struct AppLockScreen {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** Settings › Privacy › Preview lock screen (flow 8): nothing is asked, the button closes it. */
   @Prop preview: boolean = false;
+  /** In the lock's own window (LockPage): the lock screen in the page under it already said that the app locked. */
+  @Prop inLockWindow: boolean = false;
   onPreviewEnd: () => void = () => {
   };
 
@@ -57,8 +59,13 @@ export struct AppLockScreen {
       return;
     }
     // The screen reader hears that the app locked, not only what is under its focus (UI-20).
-    Announcer.say(text(getContext(this), $r('app.string.a11y_app_locked')));
-    this.ask();
+    if (!this.inLockWindow) {
+      Announcer.say(text(getContext(this), $r('app.string.a11y_app_locked')));
+    }
+    // Not over the quick note of a capture while locked. The other lock screen may have asked already: one prompt.
+    if (!AppLockCenter.capturing()) {
+      this.ask();
+    }
   }
 
   build() {
@@ -85,7 +92,7 @@ export struct AppLockScreen {
         label: $r('app.string.enc_unlock'),
         variant: InkButtonVariant.PRIMARY,
         fill: true,
-        controlId: 'appLockUnlock',
+        controlId: this.inLockWindow ? 'appLockWindowUnlock' : 'appLockUnlock',
         onTap: () => this.ask()
       })
         .width('100%')
@@ -97,7 +104,7 @@ export struct AppLockScreen {
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.c().surface)
     .hitTestBehavior(HitTestMode.Block)
-    .id('appLockScreen')
+    .id(this.inLockWindow ? 'appLockWindow' : 'appLockScreen')
   }
 
   private ask(): void {
