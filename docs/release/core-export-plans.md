@@ -21,22 +21,27 @@ pub struct PdfOptions {
     pub template: bool,              // default true
     /// The notebook's outline (its headings and bookmarked pages) as PDF bookmarks.
     pub bookmarks: bool,             // default true
-    /// Links on the page (link areas, [[links]] in text boxes) as PDF link annotations; links to
-    /// pages of the same notebook go to those pages, others to their inkstead:// or web address.
-    pub links: bool,                 // default true
-    /// An invisible text layer from the handwriting index (the recognized words with their
-    /// boxes, as the search index has them), so the PDF can be searched and copied from.
+    /// Link objects and link cards as PDF link annotations: web and mail addresses, and links to
+    /// a page of this export. Never another note, notebook, file or scheme.
+    pub links: bool,                 // default false, as before there was a choice
+    /// An invisible text layer from the handwriting index, so the PDF can be searched and copied
+    /// from: only the words that can be seen in this export.
     pub recognized_text: bool,       // default false
 }
 ```
 
 - **Bookmarks:** an `/Outlines` tree from `Notebook::outline()` (the headings the outline view shows), one entry
   per page reference. Pages left out by `pages` drop their entries.
-- **Links:** `/Annots` with `/Link` per link area or text-box link. The page targets map through the exported
-  page order, so a link to a page that was left out turns into a plain `inkstead://` link.
+- **Links:** `/Annots` with `/Link` per link object or link card. Only `http`, `https` and `mailto` addresses (in
+  any case, without spaces, control characters or invisible ones) are written as addresses. A link to a page goes to
+  that page (`/Dest`) when it is in the export. Every other link is left out, also an `inkstead://` one: it would
+  carry the name or path of a note. A link box without a title shows its address only when it is one of the above.
 - **Recognized text:** per page, the words from the recognition index (`recognize`, the same data search uses)
-  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. Pages never recognized
-  have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
+  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. A word is written only
+  when it is sure that a reader of this export can see it (`pdf/shown.rs`). The result must be up to date with the
+  page's ink. All the word's strokes must be in the export, where the word is, on the page and in a color that shows
+  on white. Tape, filled shapes, objects or much other ink must not cover it. Anything unsure is left out. Pages
+  never recognized have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
 - **Template:** a flag on the page renderer that skips the paper layer.
 
 **FFI:** one record instead of more positional parameters, so later options don't break the call again:
@@ -52,7 +57,7 @@ impl InkNotebook {
 }
 ```
 
-`export_pdf(dest, page_ids, layer_ids, tape)` stays (template, bookmarks and links on, no text), so the apps move
+`export_pdf(dest, page_ids, layer_ids, tape)` stays (template and bookmarks on, no links or text), so the apps move
 over one at a time. HarmonyOS gets `exportPdfWith(dest, options)` with a `#[napi(object)]` of the same fields.
 
 ## 2. The same choices for images

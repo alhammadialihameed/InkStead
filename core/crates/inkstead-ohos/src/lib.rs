@@ -50,6 +50,7 @@ mod media;
 mod onenote;
 mod pageflow;
 mod paper;
+mod pdf_options;
 mod planner;
 mod recognize;
 mod search;

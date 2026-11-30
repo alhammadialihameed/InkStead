@@ -23,6 +23,7 @@ use napi_ohos::bindgen_prelude::Buffer;
 use crate::Js;
 
 use crate::ink::{InkNotebook, Rect, invalid, lock, page_id};
+use crate::pdf_options::{self, PdfSwitches};
 use crate::{InkLibrary, LibraryItem, LinkRef, Selection};
 
 /// A filled polygon (`x0, y0, x1, y1, ...` in pt) in `#RRGGBBAA`; `fill`
@@ -240,23 +241,14 @@ pub struct PdfExportOptions {
 
 impl PdfExportOptions {
     fn into_core(self) -> Result<core::pdf::notebook::PdfOptions> {
-        Ok(core::pdf::notebook::PdfOptions {
-            pages: self
-                .page_ids
-                .iter()
-                .map(|p| page_id(p))
-                .collect::<Result<Vec<_>>>()?,
-            layers: self
-                .layer_ids
-                .iter()
-                .map(|l| core::LayerId::parse(l).map_err(invalid))
-                .collect::<Result<Vec<_>>>()?,
+        let on = PdfSwitches {
             tape: self.tape,
             template: self.template,
             bookmarks: self.bookmarks,
             links: self.links,
             recognized_text: self.recognized_text,
-        })
+        };
+        pdf_options::chosen(&self.page_ids, &self.layer_ids, on).map_err(invalid)
     }
 }
 
@@ -317,8 +309,8 @@ impl InkNotebook {
     }
 
     #[napi]
-    /// Writes a vector PDF. Empty `page_ids` exports every page; empty
-    /// `layer_ids` the layers visible on each page.
+    /// Writes a vector PDF, without links or hidden text. Empty `page_ids`
+    /// exports every page; empty `layer_ids` the layers visible on each page.
     pub fn export_pdf(
         &self,
         dest: String,
@@ -326,25 +318,13 @@ impl InkNotebook {
         layer_ids: Vec<String>,
         tape: bool,
     ) -> Result<()> {
-        let pages = page_ids
-            .iter()
-            .map(|p| page_id(p))
-            .collect::<Result<Vec<_>>>()?;
-        let layers = layer_ids
-            .iter()
-            .map(|l| core::LayerId::parse(l).map_err(invalid))
-            .collect::<Result<Vec<_>>>()?;
-        let opts = core::pdf::notebook::PdfOptions {
-            pages,
-            layers,
-            tape,
-            ..Default::default()
-        };
+        let opts = pdf_options::plain(&page_ids, &layer_ids, tape).map_err(invalid)?;
         Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts).js()?)
     }
 
     #[napi]
-    /// exportPdf with every option of the export sheet.
+    /// exportPdf with every option of the export sheet: links are web and mail addresses and pages
+    /// of this export only, the hidden text only handwriting that can be seen in it.
     pub fn export_pdf_with(&self, dest: String, options: PdfExportOptions) -> Result<()> {
         let opts = options.into_core()?;
         Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts).js()?)

@@ -1555,8 +1555,19 @@ export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSe
   | 'encryptedText' | 'missingAttachment' | 'unsupported' | 'appLink';
 /** `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and `.mhtml`. */
 export const appExportSource: (name: string) => ImportSource | undefined;
-/** An encrypted export (.zip.age) opened with its passphrase into the .zip at dest; a wrong one throws. */
+/**
+ * An encrypted export (.zip.age) opened with its passphrase into the .zip at dest, which the caller deletes after the
+ * import: it is not encrypted. It takes 256 MiB of memory for a moment. Always use the same folder for dest. An error
+ * writes nothing, and its message starts with its kind: 'wrong-passphrase: ' (or the start of the file was changed;
+ * the two can't be told apart), 'damaged: ', 'encrypted-to-key: ', 'too-much-work: ' (the passphrase was not tried),
+ * 'unknown-format: ' or 'io: ' (the disk, for example when it is full).
+ */
 export const decryptExport: (src: string, passphrase: string, dest: string) => void;
+/**
+ * Removes the unencrypted temporary files a crash left in this folder during decryptExport, and nothing else. For when
+ * the app starts. Returns how many.
+ */
+export const removeDecryptLeftovers: (dir: string) => number;
 
 export interface ImportIssue {
   kind: ImportIssueKind;
@@ -1864,7 +1875,9 @@ export interface PdfExportOptions {
   tape: boolean;
   template: boolean;
   bookmarks: boolean;
+  /** Web and mail addresses, and links to a page of this export; others have no link in the PDF. */
   links: boolean;
+  /** Hidden text behind the handwriting that can be seen in this export. */
   recognizedText: boolean;
 }
 /** A notebook's image export: one PNG per chosen page; dpi 0 means 300. */
@@ -1904,7 +1917,7 @@ export interface InkNotebook {
   addAsset(bytes: Uint8Array, ext: string): string;
   assetPath(src: string): string;
   assetArt(src: string): TemplateArt | null;
-  /** Empty pageIds: every page; empty layerIds: the visible layers. */
+  /** Without links or hidden text. Empty pageIds: every page; empty layerIds: the visible layers. */
   exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void;
   /** exportPdf with every option of the export sheet (template, bookmarks, links, recognized text). */
   exportPdfWith(dest: string, options: PdfExportOptions): void;

@@ -2060,6 +2060,7 @@ dependencies = [
  "napi-build-ohos",
  "napi-derive-ohos",
  "napi-ohos",
+ "tempfile",
 ]
 
 [[package]]

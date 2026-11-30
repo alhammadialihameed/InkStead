@@ -374,7 +374,14 @@ fn a_library_zip_with_a_passphrase_is_written_encrypted() {
     assert!(name.ends_with(".zip.age"), "{name}");
     // An age file, and none of the zip or the note's text readable in it; nothing else left behind.
     let bytes = fs::read(&files[0]).unwrap();
-    assert!(bytes.starts_with(b"age-encryption.org/v1"));
+    // With the fixed work factor, whatever this device's speed.
+    let header = String::from_utf8_lossy(&bytes[..200]).into_owned();
+    let line = header.lines().nth(1).unwrap();
+    assert_eq!(header.lines().next(), Some("age-encryption.org/v1"));
+    assert!(
+        line.starts_with("-> scrypt ") && line.ends_with(" 18"),
+        "{line}"
+    );
     assert!(!bytes.windows(8).any(|w| w == b"A secret"));
     assert_eq!(fs::read_dir(out.path()).unwrap().count(), 1);
     // The passphrase opens it; it is the same archive a plain export writes.
@@ -382,10 +389,7 @@ fn a_library_zip_with_a_passphrase_is_written_encrypted() {
     decrypt_export(&files[0], "correct horse battery", &zip).unwrap();
     let top = crate::util::safe_file_stem(lib.name());
     assert!(zip_names(&zip).contains(&format!("{top}/A.md")));
-    // A wrong one opens nothing and leaves nothing.
-    let wrong = out.path().join("wrong.zip");
-    assert!(decrypt_export(&files[0], "wrong", &wrong).is_err());
-    assert!(!wrong.exists());
+    // What a wrong one, or a damaged file, does: exchange/decrypt.rs.
     // An empty passphrase is a plain zip.
     let plain = lib
         .export_item(

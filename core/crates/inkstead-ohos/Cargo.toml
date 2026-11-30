@@ -26,5 +26,8 @@ whisper = ["inkstead-core/whisper"]
 # llama.cpp in the core (AUD-15); see scripts/build-llama.sh.
 llama = ["inkstead-core/llama"]
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [build-dependencies]
 napi-build-ohos = "=1.2.0"

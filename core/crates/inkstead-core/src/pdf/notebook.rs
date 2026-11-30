@@ -17,6 +17,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::font;
+use super::shown::{PdfLink, pdf_link, shown_words, web_address};
 use crate::assets::art::TemplateArt;
 use crate::doc::notebook::Notebook;
 use crate::edit::erase::{StrokeKind, kind_of};
@@ -44,11 +45,16 @@ pub struct PdfOptions {
     pub template: bool,
     /// The notebook's outline as PDF bookmarks. On by default.
     pub bookmarks: bool,
-    /// Link objects and link cards as clickable PDF links. On by default.
+    /// Link objects and link cards as clickable PDF links: web and mail
+    /// addresses, and links to a page of this export. Others have no link
+    /// in the PDF, so it never names another note or a file. Off by
+    /// default, as in every export before there was a choice.
     pub links: bool,
     /// An invisible text layer from the page's recognized handwriting
-    /// (`p-….text.json`), so the PDF can be searched and copied from. Pages
-    /// never recognized have none. Off by default.
+    /// (`p-….text.json`), so the PDF can be searched and copied from. Only
+    /// the words that can be seen in this export (`pdf/shown.rs`), and
+    /// none of a page that was never recognized, or that changed since. Off
+    /// by default.
     pub recognized_text: bool,
 }
 
@@ -60,8 +66,22 @@ impl Default for PdfOptions {
             tape: false,
             template: true,
             bookmarks: true,
-            links: true,
+            links: false,
             recognized_text: false,
+        }
+    }
+}
+
+impl PdfOptions {
+    /// The export without further choices (`export_pdf` in the apps'
+    /// bindings): what it was before there were any, so without links and
+    /// hidden text.
+    pub fn plain(pages: Vec<PageId>, layers: Vec<LayerId>, tape: bool) -> Self {
+        PdfOptions {
+            pages,
+            layers,
+            tape,
+            ..Default::default()
         }
     }
 }
@@ -168,7 +188,7 @@ fn utf16_hex(s: &str) -> String {
 }
 
 /// `#RRGGBBAA` as PDF color components and alpha.
-fn rgba(color: &str) -> (f64, f64, f64, f64) {
+pub(super) fn rgba(color: &str) -> (f64, f64, f64, f64) {
     let hex = color.trim_start_matches('#');
     let c = |i: usize| {
         hex.get(i..i + 2)
@@ -189,7 +209,7 @@ const GRAIN_LEVELS: usize = 8;
 
 /// The outline's edges as `(x0, y0, x1, y1)`, ring by ring (a `NaN, NaN`
 /// pair starts the next ring), each ring closed.
-fn edges(flat: &[f32]) -> Vec<(f64, f64, f64, f64)> {
+pub(super) fn edges(flat: &[f32]) -> Vec<(f64, f64, f64, f64)> {
     let mut out = Vec::new();
     let mut ring: Vec<(f64, f64)> = Vec::new();
     let close = |ring: &mut Vec<(f64, f64)>, out: &mut Vec<(f64, f64, f64, f64)>| {
@@ -212,7 +232,7 @@ fn edges(flat: &[f32]) -> Vec<(f64, f64, f64, f64)> {
 
 /// Where a horizontal line at `y` is inside the outline, by the nonzero
 /// rule (as the stroke is filled), as `(from_x, to_x)` spans.
-fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
+pub(super) fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
     let mut hits: Vec<(f64, i32)> = edges
         .iter()
         .filter_map(|&(x0, y0, x1, y1)| {
@@ -1036,8 +1056,8 @@ struct PageOut {
     /// The page's rotation (PAG-28), written as `/Rotate`.
     rotation: u32,
     canvas: Canvas,
-    /// Clickable areas in PDF user space `[x0, y0, x1, y1]` and their address.
-    links: Vec<([f64; 4], String)>,
+    /// Clickable areas in PDF user space `[x0, y0, x1, y1]` and where they go.
+    links: Vec<([f64; 4], PdfLink)>,
 }
 
 /// A graph object (AUD-19): frame, grid, axes, curves and table points,
@@ -1443,12 +1463,13 @@ impl Ctx<'_> {
                     Some(("#C8C8C8FF", 0.75)),
                     Some("#F2F2F2FF"),
                 );
-                let title = m
-                    .get("title")
-                    .or_else(|| m.get("text"))
-                    .or_else(|| m.get("link"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
+                // Without a title it shows its address, but only one on the
+                // web: any other names a note or a file.
+                let title = match m.get("title").or_else(|| m.get("text")) {
+                    Some(title) => title.as_str(),
+                    None => m.get("link").and_then(Value::as_str).and_then(web_address),
+                }
+                .unwrap_or("");
                 self.glyphs.paragraph(
                     c,
                     o.x + 6.0,
@@ -1490,7 +1511,8 @@ impl Ctx<'_> {
         c.ops.push_str("Q\n");
     }
 
-    fn page(&mut self, id: &PageId, opts: &PdfOptions) -> Result<PageOut> {
+    /// Page `id` of an export of `pages`.
+    fn page(&mut self, id: &PageId, pages: &[PageId], opts: &PdfOptions) -> Result<PageOut> {
         let summary = self.book.page_summary(id)?;
         let editor = self.book.open_editor(id)?;
         let ed = editor.lock().unwrap_or_else(|e| e.into_inner());
@@ -1588,7 +1610,8 @@ impl Ctx<'_> {
                 None => draw_template(&mut c, ed.template(), width, height, ed.is_rtl()),
             }
         }
-        for d in ed.draw_order(&views, &objects) {
+        let order = ed.draw_order(&views, &objects);
+        for d in &order {
             match d {
                 Drawable::Stroke(v) => {
                     if let Some(fill) = &v.fill_color {
@@ -1620,7 +1643,8 @@ impl Ctx<'_> {
         if opts.recognized_text {
             let path = crate::recognize::files::text_path(&self.book.dir(), id);
             if let Ok(Some(file)) = crate::recognize::files::read_text(&path) {
-                for word in &file.words {
+                let size = (!board).then_some((width, height));
+                for word in shown_words(&file, &ed, &order, size) {
                     self.glyphs.hidden_text(&mut c, word.bbox, &word.text);
                 }
             }
@@ -1632,11 +1656,11 @@ impl Ctx<'_> {
                 .iter()
                 .filter(|o| matches!(o.kind, ObjectKind::Link | ObjectKind::LinkCard))
                 .filter_map(|o| {
-                    let target = o.link.as_deref().filter(|l| !l.trim().is_empty())?;
+                    let target = pdf_link(o.link.as_deref()?, pages)?;
                     let h = if o.h > 0.0 { o.h } else { 24.0 };
                     let (x0, y1) = to_pdf(o.x, o.y);
                     let (x1, y0) = to_pdf(o.x + o.w, o.y + h);
-                    Some(([x0, y0, x1, y1], target.trim().to_owned()))
+                    Some(([x0, y0, x1, y1], target))
                 })
                 .collect()
         } else {
@@ -1924,7 +1948,7 @@ impl Notebook {
         };
         let mut outs = Vec::new();
         for p in &pages {
-            outs.push(ctx.page(p, opts)?);
+            outs.push(ctx.page(p, &pages, opts)?);
         }
 
         let mut w = Writer::new();
@@ -2078,16 +2102,31 @@ impl Notebook {
             );
             w.stream(*contents, "", out.canvas.ops.as_bytes());
             for ((rect, target), id) in out.links.iter().zip(annots) {
+                let action = match target {
+                    PdfLink::Web(address) => {
+                        format!("/A << /S /URI /URI {} >>", pdf_string(address))
+                    }
+                    PdfLink::Page(page) => {
+                        // Always there: a link only goes to one of `pages`.
+                        let Some(i) = pages.iter().position(|p| p == page) else {
+                            continue;
+                        };
+                        format!(
+                            "/Dest [{} 0 R /XYZ 0 {} null]",
+                            page_ids[i].0,
+                            num(outs[i].height)
+                        )
+                    }
+                };
                 w.object(
                     *id,
                     &format!(
                         "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 0] \
-                         /A << /S /URI /URI {} >> >>",
+                         {action} >>",
                         num(rect[0]),
                         num(rect[1]),
                         num(rect[2]),
-                        num(rect[3]),
-                        pdf_string(target)
+                        num(rect[3])
                     ),
                 );
             }
@@ -2573,7 +2612,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_pdf_options_choose_template_bookmarks_links_and_text() {
+    fn the_pdf_options_choose_template_bookmarks_and_links() {
         let dir = tempfile::tempdir().unwrap();
         let (_lib, shared, _first, second) = options_book(dir.path());
         let book = shared.lock().unwrap();
@@ -2581,9 +2620,13 @@ pub(crate) mod tests {
             pages: vec![second.clone()],
             ..o
         };
-        let all = book.pdf_bytes(&only(PdfOptions::default())).unwrap();
+        let linked = || PdfOptions {
+            links: true,
+            ..Default::default()
+        };
+        let all = book.pdf_bytes(&only(linked())).unwrap();
         let raw = String::from_utf8_lossy(&all);
-        // Bookmarks and the link, on by default; the address escaped.
+        // Bookmarks, on by default, and the link; the address escaped.
         assert!(raw.contains("/Outlines"));
         assert!(raw.contains("/Subtype /Link"));
         assert!(raw.contains("(https://inkstead.org/a\\(b\\))"), "{raw}");
@@ -2591,7 +2634,6 @@ pub(crate) mod tests {
         let bare = book
             .pdf_bytes(&only(PdfOptions {
                 bookmarks: false,
-                links: false,
                 template: false,
                 ..Default::default()
             }))
@@ -2604,38 +2646,10 @@ pub(crate) mod tests {
         let without = contents(&bare).join("\n");
         assert!(without.len() < with.len());
         assert!(without.contains("1 0 0 rg"));
-        // Recognized text: invisible words over the ink, only when asked.
-        let engine = crate::recognize::EngineInfo {
-            id: "test".into(),
-            version: "1".into(),
-            input: crate::recognize::InputKind::Image,
-        };
-        let mut file = crate::recognize::TextFile::new(&engine, &["en".into()], String::new());
-        file.words.push(crate::recognize::Word {
-            text: "pendulum".into(),
-            alt: Vec::new(),
-            conf: 0.9,
-            bbox: [90.0, 90.0, 210.0, 110.0],
-            line: 0,
-            strokes: Vec::new(),
-        });
-        crate::recognize::files::write_text(
-            &crate::recognize::files::text_path(&book.dir(), &second),
-            &file,
-        )
-        .unwrap();
-        assert!(!contents(&all).join("\n").contains("3 Tr"));
-        let text = book
-            .pdf_bytes(&only(PdfOptions {
-                recognized_text: true,
-                ..Default::default()
-            }))
-            .unwrap();
-        assert!(contents(&text).join("\n").contains("3 Tr"));
+        // The hidden text is tested in shown.rs.
         // The size estimate is the size of the file.
         assert_eq!(
-            book.estimate_pdf_size(&only(PdfOptions::default()))
-                .unwrap(),
+            book.estimate_pdf_size(&only(linked())).unwrap(),
             all.len() as u64
         );
     }

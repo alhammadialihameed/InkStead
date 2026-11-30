@@ -14,6 +14,7 @@
 
 mod apps;
 mod backup;
+mod decrypt;
 mod enex;
 mod export;
 mod graph;
@@ -31,7 +32,8 @@ mod tests;
 
 pub use apps::app_export_source;
 pub use backup::is_backup_file;
-pub use export::{ExportFormat, ExportOptions, decrypt_export, export_formats};
+pub use decrypt::{DecryptExportError, decrypt_export, remove_decrypt_leftovers};
+pub use export::{ExportFormat, ExportOptions, export_formats};
 pub use graph::{
     ONENOTE_SCOPE, OneNoteAccount, OneNoteNotebook, OneNoteProgress, OneNoteSection,
     is_onenote_sign_in, onenote_sign_in_finish, onenote_sign_in_start,
