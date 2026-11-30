@@ -221,6 +221,26 @@ export default function lockCoversTest() {
       };
     });
 
+    it('whatShowsOutsideTheAppFollowsTheLockSetting', 0, () => {
+      let told = 0;
+      const watch = (): void => {
+        told++;
+      };
+      LockState.setHidesNames(false);
+      LockState.watchNames(watch);
+      LockState.setHidesNames(true);
+      LockState.setHidesNames(true);
+      expect(LockState.hidesNames()).assertTrue();
+      expect(told).assertEqual(1);
+      // Unlocking doesn't show the names: that is up to the setting.
+      LockState.set(true);
+      LockState.set(false);
+      expect(LockState.hidesNames()).assertTrue();
+      LockState.unwatchNames(watch);
+      LockState.setHidesNames(false);
+      expect(told).assertEqual(1);
+    });
+
     it('onlyATypedNoteThatAnyoneCanReadShowsOverTheLock', 0, () => {
       expect(isLockedNoteItem(item('note'))).assertTrue();
       expect(isLockedNoteItem(item('notebook'))).assertFalse();

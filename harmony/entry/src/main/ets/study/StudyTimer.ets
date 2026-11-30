@@ -6,6 +6,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, TimerState } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
+import { LockState } from '../encryption/LockState';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { settingNumber, setSettingJson, setSettingNumber } from '../knowledge/KnowledgeSettings';
 import { emptyTimer } from './StubStudy';
@@ -141,13 +142,13 @@ export function phaseTitle(context: common.Context, phase: string): string {
 }
 
 /** The line under the time: "Block 2 of 4 · Biology", or the break. */
-export function timerSubtitle(context: common.Context, s: TimerState): string {
+export function timerSubtitle(context: common.Context, s: TimerState, named: boolean = true): string {
   if (s.phase !== 'focus') {
     return phaseTitle(context, s.phase);
   }
   const block = strArgs(context, $r('app.string.timer_block_of'), [s.block, s.longEvery]);
   const subject = subjectName(s.subject);
-  return subject.length > 0 ? `${block} · ${subject}` : block;
+  return named && subject.length > 0 ? `${block} · ${subject}` : block;
 }
 
 /**
@@ -228,7 +229,8 @@ export class TimerSignals {
       id: ID_COUNTDOWN,
       content: {
         notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-        normal: { title: title, text: timerSubtitle(context, s) }
+        // With the app lock on, without the subject.
+        normal: { title: title, text: timerSubtitle(context, s, !LockState.hidesNames()) }
       },
       notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
       isOngoing: true,
@@ -297,11 +299,18 @@ export class StudyTimer {
   static attach(context: common.UIAbilityContext): void {
     StudyTimer.context = context;
     StudyTimer.refresh();
+    LockState.watchNames(StudyTimer.signal);
+    StudyTimer.signal();
+  }
+
+  /** The notifications again: at the start, and when they may no longer name the subject, or may again. */
+  private static signal: () => void = () => {
+    const context = StudyTimer.context;
     const s = StudyTimer.state();
-    if (s.running) {
+    if (context !== undefined && s.running) {
       TimerSignals.update(context, s);
     }
-  }
+  };
 
   private static set(next: TimerState): void {
     StudyTimer.readAt = Date.now();

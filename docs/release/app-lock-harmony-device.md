@@ -68,8 +68,10 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     the app starts locked, and Unlock asks for the face, fingerprint or PIN. Once they can be read again, Unlock
     follows them. Do the same on a device without a PIN: the app stays locked until the setting can be read or a PIN
     is set. Write down what the person sees.
-16. **Outside the app while the lock is on.** Media controls, live views, notifications, service cards and recent
-    documents. Write down each one that shows a name, a subject or any text from the library.
+16. **Outside the app while the lock is on,** also while it is unlocked. Play a recording and a voice note, and run
+    the study timer with a subject. The media controls say "Inkstead", and the notification doesn't name the subject,
+    also after turning the lock on while they run. Turn the lock off: both name them again. Look at reminders, live
+    views, service cards and recent documents too, and write down each one that shows a name or text.
 
 The device tests in `ohosTest/ets/test/AppLock.test.ets` (debug builds) also run the real lock screens and covers, but
 without the prompt. They don't replace these steps. Show once, in a copy that you throw away, that they fail:

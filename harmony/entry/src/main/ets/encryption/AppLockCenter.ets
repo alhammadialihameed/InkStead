@@ -142,6 +142,7 @@ export class AppLockCenter {
     };
     AppLockCenter.setLocked(AppLockCenter.unknown ||
       AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
+    AppLockCenter.updatePrivacy();
   }
 
   /** False when it can't be read; then the setting stays as it was. */
@@ -427,6 +428,7 @@ export class AppLockCenter {
    * failed is tried again here, also when Inkstead comes back to the front.
    */
   private static async updatePrivacy(): Promise<void> {
+    LockState.setHidesNames(AppLockCenter.setting.on || AppLockCenter.unknown);
     AppLockCenter.privacy = AppLockCenter.secretsShown > 0 || AppLockCenter.unknown ||
       AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
     const hide = AppLockCenter.privacy;

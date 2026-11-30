@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { avSession } from '@kit.AVSessionKit';
 import { media } from '@kit.MediaKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LockState } from '../encryption/LockState';
 
 // The playback side of AUD-05: one AVPlayer per notebook editor, with the fixed speed steps, the
 // 15-second skip, a position tick for the timeline and an AVSession so the lock screen and
@@ -210,10 +211,15 @@ export class AudioPlayer {
 
   // AVSession (lock screen and headphones, AUD-05 step 5)
 
+  private onNames: () => void = () => {
+    this.publishSession();
+  };
+
   private setupSession(context: common.UIAbilityContext): void {
     try {
       avSession.createAVSession(context, 'inkstead-audio', 'audio').then((s: avSession.AVSession) => {
         this.session = s;
+        LockState.watchNames(this.onNames);
         s.on('play', () => {
           this.play();
         });
@@ -243,7 +249,8 @@ export class AudioPlayer {
     try {
       const meta: avSession.AVMetadata = {
         assetId: this.currentRec,
-        title: this.title,
+        // With the app lock on, the media controls don't name the recording.
+        title: LockState.hidesNames() ? 'Inkstead' : this.title,
         artist: 'Inkstead',
         duration: this.durationMs
       };
@@ -277,6 +284,7 @@ export class AudioPlayer {
   private teardownSession(): void {
     const session = this.session;
     this.session = undefined;
+    LockState.unwatchNames(this.onNames);
     if (session !== undefined) {
       try {
         session.deactivate().catch(() => {

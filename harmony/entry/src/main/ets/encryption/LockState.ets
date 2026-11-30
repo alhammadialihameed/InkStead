@@ -9,6 +9,8 @@ export class LockState {
   private static on: boolean = true;
   private static waiting: Map<string, () => void> = new Map();
   private static waiters: (() => void)[] = [];
+  private static noNames: boolean = true;
+  private static nameWatchers: Set<() => void> = new Set();
   /** Set by AppLockCenter: something opened above the page, so the lock goes above it again. */
   static onLayer: () => void = () => {
   };
@@ -18,6 +20,31 @@ export class LockState {
 
   static isLocked(): boolean {
     return LockState.on;
+  }
+
+  /**
+   * Whether what shows outside the app (notifications, media controls) may not name a note, a subject or anything else
+   * of the library: while the lock is turned on, also while Inkstead is unlocked, and until its setting is known.
+   */
+  static hidesNames(): boolean {
+    return LockState.noNames;
+  }
+
+  /** AppLockCenter only. */
+  static setHidesNames(hide: boolean): void {
+    if (hide !== LockState.noNames) {
+      LockState.noNames = hide;
+      LockState.nameWatchers.forEach((run: () => void) => run());
+    }
+  }
+
+  /** Runs `run` when hidesNames changes, until unwatchNames. */
+  static watchNames(run: () => void): void {
+    LockState.nameWatchers.add(run);
+  }
+
+  static unwatchNames(run: () => void): void {
+    LockState.nameWatchers.delete(run);
   }
 
   /** AppLockCenter only. After an unlock, what waited runs in the order it came. */

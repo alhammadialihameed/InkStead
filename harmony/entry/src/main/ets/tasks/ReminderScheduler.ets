@@ -7,7 +7,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { errorText } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
-import { AppLockCenter } from '../encryption/AppLockCenter';
+import { LockState } from '../encryption/LockState';
 import { Reminder } from 'libinkstead_ohos.so';
 import {
   decodeState,
@@ -104,7 +104,7 @@ export class ReminderScheduler {
       // In focus mode (LRN-10) reminders wait: none stays published until it ends.
       const held = ReminderScheduler.isHeld(context);
       // While the app lock is on they are published without their text; a change of the lock publishes all again.
-      const look = reminderLook(AppLockCenter.value().on);
+      const look = reminderLook(LockState.hidesNames());
       const republish = state.hidden !== look.hidesText;
       const diff = planReminders(held ? [] : upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled, republish);
       for (const c of diff.cancel) {

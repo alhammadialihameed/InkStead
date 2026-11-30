@@ -893,6 +893,8 @@ for the rest of the app: what may not act or show while locked waits there for t
   ends while locked changes the open library only after the unlock (`adoptUnlocked` in `CoreBridge.ets`; kept across a
   restart). Requests from other devices and people can't be answered while locked, and a lock answers none. The
   core's own time limit still applies. The second display of a presentation turns black.
+- While the lock is on, also when unlocked, media controls and the study timer's notification don't name the recording
+  or the subject (`LockState.hidesNames`), and reminders leave out their text.
 - Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, its setting can't be read, or a
   locked notebook or a recovery code is open. The last two wait until it is on, or until each try failed; then they
   show without it, so nobody loses access. It is tried again when the app comes back to the front.
