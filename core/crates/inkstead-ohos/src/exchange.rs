@@ -152,14 +152,36 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .collect()
 }
 
-/// `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and
-/// `.mhtml`; otherwise undefined.
-/// Opens an encrypted export (`.zip.age`) with its passphrase into `dest`.
-#[napi]
-pub fn decrypt_export(src: String, passphrase: String, dest: String) -> Result<()> {
-    ex::decrypt_export(Path::new(&src), &passphrase, Path::new(&dest)).map_err(to_js_error)
+/// The error's kind before its text, as ArkTS gets only the text:
+/// `wrong-passphrase: the passphrase is wrong, ...`.
+fn decrypt_error(e: ex::DecryptExportError) -> napi_ohos::Error {
+    let kind = match &e {
+        ex::DecryptExportError::WrongPassphrase => "wrong-passphrase",
+        ex::DecryptExportError::Damaged => "damaged",
+        ex::DecryptExportError::EncryptedToKey => "encrypted-to-key",
+        ex::DecryptExportError::TooMuchWork { .. } => "too-much-work",
+        ex::DecryptExportError::UnknownFormat => "unknown-format",
+        ex::DecryptExportError::Io { .. } => "io",
+    };
+    napi_ohos::Error::from_reason(format!("{kind}: {e}"))
 }
 
+/// Opens an encrypted export (`.zip.age`) with its passphrase into the
+/// `.zip` at `dest`, which the caller deletes after the import.
+#[napi]
+pub fn decrypt_export(src: String, passphrase: String, dest: String) -> Result<()> {
+    ex::decrypt_export(Path::new(&src), &passphrase, Path::new(&dest)).map_err(decrypt_error)
+}
+
+/// Removes the unencrypted temporary files a crash left in `dir` during
+/// `decryptExport`, and nothing else. Returns how many.
+#[napi]
+pub fn remove_decrypt_leftovers(dir: String) -> u32 {
+    ex::remove_decrypt_leftovers(Path::new(&dir))
+}
+
+/// `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and
+/// `.mhtml`; otherwise undefined.
 #[napi]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
