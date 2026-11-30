@@ -22,12 +22,22 @@ class WaitingExportsTest {
     private val root by lazy { File(temp.root, "private") }
     private val shared by lazy { File(temp.root, "cache/export") }
 
-    /** A new one each time: nothing is remembered, as after a restart. */
-    private fun exports() = WaitingExports(root, shared)
+    /** What the app knows while it runs. [restart] forgets it. */
+    private var session = WaitingExports.Session()
+
+    private fun restart() {
+        session = WaitingExports.Session()
+    }
+
+    /** Another window each time, in the same app. */
+    private fun exports(disk: WaitingExports.Disk = WaitingExports.Disk()) = WaitingExports(root, shared, session, disk)
 
     private fun make(vararg names: String = arrayOf("Library.zip")): String = exports().make { dir ->
         names.map { name -> File(dir, name).apply { parentFile!!.mkdirs(); writeText("in $name") } }
     }.also { exports().letGo(it) }
+
+    /** Takes export [id] as it opens. */
+    private fun open(id: String): List<File>? = exports().take(id)?.also { exports().opened(id) }
 
     private fun filesIn(folder: File) = folder.walkTopDown().filter { it.isFile }.map { it.name }.toList()
 
@@ -35,10 +45,11 @@ class WaitingExportsTest {
     fun aFinishedExportWaitsInPrivateStorageAlsoAfterARestart() {
         val id = make("Page 1.png", "More/Page 2.png")
         assertTrue("nothing may be in the shared folder yet", filesIn(shared).isEmpty())
-        assertEquals(WaitingExports.Waiting(listOf(id), unfinished = false), exports().waiting())
-        assertFalse(exports().takeUnfinished())
+        assertEquals(WaitingExports.Waiting(listOf(id)), exports().waiting())
+        restart()
+        assertEquals(WaitingExports.Waiting(listOf(id)), exports().waiting())
 
-        val files = exports().release(id)!!
+        val files = open(id)!!
         assertEquals(listOf("in Page 1.png", "in More/Page 2.png"), files.map { it.readText() })
         assertTrue(files.all { it.canonicalPath.startsWith(shared.canonicalPath + File.separator) })
         assertTrue("nothing may be left in private storage", filesIn(root).isEmpty())
@@ -48,8 +59,16 @@ class WaitingExportsTest {
     @Test
     fun onlyOneWindowGetsAnExport() {
         val id = make()
-        assertEquals(1, exports().release(id)!!.size)
-        assertNull(exports().release(id))
+        assertEquals(1, exports().take(id)!!.size)
+        assertNull("it is being opened", exports().take(id))
+        assertEquals(WaitingExports.Waiting(), exports().waiting())
+        assertTrue(exports().remove(id))
+        assertTrue("another window leaves it alone", File(shared, "$id/Library.zip").isFile)
+        exports().opened(id)
+        assertNull(exports().take(id))
+        assertTrue("the app that reads it still can", File(shared, "$id/Library.zip").isFile)
+        restart()
+        assertEquals(WaitingExports.Waiting(), exports().waiting())
     }
 
     @Test
@@ -58,9 +77,9 @@ class WaitingExportsTest {
         val second = make()
         assertNotEquals(first, second)
         assertEquals(listOf(first, second), exports().waiting().ready)
-        exports().remove(first)
+        assertTrue(exports().remove(first))
         assertEquals(listOf(second), exports().waiting().ready)
-        assertEquals(1, exports().release(second)!!.size)
+        assertEquals(1, open(second)!!.size)
     }
 
     @Test
@@ -73,9 +92,11 @@ class WaitingExportsTest {
         )) {
             assertTrue(runCatching { exports().make(fails) }.isFailure)
             assertTrue(filesIn(root).isEmpty())
-            assertEquals(WaitingExports.Waiting(unfinished = true), exports().waiting())
-            assertTrue(exports().takeUnfinished())
-            assertFalse(exports().takeUnfinished())
+            val failed = exports().waiting()
+            assertEquals(WaitingExports.Waiting(unfinished = listOf(failed.unfinished.single())), failed)
+            restart()
+            assertEquals(failed, exports().waiting())
+            assertTrue(exports().remove(failed.unfinished.single()))
             assertEquals(WaitingExports.Waiting(), exports().waiting())
         }
         assertTrue("a file outside its folder is left alone", File(temp.root, "elsewhere.zip").exists())
@@ -87,8 +108,9 @@ class WaitingExportsTest {
         root.parentFile!!.mkdirs()
         root.writeText("in the way")
         assertTrue(runCatching { exports().make { listOf(File(it, "Library.zip")) } }.isFailure)
-        assertEquals(WaitingExports.Waiting(unfinished = true), exports().waiting())
-        assertTrue(exports().takeUnfinished())
+        val id = exports().waiting().unfinished.single()
+        assertTrue("it says when it started", System.currentTimeMillis() - WaitingExports.startedMs(id) in 0..60_000)
+        assertTrue(exports().remove(id))
         assertEquals(WaitingExports.Waiting(), exports().waiting())
     }
 
@@ -99,9 +121,9 @@ class WaitingExportsTest {
         File(half, "Library.zip").writeText("half")
         File(root, "123/ready.new").writeText("Library.zip")
         val other = make()
-        assertEquals(WaitingExports.Waiting(listOf(other), unfinished = true), exports().waiting())
-        assertNull(exports().release("123"))
-        assertTrue(exports().takeUnfinished())
+        assertEquals(WaitingExports.Waiting(listOf(other), listOf("123")), exports().waiting())
+        assertNull(exports().take("123"))
+        assertTrue(exports().remove("123"))
         assertEquals(WaitingExports.Waiting(listOf(other)), exports().waiting())
     }
 
@@ -120,23 +142,23 @@ class WaitingExportsTest {
         started.await()
         // Another window looks.
         assertEquals(WaitingExports.Waiting(), exports().waiting())
-        assertFalse(exports().takeUnfinished())
+        assertTrue(exports().remove(root.list()!!.single()))
+        assertEquals("it is still being made", 1, root.list()!!.size)
         goOn.countDown()
         making.join()
         // Held: whoever made it goes first, and nobody is asked yet.
         assertEquals(WaitingExports.Waiting(), exports().waiting())
-        assertFalse(exports().takeUnfinished())
-        val before = WaitingExports.changes.value
+        val before = exports().changes.value
         exports().letGo(id)
-        assertNotEquals(before, WaitingExports.changes.value)
+        assertNotEquals(before, exports().changes.value)
         assertEquals(WaitingExports.Waiting(listOf(id)), exports().waiting())
-        assertEquals("whole", exports().release(id)!!.single().readText())
+        assertEquals("whole", open(id)!!.single().readText())
     }
 
     @Test
     fun whoMadeItCanOpenItBeforeAnyoneIsAsked() {
         val id = exports().make { dir -> listOf(File(dir, "Library.zip").apply { writeText("whole") }) }
-        assertEquals("whole", exports().release(id)!!.single().readText())
+        assertEquals("whole", open(id)!!.single().readText())
         exports().letGo(id)
         assertEquals(WaitingExports.Waiting(), exports().waiting())
     }
@@ -149,11 +171,235 @@ class WaitingExportsTest {
         File(outside, "keep.txt").writeText("keep")
         for (id in listOf("", "..", "../outside", "notes", "1/../../outside", "404")) {
             exports().remove(id)
-            assertNull(id, exports().release(id))
+            assertNull(id, exports().take(id))
         }
-        assertFalse(exports().takeUnfinished())
         assertEquals(WaitingExports.Waiting(), exports().waiting())
         assertEquals(listOf("keep.txt"), filesIn(File(root, "notes")))
         assertEquals(listOf("keep.txt"), filesIn(outside))
+    }
+
+    /** The share sheet threw: the export goes back to private storage, waits, and can be tried again. */
+    @Test
+    fun oneThatCouldNotBeOpenedGoesBackAndWaits() {
+        val id = make("Page 1.png", "More/Page 2.png")
+        exports().take(id)!!
+        exports().putBack(id, failed = true)
+        assertTrue("it may not stay in the shared folder", filesIn(shared).isEmpty())
+        assertEquals(WaitingExports.Waiting(listOf(id), notOpened = setOf(id)), exports().waiting())
+        assertEquals(2, open(id)!!.size)
+        assertEquals(WaitingExports.Waiting(), exports().waiting())
+    }
+
+    /** The app ended after the files moved, and before they opened. */
+    @Test
+    fun oneThatWasMovedButNeverOpenedIsAskedAboutAfterARestart() {
+        val id = make()
+        exports().take(id)!!
+        restart()
+        assertEquals(WaitingExports.Waiting(listOf(id)), exports().waiting())
+        assertTrue("it is in private storage again", filesIn(shared).isEmpty())
+        assertEquals("in Library.zip", open(id)!!.single().readText())
+    }
+
+    @Test
+    fun oneWithAMissingOrShorterFileIsNeverOffered() {
+        for (damage in listOf<(File) -> Unit>({ it.delete() }, { it.writeText("in") }, { it.delete(); it.mkdirs() })) {
+            val id = make("Page 1.png", "Page 2.png")
+            damage(File(root, "$id/files/Page 2.png"))
+            for (again in 1..2) {
+                assertEquals(WaitingExports.Waiting(unfinished = listOf(id)), exports().waiting())
+                assertNull(exports().take(id))
+                restart()
+            }
+            assertTrue(exports().remove(id))
+            assertEquals(WaitingExports.Waiting(), exports().waiting())
+        }
+    }
+
+    /** Removing stopped halfway: whatever is left isn't an export, and goes at the next look. */
+    @Test
+    fun halfRemovedIsNeverOffered() {
+        val id = make("Page 1.png", "Page 2.png")
+        var deleted = 0
+        val stops = object : WaitingExports.Disk() {
+            override fun delete(file: File): Boolean = deleted++ < 1 && super.delete(file)
+        }
+        assertTrue(exports(stops).remove(id))
+        assertEquals("one file is left", 1, filesIn(root).count { it.endsWith(".png") })
+        for (again in 1..2) {
+            assertNull(exports().take(id))
+            assertEquals("it says that something is left", WaitingExports.Waiting(leftovers = true), exports(stops).waiting())
+            restart()
+        }
+        assertEquals(WaitingExports.Waiting(), exports().waiting())
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+    }
+
+    /** The clock went back, so an export could get the number of an older one that another app may still be reading. */
+    @Test
+    fun aNewExportNeverUsesAnOldNumber() {
+        val now = System.currentTimeMillis()
+        for (number in now..now + 2_000) {
+            when (number % 3) {
+                0L -> File(shared, "$number").mkdirs()
+                1L -> File(root, "$number").mkdirs()
+                else -> File(root, "$number.gone").mkdirs()
+            }
+        }
+        val id = make()
+        assertTrue(WaitingExports.startedMs(id) > now + 2_000)
+        assertEquals(1, open(id)!!.size)
+    }
+
+    /**
+     * Two exports at the same time, as when a screen is made again. Their files and their messages must stay apart, in
+     * either order, also when one of them fails.
+     */
+    @Test
+    fun twoExportsAtOnceStayApart() {
+        for (secondEndsFirst in listOf(false, true)) for (failing in listOf(null, "first", "second")) {
+            val says = "second ends first: $secondEndsFirst, fails: $failing"
+            fun start(name: String, goOn: CountDownLatch): Pair<Thread, () -> String?> {
+                val started = CountDownLatch(1)
+                var id: String? = null
+                val making = thread {
+                    id = runCatching {
+                        exports().make { dir ->
+                            started.countDown()
+                            goOn.await()
+                            if (failing == name) throw IllegalStateException("disk full")
+                            listOf(File(dir, "Library.zip").apply { writeText(name) })
+                        }
+                    }.getOrNull()?.also { exports().letGo(it) }
+                }
+                started.await()
+                return making to { id }
+            }
+            val goOn = listOf(CountDownLatch(1), CountDownLatch(1))
+            val first = start("first", goOn[0])
+            val firstNumber = root.list()!!.single()
+            val second = start("second", goOn[1])
+            val secondNumber = root.list()!!.single { it != firstNumber }
+            assertTrue(says, WaitingExports.startedMs(firstNumber) < WaitingExports.startedMs(secondNumber))
+            for (next in if (secondEndsFirst) listOf(1, 0) else listOf(0, 1)) {
+                goOn[next].countDown()
+                listOf(first, second)[next].first.join()
+            }
+            val numbers = mapOf("first" to firstNumber, "second" to secondNumber)
+            val whole = numbers.filterKeys { it != failing }
+            assertEquals(says, WaitingExports.Waiting(whole.values.toList(), listOfNotNull(numbers[failing])), exports().waiting())
+            assertEquals(says, whole["first"], first.second())
+            assertEquals(says, whole["second"], second.second())
+            whole.forEach { (name, id) -> assertEquals(says, name, open(id)!!.single().readText()) }
+            numbers[failing]?.let { assertTrue(says, exports().remove(it)) }
+            assertEquals(says, WaitingExports.Waiting(), exports().waiting())
+        }
+    }
+
+    /** Makes step [failsAt] fail, or end the app there. Counts every write, rename, delete and new folder. */
+    private class FailingDisk(private val failsAt: Int, private val endsTheApp: Boolean, private val after: Boolean) : WaitingExports.Disk() {
+        class Ended : Error("the app ended here")
+
+        var steps = 0
+            private set
+        private var ended = false
+
+        private fun <T> step(failed: () -> T, real: () -> T): T {
+            // After the app ended, nothing more happens on disk.
+            if (ended) throw Ended()
+            if (steps++ != failsAt) return real()
+            if (!endsTheApp) return failed()
+            if (after) real()
+            ended = true
+            throw Ended()
+        }
+
+        override fun makeFolder(folder: File) = step({ false }) { super.makeFolder(folder) }
+        override fun write(file: File, text: String) = step({ throw java.io.IOException("disk full") }) { super.write(file, text) }
+        override fun rename(from: File, to: File) = step({ false }) { super.rename(from, to) }
+        override fun delete(file: File) = step({ false }) { super.delete(file) }
+    }
+
+    /** What the person sees an export do, in the order it happens. */
+    private enum class Way { Opens, FailsToOpenThenOpens, Removed }
+
+    /**
+     * Each step on disk fails once, or the app ends right before or after it. Whatever happens, after a restart an export
+     * is whole and offered, or reported, or it went where the person sent it. A damaged one is never offered.
+     */
+    @Test
+    fun whateverFailsNothingIsLostWithoutAWord() {
+        for (way in Way.entries) for ((endsTheApp, after) in listOf(false to false, true to false, true to true)) {
+            var failsAt = 0
+            while (true) {
+                assertTrue("too many steps", failsAt < 100)
+                val says = "$way, step $failsAt, ends the app: $endsTheApp, after it: $after"
+                val disk = FailingDisk(failsAt, endsTheApp, after)
+                restart()
+                var made = false
+                var opened = 0
+                var removed = false
+                var ended = false
+                var number: String? = null
+                fun open(id: String) {
+                    val files = exports(disk).take(id) ?: return
+                    assertEquals(says, listOf("one", "two"), files.map { it.readText() })
+                    opened++
+                    exports(disk).opened(id)
+                }
+                try {
+                    val id = exports(disk).make { dir ->
+                        number = dir.parentFile!!.name
+                        listOf("one", "two").map { File(dir, it).apply { writeText(it) } }
+                    }
+                    made = true
+                    exports(disk).letGo(id)
+                    when (way) {
+                        Way.Opens -> open(id)
+                        Way.FailsToOpenThenOpens -> {
+                            exports(disk).take(id)?.let { exports(disk).putBack(id, failed = true) }
+                            open(id)
+                        }
+                        Way.Removed -> removed = exports(disk).remove(id)
+                    }
+                } catch (e: FailingDisk.Ended) {
+                    ended = true
+                } catch (e: java.io.IOException) {
+                    assertFalse(says, made)
+                }
+                val reached = disk.steps > failsAt
+                if (!ended && !made) assertEquals("$says: it must be reported at once", 1, exports().waiting().unfinished.size)
+                val known = exports().waiting().unfinished.size
+                restart()
+                val left = exports().waiting()
+                assertTrue("$says: at most once: $left", left.ready.size + left.unfinished.size <= 1)
+                assertFalse("$says: everything can be deleted now", left.leftovers)
+                // Only an export that never had a folder is forgotten by a restart. While the app ran, it was reported.
+                val neverHadAFolder = !made && (number == null)
+                if (!neverHadAFolder) {
+                    // Removing may stop right after its first step: then it's gone, as the person asked.
+                    val asked = opened > 0 || removed || (way == Way.Removed && made && ended)
+                    if (!asked) assertEquals("$says: $left", 1, left.ready.size + left.unfinished.size)
+                } else if (!ended) {
+                    assertEquals(says, 1, known)
+                }
+                if (made && opened == 0 && !removed && left.unfinished.isNotEmpty()) throw AssertionError("$says: a whole export is called unfinished")
+                if (removed) assertEquals("$says: removed for good", WaitingExports.Waiting(), left)
+                for (id in left.ready) {
+                    assertEquals(says, listOf("one", "two"), open(id)!!.map { it.readText() })
+                }
+                left.unfinished.forEach { id ->
+                    assertNull(says, exports().take(id))
+                    assertTrue(says, exports().remove(id))
+                }
+                assertEquals(says, WaitingExports.Waiting(), exports().waiting())
+                assertEquals(says, emptyList<String>(), root.list().orEmpty().toList())
+                if (!reached) {
+                    assertTrue("$way has more steps than this", failsAt > 3)
+                    break
+                }
+                failsAt++
+            }
+        }
     }
 }

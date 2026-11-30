@@ -60,9 +60,13 @@
     <string name="ex_finding_unsupported_detail">الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل.</string>
     <string name="ex_finding_app_links">روابط إلى ملاحظات خارج التصدير: %1$d</string>
     <string name="ex_finding_app_links_detail">ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا.</string>
-    <!-- Provisional, waiting for Ali: an export that finished while Inkstead was locked or closed, and one that did not finish. -->
+    <!-- Provisional, waiting for Ali: an export that waits to be shared, and what went wrong with one. -->
     <string name="ex_waiting_title">تصديرك جاهز</string>
-    <string name="ex_waiting_text">لم تتم مشاركته لأن Inkstead كان مقفلًا أو مغلقًا. شاركه الآن أو أزل هذه النسخة. تبقى ملاحظاتك كما هي.</string>
+    <string name="ex_waiting_text">لم تتم مشاركته بعد. شاركه الآن أو أزل هذه النسخة. تبقى ملاحظاتك كما هي.</string>
     <string name="ex_waiting_remove">إزالة النسخة</string>
-    <string name="ex_export_unfinished">لم يكتمل أحد التصديرات، لذلك لم تتم مشاركة أي شيء. لم تتغير ملاحظاتك. يمكنك التصدير مجددًا.</string>
+    <string name="ex_export_unfinished">أحد التصديرات غير مكتمل، لذلك لا يمكن مشاركته. لم تتغير ملاحظاتك. يمكنك التصدير مجددًا.</string>
+    <string name="ex_waiting_not_opened">تعذرت المشاركة. لم يُفقد أي شيء. حاول مرة أخرى أو اختر لاحقًا.</string>
+    <string name="ex_waiting_not_removed">تعذرت إزالة هذه النسخة. حاول مرة أخرى أو اختر لاحقًا. تبقى ملاحظاتك كما هي.</string>
+    <string name="ex_export_leftovers">تعذر حذف جزء من نسخة تمت إزالتها. سيحاول Inkstead مرة أخرى. تبقى ملاحظاتك كما هي.</string>
+    <string name="ex_export_started">بدأ: %1$s</string>
 </resources>

@@ -60,9 +60,13 @@
     <string name="ex_finding_unsupported_detail">Frames en ingesloten objecten komen niet mee. De rest van de notitie wel.</string>
     <string name="ex_finding_app_links">Links naar notities buiten de export: %1$d</string>
     <string name="ex_finding_app_links_detail">Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen.</string>
-    <!-- Provisional, waiting for Ali: an export that finished while Inkstead was locked or closed, and one that did not finish. -->
+    <!-- Provisional, waiting for Ali: an export that waits to be shared, and what went wrong with one. -->
     <string name="ex_waiting_title">Je export is klaar</string>
-    <string name="ex_waiting_text">Hij is niet gedeeld, omdat Inkstead vergrendeld of gesloten was. Deel hem nu of verwijder deze kopie. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_waiting_text">Hij is nog niet gedeeld. Deel hem nu of verwijder deze kopie. Je notities blijven zoals ze zijn.</string>
     <string name="ex_waiting_remove">Kopie verwijderen</string>
-    <string name="ex_export_unfinished">Een export is niet afgemaakt, dus er is niets gedeeld. Je notities zijn niet veranderd. Je kunt opnieuw exporteren.</string>
+    <string name="ex_export_unfinished">Een export is niet compleet en kan dus niet worden gedeeld. Je notities zijn niet veranderd. Je kunt opnieuw exporteren.</string>
+    <string name="ex_waiting_not_opened">Delen is niet gelukt. Er is niets verloren gegaan. Probeer het opnieuw of kies Later.</string>
+    <string name="ex_waiting_not_removed">Deze kopie kan niet worden verwijderd. Probeer het opnieuw of kies Later. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_export_leftovers">Een deel van een verwijderde kopie kon niet worden gewist. Inkstead probeert het opnieuw. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_export_started">Gestart: %1$s</string>
 </resources>

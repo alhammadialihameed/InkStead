@@ -2,10 +2,14 @@
 
 package org.inkstead.app.ui
 
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,12 +44,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -59,8 +65,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
@@ -90,6 +98,8 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 /** What an [Exchange] needs: the core's export, null without it, and where the files go. Tests put in their own. */
 internal class ExchangePorts(val support: ExchangeSupport?, val share: (Context, List<File>) -> Unit)
@@ -97,12 +107,23 @@ internal class ExchangePorts(val support: ExchangeSupport?, val share: (Context,
 internal val LocalExchangePorts = staticCompositionLocalOf { ExchangePorts(ExchangeBridge.support, ::shareFiles) }
 
 /**
- * Whether something may open now. Only when this window is on screen and Inkstead isn't locked. A lock that is due shows
- * when its window comes back, so a window that isn't on screen counts as locked. The same goes for a lock that can't be
- * read. Ask on the main thread right before opening, with nothing that suspends in between.
+ * Whether something may open now: only when this window is in use ([Lifecycle.State.RESUMED]), the screen is on, the
+ * device isn't locked and Inkstead isn't either. A paused window isn't in use: the person may be leaving it. A lock that
+ * is due comes on when its window comes back, so before that the window isn't in use. Inkstead's own lock is read last,
+ * and whatever can't be read keeps it closed. Ask on the main thread right before opening, with nothing that suspends in
+ * between. A short moment until the system opens it always remains.
  */
-internal class OpenGate(private val window: Lifecycle, private val locked: () -> Boolean) {
-    fun isOpen(): Boolean = runCatching { window.currentState.isAtLeast(Lifecycle.State.STARTED) && !locked() }.getOrDefault(false)
+internal class OpenGate(private val window: Lifecycle, private val device: () -> Boolean, private val locked: () -> Boolean) {
+    /** [device] says whether the device's screen is on and unlocked. */
+    fun isOpen(): Boolean =
+        runCatching { window.currentState == Lifecycle.State.RESUMED && device() && !locked() }.getOrDefault(false)
+}
+
+/** The screen is on and the device isn't locked. Fails when either can't be read. */
+private fun deviceInUse(context: Context): Boolean {
+    val power = requireNotNull(context.getSystemService(PowerManager::class.java))
+    val keyguard = requireNotNull(context.getSystemService(KeyguardManager::class.java))
+    return power.isInteractive && !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
 }
 
 /** The exports that wait, in app storage that other apps can't be given anything from. */
@@ -118,12 +139,23 @@ internal class ExportOpener(
 ) {
     val isOpen: Boolean get() = gate.isOpen()
 
-    /** Opens export [id]. False when something is locked, or when it couldn't be opened; it waits then. Main thread. */
-    fun open(id: String): Boolean {
-        if (!gate.isOpen()) return false
-        val files = exports.release(id) ?: return false
-        ports.share(context, files)
-        return true
+    /**
+     * Opens export [id] when [gate] is open. Otherwise, and when it couldn't be opened, it waits, and it never opens
+     * again without a tap. [WaitingExportHost] then says that it couldn't be opened. Never throws. Main thread.
+     */
+    fun open(id: String) {
+        if (!gate.isOpen()) return
+        val files = exports.take(id) ?: return
+        // Again, after the files moved.
+        if (!gate.isOpen()) return exports.putBack(id, failed = false)
+        try {
+            ports.share(context, files)
+        } catch (e: Exception) {
+            // Only its kind: its text may have a name in it.
+            android.util.Log.w("Inkstead", "The export couldn't be opened: ${e.javaClass.simpleName}")
+            return exports.putBack(id, failed = true)
+        }
+        exports.opened(id)
     }
 }
 
@@ -132,7 +164,9 @@ private fun rememberExportOpener(): ExportOpener {
     val app = LocalContext.current.applicationContext
     val ports = LocalExchangePorts.current
     val window = LocalLifecycleOwner.current.lifecycle
-    return remember(app, ports, window) { ExportOpener(app, ports, OpenGate(window) { AppLockController.of(app).locked }, waitingExports(app)) }
+    return remember(app, ports, window) {
+        ExportOpener(app, ports, OpenGate(window, { deviceInUse(app) }) { AppLockController.of(app).locked }, waitingExports(app))
+    }
 }
 
 /**
@@ -140,7 +174,7 @@ private fun rememberExportOpener(): ExportOpener {
  * the share sheet. Imports (ORG-15, ORG-16) run in [ImportFlow]. Null when the core has no
  * export and import API.
  *
- * Every export here goes through [start]. When it ends, it opens only if this window is on screen and nothing is
+ * Every export here goes through [start]. When it ends, it opens only if this window is in use and nothing is
  * locked ([OpenGate]). Otherwise it waits in private storage, and [WaitingExportHost] asks the person after the unlock.
  * One that fails is reported there too.
  */
@@ -209,9 +243,13 @@ fun rememberExchange(repository: InkRepository): Exchange? {
 }
 
 /**
- * Asks about an export that finished while Inkstead was locked or closed, and says when one didn't finish. Once for the
- * whole app, so also with a notebook open. Nothing shows while Inkstead is locked or when that can't be read, and never
- * a name. Only an answer closes these, so no export is left behind unseen.
+ * Asks about an export that wasn't opened when it finished, or that couldn't be. It also says when one didn't finish, or
+ * when not all of a removed copy could be deleted. Once for the whole app, so also with a notebook open. Each question
+ * says when its export started, which tells two of them apart, and never a name. Nothing shows while Inkstead is locked
+ * or when that can't be read.
+ *
+ * "Later" and Back close a question without changing anything, also when storage keeps failing, so it never keeps
+ * people from their notes. It's asked again when this window comes back, after an unlock and after a restart.
  */
 @Composable
 internal fun WaitingExportHost() {
@@ -220,67 +258,140 @@ internal fun WaitingExportHost() {
     val scope = rememberCoroutineScope()
     val opener = rememberExportOpener()
     var found by remember(opener) { mutableStateOf(WaitingExports.Waiting()) }
-    // The export that was tried, but couldn't be opened.
-    var failed by remember(opener) { mutableStateOf<String?>(null) }
+    // The one that couldn't be removed.
+    var notRemoved by remember(opener) { mutableStateOf<String?>(null) }
+    // What was put off. A rotation keeps it; leaving and coming back doesn't.
+    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val locked = runCatching { AppLockController.of(context).locked }.getOrDefault(true)
 
     suspend fun look() {
-        found = withContext(Dispatchers.IO) { opener.exports.waiting() }
+        found = withContext(Dispatchers.IO) { runCatching { opener.exports.waiting() }.getOrDefault(found) }
+    }
+
+    fun remove(id: String) {
+        if (opener.isOpen) scope.launch {
+            val removed = withContext(Dispatchers.IO + NonCancellable) { runCatching { opener.exports.remove(id) }.getOrDefault(false) }
+            notRemoved = if (removed) null else id
+            look()
+        }
+    }
+    DisposableEffect(window) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && context.activity()?.isChangingConfigurations != true) later = emptyList()
+        }
+        window.lifecycle.addObserver(observer)
+        onDispose { window.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(opener, window, locked) {
-        // Each time this window comes back, after an unlock or a restart, and when an export ends, opens or goes.
-        if (!locked) window.repeatOnLifecycle(Lifecycle.State.STARTED) { WaitingExports.changes.collect { look() } }
+        if (locked) {
+            later = emptyList()
+        } else {
+            // Each time this window comes back, after an unlock or a restart, and when an export ends, opens or goes.
+            window.repeatOnLifecycle(Lifecycle.State.STARTED) { opener.exports.changes.collect { look() } }
+        }
     }
     if (locked) return
-    val id = found.ready.firstOrNull()
-    if (id != null) {
-        InkAlertDialog(
-            onDismissRequest = {},
-            confirmButton = {
+    val ready = found.ready.firstOrNull { it !in later }
+    val unfinished = found.unfinished.firstOrNull { it !in later }
+    when {
+        ready != null -> ExportQuestion(
+            tag = "waitingExport",
+            title = R.string.ex_waiting_title,
+            text = when (ready) {
+                notRemoved -> R.string.ex_waiting_not_removed
+                in found.notOpened -> R.string.ex_waiting_not_opened
+                else -> R.string.ex_waiting_text
+            },
+            id = ready,
+            onLater = { later = later + ready },
+            buttons = {
+                InkButton(
+                    stringResource(R.string.ex_waiting_remove),
+                    { remove(ready) },
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag("waitingExportRemove"),
+                )
                 InkButton(
                     stringResource(R.string.nb_share),
                     {
-                        // Another window may have taken it: then it isn't there any more, and the next look says so.
-                        failed = if (opener.isOpen && !opener.open(id)) id else null
+                        notRemoved = null
+                        // Another window may have taken it. The next look shows what is left.
+                        opener.open(ready)
                         scope.launch { look() }
                     },
                     style = InkButtonStyle.Quiet,
                     modifier = Modifier.testTag("waitingExportShare"),
                 )
             },
-            dismissButton = {
-                InkButton(
-                    stringResource(R.string.ex_waiting_remove),
-                    { if (opener.isOpen) scope.launch { withContext(Dispatchers.IO + NonCancellable) { opener.exports.remove(id) } } },
-                    style = InkButtonStyle.Quiet,
-                    modifier = Modifier.testTag("waitingExportRemove"),
-                )
-            },
-            title = { Text(stringResource(R.string.ex_waiting_title)) },
-            text = { Text(stringResource(if (failed == id) R.string.ex_export_failed else R.string.ex_waiting_text)) },
-            modifier = Modifier.testTag("waitingExport"),
         )
-    } else if (found.unfinished) {
-        InkAlertDialog(
-            onDismissRequest = {},
-            confirmButton = {
+        unfinished != null -> ExportQuestion(
+            tag = "unfinishedExport",
+            title = null,
+            text = if (notRemoved == unfinished) R.string.ex_waiting_not_removed else R.string.ex_export_unfinished,
+            id = unfinished,
+            onLater = { later = later + unfinished },
+            buttons = {
                 InkButton(
                     stringResource(R.string.done),
-                    {
-                        // What was left of it goes only now that the person has seen this.
-                        if (opener.isOpen) scope.launch {
-                            withContext(Dispatchers.IO + NonCancellable) { opener.exports.takeUnfinished() }
-                            look()
-                        }
-                    },
+                    // What was left of it goes only now that the person has seen this.
+                    { remove(unfinished) },
                     style = InkButtonStyle.Quiet,
                     modifier = Modifier.testTag("unfinishedExportDone"),
                 )
             },
-            text = { Text(stringResource(R.string.ex_export_unfinished)) },
-            modifier = Modifier.testTag("unfinishedExport"),
+        )
+        found.leftovers && LEFTOVERS !in later -> ExportQuestion(
+            tag = "exportLeftovers",
+            title = null,
+            text = R.string.ex_export_leftovers,
+            id = null,
+            onLater = { later = later + LEFTOVERS },
+            buttons = {},
         )
     }
+}
+
+private const val LEFTOVERS = "leftovers"
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+/** One question of [WaitingExportHost], about the export [id] when it's about one. [tag] with "Later" is its Later button. */
+@Composable
+private fun ExportQuestion(
+    tag: String,
+    @StringRes title: Int?,
+    @StringRes text: Int,
+    id: String?,
+    onLater: () -> Unit,
+    buttons: @Composable () -> Unit,
+) {
+    InkAlertDialog(
+        onDismissRequest = onLater,
+        // A tap beside it is too easy to make by accident.
+        properties = DialogProperties(dismissOnClickOutside = false),
+        confirmButton = buttons,
+        dismissButton = {
+            InkButton(stringResource(R.string.kb_later), onLater, style = InkButtonStyle.Quiet, modifier = Modifier.testTag(tag + "Later"))
+        },
+        title = title?.let { { Text(stringResource(it)) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text(stringResource(text))
+                if (id != null) {
+                    // With seconds, so two exports started in the same minute differ.
+                    val started = remember(id) {
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(WaitingExports.startedMs(id)))
+                    }
+                    Text(stringResource(R.string.ex_export_started, started), modifier = Modifier.testTag("exportStarted"))
+                }
+            }
+        },
+        modifier = Modifier.testTag(tag),
+    )
 }
 
 /** "Export as PDF" and the other formats of an item, for its context menu. */

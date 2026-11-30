@@ -558,7 +558,12 @@ Devices:
   Immediately and on a delay. Start a large library export, then lock the device, switch apps or let the screen go off
   before it ends, also in two windows and after the system has ended the app. Nothing opens above the lock or by
   itself, and no name shows. After the unlock, Inkstead asks whether to share the export or remove it, whatever is open.
-  Sharing it works, removing it leaves the notes alone, and one that didn't finish is reported. Test notes only
+  Sharing it works, removing it leaves the notes alone, and one that didn't finish is reported. Later and Back keep it
+  and ask again after leaving the app, and each question says when its export started. The same with Select's Export.
+  Test notes only
+- [ ] Exports on a really full disk on Android. Not tested: every write, move and delete is only made to fail in the
+  tests. Only on a test device that the owner chooses. Until it's shared or removed, a finished export stays unencrypted
+  in the app's own storage, and Android doesn't clear it. The owner decides about that before release
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set

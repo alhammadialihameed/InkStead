@@ -60,9 +60,13 @@
     <string name="ex_finding_unsupported_detail">Frames and embedded objects do not come over. The rest of the note does.</string>
     <string name="ex_finding_app_links">Links to notes outside the export: %1$d</string>
     <string name="ex_finding_app_links_detail">They still open the other app. Export those notes too to link them here.</string>
-    <!-- Provisional, waiting for Ali: an export that finished while Inkstead was locked or closed, and one that did not finish. -->
+    <!-- Provisional, waiting for Ali: an export that waits to be shared, and what went wrong with one. -->
     <string name="ex_waiting_title">Your export is ready</string>
-    <string name="ex_waiting_text">It wasn\'t shared, because Inkstead was locked or closed. Share it now, or remove this copy. Your notes stay as they are.</string>
+    <string name="ex_waiting_text">It hasn\'t been shared yet. Share it now, or remove this copy. Your notes stay as they are.</string>
     <string name="ex_waiting_remove">Remove copy</string>
-    <string name="ex_export_unfinished">An export didn\'t finish, so nothing was shared. Your notes are unchanged. You can export again.</string>
+    <string name="ex_export_unfinished">An export isn\'t complete, so it can\'t be shared. Your notes are unchanged. You can export again.</string>
+    <string name="ex_waiting_not_opened">It couldn\'t be shared. Nothing was lost. Try again, or choose Later.</string>
+    <string name="ex_waiting_not_removed">This copy couldn\'t be removed. Try again, or choose Later. Your notes stay as they are.</string>
+    <string name="ex_export_leftovers">Part of a removed copy couldn\'t be deleted. Inkstead will try again. Your notes stay as they are.</string>
+    <string name="ex_export_started">Started: %1$s</string>
 </resources>
