@@ -17,27 +17,73 @@ final class KeptSettingsUITests: XCTestCase {
 
     // MARK: PDF and ePub
 
-    /// Text size for new books: a book opened for the first time starts at it.
+    /// Text size for new books: a book opened for the first time starts at it, and keeps that size when the setting
+    /// changes afterwards.
     @MainActor
-    func testTextSizeForNewBooksStartsABookThere() throws {
+    func testTextSizeForNewBooksStartsABookThereAndStays() throws {
         let app = launch(["-demo.epubReader"])
         openDocuments(app)
         choose(app, "settings.epubTextSize", "130 %")
         closeSettings(app)
+        try checkBookSize(app, "130", "a new book")
+
+        relaunch(app)
+        openDocuments(app)
+        choose(app, "settings.epubTextSize", "90 %")
+        closeSettings(app)
+        try checkBookSize(app, "130", "the book after the setting changed")
+    }
+
+    /// The update: a book opened before the setting existed, with no size of its own, keeps the size it had, also when
+    /// the setting changes afterwards.
+    @MainActor
+    func testABookOpenedBeforeKeepsItsTextSize() throws {
+        let app = launch(["-demo.epubReader", "-demo.epubOpenedBefore"])
+        try checkBookSize(app, "150", "a book opened before")
+        for size in ["130 %", "90 %"] {
+            relaunch(app)
+            openDocuments(app)
+            choose(app, "settings.epubTextSize", size)
+            closeSettings(app)
+            try checkBookSize(app, "150", "a book opened before, the setting at \(size)")
+        }
+    }
+
+    /// Opens the demo book, waits for its text, and checks the size in Text and display.
+    @MainActor
+    private func checkBookSize(_ app: XCUIApplication, _ percent: String, _ what: String) throws {
         XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Timekeeping"), "the book is not in the library")
         let opened = app.descendants(matching: .any)["epub.title"].firstMatch.waitForExistence(timeout: 20)
         if app.descendants(matching: .any)["epub.unavailable"].exists { throw XCTSkip("this build has no ePub reader") }
         XCTAssertTrue(opened, "the book did not open")
+        let words = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Middle Ages")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 20), "the book's text is not on screen")
         let display = app.buttons["epub.typography"].firstMatch
         if display.waitForExistence(timeout: 3) {
             display.tap()
         } else {
             tap(app.buttons["epub.more"], "no More in the reader")
-            tap(app.buttons.matching(NSPredicate(format: "label == %@", "Text and display")).firstMatch, "no Text and display")
+            tap(app.buttons["epub.more.display"], "no Text and display")
         }
         let size = app.descendants(matching: .any)["epub.size"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 5), "no text size")
-        XCTAssertTrue((size.value as? String ?? "").contains("130"), "the book did not start at 130 %: \(size.value ?? "")")
+        XCTAssertTrue((size.value as? String ?? "").contains(percent), "\(what) is not at \(percent) %: \(size.value ?? "")")
+    }
+
+    /// Quits the app and starts it again on the same library, so the reader reads the size from what was saved, not
+    /// from a book still open. A book that opens by itself is closed.
+    @MainActor
+    private func relaunch(_ app: XCUIApplication) {
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-library.reset" }
+        app.launch()
+        let settings = app.buttons["settings.open"].firstMatch
+        let back = app.buttons["epub.back"].firstMatch
+        XCTAssertTrue(waitUntil(timeout: 20) { settings.exists || back.exists || app.buttons["ToggleSidebar"].exists },
+                      "the app did not start again")
+        if back.waitForExistence(timeout: 2) { back.tap() }
+        if !settings.waitForExistence(timeout: 5) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the library did not show")
     }
 
     /// Show the page strip, off: a PDF opens without the strip.

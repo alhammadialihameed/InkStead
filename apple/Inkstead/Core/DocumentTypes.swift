@@ -336,6 +336,8 @@ protocol DocumentBackend: AnyObject {
     /// Appends the image and a `#page=N` link to the note; returns the note's path.
     func excerpt(page: Int, rect: CGRect, png: Data, notePath: String) throws -> String
     func epubPosition() -> EpubPosition?
+    /// The document has a reading position, highlight or bookmark, from any device. Throws when that can't be read.
+    func hasReadingState() throws -> Bool
     func setEpubPosition(_ position: EpubPosition) throws
     func epubTOC() throws -> [DocOutlineItem]
     func epubResource(_ href: String) throws -> Data

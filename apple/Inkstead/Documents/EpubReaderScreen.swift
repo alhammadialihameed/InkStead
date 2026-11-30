@@ -47,11 +47,11 @@ final class EpubReaderModel: EpubNavigatorEvents {
     var searchRequest = 0
 
     /// DOC-08: 50 % to 300 % in 10 % steps; per book, with a default for all books.
-    var fontScale: Double { didSet { remember(); applyTypography() } }
+    var fontScale: Double { didSet { rememberSize(); applyTypography() } }
     /// The reader's pick in the "Aa" panel; `auto` until they pick one.
     /// Only a pick is stored, so changing the text size never fixes the theme.
     var theme: EpubTheme { didSet { rememberTheme(); applyTypography() } }
-    var scroll: Bool { didSet { remember(); applyTypography() } }
+    var scroll: Bool { didSet { rememberScroll(); applyTypography() } }
     /// Font, spacing, margins, alignment, hyphens and columns (flow 4, ePub A1).
     var layout: EpubLayout { didSet { if layout != oldValue { rememberLayout(); applyTypography() } } }
     private(set) var chapterPositions: [EpubChapterPositions] = []
@@ -71,6 +71,9 @@ final class EpubReaderModel: EpubNavigatorEvents {
     var pageTheme: EpubTheme { theme.resolved(appDark: appDark, darkPages: darkPages) }
 
     @ObservationIgnored weak var navigator: EpubNavigating?
+    @ObservationIgnored private let defaults: UserDefaults
+    /// A new book whose starting size is still to be saved (`saveStartingSize`).
+    @ObservationIgnored private var keepsStartingSize: Bool
     @ObservationIgnored private var lastPositionWrite = Date.distantPast
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private var searchTask: Task<Void, Never>?
@@ -83,9 +86,11 @@ final class EpubReaderModel: EpubNavigatorEvents {
         title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
         initialPosition = backend.epubPosition()
         let book = Self.settingsKey(backend.path)
-        // A book opened for the first time starts at Settings › PDF and ePub › Text size for new books.
-        let scale = defaults.object(forKey: book + ".font") as? Double ?? DocumentSettings.newBookTextSize(defaults)
-        fontScale = min(max(scale, 0.5), 3)
+        // Only a new book starts at Settings › PDF and ePub › Text size for new books; any other keeps its size.
+        let start = DocumentSettings.bookTextSize(book: book, defaults: defaults) { try backend.hasReadingState() }
+        self.defaults = defaults
+        keepsStartingSize = start.isNew
+        fontScale = min(max(start.size, 0.5), 3)
         // DOC-08: the theme follows the app's until the reader picks one.
         theme = Self.storedTheme(book: book, defaults: defaults)
         self.appDark = appDark
@@ -110,7 +115,6 @@ final class EpubReaderModel: EpubNavigatorEvents {
     }
 
     private func rememberLayout() {
-        let defaults = UserDefaults.standard
         for prefix in [Self.settingsKey(path), "epub"] {
             defaults.set(layout.font.rawValue, forKey: prefix + ".layout.font")
             defaults.set(layout.spacing.rawValue, forKey: prefix + ".layout.spacing")
@@ -184,7 +188,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
         return a == b || a.hasSuffix("/" + b) || b.hasSuffix("/" + a)
     }
 
-    static func settingsKey(_ path: String) -> String { "epub.book.\(path)" }
+    nonisolated static func settingsKey(_ path: String) -> String { "epub.book.\(path)" }
 
     /// The reader's own pick for this book, else their default pick, else `auto`.
     ///
@@ -199,17 +203,33 @@ final class EpubReaderModel: EpubNavigatorEvents {
         return stored.flatMap(EpubTheme.init(rawValue:)) ?? .auto
     }
 
-    private func remember() {
-        let defaults = UserDefaults.standard
-        let book = Self.settingsKey(path)
-        for prefix in [book, "epub"] {
+    /// A picked size is the book's, and where books without a size of their own start.
+    private func rememberSize() {
+        for prefix in [Self.settingsKey(path), "epub"] {
             defaults.set(fontScale, forKey: prefix + ".font")
+        }
+    }
+
+    /// The book keeps its size too, but this is not a size pick: a new book's starting size must not become the size
+    /// of books opened before.
+    private func rememberScroll() {
+        defaults.set(fontScale, forKey: Self.settingsKey(path) + ".font")
+        for prefix in [Self.settingsKey(path), "epub"] {
             defaults.set(scroll, forKey: prefix + ".scroll")
         }
     }
 
+    /// Saves the size a new book opened at, under the book only, so a later change in Settings doesn't reach it. Runs
+    /// when the book is on screen and always before its first position is saved; a book that fails to open stays new.
+    private func saveStartingSize() {
+        guard keepsStartingSize else { return }
+        keepsStartingSize = false
+        let key = Self.settingsKey(path) + ".font"
+        // A size picked meanwhile, here or in another window, stays.
+        if defaults.object(forKey: key) == nil { defaults.set(fontScale, forKey: key) }
+    }
+
     private func rememberTheme() {
-        let defaults = UserDefaults.standard
         for prefix in [Self.settingsKey(path), "epub"] {
             if theme == .auto {
                 defaults.removeObject(forKey: prefix + ".themeChoice")
@@ -226,6 +246,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
     // MARK: EpubNavigatorEvents
 
     func publicationOpened(title: String, toc: [DocOutlineItem], positionCount: Int, rightToLeft: Bool) {
+        saveStartingSize()
         if !title.isEmpty { self.title = title }
         self.toc = toc.isEmpty ? ((try? backend.epubTOC()) ?? []) : toc
         self.positionCount = positionCount
@@ -239,6 +260,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
     }
 
     func locationChanged(_ position: EpubPosition, page: Int?, chapter: String?) {
+        saveStartingSize()
         self.position = position
         self.page = page
         if let chapter { self.chapter = chapter }

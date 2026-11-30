@@ -270,6 +270,13 @@ final class CoreDocumentBackend: DocumentBackend {
         return EpubPosition(href: location.href, cfi: location.cfi, progression: Double(location.progression))
     }
 
+    func hasReadingState() throws -> Bool {
+        if try document.epubPosition() != nil { return true }
+        if try document.readingPage() != nil { return true }
+        if try !document.highlights().isEmpty { return true }
+        return try !document.bookmarks().isEmpty
+    }
+
     func setEpubPosition(_ position: EpubPosition) throws {
         try document.setEpubPosition(loc: EpubLocation(
             href: position.href, cfi: position.cfi, progression: Float(min(max(position.progression, 0), 1))
