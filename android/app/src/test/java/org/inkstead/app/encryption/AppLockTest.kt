@@ -200,7 +200,7 @@ class AppLockTest {
 }
 
 /** In-memory SharedPreferences for the controller. */
-private class FakePrefs : android.content.SharedPreferences {
+internal class FakePrefs : android.content.SharedPreferences {
     private val values = mutableMapOf<String, Any?>()
 
     override fun getAll(): MutableMap<String, *> = values

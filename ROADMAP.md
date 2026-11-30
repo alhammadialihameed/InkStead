@@ -539,6 +539,17 @@ Devices:
   times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
   once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
   (the pages beside show whole there, as on iPad), also in an Arabic notebook
+- [ ] A quick note while something is locked on Android, on a phone and a tablet with a real PIN and fingerprint (Android
+  10, 12 and 13 or later). Try each way to start one (widget, tile, app shortcuts, stylus button, notes role) with only
+  the device locked, only Inkstead locked, both, and Inkstead's lock due. Only the new note can be seen or changed:
+  - the text menu, the keyboard (also its own clipboard, pictures and search), stylus handwriting and its buttons, a real
+    keyboard's shortcuts, drag and drop, split screen, TalkBack and Switch Access offer no way to another note or app;
+  - the pen, eraser and undo work, a palm doesn't write, and the ink is saved to the same note after a lock or a call;
+  - lock the device while the full editor is open: it's never seen again without a new tap, and its ink is saved;
+  - "Open in Inkstead" asks for each unlock first, and there's no photo button until then. A camera that was already open
+    when it locked doesn't lose its photo;
+  - with either setting off, nothing shows over that lock and no note is made. After each unlock and each new lock, the
+    list of captures starts empty, also after the system ends the app
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set

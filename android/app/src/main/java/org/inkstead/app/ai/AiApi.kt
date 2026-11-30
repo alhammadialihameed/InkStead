@@ -297,9 +297,14 @@ object AiBridge {
 
     private val loaded: AiSupport? by lazy { load(NATIVE_AI_CLASS) }
 
+    /** Tests put a fake here, so nothing real is ever asked. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var testSupport: AiSupport? = null
+
     /** None in safe mode (PLT-14): the AI isn't loaded after crashes at launch. */
     val support: AiSupport?
-        get() = if (org.inkstead.app.crash.SafeMode.active) null else loaded
+        get() = testSupport ?: if (org.inkstead.app.crash.SafeMode.active) null else loaded
 
     internal fun load(className: String): AiSupport? =
         try {
