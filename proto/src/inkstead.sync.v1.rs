@@ -372,7 +372,7 @@ pub struct MembershipEntry {
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PairFrame {
-    #[prost(oneof = "pair_frame::M", tags = "1, 2, 3")]
+    #[prost(oneof = "pair_frame::M", tags = "1, 2, 3, 4")]
     pub m: ::core::option::Option<pair_frame::M>,
 }
 /// Nested message and enum types in `PairFrame`.
@@ -385,6 +385,8 @@ pub mod pair_frame {
         Accept(super::PairAccept),
         #[prost(message, tag = "3")]
         Reject(super::PairReject),
+        #[prost(message, tag = "4")]
+        Expired(super::PairExpired),
     }
 }
 /// New device to existing device.
@@ -422,6 +424,10 @@ pub struct PairReject {
     #[prost(string, tag = "1")]
     pub reason: ::prost::alloc::string::String,
 }
+/// Existing device to new device: nobody answered in time. Never a no. A
+/// version that doesn't know it doesn't take it for one either.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PairExpired {}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SealedKey {
     #[prost(bytes = "vec", tag = "1")]

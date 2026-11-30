@@ -37,7 +37,7 @@ use tokio::sync::Notify;
 
 use self::mailbox::{Account, Mailbox, log_path, parse_log_path};
 use self::oauth::{Endpoints, Tokens};
-use super::asking::{Asked, NewDevice};
+use super::asking::{Answer, Asked, NewDevice};
 use super::config::Shared;
 use super::crypto::{BoxKey, SignKey, confirm_code, person_meta_key, seal};
 use super::engine::{Engine, seal_meta};
@@ -713,9 +713,16 @@ impl CloudLink {
             let engine = Arc::clone(engine);
             runtime().spawn(async move {
                 // A cloud folder doesn't show when the device leaves.
-                let answer = asked.answer(std::future::pending()).await;
-                let accepted = answer.unwrap_or(false);
+                let until = tokio::time::Instant::now() + super::pairing::OFFER_TIME;
+                let answer = asked.answer(until, std::future::pending()).await;
                 drop(asked);
+                let accepted = match answer {
+                    Answer::Yes => true,
+                    Answer::No => false,
+                    // Nothing is written. The new device stops waiting and
+                    // says that nobody added it in time.
+                    Answer::Left | Answer::Expired => return,
+                };
                 if let Err(e) = link
                     .answer(&engine, &device_pk, &box_pk, (&name, &platform), accepted)
                     .await

@@ -13,11 +13,11 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use super::PairingRequest;
 use super::crypto::random;
 use super::engine::Engine;
-use super::pairing::OFFER_TIME;
 use crate::error::{Error, Result};
 use crate::util::b64_encode;
 
@@ -38,6 +38,18 @@ pub enum PairingState {
     /// Not a request this device knows (any more): of before the app
     /// started, or long ago.
     Unknown,
+}
+
+/// How the wait for an answer ended. Only [`Answer::No`] is told to the
+/// other device as a no.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Yes,
+    No,
+    /// The other device left first.
+    Left,
+    /// Time ran out, or sync stopped, first.
+    Expired,
 }
 
 /// A device that asks to be added.
@@ -216,20 +228,38 @@ impl Asked {
         })
     }
 
-    /// The answer, or `None` when the device leaves (`left`) or
-    /// [`OFFER_TIME`] is over first.
-    pub(crate) async fn answer(&mut self, left: impl Future<Output = ()>) -> Option<bool> {
-        tokio::select! {
-            biased;
-            answer = &mut self.answer => return answer.ok(),
-            () = left => self.unanswered = PairingState::Withdrawn,
-            () = tokio::time::sleep(OFFER_TIME) => {}
-        }
-        // From here an answer is an error for the person. One that was
-        // just taken still counts.
-        self.answer.close();
-        self.answer.try_recv().ok()
+    /// Waits for the answer, until the device leaves (`left`) or `until`.
+    pub(crate) async fn answer(
+        &mut self,
+        until: Instant,
+        left: impl Future<Output = ()>,
+    ) -> Answer {
+        let (answer, unanswered) = wait(&mut self.answer, until, left).await;
+        self.unanswered = unanswered;
+        answer
     }
+}
+
+/// How the wait ended, and what becomes of the request when that wasn't an
+/// answer.
+async fn wait(
+    answer: &mut oneshot::Receiver<bool>,
+    until: Instant,
+    left: impl Future<Output = ()>,
+) -> (Answer, PairingState) {
+    let decided = |yes: bool| if yes { Answer::Yes } else { Answer::No };
+    let (ended, unanswered) = tokio::select! {
+        biased;
+        taken = &mut *answer => {
+            return (taken.map_or(Answer::Expired, decided), PairingState::Expired);
+        }
+        () = left => (Answer::Left, PairingState::Withdrawn),
+        () = tokio::time::sleep_until(until) => (Answer::Expired, PairingState::Expired),
+    };
+    // From here an answer is an error for the person. One that was just
+    // taken still counts.
+    answer.close();
+    (answer.try_recv().map_or(ended, decided), unanswered)
 }
 
 impl Drop for Asked {
@@ -352,6 +382,45 @@ mod tests {
         }
         assert_eq!(asking.state(&expired), PairingState::Unknown);
         refused(&asking, &expired, "not waiting");
+    }
+
+    #[test]
+    fn only_a_no_is_a_no() {
+        let never = std::future::pending::<()>;
+        crate::sync::runtime().block_on(async {
+            let soon = || Instant::now() + std::time::Duration::from_millis(20);
+            let late = || Instant::now() + std::time::Duration::from_secs(60);
+
+            // Nobody answers in time.
+            let (tx, mut rx) = oneshot::channel();
+            let ended = wait(&mut rx, soon(), never()).await;
+            assert_eq!(ended, (Answer::Expired, PairingState::Expired));
+            // An answer after that isn't taken.
+            assert!(tx.send(true).is_err());
+
+            // The device leaves.
+            let (tx, mut rx) = oneshot::channel();
+            let ended = wait(&mut rx, late(), async {}).await;
+            assert_eq!(ended, (Answer::Left, PairingState::Withdrawn));
+            assert!(tx.send(false).is_err());
+
+            // Whoever could answer is gone.
+            let (tx, mut rx) = oneshot::channel::<bool>();
+            drop(tx);
+            let ended = wait(&mut rx, late(), never()).await;
+            assert_eq!(ended.0, Answer::Expired);
+
+            // Someone answers, also as the time runs out or the device
+            // leaves.
+            for (yes, answer) in [(true, Answer::Yes), (false, Answer::No)] {
+                let (tx, mut rx) = oneshot::channel();
+                tx.send(yes).unwrap();
+                assert_eq!(wait(&mut rx, late(), never()).await.0, answer);
+                let (tx, mut rx) = oneshot::channel();
+                tx.send(yes).unwrap();
+                assert_eq!(wait(&mut rx, Instant::now(), async {}).await.0, answer);
+            }
+        });
     }
 
     #[test]

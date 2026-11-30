@@ -26,7 +26,7 @@ use super::wire::{self, Channel, KIND_PAIR, PAIR_PATTERN, spawn_reader};
 use super::{lan_err, local_addresses};
 use crate::error::{Error, Result};
 use crate::sync::PairingOffer;
-use crate::sync::asking::{Asked, NewDevice};
+use crate::sync::asking::{Answer, Asked, NewDevice};
 use crate::sync::config::Shared;
 use crate::sync::crypto::{
     BoxKey, SignKey, confirm_code, crockford_groups, pair_channel_key, pair_from_code, random, seal,
@@ -201,14 +201,19 @@ pub(crate) async fn respond(engine: &Arc<Engine>, mut stream: TcpStream) -> Resu
     let left = async {
         frames.recv().await;
     };
-    let accepted = asked.answer(left).await.unwrap_or(false);
+    let until = tokio::time::Instant::now() + OFFER_TIME;
+    let answer = asked.answer(until, left).await;
     drop(asked);
-    if !accepted {
-        let _ = chan
-            .send(&frame(pair_frame::M::Reject(pb::PairReject {
-                reason: "not approved".into(),
-            })))
-            .await;
+    let end = match answer {
+        Answer::Yes => None,
+        Answer::No => Some(pair_frame::M::Reject(pb::PairReject {
+            reason: "not approved".into(),
+        })),
+        Answer::Expired => Some(pair_frame::M::Expired(pb::PairExpired {})),
+        Answer::Left => return Ok(()),
+    };
+    if let Some(end) = end {
+        let _ = chan.send(&frame(end)).await;
         return Ok(());
     }
     engine.mesh.add_device(
@@ -344,6 +349,11 @@ impl LanJoin {
             Some(pair_frame::M::Accept(a)) => a,
             Some(pair_frame::M::Reject(_)) => {
                 return Err(Error::Sync("The other device did not add this one.".into()));
+            }
+            Some(pair_frame::M::Expired(_)) => {
+                return Err(Error::Sync(
+                    "The other device did not answer in time.".into(),
+                ));
             }
             _ => return Err(lan_err("unexpected answer")),
         };

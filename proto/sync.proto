@@ -339,6 +339,7 @@ message PairFrame {
     PairRequest request = 1;
     PairAccept accept = 2;
     PairReject reject = 3;
+    PairExpired expired = 4;
   }
 }
 
@@ -366,6 +367,10 @@ message PairAccept {
 message PairReject {
   string reason = 1;
 }
+
+// Existing device to new device: nobody answered in time. Never a no. A
+// version that doesn't know it doesn't take it for one either.
+message PairExpired {}
 
 message SealedKey {
   bytes space_id = 1;
