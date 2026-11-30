@@ -104,15 +104,23 @@ enum UnlockedDrag {
         }
     }
 
-    /// What the system made for a drag of text: the same types, each with the check. It's checked again once the
-    /// system has made the data.
+    /// The only types of dragged text that other apps may see. iOS doesn't say which of its types were only for this
+    /// app, so every other type, also one a later iOS adds, stays in it. A new one needs a security review.
+    static let textTypesForOtherApps: Set<String> = [UTType.utf8PlainText.identifier, UTType.rtf.identifier]
+
+    static func textVisibility(of type: String) -> NSItemProviderRepresentationVisibility {
+        textTypesForOtherApps.contains(type) ? .all : .ownProcess
+    }
+
+    /// What the system made for a drag of text: the same types, each with the check. Other apps see only
+    /// `textTypesForOtherApps`. It's checked again once the system has made the data.
     static func items(_ suggested: [UIDragItem], in window: String?, lock: AppLockController = .shared) -> [UIDragItem] {
         let pass = DragPass(window: window, lock: lock)
         return suggested.map { old in
             let provider = NSItemProvider() // ink-share: every type below checks its DragPass when it's asked for
             let source = UncheckedSendable(old.itemProvider)
             for type in old.itemProvider.registeredTypeIdentifiers {
-                provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { done in
+                provider.registerDataRepresentation(forTypeIdentifier: type, visibility: textVisibility(of: type)) { done in
                     let done = UncheckedSendable(done)
                     Task { @MainActor in
                         guard pass.isValid else { return done.value(nil, DragIsOver()) }
