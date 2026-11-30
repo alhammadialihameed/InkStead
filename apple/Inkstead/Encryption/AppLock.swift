@@ -66,9 +66,13 @@ final class AppLockController {
     private var shielded: Set<String> = []
     var isShielded: Bool { !shielded.isEmpty }
     /// A quick note written while locked; the lock screen shows only it.
-    var capture: LibraryEntry? {
+    private(set) var capture: LockedNoteModel? {
         didSet { if capture != nil { SystemAuth.cancel() } }
     }
+    /// Closed quick notes that couldn't be saved yet. Nothing shows them; they are saved again later.
+    @ObservationIgnored private var unsavedNotes: [LockedNoteModel] = []
+    /// A closed quick note went to a new note: said after the unlock.
+    @ObservationIgnored private var noteMoved = false
     /// Set by the library: a locked notebook is open in a tab.
     /// Screens showing a secret (the recovery code): the app switcher's picture is covered while any is up, even
     /// with the app lock off.
@@ -194,6 +198,8 @@ final class AppLockController {
         value = AppLockRules.parse(AppLockRules.json(next))
         defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
         updateNames()
+        // Without quick notes over the lock, an open one closes, or Unlock would wait for a note that doesn't show.
+        if !capturesWhileLocked { endCapture() }
         updateWindows()
         // The Today widget follows the lock, and so do the reminders waiting to ring (their text
         // and buttons).
@@ -238,7 +244,7 @@ final class AppLockController {
         var locksNow = false
         if isDue(away[window]) || (inUse.isEmpty && isDue(appLeftAt)) {
             isLocked = true
-            capture = nil
+            endCapture()
             locksNow = true
         }
         away[window] = nil
@@ -263,14 +269,58 @@ final class AppLockController {
         isChecking = false
         guard ok else { return }
         isLocked = false
-        capture = nil
+        endCapture()
         // The person was checked just now, for the whole app: the windows still away start their time again.
         let unlockedAt = now()
         away = away.mapValues { _ in unlockedAt }
         if appLeftAt != nil { appLeftAt = unlockedAt }
         updateWindows()
+        sayAboutNotes()
         // What waited for the unlock, in turn (kept on disk while it waited).
         WaitingRequests.shared.handOn()
+    }
+
+    // MARK: A quick note while locked
+
+    /// Shows `entry`, a note just made, over the lock screen. False when it may not show there: the lock or its
+    /// setting changed, or it isn't a new typed note. A note that was open is saved and closed first.
+    func showCapture(_ entry: LibraryEntry, files: LockedNoteFiles) -> Bool {
+        endCapture()
+        guard isLocked, capturesWhileLocked, let note = try? LockedNoteModel(entry: entry, files: files) else { return false }
+        capture = note
+        return true
+    }
+
+    /// Done: back to the lock screen. A note that can't be saved stays open and says so. Done again then goes back
+    /// too, so Unlock stays in reach: the text is kept, and what's wrong is said after the unlock.
+    func closeCapture() {
+        guard let capture else { return }
+        let failedBefore = capture.doneFailed
+        guard capture.save() || failedBefore else {
+            capture.doneFailed = true
+            return
+        }
+        endCapture()
+    }
+
+    /// Closes the quick note, whatever happens next. One that can't be saved is kept, and saved again later.
+    private func endCapture() {
+        let closed = capture
+        if closed != nil { capture = nil }
+        let notes = unsavedNotes + (closed.map { [$0] } ?? [])
+        guard !notes.isEmpty else { return }
+        unsavedNotes = notes.filter { !$0.save() }
+        if notes.contains(where: { $0.movedToNewNote && !$0.failed }) { noteMoved = true }
+        store?.changed()
+    }
+
+    private func sayAboutNotes() {
+        if !unsavedNotes.isEmpty {
+            store?.show(EL.tr("A quick note isn't saved yet. Inkstead tries again after the next lock or unlock. Don't quit Inkstead."))
+        } else if noteMoved {
+            noteMoved = false
+            store?.show(EL.tr("The note changed somewhere else, so your text is in a new note."))
+        }
     }
 
     /// Whether a quick capture may show its note now.
@@ -423,9 +473,10 @@ struct AppLockCover: View {
 
     var body: some View {
         Group {
-            if controller.isLocked, let capture = controller.capture, let store = controller.store {
-                AppLockCaptureView(entry: capture) { controller.capture = nil }
-                    .environment(store)
+            if controller.isLocked, controller.capturesWhileLocked, let capture = controller.capture {
+                // Only this note's text, with no library and no store.
+                LockedNoteView(model: capture) { controller.closeCapture() }
+                    .id(ObjectIdentifier(capture))
             } else if controller.isLocked {
                 AppLockScreen(controller: controller)
             } else {
@@ -527,17 +578,6 @@ struct AppLockScreen: View {
         .accessibilityIdentifier("applock.screen")
         // Ask once when it shows; the button asks again.
         .task { await controller.unlock() }
-    }
-}
-
-/// A quick note opened from a widget or shortcut while locked: only its
-/// editor, no tabs and no library. Closing it goes back to the lock screen.
-private struct AppLockCaptureView: View {
-    let entry: LibraryEntry
-    let onClose: () -> Void
-
-    var body: some View {
-        MarkdownEditorScreen(path: entry.path, line: nil, origin: EL.tr("Inkstead is locked"), onClose: onClose)
     }
 }
 

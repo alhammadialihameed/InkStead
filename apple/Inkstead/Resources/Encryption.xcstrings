@@ -254,6 +254,30 @@
         }
       }
     },
+    "A quick note isn't saved yet. Inkstead tries again after the next lock or unlock. Don't quit Inkstead." : {
+      "comment" : "Provisional, until the owner has seen it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُحفظ ملاحظة سريعة بعد. سيحاول Inkstead مرة أخرى عند القفل أو فتح القفل التالي. لا تغلق Inkstead."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A quick note isn't saved yet. Inkstead tries again after the next lock or unlock. Don't quit Inkstead."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een snelle notitie is nog niet bewaard. Inkstead probeert het opnieuw bij de volgende vergrendeling of ontgrendeling. Sluit Inkstead niet af."
+          }
+        }
+      }
+    },
     "A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2233,6 +2257,30 @@
         }
       }
     },
+    "The note changed somewhere else, so your text is in a new note." : {
+      "comment" : "Provisional, until the owner has seen it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيرت الملاحظة في مكان آخر، لذلك أصبح نصك في ملاحظة جديدة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note changed somewhere else, so your text is in a new note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De notitie is ergens anders gewijzigd. Je tekst staat nu in een nieuwe notitie."
+          }
+        }
+      }
+    },
     "The note is stored as plain text again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2344,6 +2392,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De wachtwoorden komen niet overeen."
+          }
+        }
+      }
+    },
+    "This note couldn't be saved. Your text is still here. Try again." : {
+      "comment" : "Provisional, until the owner has seen it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذر حفظ هذه الملاحظة. ما زال نصك هنا. حاول مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note couldn't be saved. Your text is still here. Try again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze notitie kon niet worden bewaard. Je tekst staat er nog. Probeer het opnieuw."
           }
         }
       }
