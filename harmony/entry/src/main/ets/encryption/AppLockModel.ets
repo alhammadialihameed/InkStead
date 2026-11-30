@@ -10,8 +10,10 @@ import { AppLock, LibraryItem } from 'libinkstead_ohos.so';
 export const APP_LOCK_STATE_KEY: string = 'inkstead.appLockState';
 /** True while something covers Inkstead: it is locked, or the lock is on and it was left. */
 export const APP_COVERED_KEY: string = 'inkstead.appCovered';
-/** The quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
+/** AppStorage: which quick note shows over the lock (a number that is new each time), 0 for none. */
 export const LOCKED_CAPTURE_KEY: string = 'inkstead.lockedCapture';
+/** AppStorage: counts the changes of the quick notes that aren't saved. */
+export const UNSAVED_QUICK_KEY: string = 'inkstead.unsavedQuickNotes';
 /** Bumped when the app lock setting changes. */
 export const APP_LOCK_SETTING_KEY: string = 'inkstead.appLockSetting';
 /** The key in this device's preferences. */

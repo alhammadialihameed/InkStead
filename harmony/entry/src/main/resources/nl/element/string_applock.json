@@ -123,6 +123,26 @@
     {
       "name": "applock_not_saved",
       "value": "De wijziging van de app-vergrendeling kon niet worden opgeslagen. Probeer het opnieuw."
+    },
+    {
+      "name": "quicknote_not_saved",
+      "value": "Deze tekst is nog niet opgeslagen. Inkstead blijft het proberen zolang het open is."
+    },
+    {
+      "name": "quicknote_unsaved_title",
+      "value": "Een snelle notitie is niet opgeslagen"
+    },
+    {
+      "name": "quicknote_unsaved_text",
+      "value": "De tekst staat alleen hier zolang Inkstead open is. Sla hem op of kopieer hem naar een veilige plek voordat je Inkstead sluit."
+    },
+    {
+      "name": "quicknote_save_again",
+      "value": "Opnieuw opslaan"
+    },
+    {
+      "name": "quicknote_copied",
+      "value": "Gekopieerd"
     }
   ]
 }

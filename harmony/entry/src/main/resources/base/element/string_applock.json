@@ -123,6 +123,26 @@
     {
       "name": "applock_not_saved",
       "value": "The change to the app lock couldn't be saved. Try again."
+    },
+    {
+      "name": "quicknote_not_saved",
+      "value": "This text isn't saved yet. Inkstead keeps trying while it's open."
+    },
+    {
+      "name": "quicknote_unsaved_title",
+      "value": "A quick note isn't saved"
+    },
+    {
+      "name": "quicknote_unsaved_text",
+      "value": "Its text is only here while Inkstead is open. Save it, or copy it to a safe place, before you close Inkstead."
+    },
+    {
+      "name": "quicknote_save_again",
+      "value": "Save again"
+    },
+    {
+      "name": "quicknote_copied",
+      "value": "Copied"
     }
   ]
 }

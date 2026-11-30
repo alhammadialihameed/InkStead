@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/** The part of one of the library's notes that the quick note uses. Each step throws when it fails. */
+export interface QuickNoteFile {
+  /** The note's own id, not its path; '' when it isn't known. */
+  id(): string;
+  text(): string;
+  replace(start: number, len: number, text: string): void;
+  save(): void;
+}
+
+/** The library that the capture was made in. */
+export interface QuickNoteStore {
+  /** Whether it is still the open one. A quick note is never saved in another library. */
+  isOpen(): boolean;
+  /** The note at `path` now, whichever it is. */
+  open(path: string): QuickNoteFile;
+  /** A new, empty typed note, as a capture makes it: its path. */
+  create(): string;
+}
+
+/** How many new notes one quick note may need. With more, its text stays here until the person saves or copies it. */
+const NEW_NOTES: number = 20;
+
+/**
+ * The quick note of a capture while locked (UI-26). It only writes to the note that the capture made, and only while
+ * that note has exactly the text it wrote there itself. The path isn't enough: another note can be there by now. When
+ * something else changed the note (sync, another window, a file), it leaves the note alone, and the whole text goes to
+ * a new note. It never takes over or shows text that it didn't get from the person. What can't be saved stays in
+ * `text`, only in memory, so no unprotected draft is ever written.
+ *
+ * Between the check and the write, the core can still merge a change (CG-1): the write then only adds and removes
+ * what the person did, and the difference is seen right after, so the next text goes to a new note.
+ *
+ * Plain logic, so it can be unit tested.
+ */
+export class QuickNote {
+  private store: QuickNoteStore;
+  private path: string;
+  private id: string;
+  /** What this wrote to the note last, or what the capture made it with. */
+  private written: string;
+  /** What it saved last: the note can be opened again without what was written after that. */
+  private saved: string;
+  /** Something else changed the note: nothing more is written to it. */
+  private left: boolean = false;
+  private newNotes: number = 0;
+  /** The person's text. */
+  text: string;
+
+  private constructor(store: QuickNoteStore, path: string, id: string, text: string) {
+    this.store = store;
+    this.path = path;
+    this.id = id;
+    this.written = text;
+    this.saved = text;
+    this.text = text;
+  }
+
+  /** Right after the capture made the note at `path`. Undefined when it can't be sure which note that is. */
+  static of(store: QuickNoteStore, path: string): QuickNote | undefined {
+    try {
+      const file = store.open(path);
+      const id = file.id();
+      return id.length > 0 ? new QuickNote(store, path, id, file.text()) : undefined;
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /**
+   * Whether it may show, checked right before that. The text it shows is only what the capture made and what the
+   * person typed; when nothing was typed yet, the note must still be that new one.
+   */
+  mayShow(): boolean {
+    return this.store.isOpen() && (this.text !== this.saved || this.newNotes > 0 || this.ours() !== undefined);
+  }
+
+  /** Whether all of the text is saved. */
+  isSaved(): boolean {
+    return this.text === this.saved;
+  }
+
+  /** Saves the text. False when it couldn't, and the text stays here. */
+  save(): boolean {
+    if (this.isSaved()) {
+      return true;
+    }
+    if (!this.store.isOpen()) {
+      return false;
+    }
+    try {
+      let file = this.ours();
+      if (file === undefined) {
+        this.toNewNote();
+        file = this.ours();
+      }
+      if (file === undefined) {
+        return false;
+      }
+      this.write(file);
+      return this.isSaved();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** The note, when it is still the one, with nothing in it that this didn't write. */
+  private ours(): QuickNoteFile | undefined {
+    if (this.left) {
+      return undefined;
+    }
+    try {
+      const file = this.store.open(this.path);
+      const now = file.text();
+      if (file.id() === this.id && (now === this.written || now === this.saved)) {
+        this.written = now;
+        return file;
+      }
+    } catch (e) {
+      // Gone, or it can't be read.
+    }
+    return undefined;
+  }
+
+  /** From here on, a new note gets the text. The old one stays as it is. */
+  private toNewNote(): void {
+    this.left = true;
+    if (this.newNotes >= NEW_NOTES) {
+      throw new Error('too many new notes');
+    }
+    this.newNotes++;
+    const path = this.store.create();
+    const file = this.store.open(path);
+    const id = file.id();
+    if (id.length === 0) {
+      throw new Error('the new note has no id');
+    }
+    this.path = path;
+    this.id = id;
+    this.written = file.text();
+    // Nothing of the person's text is in it yet.
+    this.saved = '';
+    this.left = false;
+  }
+
+  private write(file: QuickNoteFile): void {
+    const text = this.text;
+    const was = this.written;
+    let start = 0;
+    while (start < was.length && start < text.length && was.charCodeAt(start) === text.charCodeAt(start)) {
+      start++;
+    }
+    let end = 0;
+    while (end < was.length - start && end < text.length - start &&
+      was.charCodeAt(was.length - 1 - end) === text.charCodeAt(text.length - 1 - end)) {
+      end++;
+    }
+    // Never half of a character that takes two units.
+    if (start > 0 && QuickNote.isHigh(was, start - 1)) {
+      start--;
+    }
+    if (end > 0 && QuickNote.isHigh(was, was.length - end - 1)) {
+      end--;
+    }
+    if (was.length - end > start || text.length - end > start) {
+      file.replace(start, was.length - end - start, text.substring(start, text.length - end));
+    }
+    this.written = text;
+    if (file.id() !== this.id || file.text() !== text) {
+      // Something else came in between. It stays, and this text goes to a new note.
+      this.left = true;
+      throw new Error('the note changed while it was written');
+    }
+    file.save();
+    this.saved = text;
+  }
+
+  private static isHigh(text: string, at: number): boolean {
+    const unit = text.charCodeAt(at);
+    return unit >= 0xD800 && unit <= 0xDBFF;
+  }
+}
+
+/**
+ * Quick notes that could not be saved when they closed: their text stays in memory and is saved again from time to
+ * time, under the same checks. After the unlock the person can read, save and copy it. Plain logic.
+ */
+export class UnsavedQuickNotes {
+  private notes: QuickNote[] = [];
+  /** One was added, or one was saved. */
+  onChange: () => void = () => {
+  };
+
+  keep(note: QuickNote): void {
+    if (!note.isSaved() && this.notes.indexOf(note) < 0) {
+      this.notes.push(note);
+      this.onChange();
+    }
+  }
+
+  /** The texts that aren't saved, the oldest first. Only for after the unlock. */
+  texts(): string[] {
+    return this.notes.map((note: QuickNote) => note.text);
+  }
+
+  count(): number {
+    return this.notes.length;
+  }
+
+  /** Tries to save each again. True when none is left. */
+  save(): boolean {
+    const before = this.notes.length;
+    this.notes = this.notes.filter((note: QuickNote) => !note.save());
+    if (this.notes.length !== before) {
+      this.onChange();
+    }
+    return this.notes.length === 0;
+  }
+}

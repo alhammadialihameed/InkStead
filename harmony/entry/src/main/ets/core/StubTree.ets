@@ -24,6 +24,9 @@ const MARK_START = '\u0002';
 const MARK_END = '\u0003';
 
 export class StubNode {
+  private static made: number = 0;
+  /** A note's own id, as the core's: it stays with the note when its path changes. */
+  docId: string = `stub-doc-${StubNode.made++}`;
   /** Path relative to the root, "/" separated. */
   path: string;
   kind: ItemKind;
@@ -141,6 +144,10 @@ export class StubNote implements InkNote {
 
   path(): string {
     return this.node.path;
+  }
+
+  docId(): string {
+    return this.node.docId;
   }
 
   title(): string {

@@ -56,6 +56,9 @@ import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
 import { isLockedNoteItem, lockedIntent, PairingWait } from '../encryption/AppLockModel';
 import { LockState } from '../encryption/LockState';
+import { QuickNote } from '../encryption/QuickNote';
+import { QuickNoteLibrary } from '../encryption/QuickNoteLibrary';
+import { UnsavedNotesSheet } from '../encryption/UnsavedNotesSheet';
 import { WaitingIntents } from '../encryption/WaitingIntents';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
@@ -118,6 +121,8 @@ struct Index {
   @State syncPickProvider: string = '';
   /** M8: the share sheet of the open library (CollabCenter.openShareSheet). */
   @State shareSheet: boolean = false;
+  @State unsavedSheet: boolean = false;
+  @StorageProp('inkstead.unsavedQuickNotes') @Watch('onUnsavedNotes') unsavedNotes: number = 0;
   @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
   /** Flow 5: "Open settings" from the transcript or a voice note waiting for a speech model. */
   @StorageProp('inkstead.openSettings') @Watch('onOpenSettingsRequest') openSettingsRequest: number = 0;
@@ -304,8 +309,11 @@ struct Index {
         return;
       case 'capture': {
         const captured: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, asTypedCapture(raw));
-        if (captured.item !== undefined && isLockedNoteItem(captured.item)) {
-          AppLockCenter.showCapture(captured.item.path);
+        // Which note it is, and what is in it, is known from here on: right after it was made.
+        const note = captured.item !== undefined && isLockedNoteItem(captured.item) ?
+          QuickNote.of(new QuickNoteLibrary(getContext(this)), captured.item.path) : undefined;
+        if (note !== undefined) {
+          AppLockCenter.showQuickNote(note);
           AppLockCenter.cancelCheck();
         }
         return;
@@ -599,6 +607,19 @@ struct Index {
           }
         }))
 
+      Column()
+        .width(1)
+        .height(1)
+        .hitTestBehavior(HitTestMode.None)
+        .position({ x: 0, y: 0 })
+        .bindSheet($$this.unsavedSheet, this.unsavedSheetContent(), inkSheet({
+          height: SheetSize.LARGE,
+          dragBar: true,
+          onDisappear: () => {
+            this.unsavedSheet = false;
+          }
+        }))
+
       StudyTimerOverlay()
       LeaveFocusButton()
 
@@ -655,6 +676,22 @@ struct Index {
     .accessibilityLevel(this.appLocked ? 'no-hide-descendants' : 'auto')
   }
 
+  /** Quick notes over the lock whose text couldn't be saved (UI-26): only after the unlock, and again at the next. */
+  onUnsavedNotes(): void {
+    this.unsavedSheet = AppLockCenter.unsavedQuickNotes().length > 0;
+  }
+
+  @Builder
+  unsavedSheetContent() {
+    Column() {
+      if (this.unsavedSheet) {
+        UnsavedNotesSheet()
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
   @Builder
   shareSheetContent() {
     Column() {
@@ -676,9 +713,11 @@ struct Index {
       // What is open stays under the lock, with its text. Only "Add this device?" closes, which doesn't answer it: it
       // is asked again after the unlock.
       this.askPairing = false;
+      this.unsavedSheet = false;
       this.checkPairing();
     } else {
       this.checkPairing();
+      this.onUnsavedNotes();
       // A capture, link or reminder that came while locked opens now; the next one when it is handled.
       this.handOnWaiting();
     }

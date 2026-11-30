@@ -354,6 +354,13 @@ impl InkNote {
         self.inner.relative_path()
     }
 
+    /// The note's own id: the same after a rename or move, and never
+    /// another note's, also when that one gets this note's path.
+    #[napi]
+    pub fn doc_id(&self) -> String {
+        self.inner.doc_id()
+    }
+
     #[napi]
     pub fn title(&self) -> String {
         self.inner.title()

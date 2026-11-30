@@ -21,6 +21,7 @@ import {
   LOCKED_CAPTURE_KEY,
   NotebookAccess,
   PrivacyReasons,
+  UNSAVED_QUICK_KEY,
   weakensAppLock
 } from './AppLockModel';
 import { CoverLoop } from './CoverLoop';
@@ -28,6 +29,7 @@ import { PrivacyCover } from './PrivacyCover';
 import { EncryptionCenter } from './EncryptionCenter';
 import { LockPreferences } from './LockPreferences';
 import { LockChange, LockSetting } from './LockSetting';
+import { QuickNote, UnsavedQuickNotes } from './QuickNote';
 import { LockState, WindowPlace } from './LockState';
 import { UNKNOWN_TIME, WindowTimes } from './WindowTimes';
 
@@ -57,6 +59,9 @@ class CheckCallback implements userAuth.IAuthCallback {
 
 /** How long after a cover could not be shown or closed it is tried again. */
 const RETRY_MS = 1000;
+
+/** How often quick notes that could not be saved are saved again. */
+const SAVE_AGAIN_MS = 5000;
 
 /** A window of the app and what covers it. */
 export class CoveredWindow {
@@ -110,6 +115,11 @@ export class AppLockCenter {
   /** The system's prompt came up for this lock; after that only the button asks. */
   private static asked: boolean = false;
   private static retry: number = -1;
+  /** The quick note that shows over the lock. */
+  private static quick: QuickNote | undefined = undefined;
+  private static quickCount: number = 0;
+  private static unsaved: UnsavedQuickNotes = new UnsavedQuickNotes();
+  private static unsavedTimer: number = -1;
   private static reasons: PrivacyReasons = new PrivacyReasons();
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
@@ -154,6 +164,7 @@ export class AppLockCenter {
         AppLockCenter.lock();
       }
     };
+    AppLockCenter.unsaved.onChange = () => AppLockCenter.unsavedChanged();
     LockState.inFront = (where: Object) => AppLockCenter.placeOf(where);
     LockState.onDropped = () => inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), null, Date.now()));
@@ -171,7 +182,7 @@ export class AppLockCenter {
     AppLockCenter.locked = locked;
     AppLockCenter.markUsed();
     // A quick note shown while locked goes with each lock and with the unlock, as on iPad.
-    AppLockCenter.showCapture('');
+    AppLockCenter.showQuickNote(undefined);
     LockState.set(locked);
     bump(APP_LOCK_STATE_KEY);
     AppLockCenter.updateCovers();
@@ -288,13 +299,46 @@ export class AppLockCenter {
     }
   }
 
-  /** The quick note of a capture while locked ('' for none): the main window's lock window shows it. */
-  static showCapture(path: string): void {
-    AppStorage.setOrCreate<string>(LOCKED_CAPTURE_KEY, path);
+  /** The quick note of a capture while locked (none to close it): the main window's lock window shows it, alone. */
+  static showQuickNote(note: QuickNote | undefined): void {
+    const before = AppLockCenter.quick;
+    AppLockCenter.quick = note;
+    if (before !== undefined && before !== note && !before.save()) {
+      AppLockCenter.unsaved.keep(before);
+    }
+    AppLockCenter.quickCount++;
+    AppStorage.setOrCreate<number>(LOCKED_CAPTURE_KEY, note === undefined ? 0 : AppLockCenter.quickCount);
+  }
+
+  static quickNote(): QuickNote | undefined {
+    return AppLockCenter.quick;
   }
 
   static capturing(): boolean {
-    return (AppStorage.get<string>(LOCKED_CAPTURE_KEY) ?? '').length > 0;
+    return AppLockCenter.quick !== undefined;
+  }
+
+  /** Quick notes whose text couldn't be saved. Show them only while Inkstead is unlocked. */
+  static unsavedQuickNotes(): string[] {
+    return AppLockCenter.locked ? [] : AppLockCenter.unsaved.texts();
+  }
+
+  /** Saves them again now. True when none is left. */
+  static saveQuickNotes(): boolean {
+    return AppLockCenter.unsaved.save();
+  }
+
+  /** Tries to save them again from time to time, while there are any. */
+  private static unsavedChanged(): void {
+    bump(UNSAVED_QUICK_KEY);
+    clearTimeout(AppLockCenter.unsavedTimer);
+    if (AppLockCenter.unsaved.count() > 0) {
+      AppLockCenter.unsavedTimer = setTimeout(() => {
+        if (!AppLockCenter.unsaved.save()) {
+          AppLockCenter.unsavedChanged();
+        }
+      }, SAVE_AGAIN_MS);
+    }
   }
 
   /** A window of the app, once its page is loaded (LockCovers.add makes its covers). */
@@ -507,7 +551,8 @@ export class AppLockCenter {
 
   /** The prompt when a lock screen shows: once per lock, in front, and not over the quick note. */
   static askOnce(reason: string): void {
-    if (!AppLockCenter.locked || AppLockCenter.asked || AppLockCenter.capturing() || !AppLockCenter.times.anyInFront()) {
+    if (!AppLockCenter.locked || AppLockCenter.asked || AppLockCenter.capturing() ||
+      !AppLockCenter.times.anyInFront()) {
       return;
     }
     AppLockCenter.asked = true;

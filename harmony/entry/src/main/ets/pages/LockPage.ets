@@ -19,7 +19,7 @@ const storage: LocalStorage = LocalStorage.getShared();
 @Component
 struct LockPage {
   @LocalStorageProp('lockShowsCapture') showsCapture: boolean = false;
-  @StorageProp('inkstead.lockedCapture') capture: string = '';
+  @StorageProp('inkstead.lockedCapture') capture: number = 0;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** Counts the times Back was used on the quick note. */
   @State leave: number = 0;
@@ -27,8 +27,11 @@ struct LockPage {
 
   build() {
     Stack() {
-      if (this.showsCapture && this.capture.length > 0) {
-        LockedNote({ path: this.capture, leave: this.leave })
+      if (this.showsCapture && this.capture > 0) {
+        // Another capture is another note: nothing of the one before stays.
+        ForEach([this.capture], () => {
+          LockedNote({ leave: this.leave })
+        }, (capture: number) => `${capture}`)
       } else {
         AppLockScreen({ place: LockPlace.WINDOW })
       }
@@ -41,7 +44,7 @@ struct LockPage {
   }
 
   onBackPress(): boolean {
-    const back: LockedBack = backWhileLocked(true, this.showsCapture && this.capture.length > 0);
+    const back: LockedBack = backWhileLocked(true, this.showsCapture && this.capture > 0);
     if (back === 'closeCapture') {
       this.leave++;
       return true;

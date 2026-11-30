@@ -123,6 +123,26 @@
     {
       "name": "applock_not_saved",
       "value": "تعذّر حفظ التغيير في قفل التطبيق. حاول مرة أخرى."
+    },
+    {
+      "name": "quicknote_not_saved",
+      "value": "لم يُحفظ هذا النص بعد. يستمر Inkstead في المحاولة ما دام مفتوحًا."
+    },
+    {
+      "name": "quicknote_unsaved_title",
+      "value": "لم تُحفظ ملاحظة سريعة"
+    },
+    {
+      "name": "quicknote_unsaved_text",
+      "value": "يبقى نصها هنا فقط ما دام Inkstead مفتوحًا. احفظه أو انسخه إلى مكان آمن قبل إغلاق Inkstead."
+    },
+    {
+      "name": "quicknote_save_again",
+      "value": "الحفظ مرة أخرى"
+    },
+    {
+      "name": "quicknote_copied",
+      "value": "تم النسخ"
     }
   ]
 }

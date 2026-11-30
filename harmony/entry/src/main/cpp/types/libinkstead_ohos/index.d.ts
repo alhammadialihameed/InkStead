@@ -814,6 +814,8 @@ export interface TagCount {
 
 export interface InkNote {
   path(): string;
+  /** The note's own id: the same after a rename or move, and never another note's, also at the same path. */
+  docId?(): string;
   title(): string;
   text(): string;
   /** UTF-16 offsets; one undo step, like a text view edit. */

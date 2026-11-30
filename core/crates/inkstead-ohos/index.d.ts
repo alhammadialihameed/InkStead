@@ -558,6 +558,8 @@ export interface MdSpan {
 /** Offsets are UTF-16 code units. */
 export class InkNote {
   path(): string;
+  /** The note's own id: the same after a rename or move, and never another note's, also at the same path. */
+  docId(): string;
   title(): string;
   text(): string;
   /** Throws when the range is outside the text. */
