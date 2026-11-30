@@ -11,7 +11,7 @@ import Security
 /// `unlockEncryptionWithKey`. One item per library id.
 enum BiometricKey {
     private static let service = "org.inkstead.app.encryption"
-    private static let enabledPrefix = "encryption.biometric."
+    private static let enabledPrefix = ProtectedSettings.biometricPrefix
 
     /// Face ID, Touch ID or Optic ID; `nil` when the iPad has none set up.
     static var kind: LABiometryType? {

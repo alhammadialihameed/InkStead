@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for check_release_hooks.py."""
+import re
 import unittest
 
 import check_release_hooks as check
@@ -66,6 +67,12 @@ class ReleaseHooksTest(unittest.TestCase):
         self.assertEqual(found("defaults.data(forKey: key)"), [])
         self.assertEqual(len(found("defaults.data(forKey: bookmarkKey)", "apple/Inkstead/Settings/BackupFolder.swift")), 1)
         self.assertEqual(found("defaults.data(forKey: bookmarkKey)"), [])
+
+    def test_the_list_is_the_apps_own(self):
+        swift = (check.ROOT / "apple/Inkstead/App/ProtectedSettings.swift").read_text(encoding="utf-8")
+        block = swift[swift.index("static let keys"):]
+        names = set(re.findall(r'"([^"]+)"', block[:block.index("]\n")]))
+        self.assertEqual(names, {name.strip('"') for name in check.PROTECTED if name.startswith('"')})
 
     def test_unbalanced_conditions_fail(self):
         self.assertEqual(len(found("#if DEBUG\n" + READ)), 1)
