@@ -337,6 +337,7 @@ class ImportFlow internal constructor(
     fun choose(app: ImportApp) {
         this.app = app
         picked = null
+        onlyPdfs = false
         choices = ImportChoices()
         oneNoteFile = false
         step = ImportStep.Source
@@ -349,16 +350,22 @@ class ImportFlow internal constructor(
 
     /** A whole backup folder of a handwriting app (its folders are kept). */
     fun chooseBackupFolder() {
+        onlyPdfs = false
         pickFolder()
     }
 
+    /** PDFs were picked with [choosePdfs]: they come in as files, also where the app's own export is something else. */
+    private var onlyPdfs = false
+
     /** I only have PDFs (owner-kept rows, flow 1, `1:import-steps`): the other app's PDFs, whatever its own export is. */
     fun choosePdfs() {
+        onlyPdfs = true
         pickDocuments(arrayOf("application/pdf"))
     }
 
     fun chooseExport() {
         val app = app ?: return
+        onlyPdfs = false
         if (app.pick == ImportPick.Folder) {
             pickFolder()
         } else {
@@ -429,9 +436,12 @@ class ImportFlow internal constructor(
         val parent = folder
         val choices = choices
         val options = ImportOptionsBridge.support
+        val pdfs = onlyPdfs
         scope.launch {
             val result = runCatching {
                 when {
+                    // OneNote's own import can't read a PDF.
+                    pdfs -> importFiles(app, picked.uris, parent)
                     // A backup folder of a handwriting app: the core keeps its folders.
                     picked.tree && app.takesBackup && options != null -> importCore(app, picked.uris, parent) { _, dir, uri ->
                         val source = copyTree(context, uri, dir)
