@@ -157,6 +157,7 @@ struct TodayKnowledgeView: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.inksteadWindow) private var window
     @State private var tasks: [TaskEntry] = []
     @State private var agenda: [AgendaEntry] = []
     @State private var showsCamera = false
@@ -183,17 +184,17 @@ struct TodayKnowledgeView: View {
     }
 
     private var dailyButton: some View {
-        InkButton(variant: .primary) { KnowledgeActions.shared.request = .daily } label: {
+        InkButton(variant: .primary) { KnowledgeActions.shared.open(.daily, in: window.id) } label: {
             KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
         }
     }
 
     @ViewBuilder
     private var captureButtons: some View {
-        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
+        InkButton(variant: .secondary) { KnowledgeActions.shared.open(.capture(kind: "note", via: "app"), in: window.id) } label: {
             KLabel("Type", systemImage: "keyboard")
         }
-        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
+        InkButton(variant: .secondary) { KnowledgeActions.shared.open(.capture(kind: "notebook", via: "app"), in: window.id) } label: {
             KLabel("Write", systemImage: "pencil.tip")
         }
         if CameraPicker.isAvailable {
@@ -350,7 +351,27 @@ final class KnowledgeActions {
         case openItem(ItemLink.Target, window: String?)
     }
 
-    var request: Request?
+    /// A request and the window it came from: only that window runs it. Without one, the first window to take it does.
+    struct Posted: Equatable {
+        var request: Request
+        var window: String?
+    }
+
+    /// What waits for its window, in order. Every window sees it, and `take` hands each one out once.
+    private(set) var posted: [Posted] = []
+
+    /// The first request that waits. Setting one adds it without a window; nil takes the first one off.
+    var request: Request? {
+        get { posted.first?.request }
+        set {
+            if let newValue {
+                posted.append(Posted(request: newValue))
+            } else if !posted.isEmpty {
+                posted.removeFirst()
+            }
+        }
+    }
+
     /// The newest link to an item (`openItem`), apart from `request` so links never replace anything else.
     private(set) var itemRequest: Request?
     /// Bumped by `inkstead://tasks`; the shells show the Tasks place.
@@ -393,12 +414,12 @@ final class KnowledgeActions {
         case "capture":
             let kind = value("kind") ?? KnowledgeSettings.shared.captureKind
             post(.capture(kind: kind == "notebook" || kind == "write" ? "notebook" : "note", via: value("via") ?? "link"),
-                 from: .link)
+                 from: .link, window: window)
         case "daily":
-            post(.daily, from: .link)
+            post(.daily, from: .link, window: window)
         case "tasks":
             // Only shows a place: never in the way of a request that waits.
-            if request == nil { request = .tasks } else { tasksRevision += 1 }
+            if posted.isEmpty { open(.tasks, in: window) } else { tasksRevision += 1 }
         default:
             return false
         }
@@ -408,18 +429,29 @@ final class KnowledgeActions {
     /// Posts a capture or today's note. It never replaces a request that no window has taken yet: then it waits its
     /// turn after that one. A link that must wait for the unlock goes straight to the queue, where links are limited.
     @MainActor
-    func post(_ new: Request, from origin: WaitingRequests.Origin) {
+    func post(_ new: Request, from origin: WaitingRequests.Origin, window: String? = nil) {
         let waits: WaitingRequest? = switch new {
         case .daily: .daily
         case .capture(let kind, let via): .capture(kind: kind, via: via)
         default: nil
         }
         let step = KnowledgeLockGate.step(for: new, lockedNow: lockedNow(), capturesWhileLocked: capturesWhileLocked())
-        if let waits, request != nil || (origin == .link && step == .waitForUnlock) {
-            queue.add(waits, from: origin)
+        if let waits, !posted.isEmpty || (origin == .link && step == .waitForUnlock) {
+            queue.add(waits, from: origin, window: window)
         } else {
-            request = new
+            open(new, in: window)
         }
+    }
+
+    /// Something chosen on screen in `window`, such as New › New checklist: only that window runs it.
+    func open(_ new: Request, in window: String?) {
+        posted.append(Posted(request: new, window: window))
+    }
+
+    /// Takes the next request `window` may run; each request is handed out once, whichever window asks first.
+    func take(for window: String) -> Request? {
+        guard let index = posted.firstIndex(where: { $0.window == nil || $0.window == window }) else { return nil }
+        return posted.remove(at: index).request
     }
 
     /// Posts a link to an item; only the newest one opens.
@@ -445,6 +477,7 @@ final class KnowledgeActions {
     /// next launch (or next window) says that the link wasn't opened, instead of opening it out of the blue.
     @MainActor
     func windowClosed(_ window: String, open: Set<String>) {
+        freeRequests(of: window, open: open)
         guard case .openItem(let target, let owner) = itemRequest else { return }
         if open.isEmpty {
             queue.note(.linkNotOpened)
@@ -452,6 +485,30 @@ final class KnowledgeActions {
         } else if owner == window {
             itemRequest = .openItem(target, window: nil)
         }
+    }
+
+    /// `window` closed before it ran its requests. Another open window takes a capture or today's note; with none
+    /// left they wait on disk. What was chosen on screen in the closed window (a new checklist, template or database
+    /// view) goes with it, rather than opening in a window where nobody asked for it.
+    @MainActor
+    private func freeRequests(of window: String, open: Set<String>) {
+        var kept: [Posted] = [], waits: [WaitingRequest] = []
+        for var item in posted {
+            switch item.request {
+            case .daily where open.isEmpty:
+                waits.append(.daily)
+            case .capture(let kind, let via) where open.isEmpty:
+                waits.append(.capture(kind: kind, via: via))
+            case .daily, .capture, .tasks, .openItem:
+                if item.window == window { item.window = nil }
+                kept.append(item)
+            case .newFromTemplate, .newFromDefaultTemplate, .newBase, .newChecklist:
+                if item.window != window { kept.append(item) }
+            }
+        }
+        if kept != posted { posted = kept }
+        // It already had its turn, so it never counts as a new link that can be refused.
+        for request in waits { queue.add(request) }
     }
 
     /// Once a library has loaded: says that the app quit before it could open a link.
@@ -467,17 +524,19 @@ final class KnowledgeActions {
 /// The New menu items for M6, in the library's New menu.
 struct KnowledgeNewMenuItems: View {
     let parent: String
+    /// The window the menu is in: the new item opens there.
+    let window: String
 
     var body: some View {
-        InkMenuItemButton { KnowledgeActions.shared.request = .newChecklist(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.open(.newChecklist(parent: parent), in: window) } label: {
             KLabel("New checklist", systemImage: "checklist")
         }
         .accessibilityIdentifier("new.checklist")
-        InkMenuItemButton { KnowledgeActions.shared.request = .newFromTemplate(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.open(.newFromTemplate(parent: parent), in: window) } label: {
             KLabel("New note from template", systemImage: "doc.on.doc")
         }
         .accessibilityIdentifier("new.fromTemplate")
-        InkMenuItemButton { KnowledgeActions.shared.request = .newBase(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.open(.newBase(parent: parent), in: window) } label: {
             KLabel("New database view", systemImage: "tablecells")
         }
         .accessibilityIdentifier("new.base")
@@ -514,11 +573,11 @@ private struct KnowledgeChrome: ViewModifier {
                 await reminders.reschedule(library: backend)
                 if !openedDailyOnLaunch, KnowledgeSettings.shared.openDailyOnLaunch, store.presented == nil {
                     openedDailyOnLaunch = true
-                    actions.post(.daily, from: .person)
+                    actions.post(.daily, from: .person, window: window.id)
                 }
                 LoadedWindows.add(store, window: window.id)
                 actions.reportLeftLink()
-                if let request = actions.request { perform(request) }
+                performPosted()
                 // After a request, so what the link opens stays on top.
                 if let item = actions.itemRequest { perform(item) }
                 // Requests that waited for an unlock or for the library, also before the system ended the app.
@@ -550,21 +609,20 @@ private struct KnowledgeChrome: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in
                 if let pending = CaptureShared.takeRequest() {
-                    actions.post(.capture(kind: pending.kind, via: pending.via), from: .person)
+                    actions.post(.capture(kind: pending.kind, via: pending.via), from: .person,
+                                 window: LoadedWindows.target(preferring: nil))
                 }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     if let pending = CaptureShared.takeRequest() {
-                        actions.post(.capture(kind: pending.kind, via: pending.via), from: .person)
+                        actions.post(.capture(kind: pending.kind, via: pending.via), from: .person,
+                                     window: window.id)
                     }
                     Task { await reminders.checkMissed(library: store.backend) }
                 }
             }
-            .onChange(of: actions.request) { _, request in
-                guard let request, store.isLoaded else { return }
-                perform(request)
-            }
+            .onChange(of: actions.posted) { _, _ in performPosted() }
             .onChange(of: actions.itemRequest) { _, item in
                 guard let item, store.isLoaded else { return }
                 perform(item)
@@ -644,6 +702,12 @@ private struct KnowledgeChrome: ViewModifier {
         }
     }
 
+    /// Runs what came from this window, or from none, once its library has loaded.
+    private func performPosted() {
+        guard store.isLoaded else { return }
+        while let request = actions.take(for: window.id) { perform(request) }
+    }
+
     private func perform(_ request: KnowledgeActions.Request) {
         if case .openItem(let target, let owner) = request {
             guard actions.takeItem(request, window: window.id) else { return }
@@ -659,7 +723,6 @@ private struct KnowledgeChrome: ViewModifier {
             store.open(link: target)
             return
         }
-        actions.request = nil
         // The next request waiting for the unlock, once this one is handled.
         defer { WaitingRequests.shared.handOn() }
         guard let knowledge = store.backend?.knowledge else { return }
@@ -671,7 +734,7 @@ private struct KnowledgeChrome: ViewModifier {
                 let lock = AppLockController.shared
                 if KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
                                           capturesWhileLocked: lock.capturesWhileLocked) == .waitForUnlock {
-                    WaitingRequests.shared.add(.daily)
+                    WaitingRequests.shared.add(.daily, window: window.id)
                     return
                 }
                 let entry = try knowledge.dailyNote(date: "")
@@ -684,7 +747,7 @@ private struct KnowledgeChrome: ViewModifier {
                 let step = KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
                                                   capturesWhileLocked: lock.capturesWhileLocked)
                 if step == .waitForUnlock {
-                    WaitingRequests.shared.add(.capture(kind: kind, via: via))
+                    WaitingRequests.shared.add(.capture(kind: kind, via: via), window: window.id)
                     return
                 }
                 let entry = try knowledge.quickCapture(kind: step == .captureLocked ? "note" : kind, via: via)

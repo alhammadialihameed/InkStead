@@ -68,7 +68,7 @@ final class WaitingRequestsTests: XCTestCase {
         queue.lockedNow = { false }
         queue.ready = { true }
         var delivered: [WaitingRequest] = []
-        queue.deliver = { request in
+        queue.deliver = { request, _ in
             delivered.append(request)
             // As the app's handlers do once a request is handled.
             queue.handOn()
@@ -93,7 +93,7 @@ final class WaitingRequestsTests: XCTestCase {
         queue.lockedNow = { true }
         queue.ready = { true }
         var delivered: [WaitingRequest] = []
-        queue.deliver = { delivered.append($0) }
+        queue.deliver = { request, _ in delivered.append(request) }
         queue.add(.daily)
         queue.handOn()
         let turn = expectation(description: "turn")
@@ -187,7 +187,7 @@ final class WaitingRequestsTests: XCTestCase {
         let first = WaitingRequests(defaults: defaults, key: "waiting")
         first.lockedNow = { false }
         first.ready = { false }
-        first.deliver = { _ in XCTFail("handed on without a library") }
+        first.deliver = { _, _ in XCTFail("handed on without a library") }
         first.add(.openNote("Siri.md"))
         first.add(.capture(kind: "note", via: "intent"))
         first.handOn()
@@ -215,7 +215,7 @@ final class WaitingRequestsTests: XCTestCase {
             said.append(message)
             return true
         }
-        again.deliver = { request in
+        again.deliver = { request, _ in
             delivered.append(request)
             again.handOn()
         }
@@ -239,5 +239,20 @@ final class WaitingRequestsTests: XCTestCase {
         let turn = expectation(description: "turn")
         DispatchQueue.main.async { turn.fulfill() }
         wait(for: [turn], timeout: 2)
+    }
+
+    /// The window a request came from is kept with it, also after a relaunch; what an older version saved has none.
+    func testTheWindowIsKeptWithTheRequest() {
+        WaitingRequests(defaults: defaults, key: "waiting").add(.daily, window: "w-2")
+        let again = WaitingRequests(defaults: defaults, key: "waiting")
+        again.lockedNow = { false }
+        again.ready = { true }
+        var windows: [String?] = []
+        again.deliver = { _, window in windows.append(window) }
+        again.handOn()
+        turn()
+        XCTAssertEqual(windows, ["w-2"])
+        defaults.set(Data(#"[{"request":{"daily":{}},"at":1000}]"#.utf8), forKey: "waiting")
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").entries.map(\.window), [nil])
     }
 }

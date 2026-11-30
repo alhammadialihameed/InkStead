@@ -30,6 +30,8 @@ final class WaitingRequests {
     struct Entry: Codable, Equatable {
         var request: WaitingRequest
         var at: Date
+        /// The window it came from; nil in what an older version saved.
+        var window: String?
     }
 
     /// How long a request waits for the unlock.
@@ -75,7 +77,7 @@ final class WaitingRequests {
     private let key: String
     private(set) var entries: [Entry]
     /// Where a request goes once its turn comes; the app by default.
-    var deliver: @MainActor (WaitingRequest) -> Void = WaitingRequests.deliverToApp
+    var deliver: @MainActor (WaitingRequest, _ window: String?) -> Void = WaitingRequests.deliverToApp
     /// Whether the app lock is on now.
     var lockedNow: @MainActor () -> Bool = { AppLockController.shared.isLockedNow }
     /// Whether the app can take the next request: a library has loaded, and the one before it is taken.
@@ -102,10 +104,13 @@ final class WaitingRequests {
     /// Adds `request` after the ones that wait. False when it is refused (a link, with `maxCount` waiting): nothing
     /// that waits is dropped for it, and a message says so after the unlock.
     @discardableResult
-    func add(_ request: WaitingRequest, from origin: Origin = .person, now: Date = Date()) -> Bool {
+    func add(
+        _ request: WaitingRequest, from origin: Origin = .person, window: String? = nil, now: Date = Date()
+    ) -> Bool {
         dropStale(now: now)
         if entries.last?.request == request {
             entries[entries.count - 1].at = now
+            entries[entries.count - 1].window = window
             save()
             return true
         }
@@ -118,7 +123,7 @@ final class WaitingRequests {
             note(.full)
             return false
         }
-        entries = next + [Entry(request: request, at: now)]
+        entries = next + [Entry(request: request, at: now, window: window)]
         save()
         return true
     }
@@ -139,12 +144,14 @@ final class WaitingRequests {
     }
 
     /// The request whose turn it is, taken off the queue; requests too old to hand on go with it.
-    func take(now: Date = Date()) -> WaitingRequest? {
+    func take(now: Date = Date()) -> WaitingRequest? { takeEntry(now: now)?.request }
+
+    private func takeEntry(now: Date = Date()) -> Entry? {
         dropStale(now: now)
         guard !entries.isEmpty else { return nil }
         let first = entries.removeFirst()
         save()
-        return first.request
+        return first
     }
 
     /// Hands the next request to the app on the next turn of the main queue, unless the lock is
@@ -158,8 +165,8 @@ final class WaitingRequests {
             MainActor.assumeIsolated {
                 handing = false
                 guard !lockedNow(), ready() else { return }
-                if let next = take() {
-                    deliver(next)
+                if let next = takeEntry() {
+                    deliver(next.request, next.window)
                 } else {
                     showNotices()
                 }
@@ -173,16 +180,16 @@ final class WaitingRequests {
         saveNotices()
     }
 
-    static func deliverToApp(_ request: WaitingRequest) {
+    static func deliverToApp(_ request: WaitingRequest, from window: String?) {
         switch request {
         case .openNote(let path):
             AssistantRequests.post(.open(path))
         case .record:
             AssistantRequests.post(.record)
         case .daily:
-            KnowledgeActions.shared.request = .daily
+            KnowledgeActions.shared.open(.daily, in: LoadedWindows.target(preferring: window))
         case .capture(let kind, let via):
-            KnowledgeActions.shared.request = .capture(kind: kind, via: via)
+            KnowledgeActions.shared.open(.capture(kind: kind, via: via), in: LoadedWindows.target(preferring: window))
         case .openItem(let target, let window):
             // In the window the link came to, while that is in front; else in the first to take it.
             let shown = window.flatMap { InksteadWindows.isInFront($0) ? $0 : nil }

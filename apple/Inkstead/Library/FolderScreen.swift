@@ -82,6 +82,7 @@ struct FolderScreen: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryNavigator.self) private var navigator
+    @Environment(\.inksteadWindow) private var window
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Read here: inside the toolbar the text size is capped.
@@ -435,7 +436,7 @@ struct FolderScreen: View {
                         onNotebook: { newNotebook() },
                         onQuickNote: {
                             GetStarted.markWrote()
-                            KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
+                            KnowledgeActions.shared.open(.capture(kind: KnowledgeSettings.shared.captureKind, via: "app"), in: window.id)
                         },
                         onRecord: {
                             // Flow 1: a recording starts in a new voice note.
@@ -633,7 +634,7 @@ struct FolderScreen: View {
                 .accessibilityIdentifier("new.import")
             Divider()
             NewCanvasItems(parent: path, origin: title, show: .planner)
-            KnowledgeNewMenuItems(parent: path)
+            KnowledgeNewMenuItems(parent: path, window: window.id)
             InkMenuItemButton { savingWebPage = true } label: { Label("Web page", systemImage: "globe") }
                 .accessibilityIdentifier("new.webPage")
         } label: {
@@ -801,7 +802,7 @@ struct FolderScreen: View {
     private func newNote() {
         // A folder with a default template starts its notes from it (MD-11 step 7).
         if let template = KnowledgeSettings.shared.folderTemplate(path) {
-            KnowledgeActions.shared.request = .newFromDefaultTemplate(parent: path, template: template)
+            KnowledgeActions.shared.open(.newFromDefaultTemplate(parent: path, template: template), in: window.id)
             return
         }
         if let entry = store.createNote(in: path) { store.open(entry, from: title) }
