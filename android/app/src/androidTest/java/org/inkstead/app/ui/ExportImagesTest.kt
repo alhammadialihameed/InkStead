@@ -63,9 +63,9 @@ class ExportImagesTest {
         val lib = FlowLibrary("export-images").also { library = it }
         val item = lib.repository.library.createNotebookIn("", "Sketch")
         val book = lib.repository.library.openNotebook(item.notebookId!!)
-        // Two blank pages, so a page without ink is one color.
-        val blank = book.pages().single()
-        book.addPage(1, blank.template)
+        // Two pages on the same paper: only the first gets ink.
+        val paper = book.pages().single()
+        book.addPage(1, paper.template)
         assertEquals(2, book.pages().size)
         val ports = ExchangePorts(ExchangeBridge.support) { _, files -> shared = files }
         compose.setContent {
@@ -94,8 +94,8 @@ class ExportImagesTest {
         files.forEach { file ->
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, size)
-            assertEquals(blank.width * 300f / 72f, size.outWidth.toFloat(), 3f)
-            assertEquals(blank.height * 300f / 72f, size.outHeight.toFloat(), 3f)
+            assertEquals(paper.width * 300f / 72f, size.outWidth.toFloat(), 3f)
+            assertEquals(paper.height * 300f / 72f, size.outHeight.toFloat(), 3f)
         }
         assertNotNull(BitmapFactory.decodeFile(files[0].path, BitmapFactory.Options().apply { inSampleSize = 4 }))
     }
