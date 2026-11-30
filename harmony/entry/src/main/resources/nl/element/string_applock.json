@@ -143,6 +143,26 @@
     {
       "name": "quicknote_copied",
       "value": "Gekopieerd"
+    },
+    {
+      "name": "private_title",
+      "value": "Inkstead kan dit scherm niet verbergen"
+    },
+    {
+      "name": "private_code",
+      "value": "Een schermafbeelding of recente apps kan deze herstelcode tonen. Wie de code heeft, kan openen wat die beschermt."
+    },
+    {
+      "name": "private_notebook",
+      "value": "Een schermafbeelding of recente apps kan dit notitieboek tonen."
+    },
+    {
+      "name": "private_show",
+      "value": "Toch tonen"
+    },
+    {
+      "name": "private_works_now",
+      "value": "De instelling van Inkstead om dit scherm te verbergen werkt weer."
     }
   ]
 }

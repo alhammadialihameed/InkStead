@@ -905,9 +905,12 @@ for the rest of the app: what may not act or show while locked waits there for t
   limit still applies. The second display of a presentation turns black.
 - While the lock is on, also when unlocked, media controls and the study timer's notification don't name the recording
   or the subject (`LockState.hidesNames`), and reminders leave out their text.
-- Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, or a
-  locked notebook or a recovery code is open. The last two wait until it is on, or until each try failed; then they
-  show without it, so nobody loses access. It is tried again when the app comes back to the front.
+- Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, or a locked notebook or a recovery
+  code is open. If it fails 5 times, a warning asks before a locked notebook or recovery code shows (`PrivateGate`,
+  `PrivateView`). Nothing shows without that choice, and it counts for that one time only. After that, it's hidden
+  while its window isn't active, and the dialog cover goes over the whole window. Privacy mode is tried again every 5
+  seconds, and a message says when it works. **Not tested on a device yet:** whether the cover is there before recent
+  apps can show the content.
 - Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a typed note. The
   main window's lock window shows only that note, in a plain text field (`LockedNote`), not in the Markdown editor. If
   that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. `QuickNote`
@@ -927,7 +930,7 @@ for the rest of the app: what may not act or show while locked waits there for t
 - A change of the setting counts, and shows, only once `flush` has saved it (`LockSetting`, with the preferences in
   `LockPreferences`). One that can't be saved is taken out of the preferences again, and the screen says so. Changes
   run one at a time, and each changes only its own part.
-- Tests: the AppLockModel, AppLockNow, LockCovers, LayerStack, LockSetting, QuickNote, WindowTimes and
+- Tests: the AppLockModel, AppLockNow, LockCovers, LayerStack, LockSetting, PrivateView, QuickNote, WindowTimes and
   StubLockedNotebooks suites (rules, times away, covers that fail, saving that fails, what waits for the unlock,
   captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a device,
   also with two windows, but without the system's prompt (`applock.test`, `applock.clock` and `applock.fail`, debug

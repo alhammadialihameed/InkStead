@@ -31,7 +31,10 @@ export class LockCovers {
   }
 }
 
-/** Tells AppLockCenter when the window stops and starts taking input; call it before anything else of the stage. */
+/**
+ * Tells AppLockCenter when the window stops and starts taking input and having the focus; call it before anything
+ * else of the stage.
+ */
 export function watchInput(stage: window.WindowStage, id: string): void {
   try {
     stage.on('windowStageEvent', (event: window.WindowStageEventType) => {
@@ -39,6 +42,10 @@ export function watchInput(stage: window.WindowStage, id: string): void {
         AppLockCenter.onPaused(id, true);
       } else if (event === window.WindowStageEventType.RESUMED || event === window.WindowStageEventType.SHOWN) {
         AppLockCenter.onPaused(id, false);
+      } else if (event === window.WindowStageEventType.ACTIVE) {
+        AppLockCenter.onActive(id, true);
+      } else if (event === window.WindowStageEventType.INACTIVE) {
+        AppLockCenter.onActive(id, false);
       }
     });
   } catch (e) {

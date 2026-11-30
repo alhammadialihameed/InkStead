@@ -12,6 +12,8 @@ export const APP_LOCK_STATE_KEY: string = 'inkstead.appLockState';
 export const APP_COVERED_KEY: string = 'inkstead.appCovered';
 /** AppStorage: which quick note shows over the lock (a number that is new each time), 0 for none. */
 export const LOCKED_CAPTURE_KEY: string = 'inkstead.lockedCapture';
+/** AppStorage: counts the changes of privacy mode and of which window is active. */
+export const WINDOW_PRIVACY_KEY: string = 'inkstead.windowPrivacy';
 /** AppStorage: counts the changes of the quick notes that aren't saved. */
 export const UNSAVED_QUICK_KEY: string = 'inkstead.unsavedQuickNotes';
 /** Bumped when the app lock setting changes. */
@@ -192,12 +194,24 @@ export class PairingWait {
  * doesn't show what another still hides.
  */
 export class PrivacyReasons {
-  private secrets: number = 0;
+  /** How many secrets each window shows. */
+  private secrets: Map<string, number> = new Map();
   private lockedIn: string[] = [];
 
-  /** A secret (the recovery code) is on screen, or no longer. */
-  secret(shown: boolean): void {
-    this.secrets = Math.max(0, this.secrets + (shown ? 1 : -1));
+  /** A secret (the recovery code) is on screen in a window, or no longer. */
+  secret(window: string, shown: boolean): void {
+    this.secrets.set(window, Math.max(0, (this.secrets.get(window) ?? 0) + (shown ? 1 : -1)));
+  }
+
+  /** Whether this window shows a secret or has a locked notebook open. */
+  inWindow(window: string): boolean {
+    return (this.secrets.get(window) ?? 0) > 0 || this.lockedIn.indexOf(window) >= 0;
+  }
+
+  /** The window is gone, with everything in it. */
+  closed(window: string): void {
+    this.secrets.delete(window);
+    this.lockedNotebook(window, false);
   }
 
   /** A window shows a locked notebook in a tab, or no longer does. */
@@ -209,7 +223,11 @@ export class PrivacyReasons {
   }
 
   hides(rules: AppLockRules, lock: AppLock): boolean {
-    return this.secrets > 0 || rules.hidesInAppSwitcher(lock, this.lockedIn.length > 0);
+    let secret = false;
+    this.secrets.forEach((count: number) => {
+      secret = secret || count > 0;
+    });
+    return secret || rules.hidesInAppSwitcher(lock, this.lockedIn.length > 0);
   }
 }
 

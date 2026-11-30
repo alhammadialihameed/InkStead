@@ -602,6 +602,9 @@ export struct SyncSettingsView {
   recoverySheet() {
     RecoveryCodePanel({
       code: this.recoveryCode,
+      onBack: () => {
+        this.recoveryOpen = false;
+      },
       onSaved: () => {
         this.recoveryOpen = false;
       }

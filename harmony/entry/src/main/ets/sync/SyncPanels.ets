@@ -24,6 +24,7 @@ import { countdown, relativeTime, stateLabel } from './SyncText';
 import { BrandMark } from '../components/FirstRunView';
 import { platformLabel } from '../core/SyncModel';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { PrivateGate } from '../encryption/PrivateGate';
 import { ringFraction } from './SyncChoice';
 import { InkButton, InkButtonVariant } from 'inkdesign';
 
@@ -120,23 +121,29 @@ export function copySecret(value: string, done: ResourceStr): void {
 export struct RecoveryCodePanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop code: string = '';
-  /** The task view and screenshots hide Inkstead now (or can't); the code shows from here on. */
-  @State hidden: boolean = false;
   onSaved: () => void = () => {
+  };
+  /** The person chose not to show it; it shows again from Options. */
+  onBack: () => void = () => {
   };
 
   aboutToAppear(): void {
     // The recent-apps snapshot and screenshots hide the code while it is shown.
-    AppLockCenter.showingSecret(true).then(() => {
-      this.hidden = true;
-    });
+    AppLockCenter.showingSecret(true, getContext(this));
   }
 
   aboutToDisappear(): void {
-    AppLockCenter.showingSecret(false);
+    AppLockCenter.showingSecret(false, getContext(this));
   }
 
   build() {
+    PrivateGate({ warning: $r('app.string.private_code'), fits: true, onBack: () => this.onBack() }) {
+      this.panel()
+    }
+  }
+
+  @Builder
+  panel() {
     Column({ space: Spacing.s4 }) {
       InkIcon({ path: IconPaths.key, iconSize: 32, color: this.c().accent })
       Text($r('app.string.recovery_title'))
@@ -174,7 +181,6 @@ export struct RecoveryCodePanel {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceSunken)
-      .visibility(this.hidden ? Visibility.Visible : Visibility.Hidden)
       .id('recoveryCode')
 
       Row({ space: Spacing.s3 }) {

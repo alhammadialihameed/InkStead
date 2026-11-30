@@ -143,6 +143,26 @@
     {
       "name": "quicknote_copied",
       "value": "Copied"
+    },
+    {
+      "name": "private_title",
+      "value": "Inkstead can't hide this screen"
+    },
+    {
+      "name": "private_code",
+      "value": "A screenshot or recent apps may show this recovery code. Anyone who has the code can open what it protects."
+    },
+    {
+      "name": "private_notebook",
+      "value": "A screenshot or recent apps may show this notebook."
+    },
+    {
+      "name": "private_show",
+      "value": "Show anyway"
+    },
+    {
+      "name": "private_works_now",
+      "value": "Inkstead's setting to hide this screen works again."
     }
   ]
 }

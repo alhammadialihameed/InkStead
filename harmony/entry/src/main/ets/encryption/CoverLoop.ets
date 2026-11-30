@@ -24,6 +24,7 @@ export class CoverLoop {
   private wanted: boolean = false;
   private open: boolean = false;
   private failed: boolean = false;
+  private gaveUp: boolean = false;
   /** How often the cover went away by itself: one that does that while it opens isn't open. */
   private losses: number = 0;
   private busy: boolean = false;
@@ -51,6 +52,11 @@ export class CoverLoop {
     return this.failed;
   }
 
+  /** TRIES in a row failed, and none has worked since: also while it is being tried again. */
+  hasGivenUp(): boolean {
+    return this.gaveUp;
+  }
+
   /** It closed without being asked (the system took it): it opens again when it is still wanted. */
   lost(): Promise<void> {
     this.losses++;
@@ -63,6 +69,7 @@ export class CoverLoop {
     if (on !== this.wanted) {
       this.wanted = on;
       this.failed = false;
+      this.gaveUp = false;
     }
     if (!this.busy) {
       this.busy = true;
@@ -88,6 +95,7 @@ export class CoverLoop {
           }
           this.open = target;
           this.failed = false;
+          this.gaveUp = false;
           failures = 0;
         } catch (e) {
           failures++;
@@ -98,6 +106,7 @@ export class CoverLoop {
           });
         }
       }
+      this.gaveUp = this.gaveUp || failures >= TRIES;
     } finally {
       // In the same step as the loop's last check, so no wish falls in between.
       this.busy = false;

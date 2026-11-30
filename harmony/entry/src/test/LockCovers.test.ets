@@ -524,18 +524,18 @@ export default function lockCoversTest() {
       // The recovery code over a locked notebook in two windows.
       reasons.lockedNotebook('', true);
       reasons.lockedNotebook('w1', true);
-      reasons.secret(true);
-      reasons.secret(true);
-      reasons.secret(false);
+      reasons.secret('', true);
+      reasons.secret('', true);
+      reasons.secret('', false);
       reasons.lockedNotebook('', false);
       expect(reasons.hides(rules, off)).assertTrue();
-      reasons.secret(false);
+      reasons.secret('', false);
       expect(reasons.hides(rules, off)).assertTrue();
       reasons.lockedNotebook('w1', false);
       expect(reasons.hides(rules, off)).assertFalse();
       // One that ends twice doesn't take the next one's place.
-      reasons.secret(false);
-      reasons.secret(true);
+      reasons.secret('', false);
+      reasons.secret('', true);
       expect(reasons.hides(rules, off)).assertTrue();
     });
 

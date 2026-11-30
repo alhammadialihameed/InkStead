@@ -22,6 +22,7 @@ import {
   NotebookAccess,
   PrivacyReasons,
   UNSAVED_QUICK_KEY,
+  WINDOW_PRIVACY_KEY,
   weakensAppLock
 } from './AppLockModel';
 import { CoverLoop } from './CoverLoop';
@@ -30,6 +31,7 @@ import { EncryptionCenter } from './EncryptionCenter';
 import { LockPreferences } from './LockPreferences';
 import { LockChange, LockSetting } from './LockSetting';
 import { QuickNote, UnsavedQuickNotes } from './QuickNote';
+import { WindowPrivacy } from './PrivateView';
 import { LockState, WindowPlace } from './LockState';
 import { UNKNOWN_TIME, WindowTimes } from './WindowTimes';
 
@@ -60,7 +62,10 @@ class CheckCallback implements userAuth.IAuthCallback {
 /** How long after a cover could not be shown or closed it is tried again. */
 const RETRY_MS = 1000;
 
-/** How often quick notes that could not be saved are saved again. */
+/** Stands for a locked notebook that is being opened, in no window yet. */
+const OPENING = '*';
+
+/** How often quick notes that could not be saved are saved again, and privacy mode that failed is tried again. */
 const SAVE_AGAIN_MS = 5000;
 
 /** A window of the app and what covers it. */
@@ -102,6 +107,8 @@ export class AppLockCenter {
   private static times: WindowTimes = new WindowTimes();
   /** Windows that are shown but take no input, as in the task view (WindowStage PAUSED). */
   private static paused: Set<string> = new Set();
+  /** Windows that have the focus (WindowStage ACTIVE). */
+  private static active: Set<string> = new Set();
   /** Locked by a device test (testLock): nothing asks for the face, finger or PIN, which UiTest can't give. */
   private static tested: boolean = false;
   /** A device test lets a quick note over its lock (testLock). */
@@ -115,6 +122,7 @@ export class AppLockCenter {
   /** The system's prompt came up for this lock; after that only the button asks. */
   private static asked: boolean = false;
   private static retry: number = -1;
+  private static privacyRetry: number = -1;
   /** The quick note that shows over the lock. */
   private static quick: QuickNote | undefined = undefined;
   private static quickCount: number = 0;
@@ -209,6 +217,16 @@ export class AppLockCenter {
     return AppLockCenter.locked || (AppLockCenter.timed().on && !AppLockCenter.times.isInFront(w.id));
   }
 
+  /**
+   * A window with a recovery code or a locked notebook that privacy mode doesn't hide is also covered while it isn't
+   * active, with the sheets in it, because recent apps could show it. Only with the layer, which is in that window:
+   * the lock's own window could take the focus, and then this one would never be active again.
+   */
+  private static coversLayer(w: CoveredWindow): boolean {
+    return AppLockCenter.covers(w) ||
+      (AppLockCenter.reasons.inWindow(w.id) && !w.privacy.isOpen() && !AppLockCenter.isActive(w.id));
+  }
+
   /** The setting that the times away count with: the saved one, or a device test's. */
   private static timed(): AppLock {
     const test = BuildProfile.DEBUG && !AppLockCenter.value().on ? AppLockCenter.testTimed : undefined;
@@ -271,16 +289,14 @@ export class AppLockCenter {
     AppStorage.setOrCreate<boolean>(APP_COVERED_KEY,
       AppLockCenter.locked || (AppLockCenter.timed().on && !AppLockCenter.times.anyInFront()));
     AppLockCenter.wins.forEach((w: CoveredWindow) => {
-      const covered = AppLockCenter.covers(w);
-      Promise.all([w.layer.want(covered), w.window.want(covered)]).then(() => AppLockCenter.checkCovers());
+      const both = [w.layer.want(AppLockCenter.coversLayer(w)), w.window.want(AppLockCenter.covers(w))];
+      Promise.all(both).then(() => AppLockCenter.checkCovers());
     });
   }
 
   private static checkCovers(): void {
-    const wrong = AppLockCenter.wins.some((w: CoveredWindow) => {
-      const covered = AppLockCenter.covers(w);
-      return !w.layer.isDone(covered) || !w.window.isDone(covered);
-    });
+    const wrong = AppLockCenter.wins.some((w: CoveredWindow) =>
+      !w.layer.isDone(AppLockCenter.coversLayer(w)) || !w.window.isDone(AppLockCenter.covers(w)));
     clearTimeout(AppLockCenter.retry);
     if (wrong) {
       hilog.error(0x0000, 'Inkstead', 'app lock: a cover could not be shown or closed');
@@ -363,6 +379,9 @@ export class AppLockCenter {
     if (gone !== undefined && !AppLockCenter.wins.some((w: CoveredWindow) => w.id === gone.id)) {
       AppLockCenter.times.close(gone.id, AppLockCenter.clock());
       AppLockCenter.paused.delete(gone.id);
+      AppLockCenter.active.delete(gone.id);
+      AppLockCenter.reasons.closed(gone.id);
+      AppLockCenter.updatePrivacy();
     }
     // What waited for it can't open any more.
     LockState.wake();
@@ -435,6 +454,7 @@ export class AppLockCenter {
 
   static onBackground(id: string = ''): void {
     AppLockCenter.times.leave(id, AppLockCenter.clock());
+    bump(WINDOW_PRIVACY_KEY);
     AppLockCenter.saved?.settle();
     AppLockCenter.updateCovers();
   }
@@ -443,6 +463,7 @@ export class AppLockCenter {
     // Its time is checked first, and ends only after that. While locked, the lock stays on.
     AppLockCenter.times.enter(id, (since: number) => AppLockCenter.isDue(since), () => AppLockCenter.lock());
     AppLockCenter.paused.delete(id);
+    bump(WINDOW_PRIVACY_KEY);
     if (AppLockCenter.locked) {
       // The lock screens ask now, if none could before.
       bump(APP_LOCK_STATE_KEY);
@@ -460,6 +481,7 @@ export class AppLockCenter {
       AppLockCenter.paused.delete(id);
       LockState.wake();
     }
+    AppLockCenter.privacyChanged();
   }
 
   /**
@@ -510,12 +532,52 @@ export class AppLockCenter {
 
   /**
    * A secret (the recovery code) is on screen, or no longer: while one is, the recent-apps snapshot and screenshots
-   * show nothing of Inkstead (security check, 27 Nov 2026). Show the secret once this resolves: then it is hidden
-   * or each try failed. It shows then too, because without the code the person could lose their notes.
+   * show nothing of Inkstead (security check, 27 Nov 2026). PrivateGate decides when it may show. `where` is the
+   * context of its window's ability.
    */
-  static showingSecret(shown: boolean): Promise<void> {
-    AppLockCenter.reasons.secret(shown);
+  static showingSecret(shown: boolean, where: Object): Promise<void> {
+    return AppLockCenter.secretIn(AppLockCenter.windowOf(where)?.id ?? '', shown);
+  }
+
+  private static secretIn(window: string, shown: boolean): Promise<void> {
+    AppLockCenter.reasons.secret(window, shown);
+    AppLockCenter.updateCovers();
     return AppLockCenter.updatePrivacy();
+  }
+
+  /** For PrivateGate: whether the window of this context is hidden in the task view and screenshots, and active. */
+  static privacyOf(where: Object): WindowPrivacy {
+    const now = new WindowPrivacy();
+    const w = AppLockCenter.windowOf(where);
+    if (w === undefined) {
+      // Not known: it counts as not hidden and not active.
+      now.settled = true;
+      return now;
+    }
+    now.hidden = w.privacy.isOpen();
+    now.settled = w.privacy.hasGivenUp();
+    now.active = AppLockCenter.isActive(w.id);
+    return now;
+  }
+
+  private static isActive(id: string): boolean {
+    return AppLockCenter.active.has(id) && AppLockCenter.times.isInFront(id) && !AppLockCenter.paused.has(id);
+  }
+
+  /** The window's stage got or lost the focus. */
+  static onActive(id: string, active: boolean): void {
+    if (active) {
+      AppLockCenter.active.add(id);
+    } else {
+      AppLockCenter.active.delete(id);
+    }
+    AppLockCenter.privacyChanged();
+  }
+
+  /** The private screens first, then the covers: the covers need more time. */
+  private static privacyChanged(): void {
+    bump(WINDOW_PRIVACY_KEY);
+    AppLockCenter.updateCovers();
   }
 
   /** openHidden is opening one now: it already waited. */
@@ -527,7 +589,7 @@ export class AppLockCenter {
 
   /** Opens a locked notebook once the task view and screenshots hide Inkstead, or each try to hide it failed. */
   private static async openHidden(open: () => void): Promise<void> {
-    await AppLockCenter.showingSecret(true);
+    await AppLockCenter.secretIn(OPENING, true);
     try {
       // The check can end after the app lock came on.
       await LockState.unlocked();
@@ -536,7 +598,7 @@ export class AppLockCenter {
     } finally {
       AppLockCenter.opening = false;
       // From here on, the tab that shows the notebook keeps Inkstead hidden.
-      AppLockCenter.showingSecret(false);
+      AppLockCenter.secretIn(OPENING, false);
     }
   }
 
@@ -549,9 +611,13 @@ export class AppLockCenter {
     LockState.setHidesNames(AppLockCenter.value().on);
     AppLockCenter.privacy = AppLockCenter.reasons.hides(AppLockCenter.rules, AppLockCenter.value());
     const hide = AppLockCenter.privacy;
-    await Promise.all(AppLockCenter.wins.map((w: CoveredWindow) => w.privacy.want(hide)));
+    const wins = AppLockCenter.wins.map((w: CoveredWindow) => w.privacy.want(hide).then(() =>
+      AppLockCenter.privacyChanged()));
+    await Promise.all(wins);
     if (AppLockCenter.wins.some((w: CoveredWindow) => w.privacy.isOpen() !== AppLockCenter.privacy)) {
       hilog.error(0x0000, 'Inkstead', 'app lock: privacy mode failed');
+      clearTimeout(AppLockCenter.privacyRetry);
+      AppLockCenter.privacyRetry = setTimeout(() => AppLockCenter.updatePrivacy(), SAVE_AGAIN_MS);
     }
   }
 

@@ -143,6 +143,26 @@
     {
       "name": "quicknote_copied",
       "value": "تم النسخ"
+    },
+    {
+      "name": "private_title",
+      "value": "لا يمكن لـ Inkstead إخفاء هذه الشاشة"
+    },
+    {
+      "name": "private_code",
+      "value": "قد تُظهر لقطة شاشة أو التطبيقات الأخيرة رمز الاسترداد هذا. يمكن لأي شخص لديه الرمز فتح ما يحميه."
+    },
+    {
+      "name": "private_notebook",
+      "value": "قد تُظهر لقطة شاشة أو التطبيقات الأخيرة هذا الدفتر."
+    },
+    {
+      "name": "private_show",
+      "value": "عرض على أي حال"
+    },
+    {
+      "name": "private_works_now",
+      "value": "عاد إعداد Inkstead لإخفاء هذه الشاشة إلى العمل."
     }
   ]
 }

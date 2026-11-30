@@ -60,6 +60,17 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
     with a quick note over the lock: the task view shows nothing of Inkstead, also right after leaving, and a
     screenshot and a screen recording show nothing. The log has no "privacy mode failed". With the lock off and none of
     these open, they work as usual (the control).
+    **When privacy mode fails** (`--ps applock.fail privacy` in a debug build, then open a recovery code, a locked
+    notebook, and both at once): a warning comes first, and nothing shows before Show anyway. Back leaves it unseen, and
+    it can be opened again in the usual way. The warning comes each time it's opened, and also when switching back to
+    its tab. With Show anyway, open each sheet and menu in the notebook, such as the page overview. Then go Home, open
+    recent apps, pull down notifications, use split screen, and lock the device, each 20 times. Record the screen and
+    look at each frame and at the picture in recent apps: **any private part that shows after the window stops being
+    active blocks the release.** Coming back to that window shows it again, with nothing lost. If it stays covered
+    while its window is active, write down the device. Then use `--ps applock.fail none`: within a few seconds, a
+    message says that it works. Make it fail again while it shows: the warning comes back. With two of these screens
+    open, closing one changes nothing for the other, also in two windows. **Screenshots may work when privacy mode
+    fails, and no text may promise otherwise.**
 11. **The second display of a presentation.** Leave the app while presenting with the lock on, come back and let it
     lock: the other display is black from the moment you leave until the unlock, also in a recording. A presentation
     that starts while the app is covered starts black.

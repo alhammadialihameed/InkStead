@@ -11,6 +11,7 @@ import { DocumentView } from '../document/DocumentView';
 import { NotebookEditor } from '../editor/NotebookEditor';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { PrivateGate } from '../encryption/PrivateGate';
 import { KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { InkButton, InkButtonVariant } from 'inkdesign';
@@ -65,16 +66,12 @@ export struct TabPane {
           onClose: () => this.onClose(),
           onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
         })
+      } else if (this.item.kind === 'notebook' && this.item.locked === true) {
+        PrivateGate({ warning: $r('app.string.private_notebook'), onBack: () => this.onClose() }) {
+          this.notebook()
+        }
       } else if (this.item.kind === 'notebook') {
-        NotebookEditor({
-          notebookId: this.item.notebookId ?? '',
-          notebookPath: this.path,
-          initialPageId: this.page,
-          paneBreakpoint: this.paneBreakpoint,
-          onClose: () => this.onClose(),
-          onOpenStudy: () => this.onOpenStudy(),
-          onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
-        })
+        this.notebook()
       } else if (this.item.kind === 'note') {
         MarkdownEditor({
           notePath: this.path,
@@ -102,6 +99,19 @@ export struct TabPane {
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  notebook() {
+    NotebookEditor({
+      notebookId: this.item?.notebookId ?? '',
+      notebookPath: this.path,
+      initialPageId: this.page,
+      paneBreakpoint: this.paneBreakpoint,
+      onClose: () => this.onClose(),
+      onOpenStudy: () => this.onOpenStudy(),
+      onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
+    })
   }
 
   @Builder
