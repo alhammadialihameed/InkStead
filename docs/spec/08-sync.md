@@ -575,8 +575,9 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 
 **Done when:**
 - Recovering with only the recovery code on an empty device returns the complete library (tested on each platform).
-- A revoked device can't receive or send any message within 2 s of revocation (tested).
-- After revocation and re-encryption, the revoked device can't decrypt any new update (tested with a compromised copy of the old keys).
+- **Goal, not fully built and not proven:** a revoked device can't receive or send any message within 2 s of revocation (tested).
+- **Goal, not fully built and not proven:** after revocation and re-encryption, the revoked device can't decrypt any new update (tested with a compromised copy of the old keys).
+- Until both are built and proven, no text may say that revoking a device keeps out a lost one.
 - A regenerated recovery code invalidates the old one within 5 s.
 
 ---
