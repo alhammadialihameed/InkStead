@@ -197,6 +197,39 @@ final class LockedNoteTests: XCTestCase {
         XCTAssertEqual(disk.text("Inbox/Second.md"), "# Second\n")
     }
 
+    /// A save that works in between, or more typing, starts again: the next failed Done stays open.
+    func testTheFirstFailedDoneStaysOpenAgainAfterMoreTyping() {
+        let disk = library(), controller = lockedController()
+        XCTAssertTrue(controller.showCapture(entry(path), files: files(disk)))
+        disk.failsSave = true
+        controller.capture?.edited(start + "One")
+        controller.closeCapture()
+        disk.failsSave = false
+        XCTAssertEqual(controller.capture?.save(), true)
+        disk.failsSave = true
+        controller.capture?.edited(start + "One two")
+        controller.closeCapture()
+        XCTAssertNotNil(controller.capture, "it closed on the first failed Done")
+        controller.capture?.edited(start + "One two three")
+        controller.closeCapture()
+        XCTAssertNotNil(controller.capture, "it closed on the first failed Done")
+        controller.closeCapture()
+        XCTAssertNil(controller.capture)
+    }
+
+    func testTurningQuickCaptureOffClosesTheNote() async {
+        let disk = library(), controller = lockedController()
+        XCTAssertTrue(controller.showCapture(entry(path), files: files(disk)))
+        controller.capture?.edited(start + "Milk")
+        UserDefaults.standard.set(true, forKey: "applock.fakeAuth")
+        defer { UserDefaults.standard.removeObject(forKey: "applock.fakeAuth") }
+        await controller.setQuickCapture(false)
+        XCTAssertNil(controller.capture)
+        XCTAssertEqual(disk.text(path), start + "Milk")
+        await controller.unlock()
+        XCTAssertFalse(controller.isLocked, "Unlock did nothing")
+    }
+
     func testASecondCaptureSavesTheFirstAndDoesNotShowIt() {
         let disk = library(), controller = lockedController()
         XCTAssertTrue(controller.showCapture(entry(path), files: files(disk)))
@@ -298,6 +331,130 @@ final class LockedNoteTests: XCTestCase {
         XCTAssertEqual(try library.openNote(made.path).text(), text)
         // Now it has text, so it doesn't show over the lock again.
         XCTAssertThrowsError(try LockedNoteModel(entry: made, files: LockedNoteFiles(library: library)))
+    }
+
+    // MARK: The real core
+
+    /// A library of the real core in a folder of its own, and a quick note in it.
+    private func realLibrary() throws -> (library: LibraryBackend, root: URL, note: LibraryEntry) {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the core")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("locked-note-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let library = try CoreBridge.openLibrary(path: root.path(percentEncoded: false))
+        XCTAssertFalse(library.isStub)
+        let note = try XCTUnwrap(library.knowledge).quickCapture(kind: "note", via: "test")
+        return (library, root, note)
+    }
+
+    /// The text of each note under `root`, by its path in the library; not what the core keeps for itself.
+    private func notes(in root: URL) throws -> [String: String] {
+        let base = root.resolvingSymlinksInPath().path(percentEncoded: false)
+        let found = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles))
+        var texts: [String: String] = [:]
+        for case let url as URL in found where url.pathExtension == "md" {
+            let path = url.resolvingSymlinksInPath().path(percentEncoded: false).dropFirst(base.count)
+            texts[String(path.drop { $0 == "/" })] = try String(contentsOf: url, encoding: .utf8)
+        }
+        return texts
+    }
+
+    /// Normal saves are never taken for someone else's change, also after a restart: one note, with the exact text.
+    func testTheRealCoreSavesAgainAndAgainInOneNote() throws {
+        let root: URL, note: LibraryEntry
+        var text: String
+        // In a scope of its own, so the library closes before it's opened again.
+        do {
+            let made = try realLibrary()
+            root = made.root
+            note = made.note
+            let model = try LockedNoteModel(entry: note, files: LockedNoteFiles(library: made.library))
+            text = model.text
+            for part in ["Milk", " and café ☕️", "\n\nحليب [[Secret]]", "\n- [ ] done", "\r\nlast"] {
+                text += part
+                model.edited(text)
+                XCTAssertTrue(model.save(), part)
+                XCTAssertFalse(model.movedToNewNote, "its own save was taken for a change")
+                XCTAssertEqual(try notes(in: root), [note.path: text])
+            }
+            // Shorter again, as after Select all and Delete.
+            text = "Short"
+            model.edited(text)
+            XCTAssertTrue(model.save())
+            XCTAssertEqual(try notes(in: root), [note.path: text])
+        }
+        let again = try CoreBridge.openLibrary(path: root.path(percentEncoded: false))
+        XCTAssertEqual(try again.openNote(note.path).text(), text)
+        XCTAssertEqual(try notes(in: root), [note.path: text])
+    }
+
+    func testTheRealCoreNeverBringsBackADeletedNote() throws {
+        let (library, root, note) = try realLibrary()
+        let model = try LockedNoteModel(entry: note, files: LockedNoteFiles(library: library))
+        let text = model.text + "Mine"
+        let trashed = try library.trash(note.path)
+        model.edited(text)
+        XCTAssertTrue(model.save())
+        XCTAssertTrue(model.movedToNewNote)
+        XCTAssertEqual(Array(try notes(in: root).values), [text], "not exactly one note with the text")
+        XCTAssertEqual(try library.listTrash().map(\.id), [trashed.id])
+        XCTAssertNotEqual(try library.openNote(library.restoreTrash(id: trashed.id).path).text(), text)
+    }
+
+    func testTheRealCoreFollowsAMovedNote() throws {
+        let (library, root, note) = try realLibrary()
+        let model = try LockedNoteModel(entry: note, files: LockedNoteFiles(library: library))
+        let text = model.text + "Mine"
+        _ = try library.createFolder(in: "", name: "Work")
+        let moved = try library.move(note.path, to: "Work")
+        model.edited(text)
+        XCTAssertTrue(model.save())
+        XCTAssertFalse(model.movedToNewNote)
+        XCTAssertEqual(try notes(in: root), [moved.path: text])
+    }
+
+    /// Another note takes the name of the deleted one: with text, and just as new as this one was.
+    func testTheRealCoreNeverOverwritesANoteWithTheSameName() throws {
+        for other in ["# Secret\nCANARY-TEXT\n", nil] {
+            let (library, root, note) = try realLibrary()
+            let model = try LockedNoteModel(entry: note, files: LockedNoteFiles(library: library))
+            let text = model.text + "Mine"
+            _ = try library.trash(note.path)
+            let taken = try library.createNote(in: note.parent, title: note.name)
+            XCTAssertEqual(taken.path, note.path, "the control: not the same name")
+            let open = try library.openNote(taken.path)
+            if let other {
+                try open.setText(other)
+                try open.save()
+            }
+            let before = open.text()
+            model.edited(text)
+            XCTAssertTrue(model.save())
+            XCTAssertTrue(model.movedToNewNote)
+            let after = try notes(in: root)
+            XCTAssertEqual(after[taken.path], before)
+            XCTAssertEqual(open.text(), before)
+            XCTAssertEqual(after.count, 2)
+            XCTAssertEqual(after.filter { $0.key != taken.path }.map(\.value), [text])
+        }
+    }
+
+    func testTheRealCoreKeepsAChangeMadeOutsideInTheFile() throws {
+        let (library, root, note) = try realLibrary()
+        let model = try LockedNoteModel(entry: note, files: LockedNoteFiles(library: library))
+        let text = model.text + "Mine"
+        let theirs = model.text + "Theirs"
+        try theirs.write(to: root.appendingPathComponent(note.path), atomically: true, encoding: .utf8)
+        model.edited(text)
+        XCTAssertTrue(model.save())
+        XCTAssertTrue(model.movedToNewNote)
+        let after = try notes(in: root)
+        XCTAssertEqual(after[note.path], theirs)
+        XCTAssertEqual(after.filter { $0.key != note.path }.map(\.value), [text])
+        // And again in the new note, as a normal save.
+        model.edited(text + " too")
+        XCTAssertTrue(model.save())
+        XCTAssertEqual(try notes(in: root).filter { $0.key != note.path }.map(\.value), [text + " too"])
     }
 
     // MARK: The text view

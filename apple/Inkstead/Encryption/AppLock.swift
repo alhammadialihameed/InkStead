@@ -71,8 +71,6 @@ final class AppLockController {
     @ObservationIgnored private var unsavedNotes: [LockedNoteModel] = []
     /// A closed quick note went to a new note: said after the unlock.
     @ObservationIgnored private var noteMoved = false
-    /// Done was tapped, and the open quick note couldn't be saved.
-    @ObservationIgnored private var doneFailed = false
     /// Set by the library: a locked notebook is open in a tab.
     /// Screens showing a secret (the recovery code): the app switcher's picture is covered while any is up, even
     /// with the app lock off.
@@ -139,6 +137,8 @@ final class AppLockController {
     private func save(_ next: AppLockValue) {
         value = AppLockRules.parse(AppLockRules.json(next))
         defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
+        // Without quick notes over the lock, an open one closes, or Unlock would wait for a note that doesn't show.
+        if !capturesWhileLocked { endCapture() }
         updateWindows()
         // The Today widget follows the lock, and so do the reminders waiting to ring (their text
         // and buttons).
@@ -212,8 +212,9 @@ final class AppLockController {
     /// too, so Unlock stays in reach: the text is kept, and what's wrong is said after the unlock.
     func closeCapture() {
         guard let capture else { return }
-        guard capture.save() || doneFailed else {
-            doneFailed = true
+        let failedBefore = capture.doneFailed
+        guard capture.save() || failedBefore else {
+            capture.doneFailed = true
             return
         }
         endCapture()
@@ -223,7 +224,6 @@ final class AppLockController {
     private func endCapture() {
         let closed = capture
         if closed != nil { capture = nil }
-        doneFailed = false
         let notes = unsavedNotes + (closed.map { [$0] } ?? [])
         guard !notes.isEmpty else { return }
         unsavedNotes = notes.filter { !$0.save() }

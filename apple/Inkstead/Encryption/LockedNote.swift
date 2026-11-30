@@ -49,6 +49,8 @@ final class LockedNoteModel {
     private(set) var failed = false
     /// The text went to a new note.
     private(set) var movedToNewNote = false
+    /// Done was tapped and couldn't save; more typing, or a save that works, starts again.
+    @ObservationIgnored var doneFailed = false
 
     @ObservationIgnored private let files: LockedNoteFiles
     @ObservationIgnored private let center: NotificationCenter
@@ -102,6 +104,7 @@ final class LockedNoteModel {
     func edited(_ newText: String) {
         guard newText != text else { return }
         text = newText
+        doneFailed = false
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -116,6 +119,7 @@ final class LockedNoteModel {
         saveTask?.cancel()
         guard text != savedText else {
             failed = false
+            doneFailed = false
             return true
         }
         do {
@@ -131,6 +135,7 @@ final class LockedNoteModel {
             }
             savedText = text
             failed = false
+            doneFailed = false
             return true
         } catch {
             failed = true
