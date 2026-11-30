@@ -125,11 +125,15 @@ impl ZipOut<AgeOut> {
     }
 }
 
+/// From this size on, a file gets the zip64 fields that 4 GiB needs. Well
+/// before that: it can grow meanwhile, and compressing can make it larger.
+const LARGE_FILE: u64 = 3584 * 1024 * 1024;
+
 impl<W: io::Write + io::Seek> ZipOut<W> {
     fn options(size: u64) -> zip::write::SimpleFileOptions {
         zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
-            .large_file(size >= u64::from(u32::MAX))
+            .large_file(size >= LARGE_FILE)
     }
 
     fn bytes(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
