@@ -79,7 +79,7 @@ fun rememberCollabService(repository: InkRepository): CollabService? {
         if (!repository.ready) {
             null
         } else {
-            runCatching { CollabBridge.support?.service(repository.library) }.getOrNull()?.let { AnswersWaitForUnlock(it) { lock.locked } }
+            runCatching { CollabBridge.support?.service(repository.library) }.getOrNull()?.let { AnswersWaitForUnlock(it) { lock.isLockedNow() } }
         }
     }
 }

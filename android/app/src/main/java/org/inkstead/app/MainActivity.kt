@@ -137,10 +137,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The lock screen has its own window; until that one is up, this one takes no input either. */
-    private val appLocked: Boolean get() = org.inkstead.app.encryption.AppLockController.of(this).locked
+    private val appLocked: Boolean get() = org.inkstead.app.encryption.AppLockController.of(this).isLockedNow()
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        if (appLocked && !event.isSystem) true else super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!appLocked) return super.dispatchKeyEvent(event)
+        // Back leaves the app and never reaches what is behind the lock. Other system keys, such as volume, still work.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) moveTaskToBack(true)
+            return true
+        }
+        return if (event.isSystem) super.dispatchKeyEvent(event) else true
+    }
 
     override fun dispatchKeyShortcutEvent(event: KeyEvent): Boolean =
         if (appLocked) true else super.dispatchKeyShortcutEvent(event)

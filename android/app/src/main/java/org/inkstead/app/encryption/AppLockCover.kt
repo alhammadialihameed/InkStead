@@ -2,7 +2,6 @@
 
 package org.inkstead.app.encryption
 
-import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.IBinder
@@ -10,47 +9,63 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import org.inkstead.app.editor.LockGuard
 import java.util.WeakHashMap
 
 /**
- * While the app is locked, hides every other window of [activity]: dialogs, sheets, menus and
- * popups, Compose's and the system's own (the time picker). A hidden window draws nothing, takes
- * no touches, keys or focus, and TalkBack and Switch Access don't see it. It isn't closed, so what
- * was typed in it is still there after the unlock. New windows don't open at all until then
- * (`mayOpenWindow`). Main thread.
+ * While the app is locked, hides everything else of [activity]: what its own window shows, and every other window
+ * (dialogs, sheets, menus and popups, Compose's and the system's own, such as the time picker). Hidden, it draws
+ * nothing and takes no touches, keys or focus, and TalkBack and Switch Access don't see it. Nothing is closed, so what
+ * was typed is still there after the unlock. New windows don't open at all until then (`mayOpenWindow`). Back leaves
+ * the app. Main thread.
  */
-internal class AppLockCover(private val activity: Activity) {
+internal class AppLockCover(private val activity: ComponentActivity) {
+    /** The lock's own window, once it is there. It is the only one that shows. */
+    var lockScreen: View? = null
+
     private val hidden = WeakHashMap<View, Int>()
-    private var contentAccessibility: Int? = null
+    private var accessibility: Int? = null
+
+    private val back = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            activity.moveTaskToBack(true)
+        }
+    }
 
     private val content: View? get() = activity.findViewById(android.R.id.content)
 
-    /** Hides what is open now, except [lockScreen], the lock's own window. Safe to call again. */
-    fun cover(lockScreen: View) {
+    /** Hides what shows now. Safe to call again, also before the lock screen is there. */
+    fun cover() {
         content?.let { view ->
-            if (contentAccessibility == null) {
-                contentAccessibility = view.importantForAccessibility
+            if (accessibility == null) {
+                accessibility = view.importantForAccessibility
                 val keyboard = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                 keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
             }
             view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            hide(view)
         }
-        for (window in windows()) {
-            if (window === lockScreen || window.visibility != View.VISIBLE) continue
-            hidden[window] = View.VISIBLE
-            window.visibility = View.INVISIBLE
-        }
+        for (window in windows()) if (window !== lockScreen) hide(window)
+        // The newest one answers Back, so it goes after any the app added.
+        back.remove()
+        activity.onBackPressedDispatcher.addCallback(back)
+    }
+
+    private fun hide(view: View) {
+        if (view.visibility != View.VISIBLE) return
+        hidden[view] = View.VISIBLE
+        view.visibility = View.INVISIBLE
     }
 
     /** The app is unlocked: everything [cover] hid shows again. */
     fun uncover() {
-        hidden.entries.toList().forEach { (window, visibility) -> window.visibility = visibility }
+        back.remove()
+        hidden.entries.toList().forEach { (view, visibility) -> view.visibility = visibility }
         hidden.clear()
-        contentAccessibility?.let { before -> content?.importantForAccessibility = before }
-        contentAccessibility = null
+        accessibility?.let { before -> content?.importantForAccessibility = before }
+        accessibility = null
     }
 
     /**
@@ -82,11 +97,9 @@ internal class AppLockCover(private val activity: Activity) {
 class AppLockGuard(private val prefs: SharedPreferences, lock: () -> AppLockController) : LockGuard {
     private val lock by lazy(lock)
 
-    override val locked: Boolean get() = lock.locked
+    override val locked: Boolean get() = lock.isLockedNow()
 
-    override suspend fun awaitUnlock() {
-        snapshotFlow { lock.locked }.first { !it }
-    }
+    override suspend fun awaitUnlock() = lock.awaitUnlock()
 
     override var waitingLibrary: String?
         get() = prefs.getString(KEY_WAITING, null)

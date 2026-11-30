@@ -3,7 +3,9 @@
 package org.inkstead.app.encryption
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -234,5 +236,68 @@ private class FakePrefs : android.content.SharedPreferences {
         }
         override fun commit() = true
         override fun apply() = Unit
+    }
+
+    /** LA-1: between leaving and coming back, a lock that is due already counts. */
+    @Test
+    fun aLockThatIsDueCountsBeforeTheAppComesBack() {
+        for ((minutes, due) in listOf(0 to 1_000L, 1 to 61_000L)) {
+            val controller = AppLockController(FakePrefs(), rules)
+            controller.save(AppLockSettings(on = true, afterMinutes = minutes))
+            controller.returned(nowMs = 0)
+            assertFalse(controller.isLockedNow(nowMs = due))
+            controller.left(nowMs = 0)
+            assertFalse("the lock screen isn't up yet", controller.locked)
+            if (minutes > 0) assertFalse(controller.isLockedNow(nowMs = 59_999))
+            assertTrue(controller.isLockedNow(nowMs = due))
+            controller.returned(nowMs = due)
+            assertTrue(controller.locked)
+            assertTrue(controller.isLockedNow(nowMs = due))
+            runBlocking { controller.unlock { true } }
+            assertFalse(controller.isLockedNow(nowMs = due))
+        }
+    }
+
+    @Test
+    fun theAppIsAwayOnlyWhenNoWindowIsInFront() {
+        val controller = AppLockController(FakePrefs(), rules)
+        controller.save(AppLockSettings(on = true, afterMinutes = 0))
+        val one = Any()
+        val two = Any()
+        controller.returned(0, one)
+        controller.returned(0, two)
+        controller.left(1_000, one)
+        assertFalse("the other window is in use", controller.isLockedNow(nowMs = 2_000))
+        controller.returned(2_000, one)
+        assertFalse(controller.locked)
+        controller.left(3_000, one)
+        controller.left(4_000, two)
+        assertTrue(controller.isLockedNow(nowMs = 4_000))
+        // A window that says twice that it left doesn't move the time.
+        controller.save(AppLockSettings(on = true, afterMinutes = 1))
+        controller.left(60_000, two)
+        assertTrue(controller.isLockedNow(nowMs = 64_000))
+        controller.returned(64_000, two)
+        assertTrue(controller.locked)
+    }
+
+    @Test
+    fun waitingForTheUnlockFirstWaitsForTheAppToComeBack() = runBlocking {
+        val controller = AppLockController(FakePrefs(), rules)
+        controller.save(AppLockSettings(on = true, afterMinutes = 0))
+        controller.returned()
+        controller.awaitUnlock()
+        controller.left()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        val waiting = launch { controller.awaitUnlock() }
+        repeat(20) { yield() }
+        assertTrue("the lock is due, so it waits", waiting.isActive)
+        controller.returned()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        repeat(20) { yield() }
+        assertTrue("back, but locked", waiting.isActive)
+        controller.unlock { true }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        waiting.join()
     }
 }

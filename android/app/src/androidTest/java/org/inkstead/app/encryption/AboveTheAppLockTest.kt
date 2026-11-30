@@ -36,8 +36,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
@@ -94,6 +97,8 @@ class AboveTheAppLockTest {
     @After
     fun putBack() {
         StubSync.pairingDelayMs = pairingDelay
+        // The window the tests without an activity stand for; it must not count as in front.
+        instrumentation.runOnMainSync { lock.left() }
         unlockNow()
         instrumentation.runOnMainSync { lock.save(settings) }
         scenario?.close()
@@ -114,11 +119,10 @@ class AboveTheAppLockTest {
         compose.waitForIdle()
     }
 
+    /** A real stop and start, as leaving the app and coming back does. */
     private fun lockNow() {
-        instrumentation.runOnMainSync {
-            lock.left(nowMs = 1_000)
-            lock.returned(nowMs = 2_000)
-        }
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
         assertTrue(lock.locked)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("appLockScreen").fetchSemanticsNodes().isNotEmpty() }
         // The lock screen's window has the focus: what the system sends now goes to the window on top.
@@ -261,6 +265,55 @@ class AboveTheAppLockTest {
 
     @Test fun aPopoverThatOpensAfterTheLock() = openAfter(Kind.Popover)
 
+    /**
+     * LA-2: from the moment the lock comes on, before the lock screen is there. Looks in the same ON_START, right after
+     * the gate, so before Android shows this activity's windows. Back is tried then too.
+     */
+    @Test
+    fun nothingShowsOrTakesBackBeforeTheLockScreenIsThere() {
+        var backs = 0
+        show {
+            androidx.activity.compose.BackHandler { backs++ }
+            if (open) Window(Kind.Dialog)
+        }
+        open = true
+        compose.waitUntil(5_000) { windows() == 2 }
+        compose.onNodeWithTag("field").performClick()
+        compose.onNodeWithTag("field").performTextInput("Draft")
+        compose.waitForIdle()
+
+        var looked = false
+        var lockedThen = false
+        var othersShown = -1
+        var contentShown = true
+        var leaves = false
+        scenario!!.onActivity { activity ->
+            activity.lifecycle.addObserver(
+                LifecycleEventObserver { _, event ->
+                    if (event != Lifecycle.Event.ON_START || looked || !lock.locked) return@LifecycleEventObserver
+                    looked = true
+                    lockedThen = true
+                    val main = activity.window.decorView
+                    othersShown = WindowInspector.getGlobalWindowViews().count { it !== main && it.visibility == View.VISIBLE }
+                    contentShown = activity.findViewById<View>(android.R.id.content).visibility == View.VISIBLE
+                    leaves = activity.onBackPressedDispatcher.hasEnabledCallbacks()
+                    activity.onBackPressedDispatcher.onBackPressed()
+                },
+            )
+        }
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        looked = false
+        // Back sends the app to the background, so this waits for the look and not for the activity to come back.
+        runCatching { scenario!!.moveToState(Lifecycle.State.RESUMED) }
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (!looked && SystemClock.uptimeMillis() < end) SystemClock.sleep(50)
+        assertTrue("the app must lock and be looked at before its lock screen is there", looked && lockedThen)
+        assertEquals("no other window shows yet", 0, othersShown)
+        assertFalse("what the app shows is hidden already", contentShown)
+        assertTrue(leaves)
+        assertEquals("Back must not reach the app behind the lock", 0, backs)
+    }
+
     @Test
     fun aDialogStaysHiddenWhenTheActivityIsMadeAgainWhileLocked() {
         show { if (open) Window(Kind.Dialog) }
@@ -365,5 +418,42 @@ class AboveTheAppLockTest {
             lock.returned(nowMs = 2_000)
         }
         assertTrue(lock.locked)
+    }
+
+    /** LA-1: the app left and its lock is due, but it hasn't come back, so the lock screen isn't up. */
+    @Test
+    fun aLockThatIsDueAlreadyStopsAnswersAndANewLibrary() {
+        for (minutes in listOf(0, 1)) {
+            unlockNow()
+            instrumentation.runOnMainSync {
+                lock.returned()
+                lock.save(AppLockSettings(on = true, afterMinutes = minutes))
+            }
+            val repository = repositoryWithRequest()
+            val seen = repository.pairingRequest!!
+            val devices = repository.library.devices().size
+            val before = repository.libraryRoot
+            instrumentation.runOnMainSync { lock.left(nowMs = System.currentTimeMillis() - 61_000) }
+            assertFalse("the lock screen isn't up", lock.locked)
+
+            val result = runBlocking(kotlinx.coroutines.Dispatchers.Main) { repository.answerPairing(seen, true) }
+            assertEquals(org.inkstead.app.library.PairingAnswers.Result.Locked, result)
+            assertEquals(seen, repository.library.pairingRequest())
+            assertEquals(devices, repository.library.devices().size)
+
+            val joined = java.io.File(context.cacheDir, "joined-$minutes")
+            val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                repository.adopt(joined, StubCore().openLibrary(joined.path, null))
+            }
+            SystemClock.sleep(1_000)
+            assertEquals("the library must not change yet", before, repository.libraryRoot)
+            instrumentation.runOnMainSync { lock.returned() }
+            SystemClock.sleep(1_000)
+            assertTrue(lock.locked)
+            assertEquals("nor while the app is locked", before, repository.libraryRoot)
+            unlockNow()
+            compose.waitUntil(10_000) { repository.libraryRoot == joined.absolutePath }
+            runBlocking { job.join() }
+        }
     }
 }

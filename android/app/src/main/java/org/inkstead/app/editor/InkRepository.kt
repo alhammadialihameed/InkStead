@@ -581,18 +581,16 @@ class InkRepository(
      */
     private suspend fun installAfterUnlock(dir: File, handle: InkLibraryHandle, onUnlocked: () -> Unit = {}) =
         withContext(NonCancellable) {
-            val waits = lock.locked
+            // Always on disk first: the app may lock, and the system may end it, at any moment until it is open.
+            waitingHere = dir.absolutePath
             try {
-                if (waits) {
-                    waitingHere = dir.absolutePath
-                    withContext(Dispatchers.IO) { lock.waitingLibrary = dir.absolutePath }
-                    lock.awaitUnlock()
-                }
+                withContext(Dispatchers.IO) { lock.waitingLibrary = dir.absolutePath }
+                lock.awaitUnlock()
                 onUnlocked()
-                install(dir, handle)
-                if (waits) withContext(Dispatchers.IO) { lock.waitingLibrary = null }
+                install(dir, handle, afterUnlock = true)
+                withContext(Dispatchers.IO) { lock.waitingLibrary = null }
             } finally {
-                if (waits) waitingHere = null
+                waitingHere = null
             }
         }
 
@@ -813,8 +811,10 @@ class InkRepository(
         install(dir, handle)
     }
 
-    private suspend fun install(dir: File, handle: InkLibraryHandle, remember: Boolean = true, cloud: Boolean = false) {
+    private suspend fun install(dir: File, handle: InkLibraryHandle, remember: Boolean = true, cloud: Boolean = false, afterUnlock: Boolean = false) {
         withContext(Dispatchers.IO) {
+            // Again, right before the library changes.
+            if (afterUnlock) lock.awaitUnlock()
             synchronized(this@InkRepository) {
                 opened?.let { old ->
                     runCatching { old.setObserver(null) }
