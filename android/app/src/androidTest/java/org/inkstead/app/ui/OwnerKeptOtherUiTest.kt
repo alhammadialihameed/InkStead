@@ -5,6 +5,9 @@ package org.inkstead.app.ui
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
+import org.inkstead.app.capture.QuickCaptureScreen
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
@@ -23,8 +28,10 @@ import org.inkstead.app.history.VersionReason
 import org.inkstead.app.history.VersionSource
 import org.inkstead.app.history.VersionSourceKind
 import org.inkstead.app.knowledge.KnowledgeRoutes
+import org.inkstead.app.library.SortOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,5 +97,32 @@ class OwnerKeptOtherUiTest {
         val voice = shortcuts.firstOrNull { it.id == "voice_note" }
         assertTrue("no voice_note shortcut in ${shortcuts.map { it.id }}", voice != null)
         assertEquals(KnowledgeRoutes.Link.Record, KnowledgeRoutes.parseLink(voice!!.intent.data.toString()))
+    }
+
+    @Test
+    fun aQuickCaptureMovesToAFolder() {
+        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        val lib = FlowLibrary("capture-okr")
+        try {
+            lib.repository.library.createFolder("", "Lab")
+            compose.setContent {
+                CompositionLocalProvider(LocalInkRepository provides lib.repository, LocalAppSettings provides AppSettings.inMemory()) {
+                    InksteadTheme {
+                        QuickCaptureScreen("note", "shortcut", locked = false, firstTime = true, onOpenInApp = {}, onClose = {}, openRepository = { lib.repository })
+                    }
+                }
+            }
+            compose.waitForTag("captureMove", 20_000)
+            compose.onNodeWithTag("captureMove").performClick()
+            // It starts in the capture's own folder, Inbox.
+            compose.waitForText(context.getString(R.string.move_up))
+            compose.onNode(hasText(context.getString(R.string.move_up)) and hasAnyAncestor(hasTestTag("moveList"))).performClick()
+            compose.waitForText("Lab")
+            compose.onNode(hasText("Lab") and hasAnyAncestor(hasTestTag("moveList"))).performClick()
+            compose.onNodeWithTag("moveHere").performClick()
+            compose.waitOrSay("the capture in Lab") { lib.repository.library.listFolder("Lab", SortOrder.Default).size == 1 }
+        } finally {
+            lib.delete()
+        }
     }
 }

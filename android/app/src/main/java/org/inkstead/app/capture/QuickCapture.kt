@@ -207,13 +207,15 @@ class QuickCaptureActivity : ComponentActivity() {
 }
 
 @Composable
-private fun QuickCaptureScreen(
+internal fun QuickCaptureScreen(
     kind: String,
     via: String,
     locked: Boolean,
     firstTime: Boolean,
     onOpenInApp: (LibraryItem) -> Unit,
     onClose: () -> Unit,
+    /** The library it captures into: the app's own. Called off the main thread. */
+    openRepository: (Context) -> InkRepository = { InkRepository.shared(it) },
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -258,7 +260,7 @@ private fun QuickCaptureScreen(
     }
 
     LaunchedEffect(Unit) {
-        val repo = runCatching { withContext(Dispatchers.IO) { InkRepository.shared(context).also { it.library } } }.getOrNull()
+        val repo = runCatching { withContext(Dispatchers.IO) { openRepository(context).also { it.library } } }.getOrNull()
         if (repo == null) {
             failed = true
             return@LaunchedEffect
