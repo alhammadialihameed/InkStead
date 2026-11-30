@@ -299,8 +299,8 @@ impl InkNotebook {
         lock(&self.inner).asset_art(&src).map(Into::into)
     }
 
-    /// Writes a vector PDF. Empty `page_ids` exports every page; empty
-    /// `layer_ids` the layers visible on each page.
+    /// Writes a vector PDF, without links or hidden text. Empty `page_ids`
+    /// exports every page; empty `layer_ids` the layers visible on each page.
     pub fn export_pdf(
         &self,
         dest: String,
@@ -316,17 +316,13 @@ impl InkNotebook {
             .iter()
             .map(|l| core::LayerId::parse(l).map_err(invalid))
             .collect::<Result<Vec<_>, _>>()?;
-        let opts = core::pdf::notebook::PdfOptions {
-            pages,
-            layers,
-            tape,
-            ..Default::default()
-        };
+        let opts = core::pdf::notebook::PdfOptions::plain(pages, layers, tape);
         Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts)?)
     }
 
     /// [`export_pdf`](Self::export_pdf) with every option of the export sheet: the page template,
-    /// bookmarks, links and an invisible text layer from the recognized handwriting.
+    /// bookmarks, links (web and mail addresses and pages of this export only) and an invisible
+    /// text layer (the recognized handwriting that can be seen in this export only).
     pub fn export_pdf_with(
         &self,
         dest: String,
@@ -505,5 +501,100 @@ impl InkLibrary {
             .inner
             .sticker_art(&pack_id, &sticker_id, f64::from(size))?
             .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::open_library;
+
+    /// The old call and every option, as the apps use them: no private name or path in the file.
+    #[test]
+    fn pdf_exports_have_links_only_when_asked_and_never_private_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let book = lib
+            .open_notebook(lib.create_notebook("Links".into()).unwrap().id)
+            .unwrap();
+        let first = book.pages()[0].id.clone();
+        let second = book.add_page(1, "blank".into()).unwrap().id;
+        let page = book.open_page(first.clone()).unwrap();
+        let targets = [
+            "HTTPS://example.org/a".to_owned(),
+            format!("[[School/Therapy.ink#page={second}]]"),
+            "[[School/Therapy]]".to_owned(),
+            "file:///Users/me/Therapy.pdf".to_owned(),
+            "JavaScript:app.alert('Therapy')".to_owned(),
+            "https://example.org/\nTherapy".to_owned(),
+        ];
+        for (i, target) in targets.iter().enumerate() {
+            // A Rust string in quotes is JSON here: only \n is escaped, the same way.
+            page.add_object(format!(
+                r#"{{"type":"link","x":50,"y":{},"w":200,"h":30,"link":{target:?}}}"#,
+                50 + i * 50
+            ))
+            .unwrap();
+        }
+        page.save().unwrap();
+
+        let dest = dir.path().join("out.pdf").to_string_lossy().into_owned();
+        let read = || {
+            let pdf = std::fs::read(&dest).unwrap();
+            let text = String::from_utf8_lossy(&pdf).into_owned();
+            for private in ["Therapy", "School", "Users", "file:", "Script:"] {
+                assert!(!text.contains(private), "{private}");
+            }
+            let count = |what: &str| text.matches(what).count();
+            (count("/Subtype /Link"), count("/URI ("), count("/Dest ["))
+        };
+        let options = |page_ids: &[&String], links: bool| PdfExportOptions {
+            page_ids: page_ids.iter().map(|p| (*p).clone()).collect(),
+            layer_ids: Vec::new(),
+            tape: true,
+            template: true,
+            bookmarks: true,
+            links,
+            recognized_text: true,
+        };
+
+        book.export_pdf(dest.clone(), Vec::new(), Vec::new(), true)
+            .unwrap();
+        assert_eq!(read(), (0, 0, 0), "the old call");
+        book.export_pdf_with(dest.clone(), options(&[], false))
+            .unwrap();
+        assert_eq!(read(), (0, 0, 0), "links off");
+        book.export_pdf_with(dest.clone(), options(&[], true))
+            .unwrap();
+        assert_eq!(read(), (2, 1, 1), "links on");
+        book.export_pdf_with(dest.clone(), options(&[&first], true))
+            .unwrap();
+        assert_eq!(read(), (1, 1, 0), "without the linked page");
+    }
+
+    #[test]
+    fn every_pdf_option_reaches_the_core() {
+        let page = core::PageId::generate().to_string();
+        let options = |on: [bool; 5]| PdfExportOptions {
+            page_ids: vec![page.clone()],
+            layer_ids: vec!["l-main".into()],
+            tape: on[0],
+            template: on[1],
+            bookmarks: on[2],
+            links: on[3],
+            recognized_text: on[4],
+        };
+        for i in 0..5 {
+            let mut on = [false; 5];
+            on[i] = true;
+            let o = options(on).into_core().unwrap();
+            let got = [o.tape, o.template, o.bookmarks, o.links, o.recognized_text];
+            assert_eq!(got, on);
+            assert_eq!(o.pages[0].as_str(), page);
+            assert_eq!(o.layers, [core::LayerId::main()]);
+        }
+        let mut wrong = options([false; 5]);
+        wrong.page_ids = vec!["../page".into()];
+        assert!(wrong.into_core().is_err());
     }
 }

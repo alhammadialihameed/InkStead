@@ -44,7 +44,7 @@ fn is_web(target: &str) -> bool {
 }
 
 /// The page id in an anchor `page=p-...` (or a bare `p-...`).
-fn anchor_page_id(anchor: &str) -> Option<String> {
+pub(crate) fn anchor_page_id(anchor: &str) -> Option<String> {
     let id = anchor.strip_prefix("page=").unwrap_or(anchor);
     crate::ids::PageId::parse(id).ok().map(|p| p.to_string())
 }

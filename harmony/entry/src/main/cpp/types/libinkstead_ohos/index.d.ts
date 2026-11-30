@@ -1854,7 +1854,9 @@ export interface PdfExportOptions {
   tape: boolean;
   template: boolean;
   bookmarks: boolean;
+  /** Web and mail addresses, and links to a page of this export; others have no link in the PDF. */
   links: boolean;
+  /** Hidden text behind the handwriting that can be seen in this export. */
   recognizedText: boolean;
 }
 /** A notebook's image export: one PNG per chosen page; dpi 0 means 300. */
@@ -1894,7 +1896,7 @@ export interface InkNotebook {
   addAsset(bytes: Uint8Array, ext: string): string;
   assetPath(src: string): string;
   assetArt(src: string): TemplateArt | null;
-  /** Empty pageIds: every page; empty layerIds: the visible layers. */
+  /** Without links or hidden text. Empty pageIds: every page; empty layerIds: the visible layers. */
   exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void;
   /** exportPdf with every option of the export sheet (template, bookmarks, links, recognized text). */
   exportPdfWith(dest: string, options: PdfExportOptions): void;
