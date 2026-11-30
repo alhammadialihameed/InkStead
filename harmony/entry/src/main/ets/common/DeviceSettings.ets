@@ -64,6 +64,7 @@ export class DeviceSettings {
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
   private static homeDir: string = '';
+  private static waitingDir: string = '';
   private static libraryUriValue: string = '';
   private static libraryInFolder: boolean = false;
   private static device: string = '';
@@ -82,6 +83,7 @@ export class DeviceSettings {
       DeviceSettings.palm = palmSizeOf(store.getSync('pen.palmSensitivity', 'medium') as string);
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
       DeviceSettings.homeDir = store.getSync('library.home', '') as string;
+      DeviceSettings.waitingDir = store.getSync('library.waiting', '') as string;
       DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
       DeviceSettings.libraryInFolder = store.getSync('library.cloudFolder', false) as boolean;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
@@ -157,6 +159,16 @@ export class DeviceSettings {
   static setHomeLibraryPath(path: string): void {
     DeviceSettings.homeDir = path;
     DeviceSettings.write('library.home', path);
+  }
+
+  /** A library that was joined or restored while Inkstead was locked: it opens after the unlock ('' for none). */
+  static waitingLibrary(): string {
+    return DeviceSettings.waitingDir;
+  }
+
+  static setWaitingLibrary(path: string): void {
+    DeviceSettings.waitingDir = path;
+    DeviceSettings.write('library.waiting', path);
   }
 
   /**

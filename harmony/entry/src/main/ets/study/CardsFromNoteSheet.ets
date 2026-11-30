@@ -14,7 +14,7 @@ import { InkIcon } from '../components/InkIcon';
 import { appLibrary } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
-import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkMenu, inkToast, lockedDialog } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ItemGlyph } from '../looks/LooksViews';
@@ -710,7 +710,7 @@ export struct CardsFromNoteSheet {
   /** An external engine: what goes out, and Send or Cancel; nothing leaves before Send. */
   private confirm(plan: AiPlan, run: number): void {
     const ctx = getContext(this);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: ctx.resourceManager.getStringByNameSync('ai_consent_intro'),
       message: `${plan.preview()}\n\n${ctx.resourceManager.getStringByNameSync('ai_tokens', plan.tokensToSend())}`,
       buttons: [
@@ -862,7 +862,7 @@ export struct CardsFromNoteSheet {
   /** "Keep in this deck anyway?": the person's own step before cards from an encrypted note go into a plain deck. */
   private askAnyway(): void {
     const ctx = getContext(this);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: str(ctx, $r('app.string.study_cards_anyway_title')),
       message: str(ctx, $r('app.string.study_cards_anyway_body')),
       buttons: [

@@ -10,6 +10,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { appLibrary, isLibraryOpen } from '../core/CoreBridge';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { LockCovers } from '../encryption/LockCovers';
 import { WINDOW_PAGE_KEY, WINDOW_PATH_KEY, WindowCenter } from '../workspace/WindowCenter';
 import { forgetWindow } from '../workspace/WorkspaceStore';
 
@@ -36,7 +37,7 @@ export default class WindowAbility extends UIAbility {
       DeviceSettings.init(this.context);
     }
     // Also when the system brings this window back without the main one: it starts locked too (UI-26).
-    AppLockCenter.startOnce(this.context);
+    AppLockCenter.start(this.context);
     this.windowId = WindowCenter.idOf(want);
     if (this.windowId.length === 0) {
       this.windowId = WindowCenter.newId();
@@ -63,12 +64,9 @@ export default class WindowAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((win: window.Window) => {
-      this.win = win;
       // HDS sizes: this window's own breakpoint, from its own width (not the main window's).
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       win.on('windowSizeChange', (size: window.Size) => this.storeBreakpoint(size.width, windowDensity(win)));
-      // The app lock covers this window too (UI-26).
-      AppLockCenter.addWindow(windowStage, win, this.storage);
     }).catch((err: BusinessError) => {
       hilog.error(0x0000, 'Inkstead', 'getMainWindow failed: %{public}s', JSON.stringify(err));
     });
@@ -76,6 +74,9 @@ export default class WindowAbility extends UIAbility {
       if (err.code) {
         hilog.error(0x0000, 'Inkstead', 'loadContent failed: %{public}s', JSON.stringify(err));
       }
+      // The app lock covers this window too (UI-26); until then the lock screen in its page does.
+      this.win = windowStage.getMainWindowSync();
+      LockCovers.add(this.context, windowStage, this.win, this.storage);
     });
   }
 

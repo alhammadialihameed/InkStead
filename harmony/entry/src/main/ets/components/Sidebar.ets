@@ -35,6 +35,7 @@ import {
   InkSidebarRow,
   InkToolbarButton
 } from 'inkdesign';
+import { inkToast } from '../design/SheetStyle';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -452,7 +453,7 @@ export struct Sidebar {
     bumpLibrary();
     AppStorage.setOrCreate<number>('inkstead.libraryDropped', Date.now());
     try {
-      this.getUIContext().getPromptAction().showToast({
+      inkToast({
         message: moved === 1 ? $r('app.string.lib4_moved_to', isolate(folder.name)) :
           $r('app.string.lib4_moved_many_to', moved.toLocaleString(AppSettings.localeTag()), isolate(folder.name))
       });

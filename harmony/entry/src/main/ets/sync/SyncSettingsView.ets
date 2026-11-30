@@ -26,7 +26,7 @@ import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, status
 import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
-import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /**
@@ -677,7 +677,7 @@ export struct SyncSettingsView {
   }
 
   private confirmRevoke(d: DeviceInfo): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.revoke_title', d.name),
       message: $r('app.string.revoke_body'),
       buttons: [
@@ -701,7 +701,7 @@ export struct SyncSettingsView {
   }
 
   private confirmTurnOff(): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.turn_off_title'),
       message: $r('app.string.turn_off_body'),
       buttons: [

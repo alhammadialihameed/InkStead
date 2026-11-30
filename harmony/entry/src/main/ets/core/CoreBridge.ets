@@ -24,6 +24,7 @@ import inkstead, {
   WetStroke
 } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
+import { LockState } from '../encryption/LockState';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
@@ -438,6 +439,59 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   return lib;
 }
 
+/** The folders adoptUnlocked waits for in this process. */
+const adopting: string[] = [];
+
+/**
+ * adopt() for a join, restore or share that can end while Inkstead is locked (UI-26): what is open changes only after
+ * the unlock. The folder is kept in the device's settings meanwhile, so it opens then, also when the app ended in
+ * between (openWaitingLibrary).
+ */
+async function adoptUnlocked(context: common.Context, lib: InkLibrary, path: string, native: boolean):
+  Promise<InkLibrary> {
+  if (native) {
+    DeviceSettings.setWaitingLibrary(path);
+    adopting.push(path);
+  }
+  try {
+    await LockState.unlocked();
+    const adopted = adopt(context, lib, path, native);
+    if (native && DeviceSettings.waitingLibrary() === path) {
+      DeviceSettings.setWaitingLibrary('');
+    }
+    return adopted;
+  } finally {
+    const at = adopting.indexOf(path);
+    if (at >= 0) {
+      adopting.splice(at, 1);
+    }
+  }
+}
+
+/**
+ * At start, once Inkstead is unlocked: opens the library that still waited when the app ended. True when it is open
+ * now. One that can't be opened keeps waiting for the next start; nothing of it is removed.
+ */
+export function openWaitingLibrary(context: common.Context): boolean {
+  const path = DeviceSettings.waitingLibrary();
+  // One that this process still has open goes on by itself (adoptUnlocked).
+  if (path.length === 0 || adopting.indexOf(path) >= 0 || !hasNativeSync() || !fs.accessSync(path)) {
+    return false;
+  }
+  try {
+    if (isSharedLibraryPath(context, path)) {
+      switchLibrary(context, path);
+    } else {
+      switchInkLibrary(context, path, '', false);
+    }
+    DeviceSettings.setWaitingLibrary('');
+    return true;
+  } catch (e) {
+    hilog.error(0x0000, 'Inkstead', 'core: the waiting library did not open: %{public}s', errorText(e));
+    return false;
+  }
+}
+
 /**
  * M8, Settings › Library location: makes the library in `path` the app's library. A folder the
  * person picked (`cloudFolder`) opens in cloud folder mode, and `folderUri` is kept so the
@@ -494,7 +548,7 @@ export class PendingJoin {
 
   async finish(context: common.Context): Promise<InkLibrary> {
     const lib: InkLibrary = await this.pending.finish();
-    return adopt(context, lib, this.dir, this.native);
+    return adoptUnlocked(context, lib, this.dir, this.native);
   }
 
   /** finish() then rejects. */
@@ -690,7 +744,7 @@ export async function restoreInkFolderBackup(context: common.Context, folder: st
     const keys = libraryDirs(context).keys;
     keysReady(keys);
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
-    return adopt(context, lib, dir, true);
+    return adoptUnlocked(context, lib, dir, true);
   }
   if (isNativeLibrary()) {
     throw new Error('This build of the core cannot restore backups from a folder.');
@@ -698,7 +752,7 @@ export async function restoreInkFolderBackup(context: common.Context, folder: st
   if (name.endsWith('.zip.age')) {
     await stubCheckBackupPassword(backupPassword);
   }
-  return adopt(context, StubLibrary.withSamples(), '', false);
+  return adoptUnlocked(context, StubLibrary.withSamples(), '', false);
 }
 
 /** Checks an encrypted folder backup's password or recovery code before the library is switched. */
@@ -752,11 +806,11 @@ export async function recoverInkLibrary(context: common.Context, recoveryCode: s
     keysReady(keys);
     const lib: InkLibrary = await inkstead.recoverLibrary(recoveryCode.trim(), serverUrl.trim(), dir, keys,
       deviceName, platform);
-    return adopt(context, lib, dir, true);
+    return adoptUnlocked(context, lib, dir, true);
   }
   const stub = StubLibrary.withSamples();
   stub.enableSync(serverUrl.trim(), deviceName, platform);
-  return adopt(context, stub, '', false);
+  return adoptUnlocked(context, stub, '', false);
 }
 
 /**
@@ -778,7 +832,7 @@ export async function restoreInkBackup(context: common.Context, url: string, use
     const keys = libraryDirs(context).keys;
     keysReady(keys);
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
-    return adopt(context, lib, dir, true);
+    return adoptUnlocked(context, lib, dir, true);
   }
   if (isNativeLibrary()) {
     throw new Error('This build of the core cannot restore backups.');
@@ -786,7 +840,7 @@ export async function restoreInkBackup(context: common.Context, url: string, use
   if (name.endsWith('.zip.age')) {
     await stubCheckBackupPassword(backupPassword);
   }
-  return adopt(context, StubLibrary.withSamples(), '', false);
+  return adoptUnlocked(context, StubLibrary.withSamples(), '', false);
 }
 
 /**
@@ -977,7 +1031,7 @@ export class CollabJoin {
     if (lib === null || lib === undefined) {
       return null;
     }
-    return adopt(context, lib, this.dir, this.native);
+    return adoptUnlocked(context, lib, this.dir, this.native);
   }
 
   cancel(): void {
@@ -1020,7 +1074,7 @@ export async function shareItemAsLibrary(context: common.Context, lib: InkLibrar
   const native = nativeLibrary;
   const dir = native ? newSharedLibraryDir(context) : '';
   const shared: InkLibrary = await lib.shareItem(path, dir, personName);
-  return adopt(context, shared, dir, native);
+  return adoptUnlocked(context, shared, dir, native);
 }
 
 /** Whether the library is the native one (files on disk) or the in-memory stub. */

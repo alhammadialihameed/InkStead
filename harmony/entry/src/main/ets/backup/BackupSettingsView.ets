@@ -28,7 +28,7 @@ import {
   newestFirst,
   PASSWORD_NOT_KEPT
 } from './BackupModel';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -651,7 +651,7 @@ export struct BackupSettingsView {
     if (this.restoring.length > 0) {
       return;
     }
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.backup_restore_title'),
       message: $r('app.string.backup_restore_body'),
       buttons: [
@@ -738,7 +738,7 @@ export struct BackupSettingsView {
   }
 
   private confirmDisconnect(): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.backup_disconnect_title'),
       message: $r('app.string.backup_disconnect_body'),
       buttons: [

@@ -8,11 +8,12 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { systemShare } from '@kit.ShareKit';
 import { SelectionTools } from 'libinkstead_ohos.so';
 import { withoutAiWriter } from '../ai/AiTextMenu';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, lockedDialog } from '../design/SheetStyle';
 import { searchWant } from './SelectionActions';
 import {
   LOOK_UP_ITEM, oursAt, quoted, SEARCH_WEB_ITEM, SelectionTool, textMenuPlan, toolOffered, TRANSLATE_ITEM
 } from './SelectionText';
+import { LockState } from '../encryption/LockState';
 
 // Look up, Translate and Search the web from a selection (UI-28, f3-m12 "Text selection: translate" and
 // "Translate"): one presenter for the notebook (the lasso on handwriting, text boxes) and the Markdown editor, as
@@ -91,7 +92,7 @@ export class SelectionToolsPresenter {
     if (words.length === 0) {
       return;
     }
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.selection_translate'),
       message: $r('app.string.selection_translate_line', words),
       buttons: [
@@ -119,7 +120,7 @@ export class SelectionToolsPresenter {
     if (q.length === 0) {
       return;
     }
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.selection_web_title', quoted(q)),
       message: $r('app.string.selection_web_line'),
       buttons: [
@@ -153,10 +154,10 @@ export class SelectionToolsPresenter {
   private share(text: string): void {
     try {
       const data = new systemShare.SharedData({ utd: utd.UniformDataType.PLAIN_TEXT, content: text });
-      new systemShare.ShareController(data).show(this.context, {
+      LockState.whileUnlocked(() => new systemShare.ShareController(data).show(this.context, {
         selectionMode: systemShare.SelectionMode.SINGLE,
         previewMode: systemShare.SharePreviewMode.DEFAULT
-      }).catch((err: BusinessError) => {
+      })).catch((err: BusinessError) => {
         hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}d', err.code);
       });
     } catch (e) {

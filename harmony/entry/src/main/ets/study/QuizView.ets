@@ -24,10 +24,11 @@ import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from 
 import { defaultQuizOptions, Study } from './StudyCore';
 import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
-import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkMenu, inkToast, lockedDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkQuizAnswerField, InkSwitch, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
+import { LockState } from '../encryption/LockState';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -358,7 +359,7 @@ export function confirmQuizClose(context: common.Context, model: QuizModel, colo
     close();
     return;
   }
-  promptAction.showDialog(inkDialog({
+  lockedDialog(inkDialog({
     title: str(context, $r('app.string.study_quiz_stop_title')),
     message: str(context, $r('app.string.study_quiz_stop_body')),
     buttons: [
@@ -393,10 +394,10 @@ function shareHtml(context: common.UIAbilityContext, name: string, html: string)
       uri: fileUri.getUriFromPath(path),
       title: `${name}.html`
     });
-    new systemShare.ShareController(data).show(context, {
+    LockState.whileUnlocked(() => new systemShare.ShareController(data).show(context, {
       selectionMode: systemShare.SelectionMode.SINGLE,
       previewMode: systemShare.SharePreviewMode.DEFAULT
-    }).catch(() => {
+    })).catch(() => {
       inkToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
     });
   } catch (e) {
@@ -409,7 +410,7 @@ async function saveHtml(context: common.UIAbilityContext, name: string, html: st
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = [`${name.replace(/[\/\\:]/g, '-')}.html`];
   options.fileSuffixChoices = ['.html'];
-  const uris = await new picker.DocumentViewPicker(context).save(options);
+  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
   if (uris.length === 0) {
     return false;
   }

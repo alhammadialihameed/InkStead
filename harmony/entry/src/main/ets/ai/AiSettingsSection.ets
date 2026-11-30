@@ -23,7 +23,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
 import { LocalModelsGroup } from './LocalModelsGroup';
-import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
 import { InkButton, InkButtonVariant, InkSwitch, InkSwitchRow, InkTextField, InkTextFieldKind } from 'inkdesign';
 
@@ -806,7 +806,7 @@ export struct AiSettingsSection {
 
   private confirmClear(): void {
     const rm = getContext(this).resourceManager;
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: rm.getStringByNameSync('ai_clear_log_q'),
       buttons: [
         { text: rm.getStringByNameSync('ai_cancel'), color: this.c().onSurface },

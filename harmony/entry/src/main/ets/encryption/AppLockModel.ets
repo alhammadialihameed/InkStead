@@ -8,6 +8,8 @@ import { AppLock, LibraryItem } from 'libinkstead_ohos.so';
 
 /** Bumped when the app lock locks or unlocks; Index shows or hides the lock screen. */
 export const APP_LOCK_STATE_KEY: string = 'inkstead.appLockState';
+/** True while something covers Inkstead: it is locked, or the lock is on and it was left. */
+export const APP_COVERED_KEY: string = 'inkstead.appCovered';
 /** The quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
 export const LOCKED_CAPTURE_KEY: string = 'inkstead.lockedCapture';
 /** Bumped when the app lock setting changes. */
@@ -135,9 +137,10 @@ export function backWhileLocked(appLocked: boolean, capturing: boolean): LockedB
 /**
  * What the app frame does about a device that asks to be added (SYN-06), while it may be locked (UI-26) or Add a
  * device is open and answers itself: ask, let it wait for the unlock, say that a request that waited has ended, or
- * nothing. A lock never answers a request.
+ * nothing. 'shown': Add a device shows it, so it no longer waits, and its end is told there. A lock never answers a
+ * request.
  */
-export type PairingStep = 'none' | 'ask' | 'wait' | 'ended';
+export type PairingStep = 'none' | 'ask' | 'shown' | 'wait' | 'ended';
 
 export function pairingStep(locked: boolean, answersItself: boolean, pending: boolean, waited: boolean): PairingStep {
   if (locked) {
@@ -146,7 +149,7 @@ export function pairingStep(locked: boolean, answersItself: boolean, pending: bo
   if (!pending) {
     return waited ? 'ended' : 'none';
   }
-  return answersItself ? 'none' : 'ask';
+  return answersItself ? 'shown' : 'ask';
 }
 
 /**
@@ -155,6 +158,10 @@ export function pairingStep(locked: boolean, answersItself: boolean, pending: bo
  */
 export class WindowsInFront {
   private ids: string[] = [];
+
+  any(): boolean {
+    return this.ids.length > 0;
+  }
 
   /** True when none was in front: Inkstead comes back. */
   enter(id: string): boolean {
@@ -171,6 +178,11 @@ export class WindowsInFront {
     this.ids = this.ids.filter((other: string) => other !== id);
     return had && this.ids.length === 0;
   }
+}
+
+/** Whether the item of a capture may show over the lock: a typed note that anyone can read, nothing else. */
+export function isLockedNoteItem(item: LibraryItem): boolean {
+  return `${item.kind}` === 'note' && item.encrypted !== true && item.locked !== true;
 }
 
 export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, kind: string): LockedIntent {

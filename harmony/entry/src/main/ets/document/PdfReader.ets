@@ -59,7 +59,7 @@ import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
 import { ScanReaderBar } from '../scan/ScanReaderBar';
 import { canRecognize } from '../scan/ScanOcr';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, lockedDialog } from '../design/SheetStyle';
 import { panelAtEnd, WritingHand } from '../common/Onboarding';
 import { cardImageUri } from '../study/CardSide';
 import { i18n } from '@kit.LocalizationKit';
@@ -96,6 +96,7 @@ import {
   inkPanelShadow
 } from 'inkdesign';
 import { COLOR_BLIND_KEY, highlightShape } from './HighlightShapes';
+import { LockState } from '../encryption/LockState';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -1965,7 +1966,7 @@ export struct PdfReader {
 
   private confirmDeleteInserted(): void {
     const id = this.insertedShown;
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: getContext(this).resourceManager.getStringByNameSync('reader_delete_inserted_title'),
       message: getContext(this).resourceManager.getStringByNameSync('reader_pdf_stays'),
       buttons: [
@@ -2286,7 +2287,7 @@ export struct PdfReader {
   private lookUpOnWeb(): void {
     const q = this.lookUpText;
     this.dismissPopup(true);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.reader_web_title'),
       message: $r('app.string.reader_web_line', q),
       buttons: [
@@ -2493,10 +2494,12 @@ export struct PdfReader {
           uri: fileUri.getUriFromPath(dest),
           title: dest.substring(dest.lastIndexOf('/') + 1)
         });
-        new systemShare.ShareController(data).show(getContext(this) as common.UIAbilityContext, {
+        const context = getContext(this) as common.UIAbilityContext;
+        // The copy can be ready while Inkstead is locked: the share panel waits for the unlock (UI-26).
+        LockState.whileUnlocked(() => new systemShare.ShareController(data).show(context, {
           selectionMode: systemShare.SelectionMode.SINGLE,
           previewMode: systemShare.SharePreviewMode.DEFAULT
-        }).catch((err: BusinessError) => {
+        })).catch((err: BusinessError) => {
           hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}d', err.code);
         });
       } catch (e) {
@@ -2524,7 +2527,7 @@ export struct PdfReader {
     }).catch((e: Error) => {
       this.exporting = false;
       hilog.error(0x0000, 'Inkstead', 'export failed: %{public}s', e.message);
-      promptAction.showDialog(inkDialog({
+      lockedDialog(inkDialog({
         title: $r('app.string.doc_export_failed'),
         message: e.message,
         buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
@@ -2761,7 +2764,7 @@ export struct PdfReader {
 
   /** A short dialog with "Open note" after an excerpt. */
   private toastWithAction(message: ResourceStr, notePath: string): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       message: message,
       buttons: [
         { text: $r('app.string.doc_open_note'), color: this.c().accent },

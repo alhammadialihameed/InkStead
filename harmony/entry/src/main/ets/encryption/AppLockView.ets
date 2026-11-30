@@ -40,6 +40,13 @@ export function afterLabel(minutes: number): Resource {
   return minutes === 0 ? $r('app.string.applock_immediately') : autoLockLabel(minutes);
 }
 
+/** Where a lock screen is: the page, the layer above it (LockLayer) or the lock's own window (LockPage). */
+export enum LockPlace {
+  PAGE = 'appLockScreen',
+  LAYER = 'appLockLayer',
+  WINDOW = 'appLockWindow'
+}
+
 /**
  * "Inkstead is locked" over the whole app (UI-26), with the button that asks again. It asks once
  * when it shows. Every touch and pen stroke stops here.
@@ -49,8 +56,10 @@ export struct AppLockScreen {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** Settings › Privacy › Preview lock screen (flow 8): nothing is asked, the button closes it. */
   @Prop preview: boolean = false;
-  /** In the lock's own window (LockPage): the lock screen in the page under it already said that the app locked. */
-  @Prop inLockWindow: boolean = false;
+  @Prop place: LockPlace = LockPlace.PAGE;
+  @StorageProp('inkstead.appLockState') @Watch('onLockState') appLockState: number = 0;
+  /** False while this only covers Inkstead because it was left: then it is empty, and nothing is asked. */
+  @State locked: boolean = true;
   onPreviewEnd: () => void = () => {
   };
 
@@ -59,16 +68,37 @@ export struct AppLockScreen {
       return;
     }
     // The screen reader hears that the app locked, not only what is under its focus (UI-20).
-    if (!this.inLockWindow) {
+    if (this.place === LockPlace.PAGE) {
       Announcer.say(text(getContext(this), $r('app.string.a11y_app_locked')));
     }
-    // Not over the quick note of a capture while locked. The other lock screen may have asked already: one prompt.
-    if (!AppLockCenter.capturing()) {
-      this.ask();
+    this.onLockState();
+  }
+
+  /** Once per lock, whichever lock screen comes first: one prompt. After that, only the button asks. */
+  onLockState(): void {
+    if (this.preview) {
+      return;
     }
+    this.locked = AppLockCenter.isLocked();
+    AppLockCenter.askOnce(text(getContext(this), $r('app.string.applock_check_app')));
   }
 
   build() {
+    Column() {
+      if (this.locked || this.preview) {
+        this.content()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.c().surface)
+    .hitTestBehavior(HitTestMode.Block)
+    .id(this.place)
+  }
+
+  @Builder
+  content() {
     Column({ space: Spacing.s4 }) {
       Column() {
         InkIcon({ path: IconPaths.lock, iconSize: 28, color: this.c().accent })
@@ -92,7 +122,7 @@ export struct AppLockScreen {
         label: $r('app.string.enc_unlock'),
         variant: InkButtonVariant.PRIMARY,
         fill: true,
-        controlId: this.inLockWindow ? 'appLockWindowUnlock' : 'appLockUnlock',
+        controlId: `${this.place}Unlock`,
         onTap: () => this.ask()
       })
         .width('100%')
@@ -100,11 +130,6 @@ export struct AppLockScreen {
     .constraintSize({ maxWidth: 400 })
     .padding(Spacing.s8)
     .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.c().surface)
-    .hitTestBehavior(HitTestMode.Block)
-    .id(this.inLockWindow ? 'appLockWindow' : 'appLockScreen')
   }
 
   private ask(): void {

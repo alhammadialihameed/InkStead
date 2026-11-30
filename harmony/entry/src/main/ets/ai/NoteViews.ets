@@ -16,7 +16,7 @@ import { Breakpoints } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { aiOf, cardsFromNoteShows } from './AiDevice';
@@ -850,7 +850,7 @@ export struct NoteViewsPanel {
 
   private confirm(plan: AiPlan, spec: AiViewSpec): void {
     const ctx = getContext(this);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: ctx.resourceManager.getStringByNameSync('ai_consent_intro'),
       message: `${plan.preview()}\n\n${ctx.resourceManager.getStringByNameSync('ai_tokens', plan.tokensToSend())}`,
       buttons: [

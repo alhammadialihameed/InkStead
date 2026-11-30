@@ -57,24 +57,48 @@ export function currentSheetColors(): SheetColors {
     AppStorage.get<string>(DisplayKeys.EYE_TINT) ?? '#00000000'); // ink-content: no eye-comfort tint: the transparent default of the tint setting
 }
 
+/*
+ * The app lock (UI-26). Nothing may be above it, also not what something in the background opens after it: a dialog, a
+ * toast, the share panel and a save screen wait for the unlock (lockedDialog, inkToast, LockState.whileUnlocked). A
+ * sheet, full-screen cover or menu that still opens tells the lock here, which goes above it again.
+ */
+function tellsLock(then?: () => void): () => void {
+  return () => {
+    then?.();
+    LockState.layerOpened();
+  };
+}
+
+/** promptAction.showDialog, once Inkstead is unlocked. */
+export function lockedDialog(options: promptAction.ShowDialogOptions):
+  Promise<promptAction.ShowDialogSuccessResponse> {
+  return LockState.whileUnlocked(() => promptAction.showDialog(options));
+}
+
 /** bindSheet options in the Sheet's colors (InkOverlay.sheet). */
 export function inkSheet(options: SheetOptions): SheetOptions {
+  options.onAppear = tellsLock(options.onAppear);
   return InkOverlay.sheet(options);
 }
 
 /** bindContentCover options on the screen's surface; a cover carries its own ComfortTintLayer. */
 export function inkCover(options: ContentCoverOptions): ContentCoverOptions {
+  options.onAppear = tellsLock(options.onAppear);
   return InkOverlay.cover(options);
 }
 
 /** bindMenu options in the List menu's colors. */
 export function inkMenu(options?: MenuOptions): MenuOptions {
-  return InkOverlay.menu(options);
+  const menu = InkOverlay.menu(options);
+  menu.onAppear = tellsLock(menu.onAppear);
+  return menu;
 }
 
 /** bindContextMenu options in the List menu's colors. */
 export function inkContextMenu(options?: ContextMenuOptions): ContextMenuOptions {
-  return InkOverlay.contextMenu(options);
+  const menu = InkOverlay.contextMenu(options);
+  menu.onAppear = tellsLock(menu.onAppear);
+  return menu;
 }
 
 /** promptAction.showDialog options in the Dialog's colors. */

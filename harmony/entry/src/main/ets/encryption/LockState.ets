@@ -8,6 +8,10 @@
 export class LockState {
   private static on: boolean = true;
   private static waiting: Map<string, () => void> = new Map();
+  private static waiters: (() => void)[] = [];
+  /** Set by AppLockCenter: something opened above the page, so the lock goes above it again. */
+  static onLayer: () => void = () => {
+  };
   /** Set by AppLockCenter: locks first when the time away is over, also before the app is back in front. */
   static lockIfDue: () => void = () => {
   };
@@ -22,6 +26,9 @@ export class LockState {
     if (locked) {
       return;
     }
+    const waiters = LockState.waiters;
+    LockState.waiters = [];
+    waiters.forEach((resolve: () => void) => resolve());
     const runs = Array.from(LockState.waiting.values());
     LockState.waiting.clear();
     runs.forEach((run: () => void) => {
@@ -41,6 +48,35 @@ export class LockState {
     }
     LockState.waiting.delete(key);
     LockState.waiting.set(key, run);
+  }
+
+  /** Resolves while Inkstead is unlocked: now, or after the unlock. */
+  static async unlocked(): Promise<void> {
+    LockState.lockIfDue();
+    while (LockState.on) {
+      await new Promise<void>((resolve: () => void) => {
+        LockState.waiters.push(resolve);
+      });
+      // It may have locked again before this went on.
+      LockState.lockIfDue();
+    }
+  }
+
+  /**
+   * For what would show above the lock or outside the app (a dialog, the share panel, a save screen) or change the
+   * open library, when it can come after something else has finished. `open` runs while Inkstead is unlocked, checked
+   * right before it. While it is locked, it waits for the unlock.
+   */
+  static async whileUnlocked<T>(open: () => Promise<T>): Promise<T> {
+    await LockState.unlocked();
+    return open();
+  }
+
+  /** A sheet, full-screen cover or menu opened (design/SheetStyle.ets). */
+  static layerOpened(): void {
+    if (LockState.on) {
+      LockState.onLayer();
+    }
   }
 
   /**

@@ -12,7 +12,7 @@ import { BiometricResult, biometricToggle, BiometricToggle } from './BiometricUn
 import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 import { Announcer } from '../common/Accessibility';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /** "Lock after" choice labels. */
@@ -455,7 +455,7 @@ export struct EncryptionSettingsView {
   }
 
   private confirmRemoveCode(): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.enc_remove_code_title'),
       message: $r('app.string.enc_remove_code_body'),
       buttons: [

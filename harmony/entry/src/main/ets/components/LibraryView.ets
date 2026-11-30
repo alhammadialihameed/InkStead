@@ -62,7 +62,7 @@ import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
-import { inkContextMenu, inkDialog, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkMenu, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import {
   InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, inkPanelShadow, InkToolbarButton
 } from 'inkdesign';
@@ -2564,7 +2564,7 @@ export struct LibraryView {
   }
 
   private confirmShareItem(item: LibraryItem): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.collab_share_item_title', item.name),
       message: $r('app.string.collab_share_item_body'),
       buttons: [
@@ -2618,7 +2618,7 @@ export struct LibraryView {
       this.runEncryption(item, true);
       return;
     }
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: confirm === 'folder' ? $r('app.string.enc_folder_title') : $r('app.string.enc_notebook_title'),
       message: confirm === 'folder' ? $r('app.string.enc_folder_body') : $r('app.string.enc_notebook_body'),
       buttons: [
@@ -2648,7 +2648,7 @@ export struct LibraryView {
   }
 
   private confirmLock(item: LibraryItem): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.applock_lock_confirm_title'),
       message: $r('app.string.applock_lock_confirm_text'),
       buttons: [
@@ -2673,7 +2673,7 @@ export struct LibraryView {
   }
 
   private confirmRemoveLock(item: LibraryItem): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.applock_remove_confirm_title'),
       message: $r('app.string.applock_remove_confirm_text'),
       buttons: [
@@ -2708,7 +2708,7 @@ export struct LibraryView {
   }
 
   private confirmDecrypt(item: LibraryItem): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.enc_remove_title'),
       message: this.removeBody(item),
       buttons: [

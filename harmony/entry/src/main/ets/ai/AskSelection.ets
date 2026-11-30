@@ -3,7 +3,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { AiAssistant, AiChat, AiOutcome, AiPlan } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Motion } from '../design/Tokens';
 import { aiOf, AiKeys } from './AiDevice';
@@ -121,7 +121,7 @@ export struct AskSelectionCard {
   /** An external engine: what goes out, and Send or Cancel; nothing leaves before Send. */
   private confirm(plan: AiPlan): void {
     const ctx = getContext(this);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: ctx.resourceManager.getStringByNameSync('ai_consent_intro'),
       message: `${plan.preview()}\n\n${ctx.resourceManager.getStringByNameSync('ai_tokens', plan.tokensToSend())}`,
       buttons: [

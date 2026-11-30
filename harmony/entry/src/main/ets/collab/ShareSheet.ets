@@ -28,7 +28,7 @@ import {
   normRole
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /** The label of a role, as the share sheet and the join page say it. */
@@ -595,7 +595,7 @@ export struct ShareSheet {
     if (m.role === role) {
       return;
     }
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.collab_role_title', m.name),
       message: $r('app.string.collab_role_body', this.roleText(role)),
       buttons: [
@@ -616,7 +616,7 @@ export struct ShareSheet {
   }
 
   private confirmRemove(m: Member): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.collab_remove_title', m.name),
       message: $r('app.string.collab_remove_body'),
       buttons: [
@@ -647,10 +647,11 @@ export struct ShareSheet {
         content: link
       });
       const controller = new systemShare.ShareController(data);
-      controller.show(getContext(this) as common.UIAbilityContext, {
+      const context = getContext(this) as common.UIAbilityContext;
+      LockState.whileUnlocked(() => controller.show(context, {
         selectionMode: systemShare.SelectionMode.SINGLE,
         previewMode: systemShare.SharePreviewMode.DEFAULT
-      }).catch((err: BusinessError) => {
+      })).catch((err: BusinessError) => {
         hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}d', err.code);
         copyText(link, $r('app.string.collab_copied'));
       });

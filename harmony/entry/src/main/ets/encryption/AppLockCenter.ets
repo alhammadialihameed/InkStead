@@ -2,7 +2,6 @@
 
 import BuildProfile from 'BuildProfile';
 import { common } from '@kit.AbilityKit';
-import { BusinessError } from '@kit.BasicServicesKit';
 import { preferences } from '@kit.ArkData';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
@@ -12,6 +11,7 @@ import { appLibrary, appLockRules, errorText, isLibraryOpen, libraryHasLocks } f
 import { normItem } from '../core/LibraryApi';
 import {
   accessOf,
+  APP_COVERED_KEY,
   APP_LOCK_KEY,
   APP_LOCK_SETTING_KEY,
   APP_LOCK_STATE_KEY,
@@ -24,9 +24,9 @@ import {
   WindowsInFront
 } from './AppLockModel';
 import { CoverLoop } from './CoverLoop';
+import { PrivacyCover } from './PrivacyCover';
 import { EncryptionCenter } from './EncryptionCenter';
 import { LockState } from './LockState';
-import { LockWindow } from './LockWindow';
 
 // The app's side of the app lock (UI-26) and locked notebooks (PAG-25) of M9: the setting on this
 // device, whether the app is locked, the system's check (User Authentication Kit: face or
@@ -53,14 +53,28 @@ class CheckCallback implements userAuth.IAuthCallback {
   }
 }
 
-/** A window of the app and the app lock's own window over it. */
-class CoveredWindow {
-  win: window.Window;
-  cover: CoverLoop;
+/** How long after a cover could not be shown or closed it is tried again. */
+const RETRY_MS = 1000;
 
-  constructor(win: window.Window, cover: CoverLoop) {
+/** A window of the app and what covers it. */
+export class CoveredWindow {
+  win: window.Window;
+  context: common.UIAbilityContext;
+  /** The lock screen above everything in the window (LockLayer), and the lock's own window over it (LockWindow). */
+  layer: CoverLoop;
+  window: CoverLoop;
+  privacy: CoverLoop;
+  /** Brings the layer above what opened after it. */
+  raise: () => Promise<void>;
+
+  constructor(win: window.Window, context: common.UIAbilityContext, layer: CoverLoop, lockWindow: CoverLoop,
+    raise: () => Promise<void>) {
     this.win = win;
-    this.cover = cover;
+    this.context = context;
+    this.layer = layer;
+    this.window = lockWindow;
+    this.privacy = new CoverLoop(new PrivacyCover(win));
+    this.raise = raise;
   }
 }
 
@@ -78,6 +92,15 @@ export class AppLockCenter {
   /** Locked by a device test (testLock): nothing asks for the face, finger or PIN, which UiTest can't give. */
   private static tested: boolean = false;
   private static privacy: boolean = false;
+  /** The lock is on and Inkstead was left: it is covered already, so a return that locks never shows it first. */
+  private static armed: boolean = false;
+  /** The setting could not be read, so nobody knows whether the lock is on: locked until it can, or until a check. */
+  private static unknown: boolean = false;
+  /** The system's prompt came up for this lock; after that only the button asks. */
+  private static asked: boolean = false;
+  /** Something of the library was on screen since the start, so sheets and dialogs can be open. */
+  private static shown: boolean = false;
+  private static retry: number = -1;
   /** How many secrets (the recovery code) are on screen now: the task view and screenshots hide the app meanwhile. */
   private static secretsShown: number = 0;
   /** Set by Index: a tab shows a locked notebook. */
@@ -89,35 +112,56 @@ export class AppLockCenter {
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
   static onTurned: (() => void) | undefined = undefined;
 
-  /** At start: read the setting; with the lock on, the app starts locked. */
+  /**
+   * At start, by the first window: read the setting; with the lock on, the app starts locked. A window that comes
+   * while another one is in front joins it as it is.
+   */
   static start(context: common.UIAbilityContext): void {
+    if (AppLockCenter.context !== undefined && AppLockCenter.inFront.any()) {
+      return;
+    }
     AppLockCenter.context = context;
     AppLockCenter.rules = appLockRules();
-    try {
-      AppLockCenter.prefs = preferences.getPreferencesSync(context, { name: PREFS });
-      const stored = AppLockCenter.prefs.getSync(APP_LOCK_KEY, '') as string;
-      AppLockCenter.setting = AppLockCenter.rules.parse(stored.length > 0 ? stored : null);
-    } catch (e) {
-      hilog.warn(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
-    }
+    AppLockCenter.unknown = !AppLockCenter.readSetting();
+    LockState.onLayer = () => {
+      AppLockCenter.wins.forEach((w: CoveredWindow) => {
+        w.raise();
+      });
+    };
     LockState.lockIfDue = () => {
       if (AppLockCenter.isLockedNow()) {
         AppLockCenter.lockIfDue();
       }
     };
-    AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
+    AppLockCenter.setLocked(AppLockCenter.unknown ||
+      AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now()));
   }
 
-  /** An extra window, which the system can bring back without the main one: the lock counts there too. */
-  static startOnce(context: common.UIAbilityContext): void {
-    if (AppLockCenter.context === undefined) {
-      AppLockCenter.start(context);
+  /** False when it can't be read; then the setting stays as it was. */
+  private static readSetting(): boolean {
+    const context = AppLockCenter.context;
+    if (context === undefined) {
+      return false;
+    }
+    try {
+      const prefs = preferences.getPreferencesSync(context, { name: PREFS });
+      const stored = prefs.getSync(APP_LOCK_KEY, '') as string;
+      AppLockCenter.prefs = prefs;
+      AppLockCenter.setting = AppLockCenter.rules.parse(stored.length > 0 ? stored : null);
+      return true;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
+      return false;
     }
   }
 
   /** The one place that locks and unlocks: the lock screens, their windows and what waits all follow it. */
   private static setLocked(locked: boolean): void {
+    if (locked && !AppLockCenter.locked) {
+      AppLockCenter.asked = false;
+    }
     AppLockCenter.locked = locked;
+    AppLockCenter.shown = AppLockCenter.shown || !locked;
     // A quick note shown while locked goes with each lock and with the unlock, as on iPad.
     AppLockCenter.showCapture('');
     LockState.set(locked);
@@ -125,16 +169,42 @@ export class AppLockCenter {
     AppLockCenter.updateCovers();
   }
 
-  /** The lock's window over each window of the app, or none; one that failed is tried again. */
+  private static covers(): boolean {
+    return AppLockCenter.locked || AppLockCenter.armed;
+  }
+
+  /** Both covers of each window, or none. One that could not be shown or closed is tried again until it is. */
   private static updateCovers(): void {
+    const covered = AppLockCenter.covers();
+    AppStorage.setOrCreate<boolean>(APP_COVERED_KEY, covered);
     AppLockCenter.wins.forEach((w: CoveredWindow) => {
-      w.cover.want(AppLockCenter.locked).then(() => {
-        if (w.cover.isOpen() !== AppLockCenter.locked) {
-          hilog.error(0x0000, 'Inkstead', 'app lock: its window could not be %{public}s',
-            AppLockCenter.locked ? 'shown' : 'closed');
-        }
-      });
+      Promise.all([w.layer.want(covered), w.window.want(covered)]).then(() => AppLockCenter.checkCovers());
     });
+  }
+
+  private static checkCovers(): void {
+    const covered = AppLockCenter.covers();
+    const wrong = AppLockCenter.wins.some((w: CoveredWindow) =>
+      w.layer.isOpen() !== covered || w.window.isOpen() !== covered);
+    clearTimeout(AppLockCenter.retry);
+    if (wrong) {
+      hilog.error(0x0000, 'Inkstead', 'app lock: a cover could not be %{public}s', covered ? 'shown' : 'closed');
+      AppLockCenter.retry = setTimeout(() => AppLockCenter.updateCovers(), RETRY_MS);
+    }
+  }
+
+  /**
+   * A cover failed. With neither over a window, only the lock screen in its page covers it, and a sheet, dialog or
+   * menu could be above that. Nothing open is closed, so no text is lost: Inkstead goes to the background, locked, and
+   * the covers are tried again. After a cold start nothing has been open yet, so the page's lock screen is enough,
+   * and the person can always unlock.
+   */
+  private static coverFailed(w: CoveredWindow): void {
+    if (AppLockCenter.locked && AppLockCenter.shown && !w.layer.isOpen() && !w.window.isOpen()) {
+      w.context.moveAbilityToBackground().catch((e: Error) => {
+        hilog.error(0x0000, 'Inkstead', 'app lock: hiding Inkstead failed: %{public}s', errorText(e));
+      });
+    }
   }
 
   /** The quick note of a capture while locked ('' for none): the main window's lock window shows it. */
@@ -146,14 +216,12 @@ export class AppLockCenter {
     return (AppStorage.get<string>(LOCKED_CAPTURE_KEY) ?? '').length > 0;
   }
 
-  /** A window of the app: the lock's own window and the task view's privacy mode cover each one. */
-  static addWindow(stage: window.WindowStage, win: window.Window, storage: LocalStorage): void {
-    const covered = new CoveredWindow(win, new CoverLoop(new LockWindow(stage, win, storage)));
-    AppLockCenter.wins.push(covered);
+  /** A window of the app, once its page is loaded (LockCovers.add makes its covers). */
+  static addWindow(w: CoveredWindow): void {
+    w.layer.onFailure = () => AppLockCenter.coverFailed(w);
+    w.window.onFailure = () => AppLockCenter.coverFailed(w);
+    AppLockCenter.wins.push(w);
     AppLockCenter.updateCovers();
-    if (AppLockCenter.privacy) {
-      AppLockCenter.applyPrivacy(win, true);
-    }
     AppLockCenter.updatePrivacy();
   }
 
@@ -175,7 +243,7 @@ export class AppLockCenter {
    * the background too) nothing is known, so it counts as locked.
    */
   static isLockedNow(): boolean {
-    if (AppLockCenter.context === undefined) {
+    if (AppLockCenter.context === undefined || (AppLockCenter.unknown && AppLockCenter.leftAtMs !== null)) {
       return true;
     }
     return lockedNow(AppLockCenter.rules, AppLockCenter.setting, true, AppLockCenter.locked,
@@ -183,7 +251,7 @@ export class AppLockCenter {
   }
 
   static capturesWhileLocked(): boolean {
-    return AppLockCenter.rules.capturesWhileLocked(AppLockCenter.setting);
+    return !AppLockCenter.unknown && AppLockCenter.rules.capturesWhileLocked(AppLockCenter.setting);
   }
 
   static save(next: AppLock): void {
@@ -195,6 +263,7 @@ export class AppLockCenter {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app lock: saving the setting failed: %{public}s', errorText(e));
     }
+    AppLockCenter.unknown = false;
     AppLockCenter.updatePrivacy();
     bump(APP_LOCK_SETTING_KEY);
     if (AppLockCenter.setting.on !== wasOn) {
@@ -202,7 +271,6 @@ export class AppLockCenter {
     }
   }
 
-  /** Turns the lock on after one check, so nobody locks themselves out. */
   /**
    * Saves `next`; a change that weakens the lock (off, later, quick capture while locked) first asks for the device's
    * own unlock. False when that check failed or was cancelled, and nothing changed.
@@ -233,14 +301,22 @@ export class AppLockCenter {
   static onBackground(window: string = ''): void {
     if (AppLockCenter.inFront.leave(window)) {
       AppLockCenter.leftAtMs = Date.now();
+      AppLockCenter.armed = AppLockCenter.setting.on || AppLockCenter.unknown;
+      AppLockCenter.updateCovers();
     }
   }
 
   static onForeground(window: string = ''): void {
     if (AppLockCenter.inFront.enter(window)) {
       AppLockCenter.lockIfDue();
+      AppLockCenter.armed = false;
+    }
+    if (AppLockCenter.locked) {
+      // The lock screens ask now, if none could before.
+      bump(APP_LOCK_STATE_KEY);
     }
     AppLockCenter.updateCovers();
+    AppLockCenter.updatePrivacy();
   }
 
   /**
@@ -250,7 +326,11 @@ export class AppLockCenter {
   static lockIfDue(): void {
     const left = AppLockCenter.leftAtMs;
     AppLockCenter.leftAtMs = null;
-    if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now())) {
+    if (AppLockCenter.unknown) {
+      AppLockCenter.unknown = !AppLockCenter.readSetting();
+    }
+    if (left !== null && (AppLockCenter.unknown ||
+      AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now()))) {
       AppLockCenter.tested = false;
       AppLockCenter.setLocked(true);
     }
@@ -296,27 +376,46 @@ export class AppLockCenter {
     AppLockCenter.updatePrivacy();
   }
 
-  /** The task view shows nothing of Inkstead while the lock is on or a locked notebook is open. */
+  /**
+   * The task view and screenshots show nothing of Inkstead while the lock is on, it is locked, a locked notebook is
+   * open or a secret shows: while any of them does, so one that ends doesn't show what another still hides. What
+   * failed is tried again here, also when Inkstead comes back to the front.
+   */
   private static updatePrivacy(): void {
-    const hide = AppLockCenter.secretsShown > 0 ||
+    AppLockCenter.privacy = AppLockCenter.secretsShown > 0 || AppLockCenter.unknown ||
       AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
-    if (AppLockCenter.wins.length === 0 || hide === AppLockCenter.privacy) {
-      return;
-    }
-    AppLockCenter.privacy = hide;
-    AppLockCenter.wins.forEach((w: CoveredWindow) => AppLockCenter.applyPrivacy(w.win, hide));
-  }
-
-  private static applyPrivacy(win: window.Window, hide: boolean): void {
-    win.setWindowPrivacyMode(hide).catch((err: BusinessError) => {
-      hilog.warn(0x0000, 'Inkstead', 'app lock: privacy mode failed: %{public}d', err.code);
+    const hide = AppLockCenter.privacy;
+    AppLockCenter.wins.forEach((w: CoveredWindow) => {
+      w.privacy.want(hide).then(() => {
+        if (w.privacy.isOpen() !== AppLockCenter.privacy) {
+          hilog.error(0x0000, 'Inkstead', 'app lock: privacy mode failed');
+        }
+      });
     });
   }
 
-  /** The lock screen's button, and the prompt when it shows. */
+  /** The prompt when a lock screen shows: once per lock, in front, and not over the quick note. */
+  static askOnce(reason: string): void {
+    if (!AppLockCenter.locked || AppLockCenter.asked || AppLockCenter.capturing() || !AppLockCenter.inFront.any()) {
+      return;
+    }
+    AppLockCenter.asked = true;
+    AppLockCenter.unlock(reason);
+  }
+
+  /** The lock screen's button. Cancelled or failed, it stays locked, and the button asks again. */
   static async unlock(reason: string): Promise<void> {
     if (!AppLockCenter.locked || AppLockCenter.checking || AppLockCenter.tested) {
       return;
+    }
+    if (AppLockCenter.unknown && AppLockCenter.readSetting()) {
+      // Now it's known: without the lock, there is nothing to ask for.
+      AppLockCenter.unknown = false;
+      if (!AppLockCenter.setting.on) {
+        AppLockCenter.setLocked(false);
+        AppLockCenter.updatePrivacy();
+        return;
+      }
     }
     AppLockCenter.checking = true;
     try {

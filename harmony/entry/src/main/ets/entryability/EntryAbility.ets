@@ -15,6 +15,7 @@ import { CloudAuth } from '../core/CloudAuth';
 import { isOneNoteRedirect } from '../core/ImportOptions';
 import { SyncCenter } from '../core/SyncCenter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { LockCovers } from '../encryption/LockCovers';
 import { LOCK_SHOWS_CAPTURE } from '../encryption/LockWindow';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
@@ -192,11 +193,6 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((win: window.Window) => {
-      // M9: the app lock covers the window, and the task view hides it while the lock is on (UI-26). Only this
-      // window shows the quick note of a capture while locked.
-      this.win = win;
-      this.storage.setOrCreate<boolean>(LOCK_SHOWS_CAPTURE, true);
-      AppLockCenter.addWindow(windowStage, win, this.storage);
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       this.storeFolds(win);
       win.on('windowSizeChange', (size: window.Size) => {
@@ -218,6 +214,11 @@ export default class EntryAbility extends UIAbility {
         if (err.code) {
           hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
         }
+        // M9: the app lock covers the window, and the task view hides it while the lock is on (UI-26); until then
+        // the lock screen in its page does. Only this window shows the quick note of a capture while locked.
+        this.storage.setOrCreate<boolean>(LOCK_SHOWS_CAPTURE, true);
+        this.win = windowStage.getMainWindowSync();
+        LockCovers.add(this.context, windowStage, this.win, this.storage);
       });
     });
   }

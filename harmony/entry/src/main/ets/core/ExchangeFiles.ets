@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { lastSegment } from '../common/Format';
+import { LockState } from '../encryption/LockState';
 import { errorText } from './CoreBridge';
 
 // Files for export and import (M8): exports are written into the app cache, then saved where
@@ -34,7 +35,8 @@ export function removeDir(dir: string): void {
 export async function saveExports(context: common.UIAbilityContext, files: string[]): Promise<number> {
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = files.map((f: string) => baseName(f));
-  const uris = await new picker.DocumentViewPicker(context).save(options);
+  // An export can end while Inkstead is locked: the save screen waits for the unlock (UI-26).
+  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
   let saved = 0;
   for (let i = 0; i < uris.length && i < files.length; i++) {
     try {

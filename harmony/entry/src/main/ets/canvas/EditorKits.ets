@@ -10,6 +10,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { imageExt } from './Inserts';
 import { PickedVideo, VIDEO_MAX_BYTES } from './PageVideo';
 import { media } from '@kit.MediaKit';
+import { LockState } from '../encryption/LockState';
 
 // The system services the canvas editor uses: the photo picker with re-encoding, the pasteboard, the browser
 // and the save dialog for PDF export. Kept apart from the editor so the editor reads as layout.
@@ -120,7 +121,7 @@ export async function savePdf(context: common.UIAbilityContext, name: string,
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = [`${name}.pdf`];
   options.fileSuffixChoices = ['.pdf'];
-  const uris = await new picker.DocumentViewPicker(context).save(options);
+  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
   if (uris.length === 0) {
     return false;
   }

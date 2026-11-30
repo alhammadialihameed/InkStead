@@ -16,7 +16,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { transportIcon, transportLabel } from './SyncText';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkLoader } from '../design/Motion';
 import { WebDavSignIn } from '../backup/WebDavSignIn';
 import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
@@ -437,7 +437,7 @@ export struct TransportsSection {
   }
 
   private confirmDisconnect(o: CloudOption): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.cloud_disconnect_title', o.name),
       message: $r('app.string.cloud_disconnect_body'),
       buttons: [

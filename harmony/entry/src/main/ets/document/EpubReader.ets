@@ -44,7 +44,7 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { DocumentPrefs } from './DocumentPrefs';
 import {
@@ -1142,7 +1142,7 @@ export struct EpubReader {
   /** Links inside the book: footnotes and chapters open here, web links ask first. */
   private followLink(href: string, type: string): void {
     if (/^[a-z]+:/i.test(href)) {
-      promptAction.showDialog(inkDialog({
+      lockedDialog(inkDialog({
         title: $r('app.string.epub_open_web_link'),
         message: href,
         buttons: [{ text: $r('app.string.open'), color: this.c().accent }, { text: $r('app.string.cancel'),
@@ -1235,7 +1235,7 @@ export struct EpubReader {
       note.setText(`${text}${sep}> ${quote}\n> Source: [[${fileNameOf(this.docPath)}]]\n`);
       note.save();
       bumpLibrary();
-      promptAction.showDialog(inkDialog({
+      lockedDialog(inkDialog({
         message: $r('app.string.doc_excerpt_added'),
         buttons: [{ text: $r('app.string.doc_open_note'), color: this.c().accent }, { text: $r('app.string.done'),
           color: this.c().onSurface }]

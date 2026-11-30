@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { promptAction } from '@kit.ArkUI';
 import { CatalogFont, KeptFont } from 'libinkstead_ohos.so';
 import { CatalogFonts } from '../canvas/CatalogFonts';
 import { Breakpoints } from '../common/Breakpoints';
@@ -10,7 +9,7 @@ import { appLibrary } from '../core/CoreBridge';
 import { InkIcon } from '../components/InkIcon';
 import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { IconPaths } from '../design/IconPaths';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { canRemove, groupOf, keptFontDetails, SYSTEM_FAMILY } from './FontChoices';
@@ -222,7 +221,7 @@ export struct FontsSettingsSection {
 
   private toast(message: Resource): void {
     try {
-      promptAction.showToast({ message: message });
+      inkToast({ message: message });
     } catch (e) {
       // The list shows what is kept.
     }

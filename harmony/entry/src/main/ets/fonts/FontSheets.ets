@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
-import { UIContext, promptAction } from '@kit.ArkUI';
+import { UIContext } from '@kit.ArkUI';
 import { intl } from '@kit.LocalizationKit';
 import { CatalogFont } from 'libinkstead_ohos.so';
 import { CatalogFonts } from '../canvas/CatalogFonts';
@@ -24,6 +24,7 @@ import {
 } from './FontChoices';
 import { FontLibrary, FontsNetwork } from './FontLibrary';
 import { InkFont, InkFontRow, InkFontState, InkSearchField, InkTagChip } from 'inkdesign';
+import { inkToast } from '../design/SheetStyle';
 
 // More fonts (UI-27), to f2-m12 "Text box: font", f3-m12 "Markdown: font" and "More fonts": the font menu's
 // choices and the catalog of open fonts from Inkstead's own mirror, with search, the design's groups and a preview
@@ -308,7 +309,7 @@ export struct MoreFontsSheet {
       this.downloading = '';
       this.filter();
       try {
-        promptAction.showToast({ message: $r('app.string.fonts_download_failed') });
+        inkToast({ message: $r('app.string.fonts_download_failed') });
       } catch (e) {
         // The row shows Get again.
       }

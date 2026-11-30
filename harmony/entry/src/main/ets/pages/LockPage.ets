@@ -5,10 +5,9 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ComfortTintLayer } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { AppLockCenter } from '../encryption/AppLockCenter';
 import { backWhileLocked, LockedBack } from '../encryption/AppLockModel';
-import { AppLockScreen } from '../encryption/AppLockView';
-import { MarkdownEditor } from '../markdown/MarkdownEditor';
+import { AppLockScreen, LockPlace } from '../encryption/AppLockView';
+import { LockedNote } from '../encryption/LockedNote';
 
 const storage: LocalStorage = LocalStorage.getShared();
 
@@ -22,23 +21,16 @@ struct LockPage {
   @LocalStorageProp('lockShowsCapture') showsCapture: boolean = false;
   @StorageProp('inkstead.lockedCapture') capture: string = '';
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** Counts the times Back was used on the quick note. */
+  @State leave: number = 0;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
 
   build() {
     Stack() {
       if (this.showsCapture && this.capture.length > 0) {
-        Column() {
-          MarkdownEditor({
-            notePath: this.capture,
-            onClose: () => AppLockCenter.showCapture(''),
-            onRenamed: (path: string) => AppLockCenter.showCapture(path)
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .id('appLockCapture')
+        LockedNote({ path: this.capture, leave: this.leave })
       } else {
-        AppLockScreen({ inLockWindow: true })
+        AppLockScreen({ place: LockPlace.WINDOW })
       }
       ComfortTintLayer()
     }
@@ -51,7 +43,7 @@ struct LockPage {
   onBackPress(): boolean {
     const back: LockedBack = backWhileLocked(true, this.showsCapture && this.capture.length > 0);
     if (back === 'closeCapture') {
-      AppLockCenter.showCapture('');
+      this.leave++;
       return true;
     }
     // Back on its own would close this window, and with it the lock.

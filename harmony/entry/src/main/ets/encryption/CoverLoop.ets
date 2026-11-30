@@ -22,6 +22,9 @@ export class CoverLoop {
   private wanted: boolean = false;
   private open: boolean = false;
   private running: Promise<void> | undefined = undefined;
+  /** After each step that failed. */
+  onFailure: () => void = () => {
+  };
 
   constructor(cover: Cover, waitMs: number = WAIT_MS) {
     this.cover = cover;
@@ -30,6 +33,12 @@ export class CoverLoop {
 
   isOpen(): boolean {
     return this.open;
+  }
+
+  /** It closed without being asked (the system took it): it opens again when it is still wanted. */
+  lost(): Promise<void> {
+    this.open = false;
+    return this.want(this.wanted);
   }
 
   /** Resolves when the cover is as last wanted, or when TRIES in a row failed; asking again tries again. */
@@ -57,6 +66,7 @@ export class CoverLoop {
         failures = 0;
       } catch (e) {
         failures++;
+        this.onFailure();
         await new Promise<void>((resolve: () => void) => {
           setTimeout(() => resolve(), this.waitMs);
         });

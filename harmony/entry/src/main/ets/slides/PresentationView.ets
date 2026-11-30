@@ -29,6 +29,7 @@ import { RenderService } from '../markdown/RenderService';
 import { AudienceDisplay } from './AudienceDisplay';
 import { elapsedText, fitSlide, SlideFrame, slideAfterSwipe, slidesDocument, stepForKey } from './SlideLogic';
 import { InkToolbarButton } from 'inkdesign';
+import { LockState } from '../encryption/LockState';
 
 /** createPdf counts in inches; 13.333 x 7.5 is a 16:9 page at 96 dpi for 1280 px. */
 const PDF_WIDTH_IN = 13.333;
@@ -644,7 +645,8 @@ export struct PresentationView {
   private printAdapter(): void {
     try {
       const adapter = this.exportWeb.createWebPrintDocumentAdapter(this.pdfName());
-      print.print(this.pdfName(), adapter, {}, getContext(this)).then(() => {
+      const context = getContext(this);
+      LockState.whileUnlocked(() => print.print(this.pdfName(), adapter, {}, context)).then(() => {
         this.exporting = false;
       }).catch((e: BusinessError) => this.exportFailed(e));
     } catch (e) {

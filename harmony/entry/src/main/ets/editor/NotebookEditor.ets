@@ -162,7 +162,7 @@ import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
-import { ComfortTintLayer, inkCover, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkDialog, inkMenu, inkSheet, lockedDialog } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
 import { canAddPage, canChangePage, canDeletePage, PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -878,7 +878,7 @@ export struct NotebookEditor {
       SpeechCenter.queue(context, library, path, false, false, '');
     } else if (when === 'ask') {
       // Flow 5 R2: Ask offers it after Stop (HarmonyOS toasts carry no buttons, so a short question).
-      promptAction.showDialog(inkDialog({
+      lockedDialog(inkDialog({
         title: $r('app.string.speech_ask_title'),
         message: $r('app.string.speech_ask_line'),
         buttons: [

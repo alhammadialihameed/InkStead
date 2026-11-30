@@ -14,7 +14,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from './LibraryLocation';
 import { DEFAULT_LIBRARY_NAME, FolderStatusLine, LocationView } from './LocationModel';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** The status line: "Up to date", "Waiting for N files from <provider>" or "Checking N changes". */
@@ -314,7 +314,7 @@ export struct LocationSettingsView {
   }
 
   private confirmOpen(folder: PickedFolder, newName: string | null): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.loc_confirm_title'),
       message: $r('app.string.loc_confirm_body'),
       buttons: [

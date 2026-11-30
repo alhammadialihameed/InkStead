@@ -23,6 +23,9 @@ export class LockWindow implements Cover {
   private storage: LocalStorage;
   private cover: window.Window | undefined = undefined;
   private follows: boolean = false;
+  /** The system closed it. */
+  onLost: () => void = () => {
+  };
 
   constructor(stage: window.WindowStage, main: window.Window, storage: LocalStorage) {
     this.stage = stage;
@@ -60,6 +63,14 @@ export class LockWindow implements Cover {
       throw new Error(errorText(e));
     }
     this.cover = cover;
+    await LockWindow.can('watch', async () => {
+      cover.on('windowEvent', (event: window.WindowEventType) => {
+        if (event === window.WindowEventType.WINDOW_DESTROYED && this.cover === cover) {
+          this.cover = undefined;
+          this.onLost();
+        }
+      });
+    });
     // The window under it takes no touches or keys, and no other sub-window of the app comes above it.
     await LockWindow.can('modal', () => cover.setSubWindowModal(true));
     if (deviceInfo.sdkApiVersion >= 14) {
@@ -72,8 +83,14 @@ export class LockWindow implements Cover {
   async close(): Promise<void> {
     const cover = this.cover;
     if (cover !== undefined) {
-      await cover.destroyWindow();
+      // Closed by us, so not lost.
       this.cover = undefined;
+      try {
+        await cover.destroyWindow();
+      } catch (e) {
+        this.cover = cover;
+        throw new Error(errorText(e));
+      }
     }
   }
 

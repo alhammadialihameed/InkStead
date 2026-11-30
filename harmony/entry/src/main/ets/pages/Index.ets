@@ -20,7 +20,14 @@ import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
+import {
+  appLibrary,
+  errorText,
+  libraryFolderUnreachable,
+  openWaitingLibrary,
+  refreshIndex,
+  repairRecordings
+} from '../core/CoreBridge';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
@@ -47,7 +54,7 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
-import { lockedIntent, pairingStep } from '../encryption/AppLockModel';
+import { isLockedNoteItem, lockedIntent, pairingStep } from '../encryption/AppLockModel';
 import { LockState } from '../encryption/LockState';
 import { WaitingIntents } from '../encryption/WaitingIntents';
 import { LocationSettingsView } from '../location/LocationSettingsView';
@@ -63,7 +70,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
-import { ComfortTintLayer, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { ComfortTintLayer, inkDialog, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import { CrashCenter } from '../crash/CrashCenter';
 import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
@@ -185,6 +192,16 @@ struct Index {
     StartupGate.openAfterFirstFrame(this.getUIContext());
   }
 
+  /** A library that was joined or restored while Inkstead was locked, and the app ended before the unlock. */
+  private openWaiting(): void {
+    LockState.whenUnlocked('library', () => {
+      const context = getContext(this);
+      if (openWaitingLibrary(context)) {
+        CollabCenter.librarySwitched(context);
+      }
+    });
+  }
+
   private setUp(): void {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
@@ -226,6 +243,7 @@ struct Index {
       // M9: the other windows that were open last time come back with their tabs.
       WindowCenter.restore(ability, appLibrary(getContext(this)));
     }
+    this.openWaiting();
     this.onCrashPrompt();
     // M9: offered once on a device the core recognises as e-ink (such as a MatePad Paper).
     if (DisplaySettings.shouldOfferEink()) {
@@ -252,7 +270,7 @@ struct Index {
 
   private showEinkOffer(): void {
     const ink = inkColors(this.colorMode);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.eink_offer_title'),
       message: $r('app.string.eink_offer_body'),
       buttons: [
@@ -286,7 +304,7 @@ struct Index {
         return;
       case 'capture': {
         const captured: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, asTypedCapture(raw));
-        if (captured.item !== undefined) {
+        if (captured.item !== undefined && isLockedNoteItem(captured.item)) {
           AppLockCenter.showCapture(captured.item.path);
           AppLockCenter.cancelCheck();
         }
@@ -342,6 +360,9 @@ struct Index {
       case 'ask':
         this.pairingWaited = false;
         this.askPairing = true;
+        break;
+      case 'shown':
+        this.pairingWaited = false;
         break;
       case 'wait':
         this.pairingWaited = true;

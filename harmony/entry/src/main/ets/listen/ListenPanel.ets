@@ -10,7 +10,7 @@ import { aiShows } from '../ai/AiSwitches';
 import { AppSettings } from '../common/AppSettings';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { conversationVoices, pickVoice, scriptOfMarkdown } from './ListenCore';
@@ -543,7 +543,7 @@ export struct ListenPanel {
   /** An external engine: what goes out, and Send or Cancel; nothing leaves before Send. */
   private confirm(plan: AiPlan): void {
     const ctx = getContext(this);
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: ctx.resourceManager.getStringByNameSync('ai_consent_intro'),
       message: `${plan.preview()}\n\n${ctx.resourceManager.getStringByNameSync('ai_tokens', plan.tokensToSend())}`,
       buttons: [

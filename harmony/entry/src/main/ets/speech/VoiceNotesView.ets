@@ -22,7 +22,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkSheet, inkToast, lockedDialog } from '../design/SheetStyle';
 import { Breakpoints } from '../common/Breakpoints';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkPlayButton, InkTextField, InkToolbarButton } from 'inkdesign';
@@ -802,7 +802,7 @@ export struct VoiceNotesView {
   }
 
   private offerTranscribe(lib: InkLibrary, audioPath: string): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.speech_ask_title'),
       message: $r('app.string.speech_ask_line'),
       buttons: [

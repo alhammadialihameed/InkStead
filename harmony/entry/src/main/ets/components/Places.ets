@@ -17,7 +17,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
@@ -388,7 +388,7 @@ export struct TrashView {
   }
 
   private confirmDelete(e: TrashEntry): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.delete_permanently_title'),
       message: $r('app.string.delete_permanently_message', e.name),
       buttons: [
@@ -411,7 +411,7 @@ export struct TrashView {
   }
 
   private confirmEmpty(): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.empty_trash_title'),
       message: $r('app.string.empty_trash_message'),
       buttons: [

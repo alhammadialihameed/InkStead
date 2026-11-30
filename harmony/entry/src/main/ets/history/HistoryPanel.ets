@@ -21,7 +21,7 @@ import {
   VersionDay,
   VersionSource
 } from './HistoryLogic';
-import { inkDialog, inkToast } from '../design/SheetStyle';
+import { inkDialog, inkToast, lockedDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -470,7 +470,7 @@ export struct HistoryPanel {
   }
 
   private confirmRestore(v: PartVersion): void {
-    promptAction.showDialog(inkDialog({
+    lockedDialog(inkDialog({
       title: $r('app.string.history_restore_title'),
       message: v.annotations ? $r('app.string.history_restore_text_annotations')
         : v.pageId.length > 0 ? $r('app.string.history_restore_text_page') : $r('app.string.history_restore_text'),

@@ -189,6 +189,12 @@ export class NoteSession {
     }
   }
 
+  /** Saves what isn't saved yet; false when that failed, and it stays here. */
+  trySave(): boolean {
+    this.saveNow();
+    return !this.dirty;
+  }
+
   close(): void {
     this.saveNow();
     this.note = undefined;
