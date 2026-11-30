@@ -204,9 +204,11 @@
             android:name=".audio.RecordingService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- Not exported: the system's media controls and headset buttons use the platform session, and other apps
+             must not start or bind this (see PlaybackService). -->
         <service
             android:name=".audio.PlaybackService"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
