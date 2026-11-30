@@ -33,8 +33,7 @@ import java.io.File
 /**
  * Flow 4's owner-kept rows, each used once: Export's File name and the excerpt collection's Pick the excerpt pen in
  * the PDF reader (native core), a collection's Make a note, a web page saved as a PDF also as a note, and the Look up sheet as
- * the ePub reader opens it. The ePub reader's own menu needs Readium, which only runs in a FragmentActivity, so it is
- * checked by hand.
+ * the ePub reader opens it. The ePub reader's own menu is in EpubLookUpTest, which needs a FragmentActivity.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnerKeptDocumentsUiTest {
