@@ -193,7 +193,7 @@ enum SyncIdentity {
         let file = appDataURL.appendingPathComponent(deviceIDFile)
         let stored = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
         let defaults = UserDefaults.standard
-        let resolved = resolveDeviceID(file: stored, preferences: defaults.string(forKey: deviceIDKey),
+        let resolved = resolveDeviceID(file: stored, preferences: ProtectedSettings.string(deviceIDKey),
                                        hasLocalState: hasLocalState) {
             #if canImport(InksteadCore)
             return CoreSync.newDeviceID()

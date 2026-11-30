@@ -33,7 +33,7 @@ enum BiometricKey {
     /// Whether this iPad keeps the key for `libraryID`. Kept apart from the
     /// item itself, so asking doesn't show a prompt.
     static func isEnabled(libraryID: String) -> Bool {
-        UserDefaults.standard.bool(forKey: enabledPrefix + libraryID)
+        ProtectedSettings.flag(enabledPrefix + libraryID, default: false)
     }
 
     private static func query(_ libraryID: String) -> [String: Any] {

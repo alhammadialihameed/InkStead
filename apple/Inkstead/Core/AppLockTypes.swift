@@ -67,24 +67,6 @@ protocol LockedNotebookBackend: AnyObject {
 enum AppLockRules {
     static let key = "privacy.appLock"
 
-    /// Whether a launch argument (`-privacy.appLock <json>`) may stand in for the saved setting: only in debug
-    /// builds, for UI tests. UserDefaults puts arguments before saved values, so in a release build one could turn
-    /// the lock off for that launch.
-    static var takesArgument: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
-
-    /// The stored setting: without `takesArgument`, only what the app saved itself. `domain` is where `defaults`
-    /// saves: the app's bundle id for the standard defaults, the suite's name for a suite.
-    static func stored(in defaults: UserDefaults, domain: String, takesArgument: Bool) -> String? {
-        if takesArgument { return defaults.string(forKey: key) }
-        return defaults.persistentDomain(forName: domain)?[key] as? String
-    }
-
     /// Whether going from `old` to `new` makes the lock weaker: off, a longer Lock after, or quick capture allowed
     /// while locked. These ask for Face ID, Touch ID or the passcode first, so someone holding an unlocked device
     /// can't quietly open the app up (flow 8, SYN-08's rule for the lock).

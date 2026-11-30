@@ -32,7 +32,7 @@ enum BackupFolder {
 
     /// Runs `body` with the picked folder open, when backups go to one.
     static func withAccess<T>(_ config: BackupConfig, _ body: () throws -> T) rethrows -> T {
-        guard config.isFolder, let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return try body() }
+        guard config.isFolder, let data = ProtectedSettings.data(bookmarkKey) else { return try body() }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale),
               url.startAccessingSecurityScopedResource()
