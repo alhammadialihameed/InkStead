@@ -113,6 +113,22 @@ Tests per part:
 
 ## 5. A PDF document's export (flow 4), the same API family as plan 1
 
+**Status:** written in `Document::export_pdf_with` (`document/mod.rs`, `pdf/export.rs`), not compiled yet. What differs
+from the plan below:
+
+- **Pages:** every page in its own place keeps the PDF itself, with its outline and its form. Some of the pages, or
+  another order, make a new PDF without them, so no page that was left out stays in the file.
+- **Inserted pages:** `export_pdf(dest, flatten)` has always left them out, and still does. The new call puts each one
+  behind the PDF page it was inserted after, drawn by the notebook's PDF writer. They keep their own ink when the
+  ink on the PDF's pages is left out.
+- **Fit:** the page is scaled in place (`FPDFPage_TransFormWithClip`), not drawn as a form XObject, so its own
+  annotations stay. PDFium moves the rectangle of another app's annotation, but not its quad points or ink lines.
+- **LeaveOut:** ink that is only in the margin is dropped. Ink that crosses the edge stays whole in the file, and the
+  page's edge cuts it off.
+- **Searchable text:** the core writes the words itself, with the bundled font so Arabic works too. PDFium draws them
+  over the page as a form XObject.
+- **HarmonyOS:** `exportPdfWith` throws, as `exportPdf` does. Its core has no PDFium.
+
 Apple's flow 4 (#986) builds Pages and File name in the app. Include, Extra margins and Add searchable text change
 what the core draws, and `InkDocument.export_pdf(dest, flatten)` (`document/mod.rs:1331`) takes no options. This
 is plan 1 for documents: one options record beside the notebook's.
@@ -169,6 +185,11 @@ impl Document { pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExp
 - **Size:** M.
 
 ## 7. "Already here": find_same_file for Import a copy
+
+**Status:** written in `samefile.rs`, not compiled yet. What differs from the plan below: the core already keeps each
+file's size, time and BLAKE3 hash (`mat_files`), so there is no new table. A hash counts while the file's size and
+time are the recorded ones. Otherwise the file is read, and nothing is stored, because the scan finds changes made
+outside Inkstead by comparing files with these records. An empty file is never "already here".
 
 - **Core:** `find_same_file(source_path) -> Vec<LibraryItem>`.
   1. Candidates are items of the same size (the index has every file's size).
