@@ -449,7 +449,7 @@ fn imports_a_plugin_vault() {
 /// LRN-03: 50,000 cards parse in under 3 seconds (release build, run with
 /// `--ignored`).
 #[test]
-#[ignore]
+#[ignore = "release timing (LRN-03): run with --release -- --ignored"]
 fn parses_fifty_thousand_cards_quickly() {
     let mut text = String::from("#flashcards/big\n\n");
     for i in 0..50_000 {
@@ -466,7 +466,7 @@ fn parses_fifty_thousand_cards_quickly() {
 /// statistics over 100,000 reviews in under 500 ms (release build, run
 /// with `--ignored`).
 #[test]
-#[ignore]
+#[ignore = "release timing: run with --release -- --ignored"]
 fn a_big_library_stays_fast() {
     let (_d, _a, lib) = lib();
     let mut paths = Vec::new();

@@ -871,7 +871,7 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
         InkButton(stringResource(R.string.import_how_to), { flow.howTo = true }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_info), modifier = Modifier.testTag("importHowTo"))
         if (flow.howTo) HowToExportDialog(apps) { flow.howTo = false }
         if (onExportLibrary != null) {
-            InkButton(stringResource(R.string.ex_export_library), onExportLibrary, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share), modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder"))
+            InkButton(stringResource(R.string.ex_export_library), onExportLibrary, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share), modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportLibrary"))
         }
     }
 }
