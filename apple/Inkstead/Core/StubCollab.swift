@@ -40,11 +40,17 @@ extension StubLibraryBackend: CollabBackend {
 
     func revokeInvite(id: String) throws {}
 
-    func joinRequests() -> [CollabJoinRequest] { [] }
+    func joinRequests() -> [CollabJoinRequest] { locked { syncState.joinRequests } }
 
     func checkJoinRequests() throws {}
 
-    func answerJoinRequest(id: String, accept: Bool) throws {}
+    func answerJoinRequest(id: String, accept: Bool) throws {
+        locked {
+            guard syncState.joinRequests.contains(where: { $0.id == id }) else { return }
+            syncState.joinRequests.removeAll { $0.id == id }
+            if accept { syncState.letIn.append(id) }
+        }
+    }
 
     func setMemberRole(personID: String, role: CollabRole) throws {}
 
