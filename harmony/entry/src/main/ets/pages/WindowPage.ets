@@ -30,6 +30,8 @@ struct WindowPage {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
+  /** Also when an open notebook is locked, here or on another device. */
+  @StorageProp('inkstead.encryptionVersion') @Watch('countLocked') encryptionVersion: number = 0;
   @State workspace: Workspace = emptyWorkspace();
   @State openHint: OpenHint = new OpenHint('', -1, '', 0);
   @State showSwitcher: boolean = false;
@@ -38,6 +40,7 @@ struct WindowPage {
   aboutToAppear(): void {
     this.appLocked = AppLockCenter.isLocked();
     this.workspace = loadWindowWorkspace(this.lib(), this.windowId);
+    this.countLocked();
     this.onRequest();
     if (this.workspace.tabs.length === 0 && this.request.length === 0) {
       // A window that came back with nothing left to show.
@@ -83,6 +86,11 @@ struct WindowPage {
       this.closeWindow();
       return;
     }
+    this.countLocked();
+  }
+
+  /** The task view shows nothing of this window while a tab holds a locked notebook, also one that came back. */
+  countLocked(): void {
     const locked = AppLockCenter.lockedPaths();
     AppLockCenter.setLockedNotebookOpen(this.workspace.tabs.some((t: WorkspaceTab) => locked.indexOf(t.path) >= 0),
       this.windowId);

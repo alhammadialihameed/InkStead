@@ -72,8 +72,7 @@ function tellsLock(then?: () => void): () => void {
 /** promptAction.showDialog, once Inkstead is unlocked. */
 export async function lockedDialog(options: promptAction.ShowDialogOptions):
   Promise<promptAction.ShowDialogSuccessResponse> {
-  await LockState.unlocked();
-  return promptAction.showDialog(options);
+  return LockState.afterUnlock(() => promptAction.showDialog(options));
 }
 
 /** bindSheet options in the Sheet's colors (InkOverlay.sheet). */

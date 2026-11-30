@@ -247,6 +247,30 @@ export default function lockCoversTest() {
       expect(opened).assertEqual(1);
     });
 
+    it('theLockIsCheckedInTheSameStepAsItOpens', 0, async () => {
+      // It locks again in each of the steps right after the unlock.
+      for (let steps = 0; steps < 8; steps++) {
+        let openedWhileLocked = 0;
+        let opened = 0;
+        LockState.set(true);
+        const opening = LockState.afterUnlock(() => {
+          opened++;
+          openedWhileLocked += LockState.isLocked() ? 1 : 0;
+        });
+        await later();
+        LockState.set(false);
+        for (let i = 0; i < steps; i++) {
+          await Promise.resolve();
+        }
+        LockState.set(true);
+        await later();
+        LockState.set(false);
+        await opening;
+        expect(opened).assertEqual(1);
+        expect(openedWhileLocked).assertEqual(0);
+      }
+    });
+
     it('whatBelongsToAWindowOpensOnlyWhileThatWindowIsInFrontAndUnlocked', 0, async () => {
       const places: Map<Object, WindowPlace> = new Map();
       places.set(MAIN, WindowPlace.BEHIND);

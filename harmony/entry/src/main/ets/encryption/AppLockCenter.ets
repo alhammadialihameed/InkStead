@@ -521,11 +521,15 @@ export class AppLockCenter {
     await AppLockCenter.showingSecret(true);
     try {
       // The check can end after the app lock came on.
-      await LockState.unlocked();
-      AppLockCenter.opening = true;
-      open();
+      await LockState.afterUnlock(() => {
+        AppLockCenter.opening = true;
+        try {
+          open();
+        } finally {
+          AppLockCenter.opening = false;
+        }
+      });
     } finally {
-      AppLockCenter.opening = false;
       // From here on, the tab that shows the notebook keeps Inkstead hidden.
       AppLockCenter.showingSecret(false);
     }

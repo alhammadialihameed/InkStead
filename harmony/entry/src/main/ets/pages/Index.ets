@@ -162,6 +162,8 @@ struct Index {
   @State encRequest: number = 0;
   @StorageProp('inkstead.encryptionSheet') @Watch('onEncryptionSheet') encryptionSheet: number = 0;
   @StorageProp('inkstead.encryptionLocked') @Watch('onEncryptionLocked') encryptionLocked: number = 0;
+  /** Also when an open notebook is locked, here or on another device. */
+  @StorageProp('inkstead.encryptionVersion') @Watch('countLocked') encryptionVersion: number = 0;
   @State showSwitcher: boolean = false;
   // Flow 10: a scan over the app, started by New › Scan in the library.
   @StorageProp('inkstead.scanRequest') @Watch('onScanRequest') scanRequest: number = 0;
@@ -253,6 +255,7 @@ struct Index {
       const plan = startupPlan(AppSettings.startup(), AppSettings.resume());
       const saved = loadWorkspace(appLibrary(getContext(this)));
       this.workspace = plan.keepPages ? saved : withoutPages(saved);
+      this.countLocked();
       this.showWorkspace = plan.showTabs && this.workspace.tabs.length > 0;
       // M9: the other windows that were open last time come back with their tabs.
       WindowCenter.restore(ability, appLibrary(getContext(this)));
@@ -1104,6 +1107,7 @@ struct Index {
   libraryReplaced(): void {
     // M9: the tabs are the new library's.
     this.workspace = loadWorkspace(appLibrary(getContext(this)));
+    this.countLocked();
     this.showWorkspace = false;
     this.folderPath = '';
     this.selectedTag = '';
@@ -1259,7 +1263,11 @@ struct Index {
     if (this.workspace.tabs.length === 0) {
       this.showWorkspace = false;
     }
-    // M9: the task view shows nothing while a locked notebook is open.
+    this.countLocked();
+  }
+
+  /** M9: the task view shows nothing while a tab holds a locked notebook, also one that came back at the start. */
+  countLocked(): void {
     const locked = AppLockCenter.lockedPaths();
     AppLockCenter.setLockedNotebookOpen(this.workspace.tabs.some((t: WorkspaceTab) => locked.indexOf(t.path) >= 0));
   }
