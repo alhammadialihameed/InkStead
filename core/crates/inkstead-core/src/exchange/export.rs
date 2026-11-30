@@ -55,7 +55,8 @@ pub struct ExportOptions {
     /// For a `.zip` (a folder or the whole library): a passphrase writes it
     /// as `.zip.age` instead, encrypted with age's scrypt passphrase recipient
     /// (spec 08 SYN-21). The zip is streamed through the encryption, so none
-    /// of it is on disk unencrypted. Empty or `None`: a plain `.zip`.
+    /// of it is on disk unencrypted. Making the key takes 256 MiB of memory,
+    /// on every device. Empty or `None`: a plain `.zip`.
     pub passphrase: Option<String>,
 }
 
@@ -65,38 +66,6 @@ impl Default for ExportOptions {
             dpi: 300,
             with_history: false,
             passphrase: None,
-        }
-    }
-}
-
-/// The age encryptor for an export passphrase.
-fn passphrase_encryptor(passphrase: &str) -> age::Encryptor {
-    age::Encryptor::with_user_passphrase(age::secrecy::SecretString::from(passphrase.to_owned()))
-}
-
-/// Decrypts an encrypted export (`.zip.age`) with its passphrase into `dest`
-/// (a `.zip`), for the import of such an archive. A wrong passphrase is an
-/// `InvalidArgument` and leaves nothing at `dest`.
-pub fn decrypt_export(src: &Path, passphrase: &str, dest: &Path) -> Result<()> {
-    let wrong = |e: &dyn std::fmt::Display| Error::InvalidArgument(format!("age: {e}"));
-    let file = fs::File::open(src).at(src)?;
-    let decryptor = age::Decryptor::new(io::BufReader::new(file)).map_err(|e| wrong(&e))?;
-    let identity =
-        age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_owned()));
-    let mut reader = decryptor
-        .decrypt(std::iter::once(&identity as &dyn age::Identity))
-        .map_err(|e| wrong(&e))?;
-    let tmp = dest.with_extension("zip.inkstead-tmp");
-    let result = (|| {
-        let mut out = fs::File::create(&tmp).at(&tmp)?;
-        io::copy(&mut reader, &mut out).map_err(|e| wrong(&e))?;
-        out.sync_all().at(&tmp)
-    })();
-    match result {
-        Ok(()) => fs::rename(&tmp, dest).at(dest),
-        Err(e) => {
-            let _ = fs::remove_file(&tmp);
-            Err(e)
         }
     }
 }
@@ -138,7 +107,7 @@ impl ZipOut<AgeOut> {
     /// A zip streamed through age encryption with `passphrase` into `path`.
     fn encrypted(path: &Path, passphrase: &str) -> Result<ZipOut<AgeOut>> {
         let file = fs::File::create(path).at(path)?;
-        let writer = passphrase_encryptor(passphrase)
+        let writer = super::decrypt::encryptor(passphrase)?
             .wrap_output(io::BufWriter::new(file))
             .at(path)?;
         Ok(ZipOut {
@@ -463,11 +432,8 @@ impl Library {
                 zip.finish_encrypted()
             })(),
         };
-        match result {
-            Ok(()) => {
-                fs::rename(&tmp, &dest).at(&dest)?;
-                Ok(dest)
-            }
+        match result.and_then(|()| fs::rename(&tmp, &dest).at(&dest)) {
+            Ok(()) => Ok(dest),
             Err(e) => {
                 let _ = fs::remove_file(&tmp);
                 Err(e)

@@ -171,18 +171,73 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .collect()
 }
 
-/// The app whose export a file name looks like: `.enex` is Evernote;
-/// `.one`, `.onepkg`, `.mht` and `.mhtml` OneNote; `None` for anything
-/// else.
+/// Why an encrypted export could not be opened. Nothing was written. An
+/// error type of its own: these aren't errors of the library.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum DecryptExportError {
+    /// The passphrase is wrong, or the start of the file was changed or
+    /// damaged. The two can't be told apart: say both.
+    #[error("{detail}")]
+    WrongPassphrase { detail: String },
+    /// The file is cut off, changed or no encrypted export at all.
+    #[error("{detail}")]
+    Damaged { detail: String },
+    /// Encrypted for a key, like an automatic backup: no passphrase opens
+    /// it.
+    #[error("{detail}")]
+    EncryptedToKey { detail: String },
+    /// Opening it takes more memory than is allowed. The passphrase was
+    /// not tried.
+    #[error("{detail}")]
+    TooMuchWork { detail: String },
+    /// Another version of the age format.
+    #[error("{detail}")]
+    UnknownFormat { detail: String },
+    /// Reading the file or writing the result failed, for example because
+    /// the disk is full. It says nothing about the file or the passphrase.
+    #[error("{detail}")]
+    Io { detail: String },
+}
+
+impl From<ex::DecryptExportError> for DecryptExportError {
+    fn from(e: ex::DecryptExportError) -> Self {
+        let detail = e.to_string();
+        match e {
+            ex::DecryptExportError::WrongPassphrase => Self::WrongPassphrase { detail },
+            ex::DecryptExportError::Damaged => Self::Damaged { detail },
+            ex::DecryptExportError::EncryptedToKey => Self::EncryptedToKey { detail },
+            ex::DecryptExportError::TooMuchWork { .. } => Self::TooMuchWork { detail },
+            ex::DecryptExportError::UnknownFormat => Self::UnknownFormat { detail },
+            ex::DecryptExportError::Io { .. } => Self::Io { detail },
+        }
+    }
+}
+
 /// Opens an encrypted export (`.zip.age`) with its passphrase into the
-/// `.zip` at `dest`, which `import_archive` then takes. A wrong passphrase
-/// throws `InvalidArgument` and writes nothing.
+/// `.zip` at `dest`, which `import_archive` then takes. It takes 256 MiB of
+/// memory for a moment. Delete `dest` after the import: it is not
+/// encrypted. Always use the same folder for `dest`, and call
+/// [`remove_decrypt_leftovers`] for it when the app starts.
 #[uniffi::export]
-pub fn decrypt_export(src: String, passphrase: String, dest: String) -> Result<(), InksteadError> {
+pub fn decrypt_export(
+    src: String,
+    passphrase: String,
+    dest: String,
+) -> Result<(), DecryptExportError> {
     ex::decrypt_export(Path::new(&src), &passphrase, Path::new(&dest))?;
     Ok(())
 }
 
+/// Removes the unencrypted temporary files a crash left in `dir` while
+/// [`decrypt_export`] was writing there, and nothing else. Returns how many.
+#[uniffi::export]
+pub fn remove_decrypt_leftovers(dir: String) -> u32 {
+    ex::remove_decrypt_leftovers(Path::new(&dir))
+}
+
+/// The app whose export a file name looks like: `.enex` is Evernote;
+/// `.one`, `.onepkg`, `.mht` and `.mhtml` OneNote; `None` for anything
+/// else.
 #[uniffi::export]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
