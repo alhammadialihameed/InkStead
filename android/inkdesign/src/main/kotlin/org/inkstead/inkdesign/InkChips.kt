@@ -222,7 +222,7 @@ fun InkFilterMenuChip(
             },
         )
         DropdownMenu(
-            expanded = open,
+            expanded = mayOpenWindow(open),
             onDismissRequest = { open = false },
             containerColor = ListMenuTokens.container(ink),
         ) {

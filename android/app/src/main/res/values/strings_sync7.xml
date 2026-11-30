@@ -75,4 +75,7 @@
     <string name="sync_keys_missing_title">This device\'s sync keys are missing</string>
     <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
     <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
+    <!-- Provisional, waiting for Ali: a device whose request to be added ended while the app was locked; said after the unlock. -->
+    <string name="pair_missed_one">%1$s asked to be added while Inkstead was locked. That request has ended. To add it, try again on that device.</string>
+    <string name="pair_missed_many">Several devices asked to be added while Inkstead was locked. Those requests have ended. To add one, try again on that device.</string>
 </resources>

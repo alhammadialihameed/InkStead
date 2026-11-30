@@ -72,6 +72,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.PairingAnswers
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
@@ -200,10 +201,15 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
         answer = Answer.Sending
         error = null
         scope.launch {
-            runCatching { repository.io { answerPairing(accept) } }
-                .onSuccess {
-                    answered = to
-                    answer = if (accept) Answer.Added else Answer.TurnedAway
+            runCatching { repository.answerPairing(to, accept) }
+                .onSuccess { result ->
+                    answer = when {
+                        // Locked or gone: nothing was answered, and what waits now is asked again.
+                        result != PairingAnswers.Result.Sent -> Answer.None
+                        accept -> Answer.Added
+                        else -> Answer.TurnedAway
+                    }
+                    if (result == PairingAnswers.Result.Sent) answered = to
                 }
                 .onFailure {
                     answer = Answer.None
@@ -214,7 +220,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     }
 
     fun close() {
-        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        if (answer == Answer.None && request != null) repository.turnAwayPairing(request)
         onDismiss()
     }
 
@@ -542,7 +548,7 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
     if (request == null) return
 
     fun close() {
-        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        if (answer == Answer.None && request != null) repository.turnAwayPairing(request)
         onDismiss()
     }
 
@@ -555,10 +561,15 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
                 answer = Answer.Sending
                 error = null
                 scope.launch {
-                    runCatching { repository.io { answerPairing(accept) } }
-                        .onSuccess {
-                            answered = request
-                            answer = if (accept) Answer.Added else Answer.TurnedAway
+                    runCatching { repository.answerPairing(request, accept) }
+                        .onSuccess { result ->
+                            answer = when {
+                                // Locked or gone: nothing was answered, and what waits now is asked again.
+                                result != PairingAnswers.Result.Sent -> Answer.None
+                                accept -> Answer.Added
+                                else -> Answer.TurnedAway
+                            }
+                            if (result == PairingAnswers.Result.Sent) answered = request
                         }
                         .onFailure {
                             answer = Answer.None
@@ -592,6 +603,8 @@ private fun PairingRequestBody(
 ) {
     val ink = LocalInkColors.current
     val name = isolate(request.deviceName)
+    // Another request may take this one's place just before a tap: its buttons wait a moment.
+    val settled = rememberSettled(request)
     Surface(
         color = ink.surfaceRaised,
         shape = MaterialTheme.shapes.large,
@@ -632,8 +645,8 @@ private fun PairingRequestBody(
                     }
                     Spacer(Modifier.height(Spacing.s3))
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                        InkButton(stringResource(R.string.pair_request_add, name), { onAnswer(true) }, enabled = answer == Answer.None, modifier = Modifier.weight(1f).testTag("pairAdd"))
-                        InkButton(stringResource(R.string.pair_request_decline), { onAnswer(false) }, style = InkButtonStyle.Secondary, enabled = answer == Answer.None, modifier = Modifier.testTag("pairDecline"))
+                        InkButton(stringResource(R.string.pair_request_add, name), { onAnswer(true) }, enabled = settled && answer == Answer.None, modifier = Modifier.weight(1f).testTag("pairAdd"))
+                        InkButton(stringResource(R.string.pair_request_decline), { onAnswer(false) }, style = InkButtonStyle.Secondary, enabled = settled && answer == Answer.None, modifier = Modifier.testTag("pairDecline"))
                     }
                 }
                 Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {

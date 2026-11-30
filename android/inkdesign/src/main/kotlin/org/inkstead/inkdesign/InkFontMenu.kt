@@ -52,7 +52,7 @@ fun InkFontMenu(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = ListMenuTokens.container(ink), modifier = modifier) {
+    DropdownMenu(expanded = mayOpenWindow(expanded), onDismissRequest = onDismiss, containerColor = ListMenuTokens.container(ink), modifier = modifier) {
         val row: @Composable (InkFont) -> Unit = { font ->
             val chosen = font.name == current
             DropdownMenuItem(

@@ -61,6 +61,7 @@ fun InkSheet(
     shape: InkSheetShape? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     val wide = LocalConfiguration.current.screenWidthDp >= InkRailWidth.value
     val header: @Composable () -> Unit = {

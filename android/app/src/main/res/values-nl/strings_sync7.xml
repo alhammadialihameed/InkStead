@@ -75,4 +75,7 @@
     <string name="sync_keys_missing_title">De synchronisatiesleutels van dit apparaat ontbreken</string>
     <string name="sync_keys_missing_body">Je notities staan hier als bestanden. Herstel deze bibliotheek met je herstelcode om weer te synchroniseren.</string>
     <string name="sync_keys_locked">De synchronisatiesleutels zijn nog niet leesbaar. Ontgrendel dit apparaat.</string>
+    <!-- Provisional, waiting for Ali: a device whose request to be added ended while the app was locked; said after the unlock. -->
+    <string name="pair_missed_one">%1$s vroeg om toegevoegd te worden terwijl Inkstead vergrendeld was. Dat verzoek is voorbij. Probeer het opnieuw op dat apparaat als je het wilt toevoegen.</string>
+    <string name="pair_missed_many">Meerdere apparaten vroegen om toegevoegd te worden terwijl Inkstead vergrendeld was. Die verzoeken zijn voorbij. Probeer het opnieuw op het apparaat dat je wilt toevoegen.</string>
 </resources>

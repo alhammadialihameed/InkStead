@@ -59,6 +59,7 @@ fun InkQuickSwitcher(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(

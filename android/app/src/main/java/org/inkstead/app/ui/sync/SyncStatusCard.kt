@@ -68,6 +68,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.mayOpenWindow
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
@@ -178,6 +179,7 @@ private fun SyncStatusDialog(
     onOpenSyncSettings: () -> Unit,
     onAddDevice: () -> Unit,
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     val density = LocalDensity.current
     var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }

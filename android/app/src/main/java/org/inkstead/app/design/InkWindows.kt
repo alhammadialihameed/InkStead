@@ -31,12 +31,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.inkstead.inkdesign.mayOpenWindow
 
 /*
  * Sheets, dialogs and menus (M9). Each one is a window of its own on Android, so the eye comfort
  * tint on the activity's window does not reach them. These wrappers are the one place that gives
  * them the token colors and lays the same tint over them; the app calls these instead of the
- * Material and Compose ones (WindowTintTest checks that).
+ * Material and Compose ones (WindowTintTest checks that). None of them opens above the app lock: one
+ * that would waits for the unlock ([mayOpenWindow]).
  */
 
 /** The eye comfort tint of the moment, transparent when off. MainActivity provides it. */
@@ -125,6 +127,7 @@ fun InkAlertDialog(
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
 ) {
+    if (!mayOpenWindow()) return
     val colors = currentSheetColors()
     AlertDialog( // ink-native: dialog.json names Material 3 AlertDialog as Android's step; the app's one wrapper
         onDismissRequest = onDismissRequest,
@@ -152,6 +155,7 @@ fun InkDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
+    if (!mayOpenWindow()) return
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         Box(Modifier.comfortTint()) { InWindowTextScale(content) }
     }
@@ -166,6 +170,7 @@ fun InkBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!mayOpenWindow()) return
     val colors = currentSheetColors()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -214,7 +219,7 @@ fun InkDropdownMenu(
 ) {
     val colors = currentSheetColors()
     DropdownMenu( // ink-native: list-menu.json names Material 3 DropdownMenu as Android's step; the app's one wrapper
-        expanded = expanded,
+        expanded = mayOpenWindow(expanded),
         onDismissRequest = onDismissRequest,
         // The modifier goes to the menu's column, which fills the menu's surface.
         modifier = modifier.comfortTint(whole = true),

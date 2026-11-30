@@ -62,7 +62,7 @@ fun InkListMenu(
 ) {
     val ink = LocalInkColors.current
     DropdownMenu(
-        expanded = expanded,
+        expanded = mayOpenWindow(expanded),
         onDismissRequest = onDismiss,
         offset = offset,
         containerColor = ListMenuTokens.container(ink),

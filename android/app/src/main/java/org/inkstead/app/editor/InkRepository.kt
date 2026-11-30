@@ -38,6 +38,7 @@ import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteSession
+import org.inkstead.app.library.PairingAnswers
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncState
@@ -98,6 +99,8 @@ class InkRepository(
     private val deviceLibraryDir: () -> File = { File(libraryPath) },
     /** Forgets the cloud folder once another library (this device's, a joined one) is opened. */
     private val leftCloudFolder: () -> Unit = {},
+    /** The app lock: answers to other devices and a change of library wait for the unlock. */
+    private val lock: LockGuard = NoLock(),
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -429,8 +432,27 @@ class InkRepository(
         if (remaining > 0) {
             mainDelayed(remaining + 50) { if (opened != null) refreshStatus() }
         }
-        pairingRequest = runCatching { library.pairingRequest() }.getOrNull()
+        val waiting = runCatching { library.pairingRequest() }
+        // A request that couldn't be read hasn't ended.
+        if (waiting.isSuccess) notePairingEnd(waiting.getOrNull())
+        pairingRequest = waiting.getOrNull()
     }
+
+    /** The request this person is answering or answered, so its end isn't reported as missed. */
+    private var answeredPairing: PairingRequest? = null
+
+    /** Names of devices whose request ended without an answer while the app was locked, until [takeMissedPairings]. */
+    var missedPairings by mutableStateOf(emptyList<String>())
+        private set
+
+    private fun notePairingEnd(next: PairingRequest?) {
+        val before = pairingRequest ?: return
+        if (before == next || before == answeredPairing || !lock.locked) return
+        missedPairings = (missedPairings + before.deviceName).distinct()
+    }
+
+    /** The names in [missedPairings], to tell the person once. Main thread, and only after the unlock. */
+    fun takeMissedPairings(): List<String> = missedPairings.also { missedPairings = emptyList() }
 
     private fun refreshHandoff() {
         handoff = runCatching { library.handoff() }.getOrNull()
@@ -459,11 +481,39 @@ class InkRepository(
 
     fun syncNow() = later { syncNow() }
 
-    /** Turns away a device still waiting to be added, for when "Add a device" closes unanswered. */
-    fun turnAwayPairing() {
+    /**
+     * Answers [seen], the request the person saw ([PairingAnswers] has the checks). Unless it
+     * returns Sent, nothing was answered. Call on the main thread.
+     */
+    suspend fun answerPairing(seen: PairingRequest, accept: Boolean): PairingAnswers.Result {
+        answeredPairing = seen
+        var result: PairingAnswers.Result? = null
+        try {
+            return io { PairingAnswers.answer(this, seen, accept) { lock.locked } }.also { result = it }
+        } finally {
+            if (result != PairingAnswers.Result.Sent && answeredPairing == seen) answeredPairing = null
+        }
+    }
+
+    /**
+     * Turns away [seen] when its question closes unanswered. Not while the app is locked: a
+     * request that waits then is never turned away because of the lock. Main thread.
+     */
+    fun turnAwayPairing(seen: PairingRequest) {
+        if (lock.locked) return
+        answeredPairing = seen
         // Cleared at once, so nothing asks about this device again while the answer goes out.
-        pairingRequest = null
-        later { if (pairingRequest() != null) answerPairing(false) }
+        if (pairingRequest == seen) pairingRequest = null
+        later {
+            val result = runCatching { PairingAnswers.answer(this, seen, accept = false) { lock.locked } }.getOrNull()
+            if (result != PairingAnswers.Result.Sent) {
+                // The app locked just before: the request still waits, so it is asked about after the unlock.
+                mainExecutor.execute {
+                    if (answeredPairing == seen) answeredPairing = null
+                    if (opened != null) refreshStatus()
+                }
+            }
+        }
     }
 
     fun setPosition(path: String, pageId: String?) = later { setPosition(path, pageId) }
@@ -513,8 +563,46 @@ class InkRepository(
      */
     suspend fun finishJoin(joining: Joining, onAdded: () -> Unit = {}) {
         val handle = withContext(Dispatchers.IO) { joining.pending.finish() }
-        onAdded()
-        install(joining.dir, handle)
+        installAfterUnlock(joining.dir, handle, onAdded)
+    }
+
+    /**
+     * Makes a library that was just joined or shared the open one, once the app is unlocked:
+     * what is open doesn't change behind the lock. The screen that asked may close meanwhile, so
+     * this can't be cancelled. If the system ends the app first, [openWaitingLibrary] opens it.
+     */
+    private suspend fun installAfterUnlock(dir: File, handle: InkLibraryHandle, onUnlocked: () -> Unit = {}) =
+        withContext(NonCancellable) {
+            val waits = lock.locked
+            try {
+                if (waits) {
+                    waitingHere = dir.absolutePath
+                    withContext(Dispatchers.IO) { lock.waitingLibrary = dir.absolutePath }
+                    lock.awaitUnlock()
+                }
+                onUnlocked()
+                install(dir, handle)
+                if (waits) withContext(Dispatchers.IO) { lock.waitingLibrary = null }
+            } finally {
+                if (waits) waitingHere = null
+            }
+        }
+
+    /** The folder [installAfterUnlock] is waiting with now, which needs no second opening. */
+    private var waitingHere: String? = null
+
+    /**
+     * Opens a library that arrived while the app was locked when the system ended the app before
+     * the unlock. True when it did. Main thread, after the unlock.
+     */
+    suspend fun openWaitingLibrary(): Boolean {
+        if (lock.locked || waitingHere != null) return false
+        val path = withContext(Dispatchers.IO) { lock.waitingLibrary } ?: return false
+        val there = withContext(Dispatchers.IO) { File(path).list()?.isNotEmpty() == true }
+        // Forgotten only once it is open, so a failed opening is tried again at the next start.
+        if (there) openExisting(path)
+        withContext(Dispatchers.IO) { lock.waitingLibrary = null }
+        return there
     }
 
     /** Gives up on a join; the other device sees this one leave. Safe to call more than once. */
@@ -706,7 +794,7 @@ class InkRepository(
     }
 
     /** Makes [handle], a library the core just made in [dir] (a join or a share), the open one. */
-    suspend fun adopt(dir: File, handle: InkLibraryHandle) = install(dir, handle)
+    suspend fun adopt(dir: File, handle: InkLibraryHandle) = installAfterUnlock(dir, handle)
 
     private suspend fun switchTo(make: (String) -> InkLibraryHandle) {
         val dir = newLibraryDir()
@@ -851,6 +939,7 @@ class InkRepository(
                 cloudFolderOpen = workingCopy != null,
                 deviceLibraryDir = deviceFolder,
                 leftCloudFolder = { locations.current = null },
+                lock = org.inkstead.app.encryption.AppLockGuard(prefs) { org.inkstead.app.encryption.AppLockController.of(app) },
             )
         }
 

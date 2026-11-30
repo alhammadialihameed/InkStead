@@ -359,7 +359,11 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
         runCatching { actions.support.parseInviteLink(link.trim())?.overLan }.getOrNull() ?: CollabText.isLanInvite(link)
     }
 
+    // The other person said yes: the library opens after the unlock, and leaving no longer gives it up.
+    var joined by remember { mutableStateOf(false) }
+
     fun cancel() {
+        if (joined) return
         val s = step
         step = JoinStep.Form
         if (s is JoinStep.Waiting) {
@@ -416,7 +420,9 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                     return@LaunchedEffect
                 }
             if (lib != null) {
+                joined = true
                 runCatching { repository.adopt(w.dir, lib) }
+                    .also { joined = false }
                     .onSuccess {
                         step = JoinStep.Form
                         onJoined()
@@ -636,6 +642,8 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
         if (manage && requests.isNotEmpty()) {
             SheetSection(stringResource(R.string.collab_requests))
             Text(stringResource(R.string.collab_request_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            // Requests come and go: after a change, the buttons wait a moment before they take a tap.
+            val settled = org.inkstead.app.ui.sync.rememberSettled(requests.map { it.id })
             requests.forEach { r ->
                 Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).testTag("request-${r.name}")) {
                     Text(r.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
@@ -647,8 +655,8 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        InkButton(stringResource(R.string.collab_decline), { run { answerJoinRequest(r.id, false) } }, style = InkButtonStyle.Quiet, enabled = !busy)
-                        InkButton(stringResource(R.string.collab_accept), { run { answerJoinRequest(r.id, true) } }, enabled = !busy, modifier = Modifier.testTag("accept-${r.name}"))
+                        InkButton(stringResource(R.string.collab_decline), { run { answerJoinRequest(r.id, false) } }, style = InkButtonStyle.Quiet, enabled = settled && !busy)
+                        InkButton(stringResource(R.string.collab_accept), { run { answerJoinRequest(r.id, true) } }, enabled = settled && !busy, modifier = Modifier.testTag("accept-${r.name}"))
                     }
                 }
             }

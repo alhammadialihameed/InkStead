@@ -73,10 +73,16 @@ fun peerColor(argb: Int): Color = Color(if (argb ushr 24 == 0) argb or (0xFF shl
 
 /** The collaboration calls for the open library, or null when this build has none. */
 @Composable
-fun rememberCollabService(repository: InkRepository): CollabService? =
-    remember(repository, repository.librarySwitches, repository.ready) {
-        if (!repository.ready) null else runCatching { CollabBridge.support?.service(repository.library) }.getOrNull()
+fun rememberCollabService(repository: InkRepository): CollabService? {
+    val lock = org.inkstead.app.encryption.AppLockController.of(androidx.compose.ui.platform.LocalContext.current)
+    return remember(repository, repository.librarySwitches, repository.ready) {
+        if (!repository.ready) {
+            null
+        } else {
+            runCatching { CollabBridge.support?.service(repository.library) }.getOrNull()?.let { AnswersWaitForUnlock(it) { lock.locked } }
+        }
     }
+}
 
 /**
  * The other people in the open library, read again after each presence change and every few

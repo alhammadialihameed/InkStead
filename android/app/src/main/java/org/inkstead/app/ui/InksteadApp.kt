@@ -436,8 +436,25 @@ private fun AppFrameBody(
 
     // A new device asking to be added while Add a device is closed (own cloud, SYN-29).
     var askPairing by remember { mutableStateOf(false) }
-    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen) {
-        if (repository.pairingRequest != null && !repository.addDeviceOpen) askPairing = true
+    // While the app is locked the request waits; the question comes up after the unlock.
+    val appLocked = org.inkstead.inkdesign.LocalAppLocked.current
+    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen, appLocked) {
+        if (repository.pairingRequest != null && !repository.addDeviceOpen && !appLocked) askPairing = true
+    }
+    // One that ended in the meantime is named after the unlock.
+    LaunchedEffect(repository.missedPairings, appLocked) {
+        if (appLocked || repository.missedPairings.isEmpty()) return@LaunchedEffect
+        val names = repository.takeMissedPairings()
+        val text = names.singleOrNull()?.let { uiResources.getString(R.string.pair_missed_one, "\u2068$it\u2069") }
+            ?: uiResources.getString(R.string.pair_missed_many)
+        scope.launch { snackbar.showSnackbar(text, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long) }
+    }
+    // A library that was joined while the app was locked, when the system ended the app before the unlock.
+    LaunchedEffect(repository, appLocked) {
+        if (!appLocked) {
+            runCatching { repository.openWaitingLibrary() }
+                .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.collab_switch_failed)) } }
+        }
     }
 
     fun go(p: Place) {

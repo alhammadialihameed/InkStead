@@ -227,6 +227,8 @@ class AppFrameTest {
         compose.onNodeWithTag("pairingQr").assertIsDisplayed()
         compose.onNodeWithTag("pairDecline").assertTextContains("Not mine")
         compose.onNodeWithTag("pairAdd").assertTextContains("Add", substring = true)
+        // A new request's buttons take a tap only after a moment.
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pairDecline").assertIsEnabled() }.isSuccess }
         compose.onNodeWithTag("pairDecline").performClick()
         waitForTag("pairNewCode")
     }

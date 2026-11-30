@@ -269,6 +269,7 @@ fun InkConsentSheet(
     ticked: Boolean = false,
     onTick: (Boolean) -> Unit = {},
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     ModalBottomSheet(
         onDismissRequest = onNotNow,

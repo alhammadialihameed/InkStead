@@ -22,6 +22,7 @@ import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.inkdesign.InkAskCard
 import org.inkstead.inkdesign.InkAssistAction
+import org.inkstead.inkdesign.mayOpenWindow
 
 /**
  * "Ask about the selection" (AUD-24; `f14_ask_about_the_selection`, `f14_ask_the_answer`; Ali 2026-11-27 S3, S4): the
@@ -79,7 +80,7 @@ fun AskSelectionCard(state: AskState, onClose: () -> Unit, onPutOnPage: (String)
     }
     if (compact) {
         InkBottomSheet(onDismissRequest = onClose) { card(Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4)) }
-    } else {
+    } else if (mayOpenWindow()) {
         val offset = with(LocalDensity.current) { IntOffset(-24.dp.roundToPx(), 96.dp.roundToPx()) }
         Popup(
             alignment = Alignment.TopEnd,

@@ -39,6 +39,7 @@ fun InkPopover(
     offset: IntOffset = IntOffset(0, 0),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     Popup(
         alignment = alignment,

@@ -38,6 +38,7 @@ fun InkDialog(
     modifier: Modifier = Modifier,
     field: (@Composable () -> Unit)? = null,
 ) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     val destructive = actions.any { it.danger }
     val shape = RoundedCornerShape(28.dp)

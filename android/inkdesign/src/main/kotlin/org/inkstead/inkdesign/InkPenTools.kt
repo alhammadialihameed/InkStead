@@ -322,6 +322,7 @@ class InkPaletteItem(val label: String, val onClick: () -> Unit, val icon: Paint
  */
 @Composable
 fun InkQuickPalette(items: List<InkPaletteItem>, current: Int, at: IntOffset, onDismiss: () -> Unit, name: String, radius: Dp = 72.dp) {
+    if (!mayOpenWindow()) return
     val ink = LocalInkColors.current
     Popup(offset = at, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Box(Modifier.size(radius * 2 + 48.dp).semantics { paneTitle = name }) {

@@ -708,7 +708,7 @@ fun InkSharingRow(initials: String, name: String, meta: String, modifier: Modifi
                         Icon(painterResource(InkIcon.ChevronDown.res), contentDescription = null, tint = if (enabled) SharingRowTokens.roleLabel(ink) else SharingRowTokens.disabled(ink), modifier = Modifier.size(16.dp))
                     }
                 }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenu(expanded = mayOpenWindow(open), onDismissRequest = { open = false }) {
                     roles.forEachIndexed { i, r -> DropdownMenuItem(text = { Text(r) }, onClick = { onRole(i); open = false }) }
                 }
             }

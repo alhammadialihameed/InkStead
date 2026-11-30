@@ -84,6 +84,7 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.mayOpenWindow
 
 /**
  * The date and reminder picker (flow 9, Reminder A1): a popover at the task's line with the month
@@ -110,6 +111,7 @@ fun TaskDatePicker(
     /** Where "Other" starts: Settings › Notes and tasks › reminder time. */
     otherTime: LocalTime = LocalTime.of(16, 0),
 ) {
+    if (!mayOpenWindow()) return
     val config = LocalConfiguration.current
     val wide = config.screenWidthDp >= 720
     val positioner = remember(anchor) { PickerPosition(anchor) }

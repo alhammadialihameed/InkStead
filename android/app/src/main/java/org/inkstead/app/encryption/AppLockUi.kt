@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Build
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -80,6 +83,7 @@ import kotlin.coroutines.resume
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.LocalAppLocked
 
 /**
  * The system's check of the person (UI-26, PAG-25): a strong biometric with the screen lock as
@@ -210,9 +214,10 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
 }
 
 /**
- * Over the whole activity: the lock screen as a full-screen dialog (above every sheet and
- * dialog of the app, and touches and pen strokes stop there), and the recents screenshot turned
- * off while the lock is on or a locked notebook is open.
+ * Over the whole activity: the lock screen as a full-screen dialog (touches and pen strokes stop
+ * there), and the recents screenshot turned off while the lock is on or a locked notebook is open.
+ * Nothing of the app shows above it or takes input: windows open before the lock are hidden
+ * ([AppLockCover]), and new ones wait for the unlock (`mayOpenWindow`).
  */
 @Composable
 fun AppLockGate() {
@@ -238,18 +243,44 @@ fun AppLockGate() {
     val scope = rememberCoroutineScope()
     val ask: () -> Unit = { scope.launch { lock.unlock { DeviceAuth.check(activity, title, null) } } }
     LaunchedEffect(Unit) { ask() }
-    InkDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        // Back leaves the app instead of closing the lock.
-        BackHandler { activity.moveTaskToBack(true) }
-        AppLockScreen(onUnlock = ask)
+    // The lock screen is the one window that opens while the app is locked.
+    CompositionLocalProvider(LocalAppLocked provides false) {
+        InkDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            // Back leaves the app instead of closing the lock.
+            BackHandler { activity.moveTaskToBack(true) }
+            CoverOtherWindows(activity)
+            AppLockScreen(onUnlock = ask)
+        }
+    }
+}
+
+/** Inside the lock screen's window: hides the activity's other windows until the unlock. */
+@Composable
+private fun CoverOtherWindows(activity: Activity) {
+    val view = LocalView.current
+    DisposableEffect(view, activity) {
+        val lockScreen = view.rootView
+        val cover = AppLockCover(activity)
+        cover.cover(lockScreen)
+        // Once more after this frame: another window may have opened in the same one.
+        val again = Runnable { cover.cover(lockScreen) }
+        view.post(again)
+        // And when anything takes the focus from the lock screen, or gives it back.
+        val onFocus = ViewTreeObserver.OnWindowFocusChangeListener { cover.cover(lockScreen) }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(onFocus)
+        onDispose {
+            view.removeCallbacks(again)
+            view.viewTreeObserver.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(onFocus)
+            cover.uncover()
+        }
     }
 }
 

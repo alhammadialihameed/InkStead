@@ -4,6 +4,7 @@ package org.inkstead.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -98,6 +99,8 @@ class MainActivity : AppCompatActivity() {
                 LocalWindowTint provides tint,
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
+                // Dialogs, sheets, menus and popups wait for the unlock (InkWindowGate).
+                org.inkstead.inkdesign.LocalAppLocked provides org.inkstead.app.encryption.AppLockController.of(this).locked,
             ) {
                 InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast, paper = settings.theme == ThemeChoice.Paper) {
                     EinkEnvironment(on = display.eink) {
@@ -122,7 +125,8 @@ class MainActivity : AppCompatActivity() {
         resumed++
         // "Remove animations" may have changed while the app was away.
         EinkMotion.readSystemScale(this)
-        TouchGate.dispatcher = { e -> super.dispatchTouchEvent(e) }
+        // Touches held from before the lock don't reach the app behind it.
+        TouchGate.dispatcher = { e -> if (!appLocked) super.dispatchTouchEvent(e) }
     }
 
     override fun onPause() {
@@ -132,8 +136,21 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /** The lock screen has its own window; until that one is up, this one takes no input either. */
+    private val appLocked: Boolean get() = org.inkstead.app.encryption.AppLockController.of(this).locked
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (appLocked && !event.isSystem) true else super.dispatchKeyEvent(event)
+
+    override fun dispatchKeyShortcutEvent(event: KeyEvent): Boolean =
+        if (appLocked) true else super.dispatchKeyShortcutEvent(event)
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
+        if (appLocked) true else super.dispatchGenericMotionEvent(ev)
+
     /** Touches that start while an editor closes wait for the library (see [TouchGate]). */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (appLocked) return true
         // The handwriting queue waits while the screen is touched (scrolling, zooming).
         org.inkstead.app.search.HandwritingQueueEdits.touched()
         if (TouchGate.offer(ev)) return true
