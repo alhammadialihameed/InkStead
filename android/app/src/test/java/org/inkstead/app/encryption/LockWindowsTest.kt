@@ -17,14 +17,22 @@ class LockWindowsTest {
     /** A lock after [minutes], with a clock the test sets. */
     private inner class Lock(minutes: Int) {
         var now = 0L
-        val controller = AppLockController(FakePrefs(), rules) { now }.also { it.save(AppLockSettings(on = true, afterMinutes = minutes)) }
+
+        /** What waits for the end of the system's step, in which it makes a window again. */
+        private val afterStep = ArrayList<() -> Unit>()
+        val controller = AppLockController(FakePrefs(), rules, clock = { now }, afterStep = { afterStep += it }).also { it.save(AppLockSettings(on = true, afterMinutes = minutes)) }
 
         fun at(minute: Double): Lock = apply { now = (minute * 60_000).toLong() }
         fun start(vararg windows: String) = apply { windows.forEach { controller.returned(window = it) } }
         fun stop(vararg windows: String) = apply { windows.forEach { controller.left(window = it) } }
         fun turn(window: String) = apply { controller.left(window = window, madeAgain = true) }
+        fun endStep() = apply {
+            val done = afterStep.toList()
+            afterStep.clear()
+            done.forEach { it() }
+        }
         fun close(window: String) = apply { controller.closed(window = window) }
-        fun unlock(window: String?) = apply { runBlocking { controller.unlock(window) { true } } }
+        fun unlock() = apply { runBlocking { controller.unlock { true } } }
         val locked get() = controller.locked
         fun due(window: String?) = controller.isLockedNow(window)
     }
@@ -105,66 +113,126 @@ class LockWindowsTest {
         assertFalse(away.locked)
     }
 
-    /** AQ-8: a rotation isn't leaving, also with Lock after on Immediately. */
+    /** AQ-8, LW-2: a rotation isn't leaving, however long the step takes, also with Lock after on Immediately. */
     @Test
     fun aWindowThatIsMadeAgainDidNotLeave() {
-        for (minutes in listOf(0, 1)) {
+        for (minutes in listOf(0, 1, 5, 15)) for (takes in listOf(0L, 800L, 6_000L)) {
             val lock = Lock(minutes).start("a")
             lock.now += 1_000
             lock.turn("a")
-            lock.now += 800
+            lock.now += takes
+            lock.start("a").endStep()
+            assertFalse("$minutes, $takes", lock.locked)
             assertFalse(lock.due("a"))
-            assertFalse("$minutes", lock.start("a").locked)
+            // It's on screen as before, so leaving after that counts as always.
+            lock.stop("a")
+            lock.now += minutes * 60_000L
+            assertTrue("$minutes, $takes", lock.start("a").locked)
         }
     }
 
+    /** When the step is over and it isn't back, it left when it stopped. Not a single second is extra. */
     @Test
-    fun oneThatIsNotBackSoonDidLeave() {
-        val lock = Lock(0).start("a").turn("a")
-        lock.now += LockWindows.BRIEF_MS + 1
-        assertTrue(lock.due("a"))
-        assertTrue(lock.due(null))
-        assertTrue(lock.start("a").locked)
+    fun oneThatIsNotBackWhenTheStepEndsDidLeave() {
+        for (seconds in listOf(0L, 1L, 4L, 6L)) {
+            val immediately = Lock(0).start("a").turn("a").endStep()
+            immediately.now += seconds * 1_000
+            assertTrue("$seconds", immediately.due("a"))
+            assertTrue("$seconds", immediately.due(null))
+            assertTrue("$seconds", immediately.start("a").locked)
+        }
+        val lock = Lock(5).start("a").turn("a").at(1.0).endStep()
+        assertFalse(lock.at(4.9).due("a"))
+        assertTrue("from when it stopped, not from when the step ended", lock.at(5.0).start("a").locked)
     }
 
-    /** But a rotation doesn't clear a time that had started. */
+    /** Home right after a rotation, and a rotation while another window is on screen. */
+    @Test
+    fun leavingRightAfterARotationCounts() {
+        val home = Lock(0).start("a").turn("a").start("a").stop("a").endStep()
+        assertTrue(home.due("a"))
+        assertTrue(home.start("a").locked)
+
+        val two = Lock(0).start("a", "b").turn("a").endStep()
+        assertFalse("b is on screen", two.due("b"))
+        assertTrue("a isn't", two.due("a"))
+        assertTrue(two.start("a").locked)
+    }
+
+    @Test
+    fun oneThatClosesWhileItIsMadeAgainKeepsItsTime() {
+        val lock = Lock(5).start("a").turn("a").at(1.0).close("a").endStep()
+        assertFalse(lock.at(4.9).due(null))
+        assertTrue(lock.at(5.0).start("new").locked)
+    }
+
+    /** A rotation or fold doesn't clear a time that had started, also while it's away. */
     @Test
     fun beingMadeAgainDoesNotClearARealTime() {
-        val lock = Lock(5).start("a").stop("a").at(6.0).turn("a")
+        val lock = Lock(5).start("a").stop("a").at(6.0).turn("a").endStep()
         assertTrue(lock.due("a"))
         assertTrue(lock.start("a").locked)
-        val now = Lock(0).start("a").stop("a").turn("a")
-        assertTrue(now.start("a").locked)
+        val sameStep = Lock(5).start("a").stop("a").at(6.0).turn("a").start("a")
+        assertTrue(sameStep.locked)
+        assertTrue(Lock(0).start("a").stop("a").turn("a").start("a").locked)
     }
 
-    /** The device's own PIN screen stops the window. The unlock may come before or after it is back. */
+    /** Without a signal that the step ended, it counts as away at once. */
     @Test
-    fun theDevicesPinScreenDoesNotLockItAgain() {
-        for (unlockFirst in listOf(true, false)) {
-            val lock = Lock(0).start("a").stop("a").at(1.0).start("a")
-            assertTrue(lock.locked)
-            lock.stop("a").at(1.5)
-            if (unlockFirst) {
-                lock.unlock("a")
-                assertFalse(lock.locked)
-                lock.now += 300
-                lock.start("a")
-            } else {
-                lock.start("a")
-                assertTrue(lock.locked)
-                lock.unlock("a")
-            }
-            assertFalse("unlocked first: $unlockFirst", lock.locked)
-            assertFalse(lock.due("a"))
-            // Leaving after that locks as always.
-            assertTrue(lock.stop("a").at(2.0).start("a").locked)
+    fun withoutTheSystemsSignalItCountsAsAway() {
+        val controller = AppLockController(FakePrefs(), rules, clock = { 0L })
+        controller.save(AppLockSettings(on = true, afterMinutes = 0))
+        controller.returned(window = "a")
+        controller.left(window = "a", madeAgain = true)
+        assertTrue(controller.isLockedNow("a"))
+        controller.returned(window = "a")
+        assertTrue(controller.locked)
+    }
+
+    /** Back from the device's own PIN screen before the unlock comes in: the window is on screen, so it stays unlocked. */
+    @Test
+    fun anUnlockInAWindowThatIsBackKeepsItUnlocked() {
+        val lock = Lock(0).start("a").stop("a").at(1.0).start("a")
+        assertTrue(lock.locked)
+        lock.stop("a").at(1.5).start("a").unlock()
+        assertFalse(lock.locked)
+        assertFalse(lock.due("a"))
+        assertTrue("leaving after that locks as always", lock.stop("a").at(2.0).start("a").locked)
+    }
+
+    /** LW-2: an unlock gives no extra time, whichever window is away and however short that is. */
+    @Test
+    fun afterAnUnlockAWindowThatIsStillAwayHasNoExtraTime() {
+        for (seconds in listOf(0L, 1L, 4L)) {
+            val immediately = Lock(0).start("a", "b").stop("a", "b").at(1.0).start("a").unlock()
+            assertFalse(immediately.locked)
+            immediately.now += seconds * 1_000
+            assertTrue("b after $seconds s", immediately.due("b"))
+            assertTrue("all of them lock", immediately.start("b").locked)
+            assertTrue(immediately.due("a"))
         }
+        for (minutes in listOf(1, 5, 15)) for (over in listOf(false, true)) {
+            val lock = Lock(minutes).start("a", "b").stop("a", "b").at(20.0).start("a").unlock()
+            lock.now += minutes * 60_000L - if (over) 0 else 1
+            assertTrue("$minutes, over: $over", lock.start("b").locked == over)
+        }
+    }
+
+    /** An unlock that comes in while its own window is away: the time starts then, as for any other window. */
+    @Test
+    fun anUnlockWhileItsOwnWindowIsAwayGivesNoExtraTimeEither() {
+        val immediately = Lock(0).start("a").stop("a").start("a").stop("a").unlock()
+        assertFalse(immediately.locked)
+        assertTrue(immediately.start("a").locked)
+        val lock = Lock(1).start("a").stop("a").at(1.0).start("a").stop("a").at(2.0).unlock()
+        lock.now += 4_000
+        assertFalse(lock.start("a").locked)
     }
 
     @Test
     fun aCancelledCheckUnlocksNothing() {
         val lock = Lock(0).start("a").stop("a").start("a")
-        runBlocking { lock.controller.unlock("a") { false } }
+        runBlocking { lock.controller.unlock { false } }
         assertTrue(lock.locked)
         assertEquals(0, lock.controller.unlocks)
     }
@@ -174,13 +242,13 @@ class LockWindowsTest {
     fun afterAnUnlockTheOtherWindowsStartAgain() {
         val lock = Lock(5).start("a", "b").stop("a", "b").at(6.0).start("a")
         assertTrue(lock.locked)
-        lock.at(7.0).unlock("a")
+        lock.at(7.0).unlock()
         assertFalse("b was away before the unlock", lock.at(11.0).due("b"))
         assertTrue("b is away for 5 minutes since then", lock.at(12.0).due("b"))
         assertFalse("a is in use", lock.due("a"))
         assertTrue(lock.start("b").locked)
 
-        val immediately = Lock(0).start("a", "b").stop("a", "b").at(1.0).start("a").unlock("a")
+        val immediately = Lock(0).start("a", "b").stop("a", "b").at(1.0).start("a").unlock()
         assertTrue("with no delay, b locks when it comes back", immediately.due("b"))
     }
 
@@ -220,7 +288,7 @@ class LockWindowsTest {
         applied()
         repeat(20) { yield() }
         assertTrue("it is back, but locked", waiting.isActive)
-        lock.controller.unlock("a") { true }
+        lock.controller.unlock { true }
         applied()
         waiting.join()
     }

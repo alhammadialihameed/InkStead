@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
@@ -144,7 +143,7 @@ class QuickCaptureActivity : ComponentActivity() {
         // Someone started a new capture, so an earlier one doesn't open by itself any more.
         if (savedInstanceState == null) LockedCaptures.forgetAll()
         val locks = CaptureLocks.read(this, lockName)
-        LockedCaptures.check(locks, SystemClock.elapsedRealtime())
+        LockedCaptures.check(locks)
         val before = savedInstanceState?.getString(STATE_SHOWN)
         isAppWindow = before == Shown.Full.name
         sawUnlocked = before == UNLOCKED
@@ -239,7 +238,7 @@ class QuickCaptureActivity : ComponentActivity() {
     private fun check(byAnotherWindow: Boolean = false): Boolean {
         if (isFinishing) return false
         val locks = CaptureLocks.read(this, lockName)
-        LockedCaptures.check(locks, SystemClock.elapsedRealtime())
+        LockedCaptures.check(locks)
         if (openAfterUnlock(locks)) return false
         if (shown == Shown.Nothing) {
             if (!waitsToOpen(locks)) finish()
@@ -353,7 +352,7 @@ class QuickCaptureActivity : ComponentActivity() {
             inFront = false
             AppLockController.of(this).left(window = lockName, madeAgain = isChangingConfigurations)
         }
-        LockedCaptures.hidden(lockName, madeAgain = isChangingConfigurations, nowMs = SystemClock.elapsedRealtime())
+        LockedCaptures.hidden(lockName, madeAgain = isChangingConfigurations)
         super.onStop()
     }
 

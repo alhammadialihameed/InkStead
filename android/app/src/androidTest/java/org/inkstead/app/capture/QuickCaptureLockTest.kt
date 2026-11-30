@@ -454,6 +454,21 @@ class QuickCaptureLockTest {
         assertNotNull("its note is still there", repository.library.item(newNote()))
     }
 
+    /** Made again with Lock after on Immediately, the full editor stays. Leaving it locks. */
+    @Test
+    fun theFullEditorStaysWhenItIsMadeAgainAndLocksWhenLeft() {
+        start("notebook")
+        waitFor("the full editor") { exists("more") }
+        instrumentation.runOnMainSync { lock.save(AppLockSettings(on = true, afterMinutes = 0)) }
+        scenario!!.recreate()
+        waitFor("the full editor again") { exists("more") }
+        assertFalse(lock.locked)
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        runCatching { scenario!!.moveToState(Lifecycle.State.RESUMED) }
+        waitFor("it to close") { gone() }
+        assertTrue(lock.locked)
+    }
+
     /** A capture window that comes and goes must not put off the lock of the app's own window. */
     @Test
     fun theFullCaptureDoesNotPutOffAnotherWindowsLock() {

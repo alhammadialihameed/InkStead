@@ -6,7 +6,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import org.inkstead.app.encryption.AppLockController
-import org.inkstead.app.encryption.LockWindows
+import org.inkstead.app.encryption.afterThisStep
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.knowledge.KnowledgeSettings
@@ -103,8 +103,8 @@ internal class Captured(val item: LibraryItem) {
 
 /**
  * The captures made during this one lock. Only these show while something is locked. They belong together only as long
- * as that is certain: a limited screen stayed on screen all the time (one that is made again may take
- * [LockWindows.BRIEF_MS]), and every check saw the same lock. Otherwise the list starts empty. The system's message
+ * as that is certain: a limited screen stayed on screen all the time, and every check saw the same lock. One that the
+ * system makes again stays only in that one step ([hidden]). Otherwise the list starts empty. The system's message
  * that the device was unlocked can come late or never, so nothing depends on it. Only in memory. Main thread.
  *
  * Inkstead's lock coming on while the device stays locked is still the same lock.
@@ -121,8 +121,8 @@ internal object LockedCaptures {
     /** The limited screens that are on screen. */
     private val screens = LinkedHashSet<String>()
 
-    /** When the only limited screen went to be made again; null when none did. */
-    private var madeAgainAtMs: Long? = null
+    /** The ones of [screens] that are being made again. */
+    private val turning = HashSet<String>()
 
     /** The last capture over the device's lock, and the screen it was made in, for "Open after unlocking". */
     private class ToOpen(val capture: Captured, val window: String, var unlocked: Boolean = false)
@@ -140,14 +140,13 @@ internal object LockedCaptures {
     }
 
     /** Called with the locks at each check, before anything shows. An unlock, a new lock or a gap starts the list over. */
-    fun check(now: CaptureLocks, nowMs: Long) {
+    fun check(now: CaptureLocks) {
         val before = last
         last = now
         val same = now.access == CaptureAccess.Limited && before?.access == CaptureAccess.Limited &&
             before.deviceLocked == now.deviceLocked && before.unlocks == now.unlocks &&
             !(before.appLocked == true && now.appLocked == false)
-        val stayed = screens.isNotEmpty() || madeAgainAtMs?.let { nowMs - it in 0..LockWindows.BRIEF_MS } == true
-        if (!same || !stayed) startOver()
+        if (!same || screens.isEmpty()) startOver()
         when {
             now.deviceLocked == null || now.appLocked == null -> toOpen = null
             // A new lock: what waited for the unlock before it doesn't open any more.
@@ -159,13 +158,23 @@ internal object LockedCaptures {
     /** Limited screen [window] is there. */
     fun shown(window: String) {
         screens += window
-        madeAgainAtMs = null
+        turning -= window
     }
 
-    /** Limited screen [window] left the screen. With [madeAgain] the system makes it again at once. */
-    fun hidden(window: String, madeAgain: Boolean, nowMs: Long) {
-        if (!screens.remove(window) || screens.isNotEmpty()) return
-        if (madeAgain) madeAgainAtMs = nowMs else startOver()
+    /**
+     * Limited screen [window] left the screen. With [madeAgain], the system makes it again in this same step. If it
+     * isn't back [afterStep], it left. There is no timer.
+     */
+    fun hidden(window: String, madeAgain: Boolean, afterStep: (() -> Unit) -> Unit = ::afterThisStep) {
+        if (window !in screens) return
+        if (madeAgain) {
+            turning += window
+            afterStep { if (window in turning) hidden(window, madeAgain = false) }
+            return
+        }
+        turning -= window
+        screens -= window
+        if (screens.isEmpty()) startOver()
     }
 
     /** Adds a capture that screen [window] started in lock [from], if that is still this lock. False when it isn't. */

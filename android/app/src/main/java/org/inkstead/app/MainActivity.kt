@@ -25,6 +25,7 @@ import org.inkstead.app.display.EinkOffer
 import org.inkstead.app.display.EyeComfortLayer
 import org.inkstead.app.display.einkAwareRecomposer
 import org.inkstead.app.display.rememberComfortTint
+import org.inkstead.app.encryption.followAppLock
 import org.inkstead.app.encryption.windowKey
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
@@ -47,6 +48,8 @@ class MainActivity : AppCompatActivity() {
         // placeholder; the reader replaces it (Readium's documented pattern).
         supportFragmentManager.fragmentFactory = EpubNavigatorFragment.createDummyFactory()
         super.onCreate(savedInstanceState)
+        // Before anything shows: the app lock follows this window from its very first start.
+        followAppLock()
         // That placeholder must be gone before onResume, or Readium throws: a recreated activity
         // (dark mode switched, rotation, process death) would crash with a book open. The
         // reader composes a new navigator at the saved place.

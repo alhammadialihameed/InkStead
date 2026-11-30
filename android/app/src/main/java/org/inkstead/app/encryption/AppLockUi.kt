@@ -58,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -160,6 +159,11 @@ class AppLockController(
     private val rules: AppLockRules,
     /** Goes on while the device sleeps, and doesn't follow its date and time. */
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * Runs something once the system is done with what it's doing now on the main thread ([afterThisStep]). By default
+     * that's at once, so a window that is made again counts as away.
+     */
+    private val afterStep: (() -> Unit) -> Unit = { it() },
 ) {
     @Volatile
     private var rule = rules.parse(prefs.getString(AppLockSettings.KEY, null))
@@ -233,13 +237,14 @@ class AppLockController(
         change++
     }
 
-    /** [window] left the screen (onStop). With [madeAgain] the system makes it again, as for a rotation. */
-    fun left(nowMs: Long = clock(), window: String = ONE_WINDOW, madeAgain: Boolean = false) =
+    /**
+     * [window] left the screen (onStop). [madeAgain] is the activity's own `isChangingConfigurations` at that moment:
+     * the system stops it, makes it again and starts it in one step. There is no timer: when that step is over and it
+     * isn't back, it left when it stopped.
+     */
+    fun left(nowMs: Long = clock(), window: String = ONE_WINDOW, madeAgain: Boolean = false) {
         update(windows.left(window, nowMs, madeAgain))
-
-    /** [window] goes without having stopped, as when its screen is replaced. */
-    fun gone(window: String, madeAgain: Boolean) {
-        if (windows.isInFront(window)) left(window = window, madeAgain = madeAgain)
+        if (madeAgain) afterStep { update(windows.turned(window)) }
     }
 
     /** [window] is on screen (onStart). Locks the app when that window has been away too long. */
@@ -248,8 +253,8 @@ class AppLockController(
     /** [window] is gone for good (it finished). */
     fun closed(nowMs: Long = clock(), window: String = ONE_WINDOW) = update(windows.closed(window, nowMs))
 
-    /** Asks for the person in [window] and opens the app on success. */
-    suspend fun unlock(window: String? = null, nowMs: () -> Long = clock, check: suspend () -> Boolean) {
+    /** Asks for the person and opens the app on success. */
+    suspend fun unlock(nowMs: () -> Long = clock, check: suspend () -> Boolean) {
         if (!locked || checking) return
         checking = true
         val ok = try {
@@ -257,7 +262,7 @@ class AppLockController(
         } finally {
             checking = false
         }
-        if (ok) update(windows.unlocked(window, nowMs()))
+        if (ok) update(windows.unlocked(nowMs()))
     }
 
     companion object {
@@ -272,12 +277,22 @@ class AppLockController(
                 context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
                 AppLockBridge.rules,
                 clock = android.os.SystemClock::elapsedRealtime,
+                afterStep = ::afterThisStep,
             ).also { shared = it }
         }
     }
 }
 
+/**
+ * Runs [block] on the main thread after what the system is doing there now. Android stops, makes and starts an activity
+ * again in one such step, so after it a window that was made again is back, or it isn't coming back by itself.
+ */
+internal fun afterThisStep(block: () -> Unit) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post(block)
+}
+
 private val windowKeys = WeakHashMap<ComponentActivity, String>()
+private val following = WeakHashMap<ComponentActivity, Boolean>()
 private const val WINDOW_STATE = "org.inkstead.app.lockWindow"
 
 /**
@@ -292,6 +307,27 @@ internal fun ComponentActivity.windowKey(): String = windowKeys.getOrPut(this) {
 }
 
 /**
+ * Tells the app lock when this activity's window comes, goes or closes. Call it in onCreate, right after
+ * super.onCreate: a window that is made again must be back before anything is drawn, so this can't wait for Compose.
+ * Calling it again does nothing. Main thread.
+ */
+internal fun ComponentActivity.followAppLock() {
+    val window = windowKey()
+    if (following.put(this, true) != null) return
+    val lock = AppLockController.of(this)
+    lifecycle.addObserver(
+        LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> lock.returned(window = window)
+                Lifecycle.Event.ON_STOP -> lock.left(window = window, madeAgain = isChangingConfigurations)
+                Lifecycle.Event.ON_DESTROY -> if (isFinishing) lock.closed(window = window)
+                else -> Unit
+            }
+        },
+    )
+}
+
+/**
  * Over the whole activity: the lock screen as a full-screen dialog (above every sheet and
  * dialog of the app, and touches and pen strokes stop there), and the recents screenshot turned
  * off while the lock is on or a locked notebook is open.
@@ -301,30 +337,17 @@ fun AppLockGate() {
     val context = LocalContext.current
     val activity = context.fragmentActivity() ?: return
     val lock = remember { AppLockController.of(context) }
-    val owner = LocalLifecycleOwner.current
-    val window = remember(activity) { activity.windowKey() }
-    DisposableEffect(owner, lock, window) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> lock.left(window = window, madeAgain = activity.isChangingConfigurations)
-                Lifecycle.Event.ON_START -> lock.returned(window = window)
-                Lifecycle.Event.ON_DESTROY -> if (activity.isFinishing) lock.closed(window = window)
-                else -> Unit
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose {
-            owner.lifecycle.removeObserver(observer)
-            // Gone while it was in front: it must not keep the app from counting as away.
-            lock.gone(window, madeAgain = activity.isChangingConfigurations)
-        }
+    // MainActivity did this in onCreate. Any other activity that shows this follows the lock from here on.
+    DisposableEffect(activity) {
+        activity.followAppLock()
+        onDispose { }
     }
     val hide = lock.hidesInAppSwitcher
     LaunchedEffect(hide) { hideFromRecents(activity, hide) }
     if (!lock.locked) return
     val title = stringResource(R.string.applock_check_app)
     val scope = rememberCoroutineScope()
-    val ask: () -> Unit = { scope.launch { lock.unlock(window) { DeviceAuth.check(activity, title, null) } } }
+    val ask: () -> Unit = { scope.launch { lock.unlock { DeviceAuth.check(activity, title, null) } } }
     LaunchedEffect(Unit) { ask() }
     InkDialog(
         onDismissRequest = {},

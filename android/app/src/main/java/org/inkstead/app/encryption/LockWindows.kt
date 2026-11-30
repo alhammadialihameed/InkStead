@@ -6,13 +6,14 @@ package org.inkstead.app.encryption
  * Whether Inkstead is locked, and how long each of its windows has been away (UI-26). The rules:
  *
  * - **Each window has its own time**, from when it leaves the screen until it is back. Another window can't change it.
- * - **When a window comes back and its time is due, Inkstead locks**, so every window does.
+ * - **When a window comes back and its time is due, Inkstead locks**, so every window does. No window gets extra time:
+ *   with "Immediately", any time away is due.
  * - **A window that wasn't there before** has no time of its own. When no other window is on screen, it counts from when
  *   the last one was, also when that one has closed. So closing a window doesn't lose a lock that is due.
- * - **An unlock** starts the time of every window that is still away again: the person was there at that moment. The
- *   window they unlocked in may have left only for the device's own PIN screen, so it gets [BRIEF_MS] to come back.
- * - **A window that is made again** (a rotation, folding or resizing) gets [BRIEF_MS] too. It doesn't count as leaving,
- *   and a time it already had stays. When it doesn't come back in that time, it left when it went.
+ * - **A real unlock** unlocks every window, and starts the time again of each one that is still away.
+ * - **A window that is made again** (a rotation, folding or resizing) isn't away. That only holds in the one step in
+ *   which the system stops it and starts it again. If it isn't back when that step ends ([turned]), it left when it
+ *   stopped. A time that had already started always stays.
  *
  * Times come from a clock that can't be set, so changing the device's time doesn't put off a lock. Nothing here
  * changes: each step gives a new value, so any thread that reads one sees a single moment.
@@ -20,28 +21,28 @@ package org.inkstead.app.encryption
 internal data class LockWindows(
     val locked: Boolean,
     private val front: Set<String> = emptySet(),
-    private val away: Map<String, Left> = emptyMap(),
+    /** When each window that is away left. */
+    private val away: Map<String, Long> = emptyMap(),
     /** When the last window on screen left. Null while one is there, or when there hasn't been one. */
-    private val lastUse: Left? = null,
+    private val lastUse: Long? = null,
+    /** The windows in [front] that are being made again, and when they stopped. */
+    private val turning: Map<String, Long> = emptyMap(),
 ) {
-    /** When a window left; [brief] when it should be right back. */
-    data class Left(val atMs: Long, val brief: Boolean = false)
-
-    val anyInFront: Boolean get() = front.isNotEmpty()
-
-    fun isInFront(window: String): Boolean = window in front
-
-    /** [window] left the screen. With [madeAgain] it is being made again and should be right back. */
+    /** [window] left the screen. With [madeAgain], the system makes it again in this same step: [turned] must follow. */
     fun left(window: String, nowMs: Long, madeAgain: Boolean = false): LockWindows {
+        if (madeAgain && window in front) return copy(turning = turning + (window to (turning[window] ?: nowMs)))
         val rest = front - window
-        val now = Left(nowMs, madeAgain)
         return copy(
             front = rest,
             // It was away already: that time counts, not a later one.
-            away = if (window in away) away else away + (window to now),
-            lastUse = if (rest.isEmpty() && (window in front || lastUse == null)) now else lastUse,
+            away = if (window in away) away else away + (window to nowMs),
+            lastUse = if (rest.isEmpty() && (window in front || lastUse == null)) nowMs else lastUse,
+            turning = turning - window,
         )
     }
+
+    /** The step in which [window] was made again has ended. If it isn't back, it left when it stopped. */
+    fun turned(window: String): LockWindows = turning[window]?.let { left(window, it) } ?: this
 
     /** [window] is back, or there for the first time. Its own time is checked before it goes. */
     fun returned(window: String, nowMs: Long, due: (leftAtMs: Long, nowMs: Long) -> Boolean): LockWindows = copy(
@@ -49,21 +50,16 @@ internal data class LockWindows(
         front = front + window,
         away = away - window,
         lastUse = null,
+        turning = turning - window,
     )
 
     /** [window] is gone for good. When it was the last one, how long Inkstead has been away still counts. */
     fun closed(window: String, nowMs: Long): LockWindows =
-        (if (window in front) left(window, nowMs) else this).let { it.copy(away = it.away - window) }
+        (if (window in front) left(window, turning[window] ?: nowMs) else this).let { it.copy(away = it.away - window) }
 
-    /** The person unlocked Inkstead in [window]; null when it isn't known where. */
-    fun unlocked(window: String?, nowMs: Long): LockWindows {
-        val forPrompt = window != null && window in away
-        return copy(
-            locked = false,
-            away = away.mapValues { (key, _) -> Left(nowMs, brief = key == window) },
-            lastUse = lastUse?.let { Left(nowMs, brief = forPrompt) },
-        )
-    }
+    /** The person unlocked Inkstead. */
+    fun unlocked(nowMs: Long): LockWindows =
+        copy(locked = false, away = away.mapValues { nowMs }, lastUse = lastUse?.let { nowMs })
 
     /**
      * Whether something for [window] must wait for an unlock: Inkstead is locked, or that window would lock it when
@@ -79,11 +75,7 @@ internal data class LockWindows(
             window != null && window in away -> away.getValue(window)
             front.isEmpty() -> lastUse
             else -> null
-        } ?: return false
-        return !(left.brief && nowMs - left.atMs in 0..BRIEF_MS) && due(left.atMs, nowMs)
-    }
-
-    companion object {
-        const val BRIEF_MS = 5_000L
+        }
+        return left != null && due(left, nowMs)
     }
 }
