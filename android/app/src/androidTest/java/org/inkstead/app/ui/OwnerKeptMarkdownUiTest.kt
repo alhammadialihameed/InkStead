@@ -16,12 +16,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.knowledge.KnowledgeNewFlow
+import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.library.SortOrder
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -134,9 +138,12 @@ class OwnerKeptMarkdownUiTest {
         compose.waitForTag("graphFilter")
         compose.onNodeWithTag("graphFilter").performClick()
         compose.waitForTag("graphDaily")
-        compose.onNodeWithTag("graphDaily").performClick()
-        compose.waitForIdle()
-        assertTrue(exists("graphPanel"))
+        // The three switches; what each leaves out is in GraphKindsTest. The menu stays open between them.
+        listOf("graphDaily", "graphHandwriting", "graphFiles").forEach { tag ->
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+        assertTrue(exists("graphFiles"))
     }
 
     @Test
@@ -162,6 +169,13 @@ class OwnerKeptMarkdownUiTest {
         compose.runOnUiThread { repository.library.trashItem(path); repository.changed() }
         compose.waitForTag("fileGone", 15_000)
         compose.onNodeWithTag("fileGone").assertExistsAndAct()
+        // The note is back in the library, with the text that was on screen.
+        compose.waitOrSay("Gone with its text") {
+            compose.runOnUiThread {
+                repository.library.listFolder("", SortOrder.Default).firstOrNull { it.name == "Gone" }
+                    ?.let { repository.library.openNote(it.path).text().contains("Still here") } == true
+            }
+        }
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertExistsAndAct() {
@@ -177,7 +191,20 @@ class OwnerKeptMarkdownUiTest {
         compose.waitForTag("codeOptions", 15_000)
         compose.onNodeWithTag("codeOptions").performClick()
         compose.waitForTag("codeWrap")
-        compose.onNodeWithTag("codeWrap").performClick()
-        compose.waitForNoTag("codeWrap")
+        // Both are kept for every code block. The menu stays open after a tap.
+        val knowledge = KnowledgeSettings.forApp(InstrumentationRegistry.getInstrumentation().targetContext)
+        val wrap = knowledge.bool(KnowledgeSettings.CODE_WRAP)
+        val numbers = knowledge.bool(KnowledgeSettings.CODE_LINE_NUMBERS)
+        try {
+            compose.onNodeWithTag("codeWrap").performClick()
+            compose.waitForIdle()
+            assertEquals(!wrap, knowledge.bool(KnowledgeSettings.CODE_WRAP))
+            compose.onNodeWithTag("codeLineNumbers").performClick()
+            compose.waitForIdle()
+            assertEquals(!numbers, knowledge.bool(KnowledgeSettings.CODE_LINE_NUMBERS))
+        } finally {
+            knowledge.set(KnowledgeSettings.CODE_WRAP, wrap)
+            knowledge.set(KnowledgeSettings.CODE_LINE_NUMBERS, numbers)
+        }
     }
 }
