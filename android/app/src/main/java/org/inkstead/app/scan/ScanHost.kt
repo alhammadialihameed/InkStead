@@ -403,13 +403,11 @@ fun ScanHost(
                             }.onFailure {
                                 // Saving failed: Pick another folder (owner-kept rows, flow 10). The sheet stays open;
                                 // a scan into an open notebook has no folder to pick, so it says so as before.
-                                val noFolder = chosen.destination == ScanDestination.NoteAttachment ||
-                                    (chosen.destination == ScanDestination.NotebookPages && f.origin is ScanOrigin.Notebook)
-                                if (noFolder) {
+                                if (ScanSave.hasFolder(chosen, f.origin)) {
+                                    f.saveFailed = true
+                                } else {
                                     f.saveOpen = false
                                     show(failedText)
-                                } else {
-                                    f.saveFailed = true
                                 }
                             }
                         }

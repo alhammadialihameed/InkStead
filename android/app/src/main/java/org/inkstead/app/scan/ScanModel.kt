@@ -184,6 +184,11 @@ object ScanSave {
         }
     }
 
+    /** Whether the save sheet has a folder to pick, so a failed save can offer another one (owner-kept rows, flow 10). */
+    fun hasFolder(form: SaveForm, origin: ScanOrigin): Boolean =
+        form.destination != ScanDestination.NoteAttachment &&
+            !(form.destination == ScanDestination.NotebookPages && origin is ScanOrigin.Notebook)
+
     /** What the save button can do now; the reason it cannot, when it cannot. */
     fun problem(form: SaveForm, pageCount: Int, intoNotebook: Boolean): SaveProblem? = when {
         pageCount == 0 -> SaveProblem.NoPages

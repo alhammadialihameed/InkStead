@@ -8,6 +8,10 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,6 +27,7 @@ import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,8 +71,11 @@ class OwnerKeptScanUiTest {
             recycle()
         }
         ScanSamples.pending = listOf(photo)
+        val settings = AppSettings.inMemory()
+        val first = OcrBridge.known().firstOrNull()
+        assumeTrue("the reader names its languages", first != null)
         compose.setContent {
-            CompositionLocalProvider(LocalInkRepository provides repository, LocalAppSettings provides AppSettings.inMemory()) {
+            CompositionLocalProvider(LocalInkRepository provides repository, LocalAppSettings provides settings) {
                 InksteadTheme { AppFrame(AppLayout.Sidebar) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
@@ -77,7 +85,9 @@ class OwnerKeptScanUiTest {
             waitFor("scanSaveSheet")
             compose.onNodeWithTag("scanLanguages").performScrollTo().performClick()
             waitFor("ocrLanguages")
+            compose.onNodeWithTag("ocrLanguage-$first").performScrollTo().performClick()
             compose.onNodeWithTag("ocrLanguagesDone").performClick()
+            compose.waitUntil(5_000) { settings.ocrLanguages == listOf(first) }
         } finally {
             // The scan under way outlives the test: throw it away.
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -88,5 +98,25 @@ class OwnerKeptScanUiTest {
                 compose.onNodeWithTag("scanDiscardConfirm").performClick()
             }
         }
+    }
+
+    /** The sheet after a failed save (ScanHost sets saveFailed): it says so, and picking a folder clears it. */
+    @Test
+    fun aFailedSaveAsksForAnotherFolder() {
+        dir = File(context.filesDir, "scan-okr-${System.nanoTime()}").apply { mkdirs() }
+        val repository = InkRepository.inMemory()
+        compose.runOnUiThread { repository.library.createFolder("", "Lab") }
+        val flow = ScanFlow(ScanOrigin.Library(""), dir, system = false).apply { saveFailed = true }
+        var form by mutableStateOf(SaveForm(ScanDestination.Pdf, "Scan", "", recognize = false))
+        compose.setContent {
+            InksteadTheme { ScanSaveSheet(repository, flow, form, onForm = { form = it }, onCancel = {}, onSave = {}) }
+        }
+        waitFor("scanSaveFailed")
+        compose.onNodeWithTag("scanFolder").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Lab")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Lab")).performClick()
+        compose.waitUntil(5_000) { !flow.saveFailed }
+        assertEquals("Lab", form.folder)
+        compose.waitUntil(5_000) { !compose.onAllNodesWithTagSafe("scanSaveFailed") }
     }
 }
