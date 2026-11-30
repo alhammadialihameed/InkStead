@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { webview } from '@kit.ArkWeb';
-import { AUDIENCE_SLIDE_KEY } from './AudienceDisplay';
+import { AUDIENCE_SCROLL_KEY, AUDIENCE_SLIDE_KEY } from './AudienceDisplay';
+import { scrollToScript } from './SlideLogic';
 
 /** What the second display shows during a presentation: the current slide, nothing else. */
 @Entry
 @Component
 struct AudiencePage {
   @StorageProp(AUDIENCE_SLIDE_KEY) @Watch('onSlide') slide: string = '';
+  @StorageProp(AUDIENCE_SCROLL_KEY) @Watch('onSlideScroll') slideScroll: number = 0;
   private controller: webview.WebviewController = new webview.WebviewController();
   private ready: boolean = false;
 
@@ -18,6 +20,19 @@ struct AudiencePage {
       } catch (e) {
         // The next slide tries again.
       }
+    }
+  }
+
+  onSlideScroll(): void {
+    if (!this.ready) {
+      return;
+    }
+    try {
+      this.controller.runJavaScript(scrollToScript(this.slideScroll)).catch(() => {
+        // The next scroll tries again.
+      });
+    } catch (e) {
+      // The web view is going away.
     }
   }
 

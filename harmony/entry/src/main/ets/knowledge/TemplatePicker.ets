@@ -8,16 +8,20 @@ import { edges, folderOf, isolate } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { langOf } from './Dates';
 import { plural } from '../study/StudyText';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
-import { inkContextMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkToast } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { LibraryApi } from '../core/LibraryApi';
+import {
+  BUILT_IN_CATEGORIES, BuiltInTemplate, builtInPath, builtInTemplates, missingBuiltIns, writeBuiltIn
+} from './BuiltInTemplates';
 import {
   InkButton,
   InkButtonVariant,
@@ -70,6 +74,8 @@ export struct TemplatePicker {
   @State picked: string = BLANK;
   @State makeDefault: boolean = false;
   @State sources: Record<string, string> = {};
+  /** Flow 3 (owner-kept row): the built-ins the templates folder has no template of that name for. */
+  @State builtIns: BuiltInTemplate[] = [];
   private answers: Record<string, string> = {};
   private knowledge: Knowledge | undefined = undefined;
 
@@ -91,6 +97,12 @@ export struct TemplatePicker {
         } catch (e) {
           src[t.path] = '';
         }
+      }
+      this.builtIns = missingBuiltIns(
+        builtInTemplates((res: Resource) => getContext(this).resourceManager.getStringSync(res.id)),
+        this.templates.map((t: LibraryItem) => t.name));
+      for (const t of this.builtIns) {
+        src[builtInPath(t, this.folderName)] = t.text;
       }
       this.sources = src;
       if (this.folderDefault.length > 0 && this.templates.some((t: LibraryItem) => t.path === this.folderDefault)) {
@@ -152,8 +164,8 @@ export struct TemplatePicker {
         Scroll() {
           Row({ space: 6 }) {
             this.categoryChip($r('app.string.f3_gallery_all'), '')
-            ForEach(templateCategories(this.templates.map((t: LibraryItem) => t.path), this.folderName), (cat: string) => {
-              this.categoryChip(cat, cat)
+            ForEach(templateCategories(this.allPaths(), this.folderName), (cat: string) => {
+              this.categoryChip(this.categoryLabel(cat), cat)
             }, (cat: string) => cat)
           }
         }
@@ -177,6 +189,12 @@ export struct TemplatePicker {
               this.templateCard(t.path, this.sourceOf(t.path))
             }
           }, (t: LibraryItem) => t.path)
+          ForEach(this.shownBuiltIns(), (t: BuiltInTemplate) => {
+            GridItem() {
+              this.templateCard(builtInPath(t, this.folderName), t.text)
+            }
+            .id(`builtIn-${t.id}`)
+          }, (t: BuiltInTemplate) => t.id)
         }
         .columnsTemplate('repeat(auto-fill, 132)')
         .columnsGap(Spacing.s3)
@@ -221,7 +239,8 @@ export struct TemplatePicker {
       })
       // Flow 3 (owner-kept row, 3:md-template-none): with no templates of your own the button starts a blank note.
       InkButton({
-        label: this.templates.length === 0 ? $r('app.string.okr3_start_blank') : $r('app.string.f3_gallery_use'),
+        label: this.templates.length === 0 && this.picked === BLANK ? $r('app.string.okr3_start_blank') :
+          $r('app.string.f3_gallery_use'),
         variant: InkButtonVariant.PRIMARY,
         controlId: 'galleryUse',
         onTap: () => this.useTemplate()
@@ -285,7 +304,7 @@ export struct TemplatePicker {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
-      Text(path === BLANK ? $r('app.string.f3_gallery_blank_line') : templateSummary(source))
+      Text(path === BLANK ? $r('app.string.f3_gallery_blank_line') : this.builtInAt(path)?.line ?? templateSummary(source))
         .fontSize(TypeSize.caption)
         .fontColor(this.c().onSurfaceMuted)
         .maxLines(2)
@@ -353,7 +372,62 @@ export struct TemplatePicker {
 
   private nameOf(path: string): string {
     const t = this.templates.find((x: LibraryItem) => x.path === path);
-    return t !== undefined ? t.name : '';
+    return t !== undefined ? t.name : this.builtInAt(path)?.name ?? '';
+  }
+
+  private builtInAt(path: string): BuiltInTemplate | undefined {
+    return this.builtIns.find((t: BuiltInTemplate) => builtInPath(t, this.folderName) === path);
+  }
+
+  /** The paths of the templates and of the built-ins, for the category chips. */
+  private allPaths(): string[] {
+    return this.templates.map((t: LibraryItem) => t.path)
+      .concat(this.builtIns.map((t: BuiltInTemplate) => builtInPath(t, this.folderName)));
+  }
+
+  /** A built-in category's chip in the app's language; its folder's name is the same in every language. */
+  private categoryLabel(category: string): ResourceStr {
+    switch (BUILT_IN_CATEGORIES.indexOf(category)) {
+      case 0:
+        return $r('app.string.okr3_tpl_study');
+      case 1:
+        return $r('app.string.okr3_tpl_work');
+      case 2:
+        return $r('app.string.okr3_tpl_personal');
+      default:
+        return category;
+    }
+  }
+
+  private shownBuiltIns(): BuiltInTemplate[] {
+    return this.builtIns.filter((t: BuiltInTemplate) => this.category.length === 0 || t.category === this.category);
+  }
+
+  /** A built-in becomes a file in the templates folder the first time it is used; false when it can't be written. */
+  private keepBuiltIn(): boolean {
+    const t = this.builtInAt(this.picked);
+    const k = this.knowledge;
+    if (t === undefined || k === undefined) {
+      return true;
+    }
+    try {
+      const item = writeBuiltIn(LibraryApi.of(getContext(this)), t, this.folderName);
+      const src: Record<string, string> = {};
+      Object.keys(this.sources).forEach((path: string) => {
+        src[path] = this.sources[path];
+      });
+      src[item.path] = t.text;
+      this.sources = src;
+      this.builtIns = this.builtIns.filter((x: BuiltInTemplate) => x.id !== t.id);
+      this.templates = k.templates();
+      this.picked = item.path;
+      bumpLibrary();
+      return true;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'built-in template failed: %{public}s', errorText(e));
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      return false;
+    }
   }
 
   private sourceOf(path: string): string {
@@ -372,6 +446,9 @@ export struct TemplatePicker {
 
   /** "Use template": keeps or clears the folder default, then asks the title. */
   private useTemplate(): void {
+    if (!this.keepBuiltIn()) {
+      return;
+    }
     const path = this.picked === BLANK ? '' : this.picked;
     if (this.makeDefault && path !== this.folderDefault) {
       this.setFolderDefault(path);
@@ -540,6 +617,7 @@ export struct TemplatePicker {
       InkButton({
         label: confirm,
         variant: InkButtonVariant.PRIMARY,
+        controlId: 'templateConfirm',
         onTap: onConfirm
       })
     }

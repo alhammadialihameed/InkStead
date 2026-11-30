@@ -6,6 +6,7 @@ import { bumpLibrary } from '../common/Breakpoints';
 import { errorText } from '../core/CoreBridge';
 import { applyEdits } from '../core/SyncModel';
 import { WindowEdit, WindowSync } from '../common/WindowSync';
+import { trashedNote } from './FileGone';
 
 const SAVE_DELAY_MS = 800;
 
@@ -15,6 +16,9 @@ const SAVE_DELAY_MS = 800;
  */
 export class NoteSession {
   private note: InkNote | undefined = undefined;
+  private lib: InkLibrary | undefined = undefined;
+  /** When the note was opened: what went to the Trash before is not this note (saveAgain). */
+  private openedAt: number = 0;
   private dirty: boolean = false;
   private saveTimer: number = -1;
   /** M9: tells this session's edits from those of the same note in another window. */
@@ -29,6 +33,8 @@ export class NoteSession {
     try {
       const note = lib.openNote(path);
       this.note = note;
+      this.lib = lib;
+      this.openedAt = Date.now();
       this.path = note.path();
       this.title = note.title();
       this.text = note.text();
@@ -173,10 +179,69 @@ export class NoteSession {
   onSaved: () => void = () => {
   };
 
+  /** A save was held back because the note's file is gone (fileGone). */
+  onFileGone: () => void = () => {
+  };
+
+  /**
+   * The note's file is no longer in the library (flow 3 `3:md-file-gone`). Asked with the core's path, which follows
+   * a rename or a move made anywhere in the app.
+   */
+  fileGone(): boolean {
+    const note = this.note;
+    const lib = this.lib;
+    if (note === undefined || lib === undefined) {
+      return false;
+    }
+    const path = note.path();
+    try {
+      lib.item(path);
+      return false;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /**
+   * File gone › Save again: the note on screen, back in the library. Once the core has seen that the file is gone, the
+   * note is in the Trash: it comes back from there, with its history. Until then saving writes its file again. A new
+   * note is never made at the same path: the core would take this open note for it and put the new note's text in it.
+   * Throws when it can't be written.
+   */
+  saveAgain(): void {
+    const lib = this.lib;
+    let note = this.note;
+    if (lib === undefined || note === undefined) {
+      return;
+    }
+    clearTimeout(this.saveTimer);
+    const text = this.text;
+    const trashed = this.fileGone() ? trashedNote(lib.listTrash(), note.path(), this.openedAt) : undefined;
+    if (trashed !== undefined) {
+      note = lib.openNote(lib.restoreTrash(trashed.id).path);
+      this.note = note;
+      this.path = note.path();
+      this.title = note.title();
+    }
+    // What is on screen wins, with the edits made while the file was gone.
+    if (note.text() !== text) {
+      note.setText(text);
+    }
+    this.text = text;
+    note.save();
+    this.dirty = false;
+    this.onSaved();
+  }
+
   saveNow(): void {
     clearTimeout(this.saveTimer);
     const note = this.note;
     if (note === undefined || !this.dirty) {
+      return;
+    }
+    // Writing would bring a deleted file back before anyone chose to (Save again or Close).
+    if (this.fileGone()) {
+      this.onFileGone();
       return;
     }
     try {
@@ -192,6 +257,7 @@ export class NoteSession {
   close(): void {
     this.saveNow();
     this.note = undefined;
+    this.dirty = false;
   }
 
   /** Takes the note's text again after the core changed it (a restored version, ORG-12). */

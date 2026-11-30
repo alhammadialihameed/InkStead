@@ -71,7 +71,7 @@ import { util } from '@kit.ArkTS';
 import { setStubCodeTheme } from '../core/StubMarkdown';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { Knowledge, parseNaturalDate } from '../knowledge/KnowledgeCore';
-import { KnowledgeKeys, settingBool, settingString } from '../knowledge/KnowledgeSettings';
+import { KnowledgeKeys, setSettingBool, settingBool, settingString } from '../knowledge/KnowledgeSettings';
 import { TemplatePicker } from '../knowledge/TemplatePicker';
 import { formatMoment, isoOfMs, langOf, msOf, shortDateLabel } from '../knowledge/Dates';
 import {
@@ -147,6 +147,8 @@ import { CatalogFonts } from '../canvas/CatalogFonts';
 import { FontOption, normalizedFont, noteFontFamily, noteFontOf, optionFor, previewWords } from '../fonts/FontChoices';
 import { fontMenuOptions, MoreFontsSheet } from '../fonts/FontSheets';
 import {
+  InkBanner,
+  InkBannerKind,
   InkButton,
   InkButtonVariant,
   InkFormatBar,
@@ -157,9 +159,14 @@ import {
   inkPanelShadow
 } from 'inkdesign';
 import { saveAsTemplate, templateName } from '../knowledge/SaveAsTemplate';
+import { dataviewBase } from '../knowledge/DataviewBase';
+import { asksSlideSplit, hasSlideBreaks, SlideSplitChoice, splitSlides } from '../slides/SlideSplit';
+import { SlideSplitSheet } from '../slides/SlideSplitSheet';
 import { PLAIN_DATES, plainDateText } from '../tasks/PlainDate';
 
 const RESTYLE_DELAY_MS = 150;
+/** After a change in the library, before looking whether the note's file is gone (a rename may be under way). */
+const FILE_GONE_DELAY_MS = 700;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
 const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
@@ -314,7 +321,9 @@ export struct MarkdownEditor {
   @State formatRowBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
   @State formatBarW: number = 0;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
-  @StorageProp('inkstead.libraryVersion') @Watch('loadCardMarks') libraryVersion: number = 0;
+  @StorageProp('inkstead.libraryVersion') @Watch('onLibraryChange') libraryVersion: number = 0;
+  /** Back in front: the file may have gone while Inkstead was away (Files, another app, a sync). */
+  @StorageProp('inkstead.foregroundAt') @Watch('checkFileSoon') foregroundAt: number = 0;
   /** The note's card blocks (LRN-03), read again after each save. */
   @State cardMarks: CardMark[] = [];
   // M8: Follow (SYN-26); the authors legend is read again when the text synced.
@@ -405,6 +414,16 @@ export struct MarkdownEditor {
   @State dateSheet: boolean = false;
   @State dateFields: TaskFields = { priority: 0 };
   @State presenting: boolean = false;
+  /** Flow 3 (owner-kept rows): the question before presenting, and what the presentation gets. */
+  @State splitSheet: boolean = false;
+  @State presentText: string = '';
+  @State presentWhole: boolean = false;
+  /** The note's file is gone (`3:md-file-gone`): nothing is saved until Save again or Close. */
+  @State fileGone: boolean = false;
+  private goneTimer: number = -1;
+  /** Block options: the base a Dataview query at the caret would make ('' for none), and line numbers in code. */
+  @State caretBase: string = '';
+  @State codeNumbers: boolean = false;
   @State inkSheet: boolean = false;
   @State inkRequest: InkBlockRequest = new InkBlockRequest('', '', '', 0);
   /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
@@ -476,6 +495,10 @@ export struct MarkdownEditor {
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
+    this.session.onFileGone = () => {
+      this.fileGone = true;
+    };
+    this.codeNumbers = settingBool(appLibrary(getContext(this)), KnowledgeKeys.MD_LINE_NUMBERS, false);
     this.textMenu = new SelectionTextMenu(
       (text: string) => selectionToolsOf(appLibrary(getContext(this)), this.session.path, text, 'markdown'),
       () => this.shownSelection(),
@@ -512,6 +535,7 @@ export struct MarkdownEditor {
     clearTimeout(this.restyleTimer);
     clearTimeout(this.refoldTimer);
     clearTimeout(this.readingTimer);
+    clearTimeout(this.goneTimer);
     clearInterval(this.caretTimer);
     clearTimeout(this.caretSoon);
     this.session.close();
@@ -543,6 +567,8 @@ export struct MarkdownEditor {
   private load(): void {
     const lib = appLibrary(getContext(this));
     this.loaded = this.session.open(lib, this.notePath);
+    clearTimeout(this.goneTimer);
+    this.fileGone = false;
     this.viewsShown = noteViewsShow(aiOf(lib));
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
@@ -585,6 +611,9 @@ export struct MarkdownEditor {
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
+        if (this.fileGone) {
+          this.fileGoneBanner()
+        }
         // M8: who else has this note open, and on which line.
         PeerAvatars({
           item: this.notePath,
@@ -757,6 +786,13 @@ export struct MarkdownEditor {
           this.modeSheet = false;
         }
       }))
+      .bindSheet($$this.splitSheet, this.splitSheetContent(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.splitSheet = false;
+        }
+      }))
       .bindSheet($$this.aiSheet, this.aiSheetContent(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
@@ -776,7 +812,8 @@ export struct MarkdownEditor {
       if (this.presenting) {
         PresentationView({
           notePath: this.session.path,
-          noteText: this.session.text,
+          noteText: this.presentText,
+          wholeNote: this.presentWhole,
           onClose: () => {
             this.presenting = false;
           }
@@ -969,6 +1006,54 @@ export struct MarkdownEditor {
     }
   }
 
+  onLibraryChange(): void {
+    this.loadCardMarks();
+    this.checkFileSoon();
+  }
+
+  checkFileSoon(): void {
+    clearTimeout(this.goneTimer);
+    this.goneTimer = setTimeout(() => this.checkFile(), FILE_GONE_DELAY_MS);
+  }
+
+  private checkFile(): void {
+    if (!this.loaded) {
+      return;
+    }
+    const was = this.fileGone;
+    this.fileGone = this.session.fileGone();
+    if (was && !this.fileGone) {
+      // Back by itself (restored from the Trash, a sync): what was typed meanwhile is saved now.
+      this.session.saveNow();
+    }
+  }
+
+  /** File gone › Save again: the note as it is on screen, back in the library. */
+  private saveNoteAgain(): void {
+    const caret = this.richReady ? this.caretText() : 0;
+    const before = this.session.path;
+    try {
+      this.session.saveAgain();
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'save again failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+      return;
+    }
+    this.fileGone = false;
+    this.spans = markdownSpans(this.session.text);
+    this.refresh(false);
+    if (this.richReady) {
+      this.applyStyledText(Math.min(caret, this.session.text.length));
+    }
+    bumpLibrary();
+    if (this.session.path !== before) {
+      // Its name was taken meanwhile, or its folder is gone: the tab follows, as after a rename.
+      this.title = this.session.title;
+      this.contextLine = folderOf(this.session.path);
+      this.onRenamed(this.session.path);
+    }
+  }
+
   loadCardMarks(): void {
     const path = this.session.path;
     if (path.length === 0) {
@@ -1046,6 +1131,7 @@ export struct MarkdownEditor {
         })
       MenuItem({ content: $r('app.string.kn_present') })
         .onClick(() => this.present())
+        .id('notePresent')
       // UI-27 (f3-m12 "Markdown: font"; provisional: the design has it in "Text and display").
       MenuItem({ content: $r('app.string.fonts_font'), builder: (): void => this.noteFontMenu() })
         .id('noteFont')
@@ -1224,6 +1310,43 @@ export struct MarkdownEditor {
         this.modeSheet = false;
       }
     })
+  }
+
+  @Builder
+  splitSheetContent() {
+    if (this.splitSheet) {
+      SlideSplitSheet({
+        noteText: this.session.text,
+        onStart: (choice: SlideSplitChoice) => {
+          this.splitSheet = false;
+          this.startPresenting(splitSlides(this.session.text, choice), choice === 'whole');
+        },
+        onCancel: () => {
+          this.splitSheet = false;
+        }
+      })
+    }
+  }
+
+  /**
+   * Flow 3 `3:md-file-gone` (owner-kept row): the note's file was deleted outside Inkstead. The note stays on screen;
+   * Save again keeps it, Close leaves it deleted.
+   */
+  @Builder
+  fileGoneBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.okr3_gone_title', isolate(lastSegment(this.session.path))),
+        message: $r('app.string.okr3_gone_line'),
+        actionLabel: $r('app.string.okr3_gone_save'),
+        controlId: 'fileGone',
+        onAction: () => this.saveNoteAgain(),
+        onClose: () => this.close()
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
   }
 
   /** The properties as a line of chips (flow 3, Write A1): the status moves on when tapped. */
@@ -1510,6 +1633,14 @@ export struct MarkdownEditor {
     }
     if (this.caretInCode) {
       this.iconButton(KIcons.copy, $r('app.string.kn_copy_code'), 'fmt-copycode', () => this.copyCode(), false)
+      // Flow 3 `3:md-code` (owner-kept row): the block's menu, beside Copy code.
+      InkFormatTool({
+        icon: IconPaths.settings,
+        label: $r('app.string.okr3_block_options'),
+        controlId: 'fmt-blockoptions',
+        hasMenu: true,
+        menu: (): void => this.blockOptionsMenu()
+      })
     }
     InkFormatTool({
       icon: IconPaths.more,
@@ -1518,6 +1649,26 @@ export struct MarkdownEditor {
       hasMenu: true,
       menu: (): void => this.moreFormatsMenu()
     })
+  }
+
+  @Builder
+  blockOptionsMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.kn_copy_code') })
+        .onClick(() => this.copyCode())
+        .id('blockCopy')
+      MenuItem({ content: $r('app.string.kn_set_line_numbers') })
+        .selectIcon(true)
+        .selected(this.codeNumbers)
+        .onChange((on: boolean) => this.setCodeNumbers(on))
+        .id('blockLineNumbers')
+      // A Dataview query, which Inkstead keeps as text: a base is the live table of notes.
+      if (this.caretBase.length > 0) {
+        MenuItem({ content: $r('app.string.okr3_make_base') })
+          .onClick(() => this.makeBase())
+          .id('blockMakeBase')
+      }
+    }
   }
 
   @Builder
@@ -2055,7 +2206,9 @@ export struct MarkdownEditor {
   /** Which caret-dependent buttons the format bar shows. */
   private updateCaretState(caret: number): void {
     const text = this.session.text;
-    this.caretInCode = this.live.codeAt(text, caret) !== undefined;
+    const block = this.live.codeAt(text, caret);
+    this.caretInCode = block !== undefined;
+    this.caretBase = block !== undefined && block.kind === 'dataview' ? dataviewBase(blockSource(text, block)) : '';
     const b = lineBounds(text, caret);
     this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
     this.headingLevel = headingLevelOf(text.substring(b[0], b[1]));
@@ -2167,7 +2320,9 @@ export struct MarkdownEditor {
     for (const job of collectJobs(body, theme)) {
       service.request(job.kind, job.source, job.display, this.isDark(), '{}', mt, 0, false);
     }
-    const html = readingDocument(body, this.c(), AppSettings.languageTag(), this.layoutRtl, katexCss());
+    this.codeNumbers = settingBool(appLibrary(getContext(this)), KnowledgeKeys.MD_LINE_NUMBERS, false);
+    const html = readingDocument(body, this.c(), AppSettings.languageTag(), this.layoutRtl, katexCss(),
+      this.codeNumbers);
     const root = libraryRootPath();
     const folder = folderOf(this.session.path);
     const base = root.length > 0 ? `file://${root}/${folder.length > 0 ? folder + '/' : ''}` : '';
@@ -3041,9 +3196,62 @@ export struct MarkdownEditor {
     this.openPath(item.path);
   }
 
+  /**
+   * Present (MD-20): a note with `---` lines at once. One without asks where its slides end (flow 3
+   * `3:md-present-split`), unless its headings make no difference: then it is one slide that scrolls.
+   */
   private present(): void {
     this.session.saveNow();
+    const text = this.session.text;
+    if (asksSlideSplit(text)) {
+      this.splitSheet = true;
+      return;
+    }
+    this.startPresenting(text, !hasSlideBreaks(text));
+  }
+
+  private startPresenting(text: string, whole: boolean): void {
+    this.presentText = text;
+    this.presentWhole = whole;
     this.presenting = true;
+  }
+
+  /** Block options › Line numbers in code: the setting of every code block; only the reading view draws them. */
+  private setCodeNumbers(on: boolean): void {
+    if (on === this.codeNumbers) {
+      return;
+    }
+    this.codeNumbers = on;
+    setSettingBool(appLibrary(getContext(this)), KnowledgeKeys.MD_LINE_NUMBERS, on);
+    if (on) {
+      this.toast($r('app.string.okr3_numbers_reading'));
+    }
+  }
+
+  /** Block options › Make a base instead: the query as a base next to the note, embedded in its place (one undo). */
+  private makeBase(): void {
+    const text = this.session.text;
+    const block = this.live.codeAt(text, this.caretText());
+    const yaml = block !== undefined && block.kind === 'dataview' ? dataviewBase(blockSource(text, block)) : '';
+    if (block === undefined || yaml.length === 0) {
+      return;
+    }
+    try {
+      const k = Knowledge.of(getContext(this));
+      const item = k.newBase(folderOf(this.session.path), this.title, 'all');
+      const base = k.openText(item.path);
+      base.setText(yaml);
+      base.save();
+      const embed = `![[${lastSegment(item.path)}]]`;
+      const end = text.substring(block.start, block.end).endsWith('\n') ? '\n' : '';
+      this.applyEdit(new LineEdit(block.start, block.end - block.start, `${embed}${end}`, block.start + embed.length));
+      this.session.saveNow();
+      bumpLibrary();
+      this.toast($r('app.string.okr3_made_base'));
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'make a base failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
   }
 
   private copyCode(): void {

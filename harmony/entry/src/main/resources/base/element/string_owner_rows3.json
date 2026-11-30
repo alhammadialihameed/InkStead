@@ -35,6 +35,166 @@
     {
       "name": "okr3_graph_files",
       "value": "Show PDFs and files"
+    },
+    {
+      "name": "okr3_tpl_study",
+      "value": "Study"
+    },
+    {
+      "name": "okr3_tpl_work",
+      "value": "Work"
+    },
+    {
+      "name": "okr3_tpl_personal",
+      "value": "Personal"
+    },
+    {
+      "name": "okr3_tpl_daily",
+      "value": "Daily note"
+    },
+    {
+      "name": "okr3_tpl_daily_line",
+      "value": "Plan, log and links for today"
+    },
+    {
+      "name": "okr3_tpl_daily_body",
+      "value": "---\ndate: {{date}}\ntags: [daily]\n---\n# {{date}}\n\n## Plan\n- [ ] {{cursor}}\n\n## Log\n\n## Links\n"
+    },
+    {
+      "name": "okr3_tpl_lab",
+      "value": "Lab report"
+    },
+    {
+      "name": "okr3_tpl_lab_line",
+      "value": "Goal, method, data, result"
+    },
+    {
+      "name": "okr3_tpl_lab_body",
+      "value": "---\ncourse: {{prompt:Course}}\ndate: {{date}}\ntags: [lab]\n---\n# {{title}}\n\n> [!note] Goal\n> {{cursor}}\n\n## Method\n- [ ] Set up\n- [ ] Measure three times\n\n## Data\n| Value | Run 1 | Run 2 | Run 3 |\n| --- | --- | --- | --- |\n|  |  |  |  |\n\n## Result\n"
+    },
+    {
+      "name": "okr3_tpl_lecture",
+      "value": "Lecture notes"
+    },
+    {
+      "name": "okr3_tpl_lecture_line",
+      "value": "Cornell style with a summary"
+    },
+    {
+      "name": "okr3_tpl_lecture_body",
+      "value": "---\ncourse: {{prompt:Course}}\ndate: {{date}}\n---\n# {{title}}\n\n## Cues\n\n## Notes\n{{cursor}}\n\n> [!summary] Summary\n> \n"
+    },
+    {
+      "name": "okr3_tpl_meeting",
+      "value": "Meeting"
+    },
+    {
+      "name": "okr3_tpl_meeting_line",
+      "value": "Agenda, notes, decisions"
+    },
+    {
+      "name": "okr3_tpl_meeting_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## Agenda\n- [ ] {{cursor}}\n\n## Notes\n\n## Decisions\n"
+    },
+    {
+      "name": "okr3_tpl_book",
+      "value": "Book notes"
+    },
+    {
+      "name": "okr3_tpl_book_line",
+      "value": "Quotes, ideas and a rating"
+    },
+    {
+      "name": "okr3_tpl_book_body",
+      "value": "---\nauthor: {{prompt:Author}}\ntags: [book]\n---\n# {{title}}\n\n## Quotes\n> {{cursor}}\n\n## Ideas\n\n## Rating\n"
+    },
+    {
+      "name": "okr3_tpl_weekly",
+      "value": "Weekly review"
+    },
+    {
+      "name": "okr3_tpl_weekly_line",
+      "value": "Wins, open loops, next week"
+    },
+    {
+      "name": "okr3_tpl_weekly_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## Wins\n- {{cursor}}\n\n## Open loops\n- [ ] \n\n## Next week\n- [ ] \n"
+    },
+    {
+      "name": "okr3_tpl_project",
+      "value": "Project"
+    },
+    {
+      "name": "okr3_tpl_project_line",
+      "value": "Goal, milestones and tasks"
+    },
+    {
+      "name": "okr3_tpl_project_body",
+      "value": "---\ntags: [project]\n---\n# {{title}}\n\n## Goal\n{{cursor}}\n\n## Milestones\n- [ ] \n\n## Tasks\n- [ ] \n"
+    },
+    {
+      "name": "okr3_split_title",
+      "value": "How should this note split into slides?"
+    },
+    {
+      "name": "okr3_split_line",
+      "value": "It has no --- lines, which usually mark where a slide ends."
+    },
+    {
+      "name": "okr3_split_h1",
+      "value": "At level 1 headings"
+    },
+    {
+      "name": "okr3_split_h2",
+      "value": "At level 2 headings"
+    },
+    {
+      "name": "okr3_split_whole",
+      "value": "One scrolling slide"
+    },
+    {
+      "name": "okr3_split_whole_line",
+      "value": "Whole note"
+    },
+    {
+      "name": "okr3_split_tip",
+      "value": "To choose breaks yourself, add a line with --- where a slide should end."
+    },
+    {
+      "name": "okr3_split_start",
+      "value": "Start"
+    },
+    {
+      "name": "okr3_gone_title",
+      "value": "%s was deleted outside Inkstead."
+    },
+    {
+      "name": "okr3_gone_line",
+      "value": "What you see here is the last version. Save it again to keep it."
+    },
+    {
+      "name": "okr3_gone_save",
+      "value": "Save again"
+    },
+    {
+      "name": "okr3_block_options",
+      "value": "Block options"
+    },
+    {
+      "name": "okr3_make_base",
+      "value": "Make a base instead"
+    },
+    {
+      "name": "okr3_made_base",
+      "value": "Made a base"
+    },
+    {
+      "name": "okr3_numbers_reading",
+      "value": "Line numbers show in the reading view."
+    },
+    {
+      "name": "okr3_view_file",
+      "value": "View file"
     }
   ]
 }

@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "okr3_split_slides",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d شريحة"
+        },
+        {
+          "quantity": "one",
+          "value": "شريحة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "شريحتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d شرائح"
+        },
+        {
+          "quantity": "many",
+          "value": "%d شريحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d شريحة"
+        }
+      ]
+    }
+  ]
+}

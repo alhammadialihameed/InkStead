@@ -251,10 +251,11 @@ export class ImportOutcome {
       importFindings(r).forEach((f: ImportFinding) => {
         const same = out.find((o: ImportFinding) => o.id === f.id);
         if (same === undefined) {
-          out.push(new ImportFinding(f.id, f.count, f.entries.slice()));
+          out.push(new ImportFinding(f.id, f.count, f.entries.slice(), f.files.slice()));
         } else {
           same.count += f.count;
           same.entries = same.entries.concat(f.entries);
+          same.files = same.files.concat(f.files);
         }
       });
     });

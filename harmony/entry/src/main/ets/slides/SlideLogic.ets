@@ -195,6 +195,22 @@ export function fitSlide(boxWidth: number, boxHeight: number, aspect: string): S
   return new SlideFrame(boxWidth, boxWidth / r);
 }
 
+/**
+ * Scrolls a slide that is longer than its frame by `dy` CSS px and gives how far down it is, 0 to 1; 0 for a slide that
+ * fits. The second display follows with scrollToScript.
+ */
+export function scrollByScript(dy: number): string {
+  return '(function(){var s=document.querySelector(".slide.scroll");if(!s)return 0;' +
+    `s.scrollTop+=${Number.isFinite(dy) ? Math.round(dy) : 0};` +
+    'return s.scrollTop/Math.max(1,s.scrollHeight-s.clientHeight);})()';
+}
+
+export function scrollToScript(at: number): string {
+  const to = Number.isFinite(at) ? Math.max(0, Math.min(1, at)) : 0;
+  return '(function(){var s=document.querySelector(".slide.scroll");' +
+    `if(s)s.scrollTop=${to}*(s.scrollHeight-s.clientHeight);})()`;
+}
+
 /** Minutes and seconds since the start, for the presenter's timer. */
 export function elapsedText(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -219,10 +235,11 @@ export function themeColors(theme: string, appDark: boolean): string[] {
 /**
  * The page that shows one slide (or all of them for the PDF export, one per page). The script
  * shrinks the text down to 50 % when it does not fit (MD-20 step 3), then lets it scroll. The
- * PDF page is 16:9 or 4:3 at 1280 px wide.
+ * PDF page is 16:9 or 4:3 at 1280 px wide. `scrolls` is a whole note as one slide (MD-20): its text keeps its size
+ * and scrolls, and its PDF page breaks run on over as many pages as it needs.
  */
 export function slidesDocument(slides: Slide[], theme: string, aspect: string, rtl: boolean, lang: string,
-  extraCss: string, forPrint: boolean): string {
+  extraCss: string, forPrint: boolean, scrolls: boolean = false): string {
   const c = themeColors(theme, theme === 'dark');
   const r = aspectRatio(aspect);
   const w = 1280;
@@ -237,17 +254,20 @@ body { font-family: "Inkstead Text", serif; }
 .slide h3 { font-size: 1.3em; }
 .slide a { color: ${c[2]}; } .slide img { max-width: 100%; max-height: 80vh; }
 .slide.scroll { overflow-y: auto; justify-content: flex-start; }
+.slide.whole .fit { margin: auto 0; }
 p, li, h1, h2, h3, blockquote { unicode-bidi: plaintext; text-align: start; }
 code, pre, .math, .katex { direction: ltr; unicode-bidi: isolate; }
 ${forPrint ? `@page { size: ${w}px ${h}px; margin: 0; } .slide { width: ${w}px; height: ${h}px; ` +
     'page-break-after: always; break-after: page; } .slide .fit { font-size: ' + Math.round(h * 0.032) + 'px; }' : ''}
+${forPrint && scrolls ? '.slide.whole { display: block; height: auto; overflow: visible; }' : ''}
 `;
-  const script = forPrint ? '' : '<script>(function(){var s=document.querySelector(".slide");' +
+  const script = forPrint || scrolls ? '' : '<script>(function(){var s=document.querySelector(".slide");' +
     'var f=document.querySelector(".fit");if(!s||!f)return;var k=1;' +
     'while(k>0.5&&(f.scrollHeight*k>s.clientHeight*0.92||f.scrollWidth*k>s.clientWidth*0.95)){k-=0.05;}' +
     'f.style.transform="scale("+k+")";f.style.width=(100/k)+"%";' +
     'if(f.scrollHeight*k>s.clientHeight){s.classList.add("scroll");}})();</script>';
-  const body = slides.map((s: Slide) => `<section class="slide"><div class="fit">${s.html}</div></section>`).join('');
+  const body = slides.map((s: Slide) => `<section class="slide${scrolls ? ' scroll whole' : ''}"><div class="fit">` +
+    `${s.html}</div></section>`).join('');
   return `<!doctype html><html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">` +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     `<style>${css}</style></head><body>${body}${script}</body></html>`;

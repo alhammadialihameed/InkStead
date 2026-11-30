@@ -1496,6 +1496,7 @@ export struct LibraryView {
           .onClick(() => {
             this.knowledgeAction = 'template';
           })
+          .id('new-template')
         MenuItem({ content: $r('app.string.lib4_import_ellipsis') })
           .onClick(() => this.openImport())
           .id('new-import')

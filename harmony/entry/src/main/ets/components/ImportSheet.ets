@@ -71,6 +71,8 @@ class LookRow {
   title: ResourceStr;
   detail: ResourceStr;
   entries: string[];
+  /** The item each entry is about, for View file, or '' where there is none; in the entries' order. */
+  files: string[] = [];
   /** The path to open ("Open pages"), or ''. */
   open: string = '';
   /** The app whose password is to be removed ("How to unlock"), or ''. */
@@ -1732,14 +1734,27 @@ export struct ImportSheet {
         Text(row.detail)
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        ForEach(row.entries, (e: string) => {
-          Text(e)
-            .fontSize(TypeSize.footnote)
-            .fontFamily('monospace')
-            .fontColor(this.c().onSurfaceMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }, (e: string) => e)
+        ForEach(row.entries, (e: string, n: number) => {
+          Row({ space: Spacing.s2 }) {
+            Text(e)
+              .fontSize(TypeSize.footnote)
+              .fontFamily('monospace')
+              .fontColor(this.c().onSurfaceMuted)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+            // Flow 3 (owner-kept row, 3:md-vault-warnings): the file an entry is about, when it came in.
+            if (n < row.files.length && row.files[n] !== '') {
+              InkButton({
+                label: $r('app.string.okr3_view_file'),
+                variant: InkButtonVariant.QUIET,
+                controlId: `findingFile-${i}-${n}`,
+                onTap: () => this.onOpenPath(row.files[n])
+              })
+            }
+          }
+          .width('100%')
+        }, (e: string, n: number) => `${n}:${e}`)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -1796,6 +1811,7 @@ export struct ImportSheet {
         const icon = f.id === 'encrypted' || f.id === 'encryptedText' ? IconPaths.lock :
           f.id === 'missing' ? IconPaths.image : f.id === 'links' || f.id === 'appLinks' ? IconPaths.link : IconPaths.info;
         const row = new LookRow(icon, findingTitle(f), findingDetail(f, first), f.id === 'plugins' ? [] : f.entries.slice(0, 3));
+        row.files = f.files.slice(0, 3).map((file: string) => this.itemOf(file));
         if (f.id === 'encrypted' || f.id === 'encryptedText') {
           row.unlock = o.app.id !== 'other' ? o.app.title : first.source === 'onenote' ? 'OneNote' :
             first.source === 'evernote' ? 'Evernote' : '';
@@ -1812,6 +1828,12 @@ export struct ImportSheet {
       rows.push(new LookRow(IconPaths.pages, $r('app.string.office_title'), o.officeNote, []));
     }
     return rows;
+  }
+
+  /** The item of an issue's file (View file), '' when it isn't in the library. */
+  private itemOf(file: string): string {
+    const item = file.length > 0 ? LibraryApi.of(getContext(this)).find(file) : undefined;
+    return item !== undefined && item.kind !== 'folder' ? item.path : '';
   }
 
   private headline(o: ImportOutcome): Resource {

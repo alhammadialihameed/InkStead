@@ -21,10 +21,11 @@ export function cssColor(token: string): string {
 /**
  * The reading view document: the core's HTML body wrapped with CSS from the tokens. Every block
  * takes its own direction from its first strong character (UI-08); code and math stay left to
- * right. No scripts run (JavaScript is off in the Web component too).
+ * right. No scripts run (JavaScript is off in the Web component too). `lineNumbers` is the setting
+ * "Line numbers in code" (MD-15).
  */
 export function readingDocument(body: string, colors: ThemeColors, lang: string, rtl: boolean,
-  extraCss: string = ''): string {
+  extraCss: string = '', lineNumbers: boolean = false): string {
   const css = `${readingFontCss()}
 html, body { margin: 0; padding: 0; background: ${cssColor(colors.surface)}; }
 body { color: ${cssColor(colors.onSurface)}; font-family: "Inkstead Text", serif;
@@ -62,7 +63,7 @@ ${extraCss}
 `;
   return `<!doctype html><html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head>` +
-    `<body><article>${body}</article></body></html>`;
+    `<body${lineNumbers ? ' class="code-ln"' : ''}><article>${body}</article></body></html>`;
 }
 
 /** What an inkstead:// link in the reading view asks for. */
@@ -161,6 +162,12 @@ pre.code.numbered code { counter-reset: line; }
 pre.code.numbered .line::before { counter-increment: line; content: counter(line); display: inline-block;
   width: 2.5em; margin-inline-end: 1em; text-align: right; color: ${cssColor(colors.onSurfaceMuted)};
   opacity: 0.7; user-select: none; -webkit-user-select: none; }
+pre.code > .ln { display: none; }
+body.code-ln pre.code { display: flex; gap: 1em; }
+body.code-ln pre.code > .ln { display: block; flex: none; text-align: right; color: ${cssColor(colors.onSurfaceMuted)};
+  user-select: none; -webkit-user-select: none; }
+body.code-ln pre.code > .ln > span { display: block; }
+body.code-ln pre.code > code { flex: 1; }
 pre.code[data-lang]::before { content: attr(data-lang); position: absolute; top: 4px; right: 8px;
   font-size: ${TypeSize.caption}px; color: ${cssColor(colors.onSurfaceMuted)}; }
 pre.code.wrap code { white-space: pre-wrap; }

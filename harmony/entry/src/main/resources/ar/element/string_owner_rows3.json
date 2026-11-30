@@ -35,6 +35,166 @@
     {
       "name": "okr3_graph_files",
       "value": "إظهار ملفات PDF والملفات"
+    },
+    {
+      "name": "okr3_tpl_study",
+      "value": "الدراسة"
+    },
+    {
+      "name": "okr3_tpl_work",
+      "value": "العمل"
+    },
+    {
+      "name": "okr3_tpl_personal",
+      "value": "شخصي"
+    },
+    {
+      "name": "okr3_tpl_daily",
+      "value": "ملاحظة يومية"
+    },
+    {
+      "name": "okr3_tpl_daily_line",
+      "value": "خطة وسجل وروابط لليوم"
+    },
+    {
+      "name": "okr3_tpl_daily_body",
+      "value": "---\ndate: {{date}}\ntags: [daily]\n---\n# {{date}}\n\n## الخطة\n- [ ] {{cursor}}\n\n## السجل\n\n## الروابط\n"
+    },
+    {
+      "name": "okr3_tpl_lab",
+      "value": "تقرير مختبر"
+    },
+    {
+      "name": "okr3_tpl_lab_line",
+      "value": "الهدف والطريقة والبيانات والنتيجة"
+    },
+    {
+      "name": "okr3_tpl_lab_body",
+      "value": "---\ncourse: {{prompt:المقرر}}\ndate: {{date}}\ntags: [lab]\n---\n# {{title}}\n\n> [!note] الهدف\n> {{cursor}}\n\n## الطريقة\n- [ ] تجهيز الأدوات\n- [ ] القياس ثلاث مرات\n\n## البيانات\n| القيمة | القياس 1 | القياس 2 | القياس 3 |\n| --- | --- | --- | --- |\n|  |  |  |  |\n\n## النتيجة\n"
+    },
+    {
+      "name": "okr3_tpl_lecture",
+      "value": "ملاحظات المحاضرة"
+    },
+    {
+      "name": "okr3_tpl_lecture_line",
+      "value": "بأسلوب كورنيل مع ملخص"
+    },
+    {
+      "name": "okr3_tpl_lecture_body",
+      "value": "---\ncourse: {{prompt:المقرر}}\ndate: {{date}}\n---\n# {{title}}\n\n## إشارات\n\n## ملاحظات\n{{cursor}}\n\n> [!summary] الملخص\n> \n"
+    },
+    {
+      "name": "okr3_tpl_meeting",
+      "value": "اجتماع"
+    },
+    {
+      "name": "okr3_tpl_meeting_line",
+      "value": "جدول الأعمال والملاحظات والقرارات"
+    },
+    {
+      "name": "okr3_tpl_meeting_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## جدول الأعمال\n- [ ] {{cursor}}\n\n## ملاحظات\n\n## القرارات\n"
+    },
+    {
+      "name": "okr3_tpl_book",
+      "value": "ملاحظات كتاب"
+    },
+    {
+      "name": "okr3_tpl_book_line",
+      "value": "اقتباسات وأفكار وتقييم"
+    },
+    {
+      "name": "okr3_tpl_book_body",
+      "value": "---\nauthor: {{prompt:المؤلف}}\ntags: [book]\n---\n# {{title}}\n\n## اقتباسات\n> {{cursor}}\n\n## أفكار\n\n## التقييم\n"
+    },
+    {
+      "name": "okr3_tpl_weekly",
+      "value": "مراجعة أسبوعية"
+    },
+    {
+      "name": "okr3_tpl_weekly_line",
+      "value": "الإنجازات والأمور المعلقة والأسبوع القادم"
+    },
+    {
+      "name": "okr3_tpl_weekly_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## الإنجازات\n- {{cursor}}\n\n## الأمور المعلقة\n- [ ] \n\n## الأسبوع القادم\n- [ ] \n"
+    },
+    {
+      "name": "okr3_tpl_project",
+      "value": "مشروع"
+    },
+    {
+      "name": "okr3_tpl_project_line",
+      "value": "الهدف والمراحل والمهام"
+    },
+    {
+      "name": "okr3_tpl_project_body",
+      "value": "---\ntags: [project]\n---\n# {{title}}\n\n## الهدف\n{{cursor}}\n\n## المراحل\n- [ ] \n\n## المهام\n- [ ] \n"
+    },
+    {
+      "name": "okr3_split_title",
+      "value": "كيف تُقسَّم هذه الملاحظة إلى شرائح؟"
+    },
+    {
+      "name": "okr3_split_line",
+      "value": "لا تحتوي على أسطر ---، وهي التي تحدد عادةً نهاية الشريحة."
+    },
+    {
+      "name": "okr3_split_h1",
+      "value": "عند عناوين المستوى 1"
+    },
+    {
+      "name": "okr3_split_h2",
+      "value": "عند عناوين المستوى 2"
+    },
+    {
+      "name": "okr3_split_whole",
+      "value": "شريحة واحدة قابلة للتمرير"
+    },
+    {
+      "name": "okr3_split_whole_line",
+      "value": "الملاحظة كاملة"
+    },
+    {
+      "name": "okr3_split_tip",
+      "value": "لتختار الفواصل بنفسك، أضف سطرًا فيه --- حيث يجب أن تنتهي الشريحة."
+    },
+    {
+      "name": "okr3_split_start",
+      "value": "بدء"
+    },
+    {
+      "name": "okr3_gone_title",
+      "value": "حُذف %s خارج Inkstead."
+    },
+    {
+      "name": "okr3_gone_line",
+      "value": "ما تراه هنا هو آخر نسخة. احفظها مرة أخرى للاحتفاظ بها."
+    },
+    {
+      "name": "okr3_gone_save",
+      "value": "الحفظ مرة أخرى"
+    },
+    {
+      "name": "okr3_block_options",
+      "value": "خيارات الكتلة"
+    },
+    {
+      "name": "okr3_make_base",
+      "value": "إنشاء قاعدة بيانات بدلًا من ذلك"
+    },
+    {
+      "name": "okr3_made_base",
+      "value": "أُنشئت قاعدة بيانات"
+    },
+    {
+      "name": "okr3_numbers_reading",
+      "value": "تظهر أرقام الأسطر في عرض القراءة."
+    },
+    {
+      "name": "okr3_view_file",
+      "value": "عرض الملف"
     }
   ]
 }

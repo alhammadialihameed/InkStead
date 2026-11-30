@@ -35,6 +35,166 @@
     {
       "name": "okr3_graph_files",
       "value": "Pdf's en bestanden tonen"
+    },
+    {
+      "name": "okr3_tpl_study",
+      "value": "Studie"
+    },
+    {
+      "name": "okr3_tpl_work",
+      "value": "Werk"
+    },
+    {
+      "name": "okr3_tpl_personal",
+      "value": "Persoonlijk"
+    },
+    {
+      "name": "okr3_tpl_daily",
+      "value": "Dagnotitie"
+    },
+    {
+      "name": "okr3_tpl_daily_line",
+      "value": "Plan, logboek en links voor vandaag"
+    },
+    {
+      "name": "okr3_tpl_daily_body",
+      "value": "---\ndate: {{date}}\ntags: [daily]\n---\n# {{date}}\n\n## Plan\n- [ ] {{cursor}}\n\n## Logboek\n\n## Links\n"
+    },
+    {
+      "name": "okr3_tpl_lab",
+      "value": "Labverslag"
+    },
+    {
+      "name": "okr3_tpl_lab_line",
+      "value": "Doel, methode, gegevens, resultaat"
+    },
+    {
+      "name": "okr3_tpl_lab_body",
+      "value": "---\ncourse: {{prompt:Vak}}\ndate: {{date}}\ntags: [lab]\n---\n# {{title}}\n\n> [!note] Doel\n> {{cursor}}\n\n## Methode\n- [ ] Opstelling maken\n- [ ] Drie keer meten\n\n## Gegevens\n| Waarde | Meting 1 | Meting 2 | Meting 3 |\n| --- | --- | --- | --- |\n|  |  |  |  |\n\n## Resultaat\n"
+    },
+    {
+      "name": "okr3_tpl_lecture",
+      "value": "Collegeaantekeningen"
+    },
+    {
+      "name": "okr3_tpl_lecture_line",
+      "value": "Cornell-stijl met een samenvatting"
+    },
+    {
+      "name": "okr3_tpl_lecture_body",
+      "value": "---\ncourse: {{prompt:Vak}}\ndate: {{date}}\n---\n# {{title}}\n\n## Kernwoorden\n\n## Aantekeningen\n{{cursor}}\n\n> [!summary] Samenvatting\n> \n"
+    },
+    {
+      "name": "okr3_tpl_meeting",
+      "value": "Vergadering"
+    },
+    {
+      "name": "okr3_tpl_meeting_line",
+      "value": "Agenda, aantekeningen, besluiten"
+    },
+    {
+      "name": "okr3_tpl_meeting_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## Agenda\n- [ ] {{cursor}}\n\n## Aantekeningen\n\n## Besluiten\n"
+    },
+    {
+      "name": "okr3_tpl_book",
+      "value": "Boeknotities"
+    },
+    {
+      "name": "okr3_tpl_book_line",
+      "value": "Citaten, ideeën en een beoordeling"
+    },
+    {
+      "name": "okr3_tpl_book_body",
+      "value": "---\nauthor: {{prompt:Auteur}}\ntags: [book]\n---\n# {{title}}\n\n## Citaten\n> {{cursor}}\n\n## Ideeën\n\n## Beoordeling\n"
+    },
+    {
+      "name": "okr3_tpl_weekly",
+      "value": "Weekoverzicht"
+    },
+    {
+      "name": "okr3_tpl_weekly_line",
+      "value": "Successen, open eindjes, volgende week"
+    },
+    {
+      "name": "okr3_tpl_weekly_body",
+      "value": "---\ndate: {{date}}\n---\n# {{title}}\n\n## Successen\n- {{cursor}}\n\n## Open eindjes\n- [ ] \n\n## Volgende week\n- [ ] \n"
+    },
+    {
+      "name": "okr3_tpl_project",
+      "value": "Project"
+    },
+    {
+      "name": "okr3_tpl_project_line",
+      "value": "Doel, mijlpalen en taken"
+    },
+    {
+      "name": "okr3_tpl_project_body",
+      "value": "---\ntags: [project]\n---\n# {{title}}\n\n## Doel\n{{cursor}}\n\n## Mijlpalen\n- [ ] \n\n## Taken\n- [ ] \n"
+    },
+    {
+      "name": "okr3_split_title",
+      "value": "Hoe moet deze notitie in dia's worden verdeeld?"
+    },
+    {
+      "name": "okr3_split_line",
+      "value": "Er staan geen ---regels in, die meestal het einde van een dia aangeven."
+    },
+    {
+      "name": "okr3_split_h1",
+      "value": "Bij koppen van niveau 1"
+    },
+    {
+      "name": "okr3_split_h2",
+      "value": "Bij koppen van niveau 2"
+    },
+    {
+      "name": "okr3_split_whole",
+      "value": "Eén scrollende dia"
+    },
+    {
+      "name": "okr3_split_whole_line",
+      "value": "Hele notitie"
+    },
+    {
+      "name": "okr3_split_tip",
+      "value": "Wil je zelf kiezen? Zet een regel met --- waar een dia moet eindigen."
+    },
+    {
+      "name": "okr3_split_start",
+      "value": "Starten"
+    },
+    {
+      "name": "okr3_gone_title",
+      "value": "%s is buiten Inkstead verwijderd."
+    },
+    {
+      "name": "okr3_gone_line",
+      "value": "Wat je hier ziet is de laatste versie. Sla die opnieuw op om hem te houden."
+    },
+    {
+      "name": "okr3_gone_save",
+      "value": "Opnieuw opslaan"
+    },
+    {
+      "name": "okr3_block_options",
+      "value": "Blokopties"
+    },
+    {
+      "name": "okr3_make_base",
+      "value": "Er een database van maken"
+    },
+    {
+      "name": "okr3_made_base",
+      "value": "Database gemaakt"
+    },
+    {
+      "name": "okr3_numbers_reading",
+      "value": "Regelnummers staan in de leesweergave."
+    },
+    {
+      "name": "okr3_view_file",
+      "value": "Bestand bekijken"
     }
   ]
 }

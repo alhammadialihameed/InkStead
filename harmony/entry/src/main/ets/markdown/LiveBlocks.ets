@@ -460,11 +460,11 @@ export class LiveBlocks {
     return out;
   }
 
-  /** The code block around a text offset, if any (for "Copy code"). */
+  /** The code block or Dataview query around a text offset, if any (Copy code, Block options). */
   codeAt(text: string, offset: number): MdBlock | undefined {
     this.update(text);
-    return topLevelBlocks(this.blocks).find((b: MdBlock) => b.kind === 'code' && offset >= b.start &&
-      offset <= b.end);
+    return topLevelBlocks(this.blocks).find((b: MdBlock) => (b.kind === 'code' || b.kind === 'dataview') &&
+      offset >= b.start && offset <= b.end);
   }
 
   /** The ink block whose picture is at a text offset, if any. */

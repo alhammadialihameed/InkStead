@@ -39,28 +39,44 @@ export class ImportFinding {
   id: string;
   count: number;
   entries: string[];
+  /** Where the file each entry is about is when it came in, in the same order; empty when they are no files. */
+  files: string[];
 
-  constructor(id: string, count: number, entries: string[]) {
+  constructor(id: string, count: number, entries: string[], files: string[] = []) {
     this.id = id;
     this.count = count;
     this.entries = entries;
+    this.files = files;
   }
+}
+
+/**
+ * Where an issue's file is in the library if it came in (View file, flow 3 `3:md-vault-warnings`): a link's note has its
+ * item path already; another entry has its place in the source, so in the folder of the import.
+ */
+export function issueFile(file: string, folder: string): string {
+  return file.length === 0 || folder.length === 0 || file.startsWith(`${folder}/`) ? file : `${folder}/${file}`;
 }
 
 export function importFindings(report: ImportReport): ImportFinding[] {
   const of = (kind: string): ImportIssue[] => report.issues.filter((i: ImportIssue) => i.kind === kind);
   const paths = (list: ImportIssue[]): string[] => list.map((i: ImportIssue) => i.path);
+  const files = (list: ImportIssue[]): string[] => list.map((i: ImportIssue) => issueFile(i.path, report.folder));
   const out: ImportFinding[] = [];
   const links = Number(report.unresolvedLinks);
   if (links > 0) {
-    out.push(new ImportFinding('links', links, of('unresolvedLink').map((i: ImportIssue) => `${i.path}: ${i.detail}`)));
+    const unresolved = of('unresolvedLink');
+    out.push(new ImportFinding('links', links, unresolved.map((i: ImportIssue) => `${i.path}: ${i.detail}`),
+      files(unresolved)));
   }
   const groups: string[][] = [['unsafe', 'unsafePath'], ['encrypted', 'encrypted'], ['unreadable', 'unreadable'],
     ['encryptedText', 'encryptedText'], ['missing', 'missingAttachment']];
   for (const g of groups) {
     const list = of(g[1]);
     if (list.length > 0) {
-      out.push(new ImportFinding(g[0], list.length, paths(list)));
+      // What was unsafe, encrypted or unreadable did not come in, so there is no file to view.
+      const cameIn = g[0] === 'encryptedText' || g[0] === 'missing';
+      out.push(new ImportFinding(g[0], list.length, paths(list), cameIn ? files(list) : []));
     }
   }
   // From other note apps (ORG-19): the entry names what was left out.
@@ -68,7 +84,8 @@ export function importFindings(report: ImportReport): ImportFinding[] {
   for (const g of detailed) {
     const list = of(g[1]);
     if (list.length > 0) {
-      out.push(new ImportFinding(g[0], list.length, list.map((i: ImportIssue) => `${i.path}: ${i.detail}`)));
+      out.push(new ImportFinding(g[0], list.length, list.map((i: ImportIssue) => `${i.path}: ${i.detail}`),
+        files(list)));
     }
   }
   const settings = of('appSettings');

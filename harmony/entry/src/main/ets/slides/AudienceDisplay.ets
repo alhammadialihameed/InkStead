@@ -7,6 +7,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 /** AppStorage key the audience page shows: the current slide's whole HTML document. */
 export const AUDIENCE_SLIDE_KEY = 'inkstead.audienceSlide';
+/** AppStorage key: how far down the current slide is scrolled, 0 to 1. */
+export const AUDIENCE_SCROLL_KEY = 'inkstead.audienceScroll';
 const WINDOW_NAME = 'inkstead-audience';
 
 /**
@@ -53,7 +55,13 @@ export class AudienceDisplay {
   }
 
   show(doc: string): void {
+    AppStorage.setOrCreate<number>(AUDIENCE_SCROLL_KEY, 0);
     AppStorage.setOrCreate<string>(AUDIENCE_SLIDE_KEY, doc);
+  }
+
+  /** The slide on the second display, as far down as the one here. */
+  scrollTo(at: number): void {
+    AppStorage.setOrCreate<number>(AUDIENCE_SCROLL_KEY, at);
   }
 
   close(): void {

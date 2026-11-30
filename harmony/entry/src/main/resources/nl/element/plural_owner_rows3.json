@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "okr3_split_slides",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d dia"
+        },
+        {
+          "quantity": "other",
+          "value": "%d dia's"
+        }
+      ]
+    }
+  ]
+}

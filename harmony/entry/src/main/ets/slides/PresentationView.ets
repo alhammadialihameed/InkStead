@@ -27,7 +27,9 @@ import { richBlocksCss } from '../markdown/ReadingPage';
 import { fillRendered } from '../markdown/RenderJobs';
 import { RenderService } from '../markdown/RenderService';
 import { AudienceDisplay } from './AudienceDisplay';
-import { elapsedText, fitSlide, SlideFrame, slideAfterSwipe, slidesDocument, stepForKey } from './SlideLogic';
+import {
+  elapsedText, fitSlide, scrollByScript, SlideFrame, slideAfterSwipe, slidesDocument, stepForKey
+} from './SlideLogic';
 import { InkToolbarButton } from 'inkdesign';
 
 /** createPdf counts in inches; 13.333 x 7.5 is a 16:9 page at 96 dpi for 1280 px. */
@@ -112,6 +114,8 @@ export struct PresentationView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop notePath: string = '';
   @Prop noteText: string = '';
+  /** The whole note as one slide that scrolls (MD-20: a note without slide breaks). */
+  @Prop wholeNote: boolean = false;
   onClose: () => void = () => {
   };
 
@@ -143,6 +147,8 @@ export struct PresentationView {
   private canvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.canvasSettings);
   private audience: AudienceDisplay = new AudienceDisplay();
   private box: number[] = [0, 0];
+  /** Where the finger was at the last scroll of the slide. */
+  private panY: number = 0;
 
   aboutToAppear(): void {
     const k = Knowledge.of(getContext(this));
@@ -234,6 +240,17 @@ export struct PresentationView {
           .onActionEnd((e: GestureEvent) => {
             if (!this.inkOn && !this.laserOn) {
               this.go(slideAfterSwipe(this.index, this.deck.slides.length, e.offsetX, this.deck.rtl) - this.index);
+            }
+          }),
+        // A slide longer than its frame scrolls: a whole note, or text that doesn't fit at its smallest size.
+        PanGesture({ direction: PanDirection.Vertical, distance: 8 })
+          .onActionStart(() => {
+            this.panY = 0;
+          })
+          .onActionUpdate((e: GestureEvent) => {
+            if (!this.inkOn && !this.laserOn) {
+              this.scrollSlide(this.panY - e.offsetY);
+              this.panY = e.offsetY;
             }
           }),
         TapGesture()
@@ -381,7 +398,7 @@ export struct PresentationView {
     });
     const css = `${readingFontCss()}\n${richBlocksCss(inkColors(this.colorMode))}`;
     return slidesDocument(filled, this.deck.theme, this.deck.aspect, this.deck.rtl, AppSettings.languageTag(), css,
-      forPrint);
+      forPrint, this.wholeNote);
   }
 
   private show(): void {
@@ -419,6 +436,19 @@ export struct PresentationView {
     }
   }
 
+  /** Scrolls the slide here and on the second display; a slide that fits stays. */
+  private scrollSlide(dy: number): void {
+    try {
+      this.web.runJavaScript(scrollByScript(dy)).then((at: string) => {
+        this.audience.scrollTo(Number(at));
+      }).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'slide scroll failed: %{public}s', e.message);
+      });
+    } catch (e) {
+      // The web view is not ready yet.
+    }
+  }
+
   private currentNotes(): string {
     const s = this.deck.slides;
     return this.index < s.length ? s[this.index].notes : '';
@@ -435,7 +465,12 @@ export struct PresentationView {
     }
     const step = stepForKey(name);
     if (step !== 0) {
-      this.go(step);
+      if (this.wholeNote) {
+        // One slide: the keys and clickers go down and up in it, most of a frame at a time.
+        this.scrollSlide(step * this.frame.height * 0.8);
+      } else {
+        this.go(step);
+      }
       return true;
     }
     return false;
