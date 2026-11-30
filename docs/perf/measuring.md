@@ -49,15 +49,20 @@ frame starts, and `first screen shown N ms after launch` when the frame after it
 is on the display. The app counts a launch as stuck when it ends within 10 seconds, and opens in safe mode after two (no
 tabs restored); leave at least 12 seconds between cold starts.
 
-On Android the performance notebook and the frame counter answer their launch extras only in a debug build, or in a
-release build made for measuring:
+On Android the launch extras (the performance notebook, the frame counter and the others below) work only in a debug
+build: any app can start Inkstead's main activity and send them. Since 30 November 2026 that also holds for the release
+build made for measuring, which used to answer them:
 
 ```sh
 cd android
 ./gradlew assembleRelease -Pinkstead.signReleaseWithDebugKey=true -Pinkstead.perfHooks=true
 adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell am start -n org.inkstead.app/.MainActivity --ez demo.perf true --ez perf.frames true
+adb shell am start -n org.inkstead.app/.MainActivity
 ```
+
+Make the performance notebook in the debug build first. The release build has no `InksteadPerf` frame and ink numbers.
+`am start -W`, `dumpsys gfxinfo` and Perfetto don't need the extras. The extras are read through `DebugExtras`
+(`perf/DebugExtras.kt`); `tools/design/check_android_launch_extras.py` fails when one is read another way.
 
 Signed with the debug key, it installs over the debug build and keeps the library. Such a build is also profileable
 from the shell, so argent's `native-profiler-start` (Perfetto) gets stacks from it. To measure as a store install does,

@@ -41,6 +41,10 @@ jobs:
       - name: A control's edge is never `outline` alone (editor and InkDesign)
         run: python tools/design/check_outline_edges.py
 
+      # MainActivity is exported: any app can start it with any extra.
+      - name: Test launch extras are for debug builds only (Android)
+        run: python tools/design/check_android_launch_extras.py
+
       # Every platform: Android's and HarmonyOS's settings-search words are their own since 29 November.
       - name: Every string uses its own platform's words (ready-for-1.0, section 3)
         run: python tools/design/check_words.py --platform apple --platform android --platform harmony
