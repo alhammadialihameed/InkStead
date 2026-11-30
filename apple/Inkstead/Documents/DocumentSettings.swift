@@ -45,6 +45,18 @@ enum DocumentSettings {
         defaults.object(forKey: newBookTextSizeKey) as? Double ?? 1
     }
 
+    /// The size a book opens at, and whether the book is new. A book is new only with no saved text size, reading
+    /// position, highlight or bookmark, not even from another device (`hasReadingState`). Any other book opens at its
+    /// own size, else at the last size picked in any book, as before this setting. When something can't be read, the
+    /// book is not new.
+    static func bookTextSize(book: String, defaults: UserDefaults = .standard,
+                             hasReadingState: () throws -> Bool) -> (size: Double, isNew: Bool) {
+        let saved = defaults.object(forKey: book + ".font")
+        if let size = saved as? Double { return (size, false) }
+        if saved == nil, let read = try? hasReadingState(), !read { return (newBookTextSize(defaults), true) }
+        return (defaults.object(forKey: "epub.font") as? Double ?? 1, false)
+    }
+
     static func pageTurn(_ defaults: UserDefaults = .standard) -> PageTurn {
         defaults.string(forKey: pageTurnKey).flatMap(PageTurn.init(rawValue:)) ?? .scroll
     }

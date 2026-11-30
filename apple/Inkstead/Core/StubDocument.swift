@@ -322,6 +322,12 @@ final class StubDocumentBackend: DocumentBackend {
         locked { state.position }
     }
 
+    func hasReadingState() throws -> Bool {
+        locked {
+            state.position != nil || state.readingPage != nil || !state.highlights.isEmpty || !state.bookmarks.isEmpty
+        }
+    }
+
     func setEpubPosition(_ position: EpubPosition) throws {
         locked { state.position = position }
     }

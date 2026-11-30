@@ -5,9 +5,25 @@ import Foundation
 #if DEBUG
 extension DemoContent {
     /// For EpubReaderUITests (`-demo.epubReader`): a small book of two chapters with a table of contents.
+    /// With `-demo.epubOpenedBefore`, it is as a build without "Text size for new books" leaves a book that was opened
+    /// but never changed: a reading position, no size of its own, and 150 % picked last in another book.
     static func seedEpubReader(_ backend: LibraryBackend) {
         let name = "Timekeeping.epub"
         guard (try? backend.item(name)) == nil else { return }
+        // The sizes outlive `-library.reset`; without this, a second run on a simulator finds the book's old size.
+        let defaults = UserDefaults.standard
+        for key in [EpubReaderModel.settingsKey(name) + ".font", "epub.font", DocumentSettings.newBookTextSizeKey] {
+            defaults.removeObject(forKey: key)
+        }
+        defer {
+            if ProcessInfo.processInfo.arguments.contains("-demo.epubOpenedBefore") {
+                defaults.set(1.5, forKey: "epub.font")
+                if let book = try? backend.documents?.openDocument(name) {
+                    try? book.setEpubPosition(EpubPosition(href: "OEBPS/ch1.xhtml", cfi: "", progression: 0))
+                    try? book.close()
+                }
+            }
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try? DemoEpub.book().write(to: url)
         _ = try? backend.importFile(at: url.path(percentEncoded: false), into: "")
