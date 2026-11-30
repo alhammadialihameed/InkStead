@@ -1935,6 +1935,24 @@ fn a_scanned_page_is_searchable_when_asked() {
             assert!(!dark_at(&out, page, 110.0, 112.0));
         }
     }
+    // Tape over a word, unless the export leaves the ink out.
+    let (book, page) = doc.ink_page(0).unwrap();
+    {
+        let nb = lock(&book);
+        let editor = nb.open_editor(&page).unwrap();
+        let mut editor = lock(&editor);
+        let points: Vec<InkPoint> = (0..17)
+            .map(|i| InkPoint::new(70.0 + f64::from(i) * 5.0, 110.0, i * 8))
+            .collect();
+        let tape = StrokeStyle::for_pen(Tool::Tape, Color::parse("#FFD166").unwrap(), 30.0);
+        editor.add_stroke(tape, points).unwrap();
+        editor.save().unwrap();
+    }
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), ["", "gravity"]);
+    options.ink = false;
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), ["pendulum", "gravity"]);
     // Only the chosen pages.
     options.pages = vec![1];
     doc.export_pdf_with(&out, &options).unwrap();

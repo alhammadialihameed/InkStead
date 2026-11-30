@@ -50,6 +50,7 @@ pub(crate) struct ExportStroke {
     pub color: Rgba,
     /// Highlighter strokes multiply with the page.
     pub multiply: bool,
+    pub tape: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

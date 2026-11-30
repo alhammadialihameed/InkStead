@@ -107,9 +107,7 @@ fn is_shown(
         return false;
     }
     let area = union(&word.bbox, &ink);
-    if let Some((w, h)) = size
-        && !(area[0] >= -EDGE && area[1] >= -EDGE && area[2] <= w + EDGE && area[3] <= h + EDGE)
-    {
+    if size.is_some_and(|size| !on_page(&area, size)) {
         return false;
     }
 
@@ -152,6 +150,55 @@ fn is_shown(
     let hidden = covered.iter().filter(|c| **c).count();
     let side = (word.bbox[2] - word.bbox[0]).max(word.bbox[3] - word.bbox[1]);
     hidden * 10 < points.len() && through < side * 3.0
+}
+
+/// Whether a recognized word of a scanned page of `size` is on the page and
+/// can still be read under `strokes`, the ink its export draws over it. The
+/// word is part of the picture, so its place is all there is to go by: no
+/// tape over any of it, and no other ink over a quarter of its box or
+/// scribbled through it.
+#[cfg(feature = "pdfium")]
+pub(crate) fn shown_under(
+    word: &Box4,
+    size: (f64, f64),
+    strokes: &[super::export::ExportStroke],
+) -> bool {
+    if !is_area(word) || !on_page(word, size) {
+        return false;
+    }
+    let (w, h) = (word[2] - word[0], word[3] - word[1]);
+    let points: Vec<(f64, f64)> = (0..200)
+        .map(|i| {
+            let (col, row) = (f64::from(i % 20), f64::from(i / 20));
+            (
+                word[0] + w * (col + 0.5) / 20.0,
+                word[1] + h * (row + 0.5) / 10.0,
+            )
+        })
+        .collect();
+    let mut covered = vec![false; points.len()];
+    let mut through = 0.0;
+    for s in strokes {
+        if s.tape {
+            let xy: Vec<(f64, f64)> = s
+                .outline
+                .chunks_exact(2)
+                .map(|p| (f64::from(p[0]), f64::from(p[1])))
+                .collect();
+            if crate::edit::points_bbox(&xy).is_none_or(|b| overlap(word, &b)) {
+                return false;
+            }
+        } else if !s.multiply && f64::from(s.color.3) / 255.0 >= OPAQUE {
+            cover(&s.outline, &points, &mut covered);
+            through += length_in(&s.centerline, word);
+        }
+    }
+    let hidden = covered.iter().filter(|c| **c).count();
+    hidden * 4 < points.len() && through < w.max(h) * 3.0
+}
+
+fn on_page(b: &Box4, (w, h): (f64, f64)) -> bool {
+    b[0] >= -EDGE && b[1] >= -EDGE && b[2] <= w + EDGE && b[3] <= h + EDGE
 }
 
 fn is_area(b: &Box4) -> bool {
@@ -676,6 +723,57 @@ mod tests {
         let ink = s.line(pen("#1A1A1AFF", 2.0), &[(-40.0, 200.0), (60.0, 200.0)]);
         s.recognized_as(&[&ink], [-40.0, 190.0, 60.0, 210.0], true);
         assert!(!s.written(), "off the page");
+    }
+
+    #[cfg(feature = "pdfium")]
+    #[test]
+    fn a_word_of_a_scan_is_hidden_text_only_when_it_can_be_read() {
+        use crate::pdf::export::{ExportStroke, Rgba};
+        let size = (300.0, 400.0);
+        // A bar over part of the word's box, with its middle as its line.
+        let bar = |[x0, y0, x1, y1]: Box4| ExportStroke {
+            id: "s".into(),
+            outline: [x0, y0, x1, y0, x1, y1, x0, y1].map(|v| v as f32).to_vec(),
+            centerline: vec![(x0, (y0 + y1) / 2.0), (x1, (y0 + y1) / 2.0)],
+            width: y1 - y0,
+            color: Rgba(0, 0, 0, 255),
+            multiply: false,
+            tape: false,
+        };
+        let all = || bar([90.0, 180.0, 210.0, 220.0]);
+        let shown = |s: ExportStroke| shown_under(&WORD, size, &[s]);
+        assert!(shown_under(&WORD, size, &[]));
+        assert!(!shown(all()), "under ink");
+        let end = [195.0, 180.0, 260.0, 220.0];
+        assert!(shown(bar(end)), "ink over its end");
+        let tape = |area: Box4| ExportStroke {
+            tape: true,
+            color: Rgba(255, 209, 102, 20),
+            ..bar(area)
+        };
+        assert!(!shown(tape(end)), "tape over its end");
+        assert!(shown(tape([100.0, 300.0, 200.0, 330.0])), "tape elsewhere");
+        assert!(shown(bar([90.0, 206.0, 210.0, 207.0])), "a line under it");
+        let marker = ExportStroke {
+            multiply: true,
+            ..all()
+        };
+        assert!(shown(marker), "a highlight");
+        let faint = ExportStroke {
+            color: Rgba(0, 0, 0, 60),
+            ..all()
+        };
+        assert!(shown(faint), "faint ink");
+        // Beside the box as filled, all through it as drawn.
+        let scribble = ExportStroke {
+            centerline: (0..=100)
+                .map(|i| (100.0 + f64::from(i), if i % 2 == 0 { 192.0 } else { 208.0 }))
+                .collect(),
+            ..bar([90.0, 230.0, 210.0, 231.0])
+        };
+        assert!(!shown(scribble), "a scribble");
+        assert!(!shown_under(&[250.0, 190.0, 320.0, 210.0], size, &[]));
+        assert!(!shown_under(&[f64::NAN, 190.0, 200.0, 210.0], size, &[]));
     }
 
     #[test]

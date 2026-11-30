@@ -163,7 +163,8 @@ impl Document { pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExp
   (DOC-05). `LeaveOut` writes the page without the margin and clips the ink at the page edge.
 - **Searchable text:** the words of `ocr_path(file)` (`OcrFile`, page by page, the scan bar's recognition) written as
   text objects in render mode 3 through PDFium (`FPDFPageObj_NewTextObj`, `FPDFText_SetText`), on scanned pages only.
-  Pages with their own text keep it. This is the document twin of plan 1's `recognized_text`.
+  Pages with their own text keep it. This is the document twin of plan 1's `recognized_text`: words off the page, or
+  under tape or much other ink of the export, are left out (`pdf/shown.rs`).
 - **Protect with a password:** Apple sets it with PDFKit. PDFium can't write encryption, so for Android and HarmonyOS
   the core would need its own AES-256 writer (a PDF 2.0 security handler over the finished bytes). That's L, and a
   separate item, so it is left out here.

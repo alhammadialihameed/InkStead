@@ -1415,7 +1415,6 @@ impl Document {
         }
         let takes = |page: u32| options.pages.is_empty() || options.pages.contains(&page);
         let (order, inserted) = self.export_order(options)?;
-        let hidden = self.export_hidden(options, &takes)?;
         let appendix = self.export_appendix(options, &takes)?;
         let mut pages: BTreeMap<u32, ExportPage> = BTreeMap::new();
         if let Some(book) = self.existing_ink() {
@@ -1464,10 +1463,12 @@ impl Document {
                         width: view.style.width,
                         color,
                         multiply: matches!(view.style.tool, crate::ink::Tool::Highlighter),
+                        tape: view.style.tool == crate::ink::Tool::Tape,
                     });
                 }
             }
         }
+        let hidden = self.export_hidden(options, &takes, &pages)?;
         let ann = lock(&self.ann);
         for a in ann.annotations() {
             let Some(page) = a.page.filter(|p| options.highlights && takes(*p)) else {
@@ -1566,15 +1567,18 @@ impl Document {
         Ok((Some(order), Some(pdf)))
     }
 
-    /// The recognized words of the chosen pages, in visible page points. A
-    /// file that was never recognized, or whose words can't be read, has
-    /// none.
+    /// The recognized words of the chosen pages, in visible page points,
+    /// without those off the page or under the tape or ink of the export
+    /// (`pages`). A file that was never recognized, or whose words can't be
+    /// read, has none.
     #[cfg(feature = "pdfium")]
     fn export_hidden(
         &self,
         options: &DocumentExportOptions,
         takes: &dyn Fn(u32) -> bool,
+        pages: &BTreeMap<u32, crate::pdf::export::ExportPage>,
     ) -> Result<Vec<crate::pdf::notebook::HiddenPage>> {
+        use crate::pdf::shown::shown_under;
         use crate::recognize::files::{ocr_path, read_ocr};
         if !options.searchable_text {
             return Ok(Vec::new());
@@ -1592,6 +1596,7 @@ impl Document {
             // The words are in the points or pixels of what was recognized.
             let (width, height) = self.page_size(page.page)?;
             let (sx, sy) = (width / page.width, height / page.height);
+            let strokes = pages.get(&page.page).map_or(&[][..], |p| &p.strokes[..]);
             out.push(crate::pdf::notebook::HiddenPage {
                 page: page.page,
                 width,
@@ -1603,6 +1608,7 @@ impl Document {
                         let [x0, y0, x1, y1] = w.bbox;
                         ([x0 * sx, y0 * sy, x1 * sx, y1 * sy], w.text.clone())
                     })
+                    .filter(|(bbox, _)| shown_under(bbox, (width, height), strokes))
                     .collect(),
             });
         }
