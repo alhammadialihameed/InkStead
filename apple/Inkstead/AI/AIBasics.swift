@@ -74,10 +74,37 @@ enum AIKeyStore {
 /// The managed setting (AUD-20): a school or company can turn off external
 /// engines with the managed app configuration key `disableExternalAI`.
 enum AIManaged {
-    static var externalDisabled: Bool {
-        let managed = UserDefaults.standard.dictionary(forKey: "com.apple.configuration.managed")
-        return managed?["disableExternalAI"] as? Bool ?? false
+    static let key = "com.apple.configuration.managed"
+
+    /// Why external engines are off, if they are.
+    enum Restriction {
+        case none
+        /// The school or company turned them off.
+        case organization
+        /// This start has an argument for the managed settings, which would hide the real ones. They are off until a
+        /// start without it. Nothing is saved: the core keeps the switch only while the app runs.
+        case argument
+
+        /// The reason as the AI settings show it; nil when external engines are on.
+        var text: String? {
+            switch self {
+            case .none: nil
+            case .organization: AIL10n.tr("Your organization turned off external engines on this device.")
+            case .argument: AIL10n.tr("External engines are off because Inkstead was started with special settings. Close Inkstead and open it normally to use them.")
+            }
+        }
     }
+
+    static var restriction: Restriction { restriction(in: .standard) }
+
+    /// `restriction` with the managed settings' place; the tests pass their own. Without an argument they are read as
+    /// before, never from the saved-only settings: the system may keep them elsewhere.
+    static func restriction(in defaults: UserDefaults) -> Restriction {
+        if ProtectedSettings.ignoresArgument(for: key) { return .argument }
+        return defaults.dictionary(forKey: key)?["disableExternalAI"] as? Bool ?? false ? .organization : .none
+    }
+
+    static var externalDisabled: Bool { restriction != .none }
 }
 
 extension AIEngineKind {

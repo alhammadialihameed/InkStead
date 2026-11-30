@@ -15,7 +15,7 @@ enum ProtectedSettings {
     static let keys: Set<String> = [
         "privacy.appLock", "privacy.crashReports", "privacy.crashReports.endpoint", "sync.lanEnabled",
         "library.folder", "backup.folderBookmark", "collab.openSharedLibrary", "applock.waiting", "sync.deviceId",
-        "systemSearch.library",
+        "systemSearch.library", "web.saveAs",
     ]
     static let biometricPrefix = "encryption.biometric."
 
@@ -80,6 +80,12 @@ enum ProtectedSettings {
     /// protected setting has an argument and can't be read.
     static func stopIfUnreadable() {
         if let key = unreadableKey(in: .app) { stop(key) }
+    }
+
+    /// Whether this start has an argument for `key` that a release build ignores; always false in a debug build.
+    static func ignoresArgument(for key: String) -> Bool {
+        guard let source = activeSource(for: .standard) else { return false }
+        return !source.takesArguments && source.arguments()[key] != nil
     }
 
     static func string(_ key: String, in defaults: UserDefaults = .standard) -> String? {

@@ -218,6 +218,8 @@ final class ProtectedSettingsTests: XCTestCase {
             Setting(key: "applock.waiting", defaults: suite, saved: try JSONEncoder().encode([request]),
                     argument: try JSONEncoder().encode([injected]),
                     expected: "\([request.request])", fallback: "[]") { "\(WaitingRequests(defaults: suite).items)" },
+            Setting(key: WebSaveChoice.rememberKey, defaults: suite, saved: "note", argument: "pdf",
+                    expected: "note", fallback: "none") { WebSaveChoice.remembered(suite)?.rawValue ?? "none" },
             Setting(key: SpotlightKeeper.lastLibraryKey, defaults: suite, saved: "mine", argument: "other",
                     expected: "a.md none", fallback: "none none") {
                 ["mine:a.md", "other:a.md"].map { SpotlightKeeper.path(of: $0, defaults: suite) ?? "none" }

@@ -34,6 +34,7 @@ ALLOWED = {
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.openCycle"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.noWarmEditor"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/App/ProtectedSettings.swift", ""): "whether an argument is there, to ignore it",
+    ("apple/InksteadWidgets/Shared/GroupSettings.swift", ""): "whether an argument is there, to ignore it",
     ("apple/Inkstead/Core/CoreBridge.swift", "SIMULATOR_DEVICE_NAME"): "the device's name on a simulator",
     ("apple/Inkstead/Documents/DocumentFiles.swift", "environmentKey"): "INKSTEAD_PDFIUM, set by the app for the core",
 }
@@ -47,6 +48,10 @@ PROTECTED = {
     '"sync.lanEnabled"': "", "LanPreference.key": "",
     '"library.folder"': "", '"backup.folderBookmark"': "", '"collab.openSharedLibrary"': "",
     '"applock.waiting"': "", '"sync.deviceId"': "", '"systemSearch.library"': "",
+    '"web.saveAs"': "", "WebSaveChoice.rememberKey": "", "rememberKey": "apple/Inkstead/Documents/WebNote.swift",
+    # What the app and its extensions leave for each other: read through GroupSettings.
+    "requestKey": "apple/InksteadWidgets/Shared/CaptureShared.swift",
+    "todayKey": "apple/InksteadWidgets/Shared/CaptureShared.swift",
     "bookmarkKey": "apple/Inkstead/Settings/BackupFolder.swift",
     "openSharedKey": "apple/Inkstead/Collaboration/LibraryStore+Collab.swift",
     "enabledPrefix": "apple/Inkstead/Encryption/BiometricKey.swift",
@@ -57,7 +62,7 @@ PROTECTED = {
 PROTECTED_KEY_FILES = {
     "apple/Inkstead/Core/AppLockTypes.swift", "apple/Inkstead/Core/CrashTypes.swift",
     "apple/Inkstead/Core/CloudFolderTypes.swift", "apple/Inkstead/Core/SyncTransports.swift",
-    "apple/Inkstead/Encryption/WaitingRequests.swift",
+    "apple/Inkstead/Encryption/WaitingRequests.swift", "apple/InksteadShare/Shared/SharedWebPages.swift",
 }
 
 SETTING = re.compile(
@@ -189,7 +194,7 @@ def findings(path: str, text: str) -> tuple[list[str], set[tuple[str, str]]]:
     for match in SETTING.finditer(code):
         name = next(g for g in match.groups() if g)
         if PROTECTED.get(name, path + " not listed") in ("", path) or (name == "key" and path in PROTECTED_KEY_FILES):
-            add(match, f"{name} is read without ProtectedSettings, so a launch argument can change it")
+            add(match, f"{name} is read without ProtectedSettings or GroupSettings, so a launch argument can change it")
     for match in SAVED.finditer(code):
         add(match, f'Release reads the test setting "{match.group(1)}"; put it in #if DEBUG')
     return [f"{path}:{line}: {what}" for line, what in sorted(found)], used
