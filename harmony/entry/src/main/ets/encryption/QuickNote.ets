@@ -15,7 +15,10 @@ export interface QuickNoteStore {
   isOpen(): boolean;
   /** The note at `path` now, whichever it is. */
   open(path: string): QuickNoteFile;
-  /** A new, empty typed note, as a capture makes it: its path. */
+  /**
+   * A new, empty typed note, as a capture makes it: its path. '' when one was made that can't be used here, as in an
+   * encrypted folder. Throws when none was made.
+   */
   create(): string;
 }
 
@@ -45,6 +48,8 @@ export class QuickNote {
   /** Something else changed the note: nothing more is written to it. */
   private left: boolean = false;
   private newNotes: number = 0;
+  /** A new note was made that can't be used. Trying again would only make more of them. */
+  private stuck: boolean = false;
   /** The person's text. */
   text: string;
 
@@ -81,12 +86,15 @@ export class QuickNote {
     return this.text === this.saved;
   }
 
-  /** Saves the text. False when it couldn't, and the text stays here. */
-  save(): boolean {
+  /** Saves the text. False when it couldn't, and the text stays here. `asked`: the person asked for it, not a timer. */
+  save(asked: boolean = false): boolean {
     if (this.isSaved()) {
       return true;
     }
-    if (!this.store.isOpen()) {
+    if (asked) {
+      this.stuck = false;
+    }
+    if (this.stuck || !this.store.isOpen()) {
       return false;
     }
     try {
@@ -129,13 +137,17 @@ export class QuickNote {
     if (this.newNotes >= NEW_NOTES) {
       throw new Error('too many new notes');
     }
-    this.newNotes++;
     const path = this.store.create();
+    this.newNotes++;
+    // From here on, a note was made. Until it is known which one that is, another one isn't made by itself, and the
+    // path isn't enough to come back to it.
+    this.stuck = true;
     const file = this.store.open(path);
     const id = file.id();
     if (id.length === 0) {
       throw new Error('the new note has no id');
     }
+    this.stuck = false;
     this.path = path;
     this.id = id;
     this.written = file.text();
@@ -183,19 +195,58 @@ export class QuickNote {
 }
 
 /**
- * Quick notes that could not be saved when they closed: their text stays in memory and is saved again from time to
- * time, under the same checks. After the unlock the person can read, save and copy it. Plain logic.
+ * Done and Back on the quick note. The first time that its text can't be saved, it stays open and says so. When nothing
+ * was typed or saved since, the next time closes it all the same, so the person can always get to Unlock. Its text is
+ * kept (UnsavedQuickNotes) and never shows over the lock again. Plain logic.
+ */
+export class QuickNoteDone {
+  private warned: boolean = false;
+
+  /** Something was typed, or saved. */
+  changed(): void {
+    this.warned = false;
+  }
+
+  /** True when the note closes. */
+  done(note: QuickNote): boolean {
+    if (note.save() || this.warned) {
+      this.warned = false;
+      return true;
+    }
+    this.warned = true;
+    return false;
+  }
+}
+
+/**
+ * Whether the sheet with the notes that aren't saved is open, after their number went from `before` to `now`: it opens
+ * for a new one, and closes when none is left. Otherwise it stays as the person left it.
+ */
+export function unsavedSheetShows(open: boolean, before: number, now: number): boolean {
+  return now > before || (open && now > 0);
+}
+
+/**
+ * Quick notes that could not be saved when they closed: their text stays in memory and is saved again every `retryMs`,
+ * under the same checks. After the unlock the person can read, save and copy it. Plain logic.
  */
 export class UnsavedQuickNotes {
   private notes: QuickNote[] = [];
-  /** One was added, or one was saved. */
+  private retryMs: number;
+  private waiting: boolean = false;
+  /** One was added, or one was saved. A try that fails changes nothing. */
   onChange: () => void = () => {
   };
+
+  constructor(retryMs: number) {
+    this.retryMs = retryMs;
+  }
 
   keep(note: QuickNote): void {
     if (!note.isSaved() && this.notes.indexOf(note) < 0) {
       this.notes.push(note);
       this.onChange();
+      this.retry();
     }
   }
 
@@ -208,13 +259,25 @@ export class UnsavedQuickNotes {
     return this.notes.length;
   }
 
-  /** Tries to save each again. True when none is left. */
-  save(): boolean {
+  /** Tries to save each again. `asked`: the person asked for it. True when none is left. */
+  save(asked: boolean): boolean {
     const before = this.notes.length;
-    this.notes = this.notes.filter((note: QuickNote) => !note.save());
+    this.notes = this.notes.filter((note: QuickNote) => !note.save(asked));
     if (this.notes.length !== before) {
       this.onChange();
     }
     return this.notes.length === 0;
+  }
+
+  private retry(): void {
+    if (this.waiting || this.notes.length === 0) {
+      return;
+    }
+    this.waiting = true;
+    setTimeout(() => {
+      this.waiting = false;
+      this.save(false);
+      this.retry();
+    }, this.retryMs);
   }
 }

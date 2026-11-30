@@ -4,7 +4,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkButton, InkButtonVariant } from 'inkdesign';
 import { AppLockCenter } from './AppLockCenter';
-import { QuickNote } from './QuickNote';
+import { QuickNote, QuickNoteDone } from './QuickNote';
 
 /** How long after the last change the note is saved. */
 const SAVE_DELAY_MS = 800;
@@ -14,7 +14,7 @@ const SAVE_DELAY_MS = 800;
  * Markdown editor on purpose. That can search the library, follow links, and open panels and sheets, and everything new
  * in it would come above the lock too. This can't name, find or open anything else. The text menu keeps only Cut, Copy,
  * Paste and Select all: no sharing, search, translation or AI. Nothing can be dragged in or out, and nothing is filled
- * in. Closing it goes back to the lock screen, but not while its text isn't saved.
+ * in. Closing it goes back to the lock screen. When its text can't be saved, it says so first (QuickNoteDone).
  */
 @Component
 export struct LockedNote {
@@ -28,6 +28,7 @@ export struct LockedNote {
   @State failed: boolean = false;
   /** The capture's note; nothing here can open another one. */
   private note: QuickNote | undefined = undefined;
+  private closing: QuickNoteDone = new QuickNoteDone();
   private timer: number = -1;
 
   aboutToAppear(): void {
@@ -106,6 +107,7 @@ export struct LockedNote {
           if (this.note !== undefined) {
             this.note.text = value;
           }
+          this.closing.changed();
           clearTimeout(this.timer);
           this.timer = setTimeout(() => this.save(), SAVE_DELAY_MS);
         })
@@ -118,15 +120,25 @@ export struct LockedNote {
 
   save(): void {
     clearTimeout(this.timer);
-    this.failed = this.note !== undefined && !this.note.save();
+    const note = this.note;
+    if (note === undefined || note.isSaved()) {
+      this.failed = false;
+      return;
+    }
+    this.failed = !note.save();
+    if (!this.failed) {
+      this.closing.changed();
+    }
   }
 
-  /** Done and Back: to the lock screen once the text is saved; the note stays while it can't be. */
+  /** Done and Back: to the lock screen, once the text is saved or the person knows that it isn't. */
   private done(): void {
-    this.save();
-    if (!this.failed) {
+    clearTimeout(this.timer);
+    if (this.note === undefined || this.closing.done(this.note)) {
       AppLockCenter.showQuickNote(undefined);
+      return;
     }
+    this.failed = true;
   }
 
   /** LockPage's Back. */

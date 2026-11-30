@@ -7,11 +7,13 @@ import {
   PairingWait,
   pairingStep,
   PlainAppLockRules,
-  PrivacyReasons
+  PrivacyReasons,
+  startsLocked
 } from '../main/ets/encryption/AppLockModel';
 import { Cover, CoverLoop } from '../main/ets/encryption/CoverLoop';
 import { LockState, WindowPlace } from '../main/ets/encryption/LockState';
 import { answerWhileUnlocked, PairingAnswers } from '../main/ets/encryption/PairingAnswer';
+import { PromptWait } from '../main/ets/encryption/PromptWait';
 import { WaitingLibrary, waitingPaths, WaitingStore } from '../main/ets/encryption/WaitingLibrary';
 
 /** A cover whose steps end when the test says so, or fail the next `failures` times. */
@@ -512,6 +514,41 @@ export default function lockCoversTest() {
       }
       expect(failed).assertTrue();
       expect(store.get().join()).assertEqual('/joined');
+    });
+
+    it('aStartNeverTakesOffALockThatIsOn', 0, () => {
+      const rules = new PlainAppLockRules();
+      const off: AppLock = { on: false, afterMinutes: 15, quickCapture: true };
+      const on: AppLock = { on: true, afterMinutes: 15, quickCapture: true };
+      expect(startsLocked(false, rules, off)).assertFalse();
+      expect(startsLocked(false, rules, on)).assertTrue();
+      expect(startsLocked(true, rules, on)).assertTrue();
+      expect(startsLocked(true, rules, off)).assertTrue();
+    });
+
+    it('aCancelledPromptEndsAndItsLateResultUnlocksNothing', 0, async () => {
+      // The system never says that it was cancelled, and then says that the person passed.
+      const cancelled = new PromptWait();
+      cancelled.cancel();
+      cancelled.result(true);
+      expect(await cancelled.passed).assertFalse();
+      // The next one is on its own: the old one's result isn't its result.
+      const next = new PromptWait();
+      let ended = false;
+      const passed = next.passed.then((ok: boolean) => {
+        ended = true;
+        return ok;
+      });
+      cancelled.result(true);
+      await later();
+      expect(ended).assertFalse();
+      next.result(true);
+      next.cancel();
+      expect(await passed).assertTrue();
+      const failed = new PromptWait();
+      failed.result(false);
+      failed.result(true);
+      expect(await failed.passed).assertFalse();
     });
 
     it('whatEndsDoesNotShowWhatAnotherReasonStillHides', 0, () => {

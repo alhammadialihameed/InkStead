@@ -52,16 +52,23 @@ export class WindowTimes {
     return since !== null && isDue(since);
   }
 
-  /** While none is in front: whether any window that is still there has been away too long. Changes nothing. */
+  /**
+   * While none is in front: whether any window that is still there has been away too long. When none is there any
+   * more, the last time away counts, as the app can go on without windows. Changes nothing.
+   */
   anyDue(isDue: (since: number) => boolean): boolean {
     if (this.front.size > 0) {
       return false;
     }
+    let there = false;
     let due = false;
     this.left.forEach((since: number, id: string) => {
-      due = due || (!this.gone.has(id) && isDue(since));
+      if (!this.gone.has(id)) {
+        there = true;
+        due = due || isDue(since);
+      }
     });
-    return due;
+    return there ? due : this.last !== null && isDue(this.last);
   }
 
   /** It is in front again. `lock` runs first when it has been away too long; only then does its time end. */

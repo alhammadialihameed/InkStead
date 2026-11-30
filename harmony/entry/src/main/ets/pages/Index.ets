@@ -43,7 +43,14 @@ import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
 import { BackupCenter } from '../backup/BackupCenter';
 import { BackupSettingsView } from '../backup/BackupSettingsView';
-import { asTypedCapture, decodeIntent, IntentOutcome, runIntent } from '../capture/IntentRouter';
+import {
+  AppIntent,
+  asTypedCapture,
+  decodeIntent,
+  encodeIntent,
+  IntentOutcome,
+  runIntent
+} from '../capture/IntentRouter';
 import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
@@ -56,7 +63,7 @@ import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
 import { isLockedNoteItem, lockedIntent, PairingWait } from '../encryption/AppLockModel';
 import { LockState } from '../encryption/LockState';
-import { QuickNote } from '../encryption/QuickNote';
+import { QuickNote, unsavedSheetShows } from '../encryption/QuickNote';
 import { QuickNoteLibrary } from '../encryption/QuickNoteLibrary';
 import { UnsavedNotesSheet } from '../encryption/UnsavedNotesSheet';
 import { WaitingIntents } from '../encryption/WaitingIntents';
@@ -122,6 +129,8 @@ struct Index {
   /** M8: the share sheet of the open library (CollabCenter.openShareSheet). */
   @State shareSheet: boolean = false;
   @State unsavedSheet: boolean = false;
+  /** How many of them the sheet was last opened or closed for. */
+  private unsavedCount: number = 0;
   @StorageProp('inkstead.unsavedQuickNotes') @Watch('onUnsavedNotes') unsavedNotes: number = 0;
   @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
   /** Flow 5: "Open settings" from the transcript or a voice note waiting for a speech model. */
@@ -249,6 +258,8 @@ struct Index {
       WindowCenter.restore(ability, appLibrary(getContext(this)));
     }
     this.openWaiting();
+    // Also in a main window that is made again while an extra one stayed open.
+    LockState.whenUnlocked('unsaved', () => this.onUnsavedNotes());
     this.onCrashPrompt();
     // M9: offered once on a device the core recognises as e-ink (such as a MatePad Paper).
     if (DisplaySettings.shouldOfferEink()) {
@@ -315,6 +326,12 @@ struct Index {
         if (note !== undefined) {
           AppLockCenter.showQuickNote(note);
           AppLockCenter.cancelCheck();
+        } else if (captured.item !== undefined) {
+          // Not certain which note it is: it opens in the usual way, after the unlock.
+          const open = new AppIntent();
+          open.kind = 'open';
+          open.value = captured.item.path;
+          WaitingIntents.add(getContext(this), encodeIntent(open));
         }
         return;
       }
@@ -678,7 +695,14 @@ struct Index {
 
   /** Quick notes over the lock whose text couldn't be saved (UI-26): only after the unlock, and again at the next. */
   onUnsavedNotes(): void {
-    this.unsavedSheet = AppLockCenter.unsavedQuickNotes().length > 0;
+    if (AppLockCenter.isLocked()) {
+      // They show after the unlock, as new ones.
+      this.unsavedCount = 0;
+      return;
+    }
+    const count = AppLockCenter.unsavedQuickNotes().length;
+    this.unsavedSheet = unsavedSheetShows(this.unsavedSheet, this.unsavedCount, count);
+    this.unsavedCount = count;
   }
 
   @Builder
@@ -714,6 +738,7 @@ struct Index {
       // is asked again after the unlock.
       this.askPairing = false;
       this.unsavedSheet = false;
+      this.onUnsavedNotes();
       this.checkPairing();
     } else {
       this.checkPairing();
