@@ -28,6 +28,9 @@ object PageDescription {
     @Volatile
     var readHandwriting = true
 
+    /** The [recognized] handwriting that goes into the description: none when it isn't read aloud. */
+    fun heard(recognized: String?): String? = recognized?.takeIf { readHandwriting }
+
     /** "Page 2 of 5", or "Page 1" in a notebook of one page. */
     fun label(context: Context, number: Int, count: Int): String =
         if (count > 1) context.getString(R.string.a11y_page_of, number, count) else context.getString(R.string.a11y_page, number)

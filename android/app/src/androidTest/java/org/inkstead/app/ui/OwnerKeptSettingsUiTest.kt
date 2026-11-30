@@ -2,7 +2,11 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -196,5 +200,15 @@ class OwnerKeptSettingsUiTest {
         } finally {
             lib.delete()
         }
+    }
+
+    @Test
+    fun everyPartOfWhatLeavesOpens() {
+        val opened = mutableListOf<WhatLeavesPart>()
+        compose.setContent {
+            InksteadTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WhatLeavesBody { opened += it } } }
+        }
+        WhatLeavesPart.entries.forEach { compose.onNodeWithTag("whatLeaves-${it.name}").performScrollTo().performClick() }
+        compose.runOnIdle { assertEquals(WhatLeavesPart.entries.toList(), opened) }
     }
 }

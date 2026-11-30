@@ -711,7 +711,7 @@ class InkSurfaceView(
         val state = c.state
         val label = PageDescription.label(context, state.currentIndex + 1, state.pages.size)
         // Read recognized handwriting aloud (flow 8): off, the page says only how much is on it.
-        val what = PageDescription.state(context, c.scene.size, c.recognizedText()?.takeIf { PageDescription.readHandwriting })
+        val what = PageDescription.state(context, c.scene.size, PageDescription.heard(c.recognizedText()))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             contentDescription = label
             stateDescription = what

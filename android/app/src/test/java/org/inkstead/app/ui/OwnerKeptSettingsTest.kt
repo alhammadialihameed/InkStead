@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.a11y.PageDescription
 import org.inkstead.app.document.ReaderSettings
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
@@ -10,6 +11,7 @@ import org.inkstead.app.library.TextEdit
 import org.inkstead.app.tasks.applyNaturalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,5 +117,17 @@ class OwnerKeptSettingsTest {
         assertEquals(PenDefaults.palette.take(8), PenDefaults.paletteFor(PenTool.Ballpoint).take(8))
         settings.restoreDefaults(SettingsGroup.Accessibility)
         assertFalse(settings.colorBlindPalette)
+    }
+
+    @Test
+    fun recognizedHandwritingLeavesThePagesDescriptionWhenOff() {
+        try {
+            PageDescription.readHandwriting = true
+            assertEquals("Pendulum", PageDescription.heard("Pendulum"))
+            PageDescription.readHandwriting = false
+            assertNull(PageDescription.heard("Pendulum"))
+        } finally {
+            PageDescription.readHandwriting = true
+        }
     }
 }
