@@ -40,7 +40,7 @@ import {
 } from './SyncModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
-import { LockState } from '../encryption/LockState';
+import { answerWhileUnlocked } from '../encryption/PairingAnswer';
 import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
 import { SafeMode } from '../crash/CrashModel';
 import { WebDavAddress } from '../backup/WebDavAddress';
@@ -214,7 +214,7 @@ export class SyncCenter {
    * before the lock (UI-26): false, and the device still waits.
    */
   static answerPairing(accept: boolean): boolean {
-    const answered = LockState.guard(() => SyncCenter.required().answerPairing(accept));
+    const answered = answerWhileUnlocked(() => SyncCenter.required(), accept);
     if (answered) {
       SyncCenter.refreshStatus();
     }

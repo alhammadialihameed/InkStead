@@ -24,7 +24,7 @@ import inkstead, {
   WetStroke
 } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
-import { LockState } from '../encryption/LockState';
+import { WaitingLibrary, WaitingStore } from '../encryption/WaitingLibrary';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
@@ -439,57 +439,45 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   return lib;
 }
 
-/** The folders adoptUnlocked waits for in this process. */
-const adopting: string[] = [];
-
-/**
- * adopt() for a join, restore or share that can end while Inkstead is locked (UI-26): what is open changes only after
- * the unlock. The folder is kept in the device's settings meanwhile, so it opens then, also when the app ended in
- * between (openWaitingLibrary).
- */
-async function adoptUnlocked(context: common.Context, lib: InkLibrary, path: string, native: boolean):
-  Promise<InkLibrary> {
-  if (native) {
-    DeviceSettings.setWaitingLibrary(path);
-    adopting.push(path);
+class WaitingSetting implements WaitingStore {
+  get(): string {
+    return DeviceSettings.waitingLibrary();
   }
-  try {
-    await LockState.unlocked();
-    const adopted = adopt(context, lib, path, native);
-    if (native && DeviceSettings.waitingLibrary() === path) {
-      DeviceSettings.setWaitingLibrary('');
-    }
-    return adopted;
-  } finally {
-    const at = adopting.indexOf(path);
-    if (at >= 0) {
-      adopting.splice(at, 1);
-    }
+
+  set(path: string): void {
+    DeviceSettings.setWaitingLibrary(path);
   }
 }
 
+const waitingLibrary = new WaitingLibrary(new WaitingSetting());
+
 /**
- * At start, once Inkstead is unlocked: opens the library that still waited when the app ended. True when it is open
- * now. One that can't be opened keeps waiting for the next start; nothing of it is removed.
+ * adopt() for a join, restore or share that can end while Inkstead is locked (UI-26): what is open changes only after
+ * the unlock, also when the app ended in between (WaitingLibrary, openWaitingLibrary).
  */
+async function adoptUnlocked(context: common.Context, lib: InkLibrary, path: string, native: boolean):
+  Promise<InkLibrary> {
+  return waitingLibrary.adopt<InkLibrary>(native ? path : '', () => adopt(context, lib, path, native));
+}
+
+/** At start, once Inkstead is unlocked: opens the library that still waited when the app ended. True when it did. */
 export function openWaitingLibrary(context: common.Context): boolean {
-  const path = DeviceSettings.waitingLibrary();
-  // One that this process still has open goes on by itself (adoptUnlocked).
-  if (path.length === 0 || adopting.indexOf(path) >= 0 || !hasNativeSync() || !fs.accessSync(path)) {
-    return false;
-  }
-  try {
-    if (isSharedLibraryPath(context, path)) {
-      switchLibrary(context, path);
-    } else {
-      switchInkLibrary(context, path, '', false);
+  return waitingLibrary.openAfterStart((path: string): boolean => {
+    try {
+      if (!hasNativeSync() || !fs.accessSync(path)) {
+        return false;
+      }
+      if (isSharedLibraryPath(context, path)) {
+        switchLibrary(context, path);
+      } else {
+        switchInkLibrary(context, path, '', false);
+      }
+      return true;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'core: the waiting library did not open: %{public}s', errorText(e));
+      return false;
     }
-    DeviceSettings.setWaitingLibrary('');
-    return true;
-  } catch (e) {
-    hilog.error(0x0000, 'Inkstead', 'core: the waiting library did not open: %{public}s', errorText(e));
-    return false;
-  }
+  });
 }
 
 /**

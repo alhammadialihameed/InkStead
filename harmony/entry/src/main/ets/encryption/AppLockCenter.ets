@@ -18,6 +18,7 @@ import {
   LOCKED_CAPTURE_KEY,
   lockedNow,
   NotebookAccess,
+  PrivacyReasons,
   weakensAppLock,
   WindowsInFront
 } from './AppLockModel';
@@ -102,12 +103,7 @@ export class AppLockCenter {
   /** The system's prompt came up for this lock; after that only the button asks. */
   private static asked: boolean = false;
   private static retry: number = -1;
-  /** How many secrets (the recovery code) are on screen now: the task view and screenshots hide the app meanwhile. */
-  private static secretsShown: number = 0;
-  /** Set by Index: a tab shows a locked notebook. */
-  private static lockedNotebookOpen: boolean = false;
-  /** M9: the windows that show a locked notebook. */
-  private static lockedIn: string[] = [];
+  private static reasons: PrivacyReasons = new PrivacyReasons();
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
@@ -350,16 +346,8 @@ export class AppLockCenter {
 
   /** A window ('' for the main one) shows a locked notebook in a tab, or no longer does. */
   static setLockedNotebookOpen(open: boolean, window: string = ''): void {
-    const was = AppLockCenter.lockedIn.length > 0;
-    AppLockCenter.lockedIn = AppLockCenter.lockedIn.filter((w: string) => w !== window);
-    if (open) {
-      AppLockCenter.lockedIn.push(window);
-    }
-    const now = AppLockCenter.lockedIn.length > 0;
-    if (now !== was) {
-      AppLockCenter.lockedNotebookOpen = now;
-      AppLockCenter.updatePrivacy();
-    }
+    AppLockCenter.reasons.lockedNotebook(window, open);
+    AppLockCenter.updatePrivacy();
   }
 
   /**
@@ -368,7 +356,7 @@ export class AppLockCenter {
    * or each try failed. It shows then too, because without the code the person could lose their notes.
    */
   static showingSecret(shown: boolean): Promise<void> {
-    AppLockCenter.secretsShown = Math.max(0, AppLockCenter.secretsShown + (shown ? 1 : -1));
+    AppLockCenter.reasons.secret(shown);
     return AppLockCenter.updatePrivacy();
   }
 
@@ -401,8 +389,7 @@ export class AppLockCenter {
    */
   private static async updatePrivacy(): Promise<void> {
     LockState.setHidesNames(AppLockCenter.value().on);
-    AppLockCenter.privacy = AppLockCenter.secretsShown > 0 ||
-      AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.value(), AppLockCenter.lockedNotebookOpen);
+    AppLockCenter.privacy = AppLockCenter.reasons.hides(AppLockCenter.rules, AppLockCenter.value());
     const hide = AppLockCenter.privacy;
     await Promise.all(AppLockCenter.wins.map((w: CoveredWindow) => w.privacy.want(hide)));
     if (AppLockCenter.wins.some((w: CoveredWindow) => w.privacy.isOpen() !== AppLockCenter.privacy)) {

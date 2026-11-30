@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { ItemKind, LibraryItem } from 'libinkstead_ohos.so';
-import { isLockedNoteItem, PairingWait, pairingStep, WindowsInFront } from '../main/ets/encryption/AppLockModel';
+import { AppLock, ItemKind, LibraryItem } from 'libinkstead_ohos.so';
+import {
+  isLockedNoteItem,
+  PairingWait,
+  pairingStep,
+  PlainAppLockRules,
+  PrivacyReasons,
+  WindowsInFront
+} from '../main/ets/encryption/AppLockModel';
 import { Cover, CoverLoop } from '../main/ets/encryption/CoverLoop';
 import { LockState } from '../main/ets/encryption/LockState';
+import { answerWhileUnlocked, PairingAnswers } from '../main/ets/encryption/PairingAnswer';
+import { WaitingLibrary, WaitingStore } from '../main/ets/encryption/WaitingLibrary';
 
 /** A cover whose steps end when the test says so, or fail the next `failures` times. */
 class FakeCover implements Cover {
@@ -38,6 +47,28 @@ class FakeCover implements Cover {
       this.failures--;
       throw new Error('not now');
     }
+  }
+}
+
+/** The core's side of a waiting device: each answer it got. */
+class FakeAnswers implements PairingAnswers {
+  answers: boolean[] = [];
+
+  answerPairing(accept: boolean): void {
+    this.answers.push(accept);
+  }
+}
+
+/** The device's settings. They outlive a WaitingLibrary, as they outlive the app's process. */
+class FakeStore implements WaitingStore {
+  path: string = '';
+
+  get(): string {
+    return this.path;
+  }
+
+  set(path: string): void {
+    this.path = path;
   }
 }
 
@@ -252,6 +283,153 @@ export default function lockCoversTest() {
       const locked = item('note');
       locked.locked = true;
       expect(isLockedNoteItem(locked)).assertFalse();
+    });
+
+    it('aDeviceIsOnlyAddedOrTurnedAwayWhileUnlocked', 0, () => {
+      const core = new FakeAnswers();
+      LockState.set(false);
+      // The lock comes between the tap and the answer, for both buttons.
+      const lockNow = (): void => {
+        LockState.lockIfDue = () => {
+        };
+        LockState.set(true);
+      };
+      LockState.lockIfDue = lockNow;
+      expect(answerWhileUnlocked(() => core, true)).assertFalse();
+      expect(answerWhileUnlocked(() => core, false)).assertFalse();
+      expect(core.answers.length).assertEqual(0);
+      // The unlock answers nothing. A new tap does.
+      LockState.set(false);
+      expect(core.answers.length).assertEqual(0);
+      expect(answerWhileUnlocked(() => core, false)).assertTrue();
+      expect(answerWhileUnlocked(() => core, true)).assertTrue();
+      expect(core.answers.join()).assertEqual('false,true');
+    });
+
+    it('aLibraryThatIsJoinedWhileLockedOpensAfterTheUnlock', 0, async () => {
+      const store = new FakeStore();
+      const waiting = new WaitingLibrary(store);
+      let open = 'mine';
+      LockState.set(true);
+      const joining = waiting.adopt<string>('/joined', () => {
+        open = 'joined';
+        return open;
+      });
+      await later();
+      expect(open).assertEqual('mine');
+      expect(store.path).assertEqual('/joined');
+      // The same process opens it once, by itself.
+      let again = 0;
+      expect(waiting.openAfterStart(() => {
+        again++;
+        return true;
+      })).assertFalse();
+      expect(again).assertEqual(0);
+      LockState.set(false);
+      expect(await joining).assertEqual('joined');
+      expect(open).assertEqual('joined');
+      expect(store.path).assertEqual('');
+    });
+
+    it('aLibraryThatWaitedWhenTheAppEndedOpensAfterTheNextUnlock', 0, async () => {
+      const store = new FakeStore();
+      LockState.set(true);
+      let adopted = 0;
+      const ended = new WaitingLibrary(store).adopt<void>('/joined', () => {
+        adopted++;
+      });
+      await later();
+      expect(adopted).assertEqual(0);
+      // The next process. One that can't open it yet keeps it.
+      const next = new WaitingLibrary(store);
+      expect(next.openAfterStart(() => false)).assertFalse();
+      expect(store.path).assertEqual('/joined');
+      let opened = '';
+      expect(next.openAfterStart((path: string) => {
+        opened = path;
+        return true;
+      })).assertTrue();
+      expect(opened).assertEqual('/joined');
+      expect(store.path).assertEqual('');
+      expect(next.openAfterStart(() => true)).assertFalse();
+      LockState.set(false);
+      await ended;
+    });
+
+    it('whenTwoLibrariesWaitTheLastOneEndsUpOpen', 0, async () => {
+      const store = new FakeStore();
+      const waiting = new WaitingLibrary(store);
+      const opened: string[] = [];
+      LockState.set(true);
+      const first = waiting.adopt<void>('/restored', () => {
+        opened.push('restored');
+      });
+      const second = waiting.adopt<void>('/joined', () => {
+        opened.push('joined');
+      });
+      await later();
+      expect(opened.length).assertEqual(0);
+      expect(store.path).assertEqual('/joined');
+      LockState.set(false);
+      await Promise.all([first, second]);
+      expect(opened.join()).assertEqual('restored,joined');
+      expect(store.path).assertEqual('');
+    });
+
+    it('aLibraryThatCannotOpenKeepsWaitingForTheNextStart', 0, async () => {
+      const store = new FakeStore();
+      const waiting = new WaitingLibrary(store);
+      LockState.set(false);
+      let failed = false;
+      try {
+        await waiting.adopt<void>('/joined', () => {
+          throw new Error('not now');
+        });
+      } catch (e) {
+        failed = true;
+      }
+      expect(failed).assertTrue();
+      expect(store.path).assertEqual('/joined');
+    });
+
+    it('whatEndsDoesNotShowWhatAnotherReasonStillHides', 0, () => {
+      const rules = new PlainAppLockRules();
+      const off: AppLock = { on: false, afterMinutes: 0, quickCapture: true };
+      const on: AppLock = { on: true, afterMinutes: 0, quickCapture: true };
+      const reasons = new PrivacyReasons();
+      expect(reasons.hides(rules, off)).assertFalse();
+      expect(reasons.hides(rules, on)).assertTrue();
+      // The recovery code over a locked notebook in two windows.
+      reasons.lockedNotebook('', true);
+      reasons.lockedNotebook('w1', true);
+      reasons.secret(true);
+      reasons.secret(true);
+      reasons.secret(false);
+      reasons.lockedNotebook('', false);
+      expect(reasons.hides(rules, off)).assertTrue();
+      reasons.secret(false);
+      expect(reasons.hides(rules, off)).assertTrue();
+      reasons.lockedNotebook('w1', false);
+      expect(reasons.hides(rules, off)).assertFalse();
+      // One that ends twice doesn't take the next one's place.
+      reasons.secret(false);
+      reasons.secret(true);
+      expect(reasons.hides(rules, off)).assertTrue();
+    });
+
+    it('hidingThatFailsIsTriedAgainAndStaysOnWhileItIsWanted', 0, async () => {
+      // As PrivacyCover in CoveredWindow: every try fails, and Inkstead comes back to the front.
+      const mode = new FakeCover();
+      const privacy = new CoverLoop(mode, 1);
+      mode.failures = 5;
+      await privacy.want(true);
+      expect(privacy.isOpen()).assertFalse();
+      expect(mode.steps.length).assertEqual(5);
+      await privacy.want(true);
+      expect(privacy.isOpen()).assertTrue();
+      // A screen that goes while another still needs it.
+      await Promise.all([privacy.want(false), privacy.want(true)]);
+      expect(privacy.isOpen()).assertTrue();
     });
 
     it('theTimeAwayCountsWhileNoWindowIsInFront', 0, () => {

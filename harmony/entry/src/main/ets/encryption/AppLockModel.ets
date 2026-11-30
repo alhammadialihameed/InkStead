@@ -213,6 +213,32 @@ export class WindowsInFront {
   }
 }
 
+/**
+ * Why the task view and screenshots show nothing of Inkstead. It is hidden while any reason holds, so one that ends
+ * doesn't show what another still hides.
+ */
+export class PrivacyReasons {
+  private secrets: number = 0;
+  private lockedIn: string[] = [];
+
+  /** A secret (the recovery code) is on screen, or no longer. */
+  secret(shown: boolean): void {
+    this.secrets = Math.max(0, this.secrets + (shown ? 1 : -1));
+  }
+
+  /** A window shows a locked notebook in a tab, or no longer does. */
+  lockedNotebook(window: string, open: boolean): void {
+    this.lockedIn = this.lockedIn.filter((w: string) => w !== window);
+    if (open) {
+      this.lockedIn.push(window);
+    }
+  }
+
+  hides(rules: AppLockRules, lock: AppLock): boolean {
+    return this.secrets > 0 || rules.hidesInAppSwitcher(lock, this.lockedIn.length > 0);
+  }
+}
+
 /** Whether the item of a capture may show over the lock: a typed note that anyone can read, nothing else. */
 export function isLockedNoteItem(item: LibraryItem): boolean {
   return `${item.kind}` === 'note' && item.encrypted !== true && item.locked !== true;
