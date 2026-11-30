@@ -270,8 +270,12 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("inkstead-reader", Context.MODE_PRIVATE) }
     // A book opened for the first time starts at Settings › Text size for new books (flow 8); then it keeps its own.
     val newBookPercent = LocalAppSettings.current?.newBookTextPercent ?: org.inkstead.app.ui.NewBookText.DEFAULT
+    // Only that size is kept for an untouched book: the rest of it keeps following the app.
     var settings by remember(book.item.path) {
-        mutableStateOf(prefs.getString(book.item.path, null)?.let { ReaderSettings.decode(it) } ?: ReaderSettings.forNewBook(newBookPercent))
+        val firstSize = NEW_BOOK_SIZE + book.item.path
+        val stored = prefs.getString(book.item.path, null)
+        if (stored == null && !prefs.contains(firstSize)) prefs.edit().putInt(firstSize, newBookPercent).apply()
+        mutableStateOf(stored?.let { ReaderSettings.decode(it) } ?: ReaderSettings.forNewBook(prefs.getInt(firstSize, newBookPercent)))
     }
     // The page follows the app theme and "Pages in dark theme" live, unless a theme was picked.
     val page = EpubPage.resolve(settings.theme, dark, darkPages)
@@ -776,6 +780,9 @@ private fun FootnotePopover(note: Footnote, onDismiss: () -> Unit, onGo: () -> U
 }
 
 internal const val EPUB_TAG = "inkstead-epub"
+
+/** Before a book's path: the text size it first opened with, until its own typography is stored. */
+private const val NEW_BOOK_SIZE = "first-size:"
 
 /**
  * Highlights at the page's opacity, and the per-paragraph direction CSS ([EpubBidi]). Readium

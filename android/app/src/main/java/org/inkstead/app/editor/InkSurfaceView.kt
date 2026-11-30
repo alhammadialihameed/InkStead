@@ -125,8 +125,9 @@ class InkSurfaceView(
     var onSwipePage: ((Int) -> Unit)? = null
 
     /**
-     * A two-finger tap the rules did not take as Undo (the PDF reader's "Show or hide the page strip", flow 8). Like
-     * Undo it waits for a possible second tap when it can be the first of a double tap.
+     * What a two-finger tap does in place of Undo (the PDF reader's "Show or hide the page strip", flow 8). The core
+     * is asked as for Undo, so a resting palm or a pen that just wrote never sets it off (#191), and like Undo it
+     * waits for a possible second tap when it can be the first of a double tap.
      */
     var onTwoFingerTap: (() -> Unit)? = null
 
@@ -1325,7 +1326,7 @@ class InkSurfaceView(
             PageTouchRules(
                 fingerDrawing = settings.fingerWrites && !reading,
                 palmRadius = settings.palmRadius,
-                undoTap = settings.twoFingerUndo,
+                undoTap = settings.twoFingerUndo || onTwoFingerTap != null,
                 redoTap = settings.threeFingerRedo,
                 readMode = reading,
                 // Hold to shape (PEN-18, #196) is a canvas setting.
@@ -2525,17 +2526,8 @@ class InkSurfaceView(
         }
         lastTap = null
         when (touchModel.tap(count, 1, gestureStart.toDouble(), now.toDouble())) {
-            PageTapAction.Undo -> if (count == touchModel.doubleTapFingers) {
-                lastTap = LastTap(count, now, gestureStart, startCx, startCy)
-                val undo = Runnable { pendingUndo = null; c.undo() }
-                pendingUndo = undo
-                postDelayed(undo, DOUBLE_TAP_MS)
-            } else {
-                c.undo()
-            }
-            PageTapAction.Redo -> c.redo()
-            else -> if (count == 2 && onTwoFingerTap != null) {
-                val act = onTwoFingerTap!!
+            PageTapAction.Undo -> {
+                val act = onTwoFingerTap ?: { c.undo() }
                 if (count == touchModel.doubleTapFingers) {
                     lastTap = LastTap(count, now, gestureStart, startCx, startCy)
                     val run = Runnable { pendingUndo = null; act() }
@@ -2544,7 +2536,9 @@ class InkSurfaceView(
                 } else {
                     act()
                 }
-            } else if (count == 1) {
+            }
+            PageTapAction.Redo -> c.redo()
+            else -> if (count == 1) {
                 // A tap that acted on something (a link, a checkbox) is not the first of a double tap.
                 val acted = onTap?.invoke(pageX(startCx, startCy), pageY(startCx, startCy)) == true
                 if (!acted && count == touchModel.doubleTapFingers) lastTap = LastTap(count, now, gestureStart, startCx, startCy)
