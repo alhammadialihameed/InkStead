@@ -206,10 +206,12 @@ struct PresenceBar: View {
 /// is not open.
 struct JoinRequestBanner: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(\.inksteadWindow) private var window
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        if let request = store.joinRequests.first, store.collabSheet == nil, store.myRole?.canManage ?? false {
+        if !AppLockController.shared.isLocked(in: window.id),
+           let request = store.joinRequests.first, store.collabSheet == nil, store.myRole?.canManage ?? false {
             InkTapArea {
                 store.collabSheet = .share
             } label: {

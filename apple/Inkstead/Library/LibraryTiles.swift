@@ -599,8 +599,12 @@ struct ToastBar: View {
 private struct LibraryToastHost: View {
     let store: LibraryStore
 
+    @Environment(\.inksteadWindow) private var window
+
     var body: some View {
-        if let toast = store.toast {
+        // Not while locked: a quick note over the lock shows the editor's toasts too, and they can name things. It
+        // shows after the unlock, for its whole time.
+        if !AppLockController.shared.isLocked(in: window.id), let toast = store.toast {
             ToastBar(toast: toast) { store.toast = nil }
                 .padding(.bottom, Tokens.Spacing.s6)
                 .transition(.inkSlide(.bottom, Tokens.Motion.toast))

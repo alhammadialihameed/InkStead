@@ -89,7 +89,12 @@ final class AppLockController {
     /// What waited for the lock to go: a capture without "Quick capture while locked".
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
-    @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
+    /// Each scene's lock window.
+    @ObservationIgnored private var covers: [ObjectIdentifier: AppLockSceneCover] = [:]
+    /// The windows (InksteadWindow's ids) that went to the background and aren't active again.
+    private(set) var awayWindows: Set<String> = []
+    /// What waits for a window's unlock (`unlocked(in:)`).
+    @ObservationIgnored private var waiters: [(window: String, resume: CheckedContinuation<Void, Never>)] = []
     @ObservationIgnored weak var store: LibraryStore?
 
     init(defaults: UserDefaults = .standard) {
@@ -99,7 +104,33 @@ final class AppLockController {
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
     }
 
-    var covers: Bool { isLocked || isShielded }
+    /// The lock screen or the blank cover is up in every window.
+    var isCovering: Bool { isLocked || isShielded }
+
+    /// Whether `window` is locked: the lock screen is up, or the window is coming back and its lock screen comes up as
+    /// it does. Unlike `isLockedNow`, another window in the background doesn't count: this one may be in use.
+    func isLocked(in window: String) -> Bool {
+        isLocked || (awayWindows.contains(window) && AppLockRules.lockedNow(value, isLocked: false, leftAt: leftAt))
+    }
+
+    /// Throws while `window` is locked. For right before a change, with no `await` in between: the lock changes on the
+    /// main actor too, so it can't come on between the check and the change.
+    func requireUnlocked(in window: String) throws {
+        if isLocked(in: window) { throw AppLockWaits() }
+    }
+
+    /// Returns once `window` is unlocked, also when the task was cancelled meanwhile.
+    func unlocked(in window: String) async {
+        while isLocked(in: window) {
+            await withCheckedContinuation { waiters.append((window, $0)) }
+        }
+    }
+
+    /// Whether nothing under `window`'s cover may be reached. From when the window goes to the background until it is
+    /// active again, so there is no moment on the way back; then for as long as it is locked.
+    private func holds(_ window: String) -> Bool {
+        isLocked || (value.on && awayWindows.contains(window))
+    }
 
     /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
     func setOn(_ on: Bool) async {
@@ -145,9 +176,11 @@ final class AppLockController {
 
     /// The scene went to the background: remember when, and keep the cover
     /// up for the snapshot.
-    func didEnterBackground() {
+    func didEnterBackground(_ window: String? = nil) {
         leftAt = Date()
+        if let window { awayWindows.insert(window) }
         shieldIfNeeded()
+        updateWindows()
     }
 
     /// The scene is no longer active (the app switcher, a system sheet).
@@ -155,7 +188,7 @@ final class AppLockController {
         shieldIfNeeded()
     }
 
-    func didBecomeActive() {
+    func didBecomeActive(_ window: String? = nil) {
         // Coming back from the system's own prompt is no return: asking
         // again there would loop after a cancel.
         var locksNow = false
@@ -165,6 +198,7 @@ final class AppLockController {
             locksNow = true
         }
         leftAt = nil
+        if let window { awayWindows.remove(window) }
         isShielded = false
         updateWindows()
         if locksNow { Task { await unlock() } }
@@ -199,43 +233,37 @@ final class AppLockController {
 
     // MARK: The window
 
-    /// Covers the scene `view` is in; called when the app's view appears.
-    func install(in scene: UIWindowScene) {
+    /// Covers `scene`, which shows `window`. Called before the window shows anything of the library.
+    func install(in scene: UIWindowScene, window: String) {
         let key = ObjectIdentifier(scene)
-        if windows[key] == nil {
-            let window = UIWindow(windowScene: scene)
-            // Above the eye comfort tint and every sheet.
-            window.windowLevel = .alert + 2
-            let host = UIHostingController(rootView: AppLockCover(controller: self))
-            host.view.backgroundColor = .clear
-            window.rootViewController = host
-            windows[key] = window
+        if covers[key] == nil {
+            covers[key] = AppLockSceneCover(scene: scene, windowID: window,
+                                            content: UIHostingController(rootView: AppLockCover(controller: self)))
         }
         updateWindows()
     }
 
+    /// The lock over `scene`, for the tests.
+    func cover(of scene: UIWindowScene) -> AppLockSceneCover? { covers[ObjectIdentifier(scene)] }
+
     private func updateWindows() {
-        windows = windows.filter { $0.value.windowScene != nil }
-        for window in windows.values {
-            let show = covers
-            if show && window.isHidden {
-                window.isHidden = false
-                if isLocked {
-                    window.makeKey()
-                    // VoiceOver moves into the lock screen and says so.
-                    UIAccessibility.post(notification: .screenChanged, argument: EL.tr("Inkstead is locked"))
-                }
-            } else if !show && !window.isHidden {
-                window.isHidden = true
-                window.windowScene?.windows.first { $0 !== window && $0.windowLevel == .normal }?.makeKey()
-            }
+        covers = covers.filter { $0.value.window.windowScene != nil }
+        for cover in covers.values {
+            let out = holds(cover.windowID)
+            cover.update(shows: isCovering || out, holds: out, locked: isLocked)
         }
+        let ready = waiters.filter { !isLocked(in: $0.window) }
+        waiters.removeAll { !isLocked(in: $0.window) }
+        ready.forEach { $0.resume.resume() }
     }
 }
 
+/// The window is locked, so nothing changed: what was asked for waits for the unlock.
+struct AppLockWaits: Error {}
+
 /// What the lock window shows: the lock screen, a quick note written while
 /// locked, or a blank cover for the app switcher.
-private struct AppLockCover: View {
+struct AppLockCover: View {
     let controller: AppLockController
 
     var body: some View {
@@ -408,20 +436,5 @@ struct AppLockSettingsView: View {
         }
         .navigationTitle(Text(verbatim: EL.tr("App lock")))
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Puts the lock window over the scene of the view it sits in.
-struct AppLockHost: UIViewRepresentable {
-    func makeUIView(context: Context) -> SceneProbe { SceneProbe() }
-    func updateUIView(_ view: SceneProbe, context: Context) {}
-
-    final class SceneProbe: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            isUserInteractionEnabled = false
-            guard let scene = window?.windowScene else { return }
-            Task { @MainActor in AppLockController.shared.install(in: scene) }
-        }
     }
 }

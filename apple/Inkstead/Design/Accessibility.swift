@@ -187,7 +187,8 @@ enum Announcer {
     private static var lastSaved: Date?
 
     static func say(_ text: String, important: Bool = false) {
-        guard UIAccessibility.isVoiceOverRunning, !text.isEmpty else { return }
+        // Nothing of the library is said over the lock screen, which speaks for itself.
+        guard UIAccessibility.isVoiceOverRunning, !text.isEmpty, !AppLockController.shared.isLocked else { return }
         var string = AttributedString(text)
         string.accessibilitySpeechAnnouncementPriority = important ? .high : .low
         AccessibilityNotification.Announcement(string).post()

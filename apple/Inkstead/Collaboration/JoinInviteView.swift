@@ -8,6 +8,7 @@ struct JoinInviteView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.inksteadWindow) private var window
 
     @State var link: String
     @State private var name = SyncIdentity.deviceName
@@ -112,6 +113,7 @@ struct JoinInviteView: View {
     }
 
     private func start() {
+        guard !AppLockController.shared.isLocked(in: window.id) else { return }
         let link = link.trimmingCharacters(in: .whitespacesAndNewlines)
         let person = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let parsedName = URLComponents(string: link)?.queryItems?.first { $0.name == "n" }?.value ?? ""
@@ -128,6 +130,9 @@ struct JoinInviteView: View {
                         try started.wait(timeoutMs: 2000).map(UncheckedSendable.init)
                     }.value
                     if let joined {
+                        // It is on this device now, and under Libraries. It opens, and says so, after the unlock.
+                        await AppLockController.shared.unlocked(in: window.id)
+                        guard !Task.isCancelled else { return }
                         store.switchLibrary(toShared: target.lastPathComponent, backend: joined.value)
                         store.toast = LibraryToast(message: CLB.tr("You joined \(started.libraryName)"))
                         dismiss()
@@ -300,15 +305,27 @@ struct CollabSheetModifier: ViewModifier {
     /// Passed in: the shells apply this above the view that provides the store.
     let store: LibraryStore
 
+    @Environment(\.inksteadWindow) private var window
+    @State private var held = HeldInvite()
+
+    private var isLocked: Bool { AppLockController.shared.isLocked(in: window.id) }
+
     func body(content: Content) -> some View {
         @Bindable var store = store
         content
-            // `inkstead://join?…` from Messages, Mail or a QR code.
+            // `inkstead://join?…` from Messages, Mail or a QR code. While the window is locked it waits for the unlock.
             .onOpenURL { url in
-                if url.scheme == "inkstead", url.host() == "join" {
+                guard url.scheme == "inkstead", url.host() == "join" else { return }
+                if isLocked {
+                    held.hold(url.absoluteString)
+                    HeldInvite.mark(window.id, waits: true)
+                } else {
                     store.collabSheet = .join(link: url.absoluteString)
                 }
             }
+            .onChange(of: isLocked, initial: true) { _, _ in openHeld() }
+            // After a screen that was open already.
+            .onChange(of: store.collabSheet == nil) { _, _ in openHeld() }
             .sheet(item: $store.collabSheet) { sheet in
             Group {
                 switch sheet {
@@ -321,5 +338,61 @@ struct CollabSheetModifier: ViewModifier {
             .environment(store)
             .inkThemed()
         }
+    }
+
+    private func openHeld() {
+        guard !isLocked else { return }
+        if HeldInvite.takeLeftOver() { store.show(HeldInvite.lostText) }
+        guard store.collabSheet == nil, let next = held.take() else { return }
+        HeldInvite.mark(window.id, waits: false)
+        if next.lostOne { store.show(HeldInvite.lostText) }
+        store.collabSheet = .join(link: next.link)
+    }
+}
+
+/// An invite link that came while its window was locked: the newest one opens after the unlock, and an earlier one is
+/// told. The link is a secret, so it is never saved; only that one waits is, for when the app quits meanwhile.
+struct HeldInvite: Equatable {
+    private var link: String?
+    private var lostOne = false
+
+    mutating func hold(_ new: String) {
+        if let link, link != new { lostOne = true }
+        link = new
+    }
+
+    /// The link to open now, and whether an earlier one was lost.
+    mutating func take() -> (link: String, lostOne: Bool)? {
+        guard let link else { return nil }
+        defer { self = HeldInvite() }
+        return (link, lostOne)
+    }
+
+    @MainActor static var lostText: String { CLB.tr("An invite link wasn't opened. Open it again.") }
+
+    static let key = "invite.waiting"
+
+    /// Keeps that a link waits in `window`, until it opens.
+    @MainActor
+    static func mark(_ window: String, waits: Bool, in defaults: UserDefaults = .standard) {
+        _ = leftOver
+        var windows = Set(defaults.stringArray(forKey: key) ?? [])
+        if waits { windows.insert(window) } else { windows.remove(window) }
+        if windows.isEmpty { defaults.removeObject(forKey: key) } else { defaults.set(windows.sorted(), forKey: key) }
+    }
+
+    /// Whether a link waited when the app last quit; read, and cleared, before this run keeps its own.
+    @MainActor private static var leftOver: Bool = wasLeftOver(in: .standard)
+
+    @MainActor
+    static func wasLeftOver(in defaults: UserDefaults) -> Bool {
+        defer { defaults.removeObject(forKey: key) }
+        return !(defaults.stringArray(forKey: key) ?? []).isEmpty
+    }
+
+    /// True once, when a link was lost because the app quit.
+    @MainActor static func takeLeftOver() -> Bool {
+        defer { leftOver = false }
+        return leftOver
     }
 }

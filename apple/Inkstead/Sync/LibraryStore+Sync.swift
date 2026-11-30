@@ -314,8 +314,10 @@ extension LibraryStore {
     }
 
     /// Adds the device waiting in Add a device, or turns it away. Only an
-    /// added device gets the keys.
-    func answerPairing(accept: Bool) async throws {
+    /// added device gets the keys. While `window`, where the person tapped, is locked, it changes nothing and throws
+    /// `AppLockWaits`: the request stays. The check comes right before the change, whatever reached the button.
+    func answerPairing(accept: Bool, in window: String, lock: AppLockController = .shared) async throws {
+        try lock.requireUnlocked(in: window)
         // The demo's device is answered here (UI tests); a real one by the core.
         if DemoJoinRequest.answer() {
             await updateSyncStatus()

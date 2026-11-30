@@ -43,6 +43,8 @@ final class Flow8E2EUITests: XCTestCase {
         let unlock = app.buttons["applock.unlock"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 15), "the lock screen did not show")
         XCTAssertFalse(unlock.label.isEmpty, "Unlock has no label")
+        // The library's Settings button, used above, is under the real lock: out of reach, for VoiceOver too.
+        XCTAssertFalse(app.buttons["settings.open"].firstMatch.exists, "the library can be reached under the lock")
         // Unlock itself asks for the passcode or Face ID: not on the simulator.
     }
 

@@ -7,6 +7,7 @@ import UIKit
 /// and invites (SYN-24, SYN-25).
 struct ShareLibraryView: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(\.inksteadWindow) private var window
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
@@ -226,7 +227,18 @@ struct ShareLibraryView: View {
     }
 
     private func answer(_ request: CollabJoinRequest, accept: Bool) {
-        run { try $0.answerJoinRequest(id: request.id, accept: accept) }
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await store.answerJoinRequest(id: request.id, accept: accept, in: window.id)
+            } catch is AppLockWaits {
+                // Locked meanwhile: the request stays for after the unlock.
+            } catch {
+                errorText = error.userMessage
+            }
+        }
     }
 
     private func run(_ work: @escaping @Sendable (LibraryBackend) throws -> Void) {

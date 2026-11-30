@@ -89,18 +89,18 @@ final class AppLockTests: XCTestCase {
         controller.secretHidden()
         XCTAssertEqual(controller.sensitiveScreens, 0, "never below zero")
         controller.willResignActive()
-        XCTAssertFalse(controller.covers)
+        XCTAssertFalse(controller.isCovering)
     }
 
     func testTheShieldGoesUpWhenLeavingWithALockedNotebook() {
         let controller = AppLockController(defaults: defaults)
         controller.willResignActive()
-        XCTAssertFalse(controller.covers)
+        XCTAssertFalse(controller.isCovering)
         controller.lockedNotebookOpen = true
         controller.didEnterBackground()
         XCTAssertTrue(controller.isShielded)
         controller.didBecomeActive()
-        XCTAssertFalse(controller.covers)
+        XCTAssertFalse(controller.isCovering)
     }
 
     func testTheMenuOffersLockOrRemoveLockOnNotebooks() {

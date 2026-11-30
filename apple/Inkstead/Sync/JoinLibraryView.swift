@@ -505,6 +505,8 @@ private struct LibraryReplaceConfirmation: ViewModifier {
     @Binding var flow: LibrarySwitchFlow
     let store: LibraryStore
 
+    @Environment(\.inksteadWindow) private var window
+
     func body(content: Content) -> some View {
         content
             // The dialog closes itself before an action runs: closing must not clear the join, so only Cancel does
@@ -521,12 +523,14 @@ private struct LibraryReplaceConfirmation: ViewModifier {
             .task(id: flow.isRunning) {
                 guard flow.isRunning, let source = flow.pending else { return }
                 do {
-                    try await LibrarySwitch.run(source, store: store) { pending in
+                    try await LibrarySwitch.run(source, store: store, window: window.id) { pending in
                         flow.waiting = pending
                         // Cancel was tapped while the join was still being set up.
                         if flow.isCancelled { pending.cancel() }
                     }
                     flow.isDone = true
+                } catch is AppLockWaits {
+                    // Locked before it began: nothing changed, and it can be started again.
                 } catch {
                     if !flow.isCancelled { flow.failure = error.userMessage }
                 }

@@ -377,6 +377,7 @@ struct BackupSettingsView: View {
 struct BackupRestoreView: View {
     let config: BackupConfig
 
+    @Environment(\.inksteadWindow) private var window
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
@@ -509,7 +510,8 @@ struct BackupRestoreView: View {
         Task {
             do {
                 try await LibrarySwitch.run(
-                    .backup(config: config, password: password, name: item.name, backupPassword: backupPassword), store: store)
+                    .backup(config: config, password: password, name: item.name, backupPassword: backupPassword),
+                    store: store, window: window.id)
                 // The restored library is new to the core: it gets the same server or folder.
                 if let backend = store.backend {
                     let box = UncheckedSendable(backend)

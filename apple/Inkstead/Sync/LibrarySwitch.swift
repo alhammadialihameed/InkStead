@@ -43,11 +43,17 @@ enum LibrarySwitch {
 
     /// Replaces the library. For a pairing or a join through the own cloud,
     /// `waiting` gets the join once it waits for the other device, to show
-    /// its code and offer Cancel.
-    static func run(_ source: Source, store: LibraryStore, waiting: (PendingJoin) -> Void = { _ in }) async throws {
+    /// its code and offer Cancel. The new library opens once `window` is unlocked; everything on disk is done before
+    /// that wait, so quitting meanwhile leaves nothing behind.
+    static func run(
+        _ source: Source, store: LibraryStore, window: String, lock: AppLockController = .shared,
+        waiting: (PendingJoin) -> Void = { _ in }
+    ) async throws {
+        try lock.requireUnlocked(in: window)
         guard CoreBridge.isLinked else {
             // The stub keeps its library in memory: nothing to move.
             let backend = try await join(source, path: "", waiting: waiting)
+            await lock.unlocked(in: window)
             store.adopt(backend)
             store.refreshSyncStatus()
             return
@@ -87,6 +93,7 @@ enum LibrarySwitch {
             try? FileManager.default.removeItem(at: LibraryStore.indexURL)
             let broughtBack = bringBack(keep, from: aside, into: root)
             StarterContent.forget()
+            await lock.unlocked(in: window)
             finish(store, backend: backend)
             // The core picks up the items that came back when it rescans.
             if broughtBack { backend.resumeSync() }

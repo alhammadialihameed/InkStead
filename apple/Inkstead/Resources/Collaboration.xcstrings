@@ -116,6 +116,30 @@
         }
       }
     },
+    "A request to add a device ended while Inkstead was locked. If the device wasn't added, try again on it.": {
+      "comment": "Provisional text in every language: waiting for the owner.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى طلب إضافة جهاز بينما كان Inkstead مقفلًا. إذا لم يُضَف الجهاز، فحاول مرة أخرى من ذلك الجهاز."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A request to add a device ended while Inkstead was locked. If the device wasn't added, try again on it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een verzoek om een apparaat toe te voegen is gestopt terwijl Inkstead vergrendeld was. Is het apparaat niet toegevoegd? Probeer het daarop opnieuw."
+          }
+        }
+      }
+    },
     "Add library…": {
       "extractionState": "manual",
       "localizations": {
@@ -181,6 +205,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ook hier: %@"
+          }
+        }
+      }
+    },
+    "An invite link wasn't opened. Open it again.": {
+      "comment": "Provisional text in every language: waiting for the owner.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُفتح أحد روابط الدعوة. افتحه مرة أخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An invite link wasn't opened. Open it again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een uitnodigingslink is niet geopend. Open hem opnieuw."
           }
         }
       }

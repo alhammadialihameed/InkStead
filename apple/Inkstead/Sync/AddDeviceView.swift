@@ -19,6 +19,7 @@ struct AddDeviceView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inksteadWindow) private var window
 
     @State private var offer: PairingInfo?
     @State private var failure: String?
@@ -503,7 +504,7 @@ struct AddDeviceView: View {
         guard answering == nil else { return }
         answering = request
         do {
-            try await store.answerPairing(accept: accept)
+            try await store.answerPairing(accept: accept, in: window.id)
             withInkAnimation(Tokens.Motion.crossfade) {
                 answering = nil
                 if accept {
@@ -512,6 +513,9 @@ struct AddDeviceView: View {
                     turnedAway = request.deviceName
                 }
             }
+        } catch is AppLockWaits {
+            // Locked meanwhile: the question stays for after the unlock.
+            answering = nil
         } catch {
             answering = nil
             answerFailure = error.userMessage
@@ -741,22 +745,62 @@ private struct PairingRequestPrompt: ViewModifier {
     @Bindable var store: LibraryStore
     let isCovering: Bool
 
+    @Environment(\.inksteadWindow) private var window
     @State private var asks = false
+    @State private var wait = PairingWait()
 
     private var isOnTop: Bool { isCovering == (store.coveringScreens > 0) }
+    private var isLocked: Bool { AppLockController.shared.isLocked(in: window.id) }
 
     func body(content: Content) -> some View {
         content
             .onAppear { if isCovering { store.coveringScreens += 1 } }
             .onDisappear { if isCovering { store.coveringScreens = max(0, store.coveringScreens - 1) } }
-            .onChange(of: store.pairingRequest, initial: true) { _, request in
-                if request != nil, !store.isAddDeviceOpen, isOnTop { asks = true }
+            .onChange(of: store.pairingRequest, initial: true) { old, request in
+                if wait.changed(from: old == request ? nil : old, to: request, locked: isLocked) { ask() }
+            }
+            .onChange(of: isLocked) { _, locked in
+                guard !locked else { return }
+                let after = wait.unlocked()
+                if after.asks, store.pairingRequest != nil { ask() }
+                // Said once, by the shell, and without a name.
+                if after.missed, !isCovering {
+                    store.show(CLB.tr("A request to add a device ended while Inkstead was locked. If the device wasn't added, try again on it."))
+                }
             }
             .sheet(isPresented: $asks) {
                 AddDeviceView(answersOnly: true)
                     .environment(store)
                     .inkThemed()
             }
+    }
+
+    private func ask() {
+        if !store.isAddDeviceOpen, isOnTop { asks = true }
+    }
+}
+
+/// A request to add a device, while the window may be locked: it asks after the unlock, and one that ended meanwhile
+/// is told.
+struct PairingWait: Equatable {
+    private var asksLater = false
+    private var missed = false
+
+    /// The waiting request changed. True when it may ask now.
+    mutating func changed(from old: PairingRequestInfo?, to new: PairingRequestInfo?, locked: Bool) -> Bool {
+        guard locked else {
+            asksLater = false
+            return new != nil
+        }
+        if old != nil { missed = true }
+        asksLater = new != nil
+        return false
+    }
+
+    /// The window was unlocked: whether to ask now, and whether a request ended while it was locked.
+    mutating func unlocked() -> (asks: Bool, missed: Bool) {
+        defer { self = PairingWait() }
+        return (asksLater, missed)
     }
 }
 

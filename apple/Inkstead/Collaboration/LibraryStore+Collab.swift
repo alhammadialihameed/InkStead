@@ -227,6 +227,15 @@ extension LibraryStore {
         switchLibrary(toShared: target.lastPathComponent, backend: shared)
     }
 
+    /// Lets the person of a join request in, or not. While `window` is locked it changes nothing and throws
+    /// `AppLockWaits`: the request stays (see `answerPairing`).
+    func answerJoinRequest(
+        id: String, accept: Bool, in window: String, lock: AppLockController = .shared
+    ) async throws {
+        try lock.requireUnlocked(in: window)
+        try await collab { try $0.answerJoinRequest(id: id, accept: accept) }
+    }
+
     // MARK: Network calls off the main thread
 
     /// Runs a call that waits for the server, then refreshes the people.
