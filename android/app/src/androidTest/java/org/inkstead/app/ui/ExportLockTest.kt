@@ -97,6 +97,10 @@ class ExportLockTest {
     private var shareThrows: RuntimeException? = null
     private val tried = AtomicInteger()
 
+    /** As when the screen goes off or the device locks right before a tap arrives. */
+    @Volatile
+    private var deviceSaysNo = false
+
     /** The real export, held after its files are written and before it ends. */
     private inner class HeldExport(private val real: ExchangeSupport) : ExchangeSupport by real {
         override fun export(library: InkLibraryHandle, path: String, format: ExportFormat, destDir: String, dpi: Int, withHistory: Boolean): List<String> {
@@ -134,7 +138,7 @@ class ExportLockTest {
         File(library.root, "School/Physics").mkdirs()
         listOf("Outside.md", "School/Term.md", "School/Physics/Inside.md").forEach { File(library.root, it).writeText("# Note\n") }
         library.repository.library.createNotebookIn("School", "Lab")
-        val ports = ExchangePorts(HeldExport(real!!)) { _, files ->
+        val ports = ExchangePorts(HeldExport(real!!), device = { deviceInUse(it) && !deviceSaysNo }) { _, files ->
             val onScreen = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).isNotEmpty()
             if (lock.locked || !onScreen || !power.isInteractive || keyguard.isKeyguardLocked) sharedWhileClosed = true
             tried.incrementAndGet()
@@ -204,8 +208,8 @@ class ExportLockTest {
         compose.waitForNoTag("waitingExport")
     }
 
-    private fun says(id: Int) {
-        val inQuestion = hasText(text(id)) and hasAnyAncestor(hasTestTag("waitingExport"))
+    private fun says(id: Int, question: String = "waitingExport") {
+        val inQuestion = hasText(text(id)) and hasAnyAncestor(hasTestTag(question))
         compose.waitOrSay("\"${text(id)}\"") { compose.onAllNodes(inQuestion, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
     }
 
@@ -709,5 +713,68 @@ class ExportLockTest {
         val zips = before.takeLast(2).map { (file, _) -> ZipFile(file).use { zip -> zip.entries().asSequence().map { it.name }.toList() } }
         assertTrue("${zips[0]}", zips[0].any { it.endsWith("First.md") } && zips[0].none { it.endsWith("longer.md") })
         assertTrue("${zips[1]}", zips[1].any { it.endsWith("longer.md") } && zips[1].none { it.endsWith("First.md") })
+    }
+
+    /** EX-7: a button can't do anything right now. It says so, changes nothing, opens nothing, and Later still works. */
+    @Test
+    fun aButtonThatCantDoAnythingNowSaysSo() {
+        startLibraryExport()
+        leave()
+        endExport()
+        comeBack()
+        assertAsks()
+        deviceSaysNo = true
+        compose.onNodeWithTag("waitingExportShare").performClick()
+        says(R.string.ex_export_not_now)
+        compose.onNodeWithTag("waitingExportRemove").performClick()
+        says(R.string.ex_export_not_now)
+        later()
+        assertEquals(0, tried.get())
+        assertEquals("it must still be there", 1, newIn(waitingRoot, waitingBefore).size)
+        assertEquals(emptySet<String>(), newIn(sharedRoot, sharedBefore))
+        deviceSaysNo = false
+        SystemClock.sleep(1_500)
+        assertEquals("it never opens by itself", 0, tried.get())
+        leave()
+        comeBack()
+        assertAsks()
+        says(R.string.ex_waiting_text)
+        shareIt()
+    }
+
+    /** EX-6 and EX-7: Done says before the tap what it removes, and removes nothing when it can't act now. */
+    @Test
+    fun doneSaysWhatItRemovesAndDoesNothingWhenItCant() {
+        startLibraryExport()
+        leave()
+        endExport()
+        File(waiting(), "files").listFiles()!!.single().delete()
+        comeBack()
+        compose.waitForTag("unfinishedExport")
+        says(R.string.ex_export_unfinished, "unfinishedExport")
+        deviceSaysNo = true
+        compose.onNodeWithTag("unfinishedExportDone").performClick()
+        says(R.string.ex_export_not_now, "unfinishedExport")
+        assertEquals(1, newIn(waitingRoot, waitingBefore).size)
+        deviceSaysNo = false
+        assertSaysItDidNotFinish { newIn(waitingRoot, waitingBefore).size == 1 }
+    }
+
+    /** EX-6: it's whole again when Done is chosen, so it's kept and offered. */
+    @Test
+    fun doneKeepsAnExportThatIsWholeAfterAll() {
+        startLibraryExport()
+        leave()
+        endExport()
+        val list = File(waiting(), "ready")
+        val kept = list.readText()
+        list.writeText("")
+        comeBack()
+        compose.waitForTag("unfinishedExport")
+        list.writeText(kept)
+        compose.onNodeWithTag("unfinishedExportDone").performClick()
+        compose.waitForNoTag("unfinishedExport")
+        assertAsks()
+        shareIt()
     }
 }

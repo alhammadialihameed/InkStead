@@ -559,7 +559,8 @@ Devices:
   before it ends, also in two windows and after the system has ended the app. Nothing opens above the lock or by
   itself, and no name shows. After the unlock, Inkstead asks whether to share the export or remove it, whatever is open.
   Sharing it works, removing it leaves the notes alone, and one that didn't finish is reported. Later and Back keep it
-  and ask again after leaving the app, and each question says when its export started. The same with Select's Export.
+  and ask again after leaving the app, and each question says when its export started. A button that can't do anything
+  right then says so. One that can't be checked is kept. The same with Select's Export.
   Test notes only
 - [ ] Exports on a really full disk on Android. Not tested: every write, move and delete is only made to fail in the
   tests. Only on a test device that the owner chooses. Until it's shared or removed, a finished export stays unencrypted

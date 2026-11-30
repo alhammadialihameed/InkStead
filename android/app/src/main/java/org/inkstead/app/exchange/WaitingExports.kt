@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Finished exports that haven't been handed over yet, each in its own folder under [root]. [root] is app storage that
@@ -16,7 +19,7 @@ import java.io.IOException
  * files are found and go back.
  *
  * - **An export is only offered when every file on its list is there, in its full size.** One that isn't whole is
- *   reported instead, also after a restart.
+ *   reported instead, also after a restart. One that can't be checked is neither: it's kept, and looked at again.
  * - **To remove one, its folder is renamed first** ([GONE]), so from then on it isn't an export any more. Whatever
  *   can't be deleted is tried again at each look.
  *
@@ -30,15 +33,28 @@ class WaitingExports(
     private val disk: Disk = Disk(),
 ) {
     /**
-     * What waits: the ids of whole exports and of those that aren't whole, both oldest first, the ones that were tried
-     * but couldn't be opened, and whether something that was removed couldn't be deleted completely.
+     * What waits: the ids of whole exports, of those that aren't whole, and of those that couldn't be checked, each oldest
+     * first. [notOpened] are the ones of [ready] that couldn't be opened. [leftovers] is whether something that was
+     * removed couldn't be deleted completely.
      */
     data class Waiting(
         val ready: List<String> = emptyList(),
         val unfinished: List<String> = emptyList(),
+        val unreadable: List<String> = emptyList(),
         val notOpened: Set<String> = emptySet(),
         val leftovers: Boolean = false,
     )
+
+    /** [Kept] when it isn't damaged after all, or that can't be told now. */
+    enum class Removal { Removed, Failed, Kept }
+
+    /** What an export on disk is now. [Unreadable] says nothing about whether it's whole. */
+    private sealed interface State {
+        /** Every file is in [place], in its full size. */
+        class Whole(val place: File, val names: List<String>) : State
+        data object NotWhole : State
+        data object Unreadable : State
+    }
 
     /** What is only known while the app runs. One for the whole app, so every window sees the same. */
     class Session {
@@ -62,6 +78,15 @@ class WaitingExports(
         open fun makeFolder(folder: File): Boolean = folder.isDirectory || folder.mkdirs()
 
         open fun write(file: File, text: String) = file.writeText(text)
+
+        open fun read(file: File): String = file.readText()
+
+        /** The size of [file], or null when there is certainly no such file. Throws when that can't be told. */
+        open fun length(file: File): Long? = try {
+            Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).let { if (it.isRegularFile) it.size() else null }
+        } catch (e: NoSuchFileException) {
+            null
+        }
 
         open fun rename(from: File, to: File): Boolean = from.renameTo(to)
 
@@ -131,18 +156,29 @@ class WaitingExports(
             .count { !deleteAll(File(root, it)) } > 0
         val ready = ArrayList<String>()
         val unfinished = ArrayList<String>()
+        val unreadable = ArrayList<String>()
+        val notOpened = HashSet<String>()
         for (id in root.list().orEmpty().filter { folder(it) != null }) synchronized(session) {
             // It may have gone, or be in use, since the list was read.
             if (id !in session.held && id !in session.taken && folder(id) != null) {
                 bringBack(id)
-                (if (whole(id) != null) ready else unfinished) += id
+                when (state(id)) {
+                    is State.Whole -> {
+                        ready += id
+                        // Both are from this same moment.
+                        if (id in session.notOpened) notOpened += id
+                    }
+                    State.NotWhole -> unfinished += id
+                    State.Unreadable -> unreadable += id
+                }
             }
         }
         return synchronized(session) {
             Waiting(
                 ready.sortedBy { it.toLong() },
                 (unfinished + session.withoutFolder.map { it.toString() }).sortedBy { it.toLong() },
-                session.notOpened.toSet(),
+                unreadable.sortedBy { it.toLong() },
+                notOpened,
                 leftovers,
             )
         }
@@ -155,14 +191,14 @@ class WaitingExports(
      */
     fun take(id: String): List<File>? = synchronized(session) {
         if (id in session.taken || folder(id) == null) return null
-        val (place, names) = whole(id) ?: return null
+        val found = state(id) as? State.Whole ?: return null
         val target = File(shared, id)
-        if (place != target && (!disk.makeFolder(shared) || target.exists() || !disk.rename(place, target))) {
+        if (found.place != target && (!disk.makeFolder(shared) || target.exists() || !disk.rename(found.place, target))) {
             session.notOpened += id
             return null
         }
         session.taken += id
-        names.map { File(target, it) }
+        found.names.map { File(target, it) }
     }
 
     /** The files that [take] gave weren't opened: the export waits again. With [failed], the question says so. */
@@ -188,26 +224,29 @@ class WaitingExports(
     }
 
     /**
-     * Removes export [id], which the person doesn't want, or one that didn't finish and that they've seen. The notes
-     * stay. False when it's all still there. Once true, it's never offered again, also when not all of it could be
-     * deleted ([Waiting.leftovers]). One that was taken or removed meanwhile is left alone.
+     * Removes export [id]. The notes stay. With [onlyNotWhole], as for one that was reported as not whole, it's checked
+     * again first, in the same step: when it's whole or can't be checked now, it's [Removal.Kept].
+     *
+     * [Removal.Failed] when it's all still there. After [Removal.Removed] it's never offered again, also when not all of
+     * it could be deleted ([Waiting.leftovers]). One that was taken or removed meanwhile is left alone.
      */
-    fun remove(id: String): Boolean {
-        val removed = synchronized(session) {
+    fun remove(id: String, onlyNotWhole: Boolean = false): Removal {
+        val removal = synchronized(session) {
             when {
-                id.toLongOrNull()?.let { session.withoutFolder.remove(it) } == true -> true
-                id in session.held || id in session.taken || folder(id) == null -> true
+                id.toLongOrNull()?.let { session.withoutFolder.remove(it) } == true -> Removal.Removed
+                id in session.held || id in session.taken || folder(id) == null -> Removal.Removed
+                onlyNotWhole && state(id) != State.NotWhole -> Removal.Kept
                 // Its files first, so that nothing stays in the shared folder.
-                !bringBack(id) || !disk.rename(File(root, id), File(root, id + GONE)) -> false
+                !bringBack(id) || !disk.rename(File(root, id), File(root, id + GONE)) -> Removal.Failed
                 else -> {
                     session.notOpened -= id
-                    true
+                    Removal.Removed
                 }
             }
         }
-        if (removed && isId(id)) deleteAll(File(root, id + GONE))
+        if (removal == Removal.Removed && isId(id)) deleteAll(File(root, id + GONE))
         tell()
-        return removed
+        return removal
     }
 
     private fun tell() = session.changed.update { it + 1 }
@@ -217,21 +256,33 @@ class WaitingExports(
         val folder = folder(id) ?: return true
         val files = File(folder, FILES)
         val moved = File(shared, id)
-        if (!File(folder, READY).isFile || files.exists() || !moved.isDirectory) return true
-        return disk.rename(moved, files)
+        if (files.exists() || !moved.isDirectory) return true
+        // Without a list, its files were never taken. When that can't be told, they stay where they are.
+        val hasList = try {
+            disk.length(File(folder, READY)) != null
+        } catch (e: IOException) {
+            return false
+        }
+        return !hasList || disk.rename(moved, files)
     }
 
-    /** Where the files of export [id] are, and their names, when every one is there in its full size. */
-    private fun whole(id: String): Pair<File, List<String>>? {
-        val folder = folder(id) ?: return null
-        val list = runCatching { File(folder, READY).readLines() }.getOrNull().orEmpty().map { line ->
-            line.substringAfter(' ', "") to (line.substringBefore(' ').toLongOrNull() ?: return null)
+    /** What export [id] is now. Only what is certainly missing, shorter or damaged makes it [State.NotWhole]. */
+    private fun state(id: String): State {
+        val folder = folder(id) ?: return State.NotWhole
+        val ready = File(folder, READY)
+        try {
+            if (disk.length(ready) == null) return State.NotWhole
+            val list = disk.read(ready).lines().map { line ->
+                line.substringAfter(' ', "") to (line.substringBefore(' ').toLongOrNull() ?: return State.NotWhole)
+            }
+            if (list.any { (name, _) -> name.isEmpty() }) return State.NotWhole
+            val place = listOf(File(folder, FILES), File(shared, id)).firstOrNull { place ->
+                list.all { (name, length) -> disk.length(File(place, name)) == length }
+            } ?: return State.NotWhole
+            return State.Whole(place, list.map { it.first })
+        } catch (e: IOException) {
+            return State.Unreadable
         }
-        if (list.isEmpty() || list.any { (name, _) -> name.isEmpty() }) return null
-        val place = listOf(File(folder, FILES), File(shared, id)).firstOrNull { place ->
-            list.all { (name, length) -> File(place, name).let { it.isFile && it.length() == length } }
-        } ?: return null
-        return place to list.map { it.first }
     }
 
     /** Deletes [file] and everything in it. True when nothing is left of it. */

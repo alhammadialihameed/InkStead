@@ -64,8 +64,10 @@
     <string name="ex_waiting_title">Your export is ready</string>
     <string name="ex_waiting_text">It hasn\'t been shared yet. Share it now, or remove this copy. Your notes stay as they are.</string>
     <string name="ex_waiting_remove">Remove copy</string>
-    <string name="ex_export_unfinished">An export isn\'t complete, so it can\'t be shared. Your notes are unchanged. You can export again.</string>
-    <string name="ex_waiting_not_opened">It couldn\'t be shared. Nothing was lost. Try again, or choose Later.</string>
+    <string name="ex_export_unfinished">An export isn\'t complete, so it can\'t be shared. Done removes what\'s left of this copy. Your notes are unchanged. You can export again.</string>
+    <string name="ex_export_unreadable">An export can\'t be checked right now. It\'s kept. Try again, or choose Later. Your notes are unchanged.</string>
+    <string name="ex_export_not_now">That isn\'t possible right now. Nothing was changed. Try again, or choose Later.</string>
+    <string name="ex_waiting_not_opened">It couldn\'t be shared, but it\'s still here. Try again, or choose Later.</string>
     <string name="ex_waiting_not_removed">This copy couldn\'t be removed. Try again, or choose Later. Your notes stay as they are.</string>
     <string name="ex_export_leftovers">Part of a removed copy couldn\'t be deleted. Inkstead will try again. Your notes stay as they are.</string>
     <string name="ex_export_started">Started: %1$s</string>

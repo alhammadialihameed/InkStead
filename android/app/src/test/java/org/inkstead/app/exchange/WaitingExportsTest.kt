@@ -2,6 +2,7 @@
 
 package org.inkstead.app.exchange
 
+import org.inkstead.app.exchange.WaitingExports.Removal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
@@ -35,6 +37,19 @@ class WaitingExportsTest {
     private fun make(vararg names: String = arrayOf("Library.zip")): String = exports().make { dir ->
         names.map { name -> File(dir, name).apply { parentFile!!.mkdirs(); writeText("in $name") } }
     }.also { exports().letGo(it) }
+
+    /** Whether [id] is removed now. */
+    private fun remove(id: String, disk: WaitingExports.Disk = WaitingExports.Disk()) = exports(disk).remove(id) == Removal.Removed
+
+    /** A disk that can't read [file], or tell its size, the first [times] times. */
+    private fun cantRead(file: File, times: Int) = object : WaitingExports.Disk() {
+        private var left = times
+        private fun failFor(read: File) {
+            if (read == file && left-- > 0) throw IOException("can't be read now")
+        }
+        override fun read(file: File): String = super.read(file.also(::failFor))
+        override fun length(file: File): Long? = super.length(file.also(::failFor))
+    }
 
     /** Takes export [id] as it opens. */
     private fun open(id: String): List<File>? = exports().take(id)?.also { exports().opened(id) }
@@ -62,7 +77,7 @@ class WaitingExportsTest {
         assertEquals(1, exports().take(id)!!.size)
         assertNull("it is being opened", exports().take(id))
         assertEquals(WaitingExports.Waiting(), exports().waiting())
-        assertTrue(exports().remove(id))
+        assertTrue(remove(id))
         assertTrue("another window leaves it alone", File(shared, "$id/Library.zip").isFile)
         exports().opened(id)
         assertNull(exports().take(id))
@@ -77,7 +92,7 @@ class WaitingExportsTest {
         val second = make()
         assertNotEquals(first, second)
         assertEquals(listOf(first, second), exports().waiting().ready)
-        assertTrue(exports().remove(first))
+        assertTrue(remove(first))
         assertEquals(listOf(second), exports().waiting().ready)
         assertEquals(1, open(second)!!.size)
     }
@@ -96,7 +111,7 @@ class WaitingExportsTest {
             assertEquals(WaitingExports.Waiting(unfinished = listOf(failed.unfinished.single())), failed)
             restart()
             assertEquals(failed, exports().waiting())
-            assertTrue(exports().remove(failed.unfinished.single()))
+            assertTrue(remove(failed.unfinished.single()))
             assertEquals(WaitingExports.Waiting(), exports().waiting())
         }
         assertTrue("a file outside its folder is left alone", File(temp.root, "elsewhere.zip").exists())
@@ -110,7 +125,7 @@ class WaitingExportsTest {
         assertTrue(runCatching { exports().make { listOf(File(it, "Library.zip")) } }.isFailure)
         val id = exports().waiting().unfinished.single()
         assertTrue("it says when it started", System.currentTimeMillis() - WaitingExports.startedMs(id) in 0..60_000)
-        assertTrue(exports().remove(id))
+        assertTrue(remove(id))
         assertEquals(WaitingExports.Waiting(), exports().waiting())
     }
 
@@ -123,7 +138,7 @@ class WaitingExportsTest {
         val other = make()
         assertEquals(WaitingExports.Waiting(listOf(other), listOf("123")), exports().waiting())
         assertNull(exports().take("123"))
-        assertTrue(exports().remove("123"))
+        assertTrue(remove("123"))
         assertEquals(WaitingExports.Waiting(listOf(other)), exports().waiting())
     }
 
@@ -142,7 +157,7 @@ class WaitingExportsTest {
         started.await()
         // Another window looks.
         assertEquals(WaitingExports.Waiting(), exports().waiting())
-        assertTrue(exports().remove(root.list()!!.single()))
+        assertTrue(remove(root.list()!!.single()))
         assertEquals("it is still being made", 1, root.list()!!.size)
         goOn.countDown()
         making.join()
@@ -170,7 +185,7 @@ class WaitingExportsTest {
         val outside = File(temp.root, "outside").apply { mkdirs() }
         File(outside, "keep.txt").writeText("keep")
         for (id in listOf("", "..", "../outside", "notes", "1/../../outside", "404")) {
-            exports().remove(id)
+            remove(id)
             assertNull(id, exports().take(id))
         }
         assertEquals(WaitingExports.Waiting(), exports().waiting())
@@ -211,9 +226,65 @@ class WaitingExportsTest {
                 assertNull(exports().take(id))
                 restart()
             }
-            assertTrue(exports().remove(id))
+            assertTrue(remove(id))
             assertEquals(WaitingExports.Waiting(), exports().waiting())
         }
+    }
+
+    /** EX-6: for a moment, its list or one of its files can't be read. That doesn't say anything is wrong with it. */
+    @Test
+    fun oneThatCantBeReadForAMomentIsKeptAndOfferedAgain() {
+        for (which in listOf("ready", "files/Page 2.png")) {
+            val id = make("Page 1.png", "Page 2.png")
+            val disk = cantRead(File(root, "$id/$which"), times = 1)
+            assertEquals(which, WaitingExports.Waiting(unreadable = listOf(id)), exports(disk).waiting())
+            assertEquals("$which: it can be read again", WaitingExports.Waiting(listOf(id)), exports(disk).waiting())
+            assertNull(which, exports(cantRead(File(root, "$id/$which"), times = 1)).take(id))
+            assertEquals(which, 2, open(id)!!.size)
+        }
+    }
+
+    /** EX-6: it was reported as not whole, and someone chooses Done. It's checked again first. */
+    @Test
+    fun onlyOneThatIsStillNotWholeIsRemovedAfterAReport() {
+        val id = make("Page 1.png", "Page 2.png")
+        assertEquals("it's whole", Removal.Kept, exports().remove(id, onlyNotWhole = true))
+        val cantBeRead = cantRead(File(root, "$id/ready"), times = 1)
+        assertEquals("it can't be read", Removal.Kept, exports(cantBeRead).remove(id, onlyNotWhole = true))
+        assertEquals(WaitingExports.Waiting(listOf(id)), exports().waiting())
+
+        File(root, "$id/files/Page 2.png").writeText("in")
+        val sizeUnknown = cantRead(File(root, "$id/files/Page 1.png"), times = 1)
+        assertEquals("one file can't be checked", Removal.Kept, exports(sizeUnknown).remove(id, onlyNotWhole = true))
+        assertTrue(File(root, "$id/files/Page 1.png").isFile)
+        assertEquals("now it's certain", Removal.Removed, exports().remove(id, onlyNotWhole = true))
+        assertEquals(WaitingExports.Waiting(), exports().waiting())
+    }
+
+    /** When it can't be told whether its files were taken, they stay where they are, and nothing is removed. */
+    @Test
+    fun filesOfAListThatCantBeReadStayWhereTheyAre() {
+        val id = make()
+        exports().take(id)!!
+        restart()
+        val disk = cantRead(File(root, "$id/ready"), times = 2)
+        assertEquals(WaitingExports.Waiting(unreadable = listOf(id)), exports(disk).waiting())
+        assertTrue(File(shared, "$id/Library.zip").isFile)
+        assertEquals(Removal.Failed, exports(cantRead(File(root, "$id/ready"), times = 1)).remove(id))
+        assertEquals(WaitingExports.Waiting(listOf(id)), exports(disk).waiting())
+        assertEquals("in Library.zip", open(id)!!.single().readText())
+    }
+
+    /** "It's still here" may only be said of one that was whole at that moment. */
+    @Test
+    fun oneThatCouldNotBeOpenedIsOnlyCalledStillHereWhenItIsWhole() {
+        val id = make()
+        exports().take(id)!!
+        exports().putBack(id, failed = true)
+        assertEquals(setOf(id), exports().waiting().notOpened)
+        assertEquals(WaitingExports.Waiting(unreadable = listOf(id)), exports(cantRead(File(root, "$id/ready"), times = 2)).waiting())
+        File(root, "$id/files/Library.zip").delete()
+        assertEquals(WaitingExports.Waiting(unfinished = listOf(id)), exports().waiting())
     }
 
     /** Removing stopped halfway: whatever is left isn't an export, and goes at the next look. */
@@ -224,7 +295,7 @@ class WaitingExportsTest {
         val stops = object : WaitingExports.Disk() {
             override fun delete(file: File): Boolean = deleted++ < 1 && super.delete(file)
         }
-        assertTrue(exports(stops).remove(id))
+        assertTrue(remove(id, stops))
         assertEquals("one file is left", 1, filesIn(root).count { it.endsWith(".png") })
         for (again in 1..2) {
             assertNull(exports().take(id))
@@ -291,7 +362,7 @@ class WaitingExportsTest {
             assertEquals(says, whole["first"], first.second())
             assertEquals(says, whole["second"], second.second())
             whole.forEach { (name, id) -> assertEquals(says, name, open(id)!!.single().readText()) }
-            numbers[failing]?.let { assertTrue(says, exports().remove(it)) }
+            numbers[failing]?.let { assertTrue(says, remove(it)) }
             assertEquals(says, WaitingExports.Waiting(), exports().waiting())
         }
     }
@@ -315,7 +386,9 @@ class WaitingExportsTest {
         }
 
         override fun makeFolder(folder: File) = step({ false }) { super.makeFolder(folder) }
-        override fun write(file: File, text: String) = step({ throw java.io.IOException("disk full") }) { super.write(file, text) }
+        override fun write(file: File, text: String) = step({ throw IOException("disk full") }) { super.write(file, text) }
+        override fun read(file: File) = step({ throw IOException("can't be read now") }) { super.read(file) }
+        override fun length(file: File) = step({ throw IOException("can't be read now") }) { super.length(file) }
         override fun rename(from: File, to: File) = step({ false }) { super.rename(from, to) }
         override fun delete(file: File) = step({ false }) { super.delete(file) }
     }
@@ -360,11 +433,11 @@ class WaitingExportsTest {
                             exports(disk).take(id)?.let { exports(disk).putBack(id, failed = true) }
                             open(id)
                         }
-                        Way.Removed -> removed = exports(disk).remove(id)
+                        Way.Removed -> removed = remove(id, disk)
                     }
                 } catch (e: FailingDisk.Ended) {
                     ended = true
-                } catch (e: java.io.IOException) {
+                } catch (e: IOException) {
                     assertFalse(says, made)
                 }
                 val reached = disk.steps > failsAt
@@ -390,7 +463,7 @@ class WaitingExportsTest {
                 }
                 left.unfinished.forEach { id ->
                     assertNull(says, exports().take(id))
-                    assertTrue(says, exports().remove(id))
+                    assertTrue(says, remove(id))
                 }
                 assertEquals(says, WaitingExports.Waiting(), exports().waiting())
                 assertEquals(says, emptyList<String>(), root.list().orEmpty().toList())
