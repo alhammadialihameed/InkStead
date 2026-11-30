@@ -602,6 +602,8 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
             let host = PresentationHost.shared
             host.externalConnected = KnowledgeSettings.shared.presentOnExternal != "never"
             window.rootViewController = UIHostingController(rootView: ExternalDisplayRoot(host: host))
+            // The app lock's cover first (UI-26), so the display never starts with the slide while locked.
+            AppLockController.shared.coverDisplay(windowScene)
         }
         window.isHidden = false
         self.window = window

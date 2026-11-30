@@ -111,9 +111,9 @@ final class AppLockSceneTests: XCTestCase {
         first.update(shows: false, holds: false, locked: false)
         first.window.windowScene = nil
         controller.install(in: scene, window: "w-2")
-        let second = try XCTUnwrap(controller.cover(of: scene))
+        let second = try XCTUnwrap(controller.cover(of: scene), "a new scene has no lock of its own")
         covers.append(second)
-        XCTAssertFalse(second === first)
+        XCTAssertFalse(second === first, "a new scene has no lock of its own")
         XCTAssertEqual(second.windowID, "w-2")
         XCTAssertTrue(second.window.windowScene === scene)
         XCTAssertFalse(second.window.isHidden, "locked, and no lock screen")
@@ -211,6 +211,88 @@ final class AppLockSceneTests: XCTestCase {
         XCTAssertTrue(cover.window.isKeyWindow)
         XCTAssertFalse(window.isUserInteractionEnabled)
         XCTAssertTrue(cover.window.rootViewController is UIHostingController<AppLockCover>, "not the real lock")
+    }
+
+    private final class ContextMenu: UIContextMenuInteraction {
+        var closed = 0
+        override func dismissMenu() { closed += 1 }
+    }
+
+    private final class EditMenu: UIEditMenuInteraction {
+        var closed = 0
+        override func dismissMenu() { closed += 1 }
+    }
+
+    private final class NoMenu: NSObject, UIContextMenuInteractionDelegate {
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                    configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? { nil }
+    }
+
+    /// Menus that are open when the lock comes on are closed; the cover for the app switcher alone leaves them.
+    func testOpenMenusCloseWhenTheLockComesOn() throws {
+        let scene = try scene()
+        let (_, field) = appWindow(in: scene)
+        let delegate = NoMenu()
+        let context = ContextMenu(delegate: delegate), edit = EditMenu(delegate: nil)
+        field.superview?.addInteraction(context)
+        field.superview?.addInteraction(edit)
+        let cover = cover(scene)
+        cover.update(shows: true, holds: true, locked: false)
+        XCTAssertEqual(context.closed + edit.closed, 0)
+        cover.update(shows: true, holds: true, locked: true)
+        XCTAssertGreaterThan(context.closed, 0, "an open menu stays over the lock")
+        XCTAssertGreaterThan(edit.closed, 0, "an open menu stays over the lock")
+        withExtendedLifetime(delegate) {}
+    }
+
+    // MARK: External display
+
+    /// A display locks with the app's windows, from its first frame, and never takes the keyboard from the device. The
+    /// test app's own scene stands in for the display's.
+    func testAnExternalDisplayLocksWithTheApp() async throws {
+        let scene = try scene()
+        let (window, _) = appWindow(in: scene)
+        defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
+        let locked = AppLockController(defaults: defaults)
+        locked.coverDisplay(scene)
+        let first = try XCTUnwrap(locked.displayCover(of: scene))
+        made.append(first)
+        XCTAssertFalse(first.isHidden, "the display shows the slide while locked")
+        XCTAssertFalse(first.isKeyWindow)
+        XCTAssertTrue(window.isKeyWindow, "the display's cover took the keyboard")
+
+        let controller = await unlockedController()
+        controller.coverDisplay(scene)
+        let cover = try XCTUnwrap(controller.displayCover(of: scene))
+        made.append(cover)
+        XCTAssertTrue(cover.isHidden, "the control: unlocked, the display shows the slide")
+        controller.install(in: scene, window: "w-1")
+        covers.append(try XCTUnwrap(controller.cover(of: scene)))
+        controller.willResignActive()
+        XCTAssertTrue(cover.isHidden, "Control Center doesn't cover the slide")
+        controller.didEnterBackground("w-1")
+        XCTAssertFalse(cover.isHidden, "no window of the app is in use")
+        controller.didBecomeActive("w-1")
+        XCTAssertTrue(controller.isLocked)
+        XCTAssertFalse(cover.isHidden, "the display shows the slide while locked")
+    }
+
+    /// Back in time, or with another window in use, the slide goes on.
+    func testAnExternalDisplayShowsTheSlideWhileTheAppIsInUse() async throws {
+        let scene = try scene()
+        let controller = await unlockedController(after: 15)
+        controller.install(in: scene, window: "w-1")
+        covers.append(try XCTUnwrap(controller.cover(of: scene)))
+        controller.coverDisplay(scene)
+        let cover = try XCTUnwrap(controller.displayCover(of: scene))
+        made.append(cover)
+        controller.didEnterBackground("w-2")
+        XCTAssertTrue(cover.isHidden, "a window is still in use")
+        controller.didEnterBackground("w-1")
+        XCTAssertFalse(cover.isHidden)
+        controller.didBecomeActive("w-1")
+        XCTAssertFalse(controller.isLocked)
+        XCTAssertTrue(cover.isHidden)
     }
 
     // MARK: Two windows

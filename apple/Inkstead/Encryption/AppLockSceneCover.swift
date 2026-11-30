@@ -86,11 +86,25 @@ final class AppLockSceneCover {
         other.accessibilityElementsHidden = true
     }
 
-    /// Ends typing under the lock, so the keyboard goes. What was typed stays where it was typed.
+    /// Ends typing under the lock, so the keyboard goes, and closes the menus that were open. What was typed stays
+    /// where it was typed.
     private func endEditing() {
         guard !endedEditing else { return }
         endedEditing = true
-        for item in held { item.window?.endEditing(true) }
+        for item in held {
+            guard let other = item.window else { continue }
+            Self.closeMenus(in: other)
+            other.endEditing(true)
+        }
+    }
+
+    /// The system may draw these in a window of its own, above the lock. Closing one chooses nothing.
+    private static func closeMenus(in view: UIView) {
+        for interaction in view.interactions {
+            (interaction as? UIContextMenuInteraction)?.dismissMenu()
+            (interaction as? UIEditMenuInteraction)?.dismissMenu()
+        }
+        for subview in view.subviews { closeMenus(in: subview) }
     }
 
     private func letGo() {

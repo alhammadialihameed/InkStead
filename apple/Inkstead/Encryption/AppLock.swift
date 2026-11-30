@@ -91,6 +91,8 @@ final class AppLockController {
     @ObservationIgnored private var isChecking = false
     /// Each scene's lock window.
     @ObservationIgnored private var covers: [ObjectIdentifier: AppLockSceneCover] = [:]
+    /// The cover over each external display.
+    @ObservationIgnored private var displayCovers: [ObjectIdentifier: UIWindow] = [:]
     /// The windows (InksteadWindow's ids) that went to the background and aren't active again.
     private(set) var awayWindows: Set<String> = []
     /// What waits for a window's unlock (`unlocked(in:)`).
@@ -247,8 +249,35 @@ final class AppLockController {
     /// The lock over `scene`, for the tests.
     func cover(of scene: UIWindowScene) -> AppLockSceneCover? { covers[ObjectIdentifier(scene)] }
 
+    /// Covers an external display's scene. Called before it shows anything, so a display that connects while locked
+    /// starts covered. Nothing can be typed or tapped there, so its cover never becomes the key window: the lock on the
+    /// device needs the keyboard.
+    func coverDisplay(_ scene: UIWindowScene) {
+        let key = ObjectIdentifier(scene)
+        if displayCovers[key]?.windowScene !== scene {
+            let window = UIWindow(windowScene: scene)
+            window.windowLevel = .alert + 2
+            window.isUserInteractionEnabled = false
+            window.rootViewController = UIHostingController(rootView: AppLockShield().inkThemed())
+            displayCovers[key] = window
+        }
+        updateWindows()
+    }
+
+    /// The cover over an external display, for the tests.
+    func displayCover(of scene: UIWindowScene) -> UIWindow? { displayCovers[ObjectIdentifier(scene)] }
+
+    /// The display is covered with the lock (UI-26: every window locks together), and with the lock on also while no
+    /// window of the app is in use, until one is active again and the lock has decided.
+    private var coversDisplays: Bool {
+        isLocked || (value.on && !covers.isEmpty && covers.values.allSatisfy { awayWindows.contains($0.windowID) })
+    }
+
     private func updateWindows() {
         covers = covers.filter { $0.value.window.windowScene != nil }
+        displayCovers = displayCovers.filter { $0.value.windowScene != nil }
+        let covered = coversDisplays
+        for window in displayCovers.values { window.isHidden = !covered }
         for cover in covers.values {
             let out = holds(cover.windowID)
             cover.update(shows: isCovering || out, holds: out, locked: isLocked)
