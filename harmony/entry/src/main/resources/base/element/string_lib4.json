@@ -206,7 +206,7 @@
     },
     {
       "name": "lib4_cant_import_line",
-      "value": "“%s” is locked, damaged, or not a backup Inkstead can read. Nothing was changed."
+      "value": "“%1$s” is locked, damaged, or not an export from %2$s that Inkstead can read. Nothing was changed."
     },
     {
       "name": "lib4_what_to_try",
@@ -307,6 +307,46 @@
     {
       "name": "lib4_grant_again",
       "value": "Grant access again"
+    },
+    {
+      "name": "lib4_cant_import_zip_line",
+      "value": "“%s” is locked, damaged, or not a .zip that Inkstead can import. Nothing was changed."
+    },
+    {
+      "name": "lib4_cant_import_folder",
+      "value": "This folder can't be imported"
+    },
+    {
+      "name": "lib4_cant_import_folder_line",
+      "value": "Inkstead can't read the folder “%s” or some of its files. Nothing was changed."
+    },
+    {
+      "name": "lib4_cant_import_files",
+      "value": "These files can't be imported"
+    },
+    {
+      "name": "lib4_cant_import_files_line",
+      "value": "They are locked, damaged, or not exports from %s that Inkstead can read. Nothing was changed."
+    },
+    {
+      "name": "lib4_cant_import_account",
+      "value": "Your %s notebooks couldn't be imported"
+    },
+    {
+      "name": "lib4_cant_import_account_line",
+      "value": "Inkstead couldn't get the notebooks from your account."
+    },
+    {
+      "name": "lib4_try_folder",
+      "value": "Check that the folder is on this device and that its files open."
+    },
+    {
+      "name": "lib4_try_account",
+      "value": "Check your internet connection, then sign in again."
+    },
+    {
+      "name": "lib4_choose_another_folder",
+      "value": "Choose another folder"
     }
   ]
 }

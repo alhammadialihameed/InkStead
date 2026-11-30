@@ -206,7 +206,7 @@
     },
     {
       "name": "lib4_cant_import_line",
-      "value": "‘%s’ is vergrendeld, beschadigd of geen back-up die Inkstead kan lezen. Er is niets veranderd."
+      "value": "‘%1$s’ is vergrendeld, beschadigd of geen export uit %2$s die Inkstead kan lezen. Er is niets veranderd."
     },
     {
       "name": "lib4_what_to_try",
@@ -307,6 +307,46 @@
     {
       "name": "lib4_grant_again",
       "value": "Opnieuw toegang geven"
+    },
+    {
+      "name": "lib4_cant_import_zip_line",
+      "value": "‘%s’ is vergrendeld, beschadigd of geen .zip die Inkstead kan importeren. Er is niets veranderd."
+    },
+    {
+      "name": "lib4_cant_import_folder",
+      "value": "Deze map kan niet worden geïmporteerd"
+    },
+    {
+      "name": "lib4_cant_import_folder_line",
+      "value": "Inkstead kan de map ‘%s’ of sommige bestanden erin niet lezen. Er is niets veranderd."
+    },
+    {
+      "name": "lib4_cant_import_files",
+      "value": "Deze bestanden kunnen niet worden geïmporteerd"
+    },
+    {
+      "name": "lib4_cant_import_files_line",
+      "value": "Ze zijn vergrendeld, beschadigd of geen exports uit %s die Inkstead kan lezen. Er is niets veranderd."
+    },
+    {
+      "name": "lib4_cant_import_account",
+      "value": "Je notitieboeken uit %s konden niet worden geïmporteerd"
+    },
+    {
+      "name": "lib4_cant_import_account_line",
+      "value": "Inkstead kon de notitieboeken niet uit je account halen."
+    },
+    {
+      "name": "lib4_try_folder",
+      "value": "Kijk of de map op dit apparaat staat en of de bestanden erin openen."
+    },
+    {
+      "name": "lib4_try_account",
+      "value": "Controleer je internetverbinding en log opnieuw in."
+    },
+    {
+      "name": "lib4_choose_another_folder",
+      "value": "Andere map kiezen"
     }
   ]
 }

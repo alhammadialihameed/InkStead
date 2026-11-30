@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { ImportReport } from 'libinkstead_ohos.so';
+import { ExportFormat, ImportReport } from 'libinkstead_ohos.so';
 import {
-  exportFormatsOf, ImportFinding, importFindings, libraryExchanges, libraryImportsAppExports, ONENOTE_SUFFIXES
+  exportFormatsOf, exportWholeLibrary, ImportFinding, importFindings, libraryExchanges, libraryImportsAppExports,
+  ONENOTE_SUFFIXES
 } from '../main/ets/core/ExchangeBridge';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
@@ -28,6 +29,16 @@ function report(): ImportReport {
   };
 }
 
+/** Keeps what it is asked to export. */
+class ExportCalls extends StubLibrary {
+  calls: string[] = [];
+
+  exportItem(path: string, format: ExportFormat, destDir: string, dpi: number, withHistory: boolean): string[] {
+    this.calls.push(`'${path}' ${format} ${destDir} ${dpi} ${withHistory}`);
+    return [`${destDir}/Inkstead.zip`];
+  }
+}
+
 export default function exchangeTest() {
   describe('Exchange', () => {
     it('lists the export formats per kind', 0, () => {
@@ -35,6 +46,13 @@ export default function exchangeTest() {
       expect(exportFormatsOf('note').join(',')).assertEqual('pdf,markdown');
       expect(exportFormatsOf('folder').join(',')).assertEqual('zip');
       expect(exportFormatsOf('file').length).assertEqual(0);
+    });
+
+    it('exports the whole library from its root, with or without the history', 0, () => {
+      const lib = new ExportCalls();
+      expect(exportWholeLibrary(lib, '/cache', true).join(',')).assertEqual('/cache/Inkstead.zip');
+      exportWholeLibrary(lib, '/cache', false);
+      expect(lib.calls.join(',')).assertEqual(`'' zip /cache 300 true,'' zip /cache 300 false`);
     });
 
     it('groups the findings of a report in order', 0, () => {

@@ -9,7 +9,7 @@
 
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { Component, Driver, MatchPattern, ON } from '@kit.TestKit';
-import { appString, find, shows, startApp } from './GateSupport';
+import { appString, exportedZip, find, shows, startApp } from './GateSupport';
 
 /** Settings › `group`: its page. */
 async function openGroup(driver: Driver, group: string): Promise<void> {
@@ -149,10 +149,14 @@ export default function ownerRowsSettingsTest() {
 
     it('backupOffersTheWholeLibrary', 0, async () => {
       await openGroup(driver, 'backup');
-      // On the device's core (it exports; the stub doesn't), the row is there and ready; saving opens the system's
-      // picker, which the test leaves alone.
       const exportRow = await row(driver, 'settingsExportLibrary');
       expect(await exportRow.isEnabled()).assertTrue();
+      // The row says "and its history": the .zip has it. Back closes the system's save screen without saving.
+      const since = Date.now();
+      await exportRow.click();
+      const zip = await exportedZip(driver, since);
+      expect(zip.indexOf('/.inkstead/crdt/') > 0).assertTrue();
+      await driver.pressBack();
     });
   });
 }

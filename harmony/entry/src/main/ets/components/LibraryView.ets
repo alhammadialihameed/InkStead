@@ -9,7 +9,7 @@ import { AppSettings, FolderView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, isolate } from '../common/Format';
 import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
-import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
+import { exportFormatsOf, exportWholeLibrary, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { LibraryMemory } from './LibraryMemory';
@@ -724,7 +724,8 @@ export struct LibraryView {
           },
           onExportLibrary: this.exchanges() ? () => {
             this.importOpen = false;
-            this.exportItem(this.folderPath, 'zip');
+            // The whole library, also with a folder open: the steps for another device send people here.
+            this.exportFiles((dir: string) => exportWholeLibrary(this.api().raw(), dir, false));
           } : undefined
         })
       }
@@ -2761,6 +2762,11 @@ export struct LibraryView {
 
   /** Writes the export into the cache, then lets the user save it (DocumentViewPicker.save). */
   private exportItem(path: string, format: ExportFormat): void {
+    this.exportFiles((dir: string) => this.api().raw().exportItem(path, format, dir, 300, false));
+  }
+
+  /** Writes an export into a cache folder, then saves it where the person picks. */
+  private exportFiles(write: (dir: string) => string[]): void {
     const context = getContext(this) as common.UIAbilityContext;
     this.exchangeBusy = $r('app.string.ex_exporting');
     // The core call blocks; the next frame shows the progress card first.
@@ -2769,7 +2775,7 @@ export struct LibraryView {
       let files: string[] = [];
       try {
         dir = freshCacheDir(context, 'export');
-        files = this.api().raw().exportItem(path, format, dir, 300, false);
+        files = write(dir);
       } catch (e) {
         this.exchangeBusy = '';
         this.fail('exportItem', e);

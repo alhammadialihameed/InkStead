@@ -76,7 +76,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
-import { libraryExchanges } from '../core/ExchangeBridge';
+import { exportWholeLibrary, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 
 function readAppVersion(): string {
@@ -1444,7 +1444,8 @@ export struct SettingsView {
       let files: string[] = [];
       try {
         dir = freshCacheDir(context, 'export');
-        files = appLibrary(context).exportItem('', 'zip', dir, 300, false);
+        // With the history, as the row says.
+        files = exportWholeLibrary(appLibrary(context), dir, true);
       } catch (e) {
         this.exportingLibrary = false;
         inkToast({ message: $r('app.string.toast_failed') });

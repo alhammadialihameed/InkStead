@@ -7,6 +7,8 @@
 import { abilityDelegatorRegistry, Component, Driver, MatchPattern, MouseButton, ON, PointerMatrix } from '@kit.TestKit';
 import { application, common, Want } from '@kit.AbilityKit';
 import { Rect } from '@ohos.UiTest';
+import { buffer } from '@kit.ArkTS';
+import { fileIo } from '@kit.CoreFileKit';
 
 export const BUNDLE = 'org.inkstead.app';
 const ENTRY_MODULE = 'entry';
@@ -326,6 +328,31 @@ export async function closeSettings(driver: Driver): Promise<void> {
 export async function appCacheFolder(): Promise<string> {
   const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
   return ctx.cacheDir;
+}
+
+/**
+ * The .zip the app wrote for an export started at `since` (Date.now()), as bytes. It is in the cache while the system's
+ * save screen is open (core/ExchangeFiles.ets), and a zip keeps the names of its files as plain text. Fails the test
+ * when there is none within `within` ms.
+ */
+export async function exportedZip(driver: Driver, since: number, within: number = 20000): Promise<buffer.Buffer> {
+  const root = `${await appCacheFolder()}/export`;
+  for (let waited = 0; waited <= within; waited += 200) {
+    const dirs = fileIo.accessSync(root) ? fileIo.listFileSync(root) : [];
+    for (const dir of dirs.filter((d: string) => Number(d) >= since)) {
+      const zip = fileIo.listFileSync(`${root}/${dir}`).find((f: string) => f.endsWith('.zip'));
+      if (zip !== undefined) {
+        const path = `${root}/${dir}/${zip}`;
+        const bytes = new ArrayBuffer(fileIo.statSync(path).size);
+        const file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+        fileIo.readSync(file.fd, bytes);
+        fileIo.closeSync(file);
+        return buffer.from(bytes);
+      }
+    }
+    await driver.delayMs(200);
+  }
+  throw new Error(`no exported .zip within ${within} ms`);
 }
 
 /** Starts the app again with want parameters of a test's own (`scan.samples`). */

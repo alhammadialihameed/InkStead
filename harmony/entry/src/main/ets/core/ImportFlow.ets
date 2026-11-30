@@ -62,6 +62,25 @@ export function importsIntoOwnFolder(app: ImportApp): boolean {
   return app.pick === 'files' && app.id !== 'other';
 }
 
+/**
+ * What a failed import was of (flow 1 `import-error`): a picked folder, one .zip, one or more exports of an app, or
+ * notebooks from an account, where nothing was picked. Files that come in one by one fail in the report instead.
+ */
+export type ImportFailure = 'folder' | 'archive' | 'export' | 'exports' | 'account';
+
+export function importFailureOf(app: ImportApp, picked: number): ImportFailure {
+  if (picked === 0) {
+    return 'account';
+  }
+  if (app.pick === 'folder') {
+    return 'folder';
+  }
+  if (picked > 1) {
+    return 'exports';
+  }
+  return app.pick === 'archive' ? 'archive' : 'export';
+}
+
 /** The apps of the import sheet, in the order of the prototype's groups. */
 export const IMPORT_APPS: ImportApp[] = [
   new ImportApp('goodnotes', 'Goodnotes', 'G', 'handwriting', 'files', 'notebookImporter', ['.goodnotes']),

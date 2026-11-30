@@ -3,7 +3,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { ImportIssue, ImportReport, NotebookImport } from 'libinkstead_ohos.so';
 import {
-  GetStarted, IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportOutcome, ImportProgress, ImportStat
+  GetStarted, IMPORT_APPS, ImportApp, ImportAppGroup, importFailureOf, importGroups, ImportOutcome, ImportProgress, ImportStat
 } from '../main/ets/core/ImportFlow';
 
 function words(app: ImportApp): string {
@@ -54,6 +54,17 @@ function stats(list: ImportStat[]): string {
 
 export default function importFlowTest() {
   describe('ImportFlow', () => {
+    it('aFailedImportSaysWhatWasChosen', 0, () => {
+      expect(importFailureOf(app('obsidian'), 1)).assertEqual('folder');
+      expect(importFailureOf(app('niman'), 1)).assertEqual('folder');
+      expect(importFailureOf(app('inkstead'), 1)).assertEqual('archive');
+      expect(importFailureOf(app('evernote'), 1)).assertEqual('export');
+      expect(importFailureOf(app('evernote'), 3)).assertEqual('exports');
+      expect(importFailureOf(app('onenote'), 1)).assertEqual('export');
+      // Signed in to an account: no file was chosen.
+      expect(importFailureOf(app('onenote'), 0)).assertEqual('account');
+    });
+
     it('givesEveryAppItsOwnMonogram', 0, () => {
       const seen: string[] = [];
       for (const a of IMPORT_APPS) {

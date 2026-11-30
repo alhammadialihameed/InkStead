@@ -13,8 +13,8 @@ import { errorText } from '../core/CoreBridge';
 import { ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
 import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import {
-  IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat,
-  importsIntoOwnFolder
+  IMPORT_APPS, ImportApp, ImportAppGroup, ImportFailure, importFailureOf, importGroups, ImportGroupId, ImportOutcome,
+  ImportProgress, ImportStat, importsIntoOwnFolder
 } from '../core/ImportFlow';
 import {
   backupAsNotebook, ImportChoices, ImportOptionId, isBackupName, isPdfName, libraryImportsOptions, ONENOTE_REDIRECT_URI,
@@ -113,6 +113,9 @@ export struct ImportSheet {
   @State pages: number = 0;
   /** Flow 1 `import-error`: the file that could not be imported. */
   @State failedName: string = '';
+  /** What the failed import was of, and the app it came from. */
+  @State failure: ImportFailure = 'export';
+  @State failedApp: string = '';
   /** The running import moved on (ImportRunner). */
   @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Closes the sheet; the outcome is there after an import, for the toast. */
@@ -241,6 +244,8 @@ export struct ImportSheet {
     }
     job.told = true;
     if (job.failed) {
+      this.failure = importFailureOf(job.app, job.uris.length);
+      this.failedApp = job.app.title;
       // Flow 1 `import-error`: the sheet stays, says what happened and what to try.
       this.failedName = job.outcome.failed.length > 0 ? job.outcome.failed[0] :
         job.uris.length > 0 ? decodeURIComponent(lastSegment(job.uris[0])) : '';
@@ -431,6 +436,7 @@ export struct ImportSheet {
     .layoutWeight(1)
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
+    .id('importApps')
   }
 
   private groups(): ImportAppGroup[] {
@@ -874,12 +880,12 @@ export struct ImportSheet {
     Scroll() {
       Column({ space: Spacing.s4 }) {
         InkIcon({ path: IconPaths.alert, color: this.c().danger, iconSize: 32 })
-        Text($r('app.string.lib4_cant_import'))
+        Text(this.failedTitle())
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
           .id('importFailedTitle')
-        Text($r('app.string.lib4_cant_import_line', isolate(this.failedName)))
+        Text(this.failedLine())
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
         Column({ space: Spacing.s2 }) {
@@ -887,12 +893,11 @@ export struct ImportSheet {
             .fontSize(TypeSize.subhead)
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
-          ForEach([$r('app.string.lib4_try_export_again'), $r('app.string.lib4_try_no_password'),
-            $r('app.string.lib4_try_opens')], (line: Resource, i: number) => {
+          ForEach(this.failedTips(), (line: Resource, i: number) => {
             Text(line)
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurface)
-          }, (line: Resource, i: number) => `${i}`)
+          }, (line: Resource, i: number) => `${this.failure}-${i}`)
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
@@ -916,7 +921,8 @@ export struct ImportSheet {
       })
       Blank()
       InkButton({
-        label: $r('app.string.lib4_choose_another_file'),
+        label: this.failure === 'account' ? $r('app.string.lib4_try_again') : this.failure === 'folder' ?
+          $r('app.string.lib4_choose_another_folder') : $r('app.string.lib4_choose_another_file'),
         variant: InkButtonVariant.PRIMARY,
         controlId: 'importChooseAnother',
         onTap: () => this.goBack()
@@ -925,6 +931,46 @@ export struct ImportSheet {
     .width('100%')
     .padding(Spacing.s4)
     .border({ width: { top: 1 }, color: this.c().outline })
+  }
+
+  private failedTitle(): Resource {
+    switch (this.failure) {
+      case 'folder':
+        return $r('app.string.lib4_cant_import_folder');
+      case 'exports':
+        return $r('app.string.lib4_cant_import_files');
+      case 'account':
+        return $r('app.string.lib4_cant_import_account', this.failedApp);
+      default:
+        return $r('app.string.lib4_cant_import');
+    }
+  }
+
+  /** What was chosen, and why it may have failed. */
+  private failedLine(): Resource {
+    switch (this.failure) {
+      case 'folder':
+        return $r('app.string.lib4_cant_import_folder_line', isolate(this.failedName));
+      case 'archive':
+        return $r('app.string.lib4_cant_import_zip_line', isolate(this.failedName));
+      case 'exports':
+        return $r('app.string.lib4_cant_import_files_line', this.failedApp);
+      case 'account':
+        return $r('app.string.lib4_cant_import_account_line');
+      default:
+        return $r('app.string.lib4_cant_import_line', isolate(this.failedName), this.failedApp);
+    }
+  }
+
+  private failedTips(): Resource[] {
+    if (this.failure === 'folder') {
+      return [$r('app.string.lib4_try_folder')];
+    }
+    if (this.failure === 'account') {
+      return [$r('app.string.lib4_try_account')];
+    }
+    return [$r('app.string.lib4_try_export_again'), $r('app.string.lib4_try_no_password'),
+      $r('app.string.lib4_try_opens')];
   }
 
   /** "Imported from Goodnotes", in the app's language. */

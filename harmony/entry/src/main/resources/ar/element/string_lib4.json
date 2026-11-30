@@ -206,7 +206,7 @@
     },
     {
       "name": "lib4_cant_import_line",
-      "value": "«%s» مقفل أو تالف أو ليس نسخة احتياطية يقرؤها Inkstead. لم يتغير شيء."
+      "value": "«%1$s» مقفل أو تالف أو ليس ملفًا مصدَّرًا من %2$s يقرؤه Inkstead. لم يتغير شيء."
     },
     {
       "name": "lib4_what_to_try",
@@ -307,6 +307,46 @@
     {
       "name": "lib4_grant_again",
       "value": "امنح الوصول مجددًا"
+    },
+    {
+      "name": "lib4_cant_import_zip_line",
+      "value": "«%s» مقفل أو تالف أو ليس ملف ‎.zip يمكن لـ Inkstead استيراده. لم يتغير شيء."
+    },
+    {
+      "name": "lib4_cant_import_folder",
+      "value": "لا يمكن استيراد هذا المجلد"
+    },
+    {
+      "name": "lib4_cant_import_folder_line",
+      "value": "لا يستطيع Inkstead قراءة المجلد «%s» أو بعض ملفاته. لم يتغير شيء."
+    },
+    {
+      "name": "lib4_cant_import_files",
+      "value": "لا يمكن استيراد هذه الملفات"
+    },
+    {
+      "name": "lib4_cant_import_files_line",
+      "value": "هي مقفلة أو تالفة أو ليست ملفات مصدَّرة من %s يقرؤها Inkstead. لم يتغير شيء."
+    },
+    {
+      "name": "lib4_cant_import_account",
+      "value": "تعذّر استيراد دفاترك من %s"
+    },
+    {
+      "name": "lib4_cant_import_account_line",
+      "value": "لم يتمكن Inkstead من جلب الدفاتر من حسابك."
+    },
+    {
+      "name": "lib4_try_folder",
+      "value": "تحقق من أن المجلد على هذا الجهاز وأن ملفاته تُفتح."
+    },
+    {
+      "name": "lib4_try_account",
+      "value": "تحقق من اتصالك بالإنترنت ثم سجّل الدخول من جديد."
+    },
+    {
+      "name": "lib4_choose_another_folder",
+      "value": "اختر مجلدًا آخر"
     }
   ]
 }

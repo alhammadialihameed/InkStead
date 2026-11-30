@@ -3,12 +3,13 @@
 // Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name (and opens
 // on Create), a used name offering the next free one, the
 // item menu from the ··· button (rename, move with the Move sheet and its New folder, pin, Move to Trash), Back closing a prompt before the folder
-// moves, and the import sheet opening and closing. Each test makes its own folders with a unique name and puts them
+// moves, the import sheet opening and closing, and its Export library as .zip with a folder open. Each test makes its own folders with a unique name and puts them
 // in the Trash at the end.
 
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { Driver, MatchPattern, ON } from '@kit.TestKit';
-import { appString, find, shows, startApp } from './GateSupport';
+import { fileIo } from '@kit.CoreFileKit';
+import { appString, exportedZip, find, libraryFolder, shows, startApp } from './GateSupport';
 
 /** A name no earlier run left behind. */
 function uniqueName(stem: string): string {
@@ -326,6 +327,37 @@ export default function libraryFlowTest() {
       await driver.delayMs(400);
       expect(await shows(driver, 'importSheet')).assertFalse();
       expect(await shows(driver, 'newButton')).assertTrue();
+    });
+
+    it('theImportSheetExportsTheWholeLibraryWithAFolderOpen', 0, async () => {
+      const folder = uniqueName('Inside');
+      await newFolder(driver, folder);
+      made.push(folder);
+      // A file beside the folder: an export of only the open folder doesn't have it.
+      const outside = `${uniqueName('Outside')}.csv`;
+      const path = `${await libraryFolder()}/${outside}`;
+      fileIo.closeSync(fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY));
+      try {
+        await (await find(driver, `item-${folder}`)).click();
+        await driver.delayMs(500);
+        await (await find(driver, 'newButton')).click();
+        await (await find(driver, 'new-import')).click();
+        await find(driver, 'importSheet');
+        const button = await (await find(driver, 'importApps')).scrollSearch(ON.id('exportFolder'));
+        expect(button !== null && button !== undefined).assertTrue();
+        const since = Date.now();
+        await button.click();
+        const zip = await exportedZip(driver, since);
+        expect(zip.indexOf(`/${outside}`) > 0).assertTrue();
+        expect(zip.indexOf(`/${folder}/`) > 0).assertTrue();
+        // Its label doesn't promise the history.
+        expect(zip.indexOf('/.inkstead/crdt/')).assertEqual(-1);
+        // Back closes the system's save screen without saving.
+        await driver.pressBack();
+        await driver.delayMs(500);
+      } finally {
+        fileIo.unlinkSync(path);
+      }
     });
 
     it('theLibraryControlsAreLabelled', 0, async () => {
