@@ -60,7 +60,8 @@ export class LockLayer implements LayerHost<ComponentContent<LockLayerParams>> {
     layer.dispose();
   }
 
-  async show(gone: () => void): Promise<ComponentContent<LockLayerParams>> {
+  async show(gone: () => void, made: (layer: ComponentContent<LockLayerParams>) => void):
+    Promise<ComponentContent<LockLayerParams>> {
     LockFaults.check('layer');
     const ui = this.ui();
     const content = new ComponentContent<LockLayerParams>(ui, wrapBuilder<[LockLayerParams]>(lockLayer),

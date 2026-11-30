@@ -30,6 +30,10 @@ class FakeCover implements Cover {
     return this.step('close');
   }
 
+  isClear(): boolean {
+    return true;
+  }
+
   finish(): void {
     this.hold = false;
     this.release();

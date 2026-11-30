@@ -279,7 +279,7 @@ export class AppLockCenter {
   private static checkCovers(): void {
     const wrong = AppLockCenter.wins.some((w: CoveredWindow) => {
       const covered = AppLockCenter.covers(w);
-      return w.layer.isOpen() !== covered || w.window.isOpen() !== covered;
+      return !w.layer.isDone(covered) || !w.window.isDone(covered);
     });
     clearTimeout(AppLockCenter.retry);
     if (wrong) {

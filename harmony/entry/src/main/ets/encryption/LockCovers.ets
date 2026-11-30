@@ -22,9 +22,9 @@ export class LockCovers {
     layers.onLost = () => {
       layerLoop.lost();
     };
-    const lockWindow = new LockWindow(stage, win, storage);
-    const windowLoop = new CoverLoop(lockWindow);
-    lockWindow.onLost = () => {
+    const windows = new LayerStack<window.Window>(new LockWindow(stage, win, storage));
+    const windowLoop = new CoverLoop(windows);
+    windows.onLost = () => {
       windowLoop.lost();
     };
     AppLockCenter.addWindow(new CoveredWindow(id, win, context, layerLoop, windowLoop, () => layers.raise()));

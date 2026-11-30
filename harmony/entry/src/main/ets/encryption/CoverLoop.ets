@@ -2,10 +2,12 @@
 
 /** Something that opens and closes in its own time: the lock's window (LockWindow). */
 export interface Cover {
-  /** Throws when it isn't open; then nothing of it is left. */
+  /** Throws when it isn't open. Something of it can still be there then (isClear). */
   open(): Promise<void>;
-  /** Throws when it is still open. */
+  /** Throws when it is still open, or something of it is still there. */
   close(): Promise<void>;
+  /** Whether nothing of it is there, also nothing of an opening that failed. */
+  isClear(): boolean;
 }
 
 /** How often in a row opening or closing is tried, and the wait after each failure (ms). */
@@ -39,6 +41,11 @@ export class CoverLoop {
     return this.open;
   }
 
+  /** Whether it is as `on` says: open, or with nothing of it left. */
+  isDone(on: boolean): boolean {
+    return this.open === on && (on || this.cover.isClear());
+  }
+
   /** Its last step failed, and none has worked since: it isn't just still opening. */
   isFailing(): boolean {
     return this.failed;
@@ -67,7 +74,7 @@ export class CoverLoop {
   private async settle(): Promise<void> {
     try {
       let failures = 0;
-      while (this.open !== this.wanted && failures < TRIES) {
+      while (!this.isDone(this.wanted) && failures < TRIES) {
         const target = this.wanted;
         const losses = this.losses;
         try {

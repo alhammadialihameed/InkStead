@@ -891,8 +891,8 @@ for the rest of the app: what may not act or show while locked waits there for t
 - Index and WindowPage draw the lock screen over their page. ArkUI draws sheets, dialogs, menus and popups above the
   page, so each window also gets two covers (`LockCovers.add`): the lock screen as a dialog (`LockLayer`) and a window
   of its own (`LockWindow`). They go up when that window is left with the lock on. The dialog goes back to the top when
-  a sheet, cover or menu opens through the shared helpers. `LayerStack` keeps each dialog until it has really closed,
-  and notices when one goes away. Nothing under the covers closes, so typed text stays. A cover that can't open is
+  a sheet, cover or menu opens through the shared helpers. `LayerStack` keeps each dialog and lock window until it
+  has really closed, also one that was made but couldn't be shown, and notices when one goes away. Nothing under the covers closes, so typed text stays. A cover that can't open is
   tried again. A window that was used and has neither goes to the background once both have failed, still locked. **How
   the person reaches Unlock then isn't solved yet.** A window that only opened after the lock has nothing above its
   page, so its page's lock screen is enough. The person gets one prompt per lock; after that, the button asks.

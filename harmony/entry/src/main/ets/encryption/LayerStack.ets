@@ -2,10 +2,13 @@
 
 import { Cover } from './CoverLoop';
 
-/** Shows and closes one lock layer (LockLayer). */
+/** Shows and closes one lock layer (LockLayer), or one of the lock's own windows (LockWindow). */
 export interface LayerHost<T> {
-  /** Throws when it isn't shown. Calls `gone` when it goes away, whoever closed it. */
-  show(gone: () => void): Promise<T>;
+  /**
+   * Throws when it isn't shown. Calls `gone` when it goes away, whoever closed it. Calls `made` as soon as there is
+   * something to close, when a later step can still fail.
+   */
+  show(gone: () => void, made: (layer: T) => void): Promise<T>;
   /** Throws when it may still be there. */
   hide(layer: T): Promise<void>;
 }
@@ -14,6 +17,8 @@ export interface LayerHost<T> {
 class Layer<T> {
   shown: T | undefined = undefined;
   gone: boolean = false;
+  /** Its opening failed or it isn't there yet, so it covers nothing. It is only kept to be closed. */
+  broken: boolean = true;
 }
 
 /**
@@ -40,6 +45,10 @@ export class LayerStack<T> implements Cover {
     return this.layers.length;
   }
 
+  isClear(): boolean {
+    return this.layers.length === 0;
+  }
+
   open(): Promise<void> {
     return this.inTurn(async () => {
       await this.show();
@@ -64,7 +73,7 @@ export class LayerStack<T> implements Cover {
     this.raising = true;
     return this.inTurn(async () => {
       this.raising = false;
-      if (this.layers.length === 0) {
+      if (!this.layers.some((l: Layer<T>) => !l.broken)) {
         // Not open: it closed, or is still to open.
         return;
       }
@@ -81,11 +90,24 @@ export class LayerStack<T> implements Cover {
 
   private async show(): Promise<void> {
     const layer = new Layer<T>();
-    const shown = await this.host.show(() => this.wentAway(layer));
+    const made = (shown: T): void => {
+      layer.shown = shown;
+      // Under the others: it doesn't count as the top one until it shows.
+      this.layers.unshift(layer);
+    };
+    let shown: T;
+    try {
+      shown = await this.host.show(() => this.wentAway(layer), made);
+    } catch (e) {
+      await this.hide(layer);
+      throw new Error((e as Error).message);
+    }
+    this.layers = this.layers.filter((l: Layer<T>) => l !== layer);
     if (layer.gone) {
       throw new Error('the lock layer went away while it opened');
     }
     layer.shown = shown;
+    layer.broken = false;
     this.layers.push(layer);
   }
 
@@ -93,17 +115,24 @@ export class LayerStack<T> implements Cover {
   private async hideUnder(keep: number): Promise<void> {
     const old = this.layers.slice(0, Math.max(0, this.layers.length - keep));
     for (const layer of old) {
-      this.closing.add(layer);
-      try {
-        await this.host.hide(layer.shown as T);
-        layer.gone = true;
-      } catch (e) {
-        // Kept, unless it went away all the same.
-      }
-      this.closing.delete(layer);
-      if (layer.gone) {
-        this.layers = this.layers.filter((l: Layer<T>) => l !== layer);
-      }
+      await this.hide(layer);
+    }
+  }
+
+  private async hide(layer: Layer<T>): Promise<void> {
+    if (this.layers.indexOf(layer) < 0) {
+      return;
+    }
+    this.closing.add(layer);
+    try {
+      await this.host.hide(layer.shown as T);
+      layer.gone = true;
+    } catch (e) {
+      // Kept, unless it went away all the same.
+    }
+    this.closing.delete(layer);
+    if (layer.gone) {
+      this.layers = this.layers.filter((l: Layer<T>) => l !== layer);
     }
   }
 
@@ -115,7 +144,7 @@ export class LayerStack<T> implements Cover {
     if (this.closing.has(layer)) {
       return;
     }
-    const top = this.layers.length > 0 && this.layers[this.layers.length - 1] === layer;
+    const top = !layer.broken && this.layers.length > 0 && this.layers[this.layers.length - 1] === layer;
     this.layers = this.layers.filter((l: Layer<T>) => l !== layer);
     if (top) {
       this.onLost();

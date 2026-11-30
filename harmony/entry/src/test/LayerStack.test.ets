@@ -11,6 +11,8 @@ class FakeHost implements LayerHost<number> {
   uncovered: boolean = false;
   failShow: number = 0;
   failHide: number = 0;
+  /** As a window that is made, and then can't be filled or shown. */
+  failAfterMade: number = 0;
   /** A hide that closes the layer, but says it failed. */
   failHideButClose: boolean = false;
   holdShow: boolean = false;
@@ -21,9 +23,15 @@ class FakeHost implements LayerHost<number> {
   private release: () => void = () => {
   };
 
-  async show(gone: () => void): Promise<number> {
+  async show(gone: () => void, made: (layer: number) => void): Promise<number> {
     const layer = this.next++;
     this.gones.set(layer, gone);
+    if (this.failAfterMade > 0) {
+      this.failAfterMade--;
+      made(layer);
+      this.onScreen.push(layer);
+      throw new Error('made, but not shown');
+    }
     if (this.holdShow) {
       await new Promise<void>((resolve: () => void) => {
         this.release = () => resolve();
@@ -208,6 +216,31 @@ export default function layerStackTest() {
         s.host.watching = false;
         await s.loop.want(false);
       }
+    });
+
+    it('oneThatWasMadeButNotShownIsClosedAgainAndNeverStays', 0, async () => {
+      const s = new Stack();
+      // It can't be closed right away either.
+      s.host.failAfterMade = 1;
+      s.host.failHide = 1;
+      await s.loop.want(true);
+      expect(s.loop.isOpen()).assertTrue();
+      expect(s.host.onScreen.length).assertEqual(1);
+      expect(s.layers.count()).assertEqual(1);
+      // Only such ones: they don't count as a cover, and go with the unlock.
+      const broken = new Stack();
+      broken.host.failAfterMade = 5;
+      broken.host.failHide = 5;
+      await broken.loop.want(true);
+      expect(broken.loop.isOpen()).assertFalse();
+      expect(broken.layers.count()).assertEqual(5);
+      await broken.layers.raise();
+      expect(broken.lost).assertEqual(0);
+      expect(broken.layers.count()).assertEqual(5);
+      await broken.loop.want(false);
+      expect(broken.host.onScreen.length).assertEqual(0);
+      expect(broken.loop.isDone(false)).assertTrue();
+      expect(s.lost).assertEqual(0);
     });
 
     it('aLayerThatClosedAllTheSameIsNotKept', 0, async () => {

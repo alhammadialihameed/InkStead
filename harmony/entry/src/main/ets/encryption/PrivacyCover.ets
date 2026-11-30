@@ -17,6 +17,10 @@ export class PrivacyCover implements Cover {
     await this.win.setWindowPrivacyMode(true);
   }
 
+  isClear(): boolean {
+    return true;
+  }
+
   async close(): Promise<void> {
     await this.win.setWindowPrivacyMode(false);
   }
