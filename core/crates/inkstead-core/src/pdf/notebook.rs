@@ -17,7 +17,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::font;
-use super::shown::{PdfLink, pdf_link, shown_words, web_address};
+use super::shown::{PdfLink, ShownPage, pdf_link, web_address};
 use crate::assets::art::TemplateArt;
 use crate::doc::notebook::Notebook;
 use crate::edit::erase::{StrokeKind, kind_of};
@@ -46,15 +46,17 @@ pub struct PdfOptions {
     /// The notebook's outline as PDF bookmarks. On by default.
     pub bookmarks: bool,
     /// Link objects and link cards as clickable PDF links: web and mail
-    /// addresses, and links to a page of this export. Others have no link
-    /// in the PDF, so it never names another note or a file. Off by
-    /// default, as in every export before there was a choice.
+    /// addresses, and links to a page of this export, where they can be
+    /// seen on the page. Others have no link in the PDF, so it never names
+    /// another note or a file. Off by default, as in every export before
+    /// there was a choice.
     pub links: bool,
     /// An invisible text layer from the page's recognized handwriting
-    /// (`p-….text.json`), so the PDF can be searched and copied from. Only
-    /// the words that can be seen in this export (`pdf/shown.rs`), and
-    /// none of a page that was never recognized, or that changed since. Off
-    /// by default.
+    /// (`p-….text.json`), so the PDF can be searched and copied from. A
+    /// page has it only when all the ink that was read can be seen in this
+    /// export (`pdf/shown.rs`): nothing hidden, covered or on a layer that
+    /// is left out. A page that was never recognized, or that changed
+    /// since, has none. Off by default.
     pub recognized_text: bool,
 }
 
@@ -232,7 +234,7 @@ pub(super) fn edges(flat: &[f32]) -> Vec<(f64, f64, f64, f64)> {
 
 /// Where a horizontal line at `y` is inside the outline, by the nonzero
 /// rule (as the stroke is filled), as `(from_x, to_x)` spans.
-pub(super) fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
+fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
     let mut hits: Vec<(f64, i32)> = edges
         .iter()
         .filter_map(|&(x0, y0, x1, y1)| {
@@ -1586,10 +1588,12 @@ impl Ctx<'_> {
         if !board {
             c.rect(0.0, 0.0, width, height, None, Some("#FFFFFFFF"));
         }
+        let mut art = None;
         if !board && opts.template {
-            match self.book.template_art(id) {
+            art = self.book.template_art(id);
+            match &art {
                 Some(art) => {
-                    c.art(&art);
+                    c.art(art);
                     for t in &art.texts {
                         let upm = font::metrics().units_per_em;
                         let w = f64::from(font::width(&t.text)) * t.size / upm;
@@ -1640,24 +1644,31 @@ impl Ctx<'_> {
                 Drawable::Object(o) => self.object(&mut c, o),
             }
         }
-        if opts.recognized_text {
-            let path = crate::recognize::files::text_path(&self.book.dir(), id);
+        let dir = self.book.dir();
+        let size = (!board).then_some((width, height));
+        let shown = (opts.recognized_text || opts.links)
+            .then(|| ShownPage::new(&ed, &order, art.as_ref(), size));
+        if let Some(shown) = shown.as_ref().filter(|_| opts.recognized_text) {
+            let path = crate::recognize::files::text_path(&dir, id);
             if let Ok(Some(file)) = crate::recognize::files::read_text(&path) {
-                let size = (!board).then_some((width, height));
-                for word in shown_words(&file, &ed, &order, size) {
+                for word in shown.words(&file) {
                     self.glyphs.hidden_text(&mut c, word.bbox, &word.text);
                 }
             }
         }
         // Link areas in PDF user space: the page is drawn y down from `origin`.
         let to_pdf = |x: f64, y: f64| (x - origin.0, height + origin.1 - y);
-        let links = if opts.links {
+        let links = if let Some(shown) = shown.filter(|_| opts.links) {
+            let name = dir.file_stem().unwrap_or_default().to_string_lossy();
             objects
                 .iter()
                 .filter(|o| matches!(o.kind, ObjectKind::Link | ObjectKind::LinkCard))
                 .filter_map(|o| {
-                    let target = pdf_link(o.link.as_deref()?, pages)?;
+                    let target = pdf_link(o.link.as_deref()?, &name, pages)?;
                     let h = if o.h > 0.0 { o.h } else { 24.0 };
+                    if !shown.sees_link(&o.id, &[o.x, o.y, o.x + o.w, o.y + h]) {
+                        return None;
+                    }
                     let (x0, y1) = to_pdf(o.x, o.y);
                     let (x1, y0) = to_pdf(o.x + o.w, o.y + h);
                     Some(([x0, y0, x1, y1], target))

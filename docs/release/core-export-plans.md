@@ -37,11 +37,12 @@ pub struct PdfOptions {
   that page (`/Dest`) when it is in the export. Every other link is left out, also an `inkstead://` one: it would
   carry the name or path of a note. A link box without a title shows its address only when it is one of the above.
 - **Recognized text:** per page, the words from the recognition index (`recognize`, the same data search uses)
-  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. A word is written only
-  when it is sure that a reader of this export can see it (`pdf/shown.rs`). The result must be up to date with the
-  page's ink. All the word's strokes must be in the export, where the word is, on the page and in a color that shows
-  on white. Tape, filled shapes, objects or much other ink must not cover it. Anything unsure is left out. Pages
-  never recognized have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
+  drawn in text render mode 3 (invisible) with a standard font, scaled to each word's box. A page has
+  it only when **all** the ink that was read can be seen in this export (`pdf/shown.rs`): which strokes make up which
+  word is an estimate, so one hidden stroke anywhere means none for that page. The result must be up to date with the
+  page's ink. Every stroke must be in the export, on the page and in a color that shows on what is under it, and tape,
+  filled shapes, objects or much other ink must not cover it. Pages never recognized
+  have none; `recognized_text_coverage(pages) -> (recognized, total)` lets the app say so before the export.
 - **Template:** a flag on the page renderer that skips the paper layer.
 
 **FFI:** one record instead of more positional parameters, so later options don't break the call again:

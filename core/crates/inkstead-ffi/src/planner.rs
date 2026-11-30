@@ -522,7 +522,7 @@ mod tests {
         let page = book.open_page(first.clone()).unwrap();
         let targets = [
             "HTTPS://example.org/a".to_owned(),
-            format!("[[School/Therapy.ink#page={second}]]"),
+            format!("[[School/Links.ink#page={second}]]"),
             "[[School/Therapy]]".to_owned(),
             "file:///Users/me/Therapy.pdf".to_owned(),
             "JavaScript:app.alert('Therapy')".to_owned(),

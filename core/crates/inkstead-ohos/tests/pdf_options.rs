@@ -63,7 +63,7 @@ fn exports_have_links_only_when_asked_and_never_private_ones() {
     let editor = book.open_editor(&first).unwrap();
     {
         let mut ed = editor.lock().unwrap();
-        let page_link = format!("[[School/Therapy.ink#page={second}]]");
+        let page_link = format!("[[School/Links.ink#page={second}]]");
         let targets = [
             "HTTPS://example.org/a",
             page_link.as_str(),
