@@ -296,7 +296,7 @@ struct Index {
     }
     this.intent = '';
     // M9: while the app lock is up a capture shows only its new typed note, or waits (UI-26).
-    AppLockCenter.lockIfDue();
+    AppLockCenter.lockIfDue('');
     switch (lockedIntent(AppLockCenter.isLocked(), AppLockCenter.capturesWhileLocked(), decodeIntent(raw).kind)) {
       case 'wait':
         // Kept on disk, in turn: a second request or the system ending the app loses none (#546).

@@ -21,7 +21,11 @@ export class CoverLoop {
   private waitMs: number;
   private wanted: boolean = false;
   private open: boolean = false;
-  private running: Promise<void> | undefined = undefined;
+  private failed: boolean = false;
+  /** How often the cover went away by itself: one that does that while it opens isn't open. */
+  private losses: number = 0;
+  private busy: boolean = false;
+  private running: Promise<void> = Promise.resolve();
   /** After each step that failed. */
   onFailure: () => void = () => {
   };
@@ -35,42 +39,61 @@ export class CoverLoop {
     return this.open;
   }
 
+  /** Its last step failed, and none has worked since: it isn't just still opening. */
+  isFailing(): boolean {
+    return this.failed;
+  }
+
   /** It closed without being asked (the system took it): it opens again when it is still wanted. */
   lost(): Promise<void> {
+    this.losses++;
     this.open = false;
     return this.want(this.wanted);
   }
 
   /** Resolves when the cover is as last wanted, or when TRIES in a row failed; asking again tries again. */
   want(on: boolean): Promise<void> {
-    this.wanted = on;
-    if (this.running === undefined) {
-      this.running = this.settle().finally(() => {
-        this.running = undefined;
-      });
+    if (on !== this.wanted) {
+      this.wanted = on;
+      this.failed = false;
+    }
+    if (!this.busy) {
+      this.busy = true;
+      this.running = this.settle();
     }
     return this.running;
   }
 
   private async settle(): Promise<void> {
-    let failures = 0;
-    while (this.open !== this.wanted && failures < TRIES) {
-      const target = this.wanted;
-      try {
-        if (target) {
-          await this.cover.open();
-        } else {
-          await this.cover.close();
+    try {
+      let failures = 0;
+      while (this.open !== this.wanted && failures < TRIES) {
+        const target = this.wanted;
+        const losses = this.losses;
+        try {
+          if (target) {
+            await this.cover.open();
+          } else {
+            await this.cover.close();
+          }
+          if (target && this.losses !== losses) {
+            throw new Error('it went away while it opened');
+          }
+          this.open = target;
+          this.failed = false;
+          failures = 0;
+        } catch (e) {
+          failures++;
+          this.failed = true;
+          this.onFailure();
+          await new Promise<void>((resolve: () => void) => {
+            setTimeout(() => resolve(), this.waitMs);
+          });
         }
-        this.open = target;
-        failures = 0;
-      } catch (e) {
-        failures++;
-        this.onFailure();
-        await new Promise<void>((resolve: () => void) => {
-          setTimeout(() => resolve(), this.waitMs);
-        });
       }
+    } finally {
+      // In the same step as the loop's last check, so no wish falls in between.
+      this.busy = false;
     }
   }
 }

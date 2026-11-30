@@ -186,34 +186,6 @@ export class PairingWait {
 }
 
 /**
- * Which of the app's windows are in front, so the time away counts only while none is: switching between the main
- * window and an extra one is not leaving Inkstead.
- */
-export class WindowsInFront {
-  private ids: string[] = [];
-
-  any(): boolean {
-    return this.ids.length > 0;
-  }
-
-  /** True when none was in front: Inkstead comes back. */
-  enter(id: string): boolean {
-    const back = this.ids.length === 0;
-    if (this.ids.indexOf(id) < 0) {
-      this.ids.push(id);
-    }
-    return back;
-  }
-
-  /** True when none is in front any more: Inkstead was left. */
-  leave(id: string): boolean {
-    const had = this.ids.length > 0;
-    this.ids = this.ids.filter((other: string) => other !== id);
-    return had && this.ids.length === 0;
-  }
-}
-
-/**
  * Why the task view and screenshots show nothing of Inkstead. It is hidden while any reason holds, so one that ends
  * doesn't show what another still hides.
  */
@@ -252,23 +224,6 @@ export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, k
     return 'capture';
   }
   return 'wait';
-}
-
-/**
- * Whether Inkstead counts as locked now, for actions from outside the app such as Celia's "Add to
- * a note" (ORG-20). In the background the lock screen only comes up on return, so the lock that
- * will show then counts already; a process started only for an intent (no window yet, `started`
- * false) counts as just started, locked when the lock is on.
- */
-export function lockedNow(rules: AppLockRules, lock: AppLock, started: boolean, locked: boolean,
-  leftAtMs: number | null, nowMs: number): boolean {
-  if (!started) {
-    return rules.locksOnReturn(lock, null, nowMs);
-  }
-  if (locked) {
-    return true;
-  }
-  return leftAtMs !== null && rules.locksOnReturn(lock, leftAtMs, nowMs);
 }
 
 /**

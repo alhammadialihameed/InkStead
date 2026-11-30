@@ -37,6 +37,12 @@ export class LockSetting {
   /** The setting changed from `was`. */
   onChange: (was: AppLock) => void = () => {
   };
+  /**
+   * The setting couldn't be read at the start, and a change found now that the lock is on. The app must lock as at a
+   * start, and the change isn't made: the person unlocks first.
+   */
+  onLateOn: () => void = () => {
+  };
 
   constructor(storage: LockStorage, rules: AppLockRules) {
     this.storage = storage;
@@ -101,6 +107,10 @@ export class LockSetting {
         return 'failed';
       }
       this.onChange(before);
+      if (this.now.on) {
+        this.onLateOn();
+        return 'refused';
+      }
     }
     const was = this.now;
     const next = this.rules.parse(this.rules.json(edit(was)));

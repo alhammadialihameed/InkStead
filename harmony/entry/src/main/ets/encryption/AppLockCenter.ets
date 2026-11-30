@@ -2,12 +2,15 @@
 
 import BuildProfile from 'BuildProfile';
 import { common } from '@kit.AbilityKit';
+import { systemDateTime } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { window } from '@kit.ArkUI';
 import { AppLock, InkLibrary, LibraryItem } from 'libinkstead_ohos.so';
 import { appLibrary, appLockRules, errorText, isLibraryOpen, libraryHasLocks } from '../core/CoreBridge';
 import { normItem } from '../core/LibraryApi';
+import { inkToast } from '../design/SheetStyle';
+import { Motion } from '../design/Tokens';
 import {
   accessOf,
   APP_COVERED_KEY,
@@ -16,18 +19,17 @@ import {
   AppLockRules,
   defaultAppLock,
   LOCKED_CAPTURE_KEY,
-  lockedNow,
   NotebookAccess,
   PrivacyReasons,
-  weakensAppLock,
-  WindowsInFront
+  weakensAppLock
 } from './AppLockModel';
 import { CoverLoop } from './CoverLoop';
 import { PrivacyCover } from './PrivacyCover';
 import { EncryptionCenter } from './EncryptionCenter';
 import { LockPreferences } from './LockPreferences';
 import { LockChange, LockSetting } from './LockSetting';
-import { LockState } from './LockState';
+import { LockState, WindowPlace } from './LockState';
+import { UNKNOWN_TIME, WindowTimes } from './WindowTimes';
 
 // The app's side of the app lock (UI-26) and locked notebooks (PAG-25) of M9: the setting on this
 // device, whether the app is locked, the system's check (User Authentication Kit: face or
@@ -58,6 +60,8 @@ const RETRY_MS = 1000;
 
 /** A window of the app and what covers it. */
 export class CoveredWindow {
+  /** '' for the main window, else its window id. */
+  id: string;
   win: window.Window;
   context: common.UIAbilityContext;
   /** The lock screen above everything in the window (LockLayer), and the lock's own window over it (LockWindow). */
@@ -69,8 +73,9 @@ export class CoveredWindow {
   /** It was open while Inkstead was unlocked, so something can be open above its page. */
   used: boolean = false;
 
-  constructor(win: window.Window, context: common.UIAbilityContext, layer: CoverLoop, lockWindow: CoverLoop,
-    raise: () => Promise<void>) {
+  constructor(id: string, win: window.Window, context: common.UIAbilityContext, layer: CoverLoop,
+    lockWindow: CoverLoop, raise: () => Promise<void>) {
+    this.id = id;
     this.win = win;
     this.context = context;
     this.layer = layer;
@@ -86,20 +91,22 @@ export class AppLockCenter {
   /** The setting as it is saved on this device; undefined before start(). */
   private static saved: LockSetting | undefined = undefined;
   private static locked: boolean = false;
-  private static leftAtMs: number | null = null;
   private static checking: boolean = false;
   /** M9: every window of the app (the main one and the extra windows). */
   private static wins: CoveredWindow[] = [];
-  private static inFront: WindowsInFront = new WindowsInFront();
+  private static times: WindowTimes = new WindowTimes();
+  /** Windows that are shown but take no input, as in the task view (WindowStage PAUSED). */
+  private static paused: Set<string> = new Set();
   /** Locked by a device test (testLock): nothing asks for the face, finger or PIN, which UiTest can't give. */
   private static tested: boolean = false;
   /** A device test lets a quick note over its lock (testLock). */
   private static testedCapture: boolean = false;
   /** A device test's lock comes on at the next check, as when the time away is over right then (testLock). */
   private static testDue: boolean = false;
+  /** A device test's setting for the times away, and how far it moved their clock (testLock). */
+  private static testTimed: AppLock | undefined = undefined;
+  private static testClockMs: number = 0;
   private static privacy: boolean = false;
-  /** The lock is on and Inkstead was left: it is covered already, so a return that locks never shows it first. */
-  private static armed: boolean = false;
   /** The system's prompt came up for this lock; after that only the button asks. */
   private static asked: boolean = false;
   private static retry: number = -1;
@@ -110,11 +117,13 @@ export class AppLockCenter {
   static onTurned: (() => void) | undefined = undefined;
 
   /**
-   * At start, by the first window: read the setting; with the lock on, the app starts locked. A window that comes
-   * while another one is in front joins it as it is.
+   * When a window is made ('' for the main one), before anything of it shows. The first one reads the setting; with
+   * the lock on, the app starts locked, also when a window comes while none is in front. One that comes while another
+   * is in front joins it as it is, unless it was open before and has been away too long.
    */
-  static start(context: common.UIAbilityContext): void {
-    if (AppLockCenter.context !== undefined && AppLockCenter.inFront.any()) {
+  static start(context: common.UIAbilityContext, id: string = ''): void {
+    if (AppLockCenter.context !== undefined && AppLockCenter.times.anyInFront()) {
+      AppLockCenter.lockIfDue(id);
       return;
     }
     AppLockCenter.context = context;
@@ -122,6 +131,10 @@ export class AppLockCenter {
     if (AppLockCenter.saved === undefined) {
       AppLockCenter.saved = new LockSetting(new LockPreferences(context), AppLockCenter.rules);
       AppLockCenter.saved.onChange = (was: AppLock) => AppLockCenter.settingChanged(was);
+      AppLockCenter.saved.onLateOn = () => {
+        AppLockCenter.tested = false;
+        AppLockCenter.setLocked(true);
+      };
     }
     // A read error counts as off, as before; that is open before release.
     AppLockCenter.saved.read();
@@ -130,14 +143,19 @@ export class AppLockCenter {
         w.raise();
       });
     };
-    LockState.lockIfDue = () => {
+    LockState.lockIfDue = (where?: Object) => {
       if (BuildProfile.DEBUG && AppLockCenter.testDue) {
         AppLockCenter.testLock('on');
       }
-      if (AppLockCenter.isLockedNow()) {
-        AppLockCenter.lockIfDue();
+      const w = where === undefined ? undefined : AppLockCenter.windowOf(where);
+      if (w !== undefined) {
+        AppLockCenter.lockIfDue(w.id);
+      } else if (AppLockCenter.isLockedNow()) {
+        AppLockCenter.lock();
       }
     };
+    LockState.inFront = (where: Object) => AppLockCenter.placeOf(where);
+    LockState.onDropped = () => inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     AppLockCenter.setLocked(AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), null, Date.now()));
     AppLockCenter.updatePrivacy();
   }
@@ -146,6 +164,9 @@ export class AppLockCenter {
   private static setLocked(locked: boolean): void {
     if (locked && !AppLockCenter.locked) {
       AppLockCenter.asked = false;
+    }
+    if (!locked && AppLockCenter.locked) {
+      AppLockCenter.times.unlocked(AppLockCenter.clock());
     }
     AppLockCenter.locked = locked;
     AppLockCenter.markUsed();
@@ -164,26 +185,89 @@ export class AppLockCenter {
     }
   }
 
-  private static covers(): boolean {
-    return AppLockCenter.locked || AppLockCenter.armed;
+  /**
+   * With the lock on, each window is covered from when it is left, also while another one is in use. So a return that
+   * locks never shows it first.
+   */
+  private static covers(w: CoveredWindow): boolean {
+    return AppLockCenter.locked || (AppLockCenter.timed().on && !AppLockCenter.times.isInFront(w.id));
+  }
+
+  /** The setting that the times away count with: the saved one, or a device test's. */
+  private static timed(): AppLock {
+    const test = BuildProfile.DEBUG && !AppLockCenter.value().on ? AppLockCenter.testTimed : undefined;
+    return test ?? AppLockCenter.value();
+  }
+
+  /** The time since the device started, in ms, also while it slept. Nobody can set it back. */
+  private static clock(): number {
+    try {
+      const now = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP, false);
+      return BuildProfile.DEBUG ? now + AppLockCenter.testClockMs : now;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'app lock: no time: %{public}s', errorText(e));
+      return UNKNOWN_TIME;
+    }
+  }
+
+  /** Whether a window that went away at `since` is away too long. A time that isn't known counts as too long. */
+  private static isDue(since: number): boolean {
+    const now = AppLockCenter.clock();
+    const left = since === UNKNOWN_TIME || now === UNKNOWN_TIME ? null : since;
+    return AppLockCenter.rules.locksOnReturn(AppLockCenter.timed(), left, now);
+  }
+
+  /** The lock comes on because a time away is over: for every window. */
+  private static lock(): void {
+    // A test can only take off a lock that its own setting made.
+    AppLockCenter.tested = BuildProfile.DEBUG && AppLockCenter.testTimed !== undefined && !AppLockCenter.value().on;
+    AppLockCenter.testedCapture = false;
+    AppLockCenter.setLocked(true);
+  }
+
+  /** The window of an ability's context. */
+  private static windowOf(where: Object): CoveredWindow | undefined {
+    const known = AppLockCenter.wins.find((w: CoveredWindow) => w.context === where);
+    if (known !== undefined) {
+      return known;
+    }
+    try {
+      // The context can be another object for the same ability.
+      const win = (where as common.UIAbilityContext).windowStage.getMainWindowSync().getWindowProperties().id;
+      return AppLockCenter.wins.find((w: CoveredWindow) => w.win.getWindowProperties().id === win);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: no window for this screen: %{public}s', errorText(e));
+      return undefined;
+    }
+  }
+
+  private static placeOf(where: Object): WindowPlace {
+    const w = AppLockCenter.windowOf(where);
+    if (w === undefined) {
+      return WindowPlace.GONE;
+    }
+    return AppLockCenter.times.isInFront(w.id) && !AppLockCenter.paused.has(w.id) ? WindowPlace.FRONT :
+      WindowPlace.BEHIND;
   }
 
   /** Both covers of each window, or none. One that could not be shown or closed is tried again until it is. */
   private static updateCovers(): void {
-    const covered = AppLockCenter.covers();
-    AppStorage.setOrCreate<boolean>(APP_COVERED_KEY, covered);
+    AppStorage.setOrCreate<boolean>(APP_COVERED_KEY,
+      AppLockCenter.locked || (AppLockCenter.timed().on && !AppLockCenter.times.anyInFront()));
     AppLockCenter.wins.forEach((w: CoveredWindow) => {
+      const covered = AppLockCenter.covers(w);
       Promise.all([w.layer.want(covered), w.window.want(covered)]).then(() => AppLockCenter.checkCovers());
     });
   }
 
   private static checkCovers(): void {
-    const covered = AppLockCenter.covers();
-    const wrong = AppLockCenter.wins.some((w: CoveredWindow) =>
-      w.layer.isOpen() !== covered || w.window.isOpen() !== covered);
+    const wrong = AppLockCenter.wins.some((w: CoveredWindow) => {
+      const covered = AppLockCenter.covers(w);
+      return w.layer.isOpen() !== covered || w.window.isOpen() !== covered;
+    });
     clearTimeout(AppLockCenter.retry);
     if (wrong) {
-      hilog.error(0x0000, 'Inkstead', 'app lock: a cover could not be %{public}s', covered ? 'shown' : 'closed');
+      hilog.error(0x0000, 'Inkstead', 'app lock: a cover could not be shown or closed');
       AppLockCenter.retry = setTimeout(() => AppLockCenter.updateCovers(), RETRY_MS);
     }
   }
@@ -195,7 +279,9 @@ export class AppLockCenter {
    * be open yet: there the page's lock screen covers everything, and the person can unlock.
    */
   private static coverFailed(w: CoveredWindow): void {
-    if (AppLockCenter.locked && w.used && !w.layer.isOpen() && !w.window.isOpen()) {
+    // Not while one of them is still opening for the first time.
+    if (AppLockCenter.locked && w.used && !w.layer.isOpen() && !w.window.isOpen() && w.layer.isFailing() &&
+      w.window.isFailing()) {
       w.context.moveAbilityToBackground().catch((e: Error) => {
         hilog.error(0x0000, 'Inkstead', 'app lock: hiding Inkstead failed: %{public}s', errorText(e));
       });
@@ -221,8 +307,16 @@ export class AppLockCenter {
     AppLockCenter.updatePrivacy();
   }
 
+  /** The window's stage is gone. Its time away goes on, so it still counts if a window with this id comes back. */
   static removeWindow(win: window.Window): void {
+    const gone = AppLockCenter.wins.find((w: CoveredWindow) => w.win === win);
     AppLockCenter.wins = AppLockCenter.wins.filter((w: CoveredWindow) => w.win !== win);
+    if (gone !== undefined && !AppLockCenter.wins.some((w: CoveredWindow) => w.id === gone.id)) {
+      AppLockCenter.times.close(gone.id, AppLockCenter.clock());
+      AppLockCenter.paused.delete(gone.id);
+    }
+    // What waited for it can't open any more.
+    LockState.wake();
   }
 
   static value(): AppLock {
@@ -242,8 +336,8 @@ export class AppLockCenter {
     if (AppLockCenter.context === undefined) {
       return true;
     }
-    return lockedNow(AppLockCenter.rules, AppLockCenter.value(), true, AppLockCenter.locked,
-      AppLockCenter.leftAtMs, Date.now());
+    return AppLockCenter.locked ||
+      AppLockCenter.times.anyDue((since: number) => AppLockCenter.isDue(since));
   }
 
   static capturesWhileLocked(): boolean {
@@ -289,51 +383,65 @@ export class AppLockCenter {
 
   // Coming and going (EntryAbility with '', and each WindowAbility with its window id)
 
-  static onBackground(window: string = ''): void {
-    if (AppLockCenter.inFront.leave(window)) {
-      AppLockCenter.leftAtMs = Date.now();
-      AppLockCenter.armed = AppLockCenter.value().on;
-      AppLockCenter.saved?.settle();
-      AppLockCenter.updateCovers();
-    }
+  static onBackground(id: string = ''): void {
+    AppLockCenter.times.leave(id, AppLockCenter.clock());
+    AppLockCenter.saved?.settle();
+    AppLockCenter.updateCovers();
   }
 
-  static onForeground(window: string = ''): void {
-    if (AppLockCenter.inFront.enter(window)) {
-      AppLockCenter.lockIfDue();
-      AppLockCenter.armed = false;
-    }
+  static onForeground(id: string = ''): void {
+    // Its time is checked first, and ends only after that. While locked, the lock stays on.
+    AppLockCenter.times.enter(id, (since: number) => AppLockCenter.isDue(since), () => AppLockCenter.lock());
+    AppLockCenter.paused.delete(id);
     if (AppLockCenter.locked) {
       // The lock screens ask now, if none could before.
       bump(APP_LOCK_STATE_KEY);
     }
     AppLockCenter.updateCovers();
     AppLockCenter.updatePrivacy();
+    LockState.wake();
+  }
+
+  /** The window's stage started or stopped taking input (PAUSED, for example in the task view). */
+  static onPaused(id: string, paused: boolean): void {
+    if (paused) {
+      AppLockCenter.paused.add(id);
+    } else {
+      AppLockCenter.paused.delete(id);
+      LockState.wake();
+    }
   }
 
   /**
-   * Locks when the time away is over. Also called by Index before a launch's intent runs, since a
-   * new want can arrive before the app is back in the foreground.
+   * Locks every window when this one's time away is over, and changes no time: only its return ends it. Also called by
+   * Index before a launch's intent runs, since a new want can arrive before the window is back in front.
    */
-  static lockIfDue(): void {
-    const left = AppLockCenter.leftAtMs;
-    AppLockCenter.leftAtMs = null;
-    if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.value(), left, Date.now())) {
-      AppLockCenter.tested = false;
-      AppLockCenter.setLocked(true);
+  static lockIfDue(id: string): void {
+    if (!AppLockCenter.locked && AppLockCenter.times.due(id, (since: number) => AppLockCenter.isDue(since))) {
+      AppLockCenter.lock();
     }
   }
 
   /**
    * The device tests' lock (EntryAbility `applock.test`, debug builds only), without changing the setting: 'on',
-   * 'capture' (on, and a quick note may show over it), 'due' (on at the next check) or 'off'. It can only take off a
-   * lock that it made itself, never one the app made.
+   * 'capture' (on, and a quick note may show over it), 'due' (on at the next check), 'timed' (while the setting is off,
+   * the times away count as with Lock after 5 minutes) or 'off'. `clockMs` moves the clock of the times away. It can
+   * only take off a lock that it made itself, never one that the person's own setting made.
    */
-  static testLock(step: string): void {
+  static testLock(step: string, clockMs: number = AppLockCenter.testClockMs): void {
     if (!BuildProfile.DEBUG) {
       return;
     }
+    AppLockCenter.testClockMs = clockMs;
     AppLockCenter.testDue = step === 'due' && !AppLockCenter.locked;
+    if (step === 'timed') {
+      AppLockCenter.testTimed = { on: true, afterMinutes: 5, quickCapture: false };
+      AppLockCenter.updateCovers();
+    } else if (step === 'off') {
+      AppLockCenter.testTimed = undefined;
+      AppLockCenter.testClockMs = 0;
+      AppLockCenter.updateCovers();
+    }
     if ((step === 'on' || step === 'capture') && !AppLockCenter.locked) {
       AppLockCenter.tested = true;
       AppLockCenter.testedCapture = step === 'capture';
@@ -399,7 +507,7 @@ export class AppLockCenter {
 
   /** The prompt when a lock screen shows: once per lock, in front, and not over the quick note. */
   static askOnce(reason: string): void {
-    if (!AppLockCenter.locked || AppLockCenter.asked || AppLockCenter.capturing() || !AppLockCenter.inFront.any()) {
+    if (!AppLockCenter.locked || AppLockCenter.asked || AppLockCenter.capturing() || !AppLockCenter.times.anyInFront()) {
       return;
     }
     AppLockCenter.asked = true;

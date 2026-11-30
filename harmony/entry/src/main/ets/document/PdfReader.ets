@@ -2496,7 +2496,7 @@ export struct PdfReader {
         });
         const context = getContext(this) as common.UIAbilityContext;
         // The copy can be ready while Inkstead is locked: the share panel waits for the unlock (UI-26).
-        LockState.whileUnlocked(() => new systemShare.ShareController(data).show(context, {
+        LockState.whileUnlocked(context, () => new systemShare.ShareController(data).show(context, {
           selectionMode: systemShare.SelectionMode.SINGLE,
           previewMode: systemShare.SharePreviewMode.DEFAULT
         })).catch((err: BusinessError) => {

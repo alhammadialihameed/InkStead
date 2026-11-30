@@ -66,7 +66,7 @@ export async function saveExports(context: common.UIAbilityContext, files: strin
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = files.map((f: string) => baseName(f));
   // An export can end while Inkstead is locked: the save screen waits for the unlock (UI-26).
-  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
+  const uris = await LockState.whileUnlocked(context, () => new picker.DocumentViewPicker(context).save(options));
   let saved = 0;
   for (let i = 0; i < uris.length && i < files.length; i++) {
     try {

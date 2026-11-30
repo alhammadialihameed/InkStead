@@ -293,16 +293,44 @@ export default function lockSettingTest() {
       // As on main; this is open before release.
       expect(setting.read()).assertFalse();
       expect(setting.value().on).assertFalse();
-      // A change of what the person couldn't see doesn't turn the saved lock off without a check.
-      const asked: string[] = [];
-      const result = await setting.change(turnedOff, async (now: AppLock, next: AppLock): Promise<boolean> => {
-        asked.push(`${weakensAppLock(now, next)}`);
-        return false;
-      });
-      expect(result).assertEqual('refused');
-      expect(asked.join()).assertEqual('true');
+      // A change finds that it is on. The app locks, and nothing changes, whatever a check would say.
+      let locks = 0;
+      setting.onLateOn = () => {
+        locks++;
+      };
+      let asked = 0;
+      const allow = async (): Promise<boolean> => {
+        asked++;
+        return true;
+      };
+      expect(await setting.change(turnedOff, allow)).assertEqual('refused');
+      expect(locks).assertEqual(1);
+      expect(asked).assertEqual(0);
       expect(rules.json(setting.value())).assertEqual(ON);
       expect(afterRestart(disk)).assertEqual(ON);
+      // After the unlock, changes work as always.
+      expect(await setting.change(turnedOff, allow)).assertEqual('saved');
+      expect(locks).assertEqual(1);
+      expect(asked).assertEqual(1);
+      expect(start(new FakeStorage(disk)).value().on).assertFalse();
+    });
+
+    it('aLateReadThatIsOffMissingOrDamagedLocksNothing', 0, async () => {
+      for (const text of ['', '{oops', '{"after":5,"on":false,"quickCapture":true}']) {
+        const disk = new FakeDisk();
+        disk.text = text;
+        const storage = new FakeStorage(disk);
+        storage.fails.set('get', 1);
+        const setting = new LockSetting(storage, rules);
+        expect(setting.read()).assertFalse();
+        let locks = 0;
+        setting.onLateOn = () => {
+          locks++;
+        };
+        expect(await setting.change(turnedOn, yes)).assertEqual('saved');
+        expect(locks).assertEqual(0);
+        expect(start(new FakeStorage(disk)).value().on).assertTrue();
+      }
     });
 
     it('whileItCannotBeReadNothingIsSavedOverIt', 0, async () => {
@@ -312,7 +340,12 @@ export default function lockSettingTest() {
       storage.fails.set('get', 2);
       const setting = new LockSetting(storage, rules);
       expect(setting.read()).assertFalse();
+      let locks = 0;
+      setting.onLateOn = () => {
+        locks++;
+      };
       expect(await setting.change((now: AppLock) => withQuickCapture(now, true), yes)).assertEqual('failed');
+      expect(locks).assertEqual(0);
       expect(setting.value().on).assertFalse();
       expect(afterRestart(disk)).assertEqual(ON);
     });

@@ -11,7 +11,9 @@ import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
 import lockCoversTest from './LockCovers.test';
+import layerStackTest from './LayerStack.test';
 import lockSettingTest from './LockSetting.test';
+import windowTimesTest from './WindowTimes.test';
 import linkWritesTest from './LinkWrites.test';
 import startupQueueTest from './StartupQueue.test';
 import inkDesignTest from './InkDesign.test';
@@ -230,6 +232,8 @@ export default function testsuite() {
   appLockNowTest();
   lockCoversTest();
   lockSettingTest();
+  layerStackTest();
+  windowTimesTest();
   linkWritesTest();
   startupQueueTest();
   systemSearchSettingTest();

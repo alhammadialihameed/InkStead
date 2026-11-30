@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+/** Where the window of an ability is. */
+export enum WindowPlace {
+  /** Shown, and it takes input. */
+  FRONT,
+  /** In the background, or shown but taking no input (as in the task view). */
+  BEHIND,
+  /** Closed, or not one of the app's windows. */
+  GONE
+}
+
 /**
  * Whether the app lock is on (UI-26), for code that must not act or show anything while it is. Only AppLockCenter sets
  * it. Plain logic without imports, so anything can use it and it can be unit tested. Until AppLockCenter has read the
@@ -14,8 +24,16 @@ export class LockState {
   /** Set by AppLockCenter: something opened above the page, so the lock goes above it again. */
   static onLayer: () => void = () => {
   };
-  /** Set by AppLockCenter: locks first when the time away is over, also before the app is back in front. */
-  static lockIfDue: () => void = () => {
+  /**
+   * Set by AppLockCenter: locks first when the time away is over, also before the app is back in front. With the
+   * context of a window's ability, that window's own time counts too.
+   */
+  static lockIfDue: (where?: Object) => void = () => {
+  };
+  /** Set by AppLockCenter: whether the window of this ability context is really in front, not only open. */
+  static inFront: (where: Object) => WindowPlace = () => WindowPlace.BEHIND;
+  /** Set by AppLockCenter: something that waited for its window can't open any more, and the person hears so. */
+  static onDropped: () => void = () => {
   };
 
   static isLocked(): boolean {
@@ -53,9 +71,7 @@ export class LockState {
     if (locked) {
       return;
     }
-    const waiters = LockState.waiters;
-    LockState.waiters = [];
-    waiters.forEach((resolve: () => void) => resolve());
+    LockState.wake();
     const runs = Array.from(LockState.waiting.values());
     LockState.waiting.clear();
     runs.forEach((run: () => void) => {
@@ -65,6 +81,13 @@ export class LockState {
         // One that fails stops neither the others nor the unlock.
       }
     });
+  }
+
+  /** AppLockCenter only: after an unlock, and when a window comes to the front, leaves it or goes. */
+  static wake(): void {
+    const waiters = LockState.waiters;
+    LockState.waiters = [];
+    waiters.forEach((resolve: () => void) => resolve());
   }
 
   /** Runs `run` now, or after the unlock. While locked, only the newest with the same `key` waits. */
@@ -90,13 +113,26 @@ export class LockState {
   }
 
   /**
-   * For what would show above the lock or outside the app (a dialog, the share panel, a save screen) or change the
-   * open library, when it can come after something else has finished. `open` runs while Inkstead is unlocked, checked
-   * right before it. While it is locked, it waits for the unlock.
+   * For what opens outside the app's own screens (a share panel, a save screen, the print dialog), when that can come
+   * after something else has finished. `open` runs while the window it belongs to (`where`, its ability's context) is
+   * really in front and Inkstead is unlocked, with both checked right before it. Until then it waits. It never opens
+   * in another window. When its own window is gone, the person hears that it didn't work, and this throws.
    */
-  static async whileUnlocked<T>(open: () => Promise<T>): Promise<T> {
-    await LockState.unlocked();
-    return open();
+  static async whileUnlocked<T>(where: Object, open: () => Promise<T>): Promise<T> {
+    while (true) {
+      LockState.lockIfDue(where);
+      const place = LockState.inFront(where);
+      if (place === WindowPlace.GONE) {
+        LockState.onDropped();
+        throw new Error('its window is gone');
+      }
+      if (!LockState.on && place === WindowPlace.FRONT) {
+        return open();
+      }
+      await new Promise<void>((resolve: () => void) => {
+        LockState.waiters.push(resolve);
+      });
+    }
   }
 
   /** A sheet, full-screen cover or menu opened (design/SheetStyle.ets). */
@@ -110,8 +146,8 @@ export class LockState {
    * Runs `act` only while Inkstead is unlocked, checked right before it: for an answer to a request, whose screen may
    * have opened before the lock. False when it is locked: nothing ran, and the request still waits.
    */
-  static guard(act: () => void): boolean {
-    LockState.lockIfDue();
+  static guard(act: () => void, where?: Object): boolean {
+    LockState.lockIfDue(where);
     if (LockState.on) {
       return false;
     }

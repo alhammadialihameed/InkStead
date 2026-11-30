@@ -121,7 +121,7 @@ export async function savePdf(context: common.UIAbilityContext, name: string,
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = [`${name}.pdf`];
   options.fileSuffixChoices = ['.pdf'];
-  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
+  const uris = await LockState.whileUnlocked(context, () => new picker.DocumentViewPicker(context).save(options));
   if (uris.length === 0) {
     return false;
   }

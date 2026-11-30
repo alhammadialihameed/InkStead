@@ -394,7 +394,7 @@ function shareHtml(context: common.UIAbilityContext, name: string, html: string)
       uri: fileUri.getUriFromPath(path),
       title: `${name}.html`
     });
-    LockState.whileUnlocked(() => new systemShare.ShareController(data).show(context, {
+    LockState.whileUnlocked(context, () => new systemShare.ShareController(data).show(context, {
       selectionMode: systemShare.SelectionMode.SINGLE,
       previewMode: systemShare.SharePreviewMode.DEFAULT
     })).catch(() => {
@@ -410,7 +410,7 @@ async function saveHtml(context: common.UIAbilityContext, name: string, html: st
   const options = new picker.DocumentSaveOptions();
   options.newFileNames = [`${name.replace(/[\/\\:]/g, '-')}.html`];
   options.fileSuffixChoices = ['.html'];
-  const uris = await LockState.whileUnlocked(() => new picker.DocumentViewPicker(context).save(options));
+  const uris = await LockState.whileUnlocked(context, () => new picker.DocumentViewPicker(context).save(options));
   if (uris.length === 0) {
     return false;
   }

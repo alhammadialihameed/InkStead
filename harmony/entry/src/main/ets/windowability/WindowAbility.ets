@@ -11,7 +11,7 @@ import { DisplaySettings } from '../common/DisplaySettings';
 import { appLibrary, isLibraryOpen } from '../core/CoreBridge';
 import { cleanExports } from '../core/ExchangeFiles';
 import { AppLockCenter } from '../encryption/AppLockCenter';
-import { LockCovers } from '../encryption/LockCovers';
+import { LockCovers, watchInput } from '../encryption/LockCovers';
 import { WINDOW_PAGE_KEY, WINDOW_PATH_KEY, WindowCenter } from '../workspace/WindowCenter';
 import { forgetWindow } from '../workspace/WorkspaceStore';
 
@@ -38,12 +38,12 @@ export default class WindowAbility extends UIAbility {
       DeviceSettings.init(this.context);
     }
     cleanExports(this.context);
-    // Also when the system brings this window back without the main one: it starts locked too (UI-26).
-    AppLockCenter.start(this.context);
     this.windowId = WindowCenter.idOf(want);
     if (this.windowId.length === 0) {
       this.windowId = WindowCenter.newId();
     }
+    // Also when the system brings this window back without the main one: it starts locked too (UI-26).
+    AppLockCenter.start(this.context, this.windowId);
     this.storage.setOrCreate<string>(WINDOW_STORAGE_ID, this.windowId);
     this.take(want);
   }
@@ -65,6 +65,7 @@ export default class WindowAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    watchInput(windowStage, this.windowId);
     windowStage.getMainWindow().then((win: window.Window) => {
       // HDS sizes: this window's own breakpoint, from its own width (not the main window's).
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
@@ -78,7 +79,7 @@ export default class WindowAbility extends UIAbility {
       }
       // The app lock covers this window too (UI-26); until then the lock screen in its page does.
       this.win = windowStage.getMainWindowSync();
-      LockCovers.add(this.context, windowStage, this.win, this.storage);
+      LockCovers.add(this.windowId, this.context, windowStage, this.win, this.storage);
     });
   }
 

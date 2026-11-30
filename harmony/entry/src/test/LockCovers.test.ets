@@ -7,11 +7,10 @@ import {
   PairingWait,
   pairingStep,
   PlainAppLockRules,
-  PrivacyReasons,
-  WindowsInFront
+  PrivacyReasons
 } from '../main/ets/encryption/AppLockModel';
 import { Cover, CoverLoop } from '../main/ets/encryption/CoverLoop';
-import { LockState } from '../main/ets/encryption/LockState';
+import { LockState, WindowPlace } from '../main/ets/encryption/LockState';
 import { answerWhileUnlocked, PairingAnswers } from '../main/ets/encryption/PairingAnswer';
 import { WaitingLibrary, WaitingStore } from '../main/ets/encryption/WaitingLibrary';
 
@@ -78,6 +77,10 @@ async function later(): Promise<void> {
     setTimeout(() => resolve(), 5);
   });
 }
+
+/** The contexts of two windows' abilities. */
+const MAIN: Object = new FakeStore();
+const EXTRA: Object = new FakeStore();
 
 function item(kind: ItemKind): LibraryItem {
   const i: LibraryItem = {
@@ -206,9 +209,10 @@ export default function lockCoversTest() {
         return opened;
       };
       LockState.set(false);
-      expect(await LockState.whileUnlocked<number>(open)).assertEqual(1);
+      LockState.inFront = () => WindowPlace.FRONT;
+      expect(await LockState.whileUnlocked<number>(MAIN, open)).assertEqual(1);
       LockState.set(true);
-      const waiting = LockState.whileUnlocked<number>(open);
+      const waiting = LockState.whileUnlocked<number>(MAIN, open);
       // Unlocked, and locked again before it went on: it keeps waiting.
       LockState.set(false);
       LockState.set(true);
@@ -226,7 +230,8 @@ export default function lockCoversTest() {
         };
         LockState.set(true);
       };
-      const waiting = LockState.whileUnlocked<void>(async () => {
+      LockState.inFront = () => WindowPlace.FRONT;
+      const waiting = LockState.whileUnlocked<void>(MAIN, async () => {
         opened++;
       });
       await later();
@@ -234,6 +239,70 @@ export default function lockCoversTest() {
       LockState.set(false);
       await waiting;
       expect(opened).assertEqual(1);
+    });
+
+    it('whatBelongsToAWindowOpensOnlyWhileThatWindowIsInFrontAndUnlocked', 0, async () => {
+      const places: Map<Object, WindowPlace> = new Map();
+      places.set(MAIN, WindowPlace.BEHIND);
+      places.set(EXTRA, WindowPlace.FRONT);
+      LockState.inFront = (where: Object) => places.get(where) ?? WindowPlace.GONE;
+      const opened: string[] = [];
+      LockState.set(false);
+      // Unlocked, but in the background; another window in front doesn't take it over.
+      const waiting = LockState.whileUnlocked<void>(MAIN, async () => {
+        opened.push('main');
+      });
+      await later();
+      expect(opened.length).assertEqual(0);
+      await LockState.whileUnlocked<void>(EXTRA, async () => {
+        opened.push('extra');
+      });
+      expect(opened.join()).assertEqual('extra');
+      // It comes to the front, and locks then: it keeps waiting.
+      places.set(MAIN, WindowPlace.FRONT);
+      LockState.set(true);
+      LockState.wake();
+      await later();
+      expect(opened.join()).assertEqual('extra');
+      // Unlocked, but gone to the background again.
+      places.set(MAIN, WindowPlace.BEHIND);
+      LockState.set(false);
+      await later();
+      expect(opened.join()).assertEqual('extra');
+      places.set(MAIN, WindowPlace.FRONT);
+      LockState.wake();
+      await waiting;
+      expect(opened.join()).assertEqual('extra,main');
+    });
+
+    it('whatWaitedForAWindowThatIsGoneIsDroppedWithAMessage', 0, async () => {
+      let place = WindowPlace.BEHIND;
+      let told = 0;
+      let opened = 0;
+      LockState.inFront = () => place;
+      LockState.onDropped = () => {
+        told++;
+      };
+      LockState.set(false);
+      const waiting = LockState.whileUnlocked<void>(EXTRA, async () => {
+        opened++;
+      });
+      await later();
+      expect(told).assertEqual(0);
+      place = WindowPlace.GONE;
+      LockState.wake();
+      let failed = false;
+      try {
+        await waiting;
+      } catch (e) {
+        // So the copy that was made for it is removed.
+        failed = true;
+      }
+      expect(failed).assertTrue();
+      expect(told).assertEqual(1);
+      expect(opened).assertEqual(0);
+      LockState.onDropped = () => {
+      };
     });
 
     it('theLayerGoesAboveWhatOpensWhileLocked', 0, () => {
@@ -432,22 +501,6 @@ export default function lockCoversTest() {
       expect(privacy.isOpen()).assertTrue();
     });
 
-    it('theTimeAwayCountsWhileNoWindowIsInFront', 0, () => {
-      const windows = new WindowsInFront();
-      expect(windows.any()).assertFalse();
-      expect(windows.enter('')).assertTrue();
-      expect(windows.any()).assertTrue();
-      // An extra window comes in front, and the main one goes behind it: still in Inkstead.
-      expect(windows.enter('w1')).assertFalse();
-      expect(windows.leave('')).assertFalse();
-      // Leaving the extra window leaves Inkstead, and a return to either window comes back.
-      expect(windows.leave('w1')).assertTrue();
-      expect(windows.leave('w1')).assertFalse();
-      expect(windows.enter('w1')).assertTrue();
-      expect(windows.enter('w1')).assertFalse();
-      expect(windows.leave('w1')).assertTrue();
-    });
-
     it('theCoverFollowsTheLastWish', 0, async () => {
       const cover = new FakeCover();
       const loop = new CoverLoop(cover, 1);
@@ -515,6 +568,57 @@ export default function lockCoversTest() {
       failing.failures = 0;
       await lockWindow.want(true);
       expect(lockWindow.isOpen()).assertTrue();
+    });
+
+    it('aCoverThatGoesAwayWhileItOpensIsNotOpen', 0, async () => {
+      const cover = new FakeCover();
+      const loop = new CoverLoop(cover, 1);
+      cover.hold = true;
+      const opening = loop.want(true);
+      await later();
+      loop.lost();
+      expect(loop.isOpen()).assertFalse();
+      cover.finish();
+      await opening;
+      expect(cover.steps.join()).assertEqual('open,open');
+      expect(loop.isOpen()).assertTrue();
+    });
+
+    it('aWishRightAsTheLastOneEndsIsNotMissed', 0, async () => {
+      const cover = new FakeCover();
+      const loop = new CoverLoop(cover, 1);
+      // In the steps right after the cover opened, each time one later.
+      for (let steps = 0; steps < 8; steps++) {
+        const opening = loop.want(true);
+        while (!loop.isOpen()) {
+          await Promise.resolve();
+        }
+        for (let i = 0; i < steps; i++) {
+          await Promise.resolve();
+        }
+        const closing = loop.want(false);
+        await opening;
+        await closing;
+        await later();
+        expect(loop.isOpen()).assertFalse();
+      }
+    });
+
+    it('aCoverThatIsStillOpeningIsNotFailing', 0, async () => {
+      const cover = new FakeCover();
+      const loop = new CoverLoop(cover, 1);
+      cover.failures = 5;
+      await loop.want(true);
+      expect(loop.isFailing()).assertTrue();
+      // A new lock: what failed for the old one doesn't count.
+      await loop.want(false);
+      cover.hold = true;
+      const opening = loop.want(true);
+      await later();
+      expect(loop.isFailing()).assertFalse();
+      cover.finish();
+      await opening;
+      expect(loop.isOpen()).assertTrue();
     });
 
     it('aCoverTheSystemTookAwayOpensAgainOnlyWhileWanted', 0, async () => {

@@ -154,7 +154,7 @@ export class SelectionToolsPresenter {
   private share(text: string): void {
     try {
       const data = new systemShare.SharedData({ utd: utd.UniformDataType.PLAIN_TEXT, content: text });
-      LockState.whileUnlocked(() => new systemShare.ShareController(data).show(this.context, {
+      LockState.whileUnlocked(this.context, () => new systemShare.ShareController(data).show(this.context, {
         selectionMode: systemShare.SelectionMode.SINGLE,
         previewMode: systemShare.SharePreviewMode.DEFAULT
       })).catch((err: BusinessError) => {

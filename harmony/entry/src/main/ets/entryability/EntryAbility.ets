@@ -16,7 +16,7 @@ import { cleanExports } from '../core/ExchangeFiles';
 import { isOneNoteRedirect } from '../core/ImportOptions';
 import { SyncCenter } from '../core/SyncCenter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
-import { LockCovers } from '../encryption/LockCovers';
+import { LockCovers, watchInput } from '../encryption/LockCovers';
 import { LockFaults } from '../encryption/LockFaults';
 import { LOCK_SHOWS_CAPTURE } from '../encryption/LockWindow';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
@@ -119,7 +119,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   /**
-   * The device tests lock the app without its setting and without a PIN (`--ps applock.test on|capture|due|off`;
+   * The device tests lock the app without its setting and without a PIN (`--ps applock.test on|capture|due|timed|off`;
    * see AppLockCenter.testLock) and make parts of it fail (`--ps applock.fail layer,window,privacy`; see LockFaults).
    * Debug builds only.
    */
@@ -132,8 +132,9 @@ export default class EntryAbility extends UIAbility {
       LockFaults.set(fail);
     }
     const lock = want.parameters?.['applock.test'];
-    if (lock === 'on' || lock === 'capture' || lock === 'due' || lock === 'off') {
-      AppLockCenter.testLock(lock);
+    const clock = want.parameters?.['applock.clock'];
+    if (lock === 'on' || lock === 'capture' || lock === 'due' || lock === 'timed' || lock === 'off') {
+      AppLockCenter.testLock(lock, typeof clock === 'number' ? clock : undefined);
     }
   }
 
@@ -202,6 +203,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    watchInput(windowStage, '');
     windowStage.getMainWindow().then((win: window.Window) => {
       this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       this.storeFolds(win);
@@ -228,7 +230,7 @@ export default class EntryAbility extends UIAbility {
         // the lock screen in its page does. Only this window shows the quick note of a capture while locked.
         this.storage.setOrCreate<boolean>(LOCK_SHOWS_CAPTURE, true);
         this.win = windowStage.getMainWindowSync();
-        LockCovers.add(this.context, windowStage, this.win, this.storage);
+        LockCovers.add('', this.context, windowStage, this.win, this.storage);
       });
     });
   }

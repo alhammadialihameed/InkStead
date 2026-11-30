@@ -646,7 +646,7 @@ export struct PresentationView {
     try {
       const adapter = this.exportWeb.createWebPrintDocumentAdapter(this.pdfName());
       const context = getContext(this);
-      LockState.whileUnlocked(() => print.print(this.pdfName(), adapter, {}, context)).then(() => {
+      LockState.whileUnlocked(context, () => print.print(this.pdfName(), adapter, {}, context)).then(() => {
         this.exporting = false;
       }).catch((e: BusinessError) => this.exportFailed(e));
     } catch (e) {

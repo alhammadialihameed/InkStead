@@ -648,7 +648,7 @@ export struct ShareSheet {
       });
       const controller = new systemShare.ShareController(data);
       const context = getContext(this) as common.UIAbilityContext;
-      LockState.whileUnlocked(() => controller.show(context, {
+      LockState.whileUnlocked(context, () => controller.show(context, {
         selectionMode: systemShare.SelectionMode.SINGLE,
         previewMode: systemShare.SharePreviewMode.DEFAULT
       })).catch((err: BusinessError) => {
