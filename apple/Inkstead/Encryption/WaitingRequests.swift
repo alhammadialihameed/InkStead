@@ -92,11 +92,11 @@ final class WaitingRequests {
     var items: [WaitingRequest] { entries.map(\.request) }
 
     init(defaults: UserDefaults = .standard, key: String = "applock.waiting") {
+        notices = (defaults.stringArray(forKey: key + ".notices") ?? []).compactMap(Notice.init(rawValue:))
         self.defaults = defaults
         self.key = key
         // What an older version kept (requests without a time) is dropped: its age is unknown.
         entries = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
-        notices = (defaults.stringArray(forKey: key + ".notices") ?? []).compactMap(Notice.init(rawValue:))
     }
 
     /// Adds `request` after the ones that wait. False when it is refused (a link, with `maxCount` waiting): nothing
