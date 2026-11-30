@@ -246,9 +246,9 @@ fun WebPageSheet(
                 when (choice) {
                     WebSaveChoice.Note -> WebNoteSaver.saveAsNote(repository, page)
                     // "Keeps how the page looks": the full page, DOC-12's route.
-                    WebSaveChoice.Pdf -> WebClipper.save(context, repository, page).also {
-                        // The note is a second copy: the PDF is kept even when the page has no readable part.
-                        if (alsoNote) runCatching { WebNoteSaver.saveAsNote(repository, page) }
+                    WebSaveChoice.Pdf -> {
+                        val note: (suspend () -> Unit)? = if (alsoNote) ({ WebNoteSaver.saveAsNote(repository, page) }) else null
+                        savePdfAndNote({ WebClipper.save(context, repository, page) }, note)
                     }
                 }
             }
@@ -322,6 +322,13 @@ fun WebPageSheet(
             }
         }
     }
+}
+
+/** The PDF from [pdf], then [note] as a second copy: the PDF is kept even when the page has no readable part. */
+internal suspend fun <T> savePdfAndNote(pdf: suspend () -> T, note: (suspend () -> Unit)?): T {
+    val saved = pdf()
+    if (note != null) runCatching { note() }
+    return saved
 }
 
 /** Under a web note (f4-m12 "Web page as a note"): "Refresh from the web" and how the page was kept. */
