@@ -362,14 +362,12 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         }
         outcome?.let { o -> OutcomeView(o, settings) }
         // Insert result (owner-kept rows, flow 12, `12:solve`): the answer as a text box on the page, under the view's middle.
-        outcome?.let { o -> MathResult.text(o) }?.let { result ->
-            InkButton(stringResource(R.string.math_insert_result), {
-                val (x, y) = screen.viewCentre()
-                if (screen.canvas.addTextBox(x - 120f, y + 40f, result) != null) {
-                    show(uiResources.getString(R.string.math_result_inserted))
-                    onClose()
-                }
-            }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathInsertResult"))
+        InsertResultButton(outcome) { result ->
+            val (x, y) = screen.viewCentre()
+            if (screen.canvas.addTextBox(x - 120f, y + 40f, result) != null) {
+                show(uiResources.getString(R.string.math_result_inserted))
+                onClose()
+            }
         }
         // Decimals and angles live in Math settings (Ali 2026-11-26, A1), linked from here.
         var mathSettings by remember { mutableStateOf(false) }
@@ -643,6 +641,13 @@ private fun GraphCanvas(
             }
         }
     }
+}
+
+/** Insert result, when [outcome] has something to put on the page: [onInsert] gets its text. */
+@Composable
+internal fun InsertResultButton(outcome: MathOutcome?, onInsert: (String) -> Unit) {
+    val result = outcome?.let { MathResult.text(it) } ?: return
+    InkButton(stringResource(R.string.math_insert_result), { onInsert(result) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathInsertResult"))
 }
 
 /** Insert result (owner-kept rows, flow 12): what an outcome puts on the page, or null when there is nothing to put. */
