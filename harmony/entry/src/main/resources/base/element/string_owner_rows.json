@@ -1,0 +1,148 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "Reading"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "Text size for new books"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "The size an ePub starts with the first time it opens. Each book keeps its own size afterwards."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "Show the page strip"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "The pages beside a PDF when it opens, where there is room."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "Offer to recognize text in scans"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "Asks “This looks like a scan. Recognize text?” when a PDF has no text of its own."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "Two-finger tap in a PDF"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "Nothing"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "Show or hide the page strip"
+    },
+    {
+      "name": "okr_contrast",
+      "value": "Increase contrast"
+    },
+    {
+      "name": "okr_contrast_detail",
+      "value": "On draws darker text and stronger lines. The system's own high-contrast text applies either way."
+    },
+    {
+      "name": "okr_read_handwriting",
+      "value": "Read recognized handwriting aloud"
+    },
+    {
+      "name": "okr_read_handwriting_detail",
+      "value": "The screen reader says what a page's handwriting reads as, after its page number."
+    },
+    {
+      "name": "okr_schedule_times",
+      "value": "Set times"
+    },
+    {
+      "name": "okr_schedule_sunset",
+      "value": "Sunset to sunrise"
+    },
+    {
+      "name": "okr_sunset_line",
+      "value": "Today %1$s to %2$s, estimated from your time zone. Inkstead doesn't ask where you are."
+    },
+    {
+      "name": "okr_data_title",
+      "value": "What leaves this device"
+    },
+    {
+      "name": "okr_data_intro",
+      "value": "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when."
+    },
+    {
+      "name": "okr_data_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "okr_data_sync_detail",
+      "value": "Encrypted pieces, only to the way you chose"
+    },
+    {
+      "name": "okr_data_ai",
+      "value": "AI"
+    },
+    {
+      "name": "okr_data_ai_detail",
+      "value": "With your own key: only the text you ask about"
+    },
+    {
+      "name": "okr_data_crash",
+      "value": "Crash reports"
+    },
+    {
+      "name": "okr_data_crash_detail",
+      "value": "Only when you send one"
+    },
+    {
+      "name": "okr_data_speech",
+      "value": "Speech"
+    },
+    {
+      "name": "okr_data_speech_detail",
+      "value": "Never: transcripts are made on this device"
+    },
+    {
+      "name": "okr_export_library",
+      "value": "Export the whole library"
+    },
+    {
+      "name": "okr_export_library_detail",
+      "value": "One .zip with every note and its history"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "Colors for color blindness"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "Highlight colors also get a shape, so they are told apart by more than hue"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "Page turn"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "Scroll"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "Page by page"
+    },
+    {
+      "name": "okr_dates_plain",
+      "value": "Plain date"
+    }
+  ]
+}

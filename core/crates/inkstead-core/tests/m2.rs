@@ -889,7 +889,7 @@ fn generate(root: &Path, count: usize) {
 /// Indexes 10,000 generated notes and prints the time. Run with
 /// `cargo test --release -p inkstead-core --test m2 -- --ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "release timing: indexes 10,000 notes; run with --release -- --ignored --nocapture"]
 fn bench_index_10000_notes() {
     let dir = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();

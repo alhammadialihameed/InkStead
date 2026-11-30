@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,12 +73,18 @@ import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkLoader
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.ExchangeBridge
+import org.inkstead.app.exchange.ExchangeSupport
 import org.inkstead.app.exchange.ExportFormat
 import org.inkstead.app.exchange.ImportFinding
 import org.inkstead.app.exchange.ImportReport
 import org.inkstead.app.exchange.ImportSource
 import org.inkstead.app.library.LibraryPaths
 import java.io.File
+
+/** What an [Exchange] needs: the core's export, null without it, and where the files go. Tests put in their own. */
+internal class ExchangePorts(val support: ExchangeSupport?, val share: (Context, List<File>) -> Unit)
+
+internal val LocalExchangePorts = staticCompositionLocalOf { ExchangePorts(ExchangeBridge.support, ::shareFiles) }
 
 /**
  * Export from the library (M8, SYN-21, SYN-22): the work runs off the main thread and ends in
@@ -90,15 +97,15 @@ class Exchange internal constructor(
     private val repository: InkRepository,
     private val scope: CoroutineScope,
     private val snackbar: SnackbarHostState,
+    private val ports: ExchangePorts,
 ) {
     @get:StringRes
     var busy by mutableStateOf<Int?>(null)
         private set
 
-    private val support get() = ExchangeBridge.support
-
+    /** Exports the item at [path] ("" is the whole library) as [format]. */
     fun export(path: String, format: ExportFormat) {
-        val support = support ?: return
+        val support = ports.support ?: return
         if (busy != null) return
         busy = R.string.ex_exporting
         scope.launch {
@@ -111,7 +118,7 @@ class Exchange internal constructor(
             }
             busy = null
             files
-                .onSuccess { shareFiles(context, it) }
+                .onSuccess { ports.share(context, it) }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
         }
     }
@@ -121,7 +128,7 @@ class Exchange internal constructor(
      * notebook or note as PDF, a folder as .zip), and shares the files together.
      */
     fun exportAll(items: List<org.inkstead.app.library.LibraryItem>) {
-        val support = support ?: return
+        val support = ports.support ?: return
         if (busy != null) return
         val jobs = items.mapNotNull { item -> ExportFormat.formats(item.kind).firstOrNull()?.let { item.path to it } }
         if (jobs.isEmpty()) return
@@ -135,7 +142,7 @@ class Exchange internal constructor(
             }
             busy = null
             files
-                .onSuccess { shareFiles(context, it) }
+                .onSuccess { ports.share(context, it) }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
         }
     }
@@ -146,8 +153,9 @@ class Exchange internal constructor(
 fun rememberExchange(repository: InkRepository, snackbar: SnackbarHostState): Exchange? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val exchange = remember(repository) { Exchange(context.applicationContext, repository, scope, snackbar) }
-    return if (ExchangeBridge.support != null) exchange else null
+    val ports = LocalExchangePorts.current
+    val exchange = remember(repository, ports) { Exchange(context.applicationContext, repository, scope, snackbar, ports) }
+    return if (ports.support != null) exchange else null
 }
 
 /** "Export as PDF" and the other formats of an item, for its context menu. */

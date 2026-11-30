@@ -565,7 +565,7 @@ fn a_new_device_of_a_member_learns_the_members_from_its_own_devices() {
 /// (default 600), she adds a line to "Plan.md" now and then and says she
 /// has it open. Run with `--ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "manual testing: a peer on the LAN for a running app; needs INKSTEAD_PEER_LINK_FILE"]
 fn sara_over_the_lan_for_manual_testing() {
     let Ok(link_file) = std::env::var("INKSTEAD_PEER_LINK_FILE") else {
         return;

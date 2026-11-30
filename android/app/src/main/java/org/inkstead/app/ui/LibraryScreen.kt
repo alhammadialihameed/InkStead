@@ -586,7 +586,9 @@ fun LibraryScreen(
         onExportLibrary = exchange?.let { ex ->
             {
                 importFlow.close()
-                ex.export(folder, org.inkstead.app.exchange.ExportFormat.Zip)
+                // The whole library, whatever folder is open: "Export library as .zip" is also how a library moves to
+                // another device. A folder has its own Export as .zip.
+                ex.export("", org.inkstead.app.exchange.ExportFormat.Zip)
             }
         },
     )

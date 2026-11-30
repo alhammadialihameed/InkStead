@@ -1,0 +1,148 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "Lezen"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "Tekstgrootte voor nieuwe boeken"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "De grootte waarmee een ePub de eerste keer opent. Daarna houdt elk boek zijn eigen grootte."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "Paginastrook tonen"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "De pagina's naast een pdf als die opent, waar ruimte is."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "Aanbieden om tekst in scans te herkennen"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "Vraagt „Dit lijkt een scan. Tekst herkennen?” als een pdf geen eigen tekst heeft."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "Tikken met twee vingers in een pdf"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "Niets"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "Paginastrook tonen of verbergen"
+    },
+    {
+      "name": "okr_contrast",
+      "value": "Contrast verhogen"
+    },
+    {
+      "name": "okr_contrast_detail",
+      "value": "Aan tekent donkerdere tekst en sterkere lijnen. De hoogcontrasttekst van het systeem geldt hoe dan ook."
+    },
+    {
+      "name": "okr_read_handwriting",
+      "value": "Herkend handschrift voorlezen"
+    },
+    {
+      "name": "okr_read_handwriting_detail",
+      "value": "De schermlezer zegt wat het handschrift van een pagina betekent, na het paginanummer."
+    },
+    {
+      "name": "okr_schedule_times",
+      "value": "Vaste tijden"
+    },
+    {
+      "name": "okr_schedule_sunset",
+      "value": "Zonsondergang tot zonsopkomst"
+    },
+    {
+      "name": "okr_sunset_line",
+      "value": "Vandaag %1$s tot %2$s, geschat uit je tijdzone. Inkstead vraagt niet waar je bent."
+    },
+    {
+      "name": "okr_data_title",
+      "value": "Wat dit apparaat verlaat"
+    },
+    {
+      "name": "okr_data_intro",
+      "value": "Inkstead heeft geen analyse en geen tracking. Dit is alles wat dit apparaat kan verlaten, en wanneer."
+    },
+    {
+      "name": "okr_data_sync",
+      "value": "Synchronisatie"
+    },
+    {
+      "name": "okr_data_sync_detail",
+      "value": "Versleutelde stukjes, alleen naar de manier die je koos"
+    },
+    {
+      "name": "okr_data_ai",
+      "value": "AI"
+    },
+    {
+      "name": "okr_data_ai_detail",
+      "value": "Met je eigen sleutel: alleen de tekst waarover je iets vraagt"
+    },
+    {
+      "name": "okr_data_crash",
+      "value": "Crashrapporten"
+    },
+    {
+      "name": "okr_data_crash_detail",
+      "value": "Alleen als je er een stuurt"
+    },
+    {
+      "name": "okr_data_speech",
+      "value": "Spraak"
+    },
+    {
+      "name": "okr_data_speech_detail",
+      "value": "Nooit: transcripties worden op dit apparaat gemaakt"
+    },
+    {
+      "name": "okr_export_library",
+      "value": "De hele bibliotheek exporteren"
+    },
+    {
+      "name": "okr_export_library_detail",
+      "value": "Eén .zip met elke notitie en haar geschiedenis"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "Kleuren voor kleurenblindheid"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "Markeerkleuren krijgen ook een vorm, zodat je ze niet alleen aan de tint herkent"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "Pagina omslaan"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "Scrollen"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "Pagina voor pagina"
+    },
+    {
+      "name": "okr_dates_plain",
+      "value": "Gewone datum"
+    }
+  ]
+}
