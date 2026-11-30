@@ -181,13 +181,21 @@ struct ExchangeHost: View {
     @Bindable var controller: ExchangeController
 
     @Environment(LibraryStore.self) private var store
+    @Environment(\.inksteadWindow) private var window
+    /// The share sheet is open.
+    @State private var sharing = false
 
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
             // The system's share sheet as UIKit presents it: half a sheet on
             // iPhone, a popover on iPad (not wrapped in a SwiftUI sheet).
-            .background(ActivityPresenter(item: $controller.share).accessibilityHidden(true))
+            // While this window is locked it waits for the unlock (UI-26).
+            .background(ActivityPresenter(item: $controller.share, isOpen: $sharing, window: window.id,
+                                          isLocked: AppLockController.shared.isLocked(in: window.id))
+                .accessibilityHidden(true))
+            .modifier(WaitingExportMark(waits: controller.share != nil && !sharing
+                                        && AppLockController.shared.isLocked(in: window.id)))
             .sheet(item: $controller.report) { report in
                 ImportReportView(summary: .make(report)) { controller.report = nil }
                     .environment(store)
@@ -298,6 +306,10 @@ private struct ExchangeProgress: View {
 /// closes.
 private struct ActivityPresenter: UIViewControllerRepresentable {
     @Binding var item: SharedFiles?
+    @Binding var isOpen: Bool
+    /// The InksteadWindow's id, and whether it is locked; read here so SwiftUI calls update when that changes.
+    let window: String
+    let isLocked: Bool
 
     func makeUIViewController(context: Context) -> UIViewController {
         let controller = UIViewController()
@@ -306,11 +318,12 @@ private struct ActivityPresenter: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: UIViewController, context: Context) {
-        guard let shared = item, context.coordinator.shown != shared.id, host.presentedViewController == nil else { return }
+        guard !isLocked, let shared = item, context.coordinator.shown != shared.id, host.presentedViewController == nil else { return }
         context.coordinator.shown = shared.id
         let activity = UIActivityViewController(activityItems: shared.urls, applicationActivities: nil)
         activity.completionWithItemsHandler = { _, _, _, _ in
             context.coordinator.shown = nil
+            isOpen = false
             item = nil
         }
         if let popover = activity.popoverPresentationController {
@@ -321,6 +334,9 @@ private struct ActivityPresenter: UIViewControllerRepresentable {
         // After this update, so the presentation is not started inside one.
         DispatchQueue.main.async {
             guard host.view.window != nil else { item = nil; context.coordinator.shown = nil; return }
+            // Again, right before it opens: it opens after the unlock then.
+            guard !AppLockController.shared.isLocked(in: window) else { context.coordinator.shown = nil; return }
+            isOpen = true
             host.present(activity, animated: true)
         }
     }

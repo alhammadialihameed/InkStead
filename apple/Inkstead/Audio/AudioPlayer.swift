@@ -240,6 +240,9 @@ final class AudioPlayer {
     private func installRemoteCommands() {
         guard !commandsInstalled else { return }
         commandsInstalled = true
+        NotificationCenter.default.addObserver(forName: AppLockNames.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.updateNowPlaying()
+        }
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in
             self?.play()
@@ -283,14 +286,18 @@ final class AudioPlayer {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: recording.title,
-            MPMediaItemPropertyAlbumTitle: notebookTitle,
-            MPMediaItemPropertyPlaybackDuration: AudioTime.seconds(recording.durationMs),
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: AudioTime.seconds(positionMs),
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) : 0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(rate),
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-        ]
+        var info = Self.nowPlayingNames(recording: recording.title, notebook: notebookTitle, hidden: AppLockNames.hidden)
+        info[MPMediaItemPropertyPlaybackDuration] = AudioTime.seconds(recording.durationMs)
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = AudioTime.seconds(positionMs)
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? Double(rate) : 0
+        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = Double(rate)
+        info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    /// The names the device's lock screen and Control Center show: none of them while the app lock is on (UI-26).
+    static func nowPlayingNames(recording: String, notebook: String, hidden: Bool) -> [String: Any] {
+        if hidden { return [MPMediaItemPropertyTitle: AudioL10n.tr("Audio")] }
+        return [MPMediaItemPropertyTitle: recording, MPMediaItemPropertyAlbumTitle: notebook]
     }
 }

@@ -503,7 +503,7 @@ private struct PageGrid: View {
                 }
             }
         }
-        .sheet(item: $shared) { file in
+        .unlockedSheet(item: $shared) { file in
             ShareSheet(items: [file.url])
                 .ignoresSafeArea()
         }

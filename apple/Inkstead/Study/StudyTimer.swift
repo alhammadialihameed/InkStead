@@ -29,6 +29,13 @@ final class StudyTimer {
 
     static let notificationID = "study-timer"
 
+    init() {
+        // The app lock went on or off: the Live Activity's subject follows.
+        NotificationCenter.default.addObserver(forName: AppLockNames.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateActivity() }
+        }
+    }
+
     var isVisible: Bool { state.running || !state.next.isEmpty }
 
     /// Study is on screen with the timer in its title bar (F1): the floating timer over the library steps aside.
@@ -136,6 +143,14 @@ final class StudyTimer {
 
     private func updateActivity() {
         #if canImport(ActivityKit)
+        let hidesNames = AppLockController.shared.value.on
+        // A Live Activity can't change its subject: one that shows a name ends, also one from before the app last
+        // quit, and a new one without it starts below.
+        for old in Activity<StudyTimerAttributes>.activities
+        where Self.mustEnd(subject: old.attributes.subject, hidesNames: hidesNames) {
+            if old.id == activity?.id { activity = nil }
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
+        }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         guard state.running, state.phase != "stopwatch" else {
             if let activity {
@@ -153,13 +168,21 @@ final class StudyTimer {
             Task { await activity.update(ActivityContent(state: content, staleDate: nil)) }
         } else {
             let attributes = StudyTimerAttributes(
-                subject: StudyTimer.subjectName(state.subject), focusTitle: SL.tr("Focus"),
+                subject: Self.activitySubject(state.subject, hidesNames: hidesNames), focusTitle: SL.tr("Focus"),
                 breakTitle: SL.tr("Break"), pausedTitle: SL.tr("Paused")
             )
             activity = try? Activity.request(attributes: attributes, content: ActivityContent(state: content, staleDate: nil))
         }
         #endif
     }
+
+    /// The subject the Live Activity shows: none while the app lock is on (UI-26).
+    static func activitySubject(_ subject: String, hidesNames: Bool) -> String {
+        hidesNames ? "" : subjectName(subject)
+    }
+
+    /// Whether a Live Activity that shows `subject` must go.
+    static func mustEnd(subject: String, hidesNames: Bool) -> Bool { hidesNames && !subject.isEmpty }
 
     /// "Biology" for `Courses/Biology.ink`.
     static func subjectName(_ subject: String) -> String {

@@ -104,6 +104,7 @@ final class AppLockController {
         let stored = AppLockRules.parse(defaults.string(forKey: AppLockRules.key))
         value = stored
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
+        updateNames()
     }
 
     /// The lock screen or the blank cover is up in every window.
@@ -166,12 +167,18 @@ final class AppLockController {
     private func save(_ next: AppLockValue) {
         value = AppLockRules.parse(AppLockRules.json(next))
         defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
+        updateNames()
         updateWindows()
         // The Today widget follows the lock, and so do the reminders waiting to ring (their text
         // and buttons).
         store?.changed()
         let reminders = ReminderScheduler.shared
         Task { await reminders.reschedule(library: reminders.libraryProvider(), replacing: true) }
+    }
+
+    /// Only for the app's own lock: the tests make others.
+    private func updateNames() {
+        if defaults === UserDefaults.standard { AppLockNames.update(hidden: value.on) }
     }
 
     // MARK: Coming and going

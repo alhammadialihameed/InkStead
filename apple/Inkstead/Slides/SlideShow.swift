@@ -325,7 +325,7 @@ struct SlideShowView: View {
                 failure = error.userMessage
             }
         }
-        .sheet(item: Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url })) { item in
+        .unlockedSheet(item: Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url })) { item in
             ShareSheet(items: [item.url])
         }
         .onDisappear { host.end() }

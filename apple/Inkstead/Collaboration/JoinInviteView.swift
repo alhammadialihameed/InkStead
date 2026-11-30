@@ -342,7 +342,10 @@ struct CollabSheetModifier: ViewModifier {
 
     private func openHeld() {
         guard !isLocked else { return }
-        if HeldInvite.takeLeftOver() { store.show(HeldInvite.lostText) }
+        // In one message: a second would take the place of the first.
+        let lost = [HeldInvite.takeLeftOver() ? HeldInvite.lostText : nil,
+                    WaitingExports.takeLeftOver() ? WaitingExports.lostText : nil].compactMap { $0 }
+        if !lost.isEmpty { store.show(lost.joined(separator: " ")) }
         guard store.collabSheet == nil, let next = held.take() else { return }
         HeldInvite.mark(window.id, waits: false)
         if next.lostOne { store.show(HeldInvite.lostText) }

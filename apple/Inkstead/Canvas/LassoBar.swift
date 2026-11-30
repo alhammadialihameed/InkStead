@@ -74,7 +74,7 @@ struct LassoBar: View {
                     }
             }
         }
-        .sheet(item: $sharedImage) { file in
+        .unlockedSheet(item: $sharedImage) { file in
             ShareSheet(items: file.items) { done in
                 if done { model.toast = EditorToast(message: CanvasL10n.tr("Shared as an image")) }
             }

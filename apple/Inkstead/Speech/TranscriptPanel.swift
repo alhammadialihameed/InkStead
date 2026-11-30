@@ -73,7 +73,7 @@ struct TranscriptPanel: View {
             })
             .inkThemed()
         }
-        .sheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
+        .unlockedSheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
             if let exportURL {
                 ShareSheet(items: [exportURL])
                     .presentationDetents([.medium, .large])
