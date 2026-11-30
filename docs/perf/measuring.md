@@ -155,5 +155,5 @@ The window still draws each tick, because the player's timeline moves on purpose
 | Leave out the editor warm-up after launch (to compare the first open with and without it, #183) | `-perf.noWarmEditor` | — | — |
 | The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
-All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from
-Xcode.
+All of them are read only in debug builds, except four of Apple's: release builds also read `-demo.perf`,
+`-perf.frames`, `-perf.openCycle` and `-perf.noWarmEditor`, however the app is started.

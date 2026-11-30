@@ -2,8 +2,8 @@
 
 import Foundation
 
-/// The switches only tests and demos use: launch arguments such as `-demo.seed`, and whether the app hosts the unit
-/// tests. A Release build never reads them, so nothing that starts the app can turn one on there.
+/// The switches only tests, demos and debugging use: launch arguments such as `-demo.seed`, and whether the app hosts
+/// the unit tests. A Release build never reads them, so nothing that starts the app can turn one on there.
 /// `tools/design/check_release_hooks.py` keeps other code from reading arguments or the environment in Release.
 enum TestSwitches {
     /// Whether the app was started with `argument`. Always false in Release.
