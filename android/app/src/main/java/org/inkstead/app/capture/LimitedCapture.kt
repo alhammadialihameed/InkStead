@@ -44,14 +44,11 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.SceneRenderer
 import org.inkstead.app.ink.Geometry
 import org.inkstead.app.ink.InkColor
-import org.inkstead.app.ink.InkPageHandle
 import org.inkstead.app.ink.InkPoint
-import org.inkstead.app.ink.PageChange
+import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
-import org.inkstead.app.ink.SaveScheduler
 import org.inkstead.app.ink.StrokeInput
-import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.min
 
@@ -66,7 +63,7 @@ internal interface OnePage {
     val width: Float
     val height: Float
     val canUndo: Boolean
-    fun strokes(): List<StrokeView>
+    fun strokes(): List<OwnStroke>
     fun add(points: List<InkPoint>)
     fun erase(path: List<InkPoint>)
     fun undo()
@@ -78,123 +75,66 @@ internal interface OneText {
     fun edit(text: String)
 }
 
-/**
- * Saves one note. Each change has a number, and a save only counts for the changes made before it began. So a failed
- * save is always tried again, also when an earlier one worked while the person was writing. [onSaved] gets whether
- * everything is saved now, on [onMain]. Main thread, but [write] runs on [saver], one at a time.
- */
-internal class NumberedSaves(
-    private val saver: SaveScheduler,
-    private val write: () -> Unit,
-    private val onMain: (() -> Unit) -> Unit,
-    private val onSaved: (Boolean) -> Unit,
-) {
-    @Volatile
-    private var changes = 0
-
-    @Volatile
-    private var savedUpTo = 0
-
-    fun changed() {
-        changes++
-        saveIn(SAVE_DELAY_MS)
-    }
-
-    private fun saveIn(delayMs: Long) = saver.schedule("note", delayMs) {
-        val upTo = changes
-        if (runCatching(write).isSuccess) savedUpTo = maxOf(savedUpTo, upTo)
-        onMain { onSaved(savedUpTo == changes) }
-    }
-
-    /** Saves now. Also tries again after a failed save, and while one that may still fail is running. */
-    fun save() {
-        if (savedUpTo != changes) saveIn(0)
-        saver.flush()
-    }
-
-    /** Saves what is left. */
-    fun close() {
-        save()
-        saver.shutdown()
-    }
-
-    private companion object {
-        const val SAVE_DELAY_MS = 500L
-    }
+/** A stroke that was drawn here. Two are the same only when they are the same object. */
+internal class OwnStroke(val points: List<InkPoint>, val outline: FloatArray) {
+    val bounds: InkRect? = Geometry.boundsOf(outline)
 }
 
 /**
- * [OnePage] over a page's own handle. It never gets the notebook, the library or the editor. It starts with [start],
- * which its caller checked, and never reads the page's strokes again. So it only shows, erases and undoes what was
- * written here, also when sync adds strokes to the page meanwhile. [onStrokes] gets them after each change, and
- * [onSaved] whether all of them are saved, on [onMain]. Main thread. Closing saves what is left.
+ * [OnePage] in memory: only what was drawn here. It never reads a note or holds one, so nothing from another window or
+ * device can show, and undo and the eraser only change what was drawn here. [outline] gives the shape of a stroke.
+ * [onChange] gets all strokes after each change, to be saved somewhere else. Main thread.
  */
-internal class HandlePage(
-    private val handle: InkPageHandle,
-    start: List<StrokeView>,
-    saver: SaveScheduler,
-    onMain: (() -> Unit) -> Unit,
-    private val onStrokes: (List<StrokeView>) -> Unit,
-    onSaved: (Boolean) -> Unit,
+internal class OwnPage(
+    override val width: Float,
+    override val height: Float,
+    private val outline: (List<InkPoint>) -> FloatArray,
+    private val onChange: (List<OwnStroke>) -> Unit,
 ) : OnePage {
-    private val saves = NumberedSaves(saver, handle::save, onMain, onSaved)
-    private val style = PenDefaults.defaultStyle(PenTool.Ballpoint)
-    private val own = LinkedHashMap<String, StrokeView>().apply { start.forEach { put(it.id, it) } }
+    private var now: List<OwnStroke> = emptyList()
 
-    /** Every stroke that was ever one of [own], so an undo can only bring those back. */
-    private val ever = HashSet(own.keys)
+    /** The strokes before each step, so undo never asks anything else. */
+    private val before = ArrayList<List<OwnStroke>>()
 
-    /** The steps made here that can be undone. */
-    private var steps = 0
+    override val canUndo: Boolean get() = before.isNotEmpty()
 
-    override val width: Float = handle.summary().width
-    override val height: Float = handle.summary().height
-    override val canUndo: Boolean get() = steps > 0 && handle.canUndo()
-
-    override fun strokes(): List<StrokeView> = own.values.toList()
+    override fun strokes(): List<OwnStroke> = now
 
     override fun add(points: List<InkPoint>) {
         if (points.isEmpty()) return
-        val stroke = handle.addStroke(style, points)
-        own[stroke.id] = stroke
-        ever += stroke.id
-        steps++
-        changed()
+        step(now + OwnStroke(points.toList(), outline(points)))
     }
 
     override fun erase(path: List<InkPoint>) {
         if (path.isEmpty()) return
-        // Found among these strokes and removed by id, so nothing else on the page can go.
-        val touched = own.values.filter { Geometry.pathTouchesOutline(path, PenDefaults.eraserSizes[1], it.outline, it.bbox) }.map { it.id }
-        if (touched.isEmpty()) return
-        take(handle.delete(touched))
-        touched.forEach(own::remove)
-        steps++
-        changed()
+        val left = now.filterNot { stroke ->
+            stroke.bounds?.let { Geometry.pathTouchesOutline(path, PenDefaults.eraserSizes[1], stroke.outline, it) } == true
+        }
+        if (left.size != now.size) step(left)
     }
 
     override fun undo() {
-        if (!canUndo) return
-        take(handle.undo())
-        steps--
-        changed()
+        now = before.removeLastOrNull() ?: return
+        onChange(now)
     }
 
-    /** What one step here did to the page. */
-    private fun take(change: PageChange) {
-        change.removed.forEach(own::remove)
-        change.added.filter { it.id in ever }.forEach { own[it.id] = it }
+    private fun step(next: List<OwnStroke>) {
+        before += now
+        now = next
+        onChange(now)
     }
+}
 
-    private fun changed() {
-        onStrokes(strokes())
-        saves.changed()
+/** [OneText] in memory: only what was typed here, from [text] on. [onChange] gets each new text. Main thread. */
+internal class OwnText(text: String, private val onChange: (String) -> Unit) : OneText {
+    override var text: String = text
+        private set
+
+    override fun edit(text: String) {
+        if (text == this.text) return
+        this.text = text
+        onChange(text)
     }
-
-    /** Saves now. Also tries again after a failed save. */
-    fun save() = saves.save()
-
-    fun close() = saves.close()
 }
 
 /** Pen, eraser and undo on [page]. There are no menus, and nothing here opens anything else. */
@@ -251,7 +191,7 @@ internal class LimitedInkView(
     }
     private val pen = PenDefaults.defaultStyle(PenTool.Ballpoint)
     private var shown = -1
-    private var strokes: List<Pair<Path, Int>> = emptyList()
+    private var strokes: List<Path> = emptyList()
 
     private val points = ArrayList<InkPoint>()
     private val livePath = Path()
@@ -277,7 +217,7 @@ internal class LimitedInkView(
     }
 
     private fun read() {
-        strokes = page.strokes().map { SceneRenderer.pathOf(it.outline) to SceneRenderer.argbOf(it) }
+        strokes = page.strokes().map { SceneRenderer.pathOf(it.outline) }
     }
 
     private val scale: Float get() = min(width / page.width.coerceAtLeast(1f), height / page.height.coerceAtLeast(1f)).coerceAtLeast(0.01f)
@@ -291,10 +231,8 @@ internal class LimitedInkView(
         canvas.clipRect(0f, 0f, page.width, page.height)
         fill.color = paper
         canvas.drawRect(0f, 0f, page.width, page.height, fill)
-        for ((path, color) in strokes) {
-            fill.color = color
-            canvas.drawPath(path, fill)
-        }
+        fill.color = InkColor.toArgb(pen.color)
+        for (path in strokes) canvas.drawPath(path, fill)
         if (pointer != NONE && !erases) {
             live.color = InkColor.toArgb(pen.color)
             live.strokeWidth = pen.width

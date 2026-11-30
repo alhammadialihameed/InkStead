@@ -229,46 +229,6 @@ class CaptureAccessTest {
         assertNull(LockedCaptures.takeUnlocked(SCREEN))
     }
 
-    @Test
-    fun onlyItsOwnTextOrAnEmptyNewNoteIsItsOwn() {
-        val item = note("Monday 9.41")
-        val new = Captured(item)
-        for (own in listOf("", "\n", "# Monday 9.41\n", "# Monday 9.41")) assertTrue(own, new.isOwnText(own))
-        assertTrue("its file has a number", Captured(item.copy(name = "Monday 9.41 (2)")).isOwnText("# Monday 9.41\n"))
-        assertTrue("its file has a number", Captured(item.copy(name = "Monday 9.41 2")).isOwnText("# Monday 9.41\n"))
-        for (other in listOf("CANARY-TEXT", "# CANARY-TEXT\n", "# Monday 9.41\nCANARY-TEXT", "# Monday 9.41\n\n", "# ", "Monday 9.41", "# Monday 9x41\n")) {
-            assertFalse(other, new.isOwnText(other))
-        }
-        new.text = "Written here"
-        assertTrue(new.isOwnText("Written here"))
-        for (other in listOf("", "# Monday 9.41\n", "Written here and CANARY-TEXT")) assertFalse(other, new.isOwnText(other))
-    }
-
-    @Test
-    fun onlyTheStrokesFromHereAreItsOwn() {
-        val capture = Captured(note("Any"))
-        assertTrue(capture.isOwnInk(1, emptyList()))
-        assertFalse("ink from elsewhere", capture.isOwnInk(1, listOf("a")))
-        assertFalse("another page", capture.isOwnInk(2, emptyList()))
-        assertFalse(capture.isOwnInk(0, emptyList()))
-    }
-
-    @Test
-    fun aChangedOrReplacedNoteIsNotTheSameOne() {
-        val item = note("Captured")
-        val handle = library.openNote(item.path)
-        handle.replace(0, handle.text().length, "Written here")
-        handle.save()
-        val capture = Captured(item).apply { text = "Written here" }
-        assertTrue(capture.isUnchanged(library))
-        assertFalse(Captured(item).isUnchanged(library))
-        handle.replace(0, 0, "CANARY-TEXT ")
-        handle.save()
-        assertFalse(capture.isUnchanged(library))
-        library.trashItem(item.path)
-        assertTrue("a deleted note can't be read", runCatching { capture.isUnchanged(library) }.getOrDefault(false).not())
-    }
-
     private companion object {
         const val SCREEN = "screen"
     }

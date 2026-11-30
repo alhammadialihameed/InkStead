@@ -2,6 +2,9 @@
 
 package org.inkstead.app.capture
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,19 +12,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.withStarted
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.fragmentActivity
 import org.inkstead.app.encryption.windowKey
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import java.io.File
 
 /**
  * "Open after unlocking" (`quickCapture.openAfterUnlock`): the last capture over the device's lock, on its way to the
@@ -90,20 +104,31 @@ internal object OpenAfterUnlock {
     }
 }
 
-/** In the app's frame: opens the capture that waits for this window, and saves photos that earlier captures left. */
+/**
+ * In the app's frame: opens the capture that waits for this window, saves what earlier captures left, and asks about
+ * what couldn't be saved. Nothing of those captures or photos shows here, and nothing at all while Inkstead is locked.
+ */
 @Composable
 fun CaptureHost(repository: InkRepository, openPath: (String, Int?) -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(repository) { CapturePhotos.saveLeft(context) }
+    LaunchedEffect(repository) {
+        CapturePhotos.saveLeft(context)
+        CaptureDrafts.recoverAll(context, repository)
+    }
     val activity = context.fragmentActivity() ?: return
     val window = remember(activity) { activity.windowKey() }
     val lock = remember(context) { AppLockController.of(context) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // What was put off, until this window leaves the screen.
+    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
     DisposableEffect(lifecycle, window, lock) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> OpenAfterUnlock.back(window, lock.checking, lock.locked)
-                Lifecycle.Event.ON_STOP -> if (!activity.isChangingConfigurations) OpenAfterUnlock.left(window, lock.checking)
+                Lifecycle.Event.ON_STOP -> if (!activity.isChangingConfigurations) {
+                    OpenAfterUnlock.left(window, lock.checking)
+                    later = emptyList()
+                }
                 else -> Unit
             }
         }
@@ -115,17 +140,93 @@ fun CaptureHost(repository: InkRepository, openPath: (String, Int?) -> Unit) {
     LaunchedEffect(waits, lifecycle, window, lock, repository) {
         while (OpenAfterUnlock.waitsIn(window)) {
             lock.awaitUnlock(window)
-            val (capture, locks) = lifecycle.withStarted {
+            val (capture, locks) = lifecycle.withResumed {
                 val locks = CaptureLocks.read(context, window)
                 OpenAfterUnlock.take(window, locks) to locks
             }
             // Not this effect's own work: it ends as soon as nothing waits any more.
-            if (capture != null) scope.launch {
-                val same = withContext(Dispatchers.IO) { runCatching { capture.isUnchanged(repository.library) }.getOrDefault(false) }
-                if (same && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && CaptureLocks.read(context, window) == locks) {
-                    openPath(capture.item.path, null)
-                }
+            if (capture != null) scope.launch { openTheSame(context, window, lifecycle, repository, capture, locks, openPath) }
+        }
+    }
+    val locked = lock.locked
+    LaunchedEffect(locked) { if (!locked) OpenCaptures.saveUnsaved() }
+    var photo by remember { mutableStateOf<File?>(null) }
+    LaunchedEffect(locked, lifecycle) {
+        photo = null
+        if (!locked) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            CapturePhotos.changes.collect {
+                photo = withContext(Dispatchers.IO) { runCatching { CapturePhotos.of(context).waiting().firstOrNull() }.getOrNull() }
             }
         }
+    }
+    if (locked) return
+    val waitingPhoto = photo
+
+    /** Only with nothing locked at the moment of the tap. */
+    fun ifOpen(action: () -> Unit) {
+        if (CaptureLocks.read(context, window).let { it.deviceLocked == false && it.appLocked == false }) action()
+    }
+    when {
+        OpenCaptures.unsaved.isNotEmpty() && UNSAVED !in later -> InkAlertDialog(
+            onDismissRequest = { later = later + UNSAVED },
+            confirmButton = { CaptureButton(R.string.library_retry, "captureUnsavedRetry") { ifOpen { OpenCaptures.saveUnsaved() } } },
+            dismissButton = { CaptureButton(R.string.kb_later, "captureUnsavedLater") { later = later + UNSAVED } },
+            text = { Text(stringResource(R.string.kb_capture_unsaved)) },
+            modifier = Modifier.testTag("captureUnsaved"),
+        )
+        waitingPhoto != null && waitingPhoto.name !in later -> InkAlertDialog(
+            onDismissRequest = { later = later + waitingPhoto.name },
+            confirmButton = {
+                CaptureButton(R.string.kb_capture_photo_remove, "capturePhotoRemove") {
+                    ifOpen {
+                        scope.launch {
+                            val removed = withContext(Dispatchers.IO) { CapturePhotos.of(context).remove(waitingPhoto) }
+                            if (!removed) later = later + waitingPhoto.name
+                            CapturePhotos.changes.update { it + 1 }
+                        }
+                    }
+                }
+                CaptureButton(R.string.kb_capture_photo_save, "capturePhotoSave") {
+                    ifOpen {
+                        scope.launch {
+                            // One that can't be read stays, and is asked about again later.
+                            if (CapturePhotos.save(context, waitingPhoto).await().isFailure) later = later + waitingPhoto.name
+                        }
+                    }
+                }
+            },
+            dismissButton = { CaptureButton(R.string.kb_later, "capturePhotoLater") { later = later + waitingPhoto.name } },
+            text = { Text(stringResource(R.string.kb_capture_photo_waiting)) },
+            modifier = Modifier.testTag("capturePhotoWaiting"),
+        )
+    }
+}
+
+private const val UNSAVED = "unsaved"
+
+@Composable
+private fun CaptureButton(@StringRes label: Int, tag: String, onClick: () -> Unit) =
+    InkButton(stringResource(label), onClick, style = InkButtonStyle.Quiet, modifier = Modifier.testTag(tag))
+
+/**
+ * Opens [capture] only when it's still the same note, all of it saved, this window is in use and the locks are still
+ * as they were when it was taken ([taken]). All of that is read again right before it opens. If anything changed,
+ * nothing opens, and it doesn't try again.
+ */
+private suspend fun openTheSame(
+    context: Context,
+    window: String,
+    lifecycle: Lifecycle,
+    repository: InkRepository,
+    capture: Captured,
+    taken: CaptureLocks,
+    openPath: (String, Int?) -> Unit,
+) {
+    fun isSame() = runCatching { capture.isUnchanged(repository) }.getOrDefault(false)
+    OpenCaptures.awaitSaves(capture)
+    // First where it may take long. Then again here, with nothing that suspends before it opens.
+    if (!withContext(Dispatchers.IO) { isSame() }) return
+    if (isSame() && lifecycle.currentState == Lifecycle.State.RESUMED && CaptureLocks.read(context, window) == taken) {
+        openPath(capture.item.path, null)
     }
 }

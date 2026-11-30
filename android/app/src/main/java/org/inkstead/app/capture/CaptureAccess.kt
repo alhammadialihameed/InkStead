@@ -4,11 +4,13 @@ package org.inkstead.app.capture
 
 import android.app.KeyguardManager
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.afterThisStep
-import org.inkstead.app.ink.InkLibraryHandle
-import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.library.LibraryItem
 
@@ -62,42 +64,29 @@ internal data class CaptureLocks(
 }
 
 /**
- * A capture, and what this app itself last put in it. While something is locked, it may only show as long as that is
- * still all there is: someone else, or another device, may have changed the note since, or another note may have
- * taken its place.
+ * A capture. While its screen is limited, only what was written there ([written]) shows, never what the note holds. So
+ * nothing that someone else or another device puts in the note can show.
  */
-internal class Captured(val item: LibraryItem) {
-    /** The text as it was last typed here; null until it was opened. */
+internal class Captured(item: LibraryItem) {
+    /** Its note. It's another one when the first had changed elsewhere ([CaptureWriter]). Set on the main thread. */
+    var item by mutableStateOf(item)
+
+    /** All that was written here; null until it was opened. */
     @Volatile
-    var text: String? = null
+    var written: Written? = null
 
-    /** The strokes written here, as they were drawn here; null until it was opened. */
-    @Volatile
-    var strokes: List<StrokeView>? = null
+    /** What shows and saves it, from when it was first opened. Main thread. */
+    var open: OpenCapture? = null
 
-    /** Whether [found] is this note's own text: what was typed here, or before that a new note's. */
-    fun isOwnText(found: String): Boolean = text?.let { it == found } ?: isNewText(found)
-
-    /** Whether the notebook is still this one: its one page, with exactly the strokes from here, [found] by id. */
-    fun isOwnInk(pages: Int, found: List<String>): Boolean =
-        pages == 1 && found.sorted() == strokes.orEmpty().map { it.id }.sorted()
-
-    /** Whether the library still has this capture just as it was left here. Reads files, so not on the main thread. */
-    fun isUnchanged(library: InkLibraryHandle): Boolean {
-        val now = library.item(item.path)
-        if (now.kind != item.kind || now.notebookId != item.notebookId) return false
-        if (item.notebookId == null) return isOwnText(library.openNote(item.path).text())
-        val notebook = library.openNotebook(item.notebookId)
-        val pages = notebook.pages()
-        return pages.size == 1 && isOwnInk(pages.size, notebook.openPage(pages.single().id).strokes().map { it.id })
-    }
-
-    /** A new note has nothing in it, or only its own name as its title. The file's name may have a number after it. */
-    private fun isNewText(found: String): Boolean {
-        if (found.isBlank()) return true
-        val title = found.removeSuffix("\n").removePrefix("# ")
-        if (found.removeSuffix("\n") != "# $title" || '\n' in title) return false
-        return title == item.name || Regex(Regex.escape(title) + " \\(?[0-9]+\\)?").matches(item.name)
+    /**
+     * Whether the library still has this capture just as it was left here, all of it saved. Reads files.
+     */
+    fun isUnchanged(repository: InkRepository): Boolean {
+        val now = item
+        val found = repository.library.item(now.path)
+        if (found.kind != now.kind || found.notebookId != now.notebookId) return false
+        val opened = open ?: return CaptureNotes(repository, "").openNew(now) != null
+        return written?.let(opened::holdsJust) == true
     }
 }
 

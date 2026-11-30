@@ -563,10 +563,12 @@ Devices:
   - lock the device while the full editor is open: it's never seen again without a new tap, and its ink is saved. The
     same with a menu, a dialog or the AI sheet open, and in split screen, where the other window locks, without a touch;
   - "Open in Inkstead" asks for each unlock first, and the limited page has no photo button. A camera that was already
-    open when it locked doesn't lose its photo, also after a rotation or when the system ends the app. It becomes one note;
+    open when it locked doesn't lose its photo, also after a rotation or when the system ends the app. A cancelled photo,
+    or one the camera never answered about, only becomes a note after a yes. A half-written one never does;
   - with either setting off, nothing shows over that lock and no note is made, also in the starting window. After each
     unlock and each new lock, and when the screen was off, the list of captures starts empty, also after the system ends
-    the app or a second start. A rotation keeps the note. A note that changed elsewhere doesn't show while locked;
+    the app or a second start. A rotation keeps the note. Text or ink from elsewhere never shows while locked, and stays
+    as it is. What was written here then goes into a new note. When saving keeps failing, Inkstead says so after the unlock;
   - "Open the capture after unlocking", on and off: only the last capture opens, once, after each unlock (also
     Inkstead's own). It doesn't open after a cancelled unlock, a new lock or a restart, or when the note has changed
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with

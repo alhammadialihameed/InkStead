@@ -173,6 +173,11 @@
     <string name="kb_capture_open_in_app">فتح في Inkstead</string>
     <string name="kb_capture_failed">تعذر بدء الالتقاط</string>
     <string name="kb_capture_failed_body">المكتبة غير متاحة الآن. حاول مرة أخرى بعد قليل.</string>
+    <!-- Provisional, waiting for Ali: a quick note or its photo that couldn't be saved. -->
+    <string name="kb_capture_unsaved">لم تُحفظ ملاحظة سريعة بعد. أبقِ Inkstead مفتوحًا، وأفرغ بعض المساحة، ثم حاول مرة أخرى.</string>
+    <string name="kb_capture_photo_waiting">لم تُحفظ صورة لملاحظة سريعة. هل تريد حفظها كملاحظة؟</string>
+    <string name="kb_capture_photo_remove">إزالة الصورة</string>
+    <string name="kb_capture_photo_save">حفظ الصورة</string>
     <string name="kb_capture_widget_description">اكتب باليد أو اكتب أو افتح ملاحظة اليوم</string>
     <string name="kb_capture_tile">ملاحظة سريعة</string>
     <string name="kb_shortcut_write">صفحة مكتوبة باليد جديدة</string>

@@ -40,7 +40,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,7 +76,6 @@ import org.inkstead.app.editor.PenPrefs
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockCover
 import org.inkstead.app.encryption.windowKey
-import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.KbIconButton
@@ -431,6 +429,7 @@ class QuickCaptureActivity : ComponentActivity() {
         if (isFinishing) {
             if (isAppWindow) lock.closed(window = lockName)
             LockedCaptures.forget(lockName)
+            OpenCaptures.close(lockName)
             CapturePhotos.of(this).ownerGone(lockName)
             CapturePhotos.saveLeft(this)
         }
@@ -494,13 +493,14 @@ private fun QuickCaptureScreen(
     var repository by remember { mutableStateOf<InkRepository?>(null) }
     var current by remember { mutableStateOf<Captured?>(null) }
     var currentPath by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(current) { current?.let { currentPath = it.item.path } }
-    var failed by remember { mutableStateOf(false) }
-    // A note that couldn't be saved keeps what was written, and says so until a later save works.
-    val unsaved = remember { mutableStateListOf<Captured>() }
-    fun saved(capture: Captured, all: Boolean) {
-        if (all) unsaved.remove(capture) else if (capture !in unsaved) unsaved.add(capture)
+    LaunchedEffect(current) {
+        current?.let {
+            currentPath = it.item.path
+            // Made again, this screen goes on with the same capture and reads no note.
+            if (limited) OpenCaptures.show(lockName, it)
+        }
     }
+    var failed by remember { mutableStateOf(false) }
 
     fun capture(repo: InkRepository, what: String) {
         val from = startCapture() ?: return
@@ -548,10 +548,11 @@ private fun QuickCaptureScreen(
         repository = repo
         // A recreated activity (rotation) keeps the capture it already made. While something is locked, only one of
         // this lock's captures; the full editor opens its own note again.
+        val before = OpenCaptures.shownIn(lockName).takeIf { limited }
         val kept = if (firstTime) null else when (mayOpen()) {
             CaptureAccess.Refused -> return@LaunchedEffect
-            CaptureAccess.Limited -> LockedCaptures.items.lastOrNull()
-            CaptureAccess.Full -> currentPath?.let { path -> runCatching { repo.io { item(path) } }.getOrNull() }?.let(::Captured)
+            CaptureAccess.Limited -> before?.takeIf { it in LockedCaptures.items } ?: LockedCaptures.items.lastOrNull()
+            CaptureAccess.Full -> before ?: currentPath?.let { path -> runCatching { repo.io { item(path) } }.getOrNull() }?.let(::Captured)
         }
         if (kept != null) current = kept else capture(repo, kind)
     }
@@ -609,18 +610,13 @@ private fun QuickCaptureScreen(
                 }
             }
         }
-        if (capture in unsaved) KbNotice(stringResource(R.string.toast_save_failed), Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
+        // It stays until a later save works. What was written is still here.
+        if (capture != null && capture in OpenCaptures.unsaved) KbNotice(stringResource(R.string.toast_save_failed), Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 failed -> KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body), Modifier.align(Alignment.Center))
                 capture == null || item == null || repo == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                limited -> key(capture) {
-                    if (item.notebookId != null) {
-                        LimitedNotebook(repo, capture, item.notebookId, mayOpen) { saved(capture, it) }
-                    } else {
-                        LimitedNote(repo, capture, mayOpen) { saved(capture, it) }
-                    }
-                }
+                limited -> key(capture) { LimitedNote(repo, capture, via, mayOpen) }
                 item.notebookId != null -> CaptureNotebook(repo, item.notebookId, onClose)
                 else -> CaptureText(repo, item.path)
             }
@@ -628,102 +624,38 @@ private fun QuickCaptureScreen(
     }
 }
 
-/** What was opened for a limited page: not yet, not (any more), or [note]. */
-private class Opened<T : Any>(val note: T?)
+/** What was opened for a limited page, or that it couldn't be. */
+private class Opened(val capture: OpenCapture?)
 
 /**
- * Opens something for a limited screen and gives it to [show]. [open] runs only right after the locks were read. While
- * something is locked, it gets true and returns null when the note isn't just as it was left here. Then nothing of it
- * shows, and it stays in the Inbox.
+ * A new note on a limited screen. It opens only right after the locks were read, and only when the note is new and
+ * empty, or when it's open already ([OpenCaptures]). Otherwise nothing of it shows, and it stays in the Inbox. The page
+ * and the text field only get what was written here.
  */
 @Composable
-private fun <T : Any> OpenLimited(
-    repository: InkRepository,
-    mayOpen: () -> CaptureAccess,
-    open: (ownOnly: Boolean) -> T?,
-    save: (T) -> Unit,
-    close: (T) -> Unit,
-    show: @Composable (T) -> Unit,
-) {
-    var opened by remember { mutableStateOf<Opened<T>?>(null) }
+private fun LimitedNote(repository: InkRepository, capture: Captured, via: String, mayOpen: () -> CaptureAccess) {
+    val context = LocalContext.current
+    var opened by remember { mutableStateOf<Opened?>(null) }
     DisposableEffect(Unit) {
-        val access = mayOpen()
-        val note = if (access == CaptureAccess.Refused) null else runCatching { open(access == CaptureAccess.Limited) }.getOrNull()
-        opened = Opened(note)
+        val open = if (mayOpen() == CaptureAccess.Refused) null else runCatching { OpenCaptures.open(context, capture, repository, via) }.getOrNull()
+        opened = Opened(open)
         onDispose {
-            if (note != null) close(note)
+            open?.saves?.save()
             repository.changed()
         }
     }
-    val note = (opened ?: return).note
-    if (note == null) {
+    val open = (opened ?: return).capture
+    if (open == null) {
         KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body))
         return
     }
-    SaveWhenLeaving { save(note) }
-    show(note)
-}
-
-private val mainThread = android.os.Handler(android.os.Looper.getMainLooper())
-
-/** Opens the one page of the new notebook and hands only that page to [LimitedPage]. While locked, only its own ink. */
-@Composable
-private fun LimitedNotebook(
-    repository: InkRepository,
-    capture: Captured,
-    notebookId: String,
-    mayOpen: () -> CaptureAccess,
-    onSaved: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    val pen = remember(context) { PenPrefs(context) {} }
-    OpenLimited(
-        repository,
-        mayOpen,
-        open = { ownOnly ->
-            val notebook = repository.library.openNotebook(notebookId)
-            val pages = notebook.pages()
-            val handle = notebook.openPage(pages.first().id)
-            val found = handle.strokes()
-            if (ownOnly && !capture.isOwnInk(pages.size, found.map { it.id })) {
-                null
-            } else {
-                // While locked, the strokes as they were drawn here, so a change to one doesn't show either.
-                val start = if (ownOnly) capture.strokes.orEmpty() else found
-                capture.strokes = start
-                HandlePage(handle, start, ExecutorSaveScheduler(), { mainThread.post(it) }, { capture.strokes = it }, onSaved)
-            }
-        },
-        save = HandlePage::save,
-        close = HandlePage::close,
-    ) { page -> LimitedPage(page, fingerWrites = { pen.fingerWrites }, palmRadiusDp = { pen.palmRadius }) }
-}
-
-/** Opens the new note and hands only its text to [LimitedText]. While locked, only its own text. */
-@Composable
-private fun LimitedNote(
-    repository: InkRepository,
-    capture: Captured,
-    mayOpen: () -> CaptureAccess,
-    onSaved: (Boolean) -> Unit,
-) {
-    OpenLimited(
-        repository,
-        mayOpen,
-        open = { ownOnly ->
-            val note = repository.library.openNote(capture.item.path)
-            val text = CapturedText(note, ExecutorSaveScheduler(), { mainThread.post(it) }, { capture.text = it }, onSaved)
-            // Checked on what the field gets, so nothing can come in between.
-            if (ownOnly && !capture.isOwnText(text.text)) {
-                text.close()
-                null
-            } else {
-                text.also { capture.text = it.text }
-            }
-        },
-        save = CapturedText::save,
-        close = CapturedText::close,
-    ) { text -> LimitedText(text) }
+    SaveWhenLeaving(open.saves::save)
+    if (open.page != null) {
+        val pen = remember(context) { PenPrefs(context) {} }
+        LimitedPage(open.page, fingerWrites = { pen.fingerWrites }, palmRadiusDp = { pen.palmRadius })
+    } else if (open.text != null) {
+        LimitedText(open.text)
+    }
 }
 
 /** Saves as soon as the screen is left, so also when it locks. */

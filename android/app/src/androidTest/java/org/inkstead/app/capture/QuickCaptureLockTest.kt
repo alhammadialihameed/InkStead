@@ -396,9 +396,12 @@ class QuickCaptureLockTest {
         waitFor("the text to be saved") { repository.library.openNote(newNote()).text() == typed }
     }
 
-    /** Something else changed the note meanwhile, as sync can. Then it doesn't show while locked, and stays as it is. */
+    /**
+     * AQ-10: someone else changed the note meanwhile. Their text must stay exactly as it is and never show, and what was
+     * typed here must be whole in a new note.
+     */
     @Test
-    fun aNoteThatWasChangedElsewhereDoesNotShowWhileLocked() {
+    fun textFromElsewhereStaysAndNeverShows() {
         lockApp()
         start("note")
         waitFor("the limited capture") { exists("limitedText") }
@@ -410,9 +413,12 @@ class QuickCaptureLockTest {
             save()
         }
         scenario!!.recreate()
-        waitFor("the screen") { exists("quickCapture") }
-        SystemClock.sleep(1_500)
-        assertFalse(exists("limitedText"))
+        waitFor("the same text") { exists("limitedText") }
+        assertEquals("Typed here", onTextField { it.text.toString() })
+        onTextField { it.append(", and more") }
+        waitFor("a new note with all that was typed") {
+            (captures() - inboxBefore - path).any { repository.library.openNote(it).text() == "Typed here, and more" }
+        }
         assertTrue("it must not show: ${readable()}", readable().none { CANARY in it })
         scenario!!.close()
         assertEquals("$CANARY from elsewhere", repository.library.openNote(path).text())

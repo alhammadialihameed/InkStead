@@ -173,6 +173,11 @@
     <string name="kb_capture_open_in_app">Openen in Inkstead</string>
     <string name="kb_capture_failed">Vastleggen lukte niet</string>
     <string name="kb_capture_failed_body">De bibliotheek is nu niet beschikbaar. Probeer het zo opnieuw.</string>
+    <!-- Provisional, waiting for Ali: a quick note or its photo that couldn't be saved. -->
+    <string name="kb_capture_unsaved">Een snelle notitie is nog niet opgeslagen. Houd Inkstead open, maak ruimte vrij en probeer het opnieuw.</string>
+    <string name="kb_capture_photo_waiting">Een foto voor een snelle notitie is nog niet opgeslagen. Wil je hem als notitie opslaan?</string>
+    <string name="kb_capture_photo_remove">Foto verwijderen</string>
+    <string name="kb_capture_photo_save">Foto opslaan</string>
     <string name="kb_capture_widget_description">Schrijf, typ of open de notitie van vandaag</string>
     <string name="kb_capture_tile">Snelle notitie</string>
     <string name="kb_shortcut_write">Nieuwe handgeschreven pagina</string>

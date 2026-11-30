@@ -173,6 +173,11 @@
     <string name="kb_capture_open_in_app">Open in Inkstead</string>
     <string name="kb_capture_failed">Could not start a capture</string>
     <string name="kb_capture_failed_body">The library is not available right now. Try again in a moment.</string>
+    <!-- Provisional, waiting for Ali: a quick note or its photo that couldn't be saved. -->
+    <string name="kb_capture_unsaved">A quick note isn\'t saved yet. Keep Inkstead open, free up some space, then try again.</string>
+    <string name="kb_capture_photo_waiting">A photo for a quick note hasn\'t been saved. Save it as a note?</string>
+    <string name="kb_capture_photo_remove">Remove photo</string>
+    <string name="kb_capture_photo_save">Save photo</string>
     <string name="kb_capture_widget_description">Write, type or open today’s note</string>
     <string name="kb_capture_tile">Quick note</string>
     <string name="kb_shortcut_write">New handwritten page</string>
