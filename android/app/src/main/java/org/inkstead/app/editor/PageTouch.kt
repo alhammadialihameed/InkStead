@@ -68,8 +68,8 @@ data class PageTouchRules(
     val readMode: Boolean = false,
     val holdToShape: HoldToShape = HoldToShape.Short,
     /**
-     * The writing hand (UI-06): a finger landing on that side of the pen while it writes is the
-     * resting palm, never the held finger. Null: no side counts.
+     * The writing hand (UI-06): a finger landing in the palm area on that side of the pen while
+     * it writes is the resting palm, never the held finger. Null: the palm area is on both sides.
      */
     val writingHand: org.inkstead.app.ui.WritingHand? = null,
 )
@@ -229,7 +229,7 @@ class StubPageTouchModel : PageTouchModel {
         val d = down.firstOrNull { it.id == id }
         return when (phase) {
             TouchPhase.Down -> {
-                val meaning = landed(pointer, radius, timeMs, id, x)
+                val meaning = landed(pointer, radius, timeMs, id, x, y)
                 // Two fingers at once are a gesture, not a tap on an object.
                 var crowded = false
                 if (pointer == TouchPointer.Finger && meaning != TouchMeaning.Palm) {
@@ -297,7 +297,7 @@ class StubPageTouchModel : PageTouchModel {
         }
     }
 
-    private fun landed(pointer: TouchPointer, radius: Float?, timeMs: Double, id: Long, x: Float): TouchMeaning {
+    private fun landed(pointer: TouchPointer, radius: Float?, timeMs: Double, id: Long, x: Float, y: Float): TouchMeaning {
         if (rules.readMode) {
             // Nothing draws: the pen and the mouse scroll like a finger.
             if (pointer == TouchPointer.Finger && radius != null && isPalmSized(radius)) return TouchMeaning.Palm
@@ -306,9 +306,14 @@ class StubPageTouchModel : PageTouchModel {
         return when (pointer) {
             TouchPointer.Pen -> {
                 pen = id
-                // A finger resting on the writing hand's side is that hand's palm (UI-06).
-                for (o in down) if (o.pointer == TouchPointer.Finger && o.meaning == TouchMeaning.Scroll && onWritingHandSide(o.atX, x)) {
-                    o.meaning = TouchMeaning.Palm
+                // A finger resting in the palm area next to the pen is the writing hand's palm
+                // (UI-06); one that scrolls stays a scroll (#182).
+                for (o in down) {
+                    if (o.pointer == TouchPointer.Finger && o.meaning == TouchMeaning.Scroll && !o.travelled && o.resting(timeMs) &&
+                        inPalmArea(o.atX, o.atY, x, y)
+                    ) {
+                        o.meaning = TouchMeaning.Palm
+                    }
                 }
                 // A finger resting still when the pen lands is the held finger now; one on its
                 // way stays a scroll (#247).
@@ -320,7 +325,7 @@ class StubPageTouchModel : PageTouchModel {
             TouchPointer.Mouse -> TouchMeaning.DrawingStroke
             TouchPointer.Finger -> when {
                 radius != null && isPalmSized(radius) -> TouchMeaning.Palm
-                penX()?.let { onWritingHandSide(x, it) } == true -> TouchMeaning.Palm
+                penAt()?.let { inPalmArea(x, y, it.first, it.second) } == true -> TouchMeaning.Palm
                 pen != null -> if (heldFinger == null) TouchMeaning.HeldFinger else TouchMeaning.Palm
                 justLifted(timeMs) -> TouchMeaning.Palm
                 fingerMayDraw() -> TouchMeaning.DrawingStroke
@@ -329,13 +334,21 @@ class StubPageTouchModel : PageTouchModel {
         }
     }
 
-    private fun penX(): Float? = pen?.let { p -> down.firstOrNull { it.id == p }?.atX }
+    private fun penAt(): Pair<Float, Float>? = pen?.let { p -> down.firstOrNull { it.id == p }?.let { it.atX to it.atY } }
 
-    /** Whether [x] is on the writing hand's side of the pen at [penX]. */
-    private fun onWritingHandSide(x: Float, penX: Float): Boolean = when (rules.writingHand) {
-        org.inkstead.app.ui.WritingHand.Right -> x > penX
-        org.inkstead.app.ui.WritingHand.Left -> x < penX
-        null -> false
+    /**
+     * The core's palm area (PEN-31): within [PALM_AREA] of the pen, at most [PALM_ABOVE] above it,
+     * on the writing hand's side with [PALM_SIDE_SLACK] across the pen's x; either side with no hand.
+     */
+    private fun inPalmArea(x: Float, y: Float, penX: Float, penY: Float): Boolean {
+        val dx = x - penX
+        val dy = y - penY
+        if (hypot(dx, dy) > PALM_AREA || dy < -PALM_ABOVE) return false
+        return when (rules.writingHand) {
+            org.inkstead.app.ui.WritingHand.Right -> dx >= -PALM_SIDE_SLACK
+            org.inkstead.app.ui.WritingHand.Left -> dx <= PALM_SIDE_SLACK
+            null -> true
+        }
     }
 
     override fun letGoHeldFinger(timeMs: Double): Boolean {
@@ -425,6 +438,9 @@ class StubPageTouchModel : PageTouchModel {
     }
 
     private companion object {
+        const val PALM_AREA = 250f
+        const val PALM_SIDE_SLACK = 35f
+        const val PALM_ABOVE = 120f
         const val GUARD_MS = 300.0
         const val MOVE_LIMIT = 10f
         /** A finger is resting while its end moves less than this (dp) (#247). */

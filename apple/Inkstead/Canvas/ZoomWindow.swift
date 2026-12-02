@@ -212,20 +212,20 @@ final class ZoomWindowView: UIView {
         }
         activeTouch = touch
         startTime = touch.timestamp
-        pageView?.externalBegin(sample(touch), pencil: touch.type == .pencil)
+        pageView?.externalBegin(sample(touch), pencil: touch.type == .pencil, glass: touch.location(in: nil))
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = activeTouch, touches.contains(touch) else { return }
         let all = event?.coalescedTouches(for: touch) ?? [touch]
-        pageView?.externalMove(all.map(sample))
+        pageView?.externalMove(all.map(sample), glass: touch.location(in: nil))
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = activeTouch, touches.contains(touch) else { return }
         activeTouch = nil
         let last = pagePoint(touch)
-        pageView?.externalMove([sample(touch)])
+        pageView?.externalMove([sample(touch)], glass: touch.location(in: nil))
         pageView?.externalEnd()
         advanceIfNeeded(after: last)
     }

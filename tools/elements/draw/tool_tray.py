@@ -114,8 +114,9 @@ box-shadow:inset 0 0 0 1px var(--e-tool-tray-swatch-ring)}
 .tt .bar{position:absolute;display:flex;align-items:center;gap:6px;background:var(--e-tool-tray-fill);
 box-shadow:inset 0 0 0 1px var(--e-tool-tray-edge),0 8px 24px rgba(0,0,0,.16)}
 .tt.rail{height:390px}
-.tt.rail .pg{inset-block:10px -12px;inset-inline:18px 90px}
-.tt.rail .bar{top:12px;bottom:12px;inset-inline-end:12px;width:56px;flex-direction:column;justify-content:flex-start;padding:6px 0;border-radius:16px}
+/* The rail set to Right: a physical side, in Arabic too (Ali, 3 Dec). */
+.tt.rail .pg{inset-block:10px -12px;left:18px;right:90px}
+.tt.rail .bar{top:12px;bottom:12px;right:12px;width:56px;flex-direction:column;justify-content:flex-start;padding:6px 0;border-radius:16px}
 .tt.rail .sw{margin:4px 0}
 .tt.docked{height:150px}
 .tt.docked .pg{top:72px}

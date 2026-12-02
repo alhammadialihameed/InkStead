@@ -68,7 +68,9 @@ pub struct RecordedSettings {
     pub read_mode: bool,
     pub hold_to_shape: HoldName,
     pub whiteboard: bool,
-    /// The writing hand, when the recording was made with one.
+    /// The writing hand, when the recording was made with one; left out of
+    /// the file without one, so older recordings read the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub writing_hand: Option<HandName>,
 }
 

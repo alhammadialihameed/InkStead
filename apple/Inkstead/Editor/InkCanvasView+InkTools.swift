@@ -16,12 +16,16 @@ extension InkCanvasDelegate {
 }
 
 /// The touches of one page view: the core's touch model (ADR 0001), an id
-/// per touch and what the held finger gives the current tool.
+/// per touch and what the held finger gives the current tool. On the main
+/// actor: it reads the touches' phase and window.
+@MainActor
 final class PageTouchState {
     let model = PageTouches.makeModel()
     private var ids: [ObjectIdentifier: UInt64] = [:]
     /// The touches by id, held weakly: one UIKit has let go of shows here as gone or ended.
     private var touches: [UInt64: WeakTouch] = [:]
+    /// Where (window points) and when each touch landed, for a tap on the chip.
+    private var landings: [UInt64: (at: CGPoint, time: TimeInterval)] = [:]
     private var next: UInt64 = 1
     /// The behavior the held finger gives the current tool, while held.
     var behavior: FingerBehavior = .nothing
@@ -36,27 +40,43 @@ final class PageTouchState {
         defer { next += 1 }
         ids[key] = next
         touches[next] = WeakTouch(touch)
+        landings[next] = (touch.location(in: nil), touch.timestamp)
         return next
+    }
+
+    /// A touch that lifts at `point` (window points) at `time` was a tap: short and still, as the core's finger tap
+    /// (FINGER_TAP_MS, MOVE_LIMIT_PT). A scroll, a long rest or an unknown touch is not.
+    func wasTap(_ touch: UITouch, at point: CGPoint, time: TimeInterval) -> Bool {
+        guard let id = ids[ObjectIdentifier(touch)], let landing = landings[id] else { return false }
+        return Self.isTap(from: landing.at, at: landing.time, to: point, at: time)
+    }
+
+    static func isTap(from start: CGPoint, at startTime: TimeInterval, to end: CGPoint, at endTime: TimeInterval) -> Bool {
+        endTime - startTime <= 0.5 && hypot(end.x - start.x, end.y - start.y) <= 10
     }
 
     func knows(_ touch: UITouch) -> Bool { ids[ObjectIdentifier(touch)] != nil }
 
     func forget(_ touch: UITouch) {
-        if let id = ids.removeValue(forKey: ObjectIdentifier(touch)) { touches[id] = nil }
+        if let id = ids.removeValue(forKey: ObjectIdentifier(touch)) {
+            touches[id] = nil
+            landings[id] = nil
+        }
     }
 
-    /// Cancels the touches the model still has down whose end never reached the page (an iPad test, 2 Dec: a held finger stayed
-    /// down and every stroke came out straight until the page closed). A touch is lost when UIKit let go of it, it
-    /// ended or left its window, or it is not among `alive` (the event's touches, when there is an event). `keep`
-    /// names model touches without a UITouch (the zoom window's pen). Returns how many it cancelled.
+    /// Cancels the touches the model still has down whose end never reached the page (an iPad test, 2 Dec: a held
+    /// finger stayed down and every stroke came out straight until the page closed). See `isLost`. `keep` names
+    /// model touches without a UITouch (the zoom window's pen). `now` is the event's time (s, the touches' clock).
+    /// Returns how many it cancelled.
     @discardableResult
-    func dropLostTouches(alive: Set<UITouch>?, keep: Set<UInt64> = [], atMS now: Double) -> Int {
+    func dropLostTouches(alive: Set<UITouch>?, now: TimeInterval, keep: Set<UInt64> = []) -> Int {
         var dropped = 0
         for id in model.downIDs where !keep.contains(id) {
             let touch = touches[id]?.touch
-            guard PageTouchState.isLost(touch, alive: alive) else { continue }
-            _ = model.touch(id: id, pointer: .finger, phase: .cancel, at: .zero, radius: nil, timeMS: now, onObject: false)
+            guard PageTouchState.isLost(touch, alive: alive, now: now) else { continue }
+            _ = model.touch(id: id, pointer: .finger, phase: .cancel, at: .zero, radius: nil, timeMS: now * 1000, onObject: false)
             touches[id] = nil
+            landings[id] = nil
             if let touch { ids.removeValue(forKey: ObjectIdentifier(touch)) } else { ids = ids.filter { $0.value != id } }
             dropped += 1
         }
@@ -64,10 +84,17 @@ final class PageTouchState {
         return dropped
     }
 
-    /// Whether a touch the model has down is gone for UIKit.
-    static func isLost(_ touch: UITouch?, alive: Set<UITouch>?) -> Bool {
+    /// How long an ended touch may wait for its end to reach the page (s): a tap recognizer that delays touches
+    /// ended holds it back about 0.3 s, and UIKit can send the next Began first.
+    static let lateEnd: TimeInterval = 1
+
+    /// Whether a touch the model has down is gone for UIKit: released, or ended or cancelled more than `lateEnd`
+    /// before `now` (its end is no longer on its way), or out of its window, or not among `alive` (the event's
+    /// touches, when there is an event). An end still on its way is kept, so a quick tap before the pen is not lost.
+    static func isLost(_ touch: UITouch?, alive: Set<UITouch>?, now: TimeInterval) -> Bool {
         guard let touch else { return true }
-        if touch.phase == .ended || touch.phase == .cancelled || touch.window == nil { return true }
+        if touch.phase == .ended || touch.phase == .cancelled { return now - touch.timestamp > lateEnd }
+        if touch.window == nil { return true }
         if let alive, !alive.contains(touch) { return true }
         return false
     }
@@ -84,6 +111,7 @@ final class PageTouchState {
         model.reset()
         ids.removeAll()
         touches.removeAll()
+        landings.removeAll()
         behavior = .nothing
         heldTool = nil
     }

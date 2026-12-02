@@ -365,6 +365,17 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// bottom, so a box being typed in can scroll above the keyboard (HIG: keep the field
     /// being edited in view); it never changes the zoom.
     private var keyboardOverlap: CGFloat = 0
+    /// Room a side rail takes at the screen's left and right (pt): the page fits and centres in the width beside it,
+    /// so the rail never covers the page (tool-tray, Side rail).
+    var sideClearance: (left: CGFloat, right: CGFloat) = (0, 0) {
+        didSet {
+            guard sideClearance != oldValue else { return }
+            setNeedsLayout()
+        }
+    }
+
+    /// The width the page fits in: the view's, without a side rail.
+    private var fitWidth: CGFloat { max(1, bounds.width - sideClearance.left - sideClearance.right) }
 
     // Ruler moving (PEN-21): one or two fingers on the ruler.
     private let rulerPan = UIPanGestureRecognizer()
@@ -596,8 +607,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     /// Page width: the widest page fills the view's width.
     private var fitWidthScale: CGFloat {
-        let margin = bounds.width > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3
-        return max(0.1, (bounds.width - 2 * margin) / largestPage.width)
+        let margin = fitWidth > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3
+        return max(0.1, (fitWidth - 2 * margin) / largestPage.width)
     }
 
     /// The zoom a page opens at: page width, or in the horizontal flow the
@@ -691,17 +702,23 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             let zoom = scrollView.zoomScale
             let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
-                top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
-                bottom: vertical + bottomClearance + keyboardOverlap, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
+                top: vertical, left: sideClearance.left + max(0, (fitWidth - leftmost.width * zoom) / 2),
+                bottom: vertical + bottomClearance + keyboardOverlap, right: sideClearance.right + max(0, (fitWidth - rightmost.width * zoom) / 2)
             )
             return
         }
         let content = CGSize(width: contentSize.width * scrollView.zoomScale, height: contentSize.height * scrollView.zoomScale)
-        let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
+        let horizontal = max(0, (fitWidth - content.width) / 2)
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
+        // Beside a side rail the page centres in the width next to it, and scrolls clear of it.
+        scrollView.contentInset = UIEdgeInsets(top: vertical, left: sideClearance.left + horizontal, bottom: bottom,
+                                               right: sideClearance.right + horizontal)
+        // A page that fits across sits where its inset puts it, also when a side rail came or went.
+        if content.width <= fitWidth + 0.5, abs(scrollView.contentOffset.x + scrollView.contentInset.left) > 0.5 {
+            scrollView.contentOffset.x = -scrollView.contentInset.left
+        }
     }
 
     /// Scrolls so the page point is in the middle of the view.
@@ -2482,10 +2499,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         var tapped: [UITouch] = []
         var tappedChip = false
         for touch in touches where touchState.knows(touch) {
-            if phase == .up, touch.type == .direct, canvas?.modifierChipContains(windowPoint: touch.location(in: nil)) == true {
-                tappedChip = true
-            }
-            if report(touch, phase) == .objectTap { tapped.append(touch) }
+            let point = touch.location(in: nil)
+            // A tap on the chip: a finger's, short and still; a scroll or a palm lifting there is not one.
+            let chipTap = phase == .up && touch.type == .direct && touchState.wasTap(touch, at: point, time: touch.timestamp)
+                && canvas?.modifierChipContains(windowPoint: point) == true
+            let meaning = report(touch, phase)
+            if meaning == .objectTap { tapped.append(touch) }
+            if chipTap, meaning != .palm { tappedChip = true }
             touchState.forget(touch)
         }
         if wasHeld, !touchState.isHeld { heldFingerLetGo() }
@@ -2501,10 +2521,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// notebook closed. A held finger from another tool lets go too.
     private func dropLostTouches(_ event: UIEvent?) {
         let wasHeld = touchState.isHeld
-        let now = CACurrentMediaTime() * 1000
-        touchState.dropLostTouches(alive: event?.allTouches, keep: externalPenDown ? [Self.externalPenID] : [], atMS: now)
+        let now = event?.timestamp ?? ProcessInfo.processInfo.systemUptime
+        touchState.dropLostTouches(alive: event?.allTouches, now: now, keep: externalPenDown ? [Self.externalPenID] : [])
         if touchState.isHeld, let tool = touchState.heldTool, tool != delegate?.activeTool {
-            touchState.letGoHeldFinger(atMS: now)
+            touchState.letGoHeldFinger(atMS: now * 1000)
         }
         if wasHeld, !touchState.isHeld { heldFingerLetGo() }
     }
@@ -2512,7 +2532,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The held finger lets go without lifting (a tap on the chip, another tool): the pen goes back to its normal
     /// behavior, and the finger counts as a palm until it lifts.
     func letGoHeldFinger() {
-        touchState.letGoHeldFinger(atMS: CACurrentMediaTime() * 1000)
+        touchState.letGoHeldFinger(atMS: ProcessInfo.processInfo.systemUptime * 1000)
         heldFingerLetGo()
     }
 
@@ -2523,7 +2543,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if activeTouch == nil, !externalPenDown {
             touchState.reset()
         } else {
-            touchState.letGoHeldFinger(atMS: CACurrentMediaTime() * 1000)
+            touchState.letGoHeldFinger(atMS: ProcessInfo.processInfo.systemUptime * 1000)
         }
         heldFingerLetGo()
     }
@@ -2768,23 +2788,23 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // MARK: Input from the zoom window
 
     /// The zoom window writes here in page points (PEN-26).
-    func externalBegin(_ sample: InkSample, pencil: Bool) {
+    func externalBegin(_ sample: InkSample, pencil: Bool, glass: CGPoint? = nil) {
         guard activeTouch == nil, gesture == .none else { return }
         samples = [sample]
         maxTravel = 0
         isPencilGesture = pencil
         begin(roll: 0)
         if pencil, gesture != .none {
-            reportExternalPen(.down, at: sample.point)
+            reportExternalPen(.down, at: sample.point, glass: glass)
             // The hold timer started before the touch model knew the pen.
             if gesture == .ink { armHoldTimer() }
         }
     }
 
-    func externalMove(_ new: [InkSample]) {
+    func externalMove(_ new: [InkSample], glass: CGPoint? = nil) {
         guard gesture != .none else { return }
         for s in new { append(s) }
-        if externalPenDown, let last = new.last { reportExternalPen(.move, at: last.point) }
+        if externalPenDown, let last = new.last { reportExternalPen(.move, at: last.point, glass: glass) }
         move(predicted: [])
     }
 
@@ -2801,14 +2821,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// A pen stroke from the zoom window counts as the pen writing here.
     /// Its lift is always reported, so the pen is never left down. `point`
-    /// is a page point; the model gets it in window points like any touch.
-    private func reportExternalPen(_ phase: PageTouchPhase, at point: CGPoint? = nil) {
+    /// is a page point; the model gets window points like any touch: where
+    /// the pencil is on the glass (`glass`, in the zoom window) when known, as
+    /// the writing hand's palm rests next to it there (PEN-31).
+    private func reportExternalPen(_ phase: PageTouchPhase, at point: CGPoint? = nil, glass: CGPoint? = nil) {
         if phase != .move {
             guard (phase == .down) != externalPenDown else { return }
             externalPenDown = phase == .down
         }
         let wasHeld = touchState.isHeld
-        let window = point.map { convert(CGPoint(x: $0.x - origin.x, y: $0.y - origin.y), to: nil) } ?? .zero
+        let window = glass ?? point.map { convert(CGPoint(x: $0.x - origin.x, y: $0.y - origin.y), to: nil) } ?? .zero
         _ = touchState.model.touch(
             id: Self.externalPenID, pointer: .pen, phase: phase, at: window, radius: nil,
             timeMS: CACurrentMediaTime() * 1000, onObject: false

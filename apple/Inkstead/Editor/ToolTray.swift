@@ -94,8 +94,8 @@ struct ToolTray: View {
 
     /// The side rail's corners (tool-tray `.tt.rail`: 16).
     private static let railCorner: CGFloat = 16
-    /// The rail's width: a 44 pt tool button with 6 pt on each side.
-    static let railWidth: CGFloat = 56
+    /// The rail's width: a tool button (44 pt, larger on e-ink) with 6 pt on each side.
+    static var railWidth: CGFloat { ToolButton.side + 12 }
 
     private var corner: CGFloat { placement.isVertical ? Self.railCorner : 30 }
 
@@ -117,8 +117,9 @@ struct ToolTray: View {
                 // The editor-specific slot: the M4 pens and tools, and any tool
                 // left off the toolbar (design/app-frame.md).
                 let active = model.toolIsOffBar
+                // The side rail's More is the design's three dots (tool-tray `.tt.rail`); the tray keeps its grid.
                 ToolButton(
-                    icon: active ? model.offBarIcon : .tools, label: item.title, id: item.accessibilityID,
+                    icon: active ? model.offBarIcon : vertical ? .more : .tools, label: item.title, id: item.accessibilityID,
                     isSelected: active, vertical: vertical,
                     dot: active ? model.tool.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) } : nil
                 ) {
@@ -159,19 +160,21 @@ struct ToolTray: View {
         .frame(height: 86, alignment: .bottom)
     }
 
-    /// The side rail (tool-tray `.tt.rail`): the tools as 44 pt tool buttons in the tray's order, then the
-    /// three quick colors of the current pen, the color wheel and More tools, 6 pt apart in a 56 pt column with
-    /// no divider. The other tools' options show in a bar at the top of the canvas.
+    /// The side rail (tool-tray `.tt.rail`): the tools as 44 pt tool buttons, then the three quick colors of the
+    /// current pen (22 pt, 4 pt above and below) and More tools, 6 pt apart in a 56 pt column with no divider and no
+    /// wheel: tapping the chosen pen opens its pen box. The other tools' options show in a bar at the top of the
+    /// canvas.
     private var rail: some View {
         VStack(spacing: 6) {
             toolButtons(vertical: true)
             ForEach(Array(InkPalette.quickColors(for: model.lastPen).prefix(3))) { entry in
                 ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex,
-                            size: 22) {
+                            size: 22, ringGap: 2) {
                     if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
+                // Drawn 22 pt with 4 pt above and below as the design spaces them; still tapped in 44 pt (HIG).
+                .padding(.vertical, (22 + 8 - Tokens.Size.hitTarget) / 2)
             }
-            PenBoxButton(model: model, size: 22)
             toolButtons(vertical: true, more: true)
         }
         .padding(.vertical, 6)
@@ -272,17 +275,44 @@ struct ToolOptionsBar: View {
 
     @Environment(\.inkColors) private var colors
 
+    /// The bar's height: its 8 pt padding around a row of 44 pt controls.
+    static let height: CGFloat = 60
+
+    /// The chosen tool's name, first in the bar.
+    private var title: String {
+        model.tool.pen?.name ?? model.toolbarTools.first { $0.editorTool == model.tool }?.title ?? CanvasL10n.tr("More tools")
+    }
+
+    // tool-options-panel, "Options bar with the side rail": one bar across the top of the canvas, the tool's name and
+    // then its options, 8 pt by 12 pt padding, square corners, the panel's fill with its edge along the bottom and a
+    // soft shadow.
     var body: some View {
-        ToolOptionsContent(model: model)
-            .padding(.horizontal, Tokens.Spacing.s4)
-            .frame(height: 60)
-            .background(
-                Capsule().fill(ToolOptionsPanelTokens.fill(colors))
-            )
-            // The tool options panel's own edge (tool-options-panel: outline-strong).
-            .overlay(Capsule().strokeBorder(ToolOptionsPanelTokens.edge(colors), lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the options bar's container
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("toolOptions")
+        HStack(spacing: Tokens.Spacing.s3) {
+            Text(verbatim: title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(ToolOptionsPanelTokens.title(colors))
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            ToolOptionsContent(model: model)
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        .background(
+            Rectangle()
+                .fill(ToolOptionsPanelTokens.fill(colors))
+                // No shadow on e-ink: gray gradients are what the panel shows worst.
+                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.10), radius: 6, y: 4)
+        )
+        // The tool options panel's own edge (tool-options-panel: outline-strong), along the bottom.
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(ToolOptionsPanelTokens.edge(colors))
+                .frame(height: DisplaySettings.shared.eink ? 2 : 1)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("toolOptions")
     }
 }
 
@@ -658,7 +688,8 @@ private struct ToolButton: View {
     let action: () -> Void
 
     /// Larger in e-ink mode (M9).
-    private var side: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
+    private var side: CGFloat { Self.side }
+    static var side: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
     /// The width a tool object is tapped in.
     private static let target = Tokens.Size.hitTarget
 
@@ -705,7 +736,8 @@ private struct ToolButton: View {
     /// middle; a pen has its ink as a 14 by 4 bar inside the button, under the icon. Chosen, it takes the selected
     /// fill and the 1.5 pt accent edge, and the icon moves up 2 pt.
     private var railButton: some View {
-        InkTapArea(action: action) {
+        // Pressed, the button fills with the tray's highlight (tool-tray-highlight); the pointer highlights it too.
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 24)
                 .foregroundStyle(isSelected ? ToolTrayTokens.selectedIcon(colors) : ToolTrayTokens.icon(colors))
                 .offset(y: -((dot != nil ? 3 : 0) + (isSelected ? 2 : 0)))
@@ -724,8 +756,9 @@ private struct ToolButton: View {
                 .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
                              edgeWidth: DisplaySettings.shared.eink ? 2 : 1.5)
                 .inkAnimation(Tokens.Motion.select, value: isSelected)
-                .contentShape(Rectangle())
+                .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
+        .hoverEffect(.highlight)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
@@ -943,6 +976,8 @@ struct ColorSwatch: View {
     let entry: InkPalette.Entry
     let isSelected: Bool
     var size: CGFloat = 30
+    /// The gap between the swatch and its chosen ring (the side rail: 2 pt, tool-tray `.sw.sel`).
+    var ringGap: CGFloat = 1
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -961,7 +996,7 @@ struct ColorSwatch: View {
                 .frame(width: size, height: size)
                 .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outlineStrong,
                                                lineWidth: sinksIntoTray ? 2 : 1))
-                .padding(3)
+                .padding(ringGap + 2)
                 .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Circle())

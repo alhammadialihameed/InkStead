@@ -46,6 +46,12 @@ export const HOLD_SLOP_PT: number = 3;
 export const STILL_SLOP_PT: number = 2;
 /** A finger that moved within this time (ms) is on its way: no long press, not the held finger (#247). */
 export const STILL_MS: number = 150;
+/** The writing hand's palm lands this close to the pen at most (pt), as in the core (PEN-31). */
+export const PALM_AREA_PT: number = 250;
+/** How far the palm area reaches across the pen's x (pt). */
+export const PALM_SIDE_SLACK_PT: number = 35;
+/** How far above the pen the palm area reaches (pt), for a hooked grip. */
+export const PALM_ABOVE_PT: number = 120;
 const PAGE_WIDTH_TOLERANCE: number = 0.02;
 
 export function defaultTouchRules(): TouchRules {
@@ -102,6 +108,7 @@ class DownTouch {
   stillY: number = 0;
   stillMs: number = 0;
   atX: number = 0;
+  atY: number = 0;
 
   /** Not on its way: it hasn't moved more than STILL_SLOP_PT since it landed, or not lately. */
   resting(nowMs: number): boolean {
@@ -132,7 +139,7 @@ export class StubTouchModel implements TouchModel {
     tMs: number, onObject: boolean): TouchMeaning {
     let meaning: TouchMeaning = 'palm';
     if (phase === 'down') {
-      meaning = this.landed(id, pointer, radius, tMs, x);
+      meaning = this.landed(id, pointer, radius, tMs, x, y);
       let crowded = false;
       if (pointer === 'finger' && meaning !== 'palm') {
         for (const d of this.down) {
@@ -158,6 +165,7 @@ export class StubTouchModel implements TouchModel {
       d.stillY = y;
       d.stillMs = tMs;
       d.atX = x;
+      d.atY = y;
       this.down.push(d);
     } else if (phase === 'move') {
       meaning = this.moved(id, pointer, x, y, radius, tMs);
@@ -185,7 +193,8 @@ export class StubTouchModel implements TouchModel {
     return this.down.find((d: DownTouch) => d.id === id);
   }
 
-  private landed(id: number, pointer: TouchPointer, radius: number | null, tMs: number, x: number): TouchMeaning {
+  private landed(id: number, pointer: TouchPointer, radius: number | null, tMs: number, x: number,
+    y: number): TouchMeaning {
     const palmSized = radius !== null && radius >= this.rules.palmRadiusPt;
     if (this.rules.readMode) {
       // Nothing draws: the pen and the mouse scroll like a finger.
@@ -193,9 +202,11 @@ export class StubTouchModel implements TouchModel {
     }
     if (pointer === 'pen') {
       this.pen = id;
-      // A finger resting on the writing hand's side is that hand's palm (UI-06).
+      // A finger resting in the palm area next to the pen is the writing hand's palm (UI-06); one that
+      // scrolls stays a scroll (#182).
       for (const o of this.down) {
-        if (o.pointer === 'finger' && o.meaning === 'scroll' && this.onWritingHandSide(o.atX, x)) {
+        if (o.pointer === 'finger' && o.meaning === 'scroll' && !o.travelled && o.resting(tMs) &&
+          this.inPalmArea(o.atX, o.atY, x, y)) {
           o.meaning = 'palm';
         }
       }
@@ -216,7 +227,7 @@ export class StubTouchModel implements TouchModel {
       return 'palm';
     }
     const pen = this.find(this.pen);
-    if (pen !== undefined && this.onWritingHandSide(x, pen.atX)) {
+    if (pen !== undefined && this.inPalmArea(x, y, pen.atX, pen.atY)) {
       return 'palm';
     }
     if (this.pen >= 0) {
@@ -238,6 +249,7 @@ export class StubTouchModel implements TouchModel {
       return 'palm';
     }
     d.atX = x;
+    d.atY = y;
     const distance = Math.hypot(x - d.startX, y - d.startY);
     d.farthest = Math.max(d.farthest, distance);
     if (Math.hypot(x - d.restX, y - d.restY) > HOLD_SLOP_PT) {
@@ -274,10 +286,16 @@ export class StubTouchModel implements TouchModel {
     return tapped ? 'objectTap' : d.meaning;
   }
 
-  /** Whether x is on the writing hand's side of the pen at penX. */
-  private onWritingHandSide(x: number, penX: number): boolean {
+  /** The core's palm area (PEN-31): within PALM_AREA_PT of the pen, at most PALM_ABOVE_PT above it, on the writing
+   * hand's side with PALM_SIDE_SLACK_PT across the pen's x; either side with no hand set. */
+  private inPalmArea(x: number, y: number, penX: number, penY: number): boolean {
+    const dx = x - penX;
+    const dy = y - penY;
+    if (Math.hypot(dx, dy) > PALM_AREA_PT || dy < -PALM_ABOVE_PT) {
+      return false;
+    }
     const hand = this.rules.writingHand;
-    return hand === 'right' ? x > penX : hand === 'left' ? x < penX : false;
+    return hand === 'right' ? dx >= -PALM_SIDE_SLACK_PT : hand === 'left' ? dx <= PALM_SIDE_SLACK_PT : true;
   }
 
   letGoHeldFinger(tMs: number): boolean {

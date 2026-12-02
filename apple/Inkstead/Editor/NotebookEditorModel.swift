@@ -163,7 +163,7 @@ final class NotebookEditorModel {
             let (next, previous) = (tool, oldValue)
             Task { @MainActor in Announcer.tool(next, previous: previous) }
             // A finger held for the old tool lets go: the chip never shows the old tool's behavior (PEN-31).
-            if next != previous { canvas?.toolChanged() }
+            if next != previous { MainActor.assumeIsolated { canvas?.toolChanged() } }
         }
     }
     var previousTool: EditorTool = .eraser

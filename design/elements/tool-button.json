@@ -68,7 +68,7 @@
     {"name": "Tool without ink", "use": "Eraser, lasso, ruler, shapes: the icon alone."},
     {"name": "Draw with finger (decision 13)", "use": "Before Undo in the iPad title bar and at the end of the iPhone floating bar: off, one finger scrolls; on, one finger draws, with the chosen tool's fill and edge. It changes at once for this device only, and a toast says what changed. The same switch stays in More."},
     {"name": "Pen button on iPhone", "use": "The first item of the floating bar: the pen in hand with its ink bar; hold it to fan out the tools (decision 7)."},
-    {"name": "In the side rail", "use": "Stacked on the trailing edge; the chosen tool's options open in a bar at the top of the canvas."}
+    {"name": "In the side rail", "use": "Stacked on the left or right edge (Settings › Toolbar; physical sides, in Arabic too: Ali, 3 Dec); the chosen tool's options open in a bar at the top of the canvas."}
   ],
   "rtl": "Rows of tools run right to left, the first tool at the right. The icons don't flip (a pen is a pen); the ink bar stays centered under the icon. Draw with finger keeps its place before Undo, which is to its left in Arabic.",
   "large_text": "The button keeps its 44 pt size; it has no visible text. When held, the Large Content Viewer on iPad and iPhone shows the tool's icon and name.",

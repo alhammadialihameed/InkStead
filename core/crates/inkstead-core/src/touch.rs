@@ -138,6 +138,16 @@ pub enum TapAction {
 /// large are a palm (PEN-04, Medium).
 pub const PALM_RADIUS_PT: f64 = 40.0;
 
+/// The writing hand's palm lands this close to the pen at most (pt): a finger
+/// farther away is the other hand's, so it can be the held finger (PEN-31).
+pub const PALM_AREA_PT: f64 = 250.0;
+/// How far the palm area reaches across the pen's x to the other side (pt): a
+/// little finger curls in just past the tip.
+pub const PALM_SIDE_SLACK_PT: f64 = 35.0;
+/// How far above the pen the palm area reaches (pt), for a hooked grip; below
+/// the pen it reaches the whole [`PALM_AREA_PT`].
+pub const PALM_ABOVE_PT: f64 = 120.0;
+
 /// The palm size setting (PEN-04), per device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PalmSize {
@@ -185,9 +195,9 @@ pub struct TouchSettings {
     pub read_mode: bool,
     /// How long a drawing stroke rests before it becomes a shape.
     pub hold_to_shape: HoldToShape,
-    /// The hand that holds the pen, when the person said: a finger on its
-    /// side of the pen is that hand's palm, never the held finger. `None`
-    /// leaves the side out.
+    /// The hand that holds the pen, when the person said: a finger in the
+    /// palm area on its side of the pen is that hand's palm, never the held
+    /// finger. `None`: the palm area is on both sides of the pen.
     pub writing_hand: Option<Hand>,
 }
 
@@ -388,7 +398,7 @@ impl TouchModel {
             Pointer::Finger
                 if self
                     .pen_at()
-                    .is_some_and(|pen| self.on_writing_hand_side(touch.at, pen)) =>
+                    .is_some_and(|pen| self.in_palm_area(touch.at, pen)) =>
             {
                 Meaning::Palm
             }
@@ -408,24 +418,25 @@ impl TouchModel {
     /// The pen lands at `pen` while a finger rests still on the page: that
     /// finger was waiting for it and is the held finger now. A finger that
     /// already scrolled, or is on its way (moved in the last [`STILL_MS`]),
-    /// stays a scroll (#247). A finger resting on the writing hand's side of
-    /// the pen is that hand's palm (PEN-31).
+    /// stays a scroll (#247). A finger resting in the palm area next to the
+    /// pen is the writing hand's palm (PEN-31); a scrolling one stays a
+    /// scroll there too, so a pen grazing the glass never stops a scroll.
     fn hold_a_resting_finger(&mut self, now_ms: f64, pen: P) {
-        if self.settings.writing_hand.is_some() {
-            let palms: Vec<u64> = self
-                .down
-                .iter()
-                .filter(|d| {
-                    d.pointer == Pointer::Finger
-                        && d.meaning == Meaning::Scroll
-                        && self.on_writing_hand_side(d.at, pen)
-                })
-                .map(|d| d.id)
-                .collect();
-            for d in &mut self.down {
-                if palms.contains(&d.id) {
-                    d.meaning = Meaning::Palm;
-                }
+        let palms: Vec<u64> = self
+            .down
+            .iter()
+            .filter(|d| {
+                d.pointer == Pointer::Finger
+                    && d.meaning == Meaning::Scroll
+                    && !d.travelled
+                    && d.resting(now_ms)
+                    && self.in_palm_area(d.at, pen)
+            })
+            .map(|d| d.id)
+            .collect();
+        for d in &mut self.down {
+            if palms.contains(&d.id) {
+                d.meaning = Meaning::Palm;
             }
         }
         if self.held_finger().is_some() {
@@ -446,13 +457,19 @@ impl TouchModel {
         self.down.iter().find(|d| d.id == pen).map(|d| d.at)
     }
 
-    /// Whether `at` is on the writing hand's side of the pen at `pen`, as
-    /// the person sees the screen; false while the hand is not known.
-    fn on_writing_hand_side(&self, at: P, pen: P) -> bool {
+    /// Whether `at` is in the writing hand's palm area around the pen at
+    /// `pen`, as the person sees the screen: within [`PALM_AREA_PT`], not more
+    /// than [`PALM_ABOVE_PT`] above the pen, and on the hand's side of the pen
+    /// with [`PALM_SIDE_SLACK_PT`] across it. With no hand set, either side.
+    fn in_palm_area(&self, at: P, pen: P) -> bool {
+        let (dx, dy) = (at.0 - pen.0, at.1 - pen.1);
+        if dx.hypot(dy) > PALM_AREA_PT || dy < -PALM_ABOVE_PT {
+            return false;
+        }
         match self.settings.writing_hand {
-            Some(Hand::Right) => at.0 > pen.0,
-            Some(Hand::Left) => at.0 < pen.0,
-            None => false,
+            Some(Hand::Right) => dx >= -PALM_SIDE_SLACK_PT,
+            Some(Hand::Left) => dx <= PALM_SIDE_SLACK_PT,
+            None => true,
         }
     }
 
@@ -1839,10 +1856,10 @@ mod tests {
         let meanings = play(
             &mut model,
             &[
-                (1, FINGER, Down, 500.0, 500.0, Some(20.0), 0.0),
-                (1, FINGER, Move, 501.0, 500.0, Some(20.0), 300.0),
+                (1, FINGER, Down, 420.0, 420.0, Some(20.0), 0.0),
+                (1, FINGER, Move, 421.0, 420.0, Some(20.0), 300.0),
                 (2, PEN, Down, 300.0, 300.0, None, 600.0),
-                (1, FINGER, Move, 501.0, 501.0, Some(20.0), 610.0),
+                (1, FINGER, Move, 421.0, 421.0, Some(20.0), 610.0),
                 (2, PEN, Move, 340.0, 300.0, None, 620.0),
             ],
         );
@@ -1868,16 +1885,122 @@ mod tests {
     }
 
     #[test]
-    fn without_a_writing_hand_the_side_counts_for_nothing() {
+    fn without_a_writing_hand_the_palm_area_is_on_both_sides() {
+        // A left hand that never said so: its palm, left of the pen and
+        // below it, is a palm; a finger far from the pen still holds.
         let mut model = TouchModel::new();
         let meanings = play(
             &mut model,
             &[
+                (1, PEN, Down, 500.0, 300.0, None, 0.0),
+                (2, FINGER, Down, 380.0, 400.0, Some(18.0), 20.0),
+                (3, FINGER, Down, 620.0, 420.0, Some(14.0), 25.0),
+                (4, FINGER, Down, 100.0, 600.0, Some(12.0), 30.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
+        assert_eq!(meanings, [D, Palm, Palm, H]);
+        assert_eq!(model.held_finger(), Some((100.0, 600.0)));
+    }
+
+    #[test]
+    fn the_little_finger_just_past_the_tip_is_still_the_palm() {
+        // A right hand curls its little finger in just left of the tip.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
                 (1, PEN, Down, 300.0, 300.0, None, 0.0),
-                (2, FINGER, Down, 420.0, 420.0, Some(18.0), 20.0),
+                (2, FINGER, Down, 295.0, 380.0, Some(10.0), 20.0),
+                (
+                    3,
+                    FINGER,
+                    Down,
+                    300.0 - PALM_SIDE_SLACK_PT - 40.0,
+                    380.0,
+                    Some(10.0),
+                    25.0,
+                ),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
+        assert_eq!(
+            meanings,
+            [D, Palm, H],
+            "past the slack it is the other hand"
+        );
+    }
+
+    #[test]
+    fn far_from_the_pen_a_finger_on_the_hands_side_still_holds() {
+        // The pen near the left margin; the other hand holds a finger down to
+        // the right, far from the pen: that is the held finger, not a palm.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 60.0, 300.0, None, 0.0),
+                (2, FINGER, Down, 500.0, 350.0, Some(12.0), 20.0),
             ],
         );
         assert_eq!(meanings, [Meaning::DrawingStroke, Meaning::HeldFinger]);
+    }
+
+    #[test]
+    fn a_hooked_grip_rests_a_little_above_the_pen() {
+        // A hooked right hand rests above and right of the tip; much higher up
+        // is no longer the palm area.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 300.0, 400.0, None, 0.0),
+                (2, FINGER, Down, 380.0, 320.0, Some(16.0), 20.0),
+                (
+                    3,
+                    FINGER,
+                    Down,
+                    360.0,
+                    400.0 - PALM_ABOVE_PT - 60.0,
+                    Some(12.0),
+                    25.0,
+                ),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
+        assert_eq!(meanings, [D, Palm, H]);
+    }
+
+    #[test]
+    fn a_pen_grazing_the_glass_during_a_scroll_never_freezes_it() {
+        // #182: two fingers scroll; the pen touches down next to them. They
+        // stay a scroll, so the scroll goes on once the pen lifts.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 400.0, 500.0, Some(12.0), 0.0),
+                (2, FINGER, Down, 460.0, 500.0, Some(12.0), 10.0),
+                (1, FINGER, Move, 400.0, 470.0, Some(12.0), 40.0),
+                (2, FINGER, Move, 460.0, 470.0, Some(12.0), 40.0),
+                (1, FINGER, Move, 400.0, 440.0, Some(12.0), 70.0),
+                (2, FINGER, Move, 460.0, 440.0, Some(12.0), 70.0),
+                (3, PEN, Down, 380.0, 400.0, None, 80.0),
+                (3, PEN, Up, 381.0, 400.0, None, 100.0),
+                (1, FINGER, Move, 400.0, 410.0, Some(12.0), 110.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, Scroll};
+        assert_eq!(
+            meanings[..7],
+            [Scroll, Scroll, Scroll, Scroll, Scroll, Scroll, D]
+        );
+        assert_eq!(meanings[8], Scroll);
+        assert_eq!(model.held_finger(), None);
+        assert!(
+            !model.scroll_blocked(100.0 + PEN_GUARD_MS + 1.0),
+            "the scroll froze after the pen lifted"
+        );
     }
 
     #[test]

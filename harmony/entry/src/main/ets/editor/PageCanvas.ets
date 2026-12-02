@@ -1408,6 +1408,10 @@ export struct PageCanvas {
 
   onToolChange(): void {
     this.pasteAt = [];
+    // A finger held for the old tool lets go: the chip never shows the old tool's behavior (PEN-31).
+    if (this.touches.letGoHeldFinger(Date.now()) || this.modifierFinger >= 0) {
+      this.endModifier();
+    }
     // Switching tools finishes a point-by-point shape at its last point (PEN-33 T10).
     this.input?.syncPointShape(this.tool);
     if (this.tool !== 'lasso') {

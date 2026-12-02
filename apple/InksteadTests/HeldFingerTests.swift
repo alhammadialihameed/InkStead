@@ -105,10 +105,47 @@ final class HeldFingerTests: XCTestCase {
             XCTAssertNil(model.heldFinger, "the left hand's palm became the held finger, \(type(of: model))")
         }
         for model in models() {
+            // No hand set: the palm area is on both sides of the pen; a finger far from the pen still holds.
             model.setRules(PageTouchRules())
-            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 0, onObject: false)
-            let held = model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 520, y: 470), radius: 8, timeMS: 50, onObject: false)
-            XCTAssertEqual(held, .heldFinger, "with no hand set the side counts for nothing, \(type(of: model))")
+            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 500, y: 300), radius: nil, timeMS: 0, onObject: false)
+            let palm = model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 380, y: 400), radius: 8, timeMS: 50, onObject: false)
+            XCTAssertEqual(palm, .palm, "a left hand that never said so, \(type(of: model))")
+            let held = model.touch(id: 3, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 600), radius: 8, timeMS: 60, onObject: false)
+            XCTAssertEqual(held, .heldFinger, "a finger far from the pen, \(type(of: model))")
+        }
+        for model in models() {
+            // The little finger curls in just past the tip; the pen near the left margin with the other hand far
+            // to the right still holds.
+            var rules = PageTouchRules()
+            rules.writingHand = .right
+            model.setRules(rules)
+            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 300, y: 300), radius: nil, timeMS: 0, onObject: false)
+            XCTAssertEqual(model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 295, y: 380), radius: 8, timeMS: 20, onObject: false),
+                           .palm, "\(type(of: model))")
+            _ = model.touch(id: 1, pointer: .pen, phase: .up, at: CGPoint(x: 300, y: 300), radius: nil, timeMS: 30, onObject: false)
+            _ = model.touch(id: 2, pointer: .finger, phase: .up, at: CGPoint(x: 295, y: 380), radius: 8, timeMS: 30, onObject: false)
+            _ = model.touch(id: 3, pointer: .pen, phase: .down, at: CGPoint(x: 60, y: 300), radius: nil, timeMS: 2000, onObject: false)
+            XCTAssertEqual(model.touch(id: 4, pointer: .finger, phase: .down, at: CGPoint(x: 500, y: 350), radius: 8, timeMS: 2020, onObject: false),
+                           .heldFinger, "\(type(of: model))")
+        }
+    }
+
+    /// #182: fingers scroll and the pen grazes the glass next to them: they stay a scroll, so the scroll goes on
+    /// once the pen lifts.
+    func testAPenGrazingTheGlassDuringAScrollNeverFreezesIt() {
+        for model in models() {
+            var rules = PageTouchRules()
+            rules.writingHand = .right
+            model.setRules(rules)
+            _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 400, y: 500), radius: 8, timeMS: 0, onObject: false)
+            for (k, y) in [470.0, 440.0].enumerated() {
+                _ = model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 400, y: y), radius: 8, timeMS: 40 + Double(k) * 30, onObject: false)
+            }
+            _ = model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 380, y: 400), radius: nil, timeMS: 80, onObject: false)
+            _ = model.touch(id: 2, pointer: .pen, phase: .up, at: CGPoint(x: 381, y: 400), radius: nil, timeMS: 100, onObject: false)
+            let still = model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 400, y: 410), radius: 8, timeMS: 110, onObject: false)
+            XCTAssertEqual(still, .scroll, "\(type(of: model))")
+            XCTAssertFalse(model.scrollBlocked(atMS: 100 + 301), "the scroll froze, \(type(of: model))")
         }
     }
 
@@ -128,24 +165,63 @@ final class HeldFingerTests: XCTestCase {
 
     /// The end of the held finger's touch never reached the page: the next touch drops it, so the chip goes and the
     /// strokes are no longer straight. The zoom window's pen, which has no UITouch, is kept.
+    @MainActor
     func testAHeldFingerWhoseEndNeverCameIsDropped() {
         let state = PageTouchState()
         state.model.setRules(PageTouchRules())
-        _ = state.model.touch(id: 41, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 0, onObject: false)
-        _ = state.model.touch(id: 42, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 200, onObject: false)
+        let finger = FakeTouch(phase: .stationary, window: UIWindow(), time: 1, at: CGPoint(x: 100, y: 100))
+        let id = state.id(for: finger)
+        _ = state.model.touch(id: id, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 1000, onObject: false)
+        _ = state.model.touch(id: 4242, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 1200, onObject: false)
         state.behavior = .straightLine
         XCTAssertTrue(state.isHeld)
-        let dropped = state.dropLostTouches(alive: [], keep: [42], atMS: 5000)
-        XCTAssertEqual(dropped, 1)
+        // Still in the window and in the event: kept.
+        XCTAssertEqual(state.dropLostTouches(alive: [finger], now: 5, keep: [4242]), 0)
+        XCTAssertTrue(state.isHeld)
+        // Its window is gone (the end never came): dropped; the pen without a UITouch stays.
+        finger.fakeWindow = nil
+        XCTAssertEqual(state.dropLostTouches(alive: [], now: 5, keep: [4242]), 1)
         XCTAssertFalse(state.isHeld)
         XCTAssertEqual(state.behavior, .nothing)
-        XCTAssertEqual(state.model.downIDs, [42])
-        // A touch UIKit let go of is lost; with no event, only the touch itself decides.
-        XCTAssertTrue(PageTouchState.isLost(nil, alive: nil))
-        XCTAssertTrue(PageTouchState.isLost(nil, alive: []))
+        XCTAssertEqual(state.model.downIDs, [4242])
+    }
+
+    /// A quick tap whose end a tap recognizer holds back (about 0.3 s), then the pen: the ended touch is kept, so the
+    /// tap still reaches the page. An end older than a second is no longer on its way.
+    @MainActor
+    func testAnEndStillOnItsWayIsKept() {
+        let window = UIWindow()
+        let tap = FakeTouch(phase: .ended, window: window, time: 10, at: .zero)
+        XCTAssertFalse(PageTouchState.isLost(tap, alive: [], now: 10.3), "a late end was dropped")
+        XCTAssertFalse(PageTouchState.isLost(tap, alive: nil, now: 10.9))
+        XCTAssertTrue(PageTouchState.isLost(tap, alive: [], now: 11.5), "an old end stayed")
+        tap.fakePhase = .cancelled
+        XCTAssertFalse(PageTouchState.isLost(tap, alive: [], now: 10.3))
+        // A live touch stays while it is in its window and in the event.
+        let live = FakeTouch(phase: .moved, window: window, time: 10, at: .zero)
+        XCTAssertFalse(PageTouchState.isLost(live, alive: [live], now: 20))
+        XCTAssertFalse(PageTouchState.isLost(live, alive: nil, now: 20))
+        XCTAssertTrue(PageTouchState.isLost(live, alive: [], now: 20), "not in the event")
+        live.fakeWindow = nil
+        XCTAssertTrue(PageTouchState.isLost(live, alive: [live], now: 20), "out of its window")
+        XCTAssertTrue(PageTouchState.isLost(nil, alive: nil, now: 20), "released by UIKit")
+    }
+
+    /// Only a short, still touch is a tap on the chip; a scroll or a long rest that lifts there is not.
+    @MainActor
+    func testOnlyAShortStillTouchTapsTheChip() {
+        let state = PageTouchState()
+        let touch = FakeTouch(phase: .began, window: UIWindow(), time: 3, at: CGPoint(x: 200, y: 200))
+        _ = state.id(for: touch)
+        XCTAssertTrue(state.wasTap(touch, at: CGPoint(x: 203, y: 201), time: 3.2))
+        XCTAssertFalse(state.wasTap(touch, at: CGPoint(x: 240, y: 200), time: 3.2), "a scroll")
+        XCTAssertFalse(state.wasTap(touch, at: CGPoint(x: 200, y: 200), time: 3.8), "a long rest")
+        let other = FakeTouch(phase: .began, window: UIWindow(), time: 3, at: .zero)
+        XCTAssertFalse(state.wasTap(other, at: .zero, time: 3.1), "a touch the page doesn't know")
     }
 
     /// Leaving the app resets a page with no stroke under way.
+    @MainActor
     func testResetForgetsTheHeldFinger() {
         let state = PageTouchState()
         _ = state.model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 0, onObject: false)
@@ -157,4 +233,26 @@ final class HeldFingerTests: XCTestCase {
         XCTAssertNil(state.heldTool)
         XCTAssertTrue(state.model.downIDs.isEmpty)
     }
+}
+
+/// A touch with the phase, window, time and place a test gives it.
+private final class FakeTouch: UITouch {
+    var fakePhase: UITouch.Phase
+    var fakeWindow: UIWindow?
+    let fakeTime: TimeInterval
+    let fakePoint: CGPoint
+
+    init(phase: UITouch.Phase, window: UIWindow?, time: TimeInterval, at point: CGPoint) {
+        fakePhase = phase
+        fakeWindow = window
+        fakeTime = time
+        fakePoint = point
+        super.init()
+    }
+
+    override var phase: UITouch.Phase { fakePhase }
+    override var window: UIWindow? { fakeWindow }
+    override var timestamp: TimeInterval { fakeTime }
+    override var type: UITouch.TouchType { .direct }
+    override func location(in view: UIView?) -> CGPoint { fakePoint }
 }

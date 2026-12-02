@@ -529,13 +529,29 @@ struct NotebookEditorView: View {
     }
 
     /// Where this device keeps the toolbar (M9); it floats on a phone.
+    /// What the top trailing cards (tape, the planner's Today) keep clear of: a side rail on the trailing edge, and
+    /// the tool options bar at the top of the canvas beside a rail (tool-tray, Side rail).
+    /// The side rail's room at the screen's left or right: its 12 pt inset and its width (tool-tray, Side rail).
+    private var railSideClearance: (left: CGFloat, right: CGFloat) {
+        guard !isCompact, !model.isReadOnly, model.strokeReplay == nil, placement.isVertical else { return (0, 0) }
+        let room = Tokens.Spacing.s3 + ToolTray.railWidth
+        return placement == .left ? (room, 0) : (0, room)
+    }
+
+    private var railClearance: EdgeInsets {
+        guard !isCompact, !model.isReadOnly, model.strokeReplay == nil, placement.isVertical else { return EdgeInsets() }
+        let options: CGFloat = model.hasRailOptions ? ToolOptionsBar.height : 0
+        let rail: CGFloat = placement.edge(in: direction) == .trailing ? ToolTray.railWidth + Tokens.Spacing.s3 : 0
+        return EdgeInsets(top: options, leading: 0, bottom: 0, trailing: rail)
+    }
+
     private var placement: ToolbarPlacement {
         PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
     }
 
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
-            InkCanvas(model: model)
+            InkCanvas(model: model, sideClearance: railSideClearance)
                 .ignoresSafeArea(edges: .bottom)
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
@@ -557,6 +573,8 @@ struct NotebookEditorView: View {
                     // Full width on a phone; on the open Duo the card stays in the trailing half.
                     .frame(maxWidth: isCompact && foldOffset == nil ? .infinity : 340)
                     .padding(Tokens.Spacing.s4)
+                    // Clear of a side rail and its options bar at the top.
+                    .padding(railClearance)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.inkFade)
             }
@@ -571,13 +589,11 @@ struct NotebookEditorView: View {
                         maxWidth: .infinity, maxHeight: .infinity,
                         alignment: placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing
                     )
-                // With a side rail the chosen tool's options sit in a bar at the top of the canvas (tool-tray, Side
-                // rail), clear of the rail: its 56 pt and 12 pt on each side.
+                // With a side rail the chosen tool's options sit in one bar across the top of the canvas
+                // (tool-options-panel, "Options bar with the side rail"), up to the rail's room.
                 if !isCompact, placement.isVertical, model.hasRailOptions {
                     ToolOptionsBar(model: model)
-                        .padding(.top, Tokens.Spacing.s3)
-                        .padding(.horizontal, Tokens.Spacing.s3)
-                        .padding(placement.edge(in: direction) == .leading ? .leading : .trailing, 56 + Tokens.Spacing.s3)
+                        .padding(placement.edge(in: direction) == .leading ? .leading : .trailing, ToolTray.railWidth + 2 * Tokens.Spacing.s3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(.inkFade)
                 }
@@ -585,6 +601,7 @@ struct NotebookEditorView: View {
             if model.isPlanner {
                 PlannerTodayButton(model: model)
                     .padding(Tokens.Spacing.s3)
+                    .padding(railClearance)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
             if model.showsSqueezePalette {
@@ -742,6 +759,8 @@ enum PaperSheet: Identifiable, Hashable {
 
 struct InkCanvas: UIViewRepresentable {
     let model: NotebookEditorModel
+    /// Room a side rail takes at the screen's left and right (pt).
+    var sideClearance: (left: CGFloat, right: CGFloat) = (0, 0)
 
     @Environment(\.inkColors) private var colors
 
@@ -765,6 +784,7 @@ struct InkCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
+        view.sideClearance = sideClearance
         view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
         view.updateFingerMode()

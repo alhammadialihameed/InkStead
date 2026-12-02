@@ -458,5 +458,28 @@ export default function pageTouchTest() {
       play(m, [finger(1, 'cancel', 100, 100, 400)]);
       expect(m.downIds().length).assertEqual(1);
     });
+
+    it('aPenGrazingTheGlassDuringAScrollNeverFreezesIt', 0, () => {
+      // #182: the fingers that scroll stay a scroll when the pen touches down next to them.
+      const m = new StubTouchModel();
+      m.setRules(rules((r: TouchRules) => {
+        r.writingHand = 'right';
+      }));
+      expect(play(m, [finger(1, 'down', 400, 500, 0), finger(1, 'move', 400, 470, 40), finger(1, 'move', 400, 440, 70),
+        pen(2, 'down', 380, 400, 80), pen(2, 'up', 381, 400, 100), finger(1, 'move', 400, 410, 110)]))
+        .assertEqual('scroll scroll scroll drawingStroke drawingStroke scroll');
+      expect(m.scrollBlocked(401)).assertFalse();
+    });
+
+    it('withoutAHandThePalmAreaIsOnBothSidesAndTheLittleFingerCounts', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [pen(1, 'down', 500, 300, 0), finger(2, 'down', 380, 400, 20), finger(3, 'down', 100, 600, 30)]))
+        .assertEqual('drawingStroke palm heldFinger');
+      const right = new StubTouchModel();
+      right.setRules(rules((r: TouchRules) => {
+        r.writingHand = 'right';
+      }));
+      expect(play(right, [pen(1, 'down', 300, 300, 0), finger(2, 'down', 295, 380, 20)])).assertEqual('drawingStroke palm');
+    });
   });
 }

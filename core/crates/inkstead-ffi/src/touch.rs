@@ -346,8 +346,8 @@ mod tests {
                 2,
                 TouchPointer::Finger,
                 phase,
-                40.0,
-                50.0,
+                400.0,
+                500.0,
                 Some(10.0),
                 t,
                 false,
@@ -370,7 +370,8 @@ mod tests {
         );
         assert!(m.scroll_blocked(21.0));
         assert_eq!(finger(TouchPhase::Down, 30.0), TouchMeaning::HeldFinger);
-        assert_eq!(m.held_finger(), vec![40.0, 50.0]);
+        // Far from the pen: next to it, it would be the writing hand's palm.
+        assert_eq!(m.held_finger(), vec![400.0, 500.0]);
         assert_eq!(m.tap(2, 1, 40.0, 40.0), TouchTapAction::Nothing);
         m.reset();
         assert!(m.held_finger().is_empty());

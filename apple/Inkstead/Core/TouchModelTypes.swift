@@ -69,8 +69,8 @@ struct PageTouchRules: Equatable {
     /// Read mode: nothing draws, the pen scrolls like a finger.
     var readMode = false
     var holdToShape = HoldToShape.short
-    /// The hand that holds the pen: a finger on its side of the pen is that hand's palm, never the held finger
-    /// (PEN-31). nil leaves the side out.
+    /// The hand that holds the pen: a finger in the palm area on its side of the pen is that hand's palm, never
+    /// the held finger (PEN-31). nil: the palm area is on both sides of the pen.
     var writingHand: WritingHand?
 }
 
@@ -255,9 +255,10 @@ final class StubPageTouchModel: PageTouchModel {
         switch pointer {
         case .pen:
             pen = id
-            // A finger resting on the writing hand's side of the pen is that hand's palm (PEN-31).
-            for k in down.indices where down[k].pointer == .finger && down[k].meaning == .scroll
-                && onWritingHandSide(down[k].at, pen: point) {
+            // A finger resting in the palm area next to the pen is the writing hand's palm (PEN-31); one that
+            // scrolls stays a scroll (#182).
+            for k in down.indices where down[k].pointer == .finger && down[k].meaning == .scroll && !down[k].travelled
+                && resting(down[k].startMS, down[k].stillMS, timeMS) && inPalmArea(down[k].at, pen: point) {
                 down[k].meaning = .palm
             }
             // A finger resting still when the pen lands is the held finger now; one on its way
@@ -271,7 +272,7 @@ final class StubPageTouchModel: PageTouchModel {
         case .finger:
             if let radius, radius >= rules.palmRadius { return .palm }
             // The writing hand's palm comes down next to the pen (PEN-31).
-            if let penAt, onWritingHandSide(point, pen: penAt) { return .palm }
+            if let penAt, inPalmArea(point, pen: penAt) { return .palm }
             if pen != nil { return heldFinger == nil ? .heldFinger : .palm }
             if justLifted(timeMS) { return .palm }
             if rules.fingerDrawing, !down.contains(where: { $0.meaning == .drawingStroke && $0.id != pen }) {
@@ -287,12 +288,20 @@ final class StubPageTouchModel: PageTouchModel {
         return down.first { $0.id == pen }?.at
     }
 
-    /// Whether `point` is on the writing hand's side of the pen, as the person sees the screen.
-    private func onWritingHandSide(_ point: CGPoint, pen: CGPoint) -> Bool {
+    /// The core's palm area (PEN-31): within 250 pt of the pen, at most 120 pt above it, on the writing hand's side
+    /// with 35 pt across the pen's x; either side with no hand set.
+    static let palmAreaPT: CGFloat = 250
+    static let palmSideSlackPT: CGFloat = 35
+    static let palmAbovePT: CGFloat = 120
+
+    /// Whether `point` is in the writing hand's palm area around the pen, as the person sees the screen.
+    private func inPalmArea(_ point: CGPoint, pen: CGPoint) -> Bool {
+        let dx = point.x - pen.x, dy = point.y - pen.y
+        guard hypot(dx, dy) <= Self.palmAreaPT, dy >= -Self.palmAbovePT else { return false }
         switch rules.writingHand {
-        case .right: point.x > pen.x
-        case .left: point.x < pen.x
-        case nil: false
+        case .right: return dx >= -Self.palmSideSlackPT
+        case .left: return dx <= Self.palmSideSlackPT
+        case nil: return true
         }
     }
 

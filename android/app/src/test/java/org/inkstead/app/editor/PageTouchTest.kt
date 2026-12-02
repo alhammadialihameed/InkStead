@@ -111,7 +111,8 @@ class PageTouchTest {
     @Test
     fun aFingerRestingStillWhenThePenLandsIsHeld() {
         down(1, TouchPointer.Finger, 0.0)
-        down(2, TouchPointer.Pen, 200.0)
+        // Far from the pen: next to it, it would be the writing hand's palm (PEN-31).
+        down(2, TouchPointer.Pen, 200.0, x = 500f, y = 500f)
         assertTrue(model.heldFinger != null)
     }
 
@@ -210,7 +211,7 @@ class PageTouchTest {
     @Test
     fun aHeldFingerLetsGoAndItsIdIsKnownUntilItLifts() {
         down(1, TouchPointer.Finger, 0.0)
-        down(2, TouchPointer.Pen, 200.0)
+        down(2, TouchPointer.Pen, 200.0, x = 500f, y = 500f)
         assertTrue(model.heldFinger != null)
         assertTrue(model.letGoHeldFinger(300.0))
         assertNull(model.heldFinger)
@@ -218,5 +219,29 @@ class PageTouchTest {
         assertEquals(listOf(1L, 2L), model.downIds.sorted())
         model.touch(1, TouchPointer.Finger, TouchPhase.Cancel, 100f, 100f, null, 400.0, false)
         assertEquals(listOf(2L), model.downIds)
+    }
+
+    @Test
+    fun withoutAHandThePalmAreaIsOnBothSidesAndTheLittleFingerCounts() {
+        down(1, TouchPointer.Pen, 0.0, x = 500f, y = 300f)
+        assertEquals(TouchMeaning.Palm, down(2, TouchPointer.Finger, 20.0, x = 380f, y = 400f))
+        assertEquals(TouchMeaning.HeldFinger, down(3, TouchPointer.Finger, 30.0, x = 100f, y = 600f))
+        val right = StubPageTouchModel()
+        right.setRules(PageTouchRules(writingHand = org.inkstead.app.ui.WritingHand.Right))
+        right.touch(1, TouchPointer.Pen, TouchPhase.Down, 300f, 300f, null, 0.0, false)
+        assertEquals(TouchMeaning.Palm, right.touch(2, TouchPointer.Finger, TouchPhase.Down, 295f, 380f, 8f, 20.0, false))
+    }
+
+    @Test
+    fun aPenGrazingTheGlassDuringAScrollNeverFreezesIt() {
+        // #182: the fingers that scroll stay a scroll when the pen touches down next to them.
+        model.setRules(PageTouchRules(writingHand = org.inkstead.app.ui.WritingHand.Right))
+        down(1, TouchPointer.Finger, 0.0, x = 400f, y = 500f)
+        move(1, TouchPointer.Finger, 40.0, 400f, 470f)
+        move(1, TouchPointer.Finger, 70.0, 400f, 440f)
+        down(2, TouchPointer.Pen, 80.0, x = 380f, y = 400f)
+        up(2, TouchPointer.Pen, 100.0, x = 381f, y = 400f)
+        assertEquals(TouchMeaning.Scroll, move(1, TouchPointer.Finger, 110.0, 400f, 410f))
+        assertFalse("the scroll froze", model.scrollBlocked(401.0))
     }
 }
