@@ -1303,6 +1303,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func setUp() {
         // Multiple touches, so a resting palm never blocks the pencil (PEN-04).
         isMultipleTouchEnabled = true
+        // Touches never end here once the scene leaves (PEN-31).
+        for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(sceneWentAway(_:)), name: name, object: nil)
+        }
         layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.08
         layer.shadowRadius = 12
@@ -2319,7 +2323,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap,
             // In read mode nothing draws and the pen scrolls (#193).
             readMode: readOnly,
-            holdToShape: CanvasSettings.shared.holdToShape
+            holdToShape: CanvasSettings.shared.holdToShape,
+            // The writing hand's palm rests on its side of the pen (PEN-31); not chosen works as right, as Settings says.
+            writingHand: WritingHandSetting.shared.hand ?? .right
         ))
         touchState.model.setWhiteboard(whiteboard)
     }
@@ -2375,6 +2381,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         updateTouchRules()
+        // Before a new touch counts (the pen landing too): forget touches whose end never came here.
+        dropLostTouches(event)
         var stroke: UITouch?
         // Two fingers: neither draws (they landed together, or the second took the first one's stroke back).
         var twoFingers = touches.filter { $0.type == .direct }.count >= 2
@@ -2472,12 +2480,52 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func touchesLifted(_ touches: Set<UITouch>, _ phase: PageTouchPhase) -> [UITouch] {
         let wasHeld = touchState.isHeld
         var tapped: [UITouch] = []
+        var tappedChip = false
         for touch in touches where touchState.knows(touch) {
+            if phase == .up, touch.type == .direct, canvas?.modifierChipContains(windowPoint: touch.location(in: nil)) == true {
+                tappedChip = true
+            }
             if report(touch, phase) == .objectTap { tapped.append(touch) }
             touchState.forget(touch)
         }
         if wasHeld, !touchState.isHeld { heldFingerLetGo() }
+        // A finger tap on the chip turns the held finger off (PEN-31).
+        if tappedChip { letGoHeldFinger() }
         return tapped
+    }
+
+    // MARK: Lost touches (PEN-31)
+
+    /// Touches the model still has down that UIKit let go of without their end reaching this page are cancelled, so
+    /// a held finger never stays: Ali met "Straight line" staying on after a palm rested while writing, until the
+    /// notebook closed. A held finger from another tool lets go too.
+    private func dropLostTouches(_ event: UIEvent?) {
+        let wasHeld = touchState.isHeld
+        let now = CACurrentMediaTime() * 1000
+        touchState.dropLostTouches(alive: event?.allTouches, keep: externalPenDown ? [Self.externalPenID] : [], atMS: now)
+        if touchState.isHeld, let tool = touchState.heldTool, tool != delegate?.activeTool {
+            touchState.letGoHeldFinger(atMS: now)
+        }
+        if wasHeld, !touchState.isHeld { heldFingerLetGo() }
+    }
+
+    /// The held finger lets go without lifting (a tap on the chip, another tool): the pen goes back to its normal
+    /// behavior, and the finger counts as a palm until it lifts.
+    func letGoHeldFinger() {
+        touchState.letGoHeldFinger(atMS: CACurrentMediaTime() * 1000)
+        heldFingerLetGo()
+    }
+
+    /// The window's scene went to the background or stopped being active: touches don't end here any more.
+    @objc private func sceneWentAway(_ note: Notification) {
+        guard let scene = note.object as? UIScene, scene === window?.windowScene else { return }
+        // A stroke under way ends through touchesCancelled; the rest is forgotten now.
+        if activeTouch == nil, !externalPenDown {
+            touchState.reset()
+        } else {
+            touchState.letGoHeldFinger(atMS: CACurrentMediaTime() * 1000)
+        }
+        heldFingerLetGo()
     }
 
     /// Whether finger scrolling and zooming should wait: the pen is down or
@@ -2548,6 +2596,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             for: delegate.activeTool, fingerDrawing: delegate.fingerDraws, readMode: delegate.canvasReadOnly
         )
         touchState.behavior = behavior
+        touchState.heldTool = delegate.activeTool
         guard behavior != .nothing else { return }
         // Settings › Held finger › Show what the pen does.
         if let canvas, CanvasSettings.shared.fingerChip {

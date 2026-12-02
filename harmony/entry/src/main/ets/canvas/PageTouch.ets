@@ -101,6 +101,7 @@ class DownTouch {
   stillX: number = 0;
   stillY: number = 0;
   stillMs: number = 0;
+  atX: number = 0;
 
   /** Not on its way: it hasn't moved more than STILL_SLOP_PT since it landed, or not lately. */
   resting(nowMs: number): boolean {
@@ -131,7 +132,7 @@ export class StubTouchModel implements TouchModel {
     tMs: number, onObject: boolean): TouchMeaning {
     let meaning: TouchMeaning = 'palm';
     if (phase === 'down') {
-      meaning = this.landed(id, pointer, radius, tMs);
+      meaning = this.landed(id, pointer, radius, tMs, x);
       let crowded = false;
       if (pointer === 'finger' && meaning !== 'palm') {
         for (const d of this.down) {
@@ -156,6 +157,7 @@ export class StubTouchModel implements TouchModel {
       d.stillX = x;
       d.stillY = y;
       d.stillMs = tMs;
+      d.atX = x;
       this.down.push(d);
     } else if (phase === 'move') {
       meaning = this.moved(id, pointer, x, y, radius, tMs);
@@ -183,7 +185,7 @@ export class StubTouchModel implements TouchModel {
     return this.down.find((d: DownTouch) => d.id === id);
   }
 
-  private landed(id: number, pointer: TouchPointer, radius: number | null, tMs: number): TouchMeaning {
+  private landed(id: number, pointer: TouchPointer, radius: number | null, tMs: number, x: number): TouchMeaning {
     const palmSized = radius !== null && radius >= this.rules.palmRadiusPt;
     if (this.rules.readMode) {
       // Nothing draws: the pen and the mouse scroll like a finger.
@@ -191,6 +193,12 @@ export class StubTouchModel implements TouchModel {
     }
     if (pointer === 'pen') {
       this.pen = id;
+      // A finger resting on the writing hand's side is that hand's palm (UI-06).
+      for (const o of this.down) {
+        if (o.pointer === 'finger' && o.meaning === 'scroll' && this.onWritingHandSide(o.atX, x)) {
+          o.meaning = 'palm';
+        }
+      }
       // A finger resting still when the pen lands is the held finger now; one on its way stays
       // a scroll (#247).
       if (this.heldIndex() < 0) {
@@ -205,6 +213,10 @@ export class StubTouchModel implements TouchModel {
       return 'drawingStroke';
     }
     if (palmSized) {
+      return 'palm';
+    }
+    const pen = this.find(this.pen);
+    if (pen !== undefined && this.onWritingHandSide(x, pen.atX)) {
       return 'palm';
     }
     if (this.pen >= 0) {
@@ -225,6 +237,7 @@ export class StubTouchModel implements TouchModel {
     if (d === undefined) {
       return 'palm';
     }
+    d.atX = x;
     const distance = Math.hypot(x - d.startX, y - d.startY);
     d.farthest = Math.max(d.farthest, distance);
     if (Math.hypot(x - d.restX, y - d.restY) > HOLD_SLOP_PT) {
@@ -259,6 +272,26 @@ export class StubTouchModel implements TouchModel {
     const tapped = d.onObject && !d.crowded && (d.meaning === 'scroll' || d.meaning === 'drawingStroke') &&
       d.farthest <= slop && tMs - d.startMs <= time;
     return tapped ? 'objectTap' : d.meaning;
+  }
+
+  /** Whether x is on the writing hand's side of the pen at penX. */
+  private onWritingHandSide(x: number, penX: number): boolean {
+    const hand = this.rules.writingHand;
+    return hand === 'right' ? x > penX : hand === 'left' ? x < penX : false;
+  }
+
+  letGoHeldFinger(tMs: number): boolean {
+    const i = this.heldIndex();
+    if (i < 0) {
+      return false;
+    }
+    this.down[i].meaning = 'palm';
+    this.palmMs = tMs;
+    return true;
+  }
+
+  downIds(): number[] {
+    return this.down.map((d: DownTouch) => d.id);
   }
 
   private heldIndex(): number {

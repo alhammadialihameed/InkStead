@@ -2408,6 +2408,9 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
     override val tapTimeoutMs: Long
         get() = org.inkstead.app.ui.TapTimeout.fromMs(settings.getString(org.inkstead.app.ui.AppSettings.KEY_TAP_TIMEOUT, null)?.toIntOrNull()).ms.toLong()
 
+    override val writingHand: org.inkstead.app.ui.WritingHand?
+        get() = org.inkstead.app.ui.WritingHand.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_HAND, null))
+
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"
     }

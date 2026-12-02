@@ -32,6 +32,7 @@ class TouchReplayTest {
         redoTap = s.getBoolean("redo_tap"),
         readMode = s.getBoolean("read_mode"),
         holdToShape = HoldToShape.fromStored(s.getString("hold_to_shape")),
+        writingHand = org.inkstead.app.ui.WritingHand.fromStored(s.optString("writing_hand", "")),
     )
 
     private fun meaningName(m: TouchMeaning) = when (m) {

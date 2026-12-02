@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::touch::{HoldToShape, Meaning, Phase, Pointer, Touch, TouchModel, TouchSettings};
+use crate::touch::{Hand, HoldToShape, Meaning, Phase, Pointer, Touch, TouchModel, TouchSettings};
 
 /// One reported touch: id, pointer, phase, x, y, contact radius (pt, or
 /// null), time (ms), and whether an object was under it.
@@ -68,6 +68,15 @@ pub struct RecordedSettings {
     pub read_mode: bool,
     pub hold_to_shape: HoldName,
     pub whiteboard: bool,
+    /// The writing hand, when the recording was made with one.
+    pub writing_hand: Option<HandName>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandName {
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +98,7 @@ impl Default for RecordedSettings {
             read_mode: s.read_mode,
             hold_to_shape: s.hold_to_shape.into(),
             whiteboard: false,
+            writing_hand: s.writing_hand.map(Into::into),
         }
     }
 }
@@ -432,6 +442,15 @@ impl From<HoldToShape> for HoldName {
     }
 }
 
+impl From<Hand> for HandName {
+    fn from(h: Hand) -> Self {
+        match h {
+            Hand::Left => HandName::Left,
+            Hand::Right => HandName::Right,
+        }
+    }
+}
+
 impl From<TouchSettings> for RecordedSettings {
     fn from(s: TouchSettings) -> Self {
         RecordedSettings {
@@ -442,6 +461,7 @@ impl From<TouchSettings> for RecordedSettings {
             read_mode: s.read_mode,
             hold_to_shape: s.hold_to_shape.into(),
             whiteboard: false,
+            writing_hand: s.writing_hand.map(Into::into),
         }
     }
 }
@@ -459,6 +479,10 @@ impl From<RecordedSettings> for TouchSettings {
                 HoldName::Short => HoldToShape::Short,
                 HoldName::Long => HoldToShape::Long,
             },
+            writing_hand: s.writing_hand.map(|h| match h {
+                HandName::Left => Hand::Left,
+                HandName::Right => Hand::Right,
+            }),
         }
     }
 }

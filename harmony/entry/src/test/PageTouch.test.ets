@@ -428,5 +428,35 @@ export default function pageTouchTest() {
       const m = newPageTouchModel();
       expect(play(m, [finger(1, 'down', 300, 500, 0), finger(1, 'up', 300, 400, 48)])).assertEqual('scroll scroll');
     });
+
+    it('theWritingHandsPalmIsNeverTheHeldFinger', 0, () => {
+      // Ali's iPad test (2 Dec): a resting palm became the held finger and Straight line stayed on.
+      const m = new StubTouchModel();
+      m.setRules(rules((r: TouchRules) => {
+        r.writingHand = 'right';
+      }));
+      expect(play(m, [pen(1, 'down', 400, 400, 0), finger(2, 'down', 520, 470, 50)])).assertEqual('drawingStroke palm');
+      expect(m.heldFinger().length).assertEqual(0);
+      expect(play(m, [finger(3, 'down', 150, 400, 60)])).assertEqual('heldFinger');
+      // A left hand mirrors the side.
+      const left = new StubTouchModel();
+      left.setRules(rules((r: TouchRules) => {
+        r.writingHand = 'left';
+      }));
+      play(left, [finger(1, 'down', 200, 500, 0), pen(2, 'down', 400, 400, 300)]);
+      expect(left.heldFinger().length).assertEqual(0);
+    });
+
+    it('aHeldFingerLetsGoAndALostOneCanBeCancelled', 0, () => {
+      const m = new StubTouchModel();
+      play(m, [finger(1, 'down', 100, 100, 0), pen(2, 'down', 400, 400, 200)]);
+      expect(m.heldFinger().length).assertEqual(2);
+      expect(m.letGoHeldFinger(300)).assertTrue();
+      expect(m.heldFinger().length).assertEqual(0);
+      expect(m.letGoHeldFinger(310)).assertFalse();
+      expect(m.downIds().length).assertEqual(2);
+      play(m, [finger(1, 'cancel', 100, 100, 400)]);
+      expect(m.downIds().length).assertEqual(1);
+    });
   });
 }

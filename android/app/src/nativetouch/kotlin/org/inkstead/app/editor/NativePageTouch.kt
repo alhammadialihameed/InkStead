@@ -16,6 +16,7 @@ import org.inkstead.core.TouchModel
 import org.inkstead.core.TouchPalmSize
 import org.inkstead.core.TouchPhase as FfiPhase
 import org.inkstead.core.TouchPointer as FfiPointer
+import org.inkstead.core.TouchHand
 import org.inkstead.core.TouchRules
 import org.inkstead.core.TouchTapAction
 import org.inkstead.core.palmRadiusPt
@@ -84,6 +85,11 @@ object NativePageTouch : PageTouchFactory {
                     HoldToShape.Short -> TouchHoldToShape.SHORT
                     HoldToShape.Long -> TouchHoldToShape.LONG
                 },
+                writingHand = when (rules.writingHand) {
+                    org.inkstead.app.ui.WritingHand.Left -> TouchHand.LEFT
+                    org.inkstead.app.ui.WritingHand.Right -> TouchHand.RIGHT
+                    null -> null
+                },
             ),
         )
 
@@ -131,6 +137,10 @@ object NativePageTouch : PageTouchFactory {
         override fun wouldDraw(pointer: TouchPointer, radius: Float?, nowMs: Double): Boolean = model.wouldDraw(pointer.ffi, radius, nowMs)
 
         override fun switchZoom(current: Float, pageWidth: Float): Float = model.switchZoom(current.toDouble(), pageWidth.toDouble()).toFloat()
+
+        override fun letGoHeldFinger(timeMs: Double): Boolean = model.letGoHeldFinger(timeMs)
+
+        override val downIds: List<Long> get() = model.downIds().map { it.toLong() }
 
         override fun reset() = model.reset()
     }

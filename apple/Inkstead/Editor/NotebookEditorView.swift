@@ -571,6 +571,16 @@ struct NotebookEditorView: View {
                         maxWidth: .infinity, maxHeight: .infinity,
                         alignment: placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing
                     )
+                // With a side rail the chosen tool's options sit in a bar at the top of the canvas (tool-tray, Side
+                // rail), clear of the rail: its 56 pt and 12 pt on each side.
+                if !isCompact, placement.isVertical, model.hasRailOptions {
+                    ToolOptionsBar(model: model)
+                        .padding(.top, Tokens.Spacing.s3)
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .padding(placement.edge(in: direction) == .leading ? .leading : .trailing, 56 + Tokens.Spacing.s3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .transition(.inkFade)
+                }
             }
             if model.isPlanner {
                 PlannerTodayButton(model: model)
@@ -637,8 +647,6 @@ struct NotebookEditorView: View {
                 } else if placement == .floating {
                     ToolTray(model: model)
                         .tipAnchor(InkTip.penSettings.anchorID)
-                } else if placement.isVertical, model.hasRailOptions {
-                    ToolOptionsBar(model: model)
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)

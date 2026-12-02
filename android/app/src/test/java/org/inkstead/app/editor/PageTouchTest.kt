@@ -186,4 +186,37 @@ class PageTouchTest {
     fun withoutTheCoreTheStubIsUsed() {
         assertNull(PageTouches.load(coreIsNative = false))
     }
+
+    @Test
+    fun theWritingHandsPalmIsNeverTheHeldFinger() {
+        model.setRules(PageTouchRules(writingHand = org.inkstead.app.ui.WritingHand.Right))
+        down(1, TouchPointer.Pen, 0.0, x = 400f, y = 400f)
+        // A small resting palm to the right of the pen, as the core's rule.
+        assertEquals(TouchMeaning.Palm, down(2, TouchPointer.Finger, 50.0, x = 520f, y = 470f))
+        assertNull(model.heldFinger)
+        // A finger on the other side still holds.
+        assertEquals(TouchMeaning.HeldFinger, down(3, TouchPointer.Finger, 60.0, x = 150f, y = 400f))
+    }
+
+    @Test
+    fun aPalmRestingWhenThePenLandsIsAPalmAndALeftHandMirrors() {
+        model.setRules(PageTouchRules(writingHand = org.inkstead.app.ui.WritingHand.Left))
+        down(1, TouchPointer.Finger, 0.0, x = 200f, y = 500f)
+        down(2, TouchPointer.Pen, 300.0, x = 400f, y = 400f)
+        assertNull("the left hand's palm became the held finger", model.heldFinger)
+        assertTrue(model.scrollBlocked(310.0))
+    }
+
+    @Test
+    fun aHeldFingerLetsGoAndItsIdIsKnownUntilItLifts() {
+        down(1, TouchPointer.Finger, 0.0)
+        down(2, TouchPointer.Pen, 200.0)
+        assertTrue(model.heldFinger != null)
+        assertTrue(model.letGoHeldFinger(300.0))
+        assertNull(model.heldFinger)
+        assertFalse(model.letGoHeldFinger(310.0))
+        assertEquals(listOf(1L, 2L), model.downIds.sorted())
+        model.touch(1, TouchPointer.Finger, TouchPhase.Cancel, 100f, 100f, null, 400.0, false)
+        assertEquals(listOf(2L), model.downIds)
+    }
 }

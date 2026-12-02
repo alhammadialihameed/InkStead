@@ -9446,6 +9446,29 @@
         }
       }
     },
+    "Turns it off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوقف ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns it off."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet het uit."
+          }
+        }
+      }
+    },
     "Typing starts a text box" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -78,4 +78,83 @@ final class HeldFingerTests: XCTestCase {
         XCTAssertFalse(InkPageView.secondFingerCancelsStroke(strokeIsFinger: true, landingIsFinger: false, sinceStroke: 0.06),
                        "the pen landing took a finger's stroke back")
     }
+
+    // MARK: Ali's iPad test, 2 Dec: Straight line stayed on
+
+    /// A right hand writes and its palm rests beside the pen with a small contact: that is the palm, never the held
+    /// finger. A finger on the other side still holds; a left hand mirrors the side; with no hand no side counts.
+    func testTheWritingHandsPalmIsNeverTheHeldFinger() {
+        for model in models() {
+            var rules = PageTouchRules()
+            rules.writingHand = .right
+            model.setRules(rules)
+            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 0, onObject: false)
+            let palm = model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 520, y: 470), radius: 8, timeMS: 50, onObject: false)
+            XCTAssertEqual(palm, .palm, "\(type(of: model))")
+            XCTAssertNil(model.heldFinger, "\(type(of: model))")
+            let held = model.touch(id: 3, pointer: .finger, phase: .down, at: CGPoint(x: 150, y: 400), radius: 8, timeMS: 60, onObject: false)
+            XCTAssertEqual(held, .heldFinger, "\(type(of: model))")
+        }
+        for model in models() {
+            var rules = PageTouchRules()
+            rules.writingHand = .left
+            model.setRules(rules)
+            // The left hand's palm rests first, then the pen lands to its right.
+            _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 200, y: 500), radius: 8, timeMS: 0, onObject: false)
+            _ = model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 300, onObject: false)
+            XCTAssertNil(model.heldFinger, "the left hand's palm became the held finger, \(type(of: model))")
+        }
+        for model in models() {
+            model.setRules(PageTouchRules())
+            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 0, onObject: false)
+            let held = model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 520, y: 470), radius: 8, timeMS: 50, onObject: false)
+            XCTAssertEqual(held, .heldFinger, "with no hand set the side counts for nothing, \(type(of: model))")
+        }
+    }
+
+    /// A tap on the chip lets the held finger go: it is a palm until it lifts, and the next stroke is normal.
+    func testAHeldFingerLetsGo() {
+        for model in models() {
+            model.setRules(PageTouchRules())
+            _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 0, onObject: false)
+            _ = model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 200, onObject: false)
+            XCTAssertNotNil(model.heldFinger, "\(type(of: model))")
+            XCTAssertTrue(model.letGoHeldFinger(atMS: 300), "\(type(of: model))")
+            XCTAssertNil(model.heldFinger, "\(type(of: model))")
+            XCTAssertFalse(model.letGoHeldFinger(atMS: 310), "\(type(of: model))")
+            XCTAssertEqual(Set(model.downIDs), [1, 2], "\(type(of: model))")
+        }
+    }
+
+    /// The end of the held finger's touch never reached the page: the next touch drops it, so the chip goes and the
+    /// strokes are no longer straight. The zoom window's pen, which has no UITouch, is kept.
+    func testAHeldFingerWhoseEndNeverCameIsDropped() {
+        let state = PageTouchState()
+        state.model.setRules(PageTouchRules())
+        _ = state.model.touch(id: 41, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 0, onObject: false)
+        _ = state.model.touch(id: 42, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 200, onObject: false)
+        state.behavior = .straightLine
+        XCTAssertTrue(state.isHeld)
+        let dropped = state.dropLostTouches(alive: [], keep: [42], atMS: 5000)
+        XCTAssertEqual(dropped, 1)
+        XCTAssertFalse(state.isHeld)
+        XCTAssertEqual(state.behavior, .nothing)
+        XCTAssertEqual(state.model.downIDs, [42])
+        // A touch UIKit let go of is lost; with no event, only the touch itself decides.
+        XCTAssertTrue(PageTouchState.isLost(nil, alive: nil))
+        XCTAssertTrue(PageTouchState.isLost(nil, alive: []))
+    }
+
+    /// Leaving the app resets a page with no stroke under way.
+    func testResetForgetsTheHeldFinger() {
+        let state = PageTouchState()
+        _ = state.model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 100, y: 100), radius: 8, timeMS: 0, onObject: false)
+        _ = state.model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 400, y: 400), radius: nil, timeMS: 200, onObject: false)
+        state.heldTool = .eraser
+        XCTAssertTrue(state.isHeld)
+        state.reset()
+        XCTAssertFalse(state.isHeld)
+        XCTAssertNil(state.heldTool)
+        XCTAssertTrue(state.model.downIDs.isEmpty)
+    }
 }

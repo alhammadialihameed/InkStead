@@ -35,9 +35,15 @@ final class CorePageTouchModel: PageTouchModel {
         case .short: .short
         case .long: .long
         }
+        let hand: TouchHand? = switch rules.writingHand {
+        case .left: .left
+        case .right: .right
+        case nil: nil
+        }
         model.setRules(rules: TouchRules(
             fingerDrawing: rules.fingerDrawing, palmRadiusPt: Float(rules.palmRadius),
-            undoTap: rules.undoTap, redoTap: rules.redoTap, readMode: rules.readMode, holdToShape: hold
+            undoTap: rules.undoTap, redoTap: rules.redoTap, readMode: rules.readMode, holdToShape: hold,
+            writingHand: hand
         ))
     }
 
@@ -111,6 +117,10 @@ final class CorePageTouchModel: PageTouchModel {
     }
 
     func isPalmSized(radius: CGFloat) -> Bool { model.isPalmSized(radius: Float(radius)) }
+
+    func letGoHeldFinger(atMS now: Double) -> Bool { model.letGoHeldFinger(tMs: now) }
+
+    var downIDs: [UInt64] { model.downIds() }
 
     func wouldDraw(pointer: PageTouchPointer, radius: CGFloat?, atMS now: Double) -> Bool {
         let kind: TouchPointer = switch pointer {

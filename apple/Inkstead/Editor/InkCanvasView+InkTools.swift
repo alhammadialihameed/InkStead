@@ -20,9 +20,13 @@ extension InkCanvasDelegate {
 final class PageTouchState {
     let model = PageTouches.makeModel()
     private var ids: [ObjectIdentifier: UInt64] = [:]
+    /// The touches by id, held weakly: one UIKit has let go of shows here as gone or ended.
+    private var touches: [UInt64: WeakTouch] = [:]
     private var next: UInt64 = 1
     /// The behavior the held finger gives the current tool, while held.
     var behavior: FingerBehavior = .nothing
+    /// The tool that was on when the finger was held: another tool lets it go.
+    var heldTool: EditorTool?
 
     var isHeld: Bool { model.heldFinger != nil }
 
@@ -31,18 +35,65 @@ final class PageTouchState {
         if let id = ids[key] { return id }
         defer { next += 1 }
         ids[key] = next
+        touches[next] = WeakTouch(touch)
         return next
     }
 
     func knows(_ touch: UITouch) -> Bool { ids[ObjectIdentifier(touch)] != nil }
 
-    func forget(_ touch: UITouch) { ids.removeValue(forKey: ObjectIdentifier(touch)) }
+    func forget(_ touch: UITouch) {
+        if let id = ids.removeValue(forKey: ObjectIdentifier(touch)) { touches[id] = nil }
+    }
+
+    /// Cancels the touches the model still has down whose end never reached the page (an iPad test, 2 Dec: a held finger stayed
+    /// down and every stroke came out straight until the page closed). A touch is lost when UIKit let go of it, it
+    /// ended or left its window, or it is not among `alive` (the event's touches, when there is an event). `keep`
+    /// names model touches without a UITouch (the zoom window's pen). Returns how many it cancelled.
+    @discardableResult
+    func dropLostTouches(alive: Set<UITouch>?, keep: Set<UInt64> = [], atMS now: Double) -> Int {
+        var dropped = 0
+        for id in model.downIDs where !keep.contains(id) {
+            let touch = touches[id]?.touch
+            guard PageTouchState.isLost(touch, alive: alive) else { continue }
+            _ = model.touch(id: id, pointer: .finger, phase: .cancel, at: .zero, radius: nil, timeMS: now, onObject: false)
+            touches[id] = nil
+            if let touch { ids.removeValue(forKey: ObjectIdentifier(touch)) } else { ids = ids.filter { $0.value != id } }
+            dropped += 1
+        }
+        if !isHeld { behavior = .nothing }
+        return dropped
+    }
+
+    /// Whether a touch the model has down is gone for UIKit.
+    static func isLost(_ touch: UITouch?, alive: Set<UITouch>?) -> Bool {
+        guard let touch else { return true }
+        if touch.phase == .ended || touch.phase == .cancelled || touch.window == nil { return true }
+        if let alive, !alive.contains(touch) { return true }
+        return false
+    }
+
+    /// The held finger lets go without lifting (a tap on the chip, another tool): until it lifts it is a palm.
+    @discardableResult
+    func letGoHeldFinger(atMS now: Double) -> Bool {
+        behavior = .nothing
+        heldTool = nil
+        return model.letGoHeldFinger(atMS: now)
+    }
 
     func reset() {
         model.reset()
         ids.removeAll()
+        touches.removeAll()
         behavior = .nothing
+        heldTool = nil
     }
+}
+
+/// A touch held without keeping it: UIKit owns touches.
+struct WeakTouch {
+    weak var touch: UITouch?
+
+    init(_ touch: UITouch) { self.touch = touch }
 }
 
 extension FingerBehavior {
@@ -91,6 +142,8 @@ final class ModifierChipView: UIView {
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 6)
+        // Touches go through to the page, so the pen still writes over the chip; a finger tap on it is read there
+        // (InkPageView.fingerTappedChip) and turns the held finger off, as VoiceOver's activate does.
         isUserInteractionEnabled = false
         icon.tintColor = .tintColor
         icon.contentMode = .scaleAspectFit
@@ -112,8 +165,17 @@ final class ModifierChipView: UIView {
             heightAnchor.constraint(equalToConstant: 36),
         ])
         isAccessibilityElement = true
-        accessibilityTraits = .updatesFrequently
+        accessibilityTraits = [.updatesFrequently, .button]
+        accessibilityHint = CanvasL10n.tr("Turns it off.")
         accessibilityIdentifier = "canvas.fingerChip"
+    }
+
+    /// A tap on the chip (VoiceOver's activate): the pen goes back to its normal behavior.
+    var onTurnOff: (() -> Void)?
+
+    override func accessibilityActivate() -> Bool {
+        onTurnOff?()
+        return onTurnOff != nil
     }
 
     @available(*, unavailable)
@@ -154,6 +216,7 @@ extension InkCanvasView {
             return chip
         }()
         chip.show(behavior, eraser: eraser)
+        chip.onTurnOff = { [weak self] in self?.pageView.letGoHeldFinger() }
         showFingerRing(at: point)
         let size = chip.systemLayoutSizeFitting(CGSize(width: 320, height: 36))
         chip.frame = ModifierChipView.frame(fitting: size.width, above: point, in: bounds, topInset: safeAreaInsets.top)
@@ -180,6 +243,17 @@ extension InkCanvasView {
         }()
         ring.center = point
         if ring.alpha < 1 { InkMotion.animate(Tokens.Motion.crossfade) { ring.alpha = 1 } }
+    }
+
+    /// Whether the chip shows at `point` (window points): a finger tap there turns the held finger off.
+    func modifierChipContains(windowPoint point: CGPoint) -> Bool {
+        guard let chip = viewWithTag(Self.chipTag), chip.alpha > 0 else { return false }
+        return chip.frame.insetBy(dx: -8, dy: -8).contains(convert(point, from: nil))
+    }
+
+    /// The tool changed: a held finger lets go, so the chip never shows the old tool's behavior.
+    func toolChanged() {
+        pageView.letGoHeldFinger()
     }
 
     /// Fades the chip and the ring out (the finger lifted).

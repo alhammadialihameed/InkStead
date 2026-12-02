@@ -28,6 +28,10 @@ pub struct TouchRules {
     pub read_mode: bool,
     /// Hold to shape: `off`, `short` (0.5 s) or `long` (1 s).
     pub hold_to_shape: String,
+    /// The hand that holds the pen: `left` or `right`; left out or empty
+    /// while the person has not said. A finger on its side of the pen is
+    /// that hand's palm.
+    pub writing_hand: Option<String>,
 }
 
 /// The smallest and largest zoom of a page.
@@ -125,6 +129,11 @@ impl TouchModel {
             redo_tap: rules.redo_tap,
             read_mode: rules.read_mode,
             hold_to_shape: hold(&rules.hold_to_shape),
+            writing_hand: match rules.writing_hand.as_deref() {
+                Some("left") => Some(ct::Hand::Left),
+                Some("right") => Some(ct::Hand::Right),
+                _ => None,
+            },
         });
     }
 
@@ -226,6 +235,24 @@ impl TouchModel {
     #[napi]
     pub fn reset(&self) {
         lock(&self.inner).reset();
+    }
+
+    /// The held finger lets go without lifting (a tap on its chip): it
+    /// counts as a palm until it lifts. True when there was one.
+    #[napi]
+    pub fn let_go_held_finger(&self, t_ms: f64) -> bool {
+        lock(&self.inner).let_go_held_finger(t_ms)
+    }
+
+    /// The ids of the touches that are down, to check against the touches
+    /// the app still has.
+    #[napi]
+    pub fn down_ids(&self) -> Vec<f64> {
+        lock(&self.inner)
+            .down_ids()
+            .into_iter()
+            .map(|id| id as f64)
+            .collect()
     }
 
     /// Debug builds: saves every gesture to a JSON file in `dir`

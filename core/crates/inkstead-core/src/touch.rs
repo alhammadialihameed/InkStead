@@ -161,6 +161,14 @@ impl PalmSize {
     }
 }
 
+/// The hand that holds the pen (UI-06, "Writing hand"): the palm of that
+/// hand rests on its side of the pen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand {
+    Left,
+    Right,
+}
+
 /// The settings the rules read; the app sets them and a change applies at
 /// once.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,6 +185,10 @@ pub struct TouchSettings {
     pub read_mode: bool,
     /// How long a drawing stroke rests before it becomes a shape.
     pub hold_to_shape: HoldToShape,
+    /// The hand that holds the pen, when the person said: a finger on its
+    /// side of the pen is that hand's palm, never the held finger. `None`
+    /// leaves the side out.
+    pub writing_hand: Option<Hand>,
 }
 
 impl Default for TouchSettings {
@@ -188,6 +200,7 @@ impl Default for TouchSettings {
             redo_tap: true,
             read_mode: false,
             hold_to_shape: HoldToShape::Short,
+            writing_hand: None,
         }
     }
 }
@@ -200,6 +213,8 @@ struct DownTouch {
     meaning: Meaning,
     start: P,
     start_ms: f64,
+    /// Where it is now.
+    at: P,
     /// It moved past [`MOVE_LIMIT_PT`] at some point.
     travelled: bool,
     /// The farthest it moved from where it landed (pt).
@@ -287,6 +302,7 @@ impl TouchModel {
                     meaning,
                     start: touch.at,
                     start_ms: touch.t_ms,
+                    at: touch.at,
                     travelled: false,
                     farthest: 0.0,
                     on_object: touch.on_object,
@@ -333,7 +349,7 @@ impl TouchModel {
         let meaning = self.landing(touch);
         if touch.pointer == Pointer::Pen && meaning == Meaning::DrawingStroke {
             self.pen = Some(touch.id);
-            self.hold_a_resting_finger(touch.t_ms);
+            self.hold_a_resting_finger(touch.t_ms, touch.at);
         }
         meaning
     }
@@ -368,6 +384,14 @@ impl TouchModel {
             // Click and drag draws, as on the Mac; it leaves fingers alone.
             Pointer::Mouse => Meaning::DrawingStroke,
             Pointer::Finger if self.is_palm_sized_touch(touch) => Meaning::Palm,
+            // The writing hand's palm comes down next to the pen (PEN-31).
+            Pointer::Finger
+                if self
+                    .pen_at()
+                    .is_some_and(|pen| self.on_writing_hand_side(touch.at, pen)) =>
+            {
+                Meaning::Palm
+            }
             // One held finger at a time; any other finger is a palm.
             Pointer::Finger if self.pen.is_some() && self.held_finger().is_none() => {
                 Meaning::HeldFinger
@@ -381,11 +405,29 @@ impl TouchModel {
         }
     }
 
-    /// The pen lands while a finger rests still on the page: that finger
-    /// was waiting for it and is the held finger now. A finger that already
-    /// scrolled, or is on its way (moved in the last [`STILL_MS`]), stays a
-    /// scroll (#247).
-    fn hold_a_resting_finger(&mut self, now_ms: f64) {
+    /// The pen lands at `pen` while a finger rests still on the page: that
+    /// finger was waiting for it and is the held finger now. A finger that
+    /// already scrolled, or is on its way (moved in the last [`STILL_MS`]),
+    /// stays a scroll (#247). A finger resting on the writing hand's side of
+    /// the pen is that hand's palm (PEN-31).
+    fn hold_a_resting_finger(&mut self, now_ms: f64, pen: P) {
+        if self.settings.writing_hand.is_some() {
+            let palms: Vec<u64> = self
+                .down
+                .iter()
+                .filter(|d| {
+                    d.pointer == Pointer::Finger
+                        && d.meaning == Meaning::Scroll
+                        && self.on_writing_hand_side(d.at, pen)
+                })
+                .map(|d| d.id)
+                .collect();
+            for d in &mut self.down {
+                if palms.contains(&d.id) {
+                    d.meaning = Meaning::Palm;
+                }
+            }
+        }
         if self.held_finger().is_some() {
             return;
         }
@@ -395,6 +437,22 @@ impl TouchModel {
             .find(|d| d.meaning == Meaning::Scroll && !d.travelled && d.resting(now_ms))
         {
             d.meaning = Meaning::HeldFinger;
+        }
+    }
+
+    /// Where the pen is while it writes.
+    fn pen_at(&self) -> Option<P> {
+        let pen = self.pen?;
+        self.down.iter().find(|d| d.id == pen).map(|d| d.at)
+    }
+
+    /// Whether `at` is on the writing hand's side of the pen at `pen`, as
+    /// the person sees the screen; false while the hand is not known.
+    fn on_writing_hand_side(&self, at: P, pen: P) -> bool {
+        match self.settings.writing_hand {
+            Some(Hand::Right) => at.0 > pen.0,
+            Some(Hand::Left) => at.0 < pen.0,
+            None => false,
         }
     }
 
@@ -417,6 +475,7 @@ impl TouchModel {
             return Meaning::Palm;
         };
         let distance = (touch.at.0 - d.start.0).hypot(touch.at.1 - d.start.1);
+        d.at = touch.at;
         d.farthest = d.farthest.max(distance);
         if (touch.at.0 - d.rest_at.0).hypot(touch.at.1 - d.rest_at.1) > HOLD_SLOP_PT {
             d.rest_at = touch.at;
@@ -618,6 +677,29 @@ impl TouchModel {
         }
         self.down.clear();
         self.pen = None;
+    }
+
+    /// The held finger lets go at `t_ms` without lifting (a tap on its chip,
+    /// or the app found its touch gone): the pen goes back to its normal
+    /// behavior, and until it lifts that finger counts as a palm, as one that
+    /// moved away does. True when there was one.
+    pub fn let_go_held_finger(&mut self, t_ms: f64) -> bool {
+        let Some(d) = self
+            .down
+            .iter_mut()
+            .find(|d| d.meaning == Meaning::HeldFinger)
+        else {
+            return false;
+        };
+        d.meaning = Meaning::Palm;
+        self.palm_ms = Some(t_ms);
+        true
+    }
+
+    /// The ids of the touches that are down, for the app to check against
+    /// the touches it still has: one whose end never came is cancelled.
+    pub fn down_ids(&self) -> Vec<u64> {
+        self.down.iter().map(|d| d.id).collect()
     }
 
     /// Where the held finger landed, while there is one (for the chip).
@@ -1711,5 +1793,161 @@ mod tests {
             !model.would_draw(PEN, None, 30.0),
             "the pen scrolls in read mode"
         );
+    }
+
+    fn with_hand(hand: Hand) -> TouchModel {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            writing_hand: Some(hand),
+            ..TouchSettings::default()
+        });
+        model
+    }
+
+    #[test]
+    fn the_writing_hands_palm_landing_while_the_pen_writes_is_never_the_held_finger() {
+        // PEN-31, an iPad test: a right hand writes and its palm comes down with a small
+        // contact (the side of the hand), to the right of the pen. It was
+        // the held finger: "Straight line" showed and every stroke came out
+        // straight. A finger of the other hand, left of the pen, still is.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 300.0, 300.0, None, 0.0),
+                (1, PEN, Move, 320.0, 302.0, None, 8.0),
+                (2, FINGER, Down, 420.0, 420.0, Some(18.0), 20.0),
+                (1, PEN, Move, 340.0, 304.0, None, 40.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
+        assert_eq!(meanings, [D, D, Palm, D]);
+        assert_eq!(model.held_finger(), None);
+        let other = play(
+            &mut model,
+            &[(3, FINGER, Down, 80.0, 500.0, Some(12.0), 60.0)],
+        );
+        assert_eq!(other, [H]);
+        assert_eq!(model.held_finger(), Some((80.0, 500.0)));
+    }
+
+    #[test]
+    fn a_palm_resting_when_the_pen_lands_is_a_palm_on_the_writing_hands_side() {
+        // The hand rests first, then the pen lands to its left: the resting
+        // contact was that hand, not a finger waiting for the pen.
+        let mut model = with_hand(Hand::Right);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 500.0, 500.0, Some(20.0), 0.0),
+                (1, FINGER, Move, 501.0, 500.0, Some(20.0), 300.0),
+                (2, PEN, Down, 300.0, 300.0, None, 600.0),
+                (1, FINGER, Move, 501.0, 501.0, Some(20.0), 610.0),
+                (2, PEN, Move, 340.0, 300.0, None, 620.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, Palm, Scroll};
+        assert_eq!(meanings, [Scroll, Scroll, D, Palm, D]);
+        assert_eq!(model.held_finger(), None);
+    }
+
+    #[test]
+    fn a_left_hand_mirrors_the_side() {
+        let mut model = with_hand(Hand::Left);
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 300.0, 300.0, None, 0.0),
+                (2, FINGER, Down, 180.0, 420.0, Some(18.0), 20.0),
+                (3, FINGER, Down, 600.0, 420.0, Some(12.0), 30.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
+        assert_eq!(meanings, [D, Palm, H]);
+        assert_eq!(model.held_finger(), Some((600.0, 420.0)));
+    }
+
+    #[test]
+    fn without_a_writing_hand_the_side_counts_for_nothing() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 300.0, 300.0, None, 0.0),
+                (2, FINGER, Down, 420.0, 420.0, Some(18.0), 20.0),
+            ],
+        );
+        assert_eq!(meanings, [Meaning::DrawingStroke, Meaning::HeldFinger]);
+    }
+
+    #[test]
+    fn a_held_finger_that_lets_go_is_a_palm_until_it_lifts() {
+        // A tap on the chip turns the second behavior off: the pen draws as
+        // usual again, and the resting finger still never scrolls.
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (2, FINGER, Down, 400.0, 600.0, Some(12.0), 20.0),
+            ],
+        );
+        assert!(model.held_finger().is_some());
+        assert!(model.let_go_held_finger(30.0));
+        assert_eq!(model.held_finger(), None);
+        assert!(!model.let_go_held_finger(31.0), "only once");
+        let rest = play(
+            &mut model,
+            &[
+                (2, FINGER, Move, 401.0, 600.0, Some(12.0), 40.0),
+                (1, PEN, Up, 200.0, 100.0, None, 50.0),
+                (2, FINGER, Move, 401.0, 700.0, Some(12.0), 1000.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, Palm};
+        assert_eq!(rest, [Palm, D, Palm]);
+        assert!(model.scroll_blocked(1000.0), "a resting palm still blocks");
+        play(
+            &mut model,
+            &[(2, FINGER, Phase::Up, 401.0, 700.0, Some(12.0), 1100.0)],
+        );
+        assert!(!model.scroll_blocked(1100.0 + PEN_GUARD_MS + 1.0));
+    }
+
+    #[test]
+    fn a_held_finger_whose_end_never_came_goes_when_the_app_cancels_it() {
+        // PEN-31, an iPad test: the end of the held finger's touch never reached the page,
+        // so it stayed down and every later stroke was straight until the
+        // page closed. The app checks the core's touches against the ones it
+        // still has and cancels the rest; nothing of it stays.
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (2, FINGER, Down, 400.0, 600.0, Some(12.0), 20.0),
+                (1, PEN, Up, 200.0, 100.0, None, 80.0),
+            ],
+        );
+        assert!(model.held_finger().is_some(), "stuck: its end was lost");
+        assert_eq!(model.down_ids(), [2]);
+        // The next pen stroke: the app no longer has touch 2.
+        for id in model.down_ids() {
+            play(
+                &mut model,
+                &[(id, FINGER, Phase::Cancel, 400.0, 600.0, Some(12.0), 2000.0)],
+            );
+        }
+        assert_eq!(model.held_finger(), None);
+        assert!(model.down_ids().is_empty());
+        let next = play(
+            &mut model,
+            &[
+                (3, PEN, Down, 100.0, 200.0, None, 2010.0),
+                (3, PEN, Move, 300.0, 260.0, None, 2030.0),
+            ],
+        );
+        assert_eq!(next, [Meaning::DrawingStroke, Meaning::DrawingStroke]);
+        assert_eq!(model.held_finger(), None);
     }
 }

@@ -4543,6 +4543,9 @@ export interface TouchRules {
   redoTap: boolean;
   readMode: boolean;
   holdToShape: string;
+  /** The writing hand, 'left' or 'right' (UI-06): a finger landing on that side of the pen while it writes is
+   * the resting palm, never the held finger. Left out: no side counts. */
+  writingHand?: string;
 }
 
 export interface TouchZoomLimits {
@@ -4570,6 +4573,10 @@ export interface TouchModel {
   shapeHoldIn(nowMs: number): number;
   longPress(nowMs: number): boolean;
   scrollBlocked(nowMs: number): boolean;
+  /** The held finger lets go (its chip was tapped, the tool changed): a palm until it lifts. True when there was one. */
+  letGoHeldFinger(tMs: number): boolean;
+  /** The ids of the touches the model counts as down, to drop any whose end never came. */
+  downIds(): number[];
   reset(): void;
   /** Debug builds: saves every gesture to a JSON file in `dir`; undefined stops. */
   recordTo(dir?: string | null): void;

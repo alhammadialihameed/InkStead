@@ -15,8 +15,6 @@ struct ToolTray: View {
     @Environment(\.layoutDirection) private var layoutDirection
     /// The row's own width, so the scroll view hugs it.
     @State private var rowWidth: CGFloat = 0
-    /// The rail's own height, so a side rail hugs its tools.
-    @State private var railHeight: CGFloat = 0
     @State private var showsCustomize = false
 
     private var display: DisplaySettings { DisplaySettings.shared }
@@ -24,14 +22,13 @@ struct ToolTray: View {
     var body: some View {
         Group {
             if placement.isVertical {
-                // The rail scrolls when the window is short.
+                // The rail runs the canvas's height, its tools from the top, and scrolls when the window is short.
                 ScrollView(.vertical, showsIndicators: false) {
                     rail
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { railHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .vertical)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(maxHeight: railHeight > 0 ? railHeight : nil)
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 // The row scrolls sideways when it doesn't fit (the page panel open, a
                 // narrow window, the eraser or tape options). With a fixed width it
@@ -45,18 +42,22 @@ struct ToolTray: View {
                 .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(colors.surfaceRaised)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .fill(ToolTrayTokens.fill(colors))
                 // No shadow on e-ink: gray gradients are what the panel shows worst.
-                .shadow(color: .black.opacity(display.eink ? 0 : 0.10), radius: 18, y: 10)
+                .shadow(color: .black.opacity(display.eink ? 0 : placement.isVertical ? 0.16 : 0.10),
+                        radius: placement.isVertical ? 12 : 18, y: placement.isVertical ? 8 : 10)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1) // outline-ok: the tray's container; its tools have their own
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                // The rail's edge is the tray's token (tool-tray-edge); the floating row keeps its lighter one.
+                .strokeBorder(placement.isVertical ? ToolTrayTokens.edge(colors) : colors.outline, // outline-ok: the tray's container; its tools have their own
+                              lineWidth: display.eink ? 2 : 1)
         )
-        .padding(placement.isVertical ? .vertical : .horizontal, Tokens.Spacing.s2)
+        // The rail's 12 pt from the canvas edges is the editor's padding (tool-tray, Side rail); the row keeps its own.
+        .padding(.horizontal, placement.isVertical ? 0 : Tokens.Spacing.s2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tools")
         .accessibilityIdentifier("toolTray")
@@ -90,6 +91,13 @@ struct ToolTray: View {
                 .inkThemed()
         }
     }
+
+    /// The side rail's corners (tool-tray `.tt.rail`: 16).
+    private static let railCorner: CGFloat = 16
+    /// The rail's width: a 44 pt tool button with 6 pt on each side.
+    static let railWidth: CGFloat = 56
+
+    private var corner: CGFloat { placement.isVertical ? Self.railCorner : 30 }
 
     private var arrowEdge: Edge {
         switch placement {
@@ -151,24 +159,23 @@ struct ToolTray: View {
         .frame(height: 86, alignment: .bottom)
     }
 
-    /// The side rail: tools, then the quick colors of the current pen and the
-    /// pen box. The other tools' options show in a bar at the bottom.
+    /// The side rail (tool-tray `.tt.rail`): the tools as 44 pt tool buttons in the tray's order, then the
+    /// three quick colors of the current pen, the color wheel and More tools, 6 pt apart in a 56 pt column with
+    /// no divider. The other tools' options show in a bar at the top of the canvas.
     private var rail: some View {
-        VStack(spacing: Tokens.Spacing.s2) {
+        VStack(spacing: 6) {
             toolButtons(vertical: true)
-            Rectangle()
-                .fill(colors.outline)
-                .frame(width: 36, height: 1)
-            ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
-                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+            ForEach(Array(InkPalette.quickColors(for: model.lastPen).prefix(3))) { entry in
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex,
+                            size: 22) {
                     if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
             }
-            PenBoxButton(model: model)
+            PenBoxButton(model: model, size: 22)
             toolButtons(vertical: true, more: true)
         }
-        .padding(.vertical, Tokens.Spacing.s4)
-        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(.vertical, 6)
+        .frame(width: Self.railWidth)
     }
 
     private var trailing: some View { ToolOptionsContent(model: model) }
@@ -258,9 +265,8 @@ private struct ToolOptionsContent: View {
     }
 }
 
-/// The options of the active tool while the toolbar is a side rail: the
-/// eraser's mode and sizes, the lasso's hint, tape, nibs. Pens' colors are on
-/// the rail itself.
+/// The options of the active tool while the toolbar is a side rail, in a bar at the top of the canvas: the
+/// eraser's mode and sizes, the lasso's hint, tape, nibs. Pens' colors are on the rail itself.
 struct ToolOptionsBar: View {
     @Bindable var model: NotebookEditorModel
 
@@ -271,9 +277,10 @@ struct ToolOptionsBar: View {
             .padding(.horizontal, Tokens.Spacing.s4)
             .frame(height: 60)
             .background(
-                Capsule().fill(colors.surfaceRaised)
+                Capsule().fill(ToolOptionsPanelTokens.fill(colors))
             )
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the phone bar's container
+            // The tool options panel's own edge (tool-options-panel: outline-strong).
+            .overlay(Capsule().strokeBorder(ToolOptionsPanelTokens.edge(colors), lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the options bar's container
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("toolOptions")
     }
@@ -659,7 +666,9 @@ private struct ToolButton: View {
 
     var body: some View {
         Group {
-            if !vertical, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+            if vertical {
+                railButton
+            } else if !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
                 objectButton(glyph)
             } else {
                 iconButton
@@ -685,6 +694,38 @@ private struct ToolButton: View {
         }
         .padding(.horizontal, -(Self.target - 34) / 2)
         .padding(.bottom, -Tokens.Spacing.s2)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value ?? ""))
+        .largeToolbarLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// A tool button of the side rail (tool-tray `.tb`): a 44 pt square with 10 pt corners and the icon in the
+    /// middle; a pen has its ink as a 14 by 4 bar inside the button, under the icon. Chosen, it takes the selected
+    /// fill and the 1.5 pt accent edge, and the icon moves up 2 pt.
+    private var railButton: some View {
+        InkTapArea(action: action) {
+            InkIconView(icon: icon, size: 24)
+                .foregroundStyle(isSelected ? ToolTrayTokens.selectedIcon(colors) : ToolTrayTokens.icon(colors))
+                .offset(y: -((dot != nil ? 3 : 0) + (isSelected ? 2 : 0)))
+                .frame(width: side, height: side)
+                .overlay(alignment: .bottom) {
+                    if let dot {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(dot)
+                            .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .strokeBorder(ToolTrayTokens.swatchRing(colors), lineWidth: 1))
+                            .frame(width: 14, height: 4)
+                            .padding(.bottom, 5)
+                    }
+                }
+                // The fill and an accent edge (black on e-ink, the theme's accent), not the fill alone.
+                .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                             edgeWidth: DisplaySettings.shared.eink ? 2 : 1.5)
+                .inkAnimation(Tokens.Motion.select, value: isSelected)
+                .contentShape(Rectangle())
+        }
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
@@ -933,6 +974,8 @@ struct ColorSwatch: View {
 /// The color wheel button; opens the pen box as a popover (a sheet on phones).
 private struct PenBoxButton: View {
     @Bindable var model: NotebookEditorModel
+    /// 30 pt in the tray, 22 pt on the side rail (as its swatches).
+    var size: CGFloat = 30
 
     @Environment(\.inkColors) private var colors
 
@@ -946,8 +989,8 @@ private struct PenBoxButton: View {
                              Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
                     center: .center
                 ))
-                .overlay(Circle().fill(colors.surfaceRaised).padding(9))
-                .frame(width: 30, height: 30)
+                .overlay(Circle().fill(colors.surfaceRaised).padding(size * 0.3))
+                .frame(width: size, height: size)
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Circle())
         }

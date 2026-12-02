@@ -100,6 +100,9 @@ class InkSurfaceView(
 
         /** How long a finger tap may take, in ms (Gestures and keyboard › Tap timeout). */
         val tapTimeoutMs: Long get() = TAP_TIMEOUT_MS
+
+        /** The writing hand (UI-06); null while not set. */
+        val writingHand: org.inkstead.app.ui.WritingHand? get() = null
     }
 
     /**
@@ -1323,6 +1326,8 @@ class InkSurfaceView(
                 readMode = reading,
                 // Hold to shape (PEN-18, #196) is a canvas setting.
                 holdToShape = canvasController?.state?.prefs?.holdToShape ?: HoldToShape.Short,
+                // A finger on the writing hand's side of the pen is its palm; not set works as right (UI-06).
+                writingHand = settings.writingHand ?: org.inkstead.app.ui.WritingHand.Right,
             ),
         )
         touchModel.setWhiteboard(controller?.state?.currentPage?.isWhiteboard == true)
