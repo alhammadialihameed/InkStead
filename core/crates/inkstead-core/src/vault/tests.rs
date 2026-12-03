@@ -1606,7 +1606,7 @@ fn a_remote_update_while_locked_is_never_stored_plain() {
         records.iter().any(|r| contains(r, b"CANARY-REMOTE-UPDATE")),
         "the update is in the note's records"
     );
-    assert_eq!(d.lib.log().seal_locked_updates().unwrap(), 0);
+    assert_eq!(d.lib.log().seal_locked_updates().sealed, 0);
 }
 
 /// E5 (design test 5): locked, a note with sealed records whose id is missing from the sealed set reads as locked,
@@ -1688,4 +1688,37 @@ fn an_unknown_note_is_never_written_plain() {
         assert!(!readable_anywhere(d.root(), word), "{word}");
         assert!(!readable_anywhere(d._data.path(), word), "{word}");
     }
+}
+
+/// E5 (step 4, MUST 2): one damaged kept update never makes an unlock fail; the others still go in, and the damaged
+/// one stays.
+#[test]
+fn a_damaged_kept_update_never_blocks_the_unlock() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc_id = format!("md:{}", id.as_str());
+    d.lib.lock_encryption().unwrap();
+    d.lib
+        .log()
+        .append_remote(&doc_id, &update_with("CANARY-KEPT-GOOD"))
+        .unwrap();
+    let kept: Vec<std::path::PathBuf> = files(d.root())
+        .into_iter()
+        .filter(|p| p.to_string_lossy().contains("locked-updates"))
+        .collect();
+    assert_eq!(kept.len(), 1);
+    // A damaged one, sorted first.
+    let damaged = kept[0].with_file_name("0000000000000000-00000000.age");
+    std::fs::write(&damaged, b"not an age file").unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(damaged.is_file());
+    assert!(!kept[0].exists());
+    let records = d.lib.log().read_doc(&doc_id).unwrap();
+    assert!(records.iter().any(|r| contains(r, b"CANARY-KEPT-GOOD")));
+    assert_eq!(
+        d.lib.log().seal_locked_updates(),
+        crate::crdt::log::LockedUpdates { sealed: 0, kept: 1 }
+    );
 }

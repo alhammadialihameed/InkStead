@@ -485,8 +485,11 @@ impl CrdtLog {
     }
 
     /// After an unlock: every update kept while locked is sealed into the log, in the order it came, and only then is
-    /// its kept copy removed. One that can't be read stays where it is. Returns how many went in.
-    pub fn seal_locked_updates(&self) -> Result<usize> {
+    /// its kept copy removed. Each file is handled on its own: one that can't be read, decrypted, appended or removed
+    /// stays where it is, and the others still go in. It never fails, so an unlock never fails because of it. A remove
+    /// that fails after a good append appends the update again next time, which is harmless (Yrs updates are
+    /// idempotent). Returns how many went in and how many stay.
+    pub fn seal_locked_updates(&self) -> LockedUpdates {
         let dir = self.locked_dir();
         let mut files: Vec<PathBuf> = match fs::read_dir(&dir) {
             Ok(entries) => entries
@@ -494,31 +497,37 @@ impl CrdtLog {
                 .map(|e| e.path())
                 .filter(|p| p.extension().is_some_and(|x| x == "age"))
                 .collect(),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-            Err(e) => return Err(e).at(&dir),
+            Err(_) => return LockedUpdates::default(),
         };
         files.sort();
-        let mut done = 0;
+        let mut out = LockedUpdates::default();
         for path in files {
-            let bytes = fs::read(&path).at(&path)?;
-            let plain = self.vault.decrypt_file(&bytes, &path)?;
-            let Some(len) = plain
-                .get(..4)
-                .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
-            else {
-                continue;
-            };
-            let (Some(doc), Some(data)) = (plain.get(4..4 + len), plain.get(4 + len..)) else {
-                continue;
-            };
-            let Ok(doc_id) = std::str::from_utf8(doc) else {
-                continue;
-            };
-            self.append(RecordKind::Update, doc_id, data)?;
-            fs::remove_file(&path).at(&path)?;
-            done += 1;
+            if self.seal_locked_update(&path).is_ok() {
+                out.sealed += 1;
+            } else {
+                out.kept += 1;
+            }
         }
-        Ok(done)
+        out
+    }
+
+    /// One kept update: read, decrypted, appended sealed, then its file removed.
+    fn seal_locked_update(&self, path: &Path) -> Result<()> {
+        let bytes = fs::read(path).at(path)?;
+        let plain = self.vault.decrypt_file(&bytes, path)?;
+        let damaged = || Error::Format {
+            path: path.to_owned(),
+            message: "damaged kept update".into(),
+        };
+        let len = plain
+            .get(..4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+            .ok_or_else(damaged)?;
+        let doc = plain.get(4..4 + len).ok_or_else(damaged)?;
+        let data = plain.get(4 + len..).ok_or_else(damaged)?;
+        let doc_id = std::str::from_utf8(doc).map_err(|_| damaged())?;
+        self.append(RecordKind::Update, doc_id, data)?;
+        fs::remove_file(path).at(path)
     }
 
     /// Appends a record sealed elsewhere, as it came.
@@ -995,6 +1004,13 @@ impl CrdtLog {
 /// E5: whether the marks prove that `doc_id`'s item was deliberately decrypted since its last sealing.
 fn proven(doc_id: &str, opened: &HashSet<String>) -> bool {
     crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
+}
+
+/// What [`CrdtLog::seal_locked_updates`] did: how many kept updates went into the log, and how many stay.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LockedUpdates {
+    pub sealed: usize,
+    pub kept: usize,
 }
 
 /// The folder, inside this device's log folder, of updates kept while locked (E5).
