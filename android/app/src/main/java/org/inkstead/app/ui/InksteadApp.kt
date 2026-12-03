@@ -62,6 +62,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -709,6 +710,9 @@ private fun AppFrameBody(
                 snackbar.showSnackbar(uiResources.getString(R.string.applock_toast_locked))
             }
         }
+        // A cover goes with its tab, however the tab was closed.
+        val openPaths = workspace.workspace.tabs.map { it.path }.toSet()
+        LaunchedEffect(openPaths) { model.keepCoversOf(openPaths) }
         val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks || it.path in model.covered }
         LaunchedEffect(lockedOpen) { org.inkstead.app.encryption.AppLockController.of(context).lockedNotebookOpen = lockedOpen }
         // The note or notebook unlocking was for.
@@ -1291,18 +1295,50 @@ private fun placeTitle(place: Place): String = when (place) {
 
 /**
  * A notebook whose lock couldn't be read stays open, with its editor and unsaved ink in memory, but its content is
- * covered: hidden from the screen, from touch and from TalkBack. The cover says so, with Try again; a lock that reads
- * as locked then closes the notebook as before.
+ * covered ([LockCover]). The cover says so, with Try again; a lock that reads as locked then closes the notebook as
+ * before.
  */
 @Composable
 private fun NotebookLockCover(path: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     val model = org.inkstead.app.encryption.LocalEncryption.current?.model
     val covered = model != null && path in model.covered
     val scope = rememberCoroutineScope()
+    LockCover(
+        covered = covered,
+        onRetry = {
+            scope.launch {
+                if (model?.retryCover(path) == org.inkstead.app.encryption.OpenNotebookCheck.Close) onClose()
+            }
+        },
+        content = content,
+    )
+}
+
+/**
+ * Covers [content] while [covered]: hidden from the screen, from touch, from the keyboard and from TalkBack. Its
+ * Compose semantics are cleared, and its Android views hide their own accessibility nodes through
+ * [org.inkstead.app.encryption.LocalCovered]. Focus is cleared and the on-screen keyboard hidden when it covers.
+ */
+@Composable
+internal fun LockCover(covered: Boolean, onRetry: () -> Unit, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(covered) {
+        if (covered) {
+            focus.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
-        if (covered && model != null) {
+        androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.encryption.LocalCovered provides covered) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (covered) Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false } else Modifier),
+            ) { content() }
+        }
+        if (covered) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -1323,11 +1359,7 @@ private fun NotebookLockCover(path: String, onClose: () -> Unit, content: @Compo
                 Text(stringResource(R.string.applock_cover_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 org.inkstead.inkdesign.InkButton(
                     stringResource(R.string.applock_cover_retry),
-                    {
-                        scope.launch {
-                            if (model.retryCover(path) == org.inkstead.app.encryption.OpenNotebookCheck.Close) onClose()
-                        }
-                    },
+                    onRetry,
                     style = org.inkstead.inkdesign.InkButtonStyle.Secondary,
                     modifier = Modifier.testTag("notebookLockCoverRetry"),
                 )

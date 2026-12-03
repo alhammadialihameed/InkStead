@@ -352,6 +352,11 @@ class EncryptionModel(
         covered = if (check == OpenNotebookCheck.Cover) covered + path else covered - path
     }
 
+    /** Forgets covers of notebooks that are no longer open in any tab. */
+    fun keepCoversOf(openPaths: Set<String>) {
+        if (covered.any { it !in openPaths }) covered = covered.filter { it in openPaths }.toSet()
+    }
+
     /** Try again on a cover: reads the lock again. Still unreadable stays covered and says so. */
     suspend fun retryCover(path: String): OpenNotebookCheck {
         refresh()

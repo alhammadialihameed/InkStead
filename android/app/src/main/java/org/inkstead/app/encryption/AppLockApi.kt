@@ -78,6 +78,37 @@ object PlainAppLockRules : AppLockRules {
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */
+/** True under a cover ([OpenNotebookCheck.Cover]): Android views in the content hide themselves with [coverView]. */
+val LocalCovered = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * Hides an Android view in covered content, with its own accessibility nodes (an AccessibilityNodeProvider), from
+ * TalkBack, and keeps it from taking focus or keys; puts back what it had when the cover goes.
+ */
+fun android.view.View.coverView(covered: Boolean) {
+    val kept = getTag(org.inkstead.app.R.id.cover_kept) as? IntArray
+    if (covered) {
+        val group = this as? android.view.ViewGroup
+        if (kept == null) {
+            setTag(
+                org.inkstead.app.R.id.cover_kept,
+                intArrayOf(importantForAccessibility, if (isFocusable) 1 else 0, if (isFocusableInTouchMode) 1 else 0, group?.descendantFocusability ?: 0),
+            )
+        }
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        clearFocus()
+        isFocusable = false
+        isFocusableInTouchMode = false
+        group?.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    } else if (kept != null) {
+        importantForAccessibility = kept[0]
+        isFocusable = kept[1] == 1
+        isFocusableInTouchMode = kept[2] == 1
+        (this as? android.view.ViewGroup)?.descendantFocusability = kept[3]
+        setTag(org.inkstead.app.R.id.cover_kept, null)
+    }
+}
+
 /** What an open notebook needs after its lock was read again. */
 enum class OpenNotebookCheck {
     /** Not locked, or already open to the person: it stays as it is. */
