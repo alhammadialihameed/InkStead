@@ -30,4 +30,7 @@
     <string name="applock_show_titles_footer">عند الإيقاف: يظهر الدفتر المقفل باسم «دفتر مقفل» في المكتبة والأخيرة والبحث وعلامات التبويب والرسم البياني حتى يُفتح. ينطبق هذا على كل أجهزتك.</string>
     <string name="applock_reminder_public">تذكير</string>
     <string name="applock_check_turn_off">تغيير قفل التطبيق</string>
+    <!-- A notebook lock that can't be read. Provisional until approved. -->
+    <string name="applock_toast_unknown">تعذّر التحقق من قفل هذا الدفتر. لم يتغيّر شيء. حاول مرة أخرى.</string>
+    <string name="applock_toast_not_certain">ربما لم يُزل القفل. تحقّق من الدفتر قبل أن تتابع.</string>
 </resources>

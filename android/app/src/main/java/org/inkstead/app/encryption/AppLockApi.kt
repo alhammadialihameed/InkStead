@@ -86,6 +86,9 @@ enum class NotebookAccess {
 
     /** The library is locked: the lock screen for encrypted notes first. */
     Unlock,
+
+    /** The lock couldn't be read. Never treated as Open: nothing gets a grant, and no lock is changed. */
+    Unknown,
 }
 
 /**

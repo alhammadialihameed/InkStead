@@ -30,4 +30,7 @@
     <string name="applock_show_titles_footer">Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices.</string>
     <string name="applock_reminder_public">Reminder</string>
     <string name="applock_check_turn_off">Change the app lock</string>
+    <!-- A notebook lock that can't be read. Provisional until approved. -->
+    <string name="applock_toast_unknown">Couldn\'t check this notebook\'s lock. Nothing was changed. Try again.</string>
+    <string name="applock_toast_not_certain">The lock may not have been removed. Check the notebook before you go on.</string>
 </resources>

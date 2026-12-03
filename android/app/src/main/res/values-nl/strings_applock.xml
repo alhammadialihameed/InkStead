@@ -30,4 +30,7 @@
     <string name="applock_show_titles_footer">Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten.</string>
     <string name="applock_reminder_public">Herinnering</string>
     <string name="applock_check_turn_off">App-vergrendeling wijzigen</string>
+    <!-- A notebook lock that can't be read. Provisional until approved. -->
+    <string name="applock_toast_unknown">De vergrendeling van dit notitieboek kon niet worden gecontroleerd. Er is niets veranderd. Probeer het opnieuw.</string>
+    <string name="applock_toast_not_certain">De vergrendeling is misschien niet verwijderd. Controleer het notitieboek voordat je verdergaat.</string>
 </resources>

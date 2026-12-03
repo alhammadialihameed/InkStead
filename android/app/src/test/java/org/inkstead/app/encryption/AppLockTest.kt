@@ -18,11 +18,28 @@ class AppLockTest {
     private val rules = PlainAppLockRules
     private val support = StubEncryption()
     private val library = StubCore().openLibrary("memory", null)
-    private val locks = StubAppLock.StubLocks(support.service(library)!!)
+    /** The stub's locks, which can be made unreadable. */
+    private class Breakable(private val inner: LockedNotebookService) : LockedNotebookService by inner {
+        var broken = false
+        override fun access(path: String): NotebookAccess = if (broken) throw IllegalStateException("can't read the lock") else inner.access(path)
+    }
+
+    private val locks = Breakable(StubAppLock.StubLocks(support.service(library)!!))
     private var checks = mutableListOf<CheckPurpose>()
     private var checkedNames = mutableListOf<String?>()
     private var passes = true
-    private val model = EncryptionModel(support, { support.service(library) }, io = Dispatchers.Unconfined, locks = { locks }).also {
+
+    /** Another notebook takes the path when this is set, as a rename or sync could do. */
+    private var swapped = false
+    private var serviceGone = false
+    private val model = EncryptionModel(
+        support,
+        { support.service(library) },
+        io = Dispatchers.Unconfined,
+        locks = { if (serviceGone) null else locks },
+        locksInBuild = true,
+        itemAt = { path -> library.item(path).let { if (swapped) it.copy(notebookId = "someone-else") else it } },
+    ).also {
         it.systemCheck = SystemCheck { purpose, name ->
             checks += purpose
             checkedNames += name
@@ -171,19 +188,70 @@ class AppLockTest {
     }
 
     @Test
-    fun removingTheLockChecksFirstAndBringsThePlainNotebookBack() = runBlocking {
+    fun removingTheLockAsksThenChecksAndBringsThePlainNotebookBack() = runBlocking {
         val book = lockedNotebook()
         model.lockNotebooksNow()
-        passes = false
-        model.removeNotebookLock(book)
-        assertNull(model.step)
-        passes = true
+        // The question comes first and gives no grant.
         model.removeNotebookLock(book)
         assertEquals(EncryptionStep.ConfirmRemoveLock(book), model.step)
+        assertTrue(checks.isEmpty())
+        passes = false
+        model.confirm()
+        assertTrue("a failed check removes nothing", book.path in model.status.lockedNotebooks)
+        passes = true
+        model.removeNotebookLock(book)
         model.confirm()
         assertEquals(EncryptionMessage.LockRemoved, model.takeMessage())
         assertTrue(model.status.lockedNotebooks.isEmpty())
         assertEquals(listOf(CheckPurpose.RemoveLock, CheckPurpose.RemoveLock), checks)
+    }
+
+    @Test
+    fun aLockThatCantBeReadIsNeverOpen() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        locks.broken = true
+        assertEquals(NotebookAccess.Unknown, model.access(book))
+        model.removeNotebookLock(book)
+        assertNull(model.step)
+        assertEquals(EncryptionMessage.LockUnknown, model.takeMessage())
+        assertTrue("nothing was checked or granted", checks.isEmpty())
+        locks.broken = false
+        assertTrue(book.path in model.status.lockedNotebooks)
+        assertEquals(NotebookAccess.Authenticate, model.access(book))
+    }
+
+    @Test
+    fun aMissingServiceIsUnknownWhenTheBuildHasLocks() = runBlocking {
+        val book = lockedNotebook()
+        serviceGone = true
+        assertEquals(NotebookAccess.Unknown, model.access(book))
+        assertTrue(model.mustClose(book.path))
+        serviceGone = false
+    }
+
+    @Test
+    fun anotherNotebookAtThePathStopsTheRemoval() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        model.removeNotebookLock(book)
+        swapped = true
+        model.confirm()
+        assertEquals(EncryptionMessage.LockUnknown, model.takeMessage())
+        assertTrue("its lock is still there", book.path in model.status.lockedNotebooks)
+        swapped = false
+    }
+
+    @Test
+    fun aLockThatCantBeReadChangesNothingWhenLocking() = runBlocking {
+        val book = library.createNotebookIn("", "Plans")
+        setUp()
+        model.lockNotebook(book)
+        locks.broken = true
+        model.confirm()
+        assertEquals(EncryptionMessage.LockUnknown, model.takeMessage())
+        locks.broken = false
+        assertFalse(book.path in model.status.lockedNotebooks)
     }
 
     @Test
