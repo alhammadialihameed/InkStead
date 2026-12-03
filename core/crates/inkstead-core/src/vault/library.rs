@@ -902,7 +902,7 @@ impl Library {
         for doc in docs {
             // Tests only: an app before E5 wrote no snapshot.
             #[cfg(test)]
-            if super::item_of(doc).is_some_and(|i| super::marks::is_older_app(i)) {
+            if super::item_of(doc).is_some_and(super::marks::is_older_app) {
                 continue;
             }
             if let Some(state) = crate::crdt::stored_state(self.log(), doc)? {

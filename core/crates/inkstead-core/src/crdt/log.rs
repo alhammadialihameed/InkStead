@@ -71,7 +71,7 @@ fn encode_sources(pack: u64, originals: &[u64]) -> Vec<u8> {
 
 /// E5: the pack digest and originals of a `Sources` record's data; `None` when it can't be read.
 fn decode_sources(data: &[u8]) -> Option<(u64, Vec<u64>)> {
-    if data.len() < 16 || data.len() % 8 != 0 {
+    if data.len() < 16 || !data.len().is_multiple_of(8) {
         return None;
     }
     let mut words = data

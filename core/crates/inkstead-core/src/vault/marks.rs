@@ -103,13 +103,6 @@ impl Marks {
         (sealings, openings, top)
     }
 
-    /// Opened only when one opening saw every sealing there is. A sealing that an opening didn't see (a later one, or
-    /// one made on another device at the same time) always wins (E5g-2).
-    fn is_opened(&self, item: &str) -> bool {
-        let (sealings, openings, _) = self.entries(item);
-        openings.iter().any(|(seen, _)| sealings.is_subset(seen))
-    }
-
     fn add(&self, log: &CrdtLog, items: &[&str], kind: &str) -> Result<()> {
         let mut planned: Vec<(String, Any)> = Vec::new();
         for item in items {
