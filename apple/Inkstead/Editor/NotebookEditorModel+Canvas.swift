@@ -870,7 +870,9 @@ extension NotebookEditorModel {
 
     /// Places a picture and saves the page. "Image added" shows only once that save has worked; a camera photo's draft
     /// (`draftID`) goes only then, and stays after an error.
-    func insertImage(data: Data, ext: String, at point: CGPoint? = nil, draftID: UUID? = nil) {
+    /// `fromCamera` without a draft: the photo is only in memory (a library with encryption set up, or one whose setting
+    /// can't be read), so an error says it isn't kept.
+    func insertImage(data: Data, ext: String, at point: CGPoint? = nil, draftID: UUID? = nil, fromCamera: Bool = false) {
         guard let notebookCanvas else { return }
         let settings = CanvasSettings.shared
         guard let prepared = ImageImport.prepare(data, ext: ext, original: settings.imageOriginal, stripLocation: settings.stripLocation) else {
@@ -893,7 +895,11 @@ extension NotebookEditorModel {
                 if let error {
                     if let draftID { CaptureDrafts.shared.endSaving(draftID) }
                     self?.report(error)
-                    if draftID != nil { self?.errorMessage = error.userMessage + " " + CanvasL10n.tr("The photo is kept under Waiting photos on Today.") }
+                    if draftID != nil {
+                        self?.errorMessage = error.userMessage + " " + CanvasL10n.tr("The photo is kept under Waiting photos on Today.")
+                    } else if fromCamera {
+                        self?.errorMessage = error.userMessage + " " + CanvasL10n.tr("The photo isn't kept. Take it again.")
+                    }
                     return
                 }
                 if let draftID { CaptureDrafts.shared.finish(draftID) }

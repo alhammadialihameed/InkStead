@@ -80,10 +80,11 @@ final class CaptureDrafts {
         }
     }
 
-    /// Whether a plain draft may be kept for this library: never when it has encryption set up, so nothing is less
-    /// protected than before.
+    /// Whether a plain draft may be kept for this library: only when its encryption setting reads as not set up. When it
+    /// is set up, or can't be read, nothing is kept, so nothing is less protected than before.
     static func mayKeep(library: LibraryBackend) -> Bool {
-        !library.encryptionInfo().isSetUp
+        guard let info = try? library.checkedEncryptionInfo() else { return false }
+        return !info.isSetUp
     }
 
     // MARK: Writing
@@ -149,6 +150,13 @@ final class CaptureDrafts {
             .sorted { $0.created < $1.created }
     }
 
+    /// Drafts whose record can't be read. They're never hidden or removed on their own: the list shows them, and the
+    /// person may remove them after a question.
+    func unreadable() -> [UUID] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        return names.compactMap(UUID.init(uuidString:)).filter { record($0) == nil }.sorted { $0.uuidString < $1.uuidString }
+    }
+
     func data(_ file: String, in id: UUID) throws -> Data {
         try Data(contentsOf: draftFolder(id).appendingPathComponent(file))
     }
@@ -174,7 +182,7 @@ final class CaptureDrafts {
     /// The person removes a waiting item, after confirming that it isn't in any note yet. Never while it's being saved.
     func remove(_ id: UUID) throws {
         guard !saving.contains(id) else { throw Failure.saving }
-        guard record(id) != nil else { throw Failure.missing }
+        guard FileManager.default.fileExists(atPath: draftFolder(id).path(percentEncoded: false)) else { throw Failure.missing }
         try FileManager.default.removeItem(at: draftFolder(id))
     }
 

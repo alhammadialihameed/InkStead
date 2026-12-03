@@ -114,6 +114,8 @@ enum EncryptionFailure: Equatable {
 /// Errors of the stub core's encryption, standing in for the core's.
 enum StubEncryptionError: Error {
     case locked, wrongPassword, weakPassword
+    /// The tests' unreadable encryption setting.
+    case unreadable
 }
 
 /// Encryption of the open library. The calls marked as slow run scrypt
@@ -122,6 +124,8 @@ protocol EncryptionBackend: AnyObject {
     /// The library's id, for keeping its key behind Face ID.
     var encryptionLibraryID: String { get }
     func encryptionInfo() -> EncryptionInfo
+    /// The same, but an error when the setting can't be read, so nothing takes "can't read" for "off".
+    func checkedEncryptionInfo() throws -> EncryptionInfo
     /// The key to keep behind Face ID; only while unlocked.
     func encryptionKey() throws -> String
     /// Unlocks with a key kept behind Face ID. Slow.

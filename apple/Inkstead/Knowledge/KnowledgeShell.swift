@@ -285,7 +285,7 @@ struct TodayKnowledgeView: View {
 
     private func countWaiting() {
         guard let library = store.backend else { waiting = 0; return }
-        waiting = CaptureDrafts.shared.all(libraryID: library.encryptionLibraryID).count
+        waiting = CaptureDrafts.shared.all(libraryID: library.encryptionLibraryID).count + CaptureDrafts.shared.unreadable().count
     }
 
     /// Quick capture "Photo": a new notebook with the photo on its first page.
@@ -306,12 +306,13 @@ struct TodayKnowledgeView: View {
             }
             store.changed()
             store.errorMessage = photo.draftID == nil
-                ? KL.tr("A quick note was made, but the photo couldn't be added to it.") + " " + underlying.userMessage
+                ? KL.tr("A quick note was made, but the photo couldn't be added to it.") + " " + underlying.userMessage + " "
+                    + KL.tr("The photo isn't kept. Take it again.")
                 : KL.tr("A quick note was made, but the photo couldn't be added to it. The photo is kept under Waiting photos.")
         } catch {
             if let id = photo.draftID { CaptureDrafts.shared.endSaving(id) }
             store.errorMessage = photo.draftID == nil
-                ? error.userMessage
+                ? error.userMessage + " " + KL.tr("The photo isn't kept. Take it again.")
                 : error.userMessage + " " + KL.tr("The photo is kept under Waiting photos.")
         }
         countWaiting()

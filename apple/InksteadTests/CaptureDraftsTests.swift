@@ -70,7 +70,31 @@ final class CaptureDraftsTests: XCTestCase {
         XCTAssertTrue(drafts.all().isEmpty)
     }
 
+    /// An encryption setting that can't be read is never taken for "off": nothing is kept on disk.
+    func testAnUnreadableEncryptionSettingKeepsNoPlainDraft() async {
+        let library = StubLibraryBackend()
+        StubEncryptionState.shared.statusFails = true
+        XCTAssertFalse(CaptureDrafts.mayKeep(library: library), "an unreadable setting was taken for off")
+        XCTAssertNil(CaptureDraftContext.make(library: library, target: .today))
+        let session = ScanSession(origin: .library(folder: ""), library: library, drafts: drafts)
+        XCTAssertFalse(session.keepsDraft)
+        await session.add([picture()], findEdges: false)
+        XCTAssertNil(session.draftID)
+        XCTAssertTrue(drafts.all().isEmpty)
+        XCTAssertTrue(drafts.unreadable().isEmpty)
+    }
+
     // MARK: Keeping and removing
+
+    /// A draft whose record can't be read is listed, never hidden, and can be removed.
+    func testADraftThatCantBeReadIsListed() throws {
+        let id = try drafts.keepPhoto(Data([5]), ext: "jpg", libraryID: "lib", target: .today)
+        try Data("not a record".utf8).write(to: drafts.draftFolder(id).appendingPathComponent("draft.json"))
+        XCTAssertTrue(drafts.all().isEmpty)
+        XCTAssertEqual(drafts.unreadable(), [id], "a draft that can't be read was hidden")
+        try drafts.remove(id)
+        XCTAssertTrue(drafts.unreadable().isEmpty)
+    }
 
     /// Ali: nothing expires or goes on its own, however old or however many.
     func testWaitingItemsNeverGoOnTheirOwn() throws {

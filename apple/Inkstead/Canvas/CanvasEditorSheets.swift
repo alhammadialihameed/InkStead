@@ -79,7 +79,7 @@ struct CanvasEditorSheets: ViewModifier {
                         CameraPicker(draft: CaptureDraftContext.make(
                             library: model.library, target: .notebook(id: model.notebookID, pageID: model.currentPage?.id)
                         )) { photo in
-                            model.insertImage(data: photo.data, ext: photo.ext, draftID: photo.draftID)
+                            model.insertImage(data: photo.data, ext: photo.ext, draftID: photo.draftID, fromCamera: true)
                         } onProblem: { message in
                             model.errorMessage = message
                         }

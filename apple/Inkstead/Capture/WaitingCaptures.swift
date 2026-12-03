@@ -70,7 +70,9 @@ struct WaitingCapturesSheet: View {
     private var drafts: CaptureDrafts { store ?? .shared }
 
     @State private var records: [CaptureDraftRecord] = []
-    @State private var removing: CaptureDraftRecord?
+    /// Items whose record can't be read: shown, never hidden, with Remove after a question.
+    @State private var unreadable: [UUID] = []
+    @State private var removing: UUID?
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -88,6 +90,17 @@ struct WaitingCapturesSheet: View {
                     }
                     ForEach(records) { record in
                         row(record)
+                    }
+                    ForEach(unreadable, id: \.self) { id in
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            Text(verbatim: CaptureDraftsL10n.tr("An item that can't be read"))
+                                .foregroundStyle(colors.onSurface)
+                            Spacer(minLength: 0)
+                            InkButton(variant: .quietDanger) { removing = id } label: {
+                                Text(verbatim: CaptureDraftsL10n.tr("Remove"))
+                            }
+                            .accessibilityIdentifier("waiting.removeUnreadable")
+                        }
                     }
                 }
                 .padding(Tokens.Spacing.s4)
@@ -109,7 +122,7 @@ struct WaitingCapturesSheet: View {
             actions: [
                 InkAlertAction(Text(verbatim: CaptureDraftsL10n.tr("Cancel")), role: .cancel),
                 InkAlertAction(Text(verbatim: CaptureDraftsL10n.tr("Remove")), role: .destructive) {
-                    if let record = removing { remove(record) }
+                    if let id = removing { remove(id) }
                 },
             ]
         )
@@ -132,7 +145,7 @@ struct WaitingCapturesSheet: View {
                 InkButton(variant: .secondary) { add(record) } label: { Text(verbatim: CaptureDraftsL10n.tr("Add")) }
                     .accessibilityIdentifier("waiting.add")
             }
-            InkButton(variant: .quietDanger) { removing = record } label: { Text(verbatim: CaptureDraftsL10n.tr("Remove")) }
+            InkButton(variant: .quietDanger) { removing = record.id } label: { Text(verbatim: CaptureDraftsL10n.tr("Remove")) }
                 .accessibilityIdentifier("waiting.remove")
         }
         .accessibilityElement(children: .contain)
@@ -156,6 +169,7 @@ struct WaitingCapturesSheet: View {
 
     private func reload() {
         records = drafts.all(libraryID: library.encryptionLibraryID)
+        unreadable = drafts.unreadable()
     }
 
     private func add(_ record: CaptureDraftRecord) {
@@ -171,10 +185,10 @@ struct WaitingCapturesSheet: View {
         }
     }
 
-    private func remove(_ record: CaptureDraftRecord) {
+    private func remove(_ id: UUID) {
         removing = nil
         do {
-            try drafts.remove(record.id)
+            try drafts.remove(id)
             problem = nil
         } catch {
             problem = error.userMessage

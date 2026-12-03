@@ -39,6 +39,10 @@ extension CoreLibraryBackend {
         (try? library.encryptionStatus()).map(EncryptionInfo.init) ?? .off
     }
 
+    func checkedEncryptionInfo() throws -> EncryptionInfo {
+        try EncryptionInfo(library.encryptionStatus())
+    }
+
     func passwordStrength(_ password: String) -> Int {
         Int(InksteadCore.passwordStrength(password: password))
     }

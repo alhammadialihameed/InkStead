@@ -21,6 +21,8 @@ final class StubEncryptionState: @unchecked Sendable {
     private(set) var lockedBooks: Set<String> = []
     private(set) var grants: Set<String> = []
     private(set) var showLockedTitles = false
+    /// For tests: reading the setting fails, as an unreadable one would.
+    var statusFails = false
 
     func with<T>(_ body: (StubEncryptionState) throws -> T) rethrows -> T {
         lock.lock()
@@ -89,6 +91,7 @@ final class StubEncryptionState: @unchecked Sendable {
             state.lockedBooks = []
             state.showLockedTitles = false
             state.grants = []
+            state.statusFails = false
         }
     }
 }
@@ -113,6 +116,11 @@ extension StubLibraryBackend {
             s.set(unlocked: true)
         }
         events.post(LibraryEvent(kind: .settings, path: "encryption"))
+    }
+
+    func checkedEncryptionInfo() throws -> EncryptionInfo {
+        if state.with({ $0.statusFails }) { throw StubEncryptionError.unreadable }
+        return encryptionInfo()
     }
 
     func encryptionInfo() -> EncryptionInfo {

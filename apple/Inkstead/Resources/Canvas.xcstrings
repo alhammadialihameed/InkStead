@@ -12711,6 +12711,29 @@
           }
         }
       }
+    },
+    "The photo isn't kept. Take it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo isn't kept. Take it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto wordt niet bewaard. Maak hem opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُحفظ الصورة. التقطها مرة أخرى."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

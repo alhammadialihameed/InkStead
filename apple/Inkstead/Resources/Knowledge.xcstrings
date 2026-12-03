@@ -11065,6 +11065,52 @@
           }
         }
       }
+    },
+    "The photo isn't kept. Take it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo isn't kept. Take it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto wordt niet bewaard. Maak hem opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُحفظ الصورة. التقطها مرة أخرى."
+          }
+        }
+      }
+    },
+    "An item that can't be read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An item that can't be read"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een item dat niet te lezen is"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنصر تتعذّر قراءته"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
