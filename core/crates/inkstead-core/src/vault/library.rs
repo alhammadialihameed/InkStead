@@ -848,17 +848,18 @@ impl Library {
         self.cache.move_files(rel, target)?;
         self.log().wrote_file(&new_abs, &bytes);
         self.follow_move(rel, target);
-        // What waits to be sent goes in its new form: sealed records under
-        // `sealed:<doc>`, or the whole state in the clear.
-        self.requeue(self.note_docs(&id)?, encrypt)?;
         self.index_refresh(&[rel, target]);
         self.rename_recents(rel, target);
         if !encrypt {
-            // E5: marked only once the whole decryption is done. A mark that can't be saved leaves the note plain here
-            // and sealed elsewhere; decrypting it again writes the mark (`mark_half_decrypted`).
+            // E5: marked once the decryption is done here, and before anything plain is queued for sending. A mark
+            // that can't be saved leaves the note plain here, sealed elsewhere and nothing plain sent; decrypting it
+            // again writes the mark and queues it (`mark_half_decrypted`).
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
         }
+        // What waits to be sent goes in its new form: sealed records under
+        // `sealed:<doc>`, or the whole state in the clear.
+        self.requeue(self.note_docs(&id)?, encrypt)?;
         Ok(())
     }
 
@@ -874,6 +875,8 @@ impl Library {
         {
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            // Only now does the plain state go out.
+            self.requeue(self.note_docs(&id)?, false)?;
         }
         Ok(())
     }

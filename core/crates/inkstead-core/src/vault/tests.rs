@@ -1834,3 +1834,39 @@ fn decrypting_again_writes_a_missing_mark() {
         marks::SealState::Opened
     );
 }
+
+/// E5 (independent MUST 1): when a decrypted note's mark can't be saved, nothing plain is queued for sending; decrypting
+/// it again writes the mark and queues it then.
+#[test]
+fn nothing_plain_is_sent_before_the_mark_is_saved() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib
+        .hub
+        .outbox_on
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    d.lib.cache.clear_outbox().unwrap();
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
+    let plain_queued = |lib: &Library| {
+        lib.cache
+            .outbox(1000)
+            .unwrap()
+            .iter()
+            .any(|e| e.doc == doc && contains(&e.data, SECRET.as_bytes()))
+    };
+    assert!(!plain_queued(&d.lib));
+    // The retry writes the mark, and only then is the plain state queued.
+    d.lib.decrypt_item("Private/Diary.md").unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    assert!(plain_queued(&d.lib));
+}

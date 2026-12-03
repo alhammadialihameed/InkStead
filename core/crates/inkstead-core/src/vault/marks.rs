@@ -109,8 +109,23 @@ impl Marks {
     }
 }
 
-/// Records that `items` were deliberately decrypted. It's written before anything is made plain.
+/// Tests only: the next opened mark for one of these items fails to save.
+#[cfg(test)]
+pub(crate) static FAIL_NEXT_OPENED: std::sync::Mutex<Vec<String>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Records that `items` were deliberately decrypted.
 pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
+    #[cfg(test)]
+    {
+        let mut fail = FAIL_NEXT_OPENED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = fail.iter().position(|f| items.contains(&f.as_str())) {
+            fail.remove(i);
+            return Err(crate::error::Error::InvalidArgument(
+                "test: the mark can't be saved".into(),
+            ));
+        }
+    }
     Marks::load(log)?.add(log, items, "opened")
 }
 
