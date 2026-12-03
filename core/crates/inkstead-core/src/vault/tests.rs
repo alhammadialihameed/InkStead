@@ -2485,6 +2485,11 @@ fn a_decryption_on_another_device_reads_in_full_while_locked() {
     let doc = crate::doc::note::note_doc_id(&id);
     drop(b);
     let c = open_cloud(dir.path(), data_c.path(), "d-c");
+    // C reads B's records (cloud folder mode reads other devices' records on a rescan).
+    c.rescan().unwrap();
+    // Before C decrypts, the text is nowhere in the clear, so the final read can only get it from C's snapshot.
+    assert!(!readable_anywhere(dir.path(), SECRET));
+    assert!(matches!(c.log().read_doc(&doc), Err(Error::Locked)));
     c.unlock_encryption(PASSWORD).unwrap();
     c.decrypt_item(&sealed.path).unwrap();
     c.lock_encryption().unwrap();
