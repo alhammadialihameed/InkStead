@@ -934,7 +934,8 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(std::fs::read(&path).unwrap(), vec![b'x'; 4096]);
         assert_eq!(std::fs::read(&wal).unwrap(), b"CANARY-TEXT only in the log");
-        assert_eq!(std::fs::read(&shm).unwrap(), b"index");
+        // SQLite rebuilds its shared-memory index while it tries the open: it's back under its name, not kept byte for byte.
+        assert!(shm.exists());
         assert!(unreadable_in(dir.path()).is_empty(), "nothing left aside");
     }
 
