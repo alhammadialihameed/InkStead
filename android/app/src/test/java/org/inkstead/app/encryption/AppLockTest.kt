@@ -21,7 +21,11 @@ class AppLockTest {
     /** The stub's locks, which can be made unreadable. */
     private class Breakable(private val inner: LockedNotebookService) : LockedNotebookService by inner {
         var broken = false
+        var titlesBroken = false
+        var afterRemove: () -> Unit = {}
         override fun access(path: String): NotebookAccess = if (broken) throw IllegalStateException("can't read the lock") else inner.access(path)
+        override fun showsTitles(): Boolean = if (titlesBroken) throw IllegalStateException("can't read the setting") else inner.showsTitles()
+        override fun removeLock(path: String): LibraryItem = inner.removeLock(path).also { afterRemove() }
     }
 
     private val locks = Breakable(StubAppLock.StubLocks(support.service(library)!!))
@@ -226,8 +230,69 @@ class AppLockTest {
         val book = lockedNotebook()
         serviceGone = true
         assertEquals(NotebookAccess.Unknown, model.access(book))
-        assertTrue(model.mustClose(book.path))
+        // Not closed: an unknown lock covers the open notebook, so unsaved ink stays in memory.
+        assertEquals(OpenNotebookCheck.Cover, model.lockCheck(book.path))
+        assertFalse(model.mustClose(book.path))
         serviceGone = false
+    }
+
+    @Test
+    fun anOpenNotebookWhoseLockCantBeReadIsCoveredNotClosed() = runBlocking {
+        val book = lockedNotebook()
+        assertTrue(model.open(book))
+        locks.broken = true
+        val check = model.lockCheck(book.path)
+        assertEquals(OpenNotebookCheck.Cover, check)
+        model.applyCheck(book.path, check)
+        assertTrue(book.path in model.covered)
+        // Try again while it still can't be read: still covered, and it says so.
+        assertEquals(OpenNotebookCheck.Cover, model.retryCover(book.path))
+        assertTrue(book.path in model.covered)
+        assertEquals(EncryptionMessage.LockUnknown, model.takeMessage())
+        // Readable and open to the person again: the cover goes, nothing closed.
+        locks.broken = false
+        assertEquals(OpenNotebookCheck.Keep, model.retryCover(book.path))
+        assertFalse(book.path in model.covered)
+        // Readable and locked: it closes as before.
+        model.applyCheck(book.path, OpenNotebookCheck.Cover)
+        model.lockNotebooksNow()
+        assertEquals(OpenNotebookCheck.Close, model.retryCover(book.path))
+        assertFalse(book.path in model.covered)
+    }
+
+    @Test
+    fun openingWithAnUnknownLockGrantsNothing() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        locks.broken = true
+        assertTrue("the core's own open decides", model.open(book))
+        assertTrue("no system check, no grant", checks.isEmpty())
+        locks.broken = false
+        assertEquals(NotebookAccess.Authenticate, model.access(book))
+    }
+
+    @Test
+    fun aTitleSettingThatCantBeReadStopsTheCheck() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        locks.titlesBroken = true
+        assertFalse(model.open(book))
+        assertEquals(EncryptionMessage.LockUnknown, model.takeMessage())
+        assertTrue(checks.isEmpty())
+        locks.titlesBroken = false
+    }
+
+    @Test
+    fun anotherNotebookAtThePathAfterTheRemovalIsNotCertain() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        checks.clear()
+        model.removeNotebookLock(book)
+        locks.afterRemove = { swapped = true }
+        model.confirm()
+        assertEquals(EncryptionMessage.LockNotCertain, model.takeMessage())
+        swapped = false
+        locks.afterRemove = {}
     }
 
     @Test

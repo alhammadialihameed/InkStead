@@ -61,6 +61,10 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -690,19 +694,22 @@ private fun AppFrameBody(
             onDispose { if (model.systemCheck === systemCheck) model.systemCheck = null }
         }
         // A locked notebook whose lock came back ("Lock now", not used for a while), or a tab of
-        // one restored from last time, closes; the app switcher is blank while one is open.
+        // one restored from last time, closes; the app switcher is blank while one is open. One whose
+        // lock can't be read isn't closed: it stays open in memory, covered, so nothing unsaved is lost.
         LaunchedEffect(model.revision) {
             val locked = model.status.lockedNotebooks
-            if (locked.isEmpty()) return@LaunchedEffect
-            val closing = workspace.workspace.tabs.filter { tab ->
-                (workspace.docOf(tab.path) as? OpenDoc.Notebook)?.let { model.mustClose(it.path) } == true
+            if (locked.isEmpty() && model.covered.isEmpty()) return@LaunchedEffect
+            val checks = workspace.workspace.tabs.mapNotNull { tab ->
+                (workspace.docOf(tab.path) as? OpenDoc.Notebook)?.let { tab to model.lockCheck(it.path) }
             }
+            checks.forEach { (tab, check) -> model.applyCheck(tab.path, check) }
+            val closing = checks.filter { it.second == org.inkstead.app.encryption.OpenNotebookCheck.Close }.map { it.first }
             if (closing.isNotEmpty()) {
                 closing.forEach { workspace.close(it.path) }
                 snackbar.showSnackbar(uiResources.getString(R.string.applock_toast_locked))
             }
         }
-        val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks }
+        val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks || it.path in model.covered }
         LaunchedEffect(lockedOpen) { org.inkstead.app.encryption.AppLockController.of(context).lockedNotebookOpen = lockedOpen }
         // The note or notebook unlocking was for.
         LaunchedEffect(model.openRequest) { model.takeOpen()?.let { open(it) } }
@@ -1283,6 +1290,53 @@ private fun placeTitle(place: Place): String = when (place) {
 }
 
 /**
+ * A notebook whose lock couldn't be read stays open, with its editor and unsaved ink in memory, but its content is
+ * covered: hidden from the screen, from touch and from TalkBack. The cover says so, with Try again; a lock that reads
+ * as locked then closes the notebook as before.
+ */
+@Composable
+private fun NotebookLockCover(path: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val model = org.inkstead.app.encryption.LocalEncryption.current?.model
+    val covered = model != null && path in model.covered
+    val scope = rememberCoroutineScope()
+    val ink = LocalInkColors.current
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
+        if (covered && model != null) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(ink.surface)
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                    .padding(InkTokens.Spacing.s6)
+                    .testTag("notebookLockCover"),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(InkTokens.Spacing.s3, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.applock_cover_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ink.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(stringResource(R.string.applock_cover_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                org.inkstead.inkdesign.InkButton(
+                    stringResource(R.string.applock_cover_retry),
+                    {
+                        scope.launch {
+                            if (model.retryCover(path) == org.inkstead.app.encryption.OpenNotebookCheck.Close) onClose()
+                        }
+                    },
+                    style = org.inkstead.inkdesign.InkButtonStyle.Secondary,
+                    modifier = Modifier.testTag("notebookLockCoverRetry"),
+                )
+            }
+        }
+    }
+}
+
+/**
  * One open document in a workspace pane. Its own close or back calls [onClose], which closes its
  * tab; links in it open as tabs.
  */
@@ -1303,7 +1357,7 @@ private fun DocScreen(
     val scope = rememberCoroutineScope()
     Box(modifier) {
         when (doc) {
-            is OpenDoc.Notebook -> NotebookHost(repository, doc, onClose, onPage = { onPage(doc.path, it) }) { t ->
+            is OpenDoc.Notebook -> NotebookLockCover(doc.path, onClose) { NotebookHost(repository, doc, onClose, onPage = { onPage(doc.path, it) }) { t ->
                 // An ink link (PAG-12) to a page of another notebook, a note or a document.
                 when (t.kind) {
                     "page" -> scope.launch {
@@ -1314,7 +1368,7 @@ private fun DocScreen(
                     "document" -> onDocument(OpenDoc.Document(t.path, t.page))
                     else -> openPath(t.path, null)
                 }
-            }
+            } }
             is OpenDoc.Document -> DocumentHost(repository, doc, onClose)
             is OpenDoc.Note -> MarkdownEditorScreen(
                 repository = repository,

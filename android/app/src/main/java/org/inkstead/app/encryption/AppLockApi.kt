@@ -78,6 +78,18 @@ object PlainAppLockRules : AppLockRules {
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */
+/** What an open notebook needs after its lock was read again. */
+enum class OpenNotebookCheck {
+    /** Not locked, or already open to the person: it stays as it is. */
+    Keep,
+
+    /** Locked: it closes. */
+    Close,
+
+    /** Its lock can't be read: it stays open in memory, with its content covered, until Try again can read it. */
+    Cover,
+}
+
 enum class NotebookAccess {
     Open,
 

@@ -33,4 +33,7 @@
     <!-- A notebook lock that can't be read. Provisional until approved. -->
     <string name="applock_toast_unknown">Couldn\'t check this notebook\'s lock. Nothing was changed. Try again.</string>
     <string name="applock_toast_not_certain">The lock may not have been removed. Check the notebook before you go on.</string>
+    <string name="applock_cover_title">Couldn\'t check this notebook\'s lock</string>
+    <string name="applock_cover_body">Its pages are hidden until the lock can be read. It stays open, so nothing unsaved is lost.</string>
+    <string name="applock_cover_retry">Try again</string>
 </resources>

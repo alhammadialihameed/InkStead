@@ -243,7 +243,10 @@ class EncryptionModel(
     /** Asks the system for the person, then lets the locked notebook open. */
     private suspend fun checkAndGrant(purpose: CheckPurpose, item: LibraryItem): Boolean {
         val check = systemCheck ?: return false
-        val shown = item.name.takeIf { withContext(io) { locks()?.showsTitles() } == true }
+        val shown = shownName(item).getOrElse {
+            message = EncryptionMessage.LockUnknown
+            return false
+        }
         if (!check.check(purpose, shown)) return false
         return grant(item)
     }
@@ -300,7 +303,10 @@ class EncryptionModel(
             message = EncryptionMessage.Failed
             return
         }
-        val shown = item.name.takeIf { withContext(io) { locks()?.showsTitles() } == true }
+        val shown = shownName(item).getOrElse {
+            message = EncryptionMessage.LockUnknown
+            return
+        }
         if (!check.check(CheckPurpose.RemoveLock, shown)) return
         if (!sameNotebook(item)) {
             message = EncryptionMessage.LockUnknown
@@ -321,9 +327,43 @@ class EncryptionModel(
         refresh()
     }
 
-    /** True when the open notebook at [path] is locked, or its lock can't be read now, and may no longer show. */
-    suspend fun mustClose(path: String): Boolean =
-        path in status.lockedNotebooks && access(path) != NotebookAccess.Open
+    /**
+     * What an open notebook at [path] needs now. Locked: it closes. Its lock can't be read: it stays open in memory
+     * but covered, so nothing unsaved is lost and nothing shows ([covered]); Try again reads the lock again.
+     */
+    suspend fun lockCheck(path: String): OpenNotebookCheck {
+        if (path !in status.lockedNotebooks) return OpenNotebookCheck.Keep
+        return when (runCatching { access(path) }.getOrDefault(NotebookAccess.Unknown)) {
+            NotebookAccess.Open -> OpenNotebookCheck.Keep
+            NotebookAccess.Unknown -> OpenNotebookCheck.Cover
+            else -> OpenNotebookCheck.Close
+        }
+    }
+
+    /** True when the open notebook at [path] is locked and may no longer show. One whose lock can't be read is covered. */
+    suspend fun mustClose(path: String): Boolean = lockCheck(path) == OpenNotebookCheck.Close
+
+    /** Open notebooks whose lock couldn't be read: kept in memory, with their content covered. */
+    var covered by mutableStateOf(emptySet<String>())
+        private set
+
+    /** Applies [check] to the open notebook at [path]: covers it, or takes the cover away. */
+    fun applyCheck(path: String, check: OpenNotebookCheck) {
+        covered = if (check == OpenNotebookCheck.Cover) covered + path else covered - path
+    }
+
+    /** Try again on a cover: reads the lock again. Still unreadable stays covered and says so. */
+    suspend fun retryCover(path: String): OpenNotebookCheck {
+        refresh()
+        val check = lockCheck(path)
+        applyCheck(path, check)
+        if (check == OpenNotebookCheck.Cover) message = EncryptionMessage.LockUnknown
+        return check
+    }
+
+    /** The name the system's prompt may show: null when titles are hidden; a failure when that can't be read. */
+    private suspend fun shownName(item: LibraryItem): Result<String?> =
+        runCatching { withContext(io) { locks()?.showsTitles() } }.map { if (it == true) item.name else null }
 
     /** The confirm dialog's button. */
     suspend fun confirm() {
