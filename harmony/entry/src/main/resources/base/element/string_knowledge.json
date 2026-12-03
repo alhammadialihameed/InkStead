@@ -377,6 +377,10 @@
       "value": "Notifications are off, so reminders won't show."
     },
     {
+      "name": "kn_reminder_state_unread",
+      "value": "Reminders on this tablet aren't being updated: their saved list can't be read. Reminders already set still ring."
+    },
+    {
       "name": "kn_open_daily",
       "value": "Open daily note"
     },

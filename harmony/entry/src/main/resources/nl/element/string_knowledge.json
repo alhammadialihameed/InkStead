@@ -377,6 +377,10 @@
       "value": "Meldingen staan uit, dus herinneringen verschijnen niet."
     },
     {
+      "name": "kn_reminder_state_unread",
+      "value": "Herinneringen op deze tablet worden niet bijgewerkt: de opgeslagen lijst kan niet worden gelezen. Herinneringen die al zijn ingesteld, gaan nog af."
+    },
+    {
       "name": "kn_open_daily",
       "value": "Dagnotitie openen"
     },

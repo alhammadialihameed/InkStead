@@ -118,6 +118,11 @@ export class ReminderScheduler {
     }
   }
 
+  /** True while this device's saved reminder list can't be read: no new reminder is set until it can (1034-6). */
+  static stateUnreadable(context: common.Context): boolean {
+    return ReminderScheduler.state(context) === undefined;
+  }
+
   /** False when it couldn't be saved. */
   static save(context: common.Context, state: ReminderState): boolean {
     const s = ReminderScheduler.store(context);

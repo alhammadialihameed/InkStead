@@ -167,9 +167,12 @@ export struct KnowledgeSettingsSection {
   /** Bumped after each change so the rows read their values again. */
   @State epoch: number = 0;
   @State notificationsOff: boolean = false;
+  /** This tablet's saved reminder list can't be read: no new reminder is set until it can (1034-6). */
+  @State reminderStateUnread: boolean = false;
   private all: SettingGroup[] = groups();
 
   aboutToAppear(): void {
+    this.reminderStateUnread = ReminderScheduler.stateUnreadable(this.ability());
     ReminderScheduler.notificationsAllowed(this.ability(), false).then((allowed: boolean) => {
       this.notificationsOff = !allowed;
     }).catch(() => {
@@ -199,6 +202,13 @@ export struct KnowledgeSettingsSection {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
+      }
+      if (this.reminderStateUnread) {
+        Text($r('app.string.kn_reminder_state_unread'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
+          .id('reminderStateUnread')
       }
     }
     .width('100%')
