@@ -1941,24 +1941,41 @@ fn a_sealing_wins_over_an_opening_that_never_saw_it() {
     assert_eq!(state(&b.lib), marks::SealState::Opened);
 }
 
-/// E5 (independent should 5): a plain record of a document that the marks no longer prove decrypted counts for a
-/// reseal, which then seals it.
+/// E5 (independent should 5): a peer's sealed record survives local decryption. When a new sealing invalidates
+/// the opening, the local plain records need to be sealed again.
 #[test]
 fn a_plain_record_of_an_unproven_note_needs_a_reseal() {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
     let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
     let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let log = d.lib.log();
+    let peer = crate::crdt::log::CrdtLog::new(
+        log.root().to_owned(),
+        crate::DeviceId::parse("d-peer").unwrap(),
+    );
+    let sealed = log
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("peer edit before decryption"),
+        )
+        .unwrap();
+    peer.append_sealed(&doc, &sealed).unwrap();
     d.lib.decrypt_item(&item.path).unwrap();
+    assert_eq!(log.sealed_records(&doc).unwrap(), vec![sealed]);
+    assert!(!log.stays_sealed(&doc).unwrap());
     // Plain edits after the decryption.
     let note = d.lib.open_note("Private/Diary.md").unwrap();
     let end = note.text().encode_utf16().count() as u32;
     note.replace(end, 0, "CANARY-AFTER-DECRYPT\n").unwrap();
     note.save().unwrap();
     drop(note);
-    // The note's old sealed records are still in the log, next to the new plain ones. A sealing this device's opening
-    // never saw (another device): nothing proves the decryption any more.
+    // A sealing the opening never saw invalidates the opening for the peer record.
     marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    assert!(log.stays_sealed(&doc).unwrap());
     assert!(d.lib.log().needs_reseal().unwrap());
     d.lib.log().reseal(&HashSet::new()).unwrap();
     assert!(!readable_anywhere(
