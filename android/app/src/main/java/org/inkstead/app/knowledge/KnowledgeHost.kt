@@ -138,8 +138,20 @@ fun KnowledgeAppEffects(
     }
     val lock = org.inkstead.app.encryption.AppLockController.of(context)
 
-    /** Opens what was just made. When the app locked meanwhile it opens after the unlock, and is never made twice. */
-    suspend fun openMade(path: String) = OutsideOpen.untilOpened({ lock.locked }) { openFromOutside(path, null, null) {} }
+    /**
+     * Opens what was just made. When the app locked meanwhile it opens after the unlock, and is never made twice. If
+     * this screen is made again before the unlock, the new one opens it (1019-8).
+     */
+    suspend fun openMadeNote(note: OutsideOpen.Made) =
+        OutsideOpen.openMade(note, { lock.locked }) { opened -> openFromOutside(note.path, null, null, opened) }
+
+    suspend fun openMade(path: String) = openMadeNote(OutsideOpen.Made(repository.library, path))
+    LaunchedEffect(repository) {
+        // Undispatched: each note is waited for at once, so another window that starts now doesn't take it too.
+        for (note in OutsideOpen.leftMade(repository.library)) {
+            launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { openMadeNote(note) }
+        }
+    }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(repository) {
         if (launched) return@LaunchedEffect
