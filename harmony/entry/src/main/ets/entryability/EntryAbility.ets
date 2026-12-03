@@ -123,7 +123,7 @@ export default class EntryAbility extends UIAbility {
     failLibraryOpenForTest();
   }
 
-    private testScan(want: Want): void {
+  private testScan(want: Want): void {
     const folder = want.parameters?.['scan.samples'];
     if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {
       return;

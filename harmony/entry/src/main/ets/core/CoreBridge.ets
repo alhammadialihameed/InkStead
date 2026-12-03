@@ -483,6 +483,8 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   rootPath = native ? path : '';
   folderUnreachable = false;
   openFailure = '';
+  // Other processes (backup work) can go on again too.
+  OpenFailureStore.set(context, false);
   if (native) {
     // The default folder keeps its own setting (''), and with it the index folder it always had.
     DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
