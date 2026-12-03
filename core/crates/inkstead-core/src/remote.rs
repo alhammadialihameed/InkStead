@@ -118,10 +118,12 @@ impl Library {
             }
         }
         // An encrypted note can't be written while locked: it waits for
-        // the next unlock.
+        // the next unlock. E5: so does a document with sealed records and no decryption mark, or one whose state can't
+        // be told, also when its id is missing from the sealed set.
         if !vault.is_unlocked() {
+            let log = self.log();
             updates.retain(|(doc, _)| {
-                if vault.is_sealed(doc) {
+                if vault.is_sealed(doc) || log.stays_sealed(doc).unwrap_or(true) {
                     vault.mark_pending(doc);
                     false
                 } else {

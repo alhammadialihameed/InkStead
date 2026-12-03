@@ -1870,3 +1870,23 @@ fn nothing_plain_is_sent_before_the_mark_is_saved() {
     );
     assert!(plain_queued(&d.lib));
 }
+
+/// E5 (independent MUST 2): locked, another device's update for a note with sealed records whose id is missing from
+/// the sealed set goes through the whole batch without being used plain, and the batch doesn't fail.
+#[test]
+fn a_locked_batch_never_uses_an_unknown_note_plain() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.lock_encryption().unwrap();
+    d.lib.log().vault().remove_sealed(id.as_str());
+    d.lib
+        .apply_remote_batch(&[(doc.clone(), update_with("CANARY-BATCH-LOCKED"))])
+        .unwrap();
+    assert!(!readable_anywhere(d.root(), "CANARY-BATCH-LOCKED"));
+    assert!(!readable_anywhere(d._data.path(), "CANARY-BATCH-LOCKED"));
+    // It waits for the next unlock.
+    assert!(d.lib.log().vault().take_pending().contains(&doc));
+}
