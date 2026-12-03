@@ -152,6 +152,15 @@ fun KnowledgeAppEffects(
             launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { openMadeNote(note) }
         }
     }
+    // A note whose old wait ends after this screen looked is handed on here (1019-11).
+    androidx.compose.runtime.DisposableEffect(repository) {
+        val stop = OutsideOpen.addTaker(
+            OutsideOpen.Taker(repository.library) { note ->
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { openMadeNote(note) }
+            },
+        )
+        onDispose { stop() }
+    }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(repository) {
         if (launched) return@LaunchedEffect
