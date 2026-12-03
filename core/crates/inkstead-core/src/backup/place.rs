@@ -193,7 +193,11 @@ fn place_new(part: &Path, dest: &Path) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_there()),
         Err(_) => {}
     }
-    let mut out = match fs::OpenOptions::new().write(true).create_new(true).open(dest) {
+    let mut out = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)
+    {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_there()),
         Err(e) => return Err(e).at(dest),

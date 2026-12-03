@@ -310,12 +310,7 @@ impl Stored {
 /// place the run started with (`run` holds its settings). The current
 /// settings stay as they are; only the result is added. When the place
 /// changed or was removed in the meantime, the result is dropped.
-fn record_to(
-    path: &Path,
-    run: Stored,
-    made_ms: Option<i64>,
-    error: Option<String>,
-) -> Result<()> {
+fn record_to(path: &Path, run: Stored, made_ms: Option<i64>, error: Option<String>) -> Result<()> {
     let Some(mut s) = read_stored(path).filter(|now| now.place_key() == run.place_key()) else {
         crate::crash::log_event("backup.result_dropped", None);
         return Ok(());
@@ -1477,7 +1472,12 @@ mod tests {
         let mut v: Vec<(String, Vec<u8>)> = fs::read_dir(dir)
             .unwrap()
             .flatten()
-            .map(|e| (e.file_name().to_string_lossy().into_owned(), fs::read(e.path()).unwrap()))
+            .map(|e| {
+                (
+                    e.file_name().to_string_lossy().into_owned(),
+                    fs::read(e.path()).unwrap(),
+                )
+            })
             .collect();
         v.sort();
         v
@@ -1525,7 +1525,11 @@ mod tests {
 
         // Only the key file of an encrypted one is there: nothing is written.
         let identity = age::x25519::Identity::generate();
-        let keys: Keys = (identity.to_public(), "identity".into(), Some("recovery".into()));
+        let keys: Keys = (
+            identity.to_public(),
+            "identity".into(),
+            Some("recovery".into()),
+        );
         let stem = backup_stem(&encrypted_backup_name("Notes", at)).to_owned();
         fs::write(folder.join(format!("{stem}{RECOVERY_SUFFIX}")), b"kept").unwrap();
         let before = names_in(&folder);

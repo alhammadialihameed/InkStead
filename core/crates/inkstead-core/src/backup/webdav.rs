@@ -771,11 +771,17 @@ mod tests {
         ) -> axum::response::Response {
             let path = uri.path().to_owned();
             let mut files = files.lock().unwrap();
-            let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+            let header = |name: &str| {
+                headers
+                    .get(name)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
             match method.as_str() {
                 "MKCOL" => S::CREATED.into_response(),
                 "PUT" => {
-                    if header("if-none-match").as_deref() == Some("*") && files.contains_key(&path) {
+                    if header("if-none-match").as_deref() == Some("*") && files.contains_key(&path)
+                    {
                         return S::PRECONDITION_FAILED.into_response();
                     }
                     files.insert(path, body.to_vec());
@@ -823,7 +829,10 @@ mod tests {
                 axum::serve(listener, app).await.unwrap();
             });
         });
-        (files, format!("http://127.0.0.1:{port}/remote.php/dav/files/demo/"))
+        (
+            files,
+            format!("http://127.0.0.1:{port}/remote.php/dav/files/demo/"),
+        )
     }
 
     #[test]
@@ -832,11 +841,17 @@ mod tests {
         let dav = Dav::new(&base, "demo", "pw").unwrap();
         let rt = crate::sync::runtime();
         let at = "/remote.php/dav/files/demo/Inkstead/Inkstead-Notes-2026-12-03T0300.zip";
-        files.lock().unwrap().insert(at.to_owned(), b"first".to_vec());
+        files
+            .lock()
+            .unwrap()
+            .insert(at.to_owned(), b"first".to_vec());
 
         // One request.
         let err = rt
-            .block_on(dav.put_new("Inkstead/Inkstead-Notes-2026-12-03T0300.zip", b"second".to_vec()))
+            .block_on(dav.put_new(
+                "Inkstead/Inkstead-Notes-2026-12-03T0300.zip",
+                b"second".to_vec(),
+            ))
             .unwrap_err();
         assert!(err.to_string().contains("already there"), "{err}");
         assert_eq!(files.lock().unwrap().get(at).unwrap(), b"first");
@@ -853,9 +868,14 @@ mod tests {
         assert_eq!(files.lock().unwrap().get(at).unwrap(), b"first");
 
         // A new name is written.
-        rt.block_on(dav.put_new("Inkstead/new.zip", b"new".to_vec())).unwrap();
+        rt.block_on(dav.put_new("Inkstead/new.zip", b"new".to_vec()))
+            .unwrap();
         assert_eq!(
-            files.lock().unwrap().get("/remote.php/dav/files/demo/Inkstead/new.zip").unwrap(),
+            files
+                .lock()
+                .unwrap()
+                .get("/remote.php/dav/files/demo/Inkstead/new.zip")
+                .unwrap(),
             b"new"
         );
     }

@@ -121,7 +121,12 @@ fn a_finished_copy_counts_only_for_the_place_it_was_made_for() {
         .lib
         .make_backup_in(staging.path().join("two").to_str().unwrap())
         .unwrap();
-    assert!(a.lib.finish_backup(&present[0], "", &present).unwrap().is_empty());
+    assert!(
+        a.lib
+            .finish_backup(&present[0], "", &present)
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(a.lib.backup_settings().last_backup_ms, 0);
 
     // The backup made for this place counts; nothing is to be deleted.
