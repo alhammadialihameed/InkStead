@@ -163,6 +163,10 @@
     {
       "name": "private_works_now",
       "value": "De instelling van Inkstead om dit scherm te verbergen werkt weer."
+    },
+    {
+      "name": "quicknote_not_opened",
+      "value": "Inkstead heeft de snelle notitie niet geopend, omdat niet kon worden gecontroleerd of het nog de nieuwe notitie was."
     }
   ]
 }

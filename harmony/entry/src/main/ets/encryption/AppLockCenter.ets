@@ -31,7 +31,7 @@ import { PrivacyCover } from './PrivacyCover';
 import { EncryptionCenter } from './EncryptionCenter';
 import { LockPreferences } from './LockPreferences';
 import { LockChange, LockSetting } from './LockSetting';
-import { PromptWait } from './PromptWait';
+import { PromptWait, SettingCheck } from './PromptWait';
 import { QuickNote, UnsavedQuickNotes } from './QuickNote';
 import { WindowPrivacy } from './PrivateView';
 import { LockState, WindowPlace } from './LockState';
@@ -132,6 +132,8 @@ export class AppLockCenter {
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
   private static promptWait: PromptWait | undefined = undefined;
+  /** A change of the setting that waits for the system's prompt. */
+  private static settingCheck: SettingCheck = new SettingCheck((wait: PromptWait) => AppLockCenter.endWait(wait));
   /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
   static onTurned: (() => void) | undefined = undefined;
 
@@ -420,25 +422,34 @@ export class AppLockCenter {
    * Changes the setting with `edit` once that is really saved. A change that weakens the lock (off, later, quick
    * capture while locked) first asks for the device's own unlock. Unless it is 'saved', nothing changed.
    */
-  static async change(edit: (now: AppLock) => AppLock, reason: string): Promise<LockChange> {
+  static async change(edit: (now: AppLock) => AppLock, reason: string, owner: Object): Promise<LockChange> {
     const saved = AppLockCenter.saved;
     if (saved === undefined) {
       return 'failed';
     }
+    // An older change whose prompt never answered ends as not changed, so this one gets its turn.
+    AppLockCenter.settingCheck.changeAsked();
     return saved.change(edit, async (now: AppLock, next: AppLock): Promise<boolean> =>
-      !weakensAppLock(now, next) || await AppLockCenter.check(reason));
+      !weakensAppLock(now, next) || await AppLockCenter.settingCheck.ask(owner, () => AppLockCenter.startCheck(reason)));
   }
 
   /** Turns the lock on after one check, so nobody locks themselves out, and once that is really saved. */
-  static async turnOn(reason: string): Promise<LockChange> {
+  static async turnOn(reason: string, owner: Object): Promise<LockChange> {
     const saved = AppLockCenter.saved;
     if (saved === undefined) {
       return 'failed';
     }
+    AppLockCenter.settingCheck.changeAsked();
     return saved.change((now: AppLock): AppLock => {
       const next: AppLock = { on: true, afterMinutes: now.afterMinutes, quickCapture: now.quickCapture };
       return next;
-    }, async (): Promise<boolean> => AppLockCenter.available() && await AppLockCenter.check(reason));
+    }, async (): Promise<boolean> => AppLockCenter.available() &&
+      await AppLockCenter.settingCheck.ask(owner, () => AppLockCenter.startCheck(reason)));
+  }
+
+  /** The screen that asked for a change is gone: if its change still waits for the prompt, it isn't made. */
+  static settingScreenGone(owner: Object): void {
+    AppLockCenter.settingCheck.gone(owner);
   }
 
   // Coming and going (EntryAbility with '', and each WindowAbility with its window id)
@@ -654,6 +665,11 @@ export class AppLockCenter {
 
   /** The face, fingerprint or PIN, as the system asks for it; true when the person passed. */
   static check(title: string): Promise<boolean> {
+    return AppLockCenter.startCheck(title).passed;
+  }
+
+  /** The system's prompt, with its wait. */
+  private static startCheck(title: string): PromptWait {
     const wait = new PromptWait();
     try {
       const challenge = new Uint8Array(16);
@@ -685,7 +701,15 @@ export class AppLockCenter {
       hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
       wait.cancel();
     }
-    return wait.passed;
+    return wait;
+  }
+
+  /** Ends `wait`, and takes its prompt away if it's still the one shown. */
+  private static endWait(wait: PromptWait): void {
+    if (AppLockCenter.promptWait === wait) {
+      AppLockCenter.cancelCheck();
+    }
+    wait.cancel();
   }
 
   /** Takes the system's prompt away: a quick capture shows its note over the lock screen instead. */

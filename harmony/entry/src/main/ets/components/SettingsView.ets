@@ -288,6 +288,11 @@ export struct SettingsView {
   /** The core's Rust crates under Licenses (flow 8). */
   private crateCount: number = coreCrates(getContext(this)).length;
 
+  aboutToDisappear(): void {
+    // A change still waiting for the system's prompt ends unchanged, so later changes don't wait for it.
+    AppLockCenter.settingScreenGone(this);
+  }
+
   aboutToAppear(): void {
     this.reloadEncryption();
     this.reloadLocation();
@@ -1663,7 +1668,7 @@ export struct SettingsView {
     } catch (e) {
       reason = '';
     }
-    AppLockCenter.turnOn(reason).then((r: LockChange) => {
+    AppLockCenter.turnOn(reason, this).then((r: LockChange) => {
       lockChangeDone(r);
       this.reloadLock();
     });
@@ -1677,7 +1682,7 @@ export struct SettingsView {
     } catch (e) {
       reason = '';
     }
-    AppLockCenter.change(edit, reason).then((r: LockChange) => {
+    AppLockCenter.change(edit, reason, this).then((r: LockChange) => {
       lockChangeDone(r);
       this.reloadLock();
     });

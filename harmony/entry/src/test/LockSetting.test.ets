@@ -5,6 +5,7 @@ import { AppLock } from 'libinkstead_ohos.so';
 import { PlainAppLockRules, turnedOff, weakensAppLock, withAfter, withQuickCapture } from
   '../main/ets/encryption/AppLockModel';
 import { LockChange, LockSetting, LockStorage } from '../main/ets/encryption/LockSetting';
+import { PromptWait, SettingCheck } from '../main/ets/encryption/PromptWait';
 
 /** What is on the device. It outlives a FakeStorage, as it outlives the app's process. */
 class FakeDisk {
@@ -93,6 +94,30 @@ async function later(): Promise<void> {
   await new Promise<void>((resolve: () => void) => {
     setTimeout(() => resolve(), 5);
   });
+}
+
+/** The screen that asked for a change. */
+class FakeScreen {
+  name: string = '';
+}
+
+/** The change's result, or 'waits' when it still hasn't come a moment later. */
+async function soon(change: Promise<LockChange>): Promise<string> {
+  const result: Promise<string> = change.then((r: LockChange): string => r);
+  const waits: Promise<string> = later().then((): string => 'waits');
+  return Promise.race<string>([result, waits]);
+}
+
+/** A prompt that the system never answers. */
+function silent(): PromptWait {
+  return new PromptWait();
+}
+
+/** A prompt that the person passes. */
+function passed(): PromptWait {
+  const wait = new PromptWait();
+  wait.result(true);
+  return wait;
 }
 
 /** A start of the app: a new LockSetting that reads what the device has. */
@@ -348,6 +373,61 @@ export default function lockSettingTest() {
       expect(locks).assertEqual(0);
       expect(setting.value().on).assertFalse();
       expect(afterRestart(disk)).assertEqual(ON);
+    });
+
+    it('aChangeWhosePromptNeverAnswersEndsUnchangedWhenAnotherIsAsked', 0, async () => {
+      const disk = new FakeDisk();
+      disk.text = ON;
+      const setting = start(new FakeStorage(disk));
+      let ended = 0;
+      const check = new SettingCheck((wait: PromptWait) => {
+        ended++;
+        wait.cancel();
+      });
+      const screen = new FakeScreen();
+      const first = setting.change(turnedOff, (): Promise<boolean> => check.ask(screen, silent));
+      expect(await soon(first)).assertEqual('waits');
+      // The person tries again.
+      check.changeAsked();
+      const second = setting.change(turnedOff, (): Promise<boolean> => check.ask(screen, passed));
+      expect(await soon(first)).assertEqual('refused');
+      expect(await soon(second)).assertEqual('saved');
+      expect(ended).assertEqual(1);
+      expect(start(new FakeStorage(disk)).value().on).assertFalse();
+    });
+
+    it('aChangeWhosePromptNeverAnswersEndsUnchangedWhenItsScreenGoes', 0, async () => {
+      const disk = new FakeDisk();
+      disk.text = ON;
+      const setting = start(new FakeStorage(disk));
+      const check = new SettingCheck((wait: PromptWait) => wait.cancel());
+      const screen = new FakeScreen();
+      const first = setting.change(turnedOff, (): Promise<boolean> => check.ask(screen, silent));
+      // Another screen going away doesn't end it.
+      check.gone(new FakeScreen());
+      expect(await soon(first)).assertEqual('waits');
+      check.gone(screen);
+      expect(await soon(first)).assertEqual('refused');
+      expect(setting.value().on).assertTrue();
+      // The next change gets its turn.
+      expect(await soon(setting.change(turnedOn, yes))).assertEqual('saved');
+      expect(start(new FakeStorage(disk)).value().on).assertTrue();
+    });
+
+    it('aPromptThatWasEndedNeverChangesTheSettingWithALateYes', 0, async () => {
+      const disk = new FakeDisk();
+      disk.text = ON;
+      const setting = start(new FakeStorage(disk));
+      const check = new SettingCheck((wait: PromptWait) => wait.cancel());
+      const prompt = new PromptWait();
+      const first = setting.change(turnedOff, (): Promise<boolean> => check.ask(new FakeScreen(), () => prompt));
+      await later();
+      check.changeAsked();
+      // The system's yes comes after the change was ended.
+      prompt.result(true);
+      expect(await soon(first)).assertEqual('refused');
+      expect(setting.value().on).assertTrue();
+      expect(start(new FakeStorage(disk)).value().on).assertTrue();
     });
   });
 }

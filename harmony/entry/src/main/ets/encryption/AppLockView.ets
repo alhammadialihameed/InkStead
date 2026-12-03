@@ -164,6 +164,11 @@ export struct AppLockSettingsView {
   onBack: () => void = () => {
   };
 
+  aboutToDisappear(): void {
+    // A change still waiting for the system's prompt ends unchanged, so later changes don't wait for it.
+    AppLockCenter.settingScreenGone(this);
+  }
+
   aboutToAppear(): void {
     this.reload();
   }
@@ -287,7 +292,7 @@ export struct AppLockSettingsView {
       return;
     }
     // One check first, so nobody locks themselves out.
-    AppLockCenter.turnOn(text(getContext(this), $r('app.string.applock_check_turn_on'))).then((r: LockChange) => {
+    AppLockCenter.turnOn(text(getContext(this), $r('app.string.applock_check_turn_on')), this).then((r: LockChange) => {
       lockChangeDone(r);
       this.reload();
     });
@@ -295,7 +300,7 @@ export struct AppLockSettingsView {
 
   /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private change(edit: (now: AppLock) => AppLock): void {
-    AppLockCenter.change(edit, text(getContext(this), $r('app.string.applock_check_change'))).then((r: LockChange) => {
+    AppLockCenter.change(edit, text(getContext(this), $r('app.string.applock_check_change')), this).then((r: LockChange) => {
       lockChangeDone(r);
       this.reload();
     });

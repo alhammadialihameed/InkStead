@@ -50,6 +50,8 @@ export class QuickNote {
   private newNotes: number = 0;
   /** A new note was made that can't be used. Trying again would only make more of them. */
   private stuck: boolean = false;
+  /** That note's path, to use it on the next try while it's still new, instead of making another one. */
+  private made: string = '';
   /** The person's text. */
   text: string;
 
@@ -134,11 +136,15 @@ export class QuickNote {
   /** From here on, a new note gets the text. The old one stays as it is. */
   private toNewNote(): void {
     this.left = true;
+    if (this.made.length > 0 && this.adopt(this.made)) {
+      return;
+    }
     if (this.newNotes >= NEW_NOTES) {
       throw new Error('too many new notes');
     }
     const path = this.store.create();
     this.newNotes++;
+    this.made = path;
     // From here on, a note was made. Until it is known which one that is, another one isn't made by itself, and the
     // path isn't enough to come back to it.
     this.stuck = true;
@@ -148,12 +154,46 @@ export class QuickNote {
       throw new Error('the new note has no id');
     }
     this.stuck = false;
+    this.made = '';
     this.path = path;
     this.id = id;
     this.written = file.text();
     // Nothing of the person's text is in it yet.
     this.saved = '';
     this.left = false;
+  }
+
+  /**
+   * The note made on an earlier try, when it can be used now and still has only what a new note has: nothing in it can
+   * be lost or shown. False when it has more by now, or is gone: then it's left as it is. When it can't be used yet,
+   * this throws, so no other note is made, and the text stays here.
+   */
+  private adopt(path: string): boolean {
+    let file: QuickNoteFile;
+    try {
+      file = this.store.open(path);
+    } catch (e) {
+      // Gone: a new one may be made.
+      this.made = '';
+      return false;
+    }
+    const id = file.id();
+    const text = file.text();
+    if (!isNewNoteText(text)) {
+      // Something else wrote to it, or another note is there now.
+      this.made = '';
+      return false;
+    }
+    if (id.length === 0) {
+      throw new Error('the new note has no id yet');
+    }
+    this.made = '';
+    this.path = path;
+    this.id = id;
+    this.written = text;
+    this.saved = '';
+    this.left = false;
+    return true;
   }
 
   private write(file: QuickNoteFile): void {
@@ -193,6 +233,32 @@ export class QuickNote {
     return unit >= 0xD800 && unit <= 0xDBFF;
   }
 }
+
+/**
+ * After the unlock: whether a capture's note that couldn't be checked when it was made may open (HC-14). Only while
+ * the note at its path still has an id and only what a new note has: by then another note can be at that path, and
+ * its text may not show. Plain logic.
+ */
+export function captureMayOpen(store: QuickNoteStore, path: string): boolean {
+  try {
+    const file = store.open(path);
+    return file.id().length > 0 && isNewNoteText(file.text());
+  } catch (e) {
+    return false;
+  }
+}
+
+/** What a new typed note has: nothing, or only its title line, as the core makes it. */
+export function isNewNoteText(text: string): boolean {
+  if (text.length === 0) {
+    return true;
+  }
+  const end = text.indexOf('\n');
+  return text.startsWith('# ') && (end < 0 || end === text.length - 1);
+}
+
+/** The action of a waiting 'open' that a capture left: it only opens after captureMayOpen. */
+export const CAPTURE_TO_CHECK: string = 'capture';
 
 /**
  * Done and Back on the quick note. The first time that its text can't be saved, it stays open and says so. When nothing

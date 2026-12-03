@@ -163,6 +163,10 @@
     {
       "name": "private_works_now",
       "value": "Inkstead's setting to hide this screen works again."
+    },
+    {
+      "name": "quicknote_not_opened",
+      "value": "Inkstead didn't open the quick note, because it couldn't check that it was still the new note."
     }
   ]
 }

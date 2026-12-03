@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
+  captureMayOpen,
+  isNewNoteText,
   QuickNote,
   QuickNoteDone,
   QuickNoteFile,
@@ -279,26 +281,85 @@ export default function quickNoteTest() {
     });
 
     it('aNewNoteThatCannotBeUsedIsNotMadeAgainAndAgain', 0, () => {
-      for (const bad of ['no id', 'not usable']) {
-        const lib = new FakeLibrary();
-        const quick = capture(lib);
-        lib.note(PATH).body = CANARY;
-        quick.text = '# Now\nMine';
-        lib.badNotes = bad;
-        for (let i = 0; i < 5; i++) {
-          expect(quick.save()).assertFalse();
-        }
-        expect(lib.made).assertEqual(2);
-        expect(lib.note(PATH).body).assertEqual(CANARY);
-        // Only when the person asks, once each time.
+      // One that isn't usable here, as in an encrypted folder, has no path to come back to.
+      const lib = new FakeLibrary();
+      const quick = capture(lib);
+      lib.note(PATH).body = CANARY;
+      quick.text = '# Now\nMine';
+      lib.badNotes = 'not usable';
+      for (let i = 0; i < 5; i++) {
+        expect(quick.save()).assertFalse();
+      }
+      expect(lib.made).assertEqual(2);
+      expect(lib.note(PATH).body).assertEqual(CANARY);
+      // Only when the person asks, once each time.
+      expect(quick.save(true)).assertFalse();
+      expect(quick.save()).assertFalse();
+      expect(lib.made).assertEqual(3);
+      lib.badNotes = '';
+      expect(quick.save(true)).assertTrue();
+      expect(lib.made).assertEqual(4);
+      expect(lib.filesWith('Mine')).assertEqual(1);
+    });
+
+    it('theNewNoteOfAnEarlierTryIsUsedInsteadOfAnother', 0, () => {
+      const lib = new FakeLibrary();
+      const quick = capture(lib);
+      lib.note(PATH).body = CANARY;
+      quick.text = '# Now\nMine';
+      // It's made, but it has no id yet.
+      lib.badNotes = 'no id';
+      expect(quick.save()).assertFalse();
+      expect(lib.made).assertEqual(2);
+      lib.badNotes = '';
+      // Each try, also when the person asks, comes back to that one.
+      for (let i = 0; i < 5; i++) {
         expect(quick.save(true)).assertFalse();
         expect(quick.save()).assertFalse();
-        expect(lib.made).assertEqual(3);
-        lib.badNotes = '';
-        expect(quick.save(true)).assertTrue();
-        expect(lib.made).assertEqual(4);
-        expect(lib.filesWith('Mine')).assertEqual(1);
       }
+      expect(lib.made).assertEqual(2);
+      lib.note('Inbox/Now 2.md').noteId = 'id2';
+      expect(quick.save(true)).assertTrue();
+      expect(lib.made).assertEqual(2);
+      expect(lib.note('Inbox/Now 2.md').file).assertEqual('# Now\nMine');
+      expect(lib.note(PATH).body).assertEqual(CANARY);
+    });
+
+    it('theNewNoteOfAnEarlierTryIsLeftWhenItHasMoreByNow', 0, () => {
+      const lib = new FakeLibrary();
+      const quick = capture(lib);
+      lib.note(PATH).body = CANARY;
+      quick.text = '# Now\nMine';
+      lib.badNotes = 'no id';
+      expect(quick.save()).assertFalse();
+      lib.badNotes = '';
+      // Something else wrote to it meanwhile: it stays as it is, and the text goes to another new note.
+      const earlier = lib.note('Inbox/Now 2.md');
+      earlier.noteId = 'id2';
+      earlier.body = `# Now\n${CANARY}`;
+      expect(quick.save(true)).assertTrue();
+      expect(lib.made).assertEqual(3);
+      expect(earlier.body).assertEqual(`# Now\n${CANARY}`);
+      expect(lib.note('Inbox/Now 3.md').file).assertEqual('# Now\nMine');
+    });
+
+    it('aCaptureThatCouldNotBeCheckedOpensOnlyWhileItIsStillNew', 0, () => {
+      const lib = new FakeLibrary();
+      lib.create();
+      expect(captureMayOpen(lib, PATH)).assertTrue();
+      // Another note is at that path by now, or something was written to it.
+      lib.note(PATH).body = `# Now\n${CANARY}`;
+      expect(captureMayOpen(lib, PATH)).assertFalse();
+      lib.note(PATH).body = '# Now\n';
+      lib.note(PATH).noteId = '';
+      expect(captureMayOpen(lib, PATH)).assertFalse();
+      expect(captureMayOpen(lib, 'Inbox/Gone.md')).assertFalse();
+      expect(isNewNoteText('')).assertTrue();
+      expect(isNewNoteText('# Now')).assertTrue();
+      expect(isNewNoteText('# Now\n')).assertTrue();
+      expect(isNewNoteText('# Now\n\n')).assertFalse();
+      expect(isNewNoteText('Now\n')).assertFalse();
+      expect(isNewNoteText(`# Now\n${CANARY}`)).assertFalse();
     });
 
     it('doneAndBackAlwaysReachTheLockScreen', 0, () => {
