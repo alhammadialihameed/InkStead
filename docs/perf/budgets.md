@@ -11,7 +11,8 @@ adds the rest of what "fast and solid under the pen" means and how each number i
 **Apple Release numbers, from 3 December 2026.** A Release build no longer reads `-demo.perf` or `-perf.openCycle`
 (they write to or open the library), so Release is measured without test options. Make the performance notebook
 first with a Debug run of the same commit on the same simulator (`-demo.perf`), then install the Release build over it,
-which keeps the library, and measure. Or use a profiling scheme (Instruments on the Profile action). The Apple rounds
+which keeps the library, and measure. Or use a profiling scheme (Instruments on the Profile action), which needs the
+notebook made first in the same way. The Apple rounds
 below that name `-demo.perf` or `-perf.openCycle` on a Release build were measured before that date, while Release
 still read those switches; they are marked "(Debug switch, before 3 December)".
 
