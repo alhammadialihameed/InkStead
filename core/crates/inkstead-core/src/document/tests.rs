@@ -1570,3 +1570,74 @@ fn your_outline_and_inserted_pages() {
         "a PDF page stays"
     );
 }
+
+/// CMT-8: an editor that started from an older note never writes over a
+/// newer one, and a color change never sends a note at all.
+#[test]
+fn an_older_note_never_replaces_a_newer_one() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (_a_dir, a, _b_dir, _b_data, b) = two_devices("text.pdf");
+    let docs = ann_docs(&a, "text.pdf");
+    let a_doc = a.open_document("text.pdf").unwrap();
+    let h = a_doc
+        .add_highlight(
+            AnnKind::Highlight,
+            Some(0),
+            &[a_rect()],
+            None,
+            "The cell".into(),
+            "yellow",
+            "First".into(),
+        )
+        .unwrap();
+    a_doc.save().unwrap();
+    sync_docs(&a, &b, &docs);
+
+    // B changes the note; it reaches A while A's editor still shows "First".
+    let b_doc = b.open_document("text.pdf").unwrap();
+    b_doc
+        .update_highlight(&h.id, "", "CANARY-TEXT newer")
+        .unwrap();
+    b_doc.save().unwrap();
+    sync_docs(&b, &a, &docs);
+    a_doc.close().unwrap();
+    drop(a_doc);
+    let a_doc = a.open_document("text.pdf").unwrap();
+    let color = a_doc.highlights()[0].color.clone();
+    let note = |d: &crate::document::Document| {
+        d.highlights()
+            .into_iter()
+            .find(|x| x.id == h.id)
+            .unwrap()
+            .note
+    };
+    assert_eq!(note(&*a_doc), "CANARY-TEXT newer");
+
+    // A's editor saves from "First": refused, and nothing changes.
+    assert!(
+        !a_doc
+            .update_highlight_if(&h.id, "green", "Typed on A", "First")
+            .unwrap()
+    );
+    assert_eq!(note(&*a_doc), "CANARY-TEXT newer");
+    assert_eq!(a_doc.highlights()[0].color, color);
+
+    // From the current note it saves.
+    assert!(
+        a_doc
+            .update_highlight_if(&h.id, "", "Typed on A", "CANARY-TEXT newer")
+            .unwrap()
+    );
+    assert_eq!(note(&*a_doc), "Typed on A");
+
+    // A color change keeps the note as it is.
+    a_doc.update_highlight_color(&h.id, "green").unwrap();
+    assert_eq!(note(&*a_doc), "Typed on A");
+    assert!(
+        a_doc
+            .update_highlight_if("no-such-id", "", "x", "")
+            .is_err()
+    );
+}

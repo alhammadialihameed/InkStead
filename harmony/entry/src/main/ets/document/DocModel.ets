@@ -184,13 +184,45 @@ export function resolveHighlightEdit(shown: Highlight, current: Highlight | unde
 }
 
 /**
- * Writes an edit with [resolveHighlightEdit], reading the highlight from [doc] right before.
- * Throws what the core throws.
+ * Writes an edit from the comment editor. A changed note is written only while the stored note is still the one the
+ * editor started from, checked in the same step (CMT-8); a color alone never sends a note. True when saved, false when
+ * the note changed since: then nothing changes. Throws what the core throws.
  */
-export function saveHighlightEdit(doc: InkDocument, shown: Highlight, color: string, note: string): void {
+export function saveHighlightEdit(doc: InkDocument, shown: Highlight, color: string, note: string): boolean {
   const current = doc.highlights().find((x: Highlight) => x.id === shown.id);
   const resolved = resolveHighlightEdit(shown, current, color, note);
-  doc.updateHighlight(shown.id, resolved[0], resolved[1]);
+  if (note !== shown.note) {
+    return doc.updateHighlightIf(shown.id, resolved[0], note, shown.note);
+  }
+  if (color !== shown.color) {
+    doc.updateHighlightColor(shown.id, color);
+  }
+  return true;
+}
+
+/** Whether the comment editor has something to save. Plain logic. */
+export function commentChanged(shown: Highlight | undefined, color: string, note: string): boolean {
+  return shown !== undefined && (shown.note !== note || shown.color !== color);
+}
+
+/**
+ * Typed comment text that couldn't be saved when its editor closed (CMT-7), by document and highlight, in memory
+ * until that comment is opened again. It's lost if the app ends.
+ */
+export class PendingComments {
+  private static texts: Map<string, string> = new Map<string, string>();
+
+  static keep(docPath: string, id: string, text: string): void {
+    PendingComments.texts.set(`${docPath}\n${id}`, text);
+  }
+
+  /** The kept text, once; undefined when there is none. */
+  static take(docPath: string, id: string): string | undefined {
+    const key = `${docPath}\n${id}`;
+    const text = PendingComments.texts.get(key);
+    PendingComments.texts.delete(key);
+    return text;
+  }
 }
 
 /** The highlight as [doc] has it now, for opening the popup; [h] when it cannot be read. */

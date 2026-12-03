@@ -13,6 +13,7 @@ import {
   excerptScale,
   exportName,
   freshHighlight,
+  commentChanged,
   fromCorePage,
   hasChildren,
   highlightFill,
@@ -23,6 +24,7 @@ import {
   pdfStartPage,
   readingPageOf,
   recordReadingPage,
+  PendingComments,
   resolveHighlightEdit,
   saveHighlightEdit,
   toCorePage,
@@ -428,6 +430,34 @@ export default function documentTest() {
       // The popup opens with the note as it is now.
       doc.updateHighlight(shown.id, now.color, 'newer');
       expect(freshHighlight(doc, shown).note).assertEqual('newer');
+    });
+
+    it('aCommentTypedFromAnOlderNoteNeverReplacesANewerOne', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const shown: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      // Another device changes the note while the editor still shows "First".
+      doc.updateHighlight(shown.id, shown.color, 'CANARY-TEXT newer');
+      expect(saveHighlightEdit(doc, shown, shown.color, 'Typed here')).assertFalse();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      // A color alone never sends the editor's older note.
+      expect(saveHighlightEdit(doc, shown, '#7FD6A0FF', shown.note)).assertTrue();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      expect(doc.highlights()[0].color).assertEqual('#7FD6A0FF');
+    });
+
+    it('typedCommentTextIsKeptUntilItsCommentOpensAgain', 0, () => {
+      const shown: Highlight = { id: 'h', page: 0, rects: [], cfi: null, quote: 'q', color: '#A', note: 'n',
+        createdMs: 0 };
+      expect(commentChanged(shown, '#A', 'n')).assertFalse();
+      expect(commentChanged(shown, '#A', 'typed')).assertTrue();
+      expect(commentChanged(shown, '#B', 'n')).assertTrue();
+      expect(commentChanged(undefined, '#A', 'typed')).assertFalse();
+      PendingComments.keep('Books/A.pdf', 'h', 'typed');
+      expect(PendingComments.take('Books/B.pdf', 'h')).assertUndefined();
+      expect(PendingComments.take('Books/A.pdf', 'h')).assertEqual('typed');
+      expect(PendingComments.take('Books/A.pdf', 'h')).assertUndefined();
     });
 
     it('resolvesHighlightEditsPerField', 0, () => {

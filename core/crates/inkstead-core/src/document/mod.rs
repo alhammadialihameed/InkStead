@@ -1192,6 +1192,38 @@ impl Document {
         self.changed()
     }
 
+    /// Changes the note of a highlight only while it is still `expected`,
+    /// checked in the same step, and the color (empty keeps it). False when
+    /// the note changed since: then nothing changes (CMT-8).
+    pub fn update_highlight_if(
+        &self,
+        id: &str,
+        color: &str,
+        note: &str,
+        expected: &str,
+    ) -> Result<bool> {
+        let color = if color.is_empty() {
+            None
+        } else {
+            Some(normalize_color(color)?)
+        };
+        match lock(&self.ann).update_annotation_if(id, color.as_deref(), note, expected, now_ms()) {
+            None => Err(Error::NotFound(format!("highlight {id}"))),
+            Some(false) => Ok(false),
+            Some(true) => self.changed().map(|()| true),
+        }
+    }
+
+    /// Changes only the color of a highlight; its note stays as it is.
+    pub fn update_highlight_color(&self, id: &str, color: &str) -> Result<()> {
+        let color = normalize_color(color)?;
+        let found = lock(&self.ann).update_annotation(id, Some(&color), None, now_ms());
+        if !found {
+            return Err(Error::NotFound(format!("highlight {id}")));
+        }
+        self.changed()
+    }
+
     /// Turns a highlight into an underline or a strikethrough, or back.
     /// Notes keep their kind.
     pub fn set_highlight_kind(&self, id: &str, kind: AnnKind) -> Result<()> {

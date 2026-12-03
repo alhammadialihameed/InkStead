@@ -122,6 +122,30 @@ class StubHighlights {
     h.note = note;
   }
 
+  /** As the core: the note only while it is still `expected`; false and no change otherwise. */
+  updateIf(id: string, color: string, note: string, expected: string): boolean {
+    const h = this.list.find((x: Highlight) => x.id === id);
+    if (h === undefined) {
+      throw new Error(`no highlight ${id}`);
+    }
+    if (h.note !== expected) {
+      return false;
+    }
+    if (color.length > 0) {
+      h.color = color;
+    }
+    h.note = note;
+    return true;
+  }
+
+  updateColor(id: string, color: string): void {
+    const h = this.list.find((x: Highlight) => x.id === id);
+    if (h === undefined) {
+      throw new Error(`no highlight ${id}`);
+    }
+    h.color = color;
+  }
+
   remove(id: string): void {
     this.list = this.list.filter((x: Highlight) => x.id !== id);
   }
@@ -377,6 +401,14 @@ export class StubPdfDocument implements InkDocument {
 
   updateHighlight(id: string, color: string, note: string): void {
     this.notes.update(id, color, note);
+  }
+
+  updateHighlightIf(id: string, color: string, note: string, expected: string): boolean {
+    return this.notes.updateIf(id, color, note, expected);
+  }
+
+  updateHighlightColor(id: string, color: string): void {
+    this.notes.updateColor(id, color);
   }
 
   deleteHighlight(id: string): void {
@@ -689,6 +721,14 @@ export class StubEpubDocument implements InkDocument {
 
   updateHighlight(id: string, color: string, note: string): void {
     this.notes.update(id, color, note);
+  }
+
+  updateHighlightIf(id: string, color: string, note: string, expected: string): boolean {
+    return this.notes.updateIf(id, color, note, expected);
+  }
+
+  updateHighlightColor(id: string, color: string): void {
+    this.notes.updateColor(id, color);
   }
 
   deleteHighlight(id: string): void {

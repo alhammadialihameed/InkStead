@@ -3003,6 +3003,18 @@
     {
       "name": "selection_look_up_short",
       "value": "Look up takes a word or a short phrase"
+    },
+    {
+      "name": "comment_changed_elsewhere",
+      "value": "This comment changed somewhere else, so your text wasn't saved. Copy it, then open the comment again."
+    },
+    {
+      "name": "comment_not_saved",
+      "value": "Your comment isn't saved yet. Try again, or copy it."
+    },
+    {
+      "name": "comment_kept",
+      "value": "Your comment wasn't saved. It's kept until you open it again, as long as Inkstead stays open."
     }
   ]
 }

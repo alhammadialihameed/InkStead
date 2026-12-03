@@ -3003,6 +3003,18 @@
     {
       "name": "selection_look_up_short",
       "value": "Opzoeken werkt met een woord of een korte zin"
+    },
+    {
+      "name": "comment_changed_elsewhere",
+      "value": "Deze opmerking is ergens anders gewijzigd, dus je tekst is niet bewaard. Kopieer hem en open de opmerking opnieuw."
+    },
+    {
+      "name": "comment_not_saved",
+      "value": "Je opmerking is nog niet bewaard. Probeer het opnieuw of kopieer hem."
+    },
+    {
+      "name": "comment_kept",
+      "value": "Je opmerking is niet bewaard. Hij blijft bewaard tot je hem opnieuw opent, zolang Inkstead open blijft."
     }
   ]
 }

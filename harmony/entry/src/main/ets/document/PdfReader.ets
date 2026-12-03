@@ -36,6 +36,7 @@ import { fileUri } from '@kit.CoreFileKit';
 import { common, Want } from '@kit.AbilityKit';
 import {
   arkColor,
+  commentChanged,
   excerptNoteTitle,
   excerptScale,
   fromCorePage,
@@ -45,6 +46,7 @@ import {
   MARGIN_DEFAULT_FRACTION,
   parentOf,
   parsePageInput,
+  PendingComments,
   pdfStartPage,
   sortHighlights
 } from './DocModel';
@@ -308,10 +310,19 @@ export struct PdfReader {
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
     this.cancelSearch();
+    // Typed comment text goes to the document first, or is kept (CMT-7).
+    this.leaveComment();
     this.session?.close();
   }
 
   onBackground(): void {
+    if (this.keepComment() === 'saved') {
+      // Saved: the editor goes on from what is stored now.
+      const h = this.editing;
+      if (h !== undefined) {
+        this.editing = this.session?.freshHighlight(h) ?? h;
+      }
+    }
     this.session?.saveNow();
   }
 
@@ -2146,7 +2157,52 @@ export struct PdfReader {
     this.penBoxOpen = false;
     this.eraserOpen = false;
     if (this.popup === Popup.Highlight) {
-      this.popup = Popup.None;
+      // A touch on the page closes the comment editor only once its text is saved (CMT-7).
+      const r = this.keepComment();
+      if (r === 'none' || r === 'saved') {
+        this.editing = undefined;
+        this.popup = Popup.None;
+      } else {
+        this.commentNotSaved(r);
+      }
+    }
+  }
+
+  /**
+   * Saves the comment editor's changes: 'none' when there are none, else 'saved', 'changed' (the note changed
+   * somewhere else, nothing written) or 'failed'.
+   */
+  private keepComment(): string {
+    const h = this.editing;
+    if (this.popup !== Popup.Highlight || !commentChanged(h, this.editColor, this.noteText) || h === undefined) {
+      return 'none';
+    }
+    const r = this.session?.saveHighlightEdit(h, this.editColor, this.noteText) ?? 'failed';
+    if (r === 'saved') {
+      this.refreshAnnotations();
+    }
+    return r;
+  }
+
+  private commentNotSaved(r: string): void {
+    this.toast(r === 'changed' ? $r('app.string.comment_changed_elsewhere') : $r('app.string.comment_not_saved'));
+  }
+
+  /** Another popup replaces the comment editor: its text is saved first, or kept. */
+  private leaveOpenComment(): void {
+    if (this.popup === Popup.Highlight) {
+      this.leaveComment();
+      this.editing = undefined;
+    }
+  }
+
+  /** The comment editor goes away now: what can't be saved is kept for its next open. */
+  private leaveComment(): void {
+    const h = this.editing;
+    const r = this.keepComment();
+    if ((r === 'changed' || r === 'failed') && h !== undefined) {
+      PendingComments.keep(this.docPath, h.id, this.noteText);
+      this.toast($r('app.string.comment_kept'));
     }
   }
 
@@ -2161,6 +2217,7 @@ export struct PdfReader {
       }
       return;
     }
+    this.leaveOpenComment();
     this.popupX = x;
     this.popupY = y;
     this.popup = Popup.Selection;
@@ -2188,10 +2245,13 @@ export struct PdfReader {
   }
 
   private editHighlight(shown: Highlight, x: number, y: number): void {
+    // Another comment that's open saves first, or is kept (CMT-7).
+    this.leaveOpenComment();
     // The note as the document has it now, also when another device changed it.
     const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
     this.editing = h;
-    this.noteText = h.note;
+    // Text that couldn't be saved when this comment last closed comes back (CMT-7).
+    this.noteText = PendingComments.take(this.docPath, h.id) ?? h.note;
     this.editColor = h.color;
     this.editKind = markKindOf(h);
     this.popupX = x;
@@ -2200,10 +2260,11 @@ export struct PdfReader {
   }
 
   private saveHighlightEdit(): void {
-    const h = this.editing;
-    if (h !== undefined && (h.note !== this.noteText || h.color !== this.editColor)) {
-      this.session?.saveHighlightEdit(h, this.editColor, this.noteText);
-      this.refreshAnnotations();
+    const r = this.keepComment();
+    if (r !== 'none' && r !== 'saved') {
+      // It stays open with the text (CMT-7, CMT-8).
+      this.commentNotSaved(r);
+      return;
     }
     this.editing = undefined;
     this.popup = Popup.None;
@@ -2264,6 +2325,7 @@ export struct PdfReader {
       return;
     }
     this.lookUpText = sel.quote.trim();
+    this.leaveOpenComment();
     this.popup = Popup.LookUp;
   }
 
@@ -2352,6 +2414,9 @@ export struct PdfReader {
   }
 
   private dismissPopup(clearSelection: boolean): void {
+    if (this.popup === Popup.Highlight) {
+      this.leaveComment();
+    }
     this.popup = Popup.None;
     this.selection = undefined;
     this.excerptRect = undefined;
@@ -2364,6 +2429,7 @@ export struct PdfReader {
   // Excerpts (DOC-10)
 
   private excerptReady(page: number, rect: DocRect, x: number, y: number): void {
+    this.leaveOpenComment();
     this.excerptPage = page;
     this.excerptRect = rect;
     this.popupX = x;

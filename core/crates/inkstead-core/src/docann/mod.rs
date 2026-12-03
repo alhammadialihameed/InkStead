@@ -434,31 +434,68 @@ impl AnnDoc {
         let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
             return false;
         };
+        Self::apply_update(&mut txn, &m, color, note, now);
+        true
+    }
+
+    /// Like [`Self::update_annotation`], but only while the stored note is
+    /// still `expected`, checked in the same transaction (CMT-8). `None`
+    /// when there is no such annotation, `Some(false)` when its note changed
+    /// since: then nothing is changed.
+    pub(crate) fn update_annotation_if(
+        &self,
+        id: &str,
+        color: Option<&str>,
+        note: &str,
+        expected: &str,
+        now: i64,
+    ) -> Option<bool> {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
+            return None;
+        };
+        let current = match m.get(&txn, "note") {
+            Some(Out::YText(t)) => t.get_string(&txn),
+            _ => String::new(),
+        };
+        if current != expected {
+            return Some(false);
+        }
+        Self::apply_update(&mut txn, &m, color, Some(note), now);
+        Some(true)
+    }
+
+    fn apply_update(
+        txn: &mut TransactionMut,
+        m: &MapRef,
+        color: Option<&str>,
+        note: Option<&str>,
+        now: i64,
+    ) {
         let mut changed = false;
         if let Some(color) = color
-            && get_str(&m, &txn, "color").as_deref() != Some(color)
+            && get_str(m, &*txn, "color").as_deref() != Some(color)
         {
-            m.insert(&mut txn, "color", any_string(color));
+            m.insert(txn, "color", any_string(color));
             changed = true;
         }
         if let Some(note) = note {
-            match m.get(&txn, "note") {
+            match m.get(&*txn, "note") {
                 Some(Out::YText(t)) => {
-                    if t.get_string(&txn) != note {
-                        set_text(&mut txn, &t, note);
+                    if t.get_string(&*txn) != note {
+                        set_text(txn, &t, note);
                         changed = true;
                     }
                 }
                 _ => {
-                    m.insert(&mut txn, "note", TextPrelim::new(note));
+                    m.insert(txn, "note", TextPrelim::new(note));
                     changed = true;
                 }
             }
         }
         if changed {
-            m.insert(&mut txn, "modified", Any::from(now));
+            m.insert(txn, "modified", Any::from(now));
         }
-        true
     }
 
     /// Changes the kind of an annotation; false when there is none.
