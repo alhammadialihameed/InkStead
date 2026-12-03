@@ -2268,3 +2268,29 @@ fn the_migration_skips_a_note_an_older_app_sealed_elsewhere() {
         marks::SealState::Sealed
     );
 }
+
+/// E5 (independent MUST, never stuck): a note decrypted properly, then an unseen sealing arrives (an app before E5);
+/// decrypting it again on purpose writes a fresh opening that covers it.
+#[test]
+fn a_note_sealed_again_without_a_mark_can_be_decrypted_again() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.decrypt_item(&item.path).unwrap();
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("sealed by an older app"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.decrypt_item("Private/Diary.md").unwrap();
+    assert!(!d.lib.log().stays_sealed(&doc).unwrap());
+}

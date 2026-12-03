@@ -1029,20 +1029,18 @@ impl Library {
         {
             // Only the sealings the decryption here saw: one that arrived since (another device sealed it, and its
             // rename hasn't come yet) is never covered by this mark.
-            let seen: HashSet<String> = self
-                .cache
-                .get(&half_key(&id))
-                .map(|v| {
-                    String::from_utf8_lossy(&v)
-                        .split('\n')
-                        .filter(|k| !k.is_empty())
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default();
-            let now = super::marks::sealings(self.log(), id.as_str())?;
-            if !now.is_subset(&seen) {
-                return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
+            // With nothing pending (no decryption here whose mark failed), this is a fresh, deliberate decryption: it
+            // records every current sealing and digest. Otherwise only the sealings that decryption saw count.
+            if let Some(pending) = self.cache.get(&half_key(&id)) {
+                let seen: HashSet<String> = String::from_utf8_lossy(&pending)
+                    .split('\n')
+                    .filter(|k| !k.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+                let now = super::marks::sealings(self.log(), id.as_str())?;
+                if !now.is_subset(&seen) {
+                    return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
+                }
             }
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
