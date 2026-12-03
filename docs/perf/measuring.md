@@ -155,5 +155,8 @@ The window still draws each tick, because the player's timeline moves on purpose
 | Leave out the editor warm-up after launch (to compare the first open with and without it, #183) | `-perf.noWarmEditor` | — | — |
 | The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
-All of them are read only in debug builds, except four of Apple's: release builds also read `-demo.perf`,
-`-perf.frames`, `-perf.openCycle` and `-perf.noWarmEditor`, however the app is started.
+All of them are read only in debug builds, except two of Apple's: release builds also read `-perf.frames` and
+`-perf.noWarmEditor`, however the app is started. `-demo.perf` and `-perf.openCycle` write to or open the library,
+so a release build ignores them: measure a release build without test options, on a performance notebook made
+beforehand by a Debug run of the same commit, or with a profiling scheme ([budgets.md](budgets.md), Apple Release
+numbers).

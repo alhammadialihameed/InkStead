@@ -30,8 +30,6 @@ SOURCES = ["apple/Inkstead", "apple/InkDesign/Sources", "apple/InksteadWidgets",
 ALLOWED = {
     ("apple/Inkstead/App/FrameClock.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/App/Perf.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
-    ("apple/Inkstead/Library/LibraryStore.swift", "-demo.perf"): "measuring, docs/perf/ipad-check.md",
-    ("apple/Inkstead/Library/LibraryStore.swift", "-perf.openCycle"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.noWarmEditor"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/App/ProtectedSettings.swift", ""): "whether an argument is there, to ignore it",
     ("apple/Inkstead/Core/CoreBridge.swift", "SIMULATOR_DEVICE_NAME"): "the device's name on a simulator",
@@ -67,7 +65,7 @@ SETTING = re.compile(
     r"|@AppStorage\(\s*([\w.]+|\"[^\"]*\")"
 )
 READ = re.compile(
-    r"ProcessInfo\s*\.\s*processInfo\s*\.\s*(?:arguments|environment)\b|\bCommandLine\s*\.\s*arguments\b"
+    r"ProcessInfo\s*\.\s*processInfo\s*\.\s*(?:arguments|environment)\b|\bCommandLine\s*\.\s*(?:arguments|unsafeArgv|argc)\b"
     r"|\bgetenv\s*\(|\bargumentDomain\b|\bNSArgumentDomain\b"
 )
 ALIAS = re.compile(
@@ -77,6 +75,9 @@ SAVED = re.compile(
     r"(?:forKey:\s*|\.flag\(\s*|@AppStorage\(\s*)\"((?:test|demo|perf|debug|stub|fake)\.[^\"]*|[^\"]*fake[^\"]*)\"",
     re.IGNORECASE,
 )
+# A string constant that names a test setting: `static let key = "test.storeError"`, read by `forKey: Self.key`.
+TEST_NAME = r'(?:test|demo|perf|debug|stub|fake)\.[^"]*|[^"]*fake[^"]*'
+CONSTANT = re.compile(r'\b(?:let|var)\s+(\w+)\s*(?::\s*String\s*)?=\s*"(' + TEST_NAME + r')"', re.IGNORECASE)
 # The name in `.contains("-x")`, `.firstIndex(of: "-x")`, `["X"]` or `getenv(x)`, right after the read.
 NAME = re.compile(r"\s*(?:\.\s*\w+\(\s*(?:of:\s*)?\"([^\"]+)\"|\[\s*\"([^\"]+)\"|([A-Za-z_]\w*)\s*\))")
 DIRECTIVE = re.compile(r"\s*#(if|elseif|else|endif)\b(.*)")
@@ -108,8 +109,17 @@ def strip_comments(text: str) -> str:
                 out.append("\n" if text[i] == "\n" else " ")
                 i += 1
         elif quote:
-            if text[i] == "\\" and i + 1 < len(text):
-                out.append(text[i:i + 2])
+            if quote == '"""' and text.startswith("\\(", i):
+                # An interpolation is code, also in a multi-line string: keep it as it is.
+                end, depth = i + 2, 1
+                while end < len(text) and depth:
+                    depth += {"(": 1, ")": -1}.get(text[end], 0)
+                    end += 1
+                out.append(text[i:end])
+                i = end
+            elif text[i] == "\\" and i + 1 < len(text):
+                # The rest of a multi-line string is text, not code: blank it, so a line in it is never a directive.
+                out.append("  " if quote == '"""' else text[i:i + 2])
                 i += 2
             elif text.startswith(quote, i):
                 out.append(quote)
@@ -118,7 +128,7 @@ def strip_comments(text: str) -> str:
             else:
                 if text[i] == "\n" and quote == '"':
                     quote = ""
-                out.append(text[i])
+                out.append(" " if quote == '"""' and text[i] != "\n" else text[i])
                 i += 1
         elif two == "//":
             end = text.find("\n", i)
@@ -192,6 +202,12 @@ def findings(path: str, text: str) -> tuple[list[str], set[tuple[str, str]]]:
             add(match, f"{name} is read without ProtectedSettings, so a launch argument can change it")
     for match in SAVED.finditer(code):
         add(match, f'Release reads the test setting "{match.group(1)}"; put it in #if DEBUG')
+    # A test setting read through a constant of this file. One from another file isn't seen.
+    for constant in CONSTANT.finditer(code):
+        name, value = constant.groups()
+        use = re.compile(r"(?:forKey:\s*|\.flag\(\s*|@AppStorage\(\s*)(?:\w+\.)*" + re.escape(name) + r"\b")
+        for match in use.finditer(code):
+            add(match, f'Release reads the test setting "{value}" through {name}; put it in #if DEBUG')
     return [f"{path}:{line}: {what}" for line, what in sorted(found)], used
 
 
