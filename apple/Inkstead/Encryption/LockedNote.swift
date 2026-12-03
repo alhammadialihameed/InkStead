@@ -24,14 +24,19 @@ struct LockedNoteFiles {
     init(library: LibraryBackend) {
         self.init(
             open: { try library.openNote($0) },
-            data: { path in
-                LockedNoteFiles.currentData(url: library.fileURL(for: path))
-            },
+            fileURL: { library.fileURL(for: $0) },
             make: {
                 guard let knowledge = library.knowledge else { throw LockedNoteProblem() }
                 return try knowledge.quickCapture(kind: "note", via: "app")
             }
         )
+    }
+
+    /// How the app finds what a note's file holds: the bytes on disk, also for an encrypted note. The tests use this
+    /// with their own disk.
+    init(open: @escaping (String) throws -> NoteBackend, fileURL: @escaping (String) -> URL?,
+         make: @escaping () throws -> LibraryEntry, read: @escaping (URL) -> Data? = { try? Data(contentsOf: $0) }) {
+        self.init(open: open, data: { path in LockedNoteFiles.currentData(url: fileURL(path), read: read) }, make: make)
     }
 }
 

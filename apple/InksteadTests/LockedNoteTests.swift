@@ -116,9 +116,8 @@ final class LockedNoteTests: XCTestCase {
         let base = files(disk)
         // As in the core: opening it again gives back the note that's open, with its own text, so only the sealed
         // bytes on disk can show a change made elsewhere.
-        let encrypted = LockedNoteFiles(open: base.open, data: { path in
-            LockedNoteFiles.currentData(url: URL(fileURLWithPath: "/made-up/" + path), read: { _ in disk.data[path] })
-        }, make: base.make)
+        let encrypted = LockedNoteFiles(open: base.open, fileURL: { URL(fileURLWithPath: "/made-up/" + $0) }, make: base.make,
+                                        read: { url in disk.data[String(url.path(percentEncoded: false).dropFirst("/made-up/".count))] })
         let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
         // Another device's save: new sealed bytes; the open note's text is the same as before.
         disk.data[secret] = Data("made-up sealed bytes 2".utf8)
