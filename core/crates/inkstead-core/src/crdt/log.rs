@@ -53,6 +53,32 @@ pub enum RecordKind {
     /// A record of an encrypted note (SYN-23): one of the kinds above,
     /// encrypted with the library's record key (see `crate::vault`).
     Sealed = 5,
+    /// E5, in packs only, next to a sealed pack record: which original sealed records it was made from, as the pack
+    /// record's digest followed by the digests of every original it covers (8 bytes each, little endian), flattened
+    /// through earlier packs. Not content: versions without it read and skip it. Holds digests only.
+    Sources = 6,
+}
+
+/// E5: a `Sources` record's data: the pack record's digest, then every original it covers.
+fn encode_sources(pack: u64, originals: &[u64]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(8 * (originals.len() + 1));
+    out.extend_from_slice(&pack.to_le_bytes());
+    for d in originals {
+        out.extend_from_slice(&d.to_le_bytes());
+    }
+    out
+}
+
+/// E5: the pack digest and originals of a `Sources` record's data; `None` when it can't be read.
+fn decode_sources(data: &[u8]) -> Option<(u64, Vec<u64>)> {
+    if data.len() < 16 || data.len() % 8 != 0 {
+        return None;
+    }
+    let mut words = data
+        .chunks_exact(8)
+        .map(|c| u64::from_le_bytes(c.try_into().unwrap_or_default()));
+    let pack = words.next()?;
+    Some((pack, words.collect()))
 }
 
 fn is_content(kind: u8) -> bool {
@@ -297,6 +323,8 @@ struct Index {
     /// bytes of each.
     files: HashMap<PathBuf, (Arc<PathBuf>, u64)>,
     docs: HashMap<String, Vec<Loc>>,
+    /// E5: for each sealed pack record's digest, the original sealed records it covers (from `Sources` records).
+    sources: HashMap<u64, Vec<u64>>,
     built: bool,
 }
 
@@ -316,6 +344,12 @@ impl Index {
         }
         let (records, valid) = parse_located(&bytes, path, done)?;
         for (offset, r) in records {
+            if r.kind == RecordKind::Sources as u8 {
+                if let Some((pack, originals)) = decode_sources(&r.data) {
+                    self.sources.insert(pack, originals);
+                }
+                continue;
+            }
             if !is_content(r.kind) {
                 continue;
             }
@@ -647,12 +681,22 @@ impl CrdtLog {
         if !unlocked && self.vault.is_sealed(doc_id) {
             return Err(Error::Locked);
         }
-        let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
+        let (locs, sources) = self.with_index(|i| {
+            (
+                i.docs.get(doc_id).cloned().unwrap_or_default(),
+                i.sources.clone(),
+            )
+        })?;
         // E5 (E5-P): locked, a document with sealed records that the marks don't prove decrypted is locked as a whole,
         // never returned without them as if complete.
         if !unlocked
             && locs.iter().any(|l| l.kind == RecordKind::Sealed as u8)
-            && !proven(doc_id, &crate::vault::marks::opened_items(self), &locs)
+            && !proven(
+                doc_id,
+                &crate::vault::marks::opened_items(self),
+                &locs,
+                &sources,
+            )
         {
             return Err(Error::Locked);
         }
@@ -706,9 +750,20 @@ impl CrdtLog {
     /// E5: true when `doc_id` has sealed records and the marks don't prove it was decrypted since its last sealing.
     /// It's then treated as sealed, also when its id is missing from the sealed set.
     pub(crate) fn stays_sealed(&self, doc_id: &str) -> Result<bool> {
-        let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
+        let (locs, sources) = self.with_index(|i| {
+            (
+                i.docs.get(doc_id).cloned().unwrap_or_default(),
+                i.sources.clone(),
+            )
+        })?;
         let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
-        Ok(any_sealed && !proven(doc_id, &crate::vault::marks::opened_items(self), &locs))
+        Ok(any_sealed
+            && !proven(
+                doc_id,
+                &crate::vault::marks::opened_items(self),
+                &locs,
+                &sources,
+            ))
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
@@ -735,8 +790,8 @@ impl CrdtLog {
         self.with_index(|i| {
             i.docs.iter().any(|(doc, locs)| {
                 let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
-                let should =
-                    self.vault.is_sealed(doc) || (any_sealed && !proven(doc, &opened, locs));
+                let should = self.vault.is_sealed(doc)
+                    || (any_sealed && !proven(doc, &opened, locs, &i.sources));
                 locs.iter().any(|l| {
                     l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != should
                 })
@@ -771,7 +826,11 @@ impl CrdtLog {
                 .filter(|(doc, _)| crate::vault::item_of(doc) == Some(item))
                 .flat_map(|(_, locs)| locs.iter())
                 .filter(|l| l.kind == RecordKind::Sealed as u8)
-                .map(|l| l.digest)
+                .flat_map(|l| {
+                    let mut all = originals_of(l.digest, &i.sources);
+                    all.push(l.digest);
+                    all
+                })
                 .collect()
         })
     }
@@ -984,11 +1043,14 @@ impl CrdtLog {
         } else {
             HashMap::new()
         };
+        // E5: what the packs read so far stand for, and, per document, the originals of its sealed records here.
+        let pack_sources = self.with_index(|i| i.sources.clone())?;
+        let mut originals: HashMap<String, HashSet<u64>> = HashMap::new();
         // Which documents the marks prove decrypted, as `stays_sealed` decides.
         let unproven: HashSet<String> = self.with_index(|i| {
             i.docs
                 .iter()
-                .filter(|(doc, locs)| !proven(doc, &opened, locs))
+                .filter(|(doc, locs)| !proven(doc, &opened, locs, &i.sources))
                 .map(|(doc, _)| doc.clone())
                 .collect()
         })?;
@@ -1015,6 +1077,11 @@ impl CrdtLog {
                         continue;
                     }
                     had_sealed.insert(r.doc_id.clone());
+                    // E5: the original sealed records this one stands for, for the new pack's `Sources`.
+                    originals
+                        .entry(r.doc_id.clone())
+                        .or_default()
+                        .extend(originals_of(record_digest(r.kind, &r.data), &pack_sources));
                     self.vault.open(&r.doc_id, &r.data)?
                 } else {
                     (r.kind, r.data)
@@ -1056,6 +1123,15 @@ impl CrdtLog {
             {
                 let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
                 out.extend_from_slice(&encode_record(RecordKind::Sealed, id, &sealed)?);
+                // E5: which original sealed records the new pack covers, flattened, so an opening that saw them
+                // still proves it. A pack with none listed is one no opening saw.
+                if let Some(list) = originals.get(*id).filter(|l| !l.is_empty()) {
+                    let mut list: Vec<u64> = list.iter().copied().collect();
+                    list.sort_unstable();
+                    let data =
+                        encode_sources(record_digest(RecordKind::Sealed as u8, &sealed), &list);
+                    out.extend_from_slice(&encode_record(RecordKind::Sources, id, &data)?);
+                }
             } else {
                 out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
             }
@@ -1081,13 +1157,34 @@ impl CrdtLog {
 /// item), and every sealed record of the document now must be one of those. A sealed record no opening saw wins,
 /// from any device and also from an app before E5 that seals without a mark. Digests don't depend on order, so a
 /// rebuilt index decides the same.
-fn proven(doc_id: &str, opened: &HashMap<String, HashSet<u64>>, locs: &[Loc]) -> bool {
+///
+/// A sealed pack made by a compaction counts as seen when every original sealed record it lists (`sources`) was seen;
+/// one that merged in an unseen sealing, or whose list can't be read, counts as unseen.
+fn proven(
+    doc_id: &str,
+    opened: &HashMap<String, HashSet<u64>>,
+    locs: &[Loc],
+    sources: &HashMap<u64, Vec<u64>>,
+) -> bool {
     let Some(seen) = crate::vault::item_of(doc_id).and_then(|item| opened.get(item)) else {
         return false;
     };
     locs.iter()
         .filter(|l| l.kind == RecordKind::Sealed as u8)
-        .all(|l| seen.contains(&l.digest))
+        .all(|l| {
+            seen.contains(&l.digest)
+                || sources
+                    .get(&l.digest)
+                    .is_some_and(|o| !o.is_empty() && o.iter().all(|d| seen.contains(d)))
+        })
+}
+
+/// E5: the original sealed records `digest` stands for: a pack's listed originals, or itself.
+fn originals_of(digest: u64, sources: &HashMap<u64, Vec<u64>>) -> Vec<u64> {
+    sources
+        .get(&digest)
+        .cloned()
+        .unwrap_or_else(|| vec![digest])
 }
 
 /// What [`CrdtLog::seal_locked_updates`] did: how many kept updates went into the log, and how many stay.
@@ -1126,13 +1223,39 @@ mod tests {
     /// Whether `log` counts `doc_id` (item `i-x`) as proven, with an opening that saw `seen`.
     fn proven_with(log: &CrdtLog, doc_id: &str, seen: &HashSet<u64>) -> bool {
         let opened = HashMap::from([("i-x".to_owned(), seen.clone())]);
-        log.with_index(|i| proven(doc_id, &opened, &i.docs[doc_id]))
+        log.with_index(|i| proven(doc_id, &opened, &i.docs[doc_id], &i.sources))
             .unwrap()
     }
 
     /// E5 (the opening's record of what it saw): A seals, B decrypts on purpose (its opening saw A's sealed record), and
     /// it's proven, also from A's side and after the index is built again; a later sealing on C (an app before E5, no
     /// mark) is one the opening never saw, so the item is sealed.
+    /// E5 (packs): a pack whose `Sources` list can't be read, or lists an original no opening saw, is unseen.
+    #[test]
+    fn a_pack_counts_only_through_a_readable_list_of_seen_originals() {
+        let seen = HashSet::from([1u64, 2]);
+        let opened = HashMap::from([("i-x".to_owned(), seen)]);
+        let pack = Loc {
+            file: Arc::new(PathBuf::from("d-a/pack-1")),
+            offset: 0,
+            len: 1,
+            kind: RecordKind::Sealed as u8,
+            digest: 99,
+        };
+        let locs = vec![pack];
+        let listed = HashMap::from([(99u64, vec![1u64, 2])]);
+        assert!(proven("md:i-x", &opened, &locs, &listed));
+        let with_unseen = HashMap::from([(99u64, vec![1u64, 3])]);
+        assert!(!proven("md:i-x", &opened, &locs, &with_unseen));
+        assert!(!proven("md:i-x", &opened, &locs, &HashMap::new()));
+        // A damaged list doesn't decode, so there's none.
+        assert!(decode_sources(&[1, 2, 3]).is_none());
+        assert_eq!(
+            decode_sources(&encode_sources(99, &[1, 2])),
+            Some((99, vec![1, 2]))
+        );
+    }
+
     #[test]
     fn an_opening_proves_what_it_saw_and_no_later_sealing() {
         let dir = tempfile::tempdir().unwrap();

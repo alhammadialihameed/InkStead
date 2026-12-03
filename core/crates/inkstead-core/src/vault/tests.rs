@@ -2167,3 +2167,54 @@ fn a_skipped_pre_e5_note_is_listed_as_half_decrypted() {
     d.lib.decrypt_item("Private/Diary.md").unwrap();
     assert!(d.lib.half_decrypted_items().unwrap().is_empty());
 }
+
+/// An encrypted note with an opening (another device decrypted it), whose id is still in this device's sealed set.
+fn opened_elsewhere_still_sealed_here() -> (Device, crate::ids::ItemId, String) {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    marks::mark_opened(d.lib.log(), &[id.as_str()]).unwrap();
+    (d, id, doc)
+}
+
+/// E5 (packs): an opening on another device, then this device compacts (the note still in its set): the new sealed
+/// pack lists the originals the opening saw, so once the decryption arrives it's proven.
+#[test]
+fn a_compaction_after_an_opening_keeps_it_proven() {
+    let (d, id, doc) = opened_elsewhere_still_sealed_here();
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(!d.lib.log().stays_sealed(&doc).unwrap());
+}
+
+/// E5 (packs): a compaction of a compaction still lists the originals, flattened.
+#[test]
+fn a_compaction_of_compactions_keeps_it_proven() {
+    let (d, id, doc) = opened_elsewhere_still_sealed_here();
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(!d.lib.log().stays_sealed(&doc).unwrap());
+}
+
+/// E5 (packs): a sealing the opening never saw, merged into a pack, keeps the note sealed.
+#[test]
+fn a_pack_with_an_unseen_sealing_stays_sealed() {
+    let (d, id, doc) = opened_elsewhere_still_sealed_here();
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("unseen"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+}
