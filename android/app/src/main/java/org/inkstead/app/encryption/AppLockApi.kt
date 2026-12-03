@@ -85,8 +85,9 @@ object PlainAppLockRules : AppLockRules {
 val LocalCovered = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
- * Hides an Android view in covered content, with its own accessibility nodes (an AccessibilityNodeProvider), from
- * TalkBack, and keeps it from taking focus or keys; puts back what it had when the cover goes.
+ * Keeps an Android view in covered content from taking focus or keys, and marks its nodes hidden as a second layer;
+ * in a covered notebook TalkBack is kept out by LockCover's cleared semantics. Puts back what the view had when the
+ * cover goes.
  */
 fun android.view.View.coverView(covered: Boolean) {
     val kept = getTag(org.inkstead.app.R.id.cover_kept) as? IntArray

@@ -86,7 +86,7 @@ class LockCoverAccessibilityTest {
 
     @Test
     fun aCoveredPageIsOutOfTheAccessibilityTree() {
-        var covered by mutableStateOf(true)
+        var covered by mutableStateOf(false)
         compose.setContent {
             InksteadTheme {
                 LockCover(covered = covered, onRetry = {}) {
@@ -98,6 +98,11 @@ class LockCoverAccessibilityTest {
                 }
             }
         }
+        // First uncovered: both the page and the second surface can be heard, so the tree is read correctly.
+        val before = spokenWhen { list -> list.any { secret in it } && list.any { zoomed in it } }
+        assertTrue("the page is heard uncovered: $before", before.any { secret in it })
+        assertTrue("and the second surface: $before", before.any { zoomed in it })
+        covered = true
         compose.onNodeWithTag("notebookLockCover").assertExists()
         val title = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
             .getString(org.inkstead.app.R.string.applock_cover_title)

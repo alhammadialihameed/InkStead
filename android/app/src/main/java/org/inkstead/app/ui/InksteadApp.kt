@@ -1317,8 +1317,11 @@ private fun NotebookLockCover(path: String, onClose: () -> Unit, content: @Compo
 
 /**
  * Covers [content] while [covered]: hidden from the screen, from touch, from the keyboard and from TalkBack. Its
- * Compose semantics are cleared, and its Android views hide their own accessibility nodes through
+ * Compose semantics are cleared, and its Android views take no focus or keys through
  * [org.inkstead.app.encryption.LocalCovered]. Focus is cleared and the on-screen keyboard hidden when it covers.
+ *
+ * The cleared semantics are the guard that keeps TalkBack out. Never remove them, and never move covered content out
+ * of this Box, for example into a separate window or dialog.
  */
 @Composable
 internal fun LockCover(covered: Boolean, onRetry: () -> Unit, content: @Composable () -> Unit) {
