@@ -716,3 +716,31 @@ fn a_notebook_with_a_sealed_book_file_counts_as_protected() {
         list.unread
     );
 }
+
+/// R-14: entries a folder listing can't read (an entry error, a name that isn't UTF-8) are counted, never dropped
+/// quietly.
+#[cfg(unix)]
+#[test]
+fn a_listing_counts_entries_it_cannot_read() {
+    use std::os::unix::ffi::OsStringExt;
+    let (dir, _a, lib) = lib();
+    let plain = dir.path().join("Plan.md");
+    std::fs::write(&plain, "- [ ] Water plants").unwrap();
+    let ft = std::fs::metadata(&plain).unwrap().file_type();
+    let entries = vec![
+        Ok((std::ffi::OsString::from("Plan.md"), plain.clone(), ft)),
+        Err(std::io::Error::other("an entry that errors")),
+        Ok((
+            std::ffi::OsString::from_vec(vec![b'x', 0xff, b'.', b'm', b'd']),
+            plain.clone(),
+            ft,
+        )),
+    ];
+    let (listed, skipped) = lib.list_entries("", dir.path(), entries.into_iter());
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].0, "Plan.md");
+    assert_eq!(skipped, 2);
+    // Nothing skipped in a folder that reads in full.
+    let (_, none) = lib.read_folder_checked("").unwrap();
+    assert_eq!(none, 0);
+}

@@ -546,7 +546,9 @@ impl Library {
     }
 
     /// Every task that passes `filter`, by due date (none last), then
-    /// priority, then path and line.
+    /// priority, then path and line. Notes and folders that couldn't be
+    /// read are left out without a word: use [`Self::tasks_checked`] to
+    /// know which (R-14).
     pub fn tasks(&self, filter: &TaskFilter) -> Result<Vec<TaskItem>> {
         self.tasks_checked(filter).map(|l| l.tasks)
     }
@@ -1378,7 +1380,9 @@ impl Library {
     /// Reminders that fire at or after `from_ms`, soonest first, at most
     /// `limit` (iOS keeps 64 pending notifications). Open tasks with a
     /// reminder count; with `tasks.dueReminder` set (`09:00`), so do open
-    /// tasks that are due.
+    /// tasks that are due. Notes and folders that couldn't be read are left
+    /// out without a word, so an app must never cancel reminders from this
+    /// list: use [`Self::reminders_checked`] (R-14).
     pub fn reminders(&self, from_ms: i64, limit: u32) -> Result<Vec<Reminder>> {
         self.reminders_checked(from_ms, limit).map(|l| l.reminders)
     }

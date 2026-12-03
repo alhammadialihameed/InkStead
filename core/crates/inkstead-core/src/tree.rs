@@ -297,27 +297,56 @@ impl Library {
         &self,
         rel: &str,
     ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
+        self.read_folder_checked(rel).map(|(out, _)| out)
+    }
+
+    /// Like [`Self::read_folder`], with how many entries couldn't be read (R-14): an entry that errors, a name that
+    /// isn't UTF-8, or a type that can't be read. They're left out, and counted.
+    pub(crate) fn read_folder_checked(
+        &self,
+        rel: &str,
+    ) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)> {
         let dir = paths::fs_path(self.root(), rel);
+        let entries = fs::read_dir(&dir).at(&dir)?.map(|entry| {
+            let entry = entry?;
+            let ft = entry.file_type()?;
+            Ok((entry.file_name(), entry.path(), ft))
+        });
+        Ok(self.list_entries(rel, &dir, entries))
+    }
+
+    /// The listing of `rel` (at `dir`) from its raw entries, and how many couldn't be read.
+    pub(crate) fn list_entries(
+        &self,
+        rel: &str,
+        dir: &Path,
+        entries: impl Iterator<
+            Item = std::io::Result<(std::ffi::OsString, std::path::PathBuf, fs::FileType)>,
+        >,
+    ) -> (Vec<(String, std::path::PathBuf, ItemKind)>, usize) {
         let mut out = Vec::new();
         let mut stand_ins = Vec::new();
-        for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
-            let Some(name) = entry.file_name().to_str().map(nfc) else {
+        let mut skipped = 0;
+        for entry in entries {
+            let Ok((name, path, ft)) = entry else {
+                skipped += 1;
                 continue;
             };
-            let Ok(ft) = entry.file_type() else {
+            let Some(name) = name.to_str().map(nfc) else {
+                skipped += 1;
                 continue;
             };
             let child = paths::join(rel, &name);
-            if let Some(kind) = classify(self, &dir, &child, &name, ft) {
-                out.push((child, entry.path(), kind));
+            if let Some(kind) = classify(self, dir, &child, &name, ft) {
+                out.push((child, path, kind));
             } else if self.is_cloud_folder()
                 && ft.is_file()
                 && let Some(target) = crate::cloudfolder::placeholder_target(&name)
             {
                 // A file the provider has not brought yet stands for itself.
                 let child = paths::join(rel, target);
-                if let Some(kind) = classify_absent(self, &dir, &child, target) {
-                    stand_ins.push((child, entry.path(), kind));
+                if let Some(kind) = classify_absent(self, dir, &child, target) {
+                    stand_ins.push((child, path, kind));
                 }
             }
         }
@@ -326,7 +355,7 @@ impl Library {
                 out.push(item);
             }
         }
-        Ok(out)
+        (out, skipped)
     }
 
     fn make_item(&self, rel: &str, abs: &Path, kind: ItemKind) -> Result<LibraryItem> {
@@ -508,10 +537,14 @@ impl Library {
     }
 
     fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>, unread: &mut Vec<String>) -> Result<()> {
-        let Ok(children) = self.read_folder(rel) else {
+        let Ok((children, skipped)) = self.read_folder_checked(rel) else {
             unread.push(rel.to_owned());
             return Ok(());
         };
+        if skipped > 0 {
+            // Entries it couldn't read: the folder isn't read in full (R-14).
+            unread.push(rel.to_owned());
+        }
         for (child, abs, kind) in children {
             if kind == ItemKind::Folder {
                 self.walk_into(&child, out, unread)?;
