@@ -839,7 +839,9 @@ final class PDFReaderModel {
 
     /// Where this form's answers that weren't taken are kept: by library and path, so the same form in another library
     /// never gets them.
-    var draftKey: String { FormDrafts.key(libraryID: library.encryptionLibraryID, path: path) }
+    var draftKey: String {
+        FormDrafts.key(libraryID: library.encryptionLibraryID, path: path, file: library.fileURL(for: path))
+    }
 
     /// The fields a page last showed, for when reading them again fails: shown read-only, never gone.
     func lastFields(onPage page: Int) -> [DocFormField] {
@@ -1541,9 +1543,35 @@ enum FormAnswerError: LocalizedError {
 final class FormDrafts: @unchecked Sendable {
     static let shared = FormDrafts()
 
-    /// One form in one library: the same path in another library is another key.
-    static func key(libraryID: String, path: String) -> String {
-        libraryID + "\u{0}" + path
+    /// One form in one library: the same path in another library is another key. Without a library id, the form's
+    /// own file on this device stands for its library.
+    static func key(libraryID: String, path: String, file: URL? = nil) -> String {
+        let library = libraryID.isEmpty ? "file:" + (file?.path(percentEncoded: false) ?? path) : libraryID
+        return library + "\u{0}" + path
+    }
+
+    /// The library that `key` belongs to.
+    private static func library(of key: String) -> Substring {
+        key.split(separator: "\u{0}", maxSplits: 1).first ?? ""
+    }
+
+    /// Another library takes this library's place (a join, a restore, a recovery): its kept answers go with it.
+    func dropLibrary(_ libraryID: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        byKey = byKey.filter { Self.library(of: $0.key) != Substring(libraryID) }
+    }
+
+    private var observer: NSObjectProtocol?
+
+    init(center: NotificationCenter = .default) {
+        observer = center.addObserver(forName: LibraryStore.libraryWillChange, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                if let id = (note.object as? LibraryStore)?.backend?.encryptionLibraryID, !id.isEmpty {
+                    self?.dropLibrary(id)
+                }
+            }
+        }
     }
 
     private let lock = NSLock()

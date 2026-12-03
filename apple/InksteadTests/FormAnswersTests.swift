@@ -134,6 +134,22 @@ final class FormAnswersTests: XCTestCase {
         XCTAssertTrue(store.take(inB).isEmpty, "another library's answers came back here")
     }
 
+    /// Without a library id, the form's own file stands for its library; and a replaced library takes its answers along.
+    func testKeptAnswersFollowTheirLibrary() {
+        let store = FormDrafts(center: NotificationCenter())
+        let name = field("f1", name: "a", rect: box)
+        let a = FormDrafts.key(libraryID: "", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/A/Forms/Intake.pdf"))
+        let b = FormDrafts.key(libraryID: "", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/B/Forms/Intake.pdf"))
+        XCTAssertNotEqual(a, b, "two libraries without an id shared a key")
+        let inLibrary = FormDrafts.key(libraryID: "made-up library A", path: "Forms/Intake.pdf")
+        let other = FormDrafts.key(libraryID: "made-up library C", path: "Forms/Intake.pdf")
+        store.keep(inLibrary, ["f1": FieldDraft(field: name, text: "made-up answer 63")])
+        store.keep(other, ["f1": FieldDraft(field: name, text: "made-up answer 64")])
+        store.dropLibrary("made-up library A")
+        XCTAssertTrue(store.take(inLibrary).isEmpty, "a replaced library's answers stayed")
+        XCTAssertEqual(store.take(other)["f1"]?.text, "made-up answer 64")
+    }
+
     /// A read that fails after an earlier one shows the fields read last, read-only, so none goes missing.
     func testAFailedReadKeepsTheLastFields() throws {
         let (model, backend) = try stubReader()
