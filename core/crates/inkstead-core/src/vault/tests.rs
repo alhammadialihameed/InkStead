@@ -1815,23 +1815,46 @@ fn a_kept_update_that_cannot_be_removed_goes_in_again_without_harm() {
     assert!(!readable_anywhere(d.root(), "CANARY-KEPT-TWICE"));
 }
 
-/// E5: a decryption whose mark wasn't saved (here: a newer sealed mark stands in for the missing one) is finished by
-/// decrypting again, which writes the mark.
+/// E5: a decryption whose mark wasn't saved is finished by decrypting again, which writes the mark; but a sealing that
+/// arrived since (another device) makes the retry wait.
 #[test]
 fn decrypting_again_writes_a_missing_mark() {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
     let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
     let id = d.lib.item_id(&item.path).unwrap();
-    d.lib.decrypt_item(&item.path).unwrap();
-    // The half state: the note is plain here, its records are still sealed, and no mark proves the decryption.
-    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
     let doc = crate::doc::note::note_doc_id(&id);
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
     d.lib.decrypt_item("Private/Diary.md").unwrap();
     assert_eq!(
         marks::seal_state(d.lib.log(), id.as_str()),
         marks::SealState::Opened
+    );
+}
+
+/// E5 (independent should, the lag): a retry never covers a sealing that arrived after the decryption here.
+#[test]
+fn a_retry_waits_for_a_sealing_that_arrived_since() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
+    // Another device seals it; its rename hasn't arrived.
+    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    assert!(d.lib.decrypt_item("Private/Diary.md").is_err());
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
     );
 }
 

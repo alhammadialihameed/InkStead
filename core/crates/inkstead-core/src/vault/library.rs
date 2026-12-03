@@ -51,6 +51,14 @@ pub struct EncryptionStatus {
 /// E5: this device's note that the migration of decryption marks (MUST 3) ran.
 pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
 
+/// E5: what the person reads when a note was just encrypted on another device and that hasn't fully arrived yet.
+const TRY_LATER: &str = "This note was just encrypted on another device. Try again later.";
+
+/// E5: this device's record of the sealings a decryption saw, until its mark is saved.
+fn half_key(id: &ItemId) -> String {
+    format!("e5.half.{}", id.as_str())
+}
+
 /// E5: what the person reads when a note is decrypted here but its mark couldn't be saved.
 const MARK_NOT_SAVED: &str = "Decrypted here; other devices still see it encrypted. Try again.";
 
@@ -859,11 +867,19 @@ impl Library {
         self.index_refresh(&[rel, target]);
         self.rename_recents(rel, target);
         if !encrypt {
+            // E5: the sealings this decryption saw, kept until its mark is saved, so a retry never covers a sealing
+            // that arrived later (`mark_half_decrypted`).
+            let mut seen: Vec<String> = super::marks::sealings(self.log(), id.as_str())?
+                .into_iter()
+                .collect();
+            seen.sort();
+            self.cache.set(&half_key(&id), seen.join("\n").as_bytes())?;
             // E5: marked once the decryption is done here, and before anything plain is queued for sending. A mark
             // that can't be saved leaves the note plain here, sealed elsewhere and nothing plain sent; decrypting it
             // again writes the mark and queues it (`mark_half_decrypted`).
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            self.cache.remove(&half_key(&id))?;
             self.append_plain_snapshots(&self.note_docs(&id)?)?;
         }
         // What waits to be sent goes in its new form: sealed records under
@@ -976,8 +992,26 @@ impl Library {
             .log()
             .stays_sealed(&crate::doc::note::note_doc_id(&id))?
         {
+            // Only the sealings the decryption here saw: one that arrived since (another device sealed it, and its
+            // rename hasn't come yet) is never covered by this mark.
+            let seen: HashSet<String> = self
+                .cache
+                .get(&half_key(&id))
+                .map(|v| {
+                    String::from_utf8_lossy(&v)
+                        .split('\n')
+                        .filter(|k| !k.is_empty())
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let now = super::marks::sealings(self.log(), id.as_str())?;
+            if !now.is_subset(&seen) {
+                return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
+            }
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            self.cache.remove(&half_key(&id))?;
             self.append_plain_snapshots(&self.note_docs(&id)?)?;
             // Only now does the plain state go out.
             self.requeue(self.note_docs(&id)?, false)?;

@@ -217,6 +217,11 @@ pub(crate) fn opened_after<T>(
     Ok(out)
 }
 
+/// The keys of every sealing of `item` known here.
+pub(crate) fn sealings(log: &CrdtLog, item: &str) -> Result<HashSet<String>> {
+    Ok(Marks::load(log)?.entries(item).0)
+}
+
 /// True when `item` has any mark, sealed or opened. When the marks can't be read, true: nothing is assumed about it.
 pub(crate) fn has_any_mark(log: &CrdtLog, item: &str) -> bool {
     match Marks::load(log) {
