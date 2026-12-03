@@ -448,4 +448,9 @@
     <string name="kb_mark_open">إزالة علامة الإنجاز</string>
     <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
     <string name="assistant_functions_description">إنشاء الملاحظات والبحث عنها وفتحها، وبدء تسجيل</string>
+    <!-- Text files that can't be opened or saved. Provisional until approved. -->
+    <string name="kb_txt_unreadable">تعذّر فتح هذا الملف. لم يتغيّر فيه شيء.</string>
+    <string name="kb_try_again">حاول مرة أخرى</string>
+    <string name="kb_not_saved">لم يُحفظ. نصّك ما زال هنا.</string>
+    <string name="kb_discard_typed">اضغط «إلغاء» مرة أخرى للتخلّص مما كتبته.</string>
 </resources>

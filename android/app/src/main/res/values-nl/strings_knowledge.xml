@@ -388,4 +388,9 @@
     <string name="kb_mark_open">Markeren als niet klaar</string>
     <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
     <string name="assistant_functions_description">Notities maken, zoeken en openen, en een opname starten</string>
+    <!-- Text files that can't be opened or saved. Provisional until approved. -->
+    <string name="kb_txt_unreadable">Dit bestand kon niet worden geopend. Er is niets in veranderd.</string>
+    <string name="kb_try_again">Opnieuw proberen</string>
+    <string name="kb_not_saved">Niet opgeslagen. Je tekst staat er nog.</string>
+    <string name="kb_discard_typed">Tik nog eens op Annuleren om je getypte tekst weg te gooien.</string>
 </resources>

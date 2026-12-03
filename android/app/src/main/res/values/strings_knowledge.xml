@@ -391,4 +391,9 @@
     <string name="kb_mark_open">Mark as not done</string>
     <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
     <string name="assistant_functions_description">Make, find and open notes, and start a recording</string>
+    <!-- Text files that can't be opened or saved. Provisional until approved. -->
+    <string name="kb_txt_unreadable">This file couldn\'t be opened. Nothing in it was changed.</string>
+    <string name="kb_try_again">Try again</string>
+    <string name="kb_not_saved">Not saved. Your text is still here.</string>
+    <string name="kb_discard_typed">Tap Cancel again to throw away what you typed.</string>
 </resources>

@@ -417,10 +417,20 @@ private fun BaseBody(
     // A `.base` file keeps the view's filters, sort, grouping and columns in its own keys.
     val isFile = state.source.endsWith(".base", ignoreCase = true) && '#' !in state.source
     var file by remember(state.source) { mutableStateOf<BaseFile?>(null) }
+    // The file's text as it was read or last saved: a write is refused when the file changed since.
+    var savedText by remember(state.source) { mutableStateOf<String?>(null) }
     var properties by remember(state.source) { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(state.source, state.result) {
         if (!isFile) return@LaunchedEffect
-        file = runCatching { repository.io { BaseFile(TextFiles.read(this, state.source)) } }.getOrNull()
+        // A file that can't be read is never shown or saved as empty: its choices stay in memory only.
+        val read = runCatching { repository.io { TextFiles.read(repository, state.source) } }.getOrElse { TextFiles.Read.Unreadable(it) }
+        val text = when (read) {
+            is TextFiles.Read.Text -> read.text
+            TextFiles.Read.Missing -> ""
+            is TextFiles.Read.Unreadable -> null
+        }
+        savedText = text
+        file = text?.let { BaseFile(it) }
         val paths = state.rows.take(200).map { it.path }
         properties = runCatching {
             repository.io { paths.flatMap { p -> runCatching { repository.core.noteProperties(openNote(p).text()).map { it.key } }.getOrDefault(emptyList()) } }
@@ -434,13 +444,22 @@ private fun BaseBody(
                 scope.launch {
                     val next = f.copy().also(change)
                     if (next.text == f.text) return@launch
-                    runCatching { repository.io { TextFiles.write(this, state.source, next.text) } }
+                    val expected = savedText
+                    runCatching {
+                        if (expected == null) throw TextFiles.Refused("not read")
+                        repository.io { TextFiles.write(repository, state.source, expected, next.text) }
+                    }
                         .onSuccess {
+                            savedText = next.text
                             file = next
                             repository.changed()
                             onChanged()
                         }
-                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
+                        .onFailure {
+                            // The choice stays on screen, not saved; the next change tries again.
+                            file = next
+                            snackbar.showSnackbar(uiResources.getString(R.string.kb_not_saved))
+                        }
                 }
             }
         }
