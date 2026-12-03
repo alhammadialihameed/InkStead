@@ -120,7 +120,18 @@ final class FormAnswersTests: XCTestCase {
         backend.setUpForm(fields: [0: [name]])
         XCTAssertNil(again.prepareClose())
         XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 61")
-        XCTAssertTrue(FormDrafts.shared.take(again.path).isEmpty)
+        XCTAssertTrue(FormDrafts.shared.take(again.draftKey).isEmpty)
+    }
+
+    /// Kept answers belong to one library: the same form path in another library gets none of them.
+    func testKeptAnswersStayInTheirLibrary() {
+        let store = FormDrafts()
+        let name = field("f1", name: "a", rect: box)
+        let inA = FormDrafts.key(libraryID: "made-up library A", path: "Forms/Intake.pdf")
+        let inB = FormDrafts.key(libraryID: "made-up library B", path: "Forms/Intake.pdf")
+        store.keep(inA, ["f1": FieldDraft(field: name, text: "made-up answer 62")])
+        XCTAssertEqual(store.take(inA)["f1"]?.text, "made-up answer 62")
+        XCTAssertTrue(store.take(inB).isEmpty, "another library's answers came back here")
     }
 
     /// A read that fails after an earlier one shows the fields read last, read-only, so none goes missing.

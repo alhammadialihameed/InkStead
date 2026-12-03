@@ -260,7 +260,7 @@ final class PDFReaderModel {
         }
         self.styles = styles
         // Answers that weren't taken when this form was last open come back into their fields.
-        fieldDrafts = FormDrafts.shared.take(path)
+        fieldDrafts = FormDrafts.shared.take(draftKey)
     }
 
     // MARK: Loading
@@ -833,9 +833,13 @@ final class PDFReaderModel {
             allTaken = false
         }
         // What wasn't taken outlives this reader, so closing or leaving it never loses an answer (kept in memory only).
-        if allTaken { FormDrafts.shared.clear(path) } else { FormDrafts.shared.keep(path, fieldDrafts) }
+        if allTaken { FormDrafts.shared.clear(draftKey) } else { FormDrafts.shared.keep(draftKey, fieldDrafts) }
         return allTaken
     }
+
+    /// Where this form's answers that weren't taken are kept: by library and path, so the same form in another library
+    /// never gets them.
+    var draftKey: String { FormDrafts.key(libraryID: library.encryptionLibraryID, path: path) }
 
     /// The fields a page last showed, for when reading them again fails: shown read-only, never gone.
     func lastFields(onPage page: Int) -> [DocFormField] {
@@ -1532,29 +1536,34 @@ enum FormAnswerError: LocalizedError {
     }
 }
 
-/// Answers typed in a form that the core didn't take, by document, kept when its reader closes or goes away so they come
+/// Answers typed in a form that the core didn't take, by library and document, kept when its reader closes or goes away so they come
 /// back the next time it opens. In memory only: never written, synced or logged; gone when the app ends.
 final class FormDrafts: @unchecked Sendable {
     static let shared = FormDrafts()
 
+    /// One form in one library: the same path in another library is another key.
+    static func key(libraryID: String, path: String) -> String {
+        libraryID + "\u{0}" + path
+    }
+
     private let lock = NSLock()
-    private var byPath: [String: [String: FieldDraft]] = [:]
+    private var byKey: [String: [String: FieldDraft]] = [:]
 
-    func keep(_ path: String, _ drafts: [String: FieldDraft]) {
+    func keep(_ key: String, _ drafts: [String: FieldDraft]) {
         lock.lock()
         defer { lock.unlock() }
-        byPath[path] = drafts.isEmpty ? nil : drafts
+        byKey[key] = drafts.isEmpty ? nil : drafts
     }
 
-    func take(_ path: String) -> [String: FieldDraft] {
+    func take(_ key: String) -> [String: FieldDraft] {
         lock.lock()
         defer { lock.unlock() }
-        return byPath[path] ?? [:]
+        return byKey[key] ?? [:]
     }
 
-    func clear(_ path: String) {
+    func clear(_ key: String) {
         lock.lock()
         defer { lock.unlock() }
-        byPath[path] = nil
+        byKey[key] = nil
     }
 }
