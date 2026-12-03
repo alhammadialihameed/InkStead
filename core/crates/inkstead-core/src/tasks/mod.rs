@@ -19,7 +19,7 @@ use chrono::{Duration, NaiveDate};
 
 use crate::crdt::origin;
 use crate::doc::note::{Note, note_doc_id};
-use crate::error::{Error, Result};
+use crate::error::{Error, IoContext, Result};
 use crate::library::{ChangeKind, Library};
 use crate::paths;
 use crate::templates::{local_time, setting_bool, setting_str};
@@ -642,15 +642,36 @@ impl Library {
     /// `create` is set and there is none.
     pub(crate) fn ensure_text_item(&self, rel: &str, create: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        if !abs.is_file() {
+        // Only a path that's really not there is made (#1039): one whose metadata can't be read, a folder, a link or a
+        // provider's stand-in is never written over.
+        let missing = match std::fs::symlink_metadata(&abs) {
+            Ok(meta) if meta.is_file() => false,
+            Ok(_) => return Err(Error::InvalidArgument(format!("not a file: {rel}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+            Err(e) => return Err(e).at(&abs),
+        };
+        if missing {
             if !create {
                 return Err(Error::NotFound(format!("file {rel}")));
+            }
+            let stand_in = abs.with_file_name(format!(".{}.icloud", paths::name(rel)));
+            if std::fs::symlink_metadata(&stand_in).is_ok() {
+                return Err(Error::InvalidArgument(format!(
+                    "{rel} isn't on this device yet"
+                )));
             }
             let _guard = self.lock_tree();
             let parent = paths::parent(rel);
             if !parent.is_empty() && self.id_locked(parent).is_none() {
                 return Err(Error::NotFound(format!("folder {parent}")));
             }
+            // Made only when nothing is there, also if something came since the check above.
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&abs)
+                .at(&abs)?;
+            // A file in a sealed notebook is written sealed; a plain empty file is left as it is.
             crate::util::write_atomic(&abs, b"")?;
             let kind = if crate::tree::is_text_name(paths::name(rel)) {
                 ItemKind::Text

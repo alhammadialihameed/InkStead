@@ -744,3 +744,26 @@ fn a_listing_counts_entries_it_cannot_read() {
     let (_, none) = lib.read_folder_checked("").unwrap();
     assert_eq!(none, 0);
 }
+
+/// #1039: a todo file that a cloud provider hasn't brought to this device yet is never written over with an empty
+/// one.
+#[test]
+fn a_todo_file_still_in_the_cloud_is_never_made_again() {
+    let (dir, _a, lib) = lib();
+    let stand_in = dir.path().join(".todo.txt.icloud");
+    std::fs::write(&stand_in, b"provider stand-in").unwrap();
+    assert!(lib.todo_add("todo.txt", "Call Mom").is_err());
+    assert!(!dir.path().join("todo.txt").exists());
+    assert_eq!(std::fs::read(&stand_in).unwrap(), b"provider stand-in");
+    // A folder by that name isn't written over either.
+    std::fs::create_dir(dir.path().join("Later.txt")).unwrap();
+    assert!(lib.todo_add("Later.txt", "Call Mom").is_err());
+    assert!(dir.path().join("Later.txt").is_dir());
+    // A file that's really not there is made, as before.
+    lib.todo_add("errands.txt", "Buy bread").unwrap();
+    assert!(
+        std::fs::read_to_string(dir.path().join("errands.txt"))
+            .unwrap()
+            .contains("Buy bread")
+    );
+}
