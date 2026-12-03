@@ -119,6 +119,18 @@ pub(crate) fn mark_sealed(log: &CrdtLog, items: &[&str]) -> Result<()> {
     Marks::load(log)?.add(log, items, "sealed")
 }
 
+/// Runs a decryption, and records `items` as deliberately decrypted only once it has succeeded. A decryption that
+/// fails leaves no proof behind, so other devices keep the items sealed.
+pub(crate) fn opened_after<T>(
+    log: &CrdtLog,
+    items: &[&str],
+    decrypt: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let out = decrypt()?;
+    mark_opened(log, items)?;
+    Ok(out)
+}
+
 /// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.
 pub(crate) fn opened_items(log: &CrdtLog) -> std::collections::HashSet<String> {
     Marks::load(log).map(|m| m.opened()).unwrap_or_default()

@@ -813,12 +813,12 @@ impl Library {
         note.save()?;
         let text = note.text();
         let vault = self.log().vault();
-        // E5: the mark first. A decryption is proven before anything is made plain.
+        // E5: a sealing is marked first; a decryption is marked only once its plain file is written and the sealed one
+        // is gone, so a failed one leaves no proof behind.
         if encrypt {
             super::marks::mark_sealed(self.log(), &[id.as_str()])?;
             vault.add_sealed(id.as_str());
         } else {
-            super::marks::mark_opened(self.log(), &[id.as_str()])?;
             vault.remove_sealed(id.as_str());
         }
         let bytes = if encrypt {
@@ -826,9 +826,16 @@ impl Library {
         } else {
             text.clone().into_bytes()
         };
-        write_atomic(&new_abs, &bytes)?;
         let old_abs = paths::fs_path(self.root(), rel);
-        fs::remove_file(&old_abs).at(&old_abs)?;
+        let switch = || -> Result<()> {
+            write_atomic(&new_abs, &bytes)?;
+            fs::remove_file(&old_abs).at(&old_abs)
+        };
+        if encrypt {
+            switch()?;
+        } else {
+            super::marks::opened_after(self.log(), &[id.as_str()], switch)?;
+        }
         self.manifest
             .set_name(&id, paths::name(target), origin::LOCAL_UI);
         self.commit_manifest()?;
@@ -1006,10 +1013,9 @@ impl Library {
         // decryption allowed.
         let mut marked: Vec<&str> = vec![nb.as_str()];
         marked.extend(pages.iter().map(|p| p.as_str()));
+        // E5: a sealing is marked first; a decryption only once the folder is open (see `marks::opened_after`).
         if encrypt {
             super::marks::mark_sealed(self.log(), &marked)?;
-        } else {
-            super::marks::mark_opened(self.log(), &marked)?;
         }
         let mut ids = vault.notebooks();
         if encrypt {
@@ -1025,7 +1031,9 @@ impl Library {
             ids.remove(&nb);
             vault.set_notebooks(ids);
             vault.remove_sealed_dir(&dir);
-            super::files::open_folder(vault, &dir)?;
+            super::marks::opened_after(self.log(), &marked, || {
+                super::files::open_folder(vault, &dir)
+            })?;
             self.refresh_sealed_notebooks(&self.tree());
         }
         self.save_encryption_setting(&setting)?;

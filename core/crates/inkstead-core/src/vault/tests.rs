@@ -1722,3 +1722,18 @@ fn a_damaged_kept_update_never_blocks_the_unlock() {
         crate::crdt::log::LockedUpdates { sealed: 0, kept: 1 }
     );
 }
+
+/// E5: a decryption that fails leaves no mark, so devices that miss the id keep the item sealed; one that works is
+/// marked.
+#[test]
+fn a_failed_decryption_leaves_no_mark() {
+    let d = with_note();
+    let log = d.lib.log();
+    let failed: Result<()> = marks::opened_after(log, &["n-failed"], || {
+        Err(Error::InvalidArgument("CANARY decryption failed".into()))
+    });
+    assert!(failed.is_err());
+    assert_eq!(marks::seal_state(log, "n-failed"), marks::SealState::Sealed);
+    marks::opened_after(log, &["n-worked"], || Ok(())).unwrap();
+    assert_eq!(marks::seal_state(log, "n-worked"), marks::SealState::Opened);
+}
