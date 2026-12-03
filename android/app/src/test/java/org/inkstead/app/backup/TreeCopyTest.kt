@@ -33,6 +33,9 @@ class TreeCopyTest {
         /** Names another device takes between the listing and the create, so the provider answers "name (1)". */
         val takenLater = HashSet<String>()
 
+        /** A provider that answers with the name in NFD. */
+        var answersNfd = false
+
         fun put(name: String, content: ByteArray): String = "#${++nextId}".also { names[it] = name; bytes[it] = content }
 
         fun named(name: String): ByteArray? = names.entries.firstOrNull { it.value == name }?.let { bytes[it.key] }
@@ -45,7 +48,8 @@ class TreeCopyTest {
         override fun create(name: String): Pair<String, String?>? {
             creates++
             val given = if (name in takenLater || names.containsValue(name)) "$name (1)" else name
-            return put(given, ByteArray(0)) to given
+            val answered = if (answersNfd) java.text.Normalizer.normalize(given, java.text.Normalizer.Form.NFD) else given
+            return put(answered, ByteArray(0)) to answered
         }
 
         override fun write(id: String, file: File) {
@@ -163,5 +167,14 @@ class TreeCopyTest {
         assertNull(BackupNames.parse("Inkstead-Library-2026-12-03T0300.zip.part (1)"))
         assertNull(BackupNames.parse("Inkstead-Library-2026-12-03T0300.zip.age.part (1)"))
         assertNull(BackupNames.parse("Inkstead-Library-2026-12-03T0300.zip (1)"))
+    }
+
+    /** A provider that answers with the same name in NFD (accented or Arabic names) still takes the backup. */
+    @Test
+    fun theSameNameInAnotherUnicodeFormIsAccepted() {
+        val folder = Folder().apply { answersNfd = true }
+        TreeCopy(folder).copyIn(file("c.zip", "zip"), "Inkstead-Caf\u00e9-2026-12-03T0300.zip")
+        assertEquals(1, folder.names.size)
+        assertArrayEquals("zip".toByteArray(), folder.bytes.values.single())
     }
 }

@@ -58,7 +58,8 @@ class TreeCopy(private val docs: TreeDocs) {
             throw IllegalStateException("The backup folder didn't say what it named the new file. Nothing was replaced.")
         }
         // The provider gave it another name ("name (1)"): the name was taken meanwhile. This run's own document goes.
-        if (given != name) {
+        // The same name in another Unicode form (some providers answer in NFD) is still that name.
+        if (nfc(given) != nfc(name)) {
             undo(id)
             throw AlreadyThere(name)
         }

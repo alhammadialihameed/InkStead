@@ -215,7 +215,8 @@ object FolderBackup {
             }
             // The whole backup is in the folder. The core is told, but nothing in the folder is deleted: its list of
             // old backups matches by name only and can name another library's backups or keys.
-            service.finishBackup(made.entry.name, "", store.list(tree))
+            // Nothing is deleted, so the core needs no listing: one that fails can't turn a finished backup into a failure.
+            service.finishBackup(made.entry.name, "", emptyList())
             return made.entry
         } finally {
             staging.deleteRecursively()
