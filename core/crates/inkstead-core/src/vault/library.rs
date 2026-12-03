@@ -861,10 +861,23 @@ impl Library {
             // again writes the mark and queues it (`mark_half_decrypted`).
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            self.append_plain_snapshots(&self.note_docs(&id)?)?;
         }
         // What waits to be sent goes in its new form: sealed records under
         // `sealed:<doc>`, or the whole state in the clear.
         self.requeue(self.note_docs(&id)?, encrypt)?;
+        Ok(())
+    }
+
+    /// E5 (MUST 6): while unlocked, after the decryption mark: one full plain snapshot of each document, so a locked
+    /// read of a decrypted item is complete without its sealed records.
+    fn append_plain_snapshots(&self, docs: &[String]) -> Result<()> {
+        for doc in docs {
+            if let Some(state) = crate::crdt::stored_state(self.log(), doc)? {
+                self.log()
+                    .append(crate::crdt::log::RecordKind::Update, doc, &state)?;
+            }
+        }
         Ok(())
     }
 
@@ -882,6 +895,7 @@ impl Library {
         let tree = self.tree();
         let notebooks = vault.notebooks();
         let mut items: Vec<String> = Vec::new();
+        let mut docs: Vec<String> = Vec::new();
         for (id, path) in &tree.paths {
             let Some(entry) = tree.entry(id) else {
                 continue;
@@ -891,6 +905,7 @@ impl Library {
                     let doc = crate::doc::note::note_doc_id(id);
                     if !vault.is_sealed(&doc) && self.log().stays_sealed(&doc)? {
                         items.push(id.as_str().to_owned());
+                        docs.extend(self.note_docs(id)?);
                     }
                 }
                 ItemKind::Notebook => {
@@ -907,7 +922,11 @@ impl Library {
                         && self.log().stays_sealed(&book)?
                     {
                         items.push(nb.clone());
-                        items.extend(page_ids_on_disk(&dir));
+                        docs.push(book);
+                        for page in page_ids_on_disk(&dir) {
+                            docs.push(format!("page:{page}"));
+                            items.push(page);
+                        }
                     }
                 }
                 _ => {}
@@ -916,6 +935,7 @@ impl Library {
         if !items.is_empty() {
             let refs: Vec<&str> = items.iter().map(String::as_str).collect();
             super::marks::mark_opened(self.log(), &refs)?;
+            self.append_plain_snapshots(&docs)?;
         }
         self.cache.set(MARKS_MIGRATED, b"1")
     }
@@ -932,6 +952,7 @@ impl Library {
         {
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            self.append_plain_snapshots(&self.note_docs(&id)?)?;
             // Only now does the plain state go out.
             self.requeue(self.note_docs(&id)?, false)?;
         }
@@ -1121,6 +1142,9 @@ impl Library {
             super::marks::opened_after(self.log(), &marked, || {
                 super::files::open_folder(vault, &dir)
             })?;
+            let mut snapshot = vec![crate::doc::notebook::book_doc_id(&nb_id)];
+            snapshot.extend(pages.iter().map(crate::doc::page::page_doc_id));
+            self.append_plain_snapshots(&snapshot)?;
             self.refresh_sealed_notebooks(&self.tree());
         }
         self.save_encryption_setting(&setting)?;

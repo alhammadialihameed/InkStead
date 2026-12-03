@@ -1972,3 +1972,17 @@ fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
     d.lib.lock_encryption().unwrap();
     assert!(d.lib.log().read_doc(&doc).is_ok());
 }
+
+/// E5 (MUST 6): a decrypted note read while locked is complete, never only its plain records.
+#[test]
+fn a_decrypted_note_reads_in_full_while_locked() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.decrypt_item(&item.path).unwrap();
+    d.lib.lock_encryption().unwrap();
+    let records = d.lib.log().read_doc(&doc).unwrap();
+    assert!(records.iter().any(|r| contains(r, SECRET.as_bytes())));
+}
