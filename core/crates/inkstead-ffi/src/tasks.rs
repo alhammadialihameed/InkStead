@@ -137,8 +137,12 @@ pub fn parse_natural_date(text: String, lang: String, now_ms: i64) -> Option<Nat
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct Reminder {
-    /// Stable: the same task and time give the same id.
+    /// Stable (R-15): the library, the task and the time give the same id; two libraries never share one.
     pub id: String,
+    /// The id before R-15, only for the move: publish `id` first, then cancel this one.
+    pub legacy_id: String,
+    /// The lasting id of the library the task is in. Only the open library's reminders are planned.
+    pub library_id: String,
     pub task_id: String,
     pub title: String,
     pub body: String,
@@ -276,6 +280,8 @@ impl InkLibrary {
                 .into_iter()
                 .map(|r| Reminder {
                     id: r.id,
+                    legacy_id: r.legacy_id,
+                    library_id: r.library_id,
                     task_id: r.task_id,
                     title: r.title,
                     body: r.body,
@@ -301,6 +307,8 @@ impl InkLibrary {
                     .into_iter()
                     .map(|r| Reminder {
                         id: r.id,
+                        legacy_id: r.legacy_id,
+                        library_id: r.library_id,
                         task_id: r.task_id,
                         title: r.title,
                         body: r.body,

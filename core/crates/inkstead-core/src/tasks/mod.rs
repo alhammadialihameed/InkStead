@@ -1332,8 +1332,15 @@ pub fn checklist_toggle_text(text: &str, line: usize, done_date: Option<&str>) -
 /// A reminder the apps schedule as a local notification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reminder {
-    /// Stable: the file, the task text and the time.
+    /// Stable (R-15): `r2-` and a hash of the library's lasting id, the task id and the time. Two libraries, or two
+    /// identical tasks in one note, never share one. Apple uses it as its request identifier.
     pub id: String,
+    /// The id this reminder had before R-15 (`r-`), only for an app's move to `id`: publish the new one first, then
+    /// cancel the old one, saving the state after each step.
+    pub legacy_id: String,
+    /// The lasting id of the library the task is in (`Library::id`), never a path or a name. An app only plans the
+    /// reminders of the open library, and keeps the others.
+    pub library_id: String,
     pub task_id: String,
     pub title: String,
     pub body: String,
@@ -1387,8 +1394,19 @@ pub fn reminder_time(value: &str, default_time: &str) -> Option<i64> {
     }
 }
 
-/// The stable id of a reminder.
-pub fn reminder_id(path: &str, text: &str, fire_at_ms: i64) -> String {
+/// The stable id of a reminder (R-15): the library, the task and the time.
+pub fn reminder_id(library_id: &str, task_id: &str, fire_at_ms: i64) -> String {
+    let mut h = blake3::Hasher::new();
+    h.update(library_id.as_bytes());
+    h.update(b"\0");
+    h.update(task_id.as_bytes());
+    h.update(b"\0");
+    h.update(&fire_at_ms.to_le_bytes());
+    format!("r2-{}", &crate::util::hex(h.finalize().as_bytes())[..24])
+}
+
+/// The id a reminder had before R-15, only for the apps' move to [`reminder_id`].
+pub fn legacy_reminder_id(path: &str, text: &str, fire_at_ms: i64) -> String {
     let mut h = blake3::Hasher::new();
     h.update(path.as_bytes());
     h.update(b"\0");
@@ -1430,7 +1448,9 @@ impl Library {
             let name = paths::name(&t.path);
             let body = name.strip_suffix(".md").unwrap_or(name).to_owned();
             out.push(Reminder {
-                id: reminder_id(&t.path, &t.text, at),
+                id: reminder_id(self.id(), &t.id, at),
+                legacy_id: legacy_reminder_id(&t.path, &t.text, at),
+                library_id: self.id().to_owned(),
                 task_id: t.id.clone(),
                 title: t.text.clone(),
                 body,
@@ -1449,6 +1469,32 @@ impl Library {
             reminders: out,
             unread: list.unread,
         })
+    }
+}
+
+/// What a reminder's task is now, for its Done, Later and Open (R-15).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReminderTask {
+    /// The task, in the open library.
+    Found(TaskItem),
+    /// The reminder belongs to another library than the open one: nothing is done here.
+    WrongLibrary,
+    /// The task is gone or changed.
+    Gone,
+}
+
+impl Library {
+    /// The task of a reminder from `library_id`. Another library's reminder is never acted on in this one by
+    /// guessing (R-15).
+    pub fn reminder_task(&self, library_id: &str, task_id: &str) -> Result<ReminderTask> {
+        if library_id != self.id() {
+            return Ok(ReminderTask::WrongLibrary);
+        }
+        match self.find_task(task_id) {
+            Ok(task) => Ok(ReminderTask::Found(task)),
+            Err(Error::NotFound(_)) => Ok(ReminderTask::Gone),
+            Err(e) => Err(e),
+        }
     }
 }
 

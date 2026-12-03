@@ -1459,8 +1459,12 @@ export interface ReminderList {
 }
 
 export interface Reminder {
-  /** The same task and time give the same id. */
+  /** Stable (R-15): the library, the task and the time give the same id; two libraries never share one. */
   id: string;
+  /** The id before R-15, only for the move: publish `id` first, then cancel this one. Optional for older cores. */
+  legacyId?: string;
+  /** The lasting id of the library the task is in. Only the open library's reminders are planned. */
+  libraryId?: string;
   taskId: string;
   title: string;
   body: string;

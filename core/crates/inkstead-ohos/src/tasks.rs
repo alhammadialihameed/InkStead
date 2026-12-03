@@ -136,7 +136,12 @@ pub fn parse_natural_date(text: String, lang: String, now_ms: i64) -> Option<Nat
 
 #[napi(object)]
 pub struct Reminder {
+    /// Stable (R-15): the library, the task and the time.
     pub id: String,
+    /// The id before R-15, only for the move: publish `id` first, then cancel this one.
+    pub legacy_id: String,
+    /// The lasting id of the library the task is in.
+    pub library_id: String,
     pub task_id: String,
     pub title: String,
     pub body: String,
@@ -271,6 +276,8 @@ impl InkLibrary {
                     l.into_iter()
                         .map(|r| Reminder {
                             id: r.id,
+                            legacy_id: r.legacy_id,
+                            library_id: r.library_id,
                             task_id: r.task_id,
                             title: r.title,
                             body: r.body,
@@ -295,6 +302,8 @@ impl InkLibrary {
                     .into_iter()
                     .map(|r| Reminder {
                         id: r.id,
+                        legacy_id: r.legacy_id,
+                        library_id: r.library_id,
                         task_id: r.task_id,
                         title: r.title,
                         body: r.body,

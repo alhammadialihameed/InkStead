@@ -172,8 +172,85 @@ fn reminders_are_stable_and_limited() {
     assert_eq!(baghdad.body, "Many");
     assert_eq!(
         baghdad.id,
-        reminder_id(&baghdad.path, "Fixed zone", baghdad.fire_at_ms)
+        reminder_id(lib.id(), &baghdad.task_id, baghdad.fire_at_ms)
     );
+    // The id before R-15, for the apps' move: the same formula as before.
+    assert_eq!(
+        baghdad.legacy_id,
+        legacy_reminder_id(&baghdad.path, "Fixed zone", baghdad.fire_at_ms)
+    );
+    assert!(baghdad.legacy_id.starts_with("r-"));
+    assert_eq!(baghdad.library_id, lib.id());
+}
+
+/// R-15: the same task in two libraries, or twice in one note at the same time, never shares a reminder id; the same
+/// task, library and time keep theirs after a reopen.
+#[test]
+fn reminder_ids_are_per_library_and_task() {
+    let line = "- [ ] Water plants (@2030-01-01 09:00 UTC)\n";
+    let (dir, data, a) = lib();
+    write(&a, "", "Home", &format!("{line}{line}"));
+    let (_d2, _a2, b) = lib();
+    write(&b, "", "Home", line);
+    let from = reminder_time("2026-01-01 00:00 UTC", "09:00").unwrap();
+    let in_a = a.reminders(from, 10).unwrap();
+    let in_b = b.reminders(from, 10).unwrap();
+    assert_eq!(in_a.len(), 2);
+    // Two identical tasks in one note: two ids (they had one before).
+    assert_ne!(in_a[0].id, in_a[1].id);
+    assert_eq!(in_a[0].legacy_id, in_a[1].legacy_id);
+    // The same task in another library: another id.
+    assert_ne!(in_a[0].id, in_b[0].id);
+    assert_eq!(in_a[0].legacy_id, in_b[0].legacy_id);
+    // A reopen keeps them.
+    drop(a);
+    let again = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut before: Vec<String> = in_a.iter().map(|r| r.id.clone()).collect();
+    let mut after: Vec<String> = again
+        .reminders(from, 10)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
+    before.sort();
+    after.sort();
+    assert_eq!(before, after);
+}
+
+/// R-15: a reminder from another library is never acted on in the open one.
+#[test]
+fn a_reminder_from_another_library_is_not_acted_on() {
+    let (_d, _a, lib) = lib();
+    write(
+        &lib,
+        "",
+        "Home",
+        "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+    );
+    let from = reminder_time("2026-01-01 00:00 UTC", "09:00").unwrap();
+    let r = lib.reminders(from, 10).unwrap().remove(0);
+    assert!(matches!(
+        lib.reminder_task("another-library", &r.task_id).unwrap(),
+        ReminderTask::WrongLibrary
+    ));
+    assert!(matches!(
+        lib.reminder_task(&r.library_id, &r.task_id).unwrap(),
+        ReminderTask::Found(t) if t.id == r.task_id
+    ));
+    assert!(matches!(
+        lib.reminder_task(&r.library_id, "t-gone").unwrap(),
+        ReminderTask::Gone
+    ));
+    // Nothing was done in the open library.
+    assert!(!lib.tasks(&TaskFilter::default()).unwrap()[0].done);
 }
 
 #[test]
