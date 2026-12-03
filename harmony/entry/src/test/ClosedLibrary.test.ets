@@ -4,7 +4,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
 import { StubLibrary } from '../main/ets/core/StubCore';
-import { openOrClosed } from '../main/ets/core/LibraryChoice';
+import { LibraryPlace, libraryPlace, openInPlace, openOrClosed } from '../main/ets/core/LibraryChoice';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
 
@@ -51,6 +51,53 @@ export default function closedLibraryTest() {
       expect(opened.failure).assertEqual('');
       // Only a build without the native core gets the sample.
       expect(openOrClosed(false, fails, sample).lib instanceof StubLibrary).assertTrue();
+    });
+
+    it('aPromiseIsRefusedWithARejectedPromise', 0, async () => {
+      const lib: InkLibrary = new ClosedLibrary();
+      // A caller's `.catch` gets the refusal; nothing is thrown before the promise.
+      let thrown = false;
+      let refused = false;
+      try {
+        await lib.backUpNow('CANARY-TEXT').catch((e: Error) => {
+          refused = e instanceof LibraryNotOpen;
+        });
+      } catch (e) {
+        thrown = true;
+      }
+      expect(thrown).assertFalse();
+      expect(refused).assertTrue();
+    });
+
+    it('aCloudFolderThatCantOpenIsNeverAnotherLibrary', 0, () => {
+      const sample = (): InkLibrary => StubLibrary.withSamples();
+      const real = new StubLibrary();
+      // STUB-2: a picked cloud folder out of reach is still where the library is, never the tablet's library.
+      expect(libraryPlace('/cloud/Notes', true, true)).assertEqual(LibraryPlace.CloudFolder);
+      expect(libraryPlace('/cloud/Notes', true, false)).assertEqual(LibraryPlace.CloudFolder);
+      expect(libraryPlace('', false, false)).assertEqual(LibraryPlace.Device);
+      // Out of reach: nothing is opened, and the app gets the closed library.
+      let opened = false;
+      let lost = false;
+      const outOfReach = openOrClosed(true, () => openInPlace(true, true, (): InkLibrary => {
+        opened = true;
+        return real;
+      }, () => {
+        lost = true;
+      }), sample);
+      expect(outOfReach.lib instanceof ClosedLibrary).assertTrue();
+      expect(opened).assertFalse();
+      // A cloud folder that fails to open: noted as lost, and closed, with nothing opened in its place.
+      const failed = openOrClosed(true, () => openInPlace(true, false, (): InkLibrary => {
+        throw new Error('CANARY-TEXT folder gone');
+      }, () => {
+        lost = true;
+      }), sample);
+      expect(failed.lib instanceof ClosedLibrary).assertTrue();
+      expect(failed.failure).assertEqual('CANARY-TEXT folder gone');
+      expect(lost).assertTrue();
+      // A folder in reach opens as itself.
+      expect(openInPlace(true, false, (): InkLibrary => real, () => {}) === real).assertTrue();
     });
   });
 }

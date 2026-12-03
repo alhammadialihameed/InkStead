@@ -111,10 +111,6 @@ export default class EntryAbility extends UIAbility {
     }
   }
 
-  /**
-   * Flow 10's device test scans pictures from a folder instead of the camera (`--pb scan.samples <folder>`, debug
-   * builds only): the scan view opens on them, as New › Scan would.
-   */
   /** Debug builds only: `--pb library.failOpen 1` makes the next open of the library fail (STUB-1's device test). */
   private testClosedLibrary(want: Want): void {
     if (!BuildProfile.DEBUG || want.parameters?.['library.failOpen'] !== '1') {
@@ -123,6 +119,10 @@ export default class EntryAbility extends UIAbility {
     failLibraryOpenForTest();
   }
 
+  /**
+   * Flow 10's device test scans pictures from a folder instead of the camera (`--pb scan.samples <folder>`, debug
+   * builds only): the scan view opens on them, as New › Scan would.
+   */
   private testScan(want: Want): void {
     const folder = want.parameters?.['scan.samples'];
     if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {

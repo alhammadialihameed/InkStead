@@ -8,7 +8,7 @@ caller's `lib.name?.()` throws as well instead of reading "not supported" or "no
 
     python3 tools/design/gen_closed_library.py          # writes the file
     python3 tools/design/gen_closed_library.py --check  # fails when the file isn't what the interface gives now, or
-                                                        # when any of its methods does anything but throw
+                                                        # when any of its methods does anything but refuse
 """
 import pathlib
 import re
@@ -57,12 +57,32 @@ def methods(dts: str) -> list:
     return out
 
 
+def is_promise(ret: str) -> bool:
+    """Whether a return type is one Promise only (not a union with one), so the refusal is a rejected promise."""
+    if not (ret.startswith("Promise<") and ret.endswith(">")):
+        return False
+    # The `<` after `Promise` closes only at the very end.
+    depth = 0
+    for i, ch in enumerate(ret[len("Promise"):], start=len("Promise")):
+        depth += (ch == "<") - (ch == ">")
+        if depth == 0 and i < len(ret) - 1:
+            return False
+    return True
+
+
+def refusal(ret: str) -> str:
+    """The one body a member may have: a rejected promise for a Promise, a throw for everything else."""
+    if is_promise(ret):
+        return f"    return Promise.reject<{ret[len('Promise<'):-1]}>(new LibraryNotOpen());\n"
+    return "    throw new LibraryNotOpen();\n"
+
+
 def bodies_only_throw(text: str) -> list:
-    """The ClosedLibrary members whose body is anything but the one throw."""
+    """The ClosedLibrary members whose body is anything but the one refusal for their return type."""
     cls = text[text.index("export class ClosedLibrary"):]
     bad = []
-    for found in re.finditer(r"^  ([A-Za-z_$][\w$]*)\(.*?\{\n(.*?)^  \}", cls, re.S | re.M):
-        if found.group(2) != "    throw new LibraryNotOpen();\n":
+    for found in re.finditer(r"^  ([A-Za-z_$][\w$]*)\((.*?)\): (.*?) \{\n(.*?)^  \}", cls, re.S | re.M):
+        if found.group(4) != refusal(found.group(3)):
             bad.append(found.group(1))
     return bad
 
@@ -98,8 +118,9 @@ def render(dts: str) -> str:
         "}",
         "",
         "/**",
-        " * The library when the real one couldn't be opened (STUB-1). Every call throws LibraryNotOpen: nothing is kept in",
-        " * memory as if it were saved, and no read looks like an empty library to code that removes or replaces on one.",
+        " * The library when the real one couldn't be opened (STUB-1). Every call throws LibraryNotOpen, and one that returns",
+        " * a Promise rejects with it: nothing is kept in memory as if it were saved, and no read looks like an empty library",
+        " * to code that removes or replaces on one.",
         " */",
         "export class ClosedLibrary implements InkLibrary {",
     ]
@@ -107,7 +128,8 @@ def render(dts: str) -> str:
         if i > 0:
             lines.append("")
         lines.append(f"  {name}({params}): {ret} {{")
-        lines.append("    throw new LibraryNotOpen();")
+        # A Promise is refused with a rejected one, so a caller's `.catch` gets it instead of an uncaught throw.
+        lines.append(refusal(ret).rstrip("\n"))
         lines.append("  }")
     lines.append("}")
     return "\n".join(lines) + "\n"

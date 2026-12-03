@@ -33,7 +33,7 @@ import {
   StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
 } from './StubCore';
 import { ClosedLibrary } from './ClosedLibrary';
-import { openOrClosed } from './LibraryChoice';
+import { LibraryPlace, libraryPlace, openInPlace, openOrClosed } from './LibraryChoice';
 import { OpenFailureStore } from './OpenFailureStore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
@@ -215,7 +215,7 @@ export class LibraryDirs {
   }
 }
 
-/** M8: the library's folder could not be opened at start; the library on this tablet stands in. */
+/** M8: the picked cloud folder was out of reach at start; the app shows that the library couldn't be opened (STUB-2). */
 let folderUnreachable: boolean = false;
 /** STUB-1: why the library couldn't be opened; '' while it could, or hasn't been tried. */
 let openFailure: string = '';
@@ -272,10 +272,8 @@ export function libraryDirs(context: common.Context): LibraryDirs {
     return deviceLibraryDirs(context);
   }
   const keys = `${context.filesDir}/keys`;
-  if (DeviceSettings.libraryInCloudFolder()) {
-    if (folderUnreachable) {
-      return deviceLibraryDirs(context);
-    }
+  // STUB-2: a cloud folder out of reach is still the library's place; it doesn't open, and the app says so.
+  if (libraryPlace(chosen, DeviceSettings.libraryInCloudFolder(), folderUnreachable) === LibraryPlace.CloudFolder) {
     return new LibraryDirs(chosen, `${context.filesDir}/${indexDirName(chosen)}`, keys, true);
   }
   const leaf = chosen.substring(chosen.lastIndexOf('/') + 1);
@@ -389,14 +387,22 @@ export function failLibraryOpenForTest(): void {
 }
 
 /**
- * Opens the native library in `dirs`; throws when it can't. A cloud folder that can't be opened gives the library on
- * this tablet, and Settings › Library location says so (STUB-2).
+ * Opens the native library in `dirs`; throws when it can't. A cloud folder that's out of reach or can't be opened throws
+ * too, so the app shows the closed screen: the library on this tablet never stands in by itself (STUB-2).
  */
 function openNative(dirs: LibraryDirs): InkLibrary {
   if (BuildProfile.DEBUG && failNextOpen) {
     failNextOpen = false;
     throw new Error('the library could not be opened (debug test)');
   }
+  return openInPlace(dirs.cloudFolder, folderUnreachable, () => openNativeIn(dirs), () => {
+    // Settings › Library location offers to pick the folder again.
+    folderUnreachable = true;
+  });
+}
+
+/** Opens the native library in `dirs`; throws when it can't. */
+function openNativeIn(dirs: LibraryDirs): InkLibrary {
   try {
     let lib: InkLibrary;
     const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
@@ -422,13 +428,6 @@ function openNative(dirs: LibraryDirs): InkLibrary {
     return lib;
   } catch (e) {
     hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
-    if (dirs.cloudFolder) {
-      // The folder is out of reach (permission gone, folder removed): the library on this
-      // tablet stands in, and Settings › Library location offers to pick the folder again.
-      folderUnreachable = true;
-      const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
-      return openNative(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
-    }
     throw e as Error;
   }
 }

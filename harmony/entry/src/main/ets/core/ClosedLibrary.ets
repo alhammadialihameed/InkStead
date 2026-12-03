@@ -150,8 +150,9 @@ export class LibraryNotOpen extends Error {
 }
 
 /**
- * The library when the real one couldn't be opened (STUB-1). Every call throws LibraryNotOpen: nothing is kept in
- * memory as if it were saved, and no read looks like an empty library to code that removes or replaces on one.
+ * The library when the real one couldn't be opened (STUB-1). Every call throws LibraryNotOpen, and one that returns
+ * a Promise rejects with it: nothing is kept in memory as if it were saved, and no read looks like an empty library
+ * to code that removes or replaces on one.
  */
 export class ClosedLibrary implements InkLibrary {
   selectionTools(path: string, text: string, kind: string): SelectionTools {
@@ -535,7 +536,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   connectWebdav(url: string, user: string, password: string): Promise<BackupSettings> {
-    throw new LibraryNotOpen();
+    return Promise.reject<BackupSettings>(new LibraryNotOpen());
   }
 
   disconnectWebdav(): void {
@@ -555,11 +556,11 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   backUpNow(password: string): Promise<BackupEntry> {
-    throw new LibraryNotOpen();
+    return Promise.reject<BackupEntry>(new LibraryNotOpen());
   }
 
   listBackups(password: string): Promise<BackupEntry[]> {
-    throw new LibraryNotOpen();
+    return Promise.reject<BackupEntry[]>(new LibraryNotOpen());
   }
 
   setBackupFolder(folder: string, label: string): BackupSettings {
@@ -567,7 +568,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   enableWebdavSync(url: string, user: string, password: string, deviceName: string, platform: string): Promise<SyncStatus> {
-    throw new LibraryNotOpen();
+    return Promise.reject<SyncStatus>(new LibraryNotOpen());
   }
 
   webdavSyncAccount(): WebDavAccount | null {
@@ -591,15 +592,15 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null> {
-    throw new LibraryNotOpen();
+    return Promise.reject<string | null>(new LibraryNotOpen());
   }
 
   unlockEncryption(password: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   unlockEncryptionWithKey(key: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   encryptionKey(): string {
@@ -607,15 +608,15 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   recoverEncryption(code: string, newPassword: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   changeEncryptionPassword(oldPassword: string, newPassword: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   newEncryptionRecoveryCode(): Promise<string> {
-    throw new LibraryNotOpen();
+    return Promise.reject<string>(new LibraryNotOpen());
   }
 
   removeEncryptionRecoveryCode(): void {
@@ -647,11 +648,11 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   lockNotebook(path: string): Promise<LibraryItem> {
-    throw new LibraryNotOpen();
+    return Promise.reject<LibraryItem>(new LibraryNotOpen());
   }
 
   removeNotebookLock(path: string): Promise<LibraryItem> {
-    throw new LibraryNotOpen();
+    return Promise.reject<LibraryItem>(new LibraryNotOpen());
   }
 
   lockNotebooks(): void {
@@ -663,11 +664,11 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   encryptItem(path: string): Promise<LibraryItem> {
-    throw new LibraryNotOpen();
+    return Promise.reject<LibraryItem>(new LibraryNotOpen());
   }
 
   decryptItem(path: string): Promise<LibraryItem> {
-    throw new LibraryNotOpen();
+    return Promise.reject<LibraryItem>(new LibraryNotOpen());
   }
 
   openDocument(path: string): InkDocument {
@@ -679,15 +680,15 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   saveWebNote(url: string, parent: string): Promise<WebNote> {
-    throw new LibraryNotOpen();
+    return Promise.reject<WebNote>(new LibraryNotOpen());
   }
 
   refreshWebNote(path: string): Promise<string> {
-    throw new LibraryNotOpen();
+    return Promise.reject<string>(new LibraryNotOpen());
   }
 
   mergeWebNote(path: string): Promise<WebRefresh> {
-    throw new LibraryNotOpen();
+    return Promise.reject<WebRefresh>(new LibraryNotOpen());
   }
 
   queueWebPage(url: string, parent: string): void {
@@ -699,7 +700,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   savePendingWebPages(): Promise<WebNote[]> {
-    throw new LibraryNotOpen();
+    return Promise.reject<WebNote[]>(new LibraryNotOpen());
   }
 
   webPictures(): boolean {
@@ -735,7 +736,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   importOnenote(handle: string, ids: string[], parent: string, options: ImportOptions): Promise<ImportReport> {
-    throw new LibraryNotOpen();
+    return Promise.reject<ImportReport>(new LibraryNotOpen());
   }
 
   setDocumentMeta(path: string, keys: string[], values: string[]): void {
@@ -1199,7 +1200,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   runSpeechJob(id: string): Promise<SpeechJob> {
-    throw new LibraryNotOpen();
+    return Promise.reject<SpeechJob>(new LibraryNotOpen());
   }
 
   pauseSpeechJobs(): void {
@@ -1223,7 +1224,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   refreshSpeechManifest(baseUrl: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   setSpeechManifest(json: string, signature: string): number {
@@ -1231,7 +1232,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   downloadSpeechModel(id: string, ramMb: number, baseUrl: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   installSpeechModel(id: string, path: string): void {
@@ -1259,7 +1260,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   downloadSpeakerModel(id: string, baseUrl: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   deleteSpeakerModel(id: string): void {
@@ -1275,7 +1276,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   downloadMathModel(id: string, baseUrl: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   deleteMathModel(id: string): void {
@@ -1295,7 +1296,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   stepLiveTranscript(): Promise<LiveTranscript | null> {
-    throw new LibraryNotOpen();
+    return Promise.reject<LiveTranscript | null>(new LibraryNotOpen());
   }
 
   liveTranscript(): LiveTranscript | null {
@@ -1367,19 +1368,19 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   refreshMembers(): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   createInvite(role: MemberRole, confirm: boolean, validHours: number, maxUses: number): Promise<Invite> {
-    throw new LibraryNotOpen();
+    return Promise.reject<Invite>(new LibraryNotOpen());
   }
 
   invites(): Promise<Invite[]> {
-    throw new LibraryNotOpen();
+    return Promise.reject<Invite[]>(new LibraryNotOpen());
   }
 
   revokeInvite(id: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   joinRequests(): JoinRequest[] {
@@ -1387,23 +1388,23 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   checkJoinRequests(): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   answerJoinRequest(id: string, accept: boolean): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   setMemberRole(personId: string, role: MemberRole): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   removeMember(personId: string): Promise<void> {
-    throw new LibraryNotOpen();
+    return Promise.reject<void>(new LibraryNotOpen());
   }
 
   shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary> {
-    throw new LibraryNotOpen();
+    return Promise.reject<InkLibrary>(new LibraryNotOpen());
   }
 
   presenceView(item: string | null, page: string | null): void {
@@ -1763,7 +1764,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   refreshFontManifest(baseUrl?: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   setFontManifest(json: ArrayBuffer, signature: string): number {
@@ -1775,7 +1776,7 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   downloadFont(id: string, baseUrl?: string | null): Promise<number> {
-    throw new LibraryNotOpen();
+    return Promise.reject<number>(new LibraryNotOpen());
   }
 
   keptFonts(): KeptFont[] {
