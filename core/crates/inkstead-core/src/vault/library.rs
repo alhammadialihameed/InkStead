@@ -892,12 +892,30 @@ impl Library {
     /// read of a decrypted item is complete without its sealed records.
     fn append_plain_snapshots(&self, docs: &[String]) -> Result<()> {
         for doc in docs {
+            // Tests only: an app before E5 wrote no snapshot.
+            #[cfg(test)]
+            if super::item_of(doc).is_some_and(|i| super::marks::is_older_app(i)) {
+                continue;
+            }
             if let Some(state) = crate::crdt::stored_state(self.log(), doc)? {
                 self.log()
                     .append(crate::crdt::log::RecordKind::Update, doc, &state)?;
             }
         }
         Ok(())
+    }
+
+    /// E5 (MUST 3, condition 2): whether the plain file at `abs` was written after every sealed record of `doc`, on
+    /// any device. A time that can't be read, or an older file, says no: a copied or synced file with an old time errs
+    /// toward sealed, and so does a clock that's off between devices.
+    fn written_after_sealing(&self, abs: &Path, doc: &str) -> bool {
+        let Ok(file) = fs::metadata(abs).and_then(|m| m.modified()) else {
+            return false;
+        };
+        match self.log().newest_sealed_file_time(doc) {
+            Ok(Some(sealed)) => file > sealed,
+            _ => false,
+        }
     }
 
     /// E5 (MUST 3): once, at the first unlock after the update and only after a good read of the encryption setting:
@@ -942,7 +960,7 @@ impl Library {
                     if !vault.is_sealed(&doc)
                         && !super::marks::has_any_mark(self.log(), id.as_str())
                         && self.log().stays_sealed(&doc)?
-                        && !self.log().newest_own_is_sealed(&doc)?
+                        && self.written_after_sealing(&paths::fs_path(self.root(), path), &doc)
                     {
                         items.push(id.as_str().to_owned());
                         docs.extend(self.note_docs(id)?);
@@ -961,7 +979,7 @@ impl Library {
                         && !super::marks::has_any_mark(self.log(), &nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
-                        && !self.log().newest_own_is_sealed(&book)?
+                        && self.written_after_sealing(&dir.join(BOOK_FILE), &book)
                     {
                         items.push(nb.clone());
                         docs.push(book);

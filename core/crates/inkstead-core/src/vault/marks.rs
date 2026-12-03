@@ -172,6 +172,11 @@ pub(crate) static OLDER_APP_ITEMS: std::sync::Mutex<Vec<String>> =
     std::sync::Mutex::new(Vec::new());
 
 #[cfg(test)]
+pub(crate) fn is_older_app(item: &str) -> bool {
+    older_app(&[item])
+}
+
+#[cfg(test)]
 fn older_app(items: &[&str]) -> bool {
     let older = OLDER_APP_ITEMS.lock().unwrap_or_else(|e| e.into_inner());
     items.iter().any(|i| older.iter().any(|o| o == i))

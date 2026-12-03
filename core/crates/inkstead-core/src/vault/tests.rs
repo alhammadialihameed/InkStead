@@ -1996,7 +1996,8 @@ fn the_cached_marks_follow_every_change() {
     assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
 }
 
-/// A note encrypted and decrypted as an app before E5 did: no marks, and a plain edit after the decryption.
+/// A note encrypted and decrypted as an app before E5 did: no marks and no snapshot, its plain file written after its
+/// sealed records.
 fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
@@ -2007,15 +2008,14 @@ fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
         .unwrap()
         .push(id.as_str().to_owned());
     let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    // Its sealed records packed, and the decryption's plain file written after them; no later edit.
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
     d.lib.decrypt_item(&item.path).unwrap();
     marks::OLDER_APP_ITEMS
         .lock()
         .unwrap()
         .retain(|i| i != id.as_str());
-    d.lib
-        .log()
-        .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
-        .unwrap();
     assert!(!marks::has_any_mark(d.lib.log(), id.as_str()));
     (d, id, doc)
 }
@@ -2037,7 +2037,7 @@ fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
     assert!(d.lib.log().read_doc(&doc).is_ok());
 }
 
-/// E5 (MUST 3, conditions): no mark when a sealing arrived after the item's last plain state here.
+/// E5 (MUST 3, condition 2): no mark when a sealed record was written after the note's plain file.
 #[test]
 fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
     let (d, id, doc) = decrypted_before_e5();
@@ -2051,8 +2051,8 @@ fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
             &update_with("later"),
         )
         .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
-    assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();
