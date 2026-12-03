@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 
 /// What a waiting photo or scan was meant for.
 enum CaptureDraftTarget: Codable, Equatable {
@@ -273,5 +276,33 @@ final class OpenNotebooks: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return counts[id] != nil
+    }
+
+    /// Counts `id` as open for as long as the token lives. Only a token that was made gives the count back, so an
+    /// editor whose setup failed before it opened never lowers another editor's count.
+    final class Token {
+        private let id: String
+        private let registry: OpenNotebooks
+
+        init(_ id: String, in registry: OpenNotebooks = .shared) {
+            self.id = id
+            self.registry = registry
+            registry.opened(id)
+        }
+
+        deinit {
+            registry.closed(id)
+        }
+    }
+}
+
+extension Error {
+    /// The thing asked for isn't there (deleted, or never was): not a read that failed.
+    var isNotFound: Bool {
+        #if canImport(InksteadCore)
+        if let error = self as? InksteadError, case .NotFound = error { return true }
+        #endif
+        if case StubError.notFound = self { return true }
+        return false
     }
 }

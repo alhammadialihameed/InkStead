@@ -25,7 +25,17 @@ enum CaptureRetry {
             case .today:
                 // The quick note made for it, found by its id (also after a rename or a move); when it's gone, a new one.
                 let made = record.madeNotebookID ?? record.madeNotebookPath.flatMap { try? library.item($0).notebookID }
-                if let made, (try? library.openNotebook(id: made)) != nil {
+                // Gone (deleted): a new quick note. Any other failure to open it refuses, so no second note is made.
+                var exists = false
+                if let made {
+                    do {
+                        _ = try library.openNotebook(id: made)
+                        exists = true
+                    } catch {
+                        if !error.isNotFound { throw error }
+                    }
+                }
+                if let made, exists {
                     guard !open.isOpen(made) else { throw Failure.notebookOpen }
                     try PhotoCapture.add(data, ext: record.ext, toNotebook: made, pageID: nil, library: library)
                     outcome = .added(nil)

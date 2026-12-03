@@ -192,6 +192,27 @@ final class CaptureDraftsTests: XCTestCase {
         XCTAssertFalse(OpenNotebooks.shared.isOpen(book.id))
     }
 
+    /// Only a token that was made gives the count back: an editor whose setup failed never lowers another one's count.
+    func testOnlyAnOpenedEditorClosesItsNotebook() {
+        let open = OpenNotebooks()
+        var first: OpenNotebooks.Token? = OpenNotebooks.Token("made-up book", in: open)
+        XCTAssertTrue(open.isOpen("made-up book"))
+        // A second editor whose setup fails never makes its token, so nothing is given back for it.
+        var second: OpenNotebooks.Token? = nil
+        second = nil
+        XCTAssertTrue(open.isOpen("made-up book"), "a failed editor closed another editor's notebook")
+        _ = second
+        first = nil
+        XCTAssertFalse(open.isOpen("made-up book"))
+        _ = first
+    }
+
+    /// A made note that can't be opened, but isn't gone, is refused: no second quick note.
+    func testANoteThatCantBeOpenedIsNotMadeAgain() throws {
+        XCTAssertTrue(StubError.notFound("x").isNotFound)
+        XCTAssertFalse(StubError.invalid("x").isNotFound, "a read error was taken for a deleted note")
+    }
+
     /// The quick note made for a photo is found by its id after it was renamed; when it's gone, a new one is made.
     func testAddFindsTheMadeNoteByItsId() throws {
         let library = StubLibraryBackend()

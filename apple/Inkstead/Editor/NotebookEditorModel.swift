@@ -369,7 +369,7 @@ final class NotebookEditorModel {
         }
         try reloadPages()
         // While this editor is open, nothing else writes this notebook's pages (a waiting photo waits).
-        OpenNotebooks.shared.opened(notebookID)
+        openToken = OpenNotebooks.Token(notebookID)
         // M4: read mode on open (PAG-20) and the outline (PAG-11).
         opensInRead = (notebook as? CanvasNotebookBackend)?.opensInRead() ?? false
         readMode = opensInRead
@@ -394,8 +394,10 @@ final class NotebookEditorModel {
 
     deinit {
         if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
-        OpenNotebooks.shared.closed(notebookID)
     }
+
+    /// Counts this notebook as open while the editor lives; set only once setup got that far.
+    @ObservationIgnored private var openToken: OpenNotebooks.Token?
 
     /// Photos placed on a page whose save didn't work yet, by page: their drafts go once a later save of that page
     /// works and the photo is still on it.
