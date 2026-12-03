@@ -7,6 +7,7 @@
 //! path.
 
 use std::fs;
+use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use super::BACKUP_FOLDER;
@@ -117,10 +118,14 @@ impl Place {
             Place::Dav(dav) => dav.put_new(&Self::dav_path(name), bytes).await,
             Place::Dir(dir) => {
                 let dest = Self::file(dir, name)?;
-                let part = dir.join(format!(".{name}.part"));
-                let result = fs::write(&part, &bytes)
+                let (part, mut out) = new_part(dir, name)?;
+                let result = out
+                    .write_all(&bytes)
+                    .and_then(|_| out.sync_all())
                     .map_err(|e| full_or(&part, e))
                     .and_then(|_| place_new(&part, &dest));
+                drop(out);
+                // Only this run's own part file.
                 let _ = fs::remove_file(&part);
                 result
             }
@@ -136,10 +141,14 @@ impl Place {
             Place::Dav(dav) => dav.put_file(&Self::dav_path(name), src).await,
             Place::Dir(dir) => {
                 let dest = Self::file(dir, name)?;
-                let part = dir.join(format!(".{name}.part"));
-                let result = fs::copy(src, &part)
+                let (part, mut out) = new_part(dir, name)?;
+                let result = fs::File::open(src)
+                    .and_then(|mut input| std::io::copy(&mut input, &mut out))
+                    .and_then(|_| out.sync_all())
                     .map_err(|e| full_or(&part, e))
                     .and_then(|_| place_new(&part, &dest));
+                drop(out);
+                // Only this run's own part file.
                 let _ = fs::remove_file(&part);
                 result
             }
@@ -159,6 +168,19 @@ impl Place {
             }
         }
     }
+}
+
+/// A new hidden part file for `name`, with a suffix of this run's own, so
+/// two backups writing the same name at once never share one.
+fn new_part(dir: &Path, name: &str) -> Result<(PathBuf, fs::File)> {
+    let suffix = crate::util::hex(&crate::sync::crypto::random::<8>());
+    let part = dir.join(format!(".{name}.{suffix}.part"));
+    let out = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&part)
+        .map_err(|e| full_or(&part, e))?;
+    Ok((part, out))
 }
 
 /// Gives the finished hidden copy `part` the name `dest`, only when
