@@ -1464,3 +1464,78 @@ fn views_follow_their_note_in_and_out_of_encryption() {
     assert!(lib.item("Private/Diary.views/Overview.md").is_ok());
     assert!(!lib.in_encrypted_folder("Private/Diary.views"));
 }
+
+/// EN-1: a stored encryption setting that can't be read is never "not set up".
+#[test]
+fn an_unreadable_setting_is_never_not_set_up() {
+    for bad in [
+        "{damaged",
+        r#"{"v":2,"recipient":"age1x"}"#,
+        r#"{"v":1,"recipient":""}"#,
+    ] {
+        let d = Device::new();
+        d.lib.set_setting(SETTING, bad).unwrap();
+        assert!(matches!(
+            d.lib.set_up_encryption(PASSWORD, false),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(matches!(
+            d.lib.encryption_status(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(matches!(
+            d.lib.backup_keys(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        // Never rewritten.
+        assert_eq!(d.lib.setting(SETTING).unwrap().as_deref(), Some(bad));
+        // It still locks.
+        assert!(d.lib.lock_encryption_if_idle(true).is_ok());
+    }
+    // Nothing stored still means "not set up".
+    let d = Device::new();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+}
+
+/// EN-1: after a good read, the last known folders decide, and plain notes still save.
+#[test]
+fn after_a_good_read_an_unreadable_setting_keeps_folders_encrypted() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private").unwrap();
+    // An encrypted folder that's still empty: only the last known list can tell.
+    d.lib.create_folder("", "Empty").unwrap();
+    d.lib.encrypt_item("Empty").unwrap();
+    d.lib.set_setting(SETTING, "{damaged").unwrap();
+    d.lib.load_encryption().unwrap();
+    let first = d.lib.create_note("Empty", "First").unwrap();
+    assert!(is_encrypted_path(&first.path), "{}", first.path);
+    let inside = d.lib.create_note("Private", "Later").unwrap();
+    assert!(is_encrypted_path(&inside.path), "{}", inside.path);
+    let outside = d.lib.create_note("", "Shopping").unwrap();
+    assert!(!is_encrypted_path(&outside.path));
+}
+
+/// EN-1: with no good read, a note is refused only where encryption may apply, and others save.
+#[test]
+fn without_a_good_read_only_folders_that_may_be_encrypted_refuse() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Private").unwrap();
+        lib.create_note("Private", "Diary").unwrap();
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item("Private").unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    // Another start: the setting was never read in this process.
+    let lib = open(dir.path(), data.path());
+    assert!(lib.create_note("Private", "Later").is_err());
+    assert!(!files(&dir.path().join("Private")).iter().any(|p| {
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy() == "Later.md")
+    }));
+    let outside = lib.create_note("", "Shopping").unwrap();
+    assert!(!is_encrypted_path(&outside.path));
+}

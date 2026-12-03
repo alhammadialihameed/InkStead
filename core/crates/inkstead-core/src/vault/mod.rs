@@ -172,6 +172,8 @@ struct State {
     locked_books: HashSet<String>,
     /// M9: `showLockedTitles` from the synced setting.
     show_locked_titles: bool,
+    /// EN-1: the encrypted folders' ids from the last setting that could be read in this process; `None` before one.
+    known_folders: Option<Vec<String>>,
     /// M9: locked notebooks opened since the last lock, with when they
     /// were last opened. Memory only.
     grants: std::collections::HashMap<String, Instant>,
@@ -372,6 +374,15 @@ impl Vault {
 
     pub(crate) fn set_sealed(&self, items: HashSet<String>) {
         self.write().sealed = items;
+    }
+
+    /// EN-1: the encrypted folders of the last setting that could be read.
+    pub(crate) fn set_known_folders(&self, ids: Vec<String>) {
+        self.write().known_folders = Some(ids);
+    }
+
+    pub(crate) fn known_folders(&self) -> Option<Vec<String>> {
+        self.read().known_folders.clone()
     }
 
     pub(crate) fn set_notebooks(&self, ids: HashSet<String>) {

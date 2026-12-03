@@ -49,8 +49,16 @@ pub struct EncryptionStatus {
 }
 
 impl Library {
+    /// The synced setting. `None` only when none is stored. A stored one that can't be read (damaged, another
+    /// version, no recipient) is `EncryptionSettingUnreadable`: never "not set up" (EN-1), and never rewritten.
     pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
-        Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
+        match self.setting(SETTING)? {
+            None => Ok(None),
+            Some(text) if text.trim().is_empty() => Ok(None),
+            Some(text) => Setting::parse(&text)
+                .map(Some)
+                .ok_or(Error::EncryptionSettingUnreadable),
+        }
     }
 
     /// What an encrypted backup needs (`backup/`): the recipient to
@@ -101,8 +109,19 @@ impl Library {
     /// Reads the synced setting into the vault: at open and when another
     /// device changed it.
     pub(crate) fn load_encryption(&self) -> Result<()> {
-        let setting = self.encryption_setting()?;
+        let setting = match self.encryption_setting() {
+            Ok(s) => s,
+            // EN-1: the vault keeps what it had; the library still opens, and the status says so.
+            Err(Error::EncryptionSettingUnreadable) => return Ok(()),
+            Err(e) => return Err(e),
+        };
         let vault = self.log().vault();
+        vault.set_known_folders(
+            setting
+                .as_ref()
+                .map(|s| s.folders.clone())
+                .unwrap_or_default(),
+        );
         let recipient = setting
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
@@ -425,9 +444,12 @@ impl Library {
         if !vault.is_unlocked() {
             return Ok(false);
         }
-        let minutes = self
-            .encryption_setting()?
-            .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes);
+        // EN-1: an unreadable setting still locks, after the default time.
+        let minutes = match self.encryption_setting() {
+            Ok(s) => s.map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes),
+            Err(Error::EncryptionSettingUnreadable) => DEFAULT_AUTO_LOCK,
+            Err(e) => return Err(e),
+        };
         // A recording into an encrypted notebook (a lecture with the app in
         // the background) counts as use: auto-lock waits until it ends.
         let due = if self.recording_sealed() {
@@ -519,11 +541,18 @@ impl Library {
         }))
     }
 
+    /// The encrypted folders' ids. With a setting that can't be read, the last known ones (EN-1); before any good
+    /// read, `EncryptionSettingUnreadable`.
     fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
-        Ok(self
-            .encryption_setting()?
-            .map(|s| s.folders)
-            .unwrap_or_default())
+        match self.encryption_setting() {
+            Ok(s) => Ok(s.map(|s| s.folders).unwrap_or_default()),
+            Err(Error::EncryptionSettingUnreadable) => self
+                .log()
+                .vault()
+                .known_folders()
+                .ok_or(Error::EncryptionSettingUnreadable),
+            Err(e) => Err(e),
+        }
     }
 
     /// The item paths of the encrypted notebooks.
@@ -557,8 +586,11 @@ impl Library {
 
     /// True when `rel` is inside an encrypted folder (or is one).
     pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
-        let Ok(ids) = self.encrypted_folder_ids() else {
-            return false;
+        let ids = match self.encrypted_folder_ids() {
+            Ok(ids) => ids,
+            // EN-1, with no good read in this process: encrypted wherever encryption may apply, so nothing there is
+            // written plain. A folder that is encrypted but still empty can't be told (named for C/EN-G).
+            Err(_) => return self.encryption_may_apply(rel),
         };
         if ids.is_empty() {
             return false;
@@ -568,6 +600,26 @@ impl Library {
             .filter_map(|id| ItemId::parse(id).ok())
             .filter_map(|id| tree.path(&id))
             .any(|folder| paths::is_within(rel, folder))
+    }
+
+    /// EN-1: whether `rel` may be in an encrypted folder when the setting can't be read and none was read before:
+    /// one of its folders holds an encrypted note or a sealed notebook.
+    fn encryption_may_apply(&self, rel: &str) -> bool {
+        let tree = self.tree();
+        let mut folder = paths::parent(rel).to_owned();
+        // The library's root is never an encrypted folder.
+        while !folder.is_empty() {
+            let sealed_here = tree.paths.values().any(|p| {
+                paths::parent(p) == folder
+                    && (is_encrypted_path(p)
+                        || super::files::folder_is_sealed(&paths::fs_path(self.root(), p)))
+            });
+            if sealed_here {
+                return true;
+            }
+            folder = paths::parent(&folder).to_owned();
+        }
+        false
     }
 
     /// Encrypts a Markdown note, or every Markdown note in a folder (and

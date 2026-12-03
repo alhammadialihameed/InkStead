@@ -124,9 +124,9 @@ impl From<core::Error> for InksteadError {
         let detail = e.to_string();
         match e {
             core::Error::Io { .. } => InksteadError::Io { detail },
-            core::Error::Json { .. } | core::Error::Format { .. } => {
-                InksteadError::Format { detail }
-            }
+            core::Error::Json { .. }
+            | core::Error::Format { .. }
+            | core::Error::EncryptionSettingUnreadable => InksteadError::Format { detail },
             core::Error::NewerVersion { .. } => InksteadError::NewerVersion { detail },
             core::Error::NotFound(_) => InksteadError::NotFound { detail },
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
