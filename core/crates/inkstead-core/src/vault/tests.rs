@@ -2407,4 +2407,13 @@ fn a_fresh_decryption_waits_for_a_sealing_still_arriving() {
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
     assert!(d.lib.decrypt_item("Private/Diary.md").is_err());
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    // It isn't offered as half decrypted; once the rename lands (sealed on disk), it decrypts the normal way.
+    assert!(d.lib.half_decrypted_items().unwrap().is_empty());
+    let sealed_item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(d.lib.half_decrypted_items().unwrap().is_empty());
+    d.lib.decrypt_item(&sealed_item.path).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
 }
