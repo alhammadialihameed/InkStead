@@ -202,6 +202,7 @@ struct Index {
     StudyTimer.onFocusRequest = (on: boolean): string => FocusMode.request(on);
     StudyTimer.focusOn = (): boolean => FocusMode.active();
     StudyTimer.onRefused = () => this.toast($r('app.string.timer_other_library'));
+    StudyTimer.onLeftRunning = () => this.toast($r('app.string.timer_left_running'));
     FocusMode.attach(ability);
     StudyTimer.attach(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.

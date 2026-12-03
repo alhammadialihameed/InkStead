@@ -155,6 +155,10 @@
     {
       "name": "timer_other_library",
       "value": "Deze timer hoort bij een andere bibliotheek en is daarom niet gestart."
+    },
+    {
+      "name": "timer_left_running",
+      "value": "De timer van de andere bibliotheek loopt daar door, zonder signalen op deze tablet."
     }
   ]
 }

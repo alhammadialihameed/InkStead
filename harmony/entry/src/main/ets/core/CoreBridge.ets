@@ -36,6 +36,7 @@ import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 import { PerfTrace } from '../perf/PerfTrace';
+import { LibrarySwitch } from './LibrarySwitch';
 
 /** The core version, and whether it came from the native library. */
 export interface CoreVersion {
@@ -399,22 +400,26 @@ export function isLibraryOpen(): boolean {
 function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean,
   folderUri: string = '', cloudFolder: boolean = false): InkLibrary {
   const old = library;
-  if (old !== undefined && librarySyncs(old)) {
-    try {
-      old.setObserver(null);
-      if (libraryHasLan(old)) {
-        old.setLanAdapter(null);
+  // Before the swap, while the old library is still the app's, what it started on this device ends in it (TIM-2,
+  // REM-18): the study timer's focus mode.
+  LibrarySwitch.run(old !== undefined && old !== lib, () => {
+    if (old !== undefined && librarySyncs(old)) {
+      try {
+        old.setObserver(null);
+        if (libraryHasLan(old)) {
+          old.setLanAdapter(null);
+        }
+        old.pause();
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
       }
-      old.pause();
-    } catch (e) {
-      hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
     }
-  }
-  if (old !== undefined && old !== lib && nativeLibrary && rootPath.length > 0) {
-    // Kept open, so switching back to it (M8, shared libraries) does not open the folder twice.
-    openLibraries.set(rootPath, old);
-  }
-  library = lib;
+    if (old !== undefined && old !== lib && nativeLibrary && rootPath.length > 0) {
+      // Kept open, so switching back to it (M8, shared libraries) does not open the folder twice.
+      openLibraries.set(rootPath, old);
+    }
+    library = lib;
+  });
   nativeLibrary = native;
   rootPath = native ? path : '';
   folderUnreachable = false;

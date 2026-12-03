@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, TimerState } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { LibrarySwitch } from '../core/LibrarySwitch';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { settingNumber, setSettingJson, setSettingNumber } from '../knowledge/KnowledgeSettings';
 import { emptyTimer } from './StubStudy';
@@ -97,9 +98,28 @@ export class TimerPrefs {
   }
 }
 
-/** The timer's state as shown: empty when it belongs to another library than the open one (TIM-2). Plain logic. */
+/**
+ * The timer's state as shown: empty when it belongs to another library than the open one (TIM-2). When the open
+ * library's id can't be read, it's shown without its subject, so a running timer can still be paused or stopped. Plain
+ * logic.
+ */
 export function timerShown(state: TimerState, owner: string, openLibrary: string): TimerState {
-  return owner.length > 0 && owner === openLibrary ? state : emptyTimer();
+  if (openLibrary.length === 0) {
+    const shown = emptyTimer();
+    shown.phase = state.phase;
+    shown.running = state.running;
+    shown.paused = state.paused;
+    shown.endsAtMs = state.endsAtMs;
+    shown.remainingMs = state.remainingMs;
+    shown.elapsedMs = state.elapsedMs;
+    shown.durationMs = state.durationMs;
+    shown.block = state.block;
+    shown.longEvery = state.longEvery;
+    shown.next = state.next;
+    shown.device = state.device;
+    return shown;
+  }
+  return owner === openLibrary ? state : emptyTimer();
 }
 
 /**
@@ -322,6 +342,11 @@ export class StudyTimer {
   /** A start was refused: its subject belongs to another library (TIM-2). */
   static onRefused: () => void = () => {
   };
+  /** The old library's timer still runs there, and this device no longer signals it (TIM-2). */
+  static onLeftRunning: () => void = () => {
+  };
+  /** Set just before a switch when the old library's timer was running. */
+  private static leftRunning: boolean = false;
   /** The id of the library the shown state belongs to. */
   private static owner: string = '';
 
@@ -351,6 +376,8 @@ export class StudyTimer {
   /** The library's timer from now on; a timer started on another device gets its signals here too. */
   static attach(context: common.UIAbilityContext): void {
     StudyTimer.context = context;
+    // Just before another library becomes the app's: the focus mode this timer turned on ends in the old library.
+    LibrarySwitch.setBefore(() => StudyTimer.beforeLibrarySwitch());
     StudyTimer.owner = StudyTimer.openId();
     StudyTimer.refresh();
     const s = StudyTimer.state();
@@ -370,10 +397,15 @@ export class StudyTimer {
    * and the new library's timer is read. The old library's timer itself isn't changed; it shows again with its library.
    */
   static libraryChanged(): void {
-    StudyTimer.endTimerFocus();
     const ctx = StudyTimer.context;
     if (ctx === undefined) {
       return;
+    }
+    // Its focus mode already ended in it, just before the switch (LibrarySwitch). Its own timer goes on there, without
+    // this device's signals: the person is told.
+    if (StudyTimer.leftRunning) {
+      StudyTimer.leftRunning = false;
+      StudyTimer.onLeftRunning();
     }
     StudyTimer.set(emptyTimer());
     TimerSignals.update(ctx, emptyTimer());
@@ -412,8 +444,13 @@ export class StudyTimer {
       return;
     }
     // Never a subject from another library (TIM-2).
-    if (!timerStartAllowed(subject, StudyTimer.owner, StudyTimer.openId(),
-      (path: string): boolean => LibraryApi.of(ctx).find(path) !== undefined)) {
+    if (!timerStartAllowed(subject, StudyTimer.owner, StudyTimer.openId(), (path: string): boolean => {
+      try {
+        return LibraryApi.of(ctx).find(path) !== undefined;
+      } catch (e) {
+        return false;
+      }
+    })) {
       StudyTimer.onRefused();
       return;
     }
@@ -447,8 +484,12 @@ export class StudyTimer {
     StudyTimer.focusAfter(false, StudyTimer.run((study: Study, now: number) => study.timerSkip(now)));
   }
 
-  /** Another library is open: focus mode that the timer turned on ends with the old library's timer. */
-  static endTimerFocus(): void {
+  /**
+   * Another library is about to be the app's; the old one still is. Focus mode that the timer turned on ends there,
+   * with its reminders released; focus mode the person turned on alone stays.
+   */
+  static beforeLibrarySwitch(): void {
+    StudyTimer.leftRunning = StudyTimer.state().running;
     StudyTimer.focusAfter(false, undefined);
   }
 

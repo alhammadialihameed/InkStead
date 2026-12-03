@@ -155,6 +155,10 @@
     {
       "name": "timer_other_library",
       "value": "This timer belongs to another library, so it didn't start."
+    },
+    {
+      "name": "timer_left_running",
+      "value": "The other library's timer keeps running there, without its signals on this tablet."
     }
   ]
 }

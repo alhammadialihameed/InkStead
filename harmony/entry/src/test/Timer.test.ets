@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { StubLibrary } from '../main/ets/core/StubCore';
+import { LibrarySwitch } from '../main/ets/core/LibrarySwitch';
 import { Study, timerVisible } from '../main/ets/study/StudyCore';
 import { TimerState } from 'libinkstead_ohos.so';
 import { emptyTimer } from '../main/ets/study/StubStudy';
@@ -109,8 +110,43 @@ export default function timerTest() {
       // After a switch to library B, A's state isn't shown, also not its subject.
       expect(timerShown(running, 'lib-a', 'lib-b').running).assertFalse();
       expect(timerShown(running, 'lib-a', 'lib-b').subject).assertEqual('');
-      // When the library can't be read, nothing is shown.
-      expect(timerShown(running, '', '').running).assertFalse();
+      // When the open library's id can't be read, it's shown without its subject, so it can still be stopped.
+      expect(timerShown(running, '', '').running).assertTrue();
+      expect(timerShown(running, 'lib-a', '').running).assertTrue();
+      expect(timerShown(running, 'lib-a', '').subject).assertEqual('');
+      // A state read while the id couldn't be read isn't shown for a library whose id is known.
+      expect(timerShown(running, '', 'lib-b').running).assertFalse();
+    });
+
+    it('theTimersFocusEndsInTheOldLibraryBeforeASwitch', 0, () => {
+      // What the app's library is, as the hook sees it.
+      let current = 'lib-a';
+      const endedIn: string[] = [];
+      LibrarySwitch.setBefore(() => {
+        endedIn.push(current);
+      });
+      LibrarySwitch.run(true, () => {
+        current = 'lib-b';
+      });
+      expect(endedIn.join()).assertEqual('lib-a');
+      expect(current).assertEqual('lib-b');
+      // The same library again: nothing ends.
+      LibrarySwitch.run(false, () => {
+      });
+      expect(endedIn.join()).assertEqual('lib-a');
+      // A failing hook never stops the switch.
+      LibrarySwitch.setBefore(() => {
+        throw new Error('CANARY-TEXT');
+      });
+      LibrarySwitch.run(true, () => {
+        current = 'lib-c';
+      });
+      expect(current).assertEqual('lib-c');
+      // Only the timer's own focus mode ends; focus the person turned on alone stays (REM-18).
+      expect(timerFocusStep(true, false, undefined)).assertEqual('end');
+      expect(timerFocusStep(false, false, undefined)).assertEqual('keep');
+      LibrarySwitch.setBefore(() => {
+      });
     });
 
     it('aStartNeverTakesASubjectFromAnotherLibrary', 0, () => {
