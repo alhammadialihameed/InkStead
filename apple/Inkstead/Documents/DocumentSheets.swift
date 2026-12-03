@@ -467,11 +467,10 @@ struct PDFExportSheet: View {
         let saveNext = saveNext
         let annotatedName = L10n.tr("\(LibraryPath.stem(path)) (annotated)") + ".pdf"
         // Typed answers go to the core first; if one isn't taken, nothing is exported, and the reader says which.
-        guard model.commitFieldDrafts() else {
+        guard model.prepareExport() else {
             working = false
             return
         }
-        model.saveNow()
         Task {
             let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
                 do {

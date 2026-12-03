@@ -496,8 +496,9 @@ struct PDFReaderView: View {
     }
 
     /// Done: the keyboard goes and the field keeps its text.
+    /// Done: typed answers go to the core; one that isn't taken stays in its field, and the reader says why.
     private func endFormEditing() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        model.commitFieldDrafts()
         countFormFields()
     }
 

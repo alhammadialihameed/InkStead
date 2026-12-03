@@ -94,7 +94,39 @@ final class FormAnswersTests: XCTestCase {
         XCTAssertNotNil(model.fieldProblems["f1"])
     }
 
+    /// Closing the reader sends what's still being typed.
+    func testClosingSendsTheOpenField() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]])
+        model.draftChanged("made-up answer 56", for: name)
+        model.closeNow()
+        XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 56", "closing lost the open field")
+    }
+
+    /// An answer that doesn't read back as typed isn't counted as saved: the text stays.
+    func testAnAnswerThatDoesntReadBackStays() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeChanges: true)
+        XCTAssertFalse(model.setValue("made-up answer 57", for: name), "a changed answer counted as saved")
+        XCTAssertEqual(model.fieldDraft("f1"), "made-up answer 57")
+        XCTAssertNotNil(model.fieldProblems["f1"])
+    }
+
     // MARK: Exports
+
+    /// The whole-document export sends typed answers first, and doesn't go ahead when one isn't taken.
+    func testTheWholeExportWaitsForTypedAnswers() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeFails: true)
+        model.draftChanged("made-up answer 58", for: name)
+        XCTAssertFalse(model.prepareExport(), "the export went ahead without the typed answer")
+        backend.setUpForm(fields: [0: [name]])
+        XCTAssertTrue(model.prepareExport())
+        XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 58")
+    }
 
     /// A page export sends the open answer first, and comes from the core's export.
     func testAPageExportHasTheOpenAnswer() throws {

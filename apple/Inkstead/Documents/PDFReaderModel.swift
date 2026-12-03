@@ -1107,10 +1107,11 @@ final class PDFReaderModel {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            // The whole flattened document has every answer: it doesn't stay in the temporary folder, also after an error.
             let whole = dir.appendingPathComponent("whole.pdf")
+            defer { try? FileManager.default.removeItem(at: whole) }
             try backend.exportPDF(to: whole.path(percentEncoded: false), flatten: true)
             let data = try Data(contentsOf: whole)
-            try? FileManager.default.removeItem(at: whole)
             guard let exported = PDFDocument(data: data), let pdfPage = exported.page(at: page)?.copy() as? PDFPage else {
                 throw FormAnswerError.noPage
             }
@@ -1169,6 +1170,14 @@ final class PDFReaderModel {
             try? backend.setReadingPage(page)
             try? backend.save()
         }
+    }
+
+    /// Before an export of the whole document: typed answers go to the core and the document is saved. False when an
+    /// answer wasn't taken: then nothing may be exported, and the reader says which.
+    func prepareExport() -> Bool {
+        guard commitFieldDrafts() else { return false }
+        saveNow()
+        return true
     }
 
     /// Waits for the writes `saveNow` started, before version history reads them.

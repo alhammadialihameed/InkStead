@@ -22,6 +22,8 @@ private final class StubDocumentState {
     var formFields: [Int: [DocFormField]] = [:]
     var formReadFails = false
     var formWriteFails = false
+    /// For tests: the stored answer isn't what was sent, as a field that changes what it's given.
+    var formWriteChanges = false
     /// For tests: the calls in order ("set <id>", "export").
     var formCalls: [String] = []
     var position: EpubPosition?
@@ -315,7 +317,7 @@ final class StubDocumentBackend: DocumentBackend {
     func setFormValue(fieldID: String, value: String) throws {
         try locked {
             if state.formWriteFails { throw StubError.notFound(fieldID) }
-            state.formValues[fieldID] = value
+            state.formValues[fieldID] = state.formWriteChanges ? value + " (changed)" : value
             state.formCalls.append("set " + fieldID)
         }
     }
@@ -326,11 +328,12 @@ final class StubDocumentBackend: DocumentBackend {
     }
 
     /// For tests: made-up form fields, and failures.
-    func setUpForm(fields: [Int: [DocFormField]], readFails: Bool = false, writeFails: Bool = false) {
+    func setUpForm(fields: [Int: [DocFormField]], readFails: Bool = false, writeFails: Bool = false, writeChanges: Bool = false) {
         locked {
             state.formFields = fields
             state.formReadFails = readFails
             state.formWriteFails = writeFails
+            state.formWriteChanges = writeChanges
         }
     }
 
