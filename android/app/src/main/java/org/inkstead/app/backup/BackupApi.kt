@@ -193,7 +193,7 @@ object FolderBackup {
     /**
      * Makes a backup and copies it into the tree. The core keeps the result either way. Nothing in the tree is ever
      * replaced: every name is checked in a fresh listing first, and a name that is taken copies nothing. When a copy
-     * fails, only this backup's own documents are removed (or renamed to ".part").
+     * fails, only this backup's own documents are removed (or renamed to ".part"). Old backups are never deleted.
      */
     fun backUp(service: BackupService, store: TreeStore, tree: String, staging: java.io.File): BackupEntry {
         staging.deleteRecursively()
@@ -213,9 +213,9 @@ object FolderBackup {
                 runCatching { service.finishBackup(made.entry.name, reason, emptyList()) }
                 throw IllegalStateException("sync: $reason", e)
             }
-            // The whole backup is in the folder: the core's retention rule may now prune old ones.
-            val present = store.list(tree)
-            for (old in service.finishBackup(made.entry.name, "", present)) runCatching { store.delete(tree, old) }
+            // The whole backup is in the folder. The core is told, but nothing in the folder is deleted: its list of
+            // old backups matches by name only and can name another library's backups or keys.
+            service.finishBackup(made.entry.name, "", store.list(tree))
             return made.entry
         } finally {
             staging.deleteRecursively()

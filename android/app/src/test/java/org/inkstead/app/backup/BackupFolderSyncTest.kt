@@ -112,24 +112,23 @@ class BackupFolderSyncTest {
         assertEquals(BackupSchedule.Daily, schedules.last())
     }
 
+    /** A backup adds its own files and deletes nothing in the folder, whatever the core lists as old. */
     @Test
-    fun backsUpIntoTheTreeAndPrunesOldOnes() = runBlocking {
+    fun backsUpIntoTheTreeAndDeletesNothing() = runBlocking {
         assertTrue(model.chooseFolder("content://tree/primary%3ABackups", "Backups"))
         // Old backups of this library, another library's, and a file of the person's.
         for (d in 1..20) tree.files["Inkstead-Library-2025-09-%02dT0300.zip".format(d)] = ByteArray(1)
         tree.files["Inkstead-Other-2025-09-01T0300.zip"] = ByteArray(1)
         tree.files["notes.txt"] = ByteArray(1)
+        val before = tree.files.keys.toSet()
         assertTrue(service.due())
         // No app password is needed for a folder.
         assertTrue(model.backUpNow())
         assertNull(model.lastProblem)
         assertTrue(model.settings.lastBackupMs > 0)
         assertFalse(service.due())
-        val mine = tree.files.keys.filter { it.startsWith("Inkstead-Library-") }
-        assertTrue(mine.size <= 7)
+        assertTrue("every file stays", tree.files.keys.containsAll(before))
         assertTrue("Inkstead-Library-2025-11-08T0300.zip" in tree.files)
-        assertTrue("Inkstead-Other-2025-09-01T0300.zip" in tree.files)
-        assertTrue("notes.txt" in tree.files)
         // The staging folder is cleaned up.
         assertFalse(File(staging, "make").exists())
         model.loadBackups()
