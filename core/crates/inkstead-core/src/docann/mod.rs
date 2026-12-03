@@ -343,11 +343,7 @@ impl AnnDoc {
         let quads: Vec<[f64; 8]> = get_str(m, txn, "quads")
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        let note = match m.get(txn, "note") {
-            Some(Out::YText(t)) => t.get_string(txn),
-            Some(Out::Any(Any::String(s))) => s.to_string(),
-            _ => String::new(),
-        };
+        let note = note_of(m, txn);
         Annotation {
             id: id.to_owned(),
             kind: AnnKind::parse(&get_str(m, txn, "kind").unwrap_or_default()),
@@ -454,11 +450,8 @@ impl AnnDoc {
         let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
             return None;
         };
-        let current = match m.get(&txn, "note") {
-            Some(Out::YText(t)) => t.get_string(&txn),
-            _ => String::new(),
-        };
-        if current != expected {
+        // The note as it's read everywhere else: Yrs text, or a plain string from older files (CMT-8).
+        if note_of(&m, &txn) != expected {
             return Some(false);
         }
         Self::apply_update(&mut txn, &m, color, Some(note), now);
@@ -914,6 +907,16 @@ pub fn color_value(name: &str) -> Option<String> {
         .map(|c| c.as_str().to_owned())
 }
 
+/// An annotation's note: Yrs text, or a plain string as older files have it. Every reader and the
+/// expected-note check use this, so they agree on what the note is.
+fn note_of<T: ReadTxn>(m: &MapRef, txn: &T) -> String {
+    match m.get(txn, "note") {
+        Some(Out::YText(t)) => t.get_string(txn),
+        Some(Out::Any(Any::String(s))) => s.to_string(),
+        _ => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -932,6 +935,20 @@ mod tests {
         assert_eq!(color_name("#123456FF"), "#123456FF");
         assert_eq!(color_value("Green").as_deref(), Some("#A5D6A7FF"));
         assert_eq!(color_value("#123456").as_deref(), Some("#123456FF"));
+    }
+
+    #[test]
+    fn a_note_stored_as_a_plain_string_is_the_note() {
+        let doc = crate::crdt::new_doc();
+        let anns = doc.get_or_insert_map("a");
+        let mut txn = doc.transact_mut();
+        let m = anns.insert(&mut txn, "h", nested(Vec::new()));
+        m.insert(&mut txn, "note", any_string("CANARY-TEXT older"));
+        // The expected-note check compares with this, as read_annotation does.
+        assert_eq!(note_of(&m, &txn), "CANARY-TEXT older");
+        let t = m.insert(&mut txn, "note", TextPrelim::new("newer"));
+        assert_eq!(t.get_string(&txn), "newer");
+        assert_eq!(note_of(&m, &txn), "newer");
     }
 
     #[test]
