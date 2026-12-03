@@ -118,7 +118,10 @@ struct WaitingCapturesSheet: View {
         .inkAlert(
             Text(verbatim: CaptureDraftsL10n.tr("Remove this item?")),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            message: Text(verbatim: CaptureDraftsL10n.tr("It isn't in any note yet, so this removes the only copy.")),
+            message: Text(verbatim: removing.map { unreadable.contains($0) } == true
+                ? CaptureDraftsL10n.tr("It isn't in any note yet, so this removes the only copy.") + " "
+                    + CaptureDraftsL10n.tr("It may belong to another library.")
+                : CaptureDraftsL10n.tr("It isn't in any note yet, so this removes the only copy.")),
             actions: [
                 InkAlertAction(Text(verbatim: CaptureDraftsL10n.tr("Cancel")), role: .cancel),
                 InkAlertAction(Text(verbatim: CaptureDraftsL10n.tr("Remove")), role: .destructive) {

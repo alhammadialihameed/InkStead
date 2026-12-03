@@ -11111,6 +11111,29 @@
           }
         }
       }
+    },
+    "It may belong to another library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It may belong to another library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het kan bij een andere bibliotheek horen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قد يكون تابعًا لمكتبة أخرى."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
