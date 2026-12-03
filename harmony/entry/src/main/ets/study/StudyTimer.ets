@@ -149,6 +149,11 @@ export function timerFocusStep(fromTimer: boolean, wantsFocus: boolean, next: Ti
   return fromTimer ? 'end' : 'keep';
 }
 
+/** Whether libraryChanged ends the timer's focus mode itself: when the switch hook didn't finish. Plain logic. */
+export function librarySwitchFallback(hookFinished: boolean): boolean {
+  return !hookFinished;
+}
+
 /** Seconds left now, or elapsed for the stopwatch. readAtMs: when the state was read. */
 export function timerSeconds(s: TimerState, nowMs: number, readAtMs: number): number {
   if (s.phase === 'stopwatch') {
@@ -347,6 +352,8 @@ export class StudyTimer {
   };
   /** Set just before a switch when the old library's timer was running. */
   private static leftRunning: boolean = false;
+  /** Set when the switch hook ended the timer's focus mode in the old library; otherwise libraryChanged does. */
+  private static switchHandled: boolean = false;
   /** The id of the library the shown state belongs to. */
   private static owner: string = '';
 
@@ -401,12 +408,17 @@ export class StudyTimer {
     if (ctx === undefined) {
       return;
     }
-    // Its focus mode already ended in it, just before the switch (LibrarySwitch). Its own timer goes on there, without
-    // this device's signals: the person is told.
+    // Its focus mode ended in it just before the switch (LibrarySwitch), or ends below if that didn't finish. Its own
+    // timer goes on there, without this device's signals: the person is told.
     if (StudyTimer.leftRunning) {
       StudyTimer.leftRunning = false;
       StudyTimer.onLeftRunning();
     }
+    if (librarySwitchFallback(StudyTimer.switchHandled)) {
+      // The hook didn't finish (its read or store failed): the timer's focus mode ends here, and its reminders go.
+      StudyTimer.focusAfter(false, undefined);
+    }
+    StudyTimer.switchHandled = false;
     StudyTimer.set(emptyTimer());
     TimerSignals.update(ctx, emptyTimer());
     StudyTimer.refresh();
@@ -489,8 +501,10 @@ export class StudyTimer {
    * with its reminders released; focus mode the person turned on alone stays.
    */
   static beforeLibrarySwitch(): void {
+    StudyTimer.switchHandled = false;
     StudyTimer.leftRunning = StudyTimer.state().running;
     StudyTimer.focusAfter(false, undefined);
+    StudyTimer.switchHandled = true;
   }
 
   /** The new state, or undefined when the call failed. */

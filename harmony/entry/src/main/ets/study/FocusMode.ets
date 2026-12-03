@@ -16,6 +16,27 @@ export const FOCUS_KEY: string = 'inkstead.focusMode';
 const TAG = 'Inkstead';
 
 /**
+ * Turning focus mode off: `end` ends the library's focus record, and `release` lets the reminders go. `release` always
+ * runs, also when `end` throws, so reminders are never left held while the screen says focus is off. True when `end`
+ * worked. Plain logic.
+ */
+export function focusOff(end: () => void, release: () => void): boolean {
+  let ended = true;
+  try {
+    end();
+  } catch (e) {
+    hilog.warn(0x0000, TAG, 'focus end failed: %{public}s', errorText(e));
+    ended = false;
+  }
+  try {
+    release();
+  } catch (e) {
+    hilog.warn(0x0000, TAG, 'reminder release failed: %{public}s', errorText(e));
+  }
+  return ended;
+}
+
+/**
  * Focus mode (LRN-10) on HarmonyOS: the system bars go away, the screen stays on, the editors
  * hide their bars and panels, and task reminders wait until it ends. The core keeps a record per
  * device, so focus mode a crash left behind is ended on the next start. HarmonyOS does not let
@@ -66,22 +87,20 @@ export class FocusMode {
     if (on === FocusMode.active()) {
       return 'same';
     }
+    if (!on) {
+      // Turning it off always ends it on this device and lets the reminders go, also when the record can't be ended.
+      focusOff(() => Study.of(ctx).focusEnd(), () => ReminderScheduler.release(ctx));
+      AppStorage.setOrCreate<boolean>(FOCUS_KEY, false);
+      FocusMode.applyWindow(ctx, false);
+      return 'changed';
+    }
     try {
-      const study = Study.of(ctx);
-      if (on) {
-        study.focusBegin(Date.now());
-        ReminderScheduler.hold(ctx);
-      } else {
-        study.focusEnd();
-        ReminderScheduler.release(ctx);
-      }
+      Study.of(ctx).focusBegin(Date.now());
+      ReminderScheduler.hold(ctx);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'focus mode failed: %{public}s', errorText(e));
-      if (on) {
-        inkToast({ message: $r('app.string.focus_failed') });
-        return 'failed';
-      }
-      // Turning it off still ends it on this device, so nobody is left in it.
+      inkToast({ message: $r('app.string.focus_failed') });
+      return 'failed';
     }
     AppStorage.setOrCreate<boolean>(FOCUS_KEY, on);
     FocusMode.applyWindow(ctx, on);

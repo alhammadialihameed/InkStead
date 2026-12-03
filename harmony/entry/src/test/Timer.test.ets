@@ -3,11 +3,13 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { LibrarySwitch } from '../main/ets/core/LibrarySwitch';
+import { focusOff } from '../main/ets/study/FocusMode';
 import { Study, timerVisible } from '../main/ets/study/StudyCore';
 import { TimerState } from 'libinkstead_ohos.so';
 import { emptyTimer } from '../main/ets/study/StubStudy';
 import {
-  clockText, subjectName, timerFocusStep, timerSeconds, timerShown, timerStartAllowed, TimerPrefs
+  clockText, librarySwitchFallback, subjectName, timerFocusStep, timerSeconds, timerShown, timerStartAllowed,
+  TimerPrefs
 } from '../main/ets/study/StudyTimer';
 
 const NOW = new Date(2027, 2, 15, 10, 0).getTime();
@@ -147,6 +149,26 @@ export default function timerTest() {
       expect(timerFocusStep(false, false, undefined)).assertEqual('keep');
       LibrarySwitch.setBefore(() => {
       });
+    });
+
+    it('turningFocusOffAlwaysLetsTheRemindersGo', 0, () => {
+      let released = 0;
+      // The old library's focus record can't be ended: the reminders still go.
+      expect(focusOff(() => {
+        throw new Error('CANARY-TEXT focusEnd failed');
+      }, () => {
+        released++;
+      })).assertFalse();
+      expect(released).assertEqual(1);
+      // As usual: ended, and released.
+      expect(focusOff(() => {
+      }, () => {
+        released++;
+      })).assertTrue();
+      expect(released).assertEqual(2);
+      // A hook that didn't finish: libraryChanged ends the timer's focus mode itself.
+      expect(librarySwitchFallback(false)).assertTrue();
+      expect(librarySwitchFallback(true)).assertFalse();
     });
 
     it('aStartNeverTakesASubjectFromAnotherLibrary', 0, () => {
