@@ -151,3 +151,60 @@ export function markHandled(state: ReminderState, id: string): void {
   }
   state.scheduled = state.scheduled.filter((s: Scheduled) => s.stableId !== id);
 }
+
+/** What a sync needs from the system's reminder agent. Neither call throws. */
+export interface ReminderSystem {
+  /** The ids the system still has. */
+  validIds(): Promise<Set<number>>;
+  cancel(systemId: number): Promise<void>;
+  /** The system's id, or -1 when it couldn't be published. */
+  publish(r: Reminder, look: ReminderLook): Promise<number>;
+}
+
+/** This device's reminder state. */
+export interface ReminderStore {
+  state(): ReminderState;
+  /** False when it couldn't be saved. */
+  save(state: ReminderState): boolean;
+  /** An older version's focus hold, which had cancelled the reminders. */
+  held(): boolean;
+  clearHeld(): void;
+}
+
+/**
+ * Brings the system's reminders in step with `all`. Focus mode never empties the plan (REM-3). An older version's hold
+ * is cleared only once the state with every reminder published is saved (R17-1); a reminder that couldn't be published
+ * is wanted again at the next sync. Plain logic.
+ */
+export async function syncReminders(system: ReminderSystem, store: ReminderStore, all: Reminder[], nowMs: number,
+  look: ReminderLook): Promise<void> {
+  const state = store.state();
+  const valid = await system.validIds();
+  // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
+  state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > nowMs);
+  const held = store.held();
+  // A change of the app lock's look publishes all again.
+  const republish = state.hidden !== look.hidesText;
+  const diff = planReminders(wantedReminders(all, nowMs, held), state.scheduled, republish);
+  for (const c of diff.cancel) {
+    await system.cancel(c.systemId);
+  }
+  const kept: Scheduled[] = diff.keep.slice();
+  for (const r of diff.add) {
+    const id = await system.publish(r, look);
+    if (id >= 0) {
+      const s = new Scheduled();
+      s.stableId = r.id;
+      s.systemId = id;
+      s.fireAtMs = r.fireAtMs;
+      s.taskId = r.taskId;
+      kept.push(s);
+    }
+  }
+  state.scheduled = kept;
+  state.hidden = look.hidesText;
+  if (store.save(state) && held) {
+    store.clearHeld();
+  }
+}
+

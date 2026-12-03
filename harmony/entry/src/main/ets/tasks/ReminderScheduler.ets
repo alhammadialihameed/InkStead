@@ -14,12 +14,12 @@ import {
   encodeState,
   markHandled,
   missedSince,
-  planReminders,
   ReminderLook,
   reminderLook,
   ReminderState,
-  Scheduled,
-  wantedReminders
+  ReminderStore,
+  ReminderSystem,
+  syncReminders
 } from './ReminderPlan';
 
 const TAG = 'Inkstead';
@@ -42,6 +42,56 @@ export const REMINDER_TASK = 'inksteadReminderTask';
  * schedule is brought in step when the app starts, comes to the foreground, and after any task
  * change. Ids and handled reminders are kept in app preferences (per device, not synced).
  */
+/** The system's reminder agent, for syncReminders. */
+class AgentSystem implements ReminderSystem {
+  private context: common.UIAbilityContext;
+
+  constructor(context: common.UIAbilityContext) {
+    this.context = context;
+  }
+
+  validIds(): Promise<Set<number>> {
+    return ReminderScheduler.validIdsNow();
+  }
+
+  async cancel(systemId: number): Promise<void> {
+    try {
+      await reminderAgentManager.cancelReminder(systemId);
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'cancelReminder failed: %{public}s', errorText(e));
+    }
+  }
+
+  publish(r: Reminder, look: ReminderLook): Promise<number> {
+    return ReminderScheduler.publishNow(this.context, r, look);
+  }
+}
+
+/** This device's preferences, for syncReminders. */
+class PrefsStore implements ReminderStore {
+  private context: common.UIAbilityContext;
+
+  constructor(context: common.UIAbilityContext) {
+    this.context = context;
+  }
+
+  state(): ReminderState {
+    return ReminderScheduler.state(this.context);
+  }
+
+  save(state: ReminderState): boolean {
+    return ReminderScheduler.save(this.context, state);
+  }
+
+  held(): boolean {
+    return ReminderScheduler.heldByOlderVersion(this.context);
+  }
+
+  clearHeld(): void {
+    ReminderScheduler.clearHeld(this.context);
+  }
+}
+
 export class ReminderScheduler {
   private static busy: boolean = false;
   private static again: boolean = false;
@@ -62,16 +112,19 @@ export class ReminderScheduler {
     return decodeState(s.getSync(KEY, '') as string);
   }
 
-  static save(context: common.Context, state: ReminderState): void {
+  /** False when it couldn't be saved. */
+  static save(context: common.Context, state: ReminderState): boolean {
     const s = ReminderScheduler.store(context);
     if (s === undefined) {
-      return;
+      return false;
     }
     try {
       s.putSync(KEY, encodeState(state));
       s.flush();
+      return true;
     } catch (e) {
       hilog.warn(0x0000, TAG, 'reminder state not saved: %{public}s', errorText(e));
+      return false;
     }
   }
 
@@ -99,43 +152,10 @@ export class ReminderScheduler {
     try {
       const now = Date.now();
       const all = Knowledge.of(context).reminders(now, 200);
-      const state = ReminderScheduler.state(context);
-      const valid = await ReminderScheduler.validIds();
-      // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
-      state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > now);
-      // Focus mode never takes reminders away (REM-3): they ring even if the app ends first. A device that an older
-      // version left held gets all of them back in this plan.
-      const held = ReminderScheduler.isHeld(context);
-      // While the app lock is on they are published without their text; a change of the lock publishes all again.
+      // While the app lock is on they are published without their text (UI-26).
       const look = reminderLook(AppLockCenter.value().on);
-      const republish = state.hidden !== look.hidesText;
-      const diff = planReminders(wantedReminders(all, now, held), state.scheduled, republish);
-      for (const c of diff.cancel) {
-        try {
-          await reminderAgentManager.cancelReminder(c.systemId);
-        } catch (e) {
-          hilog.warn(0x0000, TAG, 'cancelReminder failed: %{public}s', errorText(e));
-        }
-      }
-      const kept: Scheduled[] = diff.keep.slice();
-      for (const r of diff.add) {
-        const id = await ReminderScheduler.publish(context, r, look);
-        if (id >= 0) {
-          const s = new Scheduled();
-          s.stableId = r.id;
-          s.systemId = id;
-          s.fireAtMs = r.fireAtMs;
-          s.taskId = r.taskId;
-          kept.push(s);
-        }
-      }
-      state.scheduled = kept;
-      state.hidden = look.hidesText;
-      ReminderScheduler.save(context, state);
-      if (held) {
-        // Every reminder is published again above: an older version's hold ends here.
-        ReminderScheduler.setHeld(context, false);
-      }
+      // Focus mode never takes reminders away (REM-3); an older version's hold ends once all are back (R17-1).
+      await syncReminders(new AgentSystem(context), new PrefsStore(context), all, now, look);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'reminder sync failed: %{public}s', errorText(e));
     } finally {
@@ -157,18 +177,18 @@ export class ReminderScheduler {
     ReminderScheduler.sync(context);
   }
 
-  private static isHeld(context: common.Context): boolean {
+  static heldByOlderVersion(context: common.Context): boolean {
     const s = ReminderScheduler.store(context);
     return s !== undefined && s.getSync(HELD, false) === true;
   }
 
-  private static setHeld(context: common.Context, held: boolean): void {
+  static clearHeld(context: common.Context): void {
     const s = ReminderScheduler.store(context);
     if (s === undefined) {
       return;
     }
     try {
-      s.putSync(HELD, held);
+      s.putSync(HELD, false);
       s.flush();
     } catch (e) {
       hilog.warn(0x0000, TAG, 'reminder hold not saved: %{public}s', errorText(e));
@@ -200,7 +220,7 @@ export class ReminderScheduler {
     ReminderScheduler.save(context, state);
   }
 
-  private static async validIds(): Promise<Set<number>> {
+  static async validIdsNow(): Promise<Set<number>> {
     const out = new Set<number>();
     try {
       const list: reminderAgentManager.ReminderInfo[] = await reminderAgentManager.getAllValidReminders();
@@ -256,7 +276,7 @@ export class ReminderScheduler {
     };
   }
 
-  private static async publish(context: common.UIAbilityContext, r: Reminder, look: ReminderLook): Promise<number> {
+  static async publishNow(context: common.UIAbilityContext, r: Reminder, look: ReminderLook): Promise<number> {
     try {
       return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r, look));
     } catch (e) {

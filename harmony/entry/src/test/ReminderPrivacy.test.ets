@@ -3,8 +3,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { Reminder } from 'libinkstead_ohos.so';
 import {
-  decodeState, encodeState, HARMONY_REMINDER_LIMIT, planReminders, reminderLook, ReminderState, Scheduled,
-  wantedReminders
+  decodeState, encodeState, HARMONY_REMINDER_LIMIT, planReminders, ReminderLook, reminderLook, ReminderState,
+  ReminderStore, ReminderSystem, Scheduled, syncReminders, wantedReminders
 } from '../main/ets/tasks/ReminderPlan';
 
 function reminder(id: string, at: number): Reminder {
@@ -25,6 +25,58 @@ function scheduled(id: string, systemId: number, at: number): Scheduled {
  * Reminders while the app lock is on (UI-26, security review; Android and iPad/iPhone in #545): the lock screen
  * shows "Reminder" only, there are no buttons, and a tap opens the task after the unlock.
  */
+/** The system's reminder agent, in memory. */
+class FakeSystem implements ReminderSystem {
+  published: string[] = [];
+  cancelled: number[] = [];
+  private next: number = 1;
+  private live: Set<number> = new Set<number>();
+
+  async validIds(): Promise<Set<number>> {
+    return new Set<number>(this.live);
+  }
+
+  async cancel(systemId: number): Promise<void> {
+    this.cancelled.push(systemId);
+    this.live.delete(systemId);
+  }
+
+  async publish(r: Reminder, look: ReminderLook): Promise<number> {
+    const id = this.next++;
+    this.published.push(r.id);
+    this.live.add(id);
+    return id;
+  }
+}
+
+/** This device's state, in memory. `failSaves`: saving fails that many times. */
+class FakeStore implements ReminderStore {
+  saved: ReminderState = new ReminderState();
+  heldNow: boolean = false;
+  failSaves: number = 0;
+
+  state(): ReminderState {
+    return decodeState(encodeState(this.saved));
+  }
+
+  save(state: ReminderState): boolean {
+    if (this.failSaves > 0) {
+      this.failSaves--;
+      return false;
+    }
+    this.saved = decodeState(encodeState(state));
+    return true;
+  }
+
+  held(): boolean {
+    return this.heldNow;
+  }
+
+  clearHeld(): void {
+    this.heldNow = false;
+  }
+}
+
 export default function reminderPrivacyTest() {
   describe('ReminderPrivacy', () => {
     it('withTheLockOnAReminderShowsNoTaskAndNoButtons', 0, () => {
@@ -80,6 +132,24 @@ export default function reminderPrivacyTest() {
       const diff = planReminders(wantedReminders(all, now, true), []);
       expect(diff.add.length).assertEqual(HARMONY_REMINDER_LIMIT);
       expect(diff.cancel.length).assertEqual(0);
+    });
+
+    it('aHoldThatAnOlderVersionLeftEndsOnlyOnceEveryReminderIsBackAndSaved', 0, async () => {
+      const now = 1000;
+      const all = [reminder('a', now + 60000), reminder('b', now + 120000), reminder('c', now + 180000)];
+      const system = new FakeSystem();
+      const store = new FakeStore();
+      // An older version cancelled them all for focus mode, and saved that.
+      store.heldNow = true;
+      store.failSaves = 1;
+      await syncReminders(system, store, all, now, reminderLook(false));
+      expect(system.published.join()).assertEqual('a,b,c');
+      // The state with them couldn't be saved: the hold stays, so the next sync looks again.
+      expect(store.heldNow).assertTrue();
+      await syncReminders(system, store, all, now, reminderLook(false));
+      expect(store.heldNow).assertFalse();
+      expect(store.saved.scheduled.length).assertEqual(3);
+      expect(system.cancelled.length).assertEqual(0);
     });
   });
 }
