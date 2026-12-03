@@ -1961,7 +1961,13 @@ fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
         .unwrap()
         .push(id.as_str().to_owned());
     assert!(d.lib.decrypt_item(&item.path).is_err());
+    // A plain edit after the decryption, as a version before E5 wrote it.
+    d.lib
+        .log()
+        .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
+        .unwrap();
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    assert!(!d.lib.log().newest_own_is_sealed(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();
@@ -2000,4 +2006,46 @@ fn the_cached_marks_follow_every_change() {
     assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
     // Read twice with nothing new: the same answer.
     assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
+}
+
+/// E5 (MUST 3, conditions): the migration writes no mark for an item missing from the sealed set when a sealing
+/// arrived after its last plain state here.
+#[test]
+fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    // A decryption whose mark failed (plain here, no mark), then a sealed record that came after it.
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
+    d.lib
+        .log()
+        .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
+        .unwrap();
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("later"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
 }

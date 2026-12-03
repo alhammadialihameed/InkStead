@@ -894,6 +894,11 @@ impl Library {
         let vault = self.log().vault();
         let tree = self.tree();
         let notebooks = vault.notebooks();
+        // Never inside a folder the setting lists as encrypted, and never when a sealing arrived after the last plain
+        // state here: a stale or merged sealed set (EN-3) mustn't turn into a mark that unseals the item everywhere.
+        let encrypted_folders = self.encrypted_folder_paths();
+        let in_encrypted_folder =
+            |path: &str| encrypted_folders.iter().any(|f| paths::is_within(path, f));
         let mut items: Vec<String> = Vec::new();
         let mut docs: Vec<String> = Vec::new();
         for (id, path) in &tree.paths {
@@ -901,14 +906,17 @@ impl Library {
                 continue;
             };
             match entry.kind {
-                ItemKind::Note if !is_encrypted_path(path) => {
+                ItemKind::Note if !is_encrypted_path(path) && !in_encrypted_folder(path) => {
                     let doc = crate::doc::note::note_doc_id(id);
-                    if !vault.is_sealed(&doc) && self.log().stays_sealed(&doc)? {
+                    if !vault.is_sealed(&doc)
+                        && self.log().stays_sealed(&doc)?
+                        && !self.log().newest_own_is_sealed(&doc)?
+                    {
                         items.push(id.as_str().to_owned());
                         docs.extend(self.note_docs(id)?);
                     }
                 }
-                ItemKind::Notebook => {
+                ItemKind::Notebook if !in_encrypted_folder(path) => {
                     let Some(nb) = entry.notebook.clone() else {
                         continue;
                     };
@@ -920,6 +928,7 @@ impl Library {
                     if !notebooks.contains(&nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
+                        && !self.log().newest_own_is_sealed(&book)?
                     {
                         items.push(nb.clone());
                         docs.push(book);

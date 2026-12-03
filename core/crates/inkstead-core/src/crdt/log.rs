@@ -732,6 +732,25 @@ impl CrdtLog {
         })
     }
 
+    /// Tests only: appends a plain record as a version before E5 would have (a plain edit of a decrypted note).
+    #[cfg(test)]
+    pub(crate) fn append_plain_for_test(&self, doc_id: &str, data: &[u8]) -> Result<()> {
+        self.append_raw(RecordKind::Update, doc_id, data)
+    }
+
+    /// E5: true when the newest record of `doc_id` in this device's own log is sealed: a sealing arrived after the
+    /// last plain state here. Records from other devices that this device took in are in its own log too, in the order
+    /// they came. False when it has none.
+    pub(crate) fn newest_own_is_sealed(&self, doc_id: &str) -> Result<bool> {
+        let own = self.device_dir();
+        self.with_index(|i| {
+            i.docs
+                .get(doc_id)
+                .and_then(|locs| locs.iter().rev().find(|l| l.file.starts_with(&own)))
+                .is_some_and(|l| l.kind == RecordKind::Sealed as u8)
+        })
+    }
+
     /// E5: a value that changes whenever the records of `doc_id` change (a record added, packed or removed), for
     /// caches of what was read from it.
     pub(crate) fn doc_revision(&self, doc_id: &str) -> Result<u64> {
