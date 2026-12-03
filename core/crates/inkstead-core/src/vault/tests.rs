@@ -2119,6 +2119,36 @@ fn a_failing_migration_never_fails_the_unlock() {
     );
 }
 
+#[test]
+fn a_failed_migration_still_reseals_a_protected_document() {
+    let (d, _, legacy) = decrypted_before_e5();
+    let item = d.lib.create_note("Private", "Still protected").unwrap();
+    let item = d.lib.encrypt_item(&item.path).unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let protected = crate::doc::note::note_doc_id(&id);
+    let log = d.lib.log();
+    // Both records share a segment. The old edit is evidence for migration, but the protected note needs a reseal.
+    let canary = "CANARY-NEEDS-RESEAL-AFTER-MIGRATION-FAILURE";
+    log.append_plain_for_test(&legacy, &update_with("legacy plain edit"))
+        .unwrap();
+    log.append_plain_for_test(&protected, &update_with(canary))
+        .unwrap();
+    assert!(readable_anywhere(log.root(), canary));
+    assert!(log.vault().is_sealed(&protected));
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    marks::FAIL_MIGRATION
+        .lock()
+        .unwrap()
+        .push(d.root().to_owned());
+
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(d.lib.cache.get(super::library::MARKS_MIGRATED).is_none());
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(log.newest_is_sealed_anywhere(&protected).unwrap());
+    assert!(!log.newest_is_sealed_anywhere(&legacy).unwrap());
+}
+
 /// E5 (option b, older apps): after a decryption with its mark, a sealed record that arrives later without a mark (an
 /// app before E5 sealed it again) keeps the note sealed.
 #[test]

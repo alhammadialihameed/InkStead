@@ -289,12 +289,15 @@ impl Library {
         }
         // E5: before anything reseals, items decrypted before E5 get their marks once. Best effort: it never fails the
         // unlock, and a pass that didn't finish runs again at the next unlock (its flag is set only after a full pass).
-        if self.migrate_decryption_marks().is_err() {
+        let deferred = if self.migrate_decryption_marks().is_err() {
             crate::crash::log_event("marks_migration.failed", None);
-        }
+            self.deferred_migration_docs().unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
         if self.log().needs_reseal()? {
             let drop = crate::history::pruned_docs(self.log())?;
-            self.log().reseal(&drop)?;
+            self.log().reseal_preserving(&drop, &deferred)?;
             self.index_scrub();
             self.cache.scrub()?;
         }
@@ -983,6 +986,26 @@ impl Library {
                 return Err(Error::InvalidArgument("test: the migration fails".into()));
             }
         }
+        let (items, docs) = self.legacy_decryption_candidates()?;
+        if !items.is_empty() {
+            // The snapshots are noted as pending before the marks, so a pass that stops between the two writes them at
+            // the next unlock.
+            self.cache
+                .set(MIGRATION_SNAPSHOTS, docs.join("\n").as_bytes())?;
+            let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+            super::marks::mark_opened(self.log(), &refs)?;
+            self.append_plain_snapshots(&docs)?;
+            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
+        }
+        self.cache.set(MARKS_MIGRATED, b"1")
+    }
+
+    fn deferred_migration_docs(&self) -> Result<HashSet<String>> {
+        self.legacy_decryption_candidates()
+            .map(|(_, docs)| docs.into_iter().collect())
+    }
+
+    fn legacy_decryption_candidates(&self) -> Result<(Vec<String>, Vec<String>)> {
         let vault = self.log().vault();
         let tree = self.tree();
         let notebooks = vault.notebooks();
@@ -1035,17 +1058,7 @@ impl Library {
                 _ => {}
             }
         }
-        if !items.is_empty() {
-            // The snapshots are noted as pending before the marks, so a pass that stops between the two writes them at
-            // the next unlock.
-            self.cache
-                .set(MIGRATION_SNAPSHOTS, docs.join("\n").as_bytes())?;
-            let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-            super::marks::mark_opened(self.log(), &refs)?;
-            self.append_plain_snapshots(&docs)?;
-            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
-        }
-        self.cache.set(MARKS_MIGRATED, b"1")
+        Ok((items, docs))
     }
 
     /// E5: a note that's plain here but whose decryption mark wasn't saved (its records are still sealed and nothing

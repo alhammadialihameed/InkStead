@@ -1153,22 +1153,36 @@ impl CrdtLog {
     /// `drop` (permanently deleted items) are left out. Other devices'
     /// folders are never touched. Returns the number of documents packed.
     pub fn compact(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.compact_and_record(drop, false)
+        self.compact_and_record(drop, false, &HashSet::new())
     }
 
     /// Compacts even a log that is one pack already, so the records of
     /// notes encrypted or decrypted since are sealed or opened.
     pub fn reseal(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.compact_and_record(drop, true)
+        self.reseal_preserving(drop, &HashSet::new())
+    }
+
+    /// Reseals the log while preserving the original frames that a migration retry still needs.
+    pub(crate) fn reseal_preserving(
+        &self,
+        drop: &HashSet<String>,
+        preserve: &HashSet<String>,
+    ) -> Result<usize> {
+        self.compact_and_record(drop, true, preserve)
     }
 
     /// E5: compacts, then puts what each new sealed pack covers into the synced marks (after the writer is let go),
     /// so other devices learn it with no new wire name.
-    fn compact_and_record(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
+    fn compact_and_record(
+        &self,
+        drop: &HashSet<String>,
+        force: bool,
+        preserve: &HashSet<String>,
+    ) -> Result<usize> {
         // Best effort, before and after: a pack whose sources didn't make it into the marks yet is recorded before a
         // compaction replaces it, and the new ones after. A failure is tried again at the next compaction or unlock.
         let _ = crate::vault::marks::reconcile_packs(self);
-        let (packed, _new_packs) = self.compact_with(drop, force)?;
+        let (packed, _new_packs) = self.compact_with(drop, force, preserve)?;
         let _ = crate::vault::marks::reconcile_packs(self);
         Ok(packed)
     }
@@ -1194,6 +1208,7 @@ impl CrdtLog {
         &self,
         drop: &HashSet<String>,
         force: bool,
+        preserve: &HashSet<String>,
     ) -> Result<(usize, Vec<(String, u64, Vec<u64>)>)> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
@@ -1210,6 +1225,19 @@ impl CrdtLog {
         // records of an encrypted note end up sealed and those of a plain
         // note in the clear. Locked, they stay as they are.
         let unlocked = self.vault.is_unlocked();
+        let mut deferred = HashSet::new();
+        for doc in preserve {
+            // Recheck each document with the writer held. A peer may have sealed it since migration ran.
+            if unlocked
+                && !self.vault.is_sealed(doc)
+                && crate::vault::item_of(doc)
+                    .is_some_and(|item| !crate::vault::marks::has_any_mark(self, item))
+                && self.stays_sealed(doc)?
+                && !self.newest_is_sealed_anywhere(doc)?
+            {
+                deferred.insert(doc.as_str());
+            }
+        }
         // E5: a document with a sealed record stays sealed unless the marks prove someone decrypted it. An id missing
         // from the sealed set alone never makes it plain.
         let opened = if unlocked {
@@ -1240,11 +1268,23 @@ impl CrdtLog {
                 .collect()
         })?;
         let mut kept: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut preserved = Vec::new();
         for (_, path) in old_packs.iter().chain(&old_segments) {
             let bytes = fs::read(path).at(path)?;
-            let (records, _) = parse_segment(&bytes, path)?;
-            for r in records {
-                if !is_content(r.kind) || drop.contains(&r.doc_id) {
+            let (records, _) = parse_located(&bytes, path, HEADER_LEN)?;
+            for (offset, r) in records {
+                if drop.contains(&r.doc_id) {
+                    continue;
+                }
+                if deferred.contains(r.doc_id.as_str()) {
+                    // Keep the original frames in order so the newest plain record remains evidence. In particular,
+                    // never open or merge the protected records of a deferred document into a new plain frame.
+                    let start = offset as usize;
+                    let len = 8 + 3 + r.doc_id.len() + r.data.len();
+                    preserved.extend_from_slice(&bytes[start..start + len]);
+                    continue;
+                }
+                if !is_content(r.kind) {
                     continue;
                 }
                 let (kind, data) = if r.kind == RecordKind::Sealed as u8 {
@@ -1317,6 +1357,7 @@ impl CrdtLog {
         for (id, sealed) in &kept {
             out.extend_from_slice(&encode_record(RecordKind::Sealed, id, sealed)?);
         }
+        out.extend_from_slice(&preserved);
         crate::util::write_atomic(&path, &out)?;
         for (_, p) in old_segments.iter().chain(&old_packs) {
             match fs::remove_file(p) {
