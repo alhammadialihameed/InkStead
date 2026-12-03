@@ -18,6 +18,7 @@ export interface InkLibrary {
 }
 export interface InkLibrary {
   save(): Promise<void>;
+  either(): Foo | Promise<Foo>;
 }
 """
 
@@ -25,12 +26,22 @@ export interface InkLibrary {
 class GenTest(unittest.TestCase):
     def test_every_required_method_throws(self):
         text = gen.render(DTS)
-        for name in ["id(): string", "list(path: string, sort: Foo): Foo[]", "save(): Promise<void>"]:
+        for name in ["id(): string", "list(path: string, sort: Foo): Foo[]", "either(): Foo | Promise<Foo>"]:
             self.assertIn(f"  {name} {{\n    throw new LibraryNotOpen();\n  }}", text)
         # Optional members throw too: `lib.optional?.()` must not read as "not supported".
         self.assertIn("  optional(x: number): void {\n    throw new LibraryNotOpen();\n  }", text)
         self.assertIn("  later(): void {\n    throw new LibraryNotOpen();\n  }", text)
         self.assertEqual(gen.bodies_only_throw(text), [])
+
+    def test_a_promise_is_refused_with_a_rejected_one(self):
+        text = gen.render(DTS)
+        self.assertIn("  save(): Promise<void> {\n    return Promise.reject<void>(new LibraryNotOpen());\n  }", text)
+        # A Promise member that throws, or another member that returns a rejected promise, is found.
+        thrown = text.replace("    return Promise.reject<void>(new LibraryNotOpen());", "    throw new LibraryNotOpen();")
+        self.assertEqual(gen.bodies_only_throw(thrown), ["save"])
+        rejected = text.replace("  id(): string {\n    throw new LibraryNotOpen();",
+                                "  id(): string {\n    return Promise.reject<void>(new LibraryNotOpen());")
+        self.assertEqual(gen.bodies_only_throw(rejected), ["id"])
 
     def test_a_member_that_returns_is_found(self):
         text = gen.render(DTS).replace("  id(): string {\n    throw new LibraryNotOpen();", "  id(): string {\n    return '';")
