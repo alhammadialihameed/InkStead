@@ -114,15 +114,18 @@ final class LockedNoteTests: XCTestCase {
         let secret = "Inbox/Quick.md.age"
         disk.add(secret, start)
         let base = files(disk)
-        // The note's decrypted text is read from what the file holds now; the open note keeps its own copy.
+        // As in the core: opening it again gives back the note that's open, with its own text, so only the sealed
+        // bytes on disk can show a change made elsewhere.
         let encrypted = LockedNoteFiles(open: base.open, data: { path in
-            LockedNoteFiles.currentData(path: path, url: URL(fileURLWithPath: "/made-up/" + path), openText: { disk.text(path) })
+            LockedNoteFiles.currentData(url: URL(fileURLWithPath: "/made-up/" + path), read: { _ in disk.data[path] })
         }, make: base.make)
         let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
-        disk.data[secret] = Data("# Quick\nmade-up change elsewhere".utf8)
+        // Another device's save: new sealed bytes; the open note's text is the same as before.
+        disk.data[secret] = Data("made-up sealed bytes 2".utf8)
+        XCTAssertEqual(try encrypted.open(secret).text(), start)
         model.edited("# Quick\nmade-up typed text")
         XCTAssertTrue(model.save())
-        XCTAssertEqual(disk.text(secret), "# Quick\nmade-up change elsewhere", "the encrypted note was written over")
+        XCTAssertEqual(disk.data[secret], Data("made-up sealed bytes 2".utf8), "the encrypted note was written over")
         XCTAssertTrue(model.movedToNewNote)
     }
 

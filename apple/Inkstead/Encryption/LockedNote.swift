@@ -8,8 +8,8 @@ import UIKit
 @MainActor
 struct LockedNoteFiles {
     var open: (String) throws -> NoteBackend
-    /// What the file holds now, to see changes made outside; nil when it isn't there. For an encrypted note, its
-    /// decrypted text, so a change made elsewhere is seen there too.
+    /// What the file holds now, to see changes made outside; nil when it isn't there or can't be read. Also for an
+    /// encrypted note, its sealed bytes as they are on disk.
     var data: (String) -> Data?
     /// Makes a new, empty quick note.
     var make: () throws -> LibraryEntry
@@ -25,7 +25,7 @@ struct LockedNoteFiles {
         self.init(
             open: { try library.openNote($0) },
             data: { path in
-                LockedNoteFiles.currentData(path: path, url: library.fileURL(for: path), openText: { try? library.openNote(path).text() })
+                LockedNoteFiles.currentData(url: library.fileURL(for: path))
             },
             make: {
                 guard let knowledge = library.knowledge else { throw LockedNoteProblem() }
@@ -36,13 +36,13 @@ struct LockedNoteFiles {
 }
 
 extension LockedNoteFiles {
-    /// What a note's file holds now. An encrypted file's bytes change with every save, so its decrypted text stands for
-    /// it; an empty value there would make every change elsewhere look like none. Nil when it isn't there or can't be
-    /// read.
-    static func currentData(path: String, url: URL?, openText: () -> String?) -> Data? {
+    /// What a note's file holds now, read from disk, also for an encrypted note: its sealed bytes. Opening the note
+    /// again can't show a change made elsewhere, because the core gives back the note that's already open. The sealed
+    /// bytes change with every save, so any change elsewhere shows; after this note's own save they're read again.
+    /// Nil when it isn't there or can't be read, which counts as changed.
+    static func currentData(url: URL?, read: (URL) -> Data? = { try? Data(contentsOf: $0) }) -> Data? {
         guard let url else { return nil }
-        if path.lowercased().hasSuffix(".age") { return openText().map { Data($0.utf8) } }
-        return try? Data(contentsOf: url)
+        return read(url)
     }
 }
 
