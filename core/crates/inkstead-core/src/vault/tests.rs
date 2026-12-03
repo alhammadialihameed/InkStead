@@ -2449,3 +2449,48 @@ fn an_item_sealed_on_disk_is_not_listed_as_half_decrypted() {
     assert!(!marks::has_any_mark(d.lib.log(), id.as_str()));
     assert!(d.lib.half_decrypted_items().unwrap().is_empty());
 }
+
+/// Opens the library in `dir` in cloud folder mode as `device`, with its own app data.
+fn open_cloud(dir: &Path, data: &Path, device: &str) -> Library {
+    Library::open_with(
+        dir,
+        OpenOptions {
+            device_id: Some(crate::DeviceId::parse(device).unwrap()),
+            app_data_dir: Some(data.to_owned()),
+            cloud_folder: true,
+            settle_ms: Some(0),
+        },
+    )
+    .unwrap()
+}
+
+/// E5 (the plain snapshot, two devices in one cloud folder): B wrote and encrypted the note, so its text is only in B's
+/// sealed records, in B's folder. C decrypts it; C's own reseal covers only C's folder, so a locked read on C has the
+/// full text only through the plain snapshot the decryption writes.
+#[test]
+fn a_decryption_on_another_device_reads_in_full_while_locked() {
+    let dir = tempfile::tempdir().unwrap();
+    let data_b = tempfile::tempdir().unwrap();
+    let data_c = tempfile::tempdir().unwrap();
+    let b = open_cloud(dir.path(), data_b.path(), "d-b");
+    b.create_folder("", "Private").unwrap();
+    let item = b.create_note("Private", "Diary").unwrap();
+    let note = b.open_note(&item.path).unwrap();
+    note.set_text(&format!("# Diary\n\n{SECRET}\n"));
+    note.save().unwrap();
+    drop(note);
+    b.set_up_encryption(PASSWORD, false).unwrap();
+    let sealed = b.encrypt_item(&item.path).unwrap();
+    let id = b.item_id(&sealed.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    drop(b);
+    let c = open_cloud(dir.path(), data_c.path(), "d-c");
+    c.unlock_encryption(PASSWORD).unwrap();
+    c.decrypt_item(&sealed.path).unwrap();
+    c.lock_encryption().unwrap();
+    let records = c.log().read_doc(&doc).unwrap();
+    assert!(
+        records.iter().any(|r| contains(r, SECRET.as_bytes())),
+        "the locked read on C has the full text"
+    );
+}
