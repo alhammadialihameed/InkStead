@@ -407,8 +407,13 @@ impl Library {
             }
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
-                if !rel.is_empty() && self.log().vault().is_set_up() {
-                    item.encrypted = self.is_encrypted(rel).unwrap_or(false);
+                if !rel.is_empty()
+                    && (self.log().vault().is_set_up() || self.encrypted_folders_unknown())
+                {
+                    // EN-1: when it can't be told, a folder where encryption may apply shows as encrypted (1042-2).
+                    item.encrypted = self
+                        .is_encrypted(rel)
+                        .unwrap_or_else(|_| self.encryption_may_apply(&paths::join(rel, "x")));
                 }
             }
             ItemKind::File | ItemKind::Text => {}

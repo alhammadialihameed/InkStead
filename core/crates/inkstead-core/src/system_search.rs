@@ -110,6 +110,10 @@ impl Library {
         if !self.system_search_on() {
             return Ok(Vec::new());
         }
+        // EN-1: which folders are encrypted isn't known, so the device's search gets no update (1042-1).
+        if self.encrypted_folders_unknown() {
+            return Err(crate::error::Error::EncryptionSettingUnreadable);
+        }
         let hidden = self.system_search_hidden();
         let mut out: Vec<SystemSearchItem> = self
             .walk("")?
@@ -128,6 +132,9 @@ impl Library {
             return None;
         }
         let rel = paths::normalize(path).ok()?;
+        if self.encrypted_folders_unknown() && self.encryption_may_apply(&rel) {
+            return None;
+        }
         self.system_search_entry(&rel, &self.system_search_hidden())
     }
 }

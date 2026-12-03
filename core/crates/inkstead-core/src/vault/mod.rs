@@ -174,6 +174,8 @@ struct State {
     show_locked_titles: bool,
     /// EN-1: the encrypted folders' ids from the last setting that could be read in this process; `None` before one.
     known_folders: Option<Vec<String>>,
+    /// EN-1: the last read of the setting found it stored but unreadable.
+    setting_unreadable: bool,
     /// M9: locked notebooks opened since the last lock, with when they
     /// were last opened. Memory only.
     grants: std::collections::HashMap<String, Instant>,
@@ -383,6 +385,17 @@ impl Vault {
 
     pub(crate) fn known_folders(&self) -> Option<Vec<String>> {
         self.read().known_folders.clone()
+    }
+
+    pub(crate) fn set_setting_unreadable(&self, unreadable: bool) {
+        self.write().setting_unreadable = unreadable;
+    }
+
+    /// EN-1: the setting is unreadable and none was read before in this process, so the encrypted folders aren't
+    /// known. Cheap: no read of the setting.
+    pub(crate) fn folders_unknown(&self) -> bool {
+        let state = self.read();
+        state.setting_unreadable && state.known_folders.is_none()
     }
 
     pub(crate) fn set_notebooks(&self, ids: HashSet<String>) {

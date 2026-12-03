@@ -1538,4 +1538,9 @@ fn without_a_good_read_only_folders_that_may_be_encrypted_refuse() {
     }));
     let outside = lib.create_note("", "Shopping").unwrap();
     assert!(!is_encrypted_path(&outside.path));
+    // The folder shows as encrypted, and the device's search gets nothing from it (1042-1, 1042-2).
+    assert!(lib.item("Private").unwrap().encrypted);
+    assert!(lib.system_search_items().is_err());
+    assert!(lib.system_search_item("Private/Diary.md.age").is_none());
+    assert!(lib.system_search_item("Shopping.md").is_some());
 }

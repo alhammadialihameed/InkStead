@@ -112,10 +112,14 @@ impl Library {
         let setting = match self.encryption_setting() {
             Ok(s) => s,
             // EN-1: the vault keeps what it had; the library still opens, and the status says so.
-            Err(Error::EncryptionSettingUnreadable) => return Ok(()),
+            Err(Error::EncryptionSettingUnreadable) => {
+                self.log().vault().set_setting_unreadable(true);
+                return Ok(());
+            }
             Err(e) => return Err(e),
         };
         let vault = self.log().vault();
+        vault.set_setting_unreadable(false);
         vault.set_known_folders(
             setting
                 .as_ref()
@@ -573,6 +577,11 @@ impl Library {
             .collect()
     }
 
+    /// EN-1: the setting can't be read and none was read before, so which folders are encrypted isn't known.
+    pub(crate) fn encrypted_folders_unknown(&self) -> bool {
+        self.log().vault().folders_unknown()
+    }
+
     /// The item paths of the encrypted folders.
     pub(crate) fn encrypted_folder_paths(&self) -> Vec<String> {
         let ids = self.encrypted_folder_ids().unwrap_or_default();
@@ -604,7 +613,7 @@ impl Library {
 
     /// EN-1: whether `rel` may be in an encrypted folder when the setting can't be read and none was read before:
     /// one of its folders holds an encrypted note or a sealed notebook.
-    fn encryption_may_apply(&self, rel: &str) -> bool {
+    pub(crate) fn encryption_may_apply(&self, rel: &str) -> bool {
         let tree = self.tree();
         let mut folder = paths::parent(rel).to_owned();
         // The library's root is never an encrypted folder.
