@@ -218,6 +218,8 @@ pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
             ));
         }
     }
+    // Loading the marks refreshes the shared index before capturing the sealings. The digest collection
+    // refreshes again to include records that arrived while the opening was being prepared.
     Marks::load(log)?.add(log, items, "opened")
 }
 
@@ -411,5 +413,47 @@ pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
         SealState::Opened
     } else {
         SealState::Sealed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DeviceId, crdt::log::RecordKind};
+
+    #[test]
+    fn an_opening_covers_a_protected_tail_that_arrives_after_the_initial_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = |device| CrdtLog::new(dir.path().to_owned(), DeviceId::parse(device).unwrap());
+        let a = log("d-a");
+        let b = log("d-b");
+        let c = log("d-c");
+        let identity = age::x25519::Identity::generate();
+        for device in [&a, &b, &c] {
+            device.vault().unlock(identity.clone()).unwrap();
+        }
+        let doc = "md:i-x";
+        let append_sealed = |log: &CrdtLog, bytes| {
+            let sealed = log
+                .vault()
+                .seal(doc, RecordKind::Update as u8, bytes)
+                .unwrap();
+            log.append_sealed(doc, &sealed).unwrap();
+        };
+        append_sealed(&a, b"A's record");
+        append_sealed(&b, b"B's first record");
+        assert_eq!(
+            c.read_doc(doc).unwrap(),
+            vec![b"A's record".to_vec(), b"B's first record".to_vec()]
+        );
+        let opening = Marks::load(&c).unwrap();
+        pack_sources(&c);
+
+        // The peer's update arrives after C loaded the marks and before C saves the opening.
+        append_sealed(&b, b"B's new record");
+        opening.add(&c, &["i-x"], "opened").unwrap();
+        let fresh = log("d-c");
+        assert!(!fresh.stays_sealed(doc).unwrap());
+        assert_eq!(seal_state(&fresh, "i-x"), SealState::Opened);
     }
 }

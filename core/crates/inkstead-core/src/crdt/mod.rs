@@ -45,7 +45,10 @@ const LOG_OBSERVER: &str = "inkstead-log";
 /// Loads a stored document without root types, for its state vector or to
 /// copy its state.
 pub(crate) fn load_plain(log: &CrdtLog, doc_id: &str) -> Result<Option<Doc>> {
-    let updates = log.read_doc(doc_id)?;
+    decode_stored_doc(doc_id, log.read_doc(doc_id)?)
+}
+
+fn decode_stored_doc(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<Option<Doc>> {
     if updates.is_empty() {
         return Ok(None);
     }
@@ -72,6 +75,16 @@ pub(crate) fn stored_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVe
         Some(doc) => doc.transact().state_vector(),
         None => StateVector::default(),
     })
+}
+
+/// The state vector before a shared batch has been put into the index.
+pub(crate) fn indexed_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVector> {
+    Ok(
+        match decode_stored_doc(doc_id, log.read_indexed_doc(doc_id)?)? {
+            Some(doc) => doc.transact().state_vector(),
+            None => StateVector::default(),
+        },
+    )
 }
 
 /// True when `now` has changes that `then` does not.

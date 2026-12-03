@@ -90,7 +90,12 @@ impl Library {
             .filter_map(|(d, _)| d.strip_prefix(crate::vault::SEALED_PREFIX));
         for doc in updates.iter().map(|(d, _)| d.as_str()).chain(sealed_docs) {
             if doc.starts_with("md:") && !known.contains_key(doc) {
-                match crate::crdt::stored_state_vector(self.log(), doc) {
+                let state_vector = if shared {
+                    crate::crdt::indexed_state_vector(self.log(), doc)
+                } else {
+                    crate::crdt::stored_state_vector(self.log(), doc)
+                };
+                match state_vector {
                     Ok(sv) => {
                         known.insert(doc.to_owned(), sv);
                     }

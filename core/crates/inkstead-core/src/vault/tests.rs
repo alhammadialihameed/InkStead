@@ -2499,3 +2499,46 @@ fn a_decryption_on_another_device_reads_in_full_while_locked() {
         "the locked read on C has the full text"
     );
 }
+
+#[test]
+fn a_shared_note_can_be_decrypted_after_a_peer_appends_without_a_rescan() {
+    let dir = tempfile::tempdir().unwrap();
+    let data_a = tempfile::tempdir().unwrap();
+    let data_b = tempfile::tempdir().unwrap();
+    let data_c = tempfile::tempdir().unwrap();
+    let a = open_cloud(dir.path(), data_a.path(), "d-a");
+    let item = a.create_note("", "Diary").unwrap();
+    a.set_up_encryption(PASSWORD, false).unwrap();
+    let sealed = a.encrypt_item(&item.path).unwrap();
+    let id = a.item_id(&sealed.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let b = open_cloud(dir.path(), data_b.path(), "d-b");
+    let c = open_cloud(dir.path(), data_c.path(), "d-c");
+    b.unlock_encryption(PASSWORD).unwrap();
+    c.unlock_encryption(PASSWORD).unwrap();
+    let before = c.log().read_doc(&doc).unwrap();
+    assert!(!before.is_empty());
+
+    let edit = {
+        use yrs::{Text, Transact};
+        let note = crate::crdt::new_doc();
+        let body = note.get_or_insert_text("body");
+        let mut txn = note.transact_mut();
+        body.insert(&mut txn, 0, "the peer's new text");
+        txn.encode_update_v1()
+    };
+    b.log()
+        .append(crate::crdt::log::RecordKind::Update, &doc, &edit)
+        .unwrap();
+    assert!(b.log().sealed_records(&doc).unwrap().len() >= 2);
+    let opened = c.decrypt_item(&sealed.path).unwrap();
+    let fresh = crate::crdt::log::CrdtLog::new(c.log().root().to_owned(), c.log().device().clone());
+    assert!(!fresh.stays_sealed(&doc).unwrap());
+    c.lock_encryption().unwrap();
+    assert!(
+        c.open_note(&opened.path)
+            .unwrap()
+            .text()
+            .contains("the peer's new text")
+    );
+}

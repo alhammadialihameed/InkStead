@@ -238,8 +238,17 @@ fn parse_located(bytes: &[u8], path: &Path, from: u64) -> Result<(Vec<(u64, Reco
             version: u64::from(version),
         });
     }
+    let from = from.max(HEADER_LEN);
+    Ok(parse_frames(
+        bytes.get(from as usize..).unwrap_or_default(),
+        from,
+    ))
+}
+
+/// Parses a tail that starts at a frame boundary in a log with a verified header.
+fn parse_frames(bytes: &[u8], from: u64) -> (Vec<(u64, Record)>, u64) {
     let mut records = Vec::new();
-    let mut pos = from.max(HEADER_LEN) as usize;
+    let mut pos = 0;
     while let Some(len_bytes) = bytes.get(pos..pos + 4) {
         let len = u32::from_le_bytes(len_bytes.try_into().unwrap_or_default()) as usize;
         let start = pos + 4;
@@ -255,10 +264,10 @@ fn parse_located(bytes: &[u8], path: &Path, from: u64) -> Result<(Vec<(u64, Reco
         let Some(record) = parse_payload(payload) else {
             break;
         };
-        records.push((pos as u64, record));
+        records.push((from + pos as u64, record));
         pos = start + len + 4;
     }
-    Ok((records, pos as u64))
+    (records, from + pos as u64)
 }
 
 fn parse_payload(payload: &[u8]) -> Option<Record> {
@@ -379,8 +388,22 @@ struct Index {
 
 impl Index {
     fn add_file(&mut self, path: &Path) -> Result<()> {
+        let metadata = match fs::metadata(path) {
+            Ok(metadata) => metadata,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e).at(path),
+        };
+        self.add_file_tail(path, &metadata)
+    }
+
+    fn add_file_tail(&mut self, path: &Path, metadata: &fs::Metadata) -> Result<()> {
         let (key, done) = match self.files.get(path) {
-            Some(known) => (Arc::clone(&known.path), known.done),
+            Some(known) => {
+                if metadata.len() <= known.done || metadata.len() == known.len {
+                    return Ok(());
+                }
+                (Arc::clone(&known.path), known.done)
+            }
             None => (Arc::new(path.to_owned()), 0),
         };
         let mut file = match File::open(path) {
@@ -388,13 +411,16 @@ impl Index {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e).at(path),
         };
-        let metadata = file.metadata().at(path)?;
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).at(path)?;
-        if (bytes.len() as u64) <= done {
-            return Ok(());
-        }
-        let (records, valid) = parse_located(&bytes, path, done)?;
+        file.seek(SeekFrom::Start(done)).at(path)?;
+        file.take(metadata.len().saturating_sub(done))
+            .read_to_end(&mut bytes)
+            .at(path)?;
+        let (records, valid) = if done == 0 {
+            parse_located(&bytes, path, HEADER_LEN)?
+        } else {
+            parse_frames(&bytes, done)
+        };
         for (offset, r) in records {
             if r.kind == RecordKind::Sources as u8 {
                 if let Some((pack, originals)) = decode_sources(&r.data) {
@@ -414,10 +440,8 @@ impl Index {
                 digest: record_digest(r.kind, &r.data),
             });
         }
-        self.files.insert(
-            path.to_owned(),
-            IndexedFile::new(key, valid.max(done), &metadata),
-        );
+        self.files
+            .insert(path.to_owned(), IndexedFile::new(key, valid, metadata));
         Ok(())
     }
 }
@@ -711,15 +735,27 @@ impl CrdtLog {
     }
 
     fn refresh_locked(&self, index: &mut Index) -> Result<()> {
-        let files = self.all_files()?;
-        // A file that went away (compacted by its device) makes the index
-        // start over.
-        let present: HashSet<&PathBuf> = files.iter().collect();
-        if index.files.keys().any(|k| !present.contains(k)) {
+        let mut files = Vec::new();
+        for path in self.all_files()? {
+            match fs::metadata(&path) {
+                Ok(metadata) => files.push((path, metadata)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).at(path),
+            }
+        }
+        // A replacement or a file compacted away can invalidate the indexed prefix.
+        let present: HashSet<_> = files.iter().map(|(path, _)| path).collect();
+        let rewritten = files.iter().any(|(path, metadata)| {
+            index
+                .files
+                .get(path)
+                .is_some_and(|known| known.was_rewritten(metadata))
+        });
+        if rewritten || index.files.keys().any(|k| !present.contains(k)) {
             *index = Index::default();
         }
-        for path in &files {
-            index.add_file(path)?;
+        for (path, metadata) in &files {
+            index.add_file_tail(path, metadata)?;
         }
         index.built = true;
         Ok(())
@@ -734,9 +770,13 @@ impl CrdtLog {
     }
 
     /// Reads the indexed frames for the query before using their contents or metadata.
-    fn checked_records(&self, select: impl Fn(&Index) -> Vec<Loc>) -> Result<CheckedRecords> {
+    fn checked_records(
+        &self,
+        refresh: bool,
+        select: impl Fn(&Index) -> Vec<Loc>,
+    ) -> Result<CheckedRecords> {
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
-        if !index.built {
+        if refresh || !index.built {
             self.refresh_locked(&mut index)?;
         }
         loop {
@@ -779,8 +819,10 @@ impl CrdtLog {
         }
     }
 
-    fn checked_doc(&self, doc_id: &str) -> Result<CheckedRecords> {
-        self.checked_records(|index| index.docs.get(doc_id).cloned().unwrap_or_default())
+    fn checked_doc(&self, doc_id: &str, refresh: bool) -> Result<CheckedRecords> {
+        self.checked_records(refresh, |index| {
+            index.docs.get(doc_id).cloned().unwrap_or_default()
+        })
     }
 
     /// Returns the data of all records for `doc_id` (updates, snapshots and
@@ -792,11 +834,20 @@ impl CrdtLog {
     /// encrypted the sealed records are left out (the device that removed
     /// the encryption wrote its whole state in the clear).
     pub fn read_doc(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
+        self.read_doc_with_refresh(doc_id, true)
+    }
+
+    /// Reads the state known before an incoming cloud-folder batch refreshes the index.
+    pub(crate) fn read_indexed_doc(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
+        self.read_doc_with_refresh(doc_id, false)
+    }
+
+    fn read_doc_with_refresh(&self, doc_id: &str, refresh: bool) -> Result<Vec<Vec<u8>>> {
         let unlocked = self.vault.is_unlocked();
         if !unlocked && self.vault.is_sealed(doc_id) {
             return Err(Error::Locked);
         }
-        let (locs, records, sources) = self.checked_doc(doc_id)?;
+        let (locs, records, sources) = self.checked_doc(doc_id, refresh)?;
         // E5 (E5-P): locked, a document with sealed records that the marks don't prove decrypted is locked as a whole,
         // never returned without them as if complete.
         if !unlocked
@@ -835,7 +886,7 @@ impl CrdtLog {
     /// E5: true when `doc_id` has sealed records and the marks don't prove it was decrypted since its last sealing.
     /// It's then treated as sealed, also when its id is missing from the sealed set.
     pub(crate) fn stays_sealed(&self, doc_id: &str) -> Result<bool> {
-        let (locs, _, sources) = self.checked_doc(doc_id)?;
+        let (locs, _, sources) = self.checked_doc(doc_id, true)?;
         let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
         Ok(any_sealed
             && !proven(
@@ -847,7 +898,7 @@ impl CrdtLog {
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
-        let (locs, records, _) = self.checked_doc(doc_id)?;
+        let (locs, records, _) = self.checked_doc(doc_id, false)?;
         Ok(locs
             .into_iter()
             .zip(records)
@@ -905,8 +956,7 @@ impl CrdtLog {
     /// E5: the digests of every sealed record, on any device, of the documents of `item` (a note's, a notebook's book
     /// or a page's), for an opening to record what it saw.
     pub(crate) fn sealed_digests_for_item(&self, item: &str) -> Result<HashSet<u64>> {
-        let packs = crate::vault::marks::pack_sources(self);
-        let (locs, _, sources) = self.checked_records(|index| {
+        let (locs, _, sources) = self.checked_records(true, |index| {
             index
                 .docs
                 .iter()
@@ -914,7 +964,7 @@ impl CrdtLog {
                 .flat_map(|(_, locs)| locs.iter().cloned())
                 .collect()
         })?;
-        let sources = with_synced_packs(&sources, &packs);
+        let sources = with_synced_packs(&sources, &crate::vault::marks::pack_sources(self));
         Ok(locs
             .iter()
             .filter(|l| l.kind == RecordKind::Sealed as u8)
@@ -943,7 +993,7 @@ impl CrdtLog {
 
     /// True when the log has at least one record for `doc_id`.
     pub fn has_doc(&self, doc_id: &str) -> Result<bool> {
-        Ok(!self.checked_doc(doc_id)?.0.is_empty())
+        Ok(!self.checked_doc(doc_id, false)?.0.is_empty())
     }
 
     /// The ids of all documents that have at least one record.

@@ -639,6 +639,7 @@ impl Library {
         }
         let item = self.item(&rel)?;
         let _guard = self.lock_tree();
+        self.log().refresh()?;
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => rel,
             ItemKind::Note => self.encrypt_note_locked(&rel)?,
@@ -721,6 +722,7 @@ impl Library {
             )));
         }
         let _guard = self.lock_tree();
+        self.log().refresh()?;
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
             ItemKind::Note => {
