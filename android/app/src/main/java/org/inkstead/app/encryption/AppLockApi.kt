@@ -78,7 +78,10 @@ object PlainAppLockRules : AppLockRules {
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */
-/** True under a cover ([OpenNotebookCheck.Cover]): Android views in the content hide themselves with [coverView]. */
+/**
+ * True under a cover ([OpenNotebookCheck.Cover]): Android views in the content hide themselves with [coverView]. Every
+ * Android view that can sit in a notebook or a note must be a [CoverableAndroidView]; CoverableViewsTest checks it.
+ */
 val LocalCovered = androidx.compose.runtime.compositionLocalOf { false }
 
 /**

@@ -29,8 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.viewinterop.AndroidView
-import org.inkstead.app.encryption.coverView
+import org.inkstead.app.encryption.CoverableAndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -62,9 +61,7 @@ fun VideoOverlay(screen: CanvasScreenState) {
     // Keyed on the video: playing another one releases this player and makes a new one.
     Box(Modifier.fillMaxSize().clipToBounds()) {
         key(id, path) {
-        // Under a lock cover the player is hidden from TalkBack and keys too.
-        val covered = org.inkstead.app.encryption.LocalCovered.current
-        AndroidView(
+        CoverableAndroidView(
             factory = { context ->
                 PageVideoPlayer(context, path, startAt = from, onError = {
                     canvas.stopVideo()
@@ -76,7 +73,6 @@ fun VideoOverlay(screen: CanvasScreenState) {
             },
             // A tap on ink tied to the video plays it from that ink's time (#405).
             update = { view ->
-                view.coverView(covered)
                 from?.let { ms -> if (kotlin.math.abs(view.currentPosition - ms) > 1000) view.playFrom(ms) }
             },
             onRelease = { view ->

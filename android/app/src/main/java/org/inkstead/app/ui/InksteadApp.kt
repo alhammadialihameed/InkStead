@@ -63,6 +63,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -1335,7 +1336,20 @@ internal fun LockCover(covered: Boolean, onRetry: () -> Unit, content: @Composab
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (covered) Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false } else Modifier),
+                    .then(
+                        if (covered) {
+                            // No focus can enter, also with Tab or the arrows, and TalkBack gets nothing from it.
+                            Modifier
+                                .clearAndSetSemantics {}
+                                .focusProperties {
+                                    canFocus = false
+                                    onEnter = { cancelFocusChange() }
+                                }
+                                .focusGroup()
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) { content() }
         }
         if (covered) {

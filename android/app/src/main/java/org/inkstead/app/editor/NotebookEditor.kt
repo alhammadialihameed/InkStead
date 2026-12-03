@@ -77,8 +77,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import org.inkstead.app.encryption.coverView
+import org.inkstead.app.encryption.CoverableAndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -1288,9 +1287,7 @@ fun NotebookEditorScreen(
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(uiResources.getString(R.string.ws_drop_failed)) }) {
                         val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
-                        // Under a lock cover the page's own accessibility nodes, focus and keys are hidden too.
-                        val covered = org.inkstead.app.encryption.LocalCovered.current
-                        AndroidView(
+                        CoverableAndroidView(
                             factory = { ctx ->
                                 // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
                                 StretchFrame(ctx, InkSurfaceView(ctx, penSettings)).also { frame -> frame.ink.apply {
@@ -1361,7 +1358,6 @@ fun NotebookEditorScreen(
                                 } }
                             },
                             update = { frame ->
-                                frame.coverView(covered)
                                 val view = frame.ink
                                 view.bind(controller)
                                 view.setColors(canvasColors)
