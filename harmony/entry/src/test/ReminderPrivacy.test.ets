@@ -56,9 +56,11 @@ class FakeStore implements ReminderStore {
   saved: ReminderState = new ReminderState();
   heldNow: boolean = false;
   failSaves: number = 0;
+  /** The stored state can't be read. */
+  unreadable: boolean = false;
 
-  state(): ReminderState {
-    return decodeState(encodeState(this.saved));
+  state(): ReminderState | undefined {
+    return this.unreadable ? undefined : decodeState(encodeState(this.saved));
   }
 
   save(state: ReminderState): boolean {
@@ -66,7 +68,7 @@ class FakeStore implements ReminderStore {
       this.failSaves--;
       return false;
     }
-    this.saved = decodeState(encodeState(state));
+    this.saved = decodeState(encodeState(state)) ?? new ReminderState();
     return true;
   }
 
@@ -108,9 +110,9 @@ export default function reminderPrivacyTest() {
       const s = new ReminderState();
       expect(s.hidden).assertFalse();
       s.hidden = true;
-      expect(decodeState(encodeState(s)).hidden).assertTrue();
+      expect(decodeState(encodeState(s))?.hidden).assertTrue();
       // Saved before this existed: published with the text.
-      expect(decodeState('{"scheduled":[],"handled":[],"lastCheckMs":5}').hidden).assertFalse();
+      expect(decodeState('{"scheduled":[],"handled":[],"lastCheckMs":5}')?.hidden).assertFalse();
     });
 
     it('focusModeNeverTakesRemindersAway', 0, () => {
@@ -167,6 +169,26 @@ export default function reminderPrivacyTest() {
         await syncReminders(system, store, all, now, reminderLook(false));
       }
       // Nothing published twice, nothing cancelled, nothing saved.
+      expect(system.published.join()).assertEqual('a,b');
+      expect(system.cancelled.length).assertEqual(0);
+      expect(encodeState(store.saved)).assertEqual(before);
+    });
+
+    it('aStoredStateThatCannotBeReadIsNeverTakenAsEmpty', 0, async () => {
+      // Nothing stored is an empty state; a damaged one is unknown.
+      expect(decodeState('')?.scheduled.length).assertEqual(0);
+      expect(decodeState('{damaged') === undefined).assertTrue();
+      expect(decodeState('null') === undefined).assertTrue();
+      const now = 1000;
+      const all = [reminder('a', now + 60000), reminder('b', now + 120000)];
+      const system = new FakeSystem();
+      const store = new FakeStore();
+      await syncReminders(system, store, all, now, reminderLook(false));
+      expect(system.published.join()).assertEqual('a,b');
+      const before = encodeState(store.saved);
+      store.unreadable = true;
+      await syncReminders(system, store, all, now, reminderLook(false));
+      // Nothing published again, nothing cancelled, and the ids already published aren't saved over.
       expect(system.published.join()).assertEqual('a,b');
       expect(system.cancelled.length).assertEqual(0);
       expect(encodeState(store.saved)).assertEqual(before);

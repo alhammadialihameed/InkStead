@@ -69,7 +69,7 @@ class PrefsStore implements ReminderStore {
     this.context = context;
   }
 
-  state(): ReminderState {
+  state(): ReminderState | undefined {
     return ReminderScheduler.state(this.context);
   }
 
@@ -104,12 +104,18 @@ export class ReminderScheduler {
     }
   }
 
-  static state(context: common.Context): ReminderState {
+  /** The stored state, or undefined when it can't be read: then nothing is changed or saved over it (1034-6). */
+  static state(context: common.Context): ReminderState | undefined {
     const s = ReminderScheduler.store(context);
     if (s === undefined) {
-      return new ReminderState();
+      return undefined;
     }
-    return decodeState(s.getSync(KEY, '') as string);
+    try {
+      const raw = s.getSync(KEY, '');
+      return typeof raw === 'string' ? decodeState(raw) : undefined;
+    } catch (e) {
+      return undefined;
+    }
   }
 
   /** False when it couldn't be saved. */
@@ -201,7 +207,7 @@ export class ReminderScheduler {
       const now = Date.now();
       const all = Knowledge.of(context).reminders(now - 7 * 86400000, 500);
       const state = ReminderScheduler.state(context);
-      return missedSince(all, state, now);
+      return state === undefined ? [] : missedSince(all, state, now);
     } catch (e) {
       return [];
     }
@@ -210,12 +216,18 @@ export class ReminderScheduler {
   /** Remembers when the app last looked; the missed list starts from here next time. */
   static checked(context: common.UIAbilityContext): void {
     const state = ReminderScheduler.state(context);
+    if (state === undefined) {
+      return;
+    }
     state.lastCheckMs = Date.now();
     ReminderScheduler.save(context, state);
   }
 
   static handled(context: common.UIAbilityContext, reminderId: string): void {
     const state = ReminderScheduler.state(context);
+    if (state === undefined) {
+      return;
+    }
     markHandled(state, reminderId);
     ReminderScheduler.save(context, state);
   }

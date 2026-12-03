@@ -435,7 +435,7 @@ export default function knowledgeTest() {
       const st = new ReminderState();
       st.lastCheckMs = NOW;
       expect(missedSince(all, st, NOW + 25 * 60000).length).assertEqual(2);
-      expect(decodeState(encodeState(st)).lastCheckMs).assertEqual(NOW);
+      expect(decodeState(encodeState(st))?.lastCheckMs).assertEqual(NOW);
       expect(reminderId('a.md', 'Water 📅 2026-10-27', 1)).assertEqual(reminderId('a.md', 'Water', 1));
       expect(stepTime('09:00', 15)).assertEqual('09:15');
       expect(stepTime('23:50', 15)).assertEqual('00:00');

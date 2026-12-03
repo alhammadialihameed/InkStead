@@ -101,7 +101,11 @@ export function encodeState(s: ReminderState): string {
   return JSON.stringify(s);
 }
 
-export function decodeState(json: string): ReminderState {
+/**
+ * The stored state. Nothing stored is an empty state; a stored state that can't be read is undefined (1034-6), so
+ * nothing is planned, cancelled or saved over it on a guess.
+ */
+export function decodeState(json: string): ReminderState | undefined {
   const s = new ReminderState();
   if (json.trim().length === 0) {
     return s;
@@ -124,7 +128,7 @@ export function decodeState(json: string): ReminderState {
     s.lastCheckMs = typeof o.lastCheckMs === 'number' ? o.lastCheckMs : 0;
     s.hidden = o.hidden === true;
   } catch (e) {
-    return new ReminderState();
+    return undefined;
   }
   return s;
 }
@@ -163,7 +167,8 @@ export interface ReminderSystem {
 
 /** This device's reminder state. */
 export interface ReminderStore {
-  state(): ReminderState;
+  /** The stored state, or undefined when it can't be read. */
+  state(): ReminderState | undefined;
   /** False when it couldn't be saved. */
   save(state: ReminderState): boolean;
   /** An older version's focus hold, which had cancelled the reminders. */
@@ -175,7 +180,7 @@ export interface ReminderStore {
  * Brings the system's reminders in step with `all`. Focus mode never empties the plan (REM-3). An older version's hold
  * is cleared only once the state with every reminder published is saved (R17-1); a reminder that couldn't be published
  * is wanted again at the next sync. When the system can't say which reminders it has, nothing is cancelled, published
- * or saved: that sync is skipped. Plain logic.
+ * or saved: that sync is skipped. The same when this device's stored state can't be read. Plain logic.
  */
 export async function syncReminders(system: ReminderSystem, store: ReminderStore, all: Reminder[], nowMs: number,
   look: ReminderLook): Promise<void> {
@@ -184,6 +189,10 @@ export async function syncReminders(system: ReminderSystem, store: ReminderStore
     return;
   }
   const state = store.state();
+  if (state === undefined) {
+    // 1034-6: the ids already published aren't known, so nothing is published again, cancelled or saved over them.
+    return;
+  }
   // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
   state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > nowMs);
   const held = store.held();
