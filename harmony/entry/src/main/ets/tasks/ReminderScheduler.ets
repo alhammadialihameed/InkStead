@@ -12,7 +12,6 @@ import { Reminder } from 'libinkstead_ohos.so';
 import {
   decodeState,
   encodeState,
-  HARMONY_REMINDER_LIMIT,
   markHandled,
   missedSince,
   planReminders,
@@ -20,13 +19,16 @@ import {
   reminderLook,
   ReminderState,
   Scheduled,
-  upcoming
+  wantedReminders
 } from './ReminderPlan';
 
 const TAG = 'Inkstead';
 const STORE = 'reminders';
 const KEY = 'state';
-/** True while focus mode holds the reminders back. */
+/**
+ * Set by older versions while focus mode held the reminders back, after they had cancelled them. Read once, to publish
+ * every reminder again, then cleared (REM-3).
+ */
 const HELD = 'held';
 /** System snooze when the person picks "Later" in the notification. */
 const SNOOZE_SECONDS = 10 * 60;
@@ -101,12 +103,13 @@ export class ReminderScheduler {
       const valid = await ReminderScheduler.validIds();
       // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
       state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > now);
-      // In focus mode (LRN-10) reminders wait: none stays published until it ends.
+      // Focus mode never takes reminders away (REM-3): they ring even if the app ends first. A device that an older
+      // version left held gets all of them back in this plan.
       const held = ReminderScheduler.isHeld(context);
       // While the app lock is on they are published without their text; a change of the lock publishes all again.
       const look = reminderLook(AppLockCenter.value().on);
       const republish = state.hidden !== look.hidesText;
-      const diff = planReminders(held ? [] : upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled, republish);
+      const diff = planReminders(wantedReminders(all, now, held), state.scheduled, republish);
       for (const c of diff.cancel) {
         try {
           await reminderAgentManager.cancelReminder(c.systemId);
@@ -129,6 +132,10 @@ export class ReminderScheduler {
       state.scheduled = kept;
       state.hidden = look.hidesText;
       ReminderScheduler.save(context, state);
+      if (held) {
+        // Every reminder is published again above: an older version's hold ends here.
+        ReminderScheduler.setHeld(context, false);
+      }
     } catch (e) {
       hilog.warn(0x0000, TAG, 'reminder sync failed: %{public}s', errorText(e));
     } finally {
@@ -140,15 +147,13 @@ export class ReminderScheduler {
     }
   }
 
-  /** Focus mode began: task reminders wait until it ends. */
+  /** Focus mode began. Its reminders stay with the system (REM-3), so this only brings them in step. */
   static hold(context: common.UIAbilityContext): void {
-    ReminderScheduler.setHeld(context, true);
     ReminderScheduler.sync(context);
   }
 
-  /** Focus mode ended: the reminders come back, and the ones it held show as missed. */
+  /** Focus mode ended. */
   static release(context: common.UIAbilityContext): void {
-    ReminderScheduler.setHeld(context, false);
     ReminderScheduler.sync(context);
   }
 

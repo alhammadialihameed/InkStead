@@ -6,6 +6,7 @@ import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { errorText } from '../core/CoreBridge';
+import { inkToast } from '../design/SheetStyle';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { Study } from './StudyCore';
 
@@ -53,10 +54,17 @@ export class FocusMode {
     FocusMode.request(!FocusMode.active());
   }
 
-  static request(on: boolean): void {
+  /**
+   * Turns focus mode on or off. 'changed' when it did, 'same' when it already was, 'failed' when it couldn't: then
+   * nothing changes, and a toast says so.
+   */
+  static request(on: boolean): string {
     const ctx = FocusMode.context;
-    if (ctx === undefined || on === FocusMode.active()) {
-      return;
+    if (ctx === undefined) {
+      return 'failed';
+    }
+    if (on === FocusMode.active()) {
+      return 'same';
     }
     try {
       const study = Study.of(ctx);
@@ -69,9 +77,15 @@ export class FocusMode {
       }
     } catch (e) {
       hilog.warn(0x0000, TAG, 'focus mode failed: %{public}s', errorText(e));
+      if (on) {
+        inkToast({ message: $r('app.string.focus_failed') });
+        return 'failed';
+      }
+      // Turning it off still ends it on this device, so nobody is left in it.
     }
     AppStorage.setOrCreate<boolean>(FOCUS_KEY, on);
     FocusMode.applyWindow(ctx, on);
+    return 'changed';
   }
 
   private static applyWindow(context: common.UIAbilityContext, on: boolean): void {

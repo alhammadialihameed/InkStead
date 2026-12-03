@@ -147,6 +147,10 @@
     {
       "name": "timer_minutes_short",
       "value": "%d min"
+    },
+    {
+      "name": "focus_failed",
+      "value": "Focus mode couldn't start."
     }
   ]
 }

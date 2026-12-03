@@ -147,6 +147,10 @@
     {
       "name": "timer_minutes_short",
       "value": "%d د"
+    },
+    {
+      "name": "focus_failed",
+      "value": "تعذّر بدء وضع التركيز."
     }
   ]
 }

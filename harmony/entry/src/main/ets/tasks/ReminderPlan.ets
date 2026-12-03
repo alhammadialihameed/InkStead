@@ -25,6 +25,15 @@ export class ReminderDiff {
   keep: Scheduled[] = [];
 }
 
+/**
+ * The reminders the system should have now. Focus mode doesn't change this (REM-3): a reminder taken away while focus
+ * mode is on would never ring if the app ended before focus mode did. `focusHeld` is a parameter only so that the rule
+ * is plain and tested. Plain logic.
+ */
+export function wantedReminders(all: Reminder[], nowMs: number, focusHeld: boolean): Reminder[] {
+  return upcoming(all, nowMs, HARMONY_REMINDER_LIMIT);
+}
+
 /** The next `limit` reminders after `nowMs`, by time. */
 export function upcoming(all: Reminder[], nowMs: number, limit: number): Reminder[] {
   return all.filter((r: Reminder) => r.fireAtMs > nowMs)

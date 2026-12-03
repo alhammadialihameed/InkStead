@@ -199,7 +199,8 @@ struct Index {
     this.scheduleBackup();
     // M7: the study timer and focus mode; focus mode a crash left behind ends here.
     const ability = getContext(this) as common.UIAbilityContext;
-    StudyTimer.onFocusRequest = (on: boolean) => FocusMode.request(on);
+    StudyTimer.onFocusRequest = (on: boolean): string => FocusMode.request(on);
+    StudyTimer.focusOn = (): boolean => FocusMode.active();
     FocusMode.attach(ability);
     StudyTimer.attach(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
@@ -1029,6 +1030,8 @@ struct Index {
 
   /** A joined, recovered or (M8) switched library replaced the old one: start over at its root. */
   libraryReplaced(): void {
+    // Focus mode that the old library's timer turned on ends with it (REM-18).
+    StudyTimer.endTimerFocus();
     // M9: the tabs are the new library's.
     this.workspace = loadWorkspace(appLibrary(getContext(this)));
     this.showWorkspace = false;

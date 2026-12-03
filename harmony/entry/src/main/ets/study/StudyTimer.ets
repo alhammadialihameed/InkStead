@@ -24,6 +24,8 @@ export const TIMER_STATE_KEY: string = 'inkstead.timerState';
 const TAG = 'Inkstead';
 const REMINDER_ID = 'study.timerReminder';
 const ASKED = 'study.timerAsked';
+/** This device: the timer turned focus mode on, so the timer turns it off again (REM-18). */
+const FOCUS_FROM_TIMER = 'study.focusFromTimer';
 const ID_COUNTDOWN = 0x7100;
 const ID_END = 0x7101;
 
@@ -92,6 +94,21 @@ export class TimerPrefs {
   static setCorner(context: common.Context, corner: number): void {
     DeviceStore.put(context, TimerPrefs.CORNER, `${corner}`);
   }
+}
+
+/**
+ * What happens to focus mode after a timer call (REM-18): 'begin', 'end' or 'keep'. `fromTimer`: the timer turned focus
+ * mode on. `wantsFocus`: a start with "focus with timer" on. `next`: the timer's new state, or undefined when the call
+ * failed. Focus mode begins only once a focus phase really runs. What the timer turned on ends when the timer stops,
+ * fails or leaves its focus phase; a pause keeps it. Focus mode that the person turned on alone is never ended here.
+ * Plain logic.
+ */
+export function timerFocusStep(fromTimer: boolean, wantsFocus: boolean, next: TimerState | undefined): string {
+  const inFocus = next !== undefined && next.phase === 'focus' && (next.running || next.paused);
+  if (inFocus) {
+    return wantsFocus && !fromTimer ? 'begin' : 'keep';
+  }
+  return fromTimer ? 'end' : 'keep';
 }
 
 /** Seconds left now, or elapsed for the stopwatch. readAtMs: when the state was read. */
@@ -280,9 +297,10 @@ export class TimerSignals {
 export class StudyTimer {
   private static context: common.UIAbilityContext | undefined = undefined;
   private static readAt: number = 0;
-  /** Called with the new state; focus mode starts here when the timer asks for it. */
-  static onFocusRequest: (on: boolean) => void = () => {
-  };
+  /** Asks for focus mode on or off: 'changed', 'same' or 'failed' (FocusMode.request). */
+  static onFocusRequest: (on: boolean) => string = (): string => 'failed';
+  /** Whether focus mode is on now. */
+  static focusOn: () => boolean = (): boolean => false;
 
   static state(): TimerState {
     return AppStorage.get<TimerState>(TIMER_STATE_KEY) ?? emptyTimer();
@@ -322,8 +340,10 @@ export class StudyTimer {
         TimerSignals.showEnd(ctx, tick.ended);
         TimerSignals.update(ctx, tick.state);
       }
+      StudyTimer.focusAfter(false, tick.state);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'timer read failed: %{public}s', errorText(e));
+      StudyTimer.focusAfter(false, undefined);
     }
   }
 
@@ -340,42 +360,71 @@ export class StudyTimer {
     } catch (e) {
       withFocus = false;
     }
-    StudyTimer.run((study: Study, now: number) => study.timerStart(phase, subject, now));
-    if (withFocus) {
-      StudyTimer.onFocusRequest(true);
-    }
+    // Focus mode only once the focus block really runs (REM-18).
+    StudyTimer.focusAfter(withFocus, StudyTimer.run((study: Study, now: number) => study.timerStart(phase, subject, now)));
   }
 
   static pause(): void {
-    StudyTimer.run((study: Study, now: number) => study.timerPause(now));
+    StudyTimer.focusAfter(false, StudyTimer.run((study: Study, now: number) => study.timerPause(now)));
   }
 
   static resume(): void {
-    StudyTimer.run((study: Study, now: number) => study.timerResume(now));
+    StudyTimer.focusAfter(false, StudyTimer.run((study: Study, now: number) => study.timerResume(now)));
   }
 
   static stop(): void {
-    StudyTimer.run((study: Study, now: number) => {
+    StudyTimer.focusAfter(false, StudyTimer.run((study: Study, now: number) => {
       study.timerStop(now);
       return study.timer(now);
-    });
+    }));
   }
 
   static skip(): void {
-    StudyTimer.run((study: Study, now: number) => study.timerSkip(now));
+    StudyTimer.focusAfter(false, StudyTimer.run((study: Study, now: number) => study.timerSkip(now)));
   }
 
-  private static run(action: (study: Study, now: number) => TimerState): void {
+  /** Another library is open: focus mode that the timer turned on ends with the old library's timer. */
+  static endTimerFocus(): void {
+    StudyTimer.focusAfter(false, undefined);
+  }
+
+  /** The new state, or undefined when the call failed. */
+  private static run(action: (study: Study, now: number) => TimerState): TimerState | undefined {
     const ctx = StudyTimer.context;
     if (ctx === undefined) {
-      return;
+      return undefined;
     }
     try {
       const next = action(Study.of(ctx), Date.now());
       StudyTimer.set(next);
       TimerSignals.update(ctx, next);
+      return next;
     } catch (e) {
       hilog.warn(0x0000, TAG, 'timer failed: %{public}s', errorText(e));
+      return undefined;
+    }
+  }
+
+  /** Focus mode after a timer call: timerFocusStep decides, and this device remembers what the timer turned on. */
+  private static focusAfter(wantsFocus: boolean, next: TimerState | undefined): void {
+    const ctx = StudyTimer.context;
+    if (ctx === undefined) {
+      return;
+    }
+    let fromTimer = DeviceStore.get(ctx, FOCUS_FROM_TIMER, '') === '1';
+    if (fromTimer && !StudyTimer.focusOn()) {
+      // Focus mode ended another way (the person, or a restart): it's no longer the timer's.
+      DeviceStore.put(ctx, FOCUS_FROM_TIMER, '');
+      fromTimer = false;
+    }
+    const step = timerFocusStep(fromTimer, wantsFocus, next);
+    if (step === 'begin') {
+      if (StudyTimer.onFocusRequest(true) === 'changed') {
+        DeviceStore.put(ctx, FOCUS_FROM_TIMER, '1');
+      }
+    } else if (step === 'end') {
+      DeviceStore.put(ctx, FOCUS_FROM_TIMER, '');
+      StudyTimer.onFocusRequest(false);
     }
   }
 

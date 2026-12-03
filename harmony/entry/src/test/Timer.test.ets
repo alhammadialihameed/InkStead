@@ -3,7 +3,9 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { Study, timerVisible } from '../main/ets/study/StudyCore';
-import { clockText, subjectName, timerSeconds, TimerPrefs } from '../main/ets/study/StudyTimer';
+import { TimerState } from 'libinkstead_ohos.so';
+import { emptyTimer } from '../main/ets/study/StubStudy';
+import { clockText, subjectName, timerFocusStep, timerSeconds, TimerPrefs } from '../main/ets/study/StudyTimer';
 
 const NOW = new Date(2027, 2, 15, 10, 0).getTime();
 const MIN = 60000;
@@ -66,6 +68,36 @@ export default function timerTest() {
       expect(subjectName('Courses/Biology.ink')).assertEqual('Biology');
       expect(subjectName('Words.md')).assertEqual('Words');
       expect(subjectName('')).assertEqual('');
+    });
+
+    it('focusModeBeginsOnlyOnceTheFocusBlockReallyRuns', 0, () => {
+      const study = new Study(new StubLibrary());
+      const running = study.timerStart('focus', '', NOW);
+      expect(timerFocusStep(false, true, running)).assertEqual('begin');
+      // The start failed, or didn't start a focus block.
+      expect(timerFocusStep(false, true, undefined)).assertEqual('keep');
+      expect(timerFocusStep(false, true, emptyTimer())).assertEqual('keep');
+      // Without "focus with timer", or already the timer's.
+      expect(timerFocusStep(false, false, running)).assertEqual('keep');
+      expect(timerFocusStep(true, true, running)).assertEqual('keep');
+    });
+
+    it('focusModeThatTheTimerTurnedOnEndsWithIt', 0, () => {
+      const study = new Study(new StubLibrary());
+      const running = study.timerStart('focus', '', NOW);
+      expect(timerFocusStep(true, false, study.timerPause(NOW + MIN))).assertEqual('keep');
+      expect(timerFocusStep(true, false, undefined)).assertEqual('end');
+      expect(timerFocusStep(true, false, emptyTimer())).assertEqual('end');
+      // Skipped: the focus block no longer runs.
+      const skipped: TimerState = study.timerSkip(NOW + 2 * MIN);
+      expect(skipped.running).assertFalse();
+      expect(timerFocusStep(true, false, skipped)).assertEqual('end');
+      const onBreak: TimerState = study.timerStart('short-break', '', NOW + 3 * MIN);
+      expect(timerFocusStep(true, false, onBreak)).assertEqual('end');
+      // Focus mode that the person turned on alone stays.
+      expect(timerFocusStep(false, false, undefined)).assertEqual('keep');
+      expect(timerFocusStep(false, false, onBreak)).assertEqual('keep');
+      expect(timerFocusStep(true, false, running)).assertEqual('keep');
     });
   });
 }
