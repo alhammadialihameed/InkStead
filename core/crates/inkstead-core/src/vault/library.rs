@@ -54,7 +54,6 @@ impl Library {
     pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
         match self.setting(SETTING)? {
             None => Ok(None),
-            Some(text) if text.trim().is_empty() => Ok(None),
             Some(text) => Setting::parse(&text)
                 .map(Some)
                 .ok_or(Error::EncryptionSettingUnreadable),
@@ -612,18 +611,21 @@ impl Library {
     }
 
     /// EN-1: whether `rel` may be in an encrypted folder when the setting can't be read and none was read before:
-    /// one of its folders holds an encrypted note or a sealed notebook.
+    /// one of its folders below the root holds, anywhere inside it, an encrypted note or a sealed notebook.
     pub(crate) fn encryption_may_apply(&self, rel: &str) -> bool {
         let tree = self.tree();
+        let sealed: Vec<&String> = tree
+            .paths
+            .values()
+            .filter(|p| {
+                is_encrypted_path(p)
+                    || super::files::folder_is_sealed(&paths::fs_path(self.root(), p))
+            })
+            .collect();
         let mut folder = paths::parent(rel).to_owned();
         // The library's root is never an encrypted folder.
         while !folder.is_empty() {
-            let sealed_here = tree.paths.values().any(|p| {
-                paths::parent(p) == folder
-                    && (is_encrypted_path(p)
-                        || super::files::folder_is_sealed(&paths::fs_path(self.root(), p)))
-            });
-            if sealed_here {
+            if sealed.iter().any(|p| paths::is_within(p, &folder)) {
                 return true;
             }
             folder = paths::parent(&folder).to_owned();
@@ -941,7 +943,14 @@ impl Library {
         let vault = self.log().vault();
         let bytes = fs::read(abs).at(abs)?;
         let out = if to_enc {
-            if super::looks_like_age(&bytes) || !vault.is_set_up() {
+            if super::looks_like_age(&bytes) {
+                return Ok(());
+            }
+            if !vault.is_set_up() {
+                // EN-1: while the setting can't be read, nothing is left plain where it should be sealed.
+                if vault.folders_unknown() {
+                    return Err(Error::EncryptionSettingUnreadable);
+                }
                 return Ok(());
             }
             vault.encrypt_file(&bytes)?
@@ -996,6 +1005,11 @@ impl Library {
     /// one's when this device is unlocked.
     pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
         let vault = self.log().vault();
+        // EN-1: while the setting can't be read, which notebooks are encrypted isn't known: nothing is opened or
+        // changed.
+        if vault.folders_unknown() {
+            return Ok(());
+        }
         let ids = vault.notebooks();
         let tree = self.tree();
         for (item, path) in &tree.paths {

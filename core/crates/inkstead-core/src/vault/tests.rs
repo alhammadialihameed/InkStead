@@ -1472,6 +1472,8 @@ fn an_unreadable_setting_is_never_not_set_up() {
         "{damaged",
         r#"{"v":2,"recipient":"age1x"}"#,
         r#"{"v":1,"recipient":""}"#,
+        "",
+        "  ",
     ] {
         let d = Device::new();
         d.lib.set_setting(SETTING, bad).unwrap();
@@ -1489,8 +1491,6 @@ fn an_unreadable_setting_is_never_not_set_up() {
         ));
         // Never rewritten.
         assert_eq!(d.lib.setting(SETTING).unwrap().as_deref(), Some(bad));
-        // It still locks.
-        assert!(d.lib.lock_encryption_if_idle(true).is_ok());
     }
     // Nothing stored still means "not set up".
     let d = Device::new();
@@ -1543,4 +1543,61 @@ fn without_a_good_read_only_folders_that_may_be_encrypted_refuse() {
     assert!(lib.system_search_items().is_err());
     assert!(lib.system_search_item("Private/Diary.md.age").is_none());
     assert!(lib.system_search_item("Shopping.md").is_some());
+}
+
+/// EN-1: an unlocked library still runs its auto-lock check with an unreadable setting, at the default time.
+#[test]
+fn an_unreadable_setting_still_runs_the_auto_lock() {
+    let d = Device::new();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(d.lib.log().vault().is_unlocked());
+    d.lib.set_setting(SETTING, "{damaged").unwrap();
+    d.lib.load_encryption().unwrap();
+    assert!(matches!(d.lib.lock_encryption_if_idle(true), Ok(false)));
+    assert!(d.lib.log().vault().is_unlocked());
+}
+
+/// EN-1: a folder whose encrypted notes are only in a subfolder may still be encrypted, with no good read.
+#[test]
+fn sealed_notes_in_a_subfolder_count_for_the_folder_above() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Private").unwrap();
+        lib.create_folder("Private", "Old").unwrap();
+        lib.create_note("Private/Old", "Diary").unwrap();
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item("Private").unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let lib = open(dir.path(), data.path());
+    assert!(lib.create_note("Private", "Later").is_err());
+    assert!(!files(&dir.path().join("Private")).iter().any(|p| {
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy() == "Later.md")
+    }));
+    assert!(lib.item("Private").unwrap().encrypted);
+}
+
+/// EN-1: with no good read, a note another device moved to `.md.age` isn't left plain without an error.
+#[test]
+fn without_a_good_read_a_note_switched_to_encrypted_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let lib = open(dir.path(), data.path());
+    assert!(lib.log().vault().folders_unknown());
+    let abs = dir.path().join("Moved.md.age");
+    std::fs::write(&abs, SECRET).unwrap();
+    assert!(matches!(
+        lib.switch_note_file("Moved.md", "Moved.md.age", &abs),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    // Nothing was written in its place.
+    assert_eq!(std::fs::read_to_string(&abs).unwrap(), SECRET);
 }
