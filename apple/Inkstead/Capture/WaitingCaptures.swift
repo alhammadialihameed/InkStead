@@ -24,7 +24,15 @@ enum CaptureRetry {
             switch record.target {
             case .today:
                 // The quick note made for it, found by its id (also after a rename or a move); when it's gone, a new one.
-                let made = record.madeNotebookID ?? record.madeNotebookPath.flatMap { try? library.item($0).notebookID }
+                // An older record has only the path: only "not found" there means the note is gone.
+                var made = record.madeNotebookID
+                if made == nil, let path = record.madeNotebookPath {
+                    do {
+                        made = try library.item(path).notebookID
+                    } catch {
+                        if !error.isNotFound { throw error }
+                    }
+                }
                 // Gone (deleted): a new quick note. Any other failure to open it refuses, so no second note is made.
                 var exists = false
                 if let made {

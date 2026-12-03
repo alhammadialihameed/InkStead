@@ -176,8 +176,12 @@ final class StubNotebookBackend: NotebookBackend {
         order = [StubPageStore(template: "lined")]
     }
 
+    /// For tests: reading the page list fails, as a damaged notebook would.
+    var failsPages = false
+
     func pages() throws -> [InkPageInfo] {
-        locked { order.enumerated().map { $0.element.info(index: $0.offset) } }
+        if failsPages { throw StubError.invalid("the page list can't be read") }
+        return locked { order.enumerated().map { $0.element.info(index: $0.offset) } }
     }
 
     func addPage(at index: Int, template: String) throws -> InkPageInfo {

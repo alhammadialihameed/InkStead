@@ -192,25 +192,39 @@ final class CaptureDraftsTests: XCTestCase {
         XCTAssertFalse(OpenNotebooks.shared.isOpen(book.id))
     }
 
-    /// Only a token that was made gives the count back: an editor whose setup failed never lowers another one's count.
-    func testOnlyAnOpenedEditorClosesItsNotebook() {
-        let open = OpenNotebooks()
-        var first: OpenNotebooks.Token? = OpenNotebooks.Token("made-up book", in: open)
-        XCTAssertTrue(open.isOpen("made-up book"))
-        // A second editor whose setup fails never makes its token, so nothing is given back for it.
-        var second: OpenNotebooks.Token? = nil
-        second = nil
-        XCTAssertTrue(open.isOpen("made-up book"), "a failed editor closed another editor's notebook")
-        _ = second
-        first = nil
-        XCTAssertFalse(open.isOpen("made-up book"))
+    /// An editor whose setup fails, while another editor has the same notebook open, leaves it counted as open, so
+    /// Add stays refused. Through the real editor, with a page list that can't be read.
+    func testAFailedEditorLeavesTheNotebookOpen() throws {
+        let library = StubLibraryBackend()
+        let book = try library.createNotebook(title: "Two windows")
+        let first = try NotebookEditorModel(library: library, notebookID: book.id)
+        let stub = try XCTUnwrap(library.openNotebook(id: book.id) as? StubNotebookBackend)
+        stub.failsPages = true
+        XCTAssertThrowsError(try NotebookEditorModel(library: library, notebookID: book.id))
+        stub.failsPages = false
+        XCTAssertTrue(OpenNotebooks.shared.isOpen(book.id), "a failed editor closed another editor's notebook")
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .notebook(id: book.id, pageID: nil))
+        XCTAssertThrowsError(try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts))
+        XCTAssertNotNil(drafts.record(id))
         _ = first
     }
 
-    /// A made note that can't be opened, but isn't gone, is refused: no second quick note.
+    /// The made note can't be opened, but isn't gone: Add refuses, and no second quick note is made.
     func testANoteThatCantBeOpenedIsNotMadeAgain() throws {
+        let library = StubLibraryBackend()
+        let made = try XCTUnwrap(library.knowledge).quickCapture(kind: "notebook", via: "app")
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .today)
+        try drafts.setMadeNotebook(made.path, notebookID: made.notebookID, for: id)
+        let before = try library.listFolder(LibraryPath.parent(made.path), sort: SortSpec()).count
+        library.openNotebookFailure = StubError.invalid("can't read the notebook")
+        XCTAssertThrowsError(try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: OpenNotebooks()))
+        library.openNotebookFailure = nil
+        XCTAssertEqual(try library.listFolder(LibraryPath.parent(made.path), sort: SortSpec()).count, before, "a second quick note was made")
+        XCTAssertNotNil(drafts.record(id))
         XCTAssertTrue(StubError.notFound("x").isNotFound)
-        XCTAssertFalse(StubError.invalid("x").isNotFound, "a read error was taken for a deleted note")
+        XCTAssertFalse(StubError.invalid("x").isNotFound)
     }
 
     /// The quick note made for a photo is found by its id after it was renamed; when it's gone, a new one is made.

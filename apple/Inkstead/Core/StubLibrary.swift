@@ -9,6 +9,9 @@ import UIKit
 // nothing is written to disk.
 
 final class StubLibraryBackend: LibraryBackend {
+    /// For tests: opening a notebook fails with this, as an unreadable one would.
+    var openNotebookFailure: Error?
+
     fileprivate final class Node {
         var path: String
         var kind: EntryKind
@@ -119,7 +122,8 @@ final class StubLibraryBackend: LibraryBackend {
     }
 
     func openNotebook(id: String) throws -> NotebookBackend {
-        try locked {
+        if let openNotebookFailure { throw openNotebookFailure }
+        return try locked {
             guard let node = nodes.values.first(where: { $0.notebook?.id == id }), let notebook = node.notebook else {
                 throw StubError.notFound(id)
             }
