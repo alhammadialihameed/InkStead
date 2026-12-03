@@ -36,10 +36,10 @@ export function exportFormatsOf(kind: ItemKind): ExportFormat[] {
 
 /**
  * The whole library as one .zip in `dir`: Settings › Backup and the import sheet's "Export library as .zip". It takes
- * no folder, so it can't be the open one. `withHistory` adds the history of every note.
+ * no folder, so it can't be the open one. The history stays off for now.
  */
-export function exportWholeLibrary(lib: InkLibrary, dir: string, withHistory: boolean): string[] {
-  return lib.exportItem('', 'zip', dir, 300, withHistory);
+export function exportWholeLibrary(lib: InkLibrary, dir: string): string[] {
+  return lib.exportItem('', 'zip', dir, 300, false);
 }
 
 /** One group of issues in the import report, in the order it shows them. */

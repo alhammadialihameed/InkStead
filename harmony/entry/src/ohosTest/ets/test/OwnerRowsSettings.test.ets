@@ -151,11 +151,12 @@ export default function ownerRowsSettingsTest() {
       await openGroup(driver, 'backup');
       const exportRow = await row(driver, 'settingsExportLibrary');
       expect(await exportRow.isEnabled()).assertTrue();
-      // The row says "and its history": the .zip has it. Back closes the system's save screen without saving.
+      // The history stays off for now: the .zip has none. Back closes the system's save screen without saving.
       const since = Date.now();
       await exportRow.click();
       const zip = await exportedZip(driver, since);
-      expect(zip.indexOf('/.inkstead/crdt/') > 0).assertTrue();
+      expect(zip.length > 0).assertTrue();
+      expect(zip.indexOf('.inkstead/crdt/') < 0).assertTrue();
       await driver.pressBack();
     });
   });

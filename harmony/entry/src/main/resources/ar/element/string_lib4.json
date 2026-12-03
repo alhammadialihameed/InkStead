@@ -347,6 +347,10 @@
     {
       "name": "lib4_choose_another_folder",
       "value": "اختر مجلدًا آخر"
+    },
+    {
+      "name": "lib4_export_library_detail",
+      "value": "ملف ‎.zip واحد يضم كل الملاحظات"
     }
   ]
 }

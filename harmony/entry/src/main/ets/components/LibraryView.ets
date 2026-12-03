@@ -725,7 +725,7 @@ export struct LibraryView {
           onExportLibrary: this.exchanges() ? () => {
             this.importOpen = false;
             // The whole library, also with a folder open: the steps for another device send people here.
-            this.exportFiles((dir: string) => exportWholeLibrary(this.api().raw(), dir, false));
+            this.exportFiles((dir: string) => exportWholeLibrary(this.api().raw(), dir));
           } : undefined
         })
       }

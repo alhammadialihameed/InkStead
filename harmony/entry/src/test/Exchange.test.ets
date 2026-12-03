@@ -48,11 +48,10 @@ export default function exchangeTest() {
       expect(exportFormatsOf('file').length).assertEqual(0);
     });
 
-    it('exports the whole library from its root, with or without the history', 0, () => {
+    it('exports the whole library from its root, without the history', 0, () => {
       const lib = new ExportCalls();
-      expect(exportWholeLibrary(lib, '/cache', true).join(',')).assertEqual('/cache/Inkstead.zip');
-      exportWholeLibrary(lib, '/cache', false);
-      expect(lib.calls.join(',')).assertEqual(`'' zip /cache 300 true,'' zip /cache 300 false`);
+      expect(exportWholeLibrary(lib, '/cache').join(',')).assertEqual('/cache/Inkstead.zip');
+      expect(lib.calls.join(',')).assertEqual(`'' zip /cache 300 false`);
     });
 
     it('groups the findings of a report in order', 0, () => {

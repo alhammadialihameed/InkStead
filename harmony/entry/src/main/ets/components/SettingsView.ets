@@ -1398,14 +1398,14 @@ export struct SettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .onClick(() => this.onOpenBackup())
       .id('settingsBackup')
-      // Flow 8 (8:export-library): one .zip with every note and its history, as the library's import sheet offers.
+      // Flow 8 (8:export-library): one .zip with every note, as the library's import sheet offers. No history for now.
       if (this.canExportLibrary()) {
         Divider().color(this.c().outline)
         Row({ space: Spacing.s3 }) {
           InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
           Column({ space: 2 }) {
             Text($r('app.string.okr_export_library')).fontSize(TypeSize.body).fontColor(this.c().onSurface)
-            Text(this.exportingLibrary ? $r('app.string.ex_exporting') : $r('app.string.okr_export_library_detail'))
+            Text(this.exportingLibrary ? $r('app.string.ex_exporting') : $r('app.string.lib4_export_library_detail'))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
           }
@@ -1444,8 +1444,7 @@ export struct SettingsView {
       let files: string[] = [];
       try {
         dir = freshCacheDir(context, 'export');
-        // With the history, as the row says.
-        files = exportWholeLibrary(appLibrary(context), dir, true);
+        files = exportWholeLibrary(appLibrary(context), dir);
       } catch (e) {
         this.exportingLibrary = false;
         inkToast({ message: $r('app.string.toast_failed') });
