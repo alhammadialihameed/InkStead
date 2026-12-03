@@ -977,7 +977,7 @@ impl Library {
                     if !vault.is_sealed(&doc)
                         && !super::marks::has_any_mark(self.log(), id.as_str())
                         && self.log().stays_sealed(&doc)?
-                        && !self.log().newest_is_sealed(&doc)?
+                        && !self.log().newest_own_is_sealed(&doc)?
                     {
                         items.push(id.as_str().to_owned());
                         docs.extend(self.note_docs(id)?);
@@ -996,7 +996,7 @@ impl Library {
                         && !super::marks::has_any_mark(self.log(), &nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
-                        && !self.log().newest_is_sealed(&book)?
+                        && !self.log().newest_own_is_sealed(&book)?
                     {
                         items.push(nb.clone());
                         docs.push(book);

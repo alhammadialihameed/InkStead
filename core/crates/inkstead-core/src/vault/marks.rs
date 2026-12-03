@@ -9,7 +9,7 @@
 //! opened only when one opening saw every sealing there is: a later sealing, or one made on another device that the
 //! opening never saw, always wins (E5g-2).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use yrs::{Any, Map, MapRef, Transact};
 
@@ -52,7 +52,10 @@ impl Marks {
     }
 
     /// The marks of `item`: every sealing's key, what each opening saw of the sealings, and the highest generation.
-    fn entries(&self, item: &str) -> (HashSet<String>, Vec<HashSet<String>>, u64) {
+    /// The marks of `item`: every sealing's key; for each opening, the sealings it saw and the digests of the sealed
+    /// records it saw; and the highest generation.
+    #[allow(clippy::type_complexity)]
+    fn entries(&self, item: &str) -> (HashSet<String>, Vec<(HashSet<String>, HashSet<u64>)>, u64) {
         let txn = self.state.doc.transact();
         let mut sealings = HashSet::new();
         let mut openings = Vec::new();
@@ -75,15 +78,24 @@ impl Marks {
                     sealings.insert(key.to_owned());
                 }
                 "opened" => {
-                    let seen = match value {
-                        yrs::Out::Any(Any::String(s)) => s
-                            .split('\n')
-                            .filter(|k| !k.is_empty())
-                            .map(str::to_owned)
-                            .collect(),
-                        _ => HashSet::new(),
-                    };
-                    openings.push(seen);
+                    // One line per sealing key it saw, and `#` and a digest per sealed record it saw.
+                    let mut seen = HashSet::new();
+                    let mut digests = HashSet::new();
+                    if let yrs::Out::Any(Any::String(s)) = value {
+                        for line in s.split('\n').filter(|l| !l.is_empty()) {
+                            match line.strip_prefix('#') {
+                                Some(hex) => {
+                                    if let Ok(d) = u64::from_str_radix(hex, 16) {
+                                        digests.insert(d);
+                                    }
+                                }
+                                None => {
+                                    seen.insert(line.to_owned());
+                                }
+                            }
+                        }
+                    }
+                    openings.push((seen, digests));
                 }
                 _ => {}
             }
@@ -95,26 +107,30 @@ impl Marks {
     /// one made on another device at the same time) always wins (E5g-2).
     fn is_opened(&self, item: &str) -> bool {
         let (sealings, openings, _) = self.entries(item);
-        openings.iter().any(|seen| sealings.is_subset(seen))
+        openings.iter().any(|(seen, _)| sealings.is_subset(seen))
     }
 
     fn add(&self, log: &CrdtLog, items: &[&str], kind: &str) -> Result<()> {
-        let planned: Vec<(String, Any)> = items
-            .iter()
-            .map(|item| {
-                let (sealings, _, top) = self.entries(item);
-                let key = format!("{item}/{kind}/{}.{}", top + 1, unique_token());
-                let value = if kind == "opened" {
-                    // What this opening saw: every sealing known here now.
-                    let mut seen: Vec<String> = sealings.into_iter().collect();
-                    seen.sort();
-                    Any::from(seen.join("\n"))
-                } else {
-                    Any::from(true)
-                };
-                (key, value)
-            })
-            .collect();
+        let mut planned: Vec<(String, Any)> = Vec::new();
+        for item in items {
+            let (sealings, _, top) = self.entries(item);
+            let key = format!("{item}/{kind}/{}.{}", top + 1, unique_token());
+            let value = if kind == "opened" {
+                // What this opening saw: every sealing known here now, and every sealed record of the item's
+                // documents, on any device. A sealed record it didn't see always wins (`crdt::log::proven`).
+                let mut lines: Vec<String> = sealings.into_iter().collect();
+                lines.extend(
+                    log.sealed_digests_for_item(item)?
+                        .into_iter()
+                        .map(|d| format!("#{d:016x}")),
+                );
+                lines.sort();
+                Any::from(lines.join("\n"))
+            } else {
+                Any::from(true)
+            };
+            planned.push((key, value));
+        }
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
@@ -125,8 +141,9 @@ impl Marks {
         self.state.flush(log)
     }
 
-    /// Every item that's opened now.
-    fn opened(&self) -> HashSet<String> {
+    /// Every item that's opened now, with the digests of the sealed records its openings saw: only openings that saw
+    /// every sealing count.
+    fn opened(&self) -> HashMap<String, HashSet<u64>> {
         let txn = self.state.doc.transact();
         let items: HashSet<String> = self
             .marks
@@ -134,10 +151,20 @@ impl Marks {
             .filter_map(|(key, _)| key.split_once('/').map(|(item, _)| item.to_owned()))
             .collect();
         drop(txn);
-        items
-            .into_iter()
-            .filter(|item| self.is_opened(item))
-            .collect()
+        let mut out = HashMap::new();
+        for item in items {
+            let (sealings, openings, _) = self.entries(&item);
+            let mut digests: Option<HashSet<u64>> = None;
+            for (seen, saw) in openings {
+                if sealings.is_subset(&seen) {
+                    digests.get_or_insert_with(HashSet::new).extend(saw);
+                }
+            }
+            if let Some(digests) = digests {
+                out.insert(item, digests);
+            }
+        }
+        out
     }
 }
 
@@ -239,11 +266,11 @@ pub(crate) fn has_any_mark(log: &CrdtLog, item: &str) -> bool {
 }
 
 /// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.
-pub(crate) fn opened_items(log: &CrdtLog) -> HashSet<String> {
+pub(crate) fn opened_items(log: &CrdtLog) -> HashMap<String, HashSet<u64>> {
     // Read again only when the marks' records changed (should 7). The revision covers the log's own paths, so two
     // libraries never share an entry.
     let Ok(revision) = log.doc_revision(MARKS_DOC) else {
-        return HashSet::new();
+        return HashMap::new();
     };
     {
         let cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -252,7 +279,7 @@ pub(crate) fn opened_items(log: &CrdtLog) -> HashSet<String> {
         }
     }
     let Ok(marks) = Marks::load(log) else {
-        return HashSet::new();
+        return HashMap::new();
     };
     let opened = marks.opened();
     let mut cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -265,14 +292,15 @@ pub(crate) fn opened_items(log: &CrdtLog) -> HashSet<String> {
 }
 
 /// The opened items of the last few marks revisions read.
-static OPENED_CACHE: std::sync::Mutex<Vec<(u64, HashSet<String>)>> =
+#[allow(clippy::type_complexity)]
+static OPENED_CACHE: std::sync::Mutex<Vec<(u64, HashMap<String, HashSet<u64>>)>> =
     std::sync::Mutex::new(Vec::new());
 const OPENED_CACHE_SIZE: usize = 8;
 
 /// What the marks allow for `item`, read from the log as it is now, with every device's marks that arrived. Anything
 /// that can't be read counts as sealed.
 pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
-    if opened_items(log).contains(item) {
+    if opened_items(log).contains_key(item) {
         SealState::Opened
     } else {
         SealState::Sealed
