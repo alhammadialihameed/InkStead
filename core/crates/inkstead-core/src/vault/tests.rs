@@ -1890,3 +1890,30 @@ fn a_locked_batch_never_uses_an_unknown_note_plain() {
     // It waits for the next unlock.
     assert!(d.lib.log().vault().take_pending().contains(&doc));
 }
+
+/// E5 (independent should 4): a sealing that an opening didn't see always wins, also one made on another device at
+/// the same time; an opening that saw every sealing opens.
+#[test]
+fn a_sealing_wins_over_an_opening_that_never_saw_it() {
+    let a = Device::new();
+    let b = Device::new();
+    let item = "n-shared-item";
+    let state = |lib: &Library| marks::seal_state(lib.log(), item);
+    marks::mark_sealed(a.lib.log(), &[item]).unwrap();
+    sync(&a.lib, &b.lib);
+    // A opens, seals and opens again; B, which saw none of that, seals.
+    marks::mark_opened(a.lib.log(), &[item]).unwrap();
+    marks::mark_sealed(a.lib.log(), &[item]).unwrap();
+    marks::mark_opened(a.lib.log(), &[item]).unwrap();
+    assert_eq!(state(&a.lib), marks::SealState::Opened);
+    marks::mark_sealed(b.lib.log(), &[item]).unwrap();
+    sync(&a.lib, &b.lib);
+    sync(&b.lib, &a.lib);
+    assert_eq!(state(&a.lib), marks::SealState::Sealed);
+    assert_eq!(state(&b.lib), marks::SealState::Sealed);
+    // An opening that has seen B's sealing opens again.
+    marks::mark_opened(a.lib.log(), &[item]).unwrap();
+    sync(&a.lib, &b.lib);
+    assert_eq!(state(&a.lib), marks::SealState::Opened);
+    assert_eq!(state(&b.lib), marks::SealState::Opened);
+}

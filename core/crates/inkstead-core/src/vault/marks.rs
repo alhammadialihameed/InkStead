@@ -4,9 +4,12 @@
 //! of the encryption setting. Entries are only ever added, so two devices' records merge as a union, and a setting
 //! change can't remove them. A missing or lost entry can only keep an item sealed, never open it.
 //!
-//! Each entry is a generation, `<item>/sealed/<n>` or `<item>/opened/<n>`, numbered one past the highest known for that
-//! item. An item may be opened only while its highest `opened` generation is above its highest `sealed` one, so a
-//! later sealing needs a new decryption before plain is allowed again (E5g-2).
+//! Each entry is `<item>/sealed/<n>.<token>` or `<item>/opened/<n>.<token>`, numbered one past the highest known for
+//! that item, with a token that keeps two devices' entries apart. An opening records the sealings it saw. An item is
+//! opened only when one opening saw every sealing there is: a later sealing, or one made on another device that the
+//! opening never saw, always wins (E5g-2).
+
+use std::collections::HashSet;
 
 use yrs::{Any, Map, MapRef, Transact};
 
@@ -48,52 +51,84 @@ impl Marks {
         Ok(Marks { state, meta, marks })
     }
 
-    /// The highest `sealed` and `opened` generations of `item`.
-    fn generations(&self, item: &str) -> (u64, u64) {
+    /// The marks of `item`: every sealing's key, what each opening saw of the sealings, and the highest generation.
+    fn entries(&self, item: &str) -> (HashSet<String>, Vec<HashSet<String>>, u64) {
         let txn = self.state.doc.transact();
-        let (mut sealed, mut opened) = (0, 0);
-        for (key, _) in self.marks.iter(&txn) {
+        let mut sealings = HashSet::new();
+        let mut openings = Vec::new();
+        let mut top = 0;
+        for (key, value) in self.marks.iter(&txn) {
             let Some(rest) = key.strip_prefix(item).and_then(|r| r.strip_prefix('/')) else {
                 continue;
             };
-            let Some((kind, n)) = rest.split_once('/') else {
+            let Some((kind, gen_token)) = rest.split_once('/') else {
                 continue;
             };
-            let Ok(n) = n.parse::<u64>() else {
-                continue;
-            };
+            let n = gen_token
+                .split_once('.')
+                .map_or(gen_token, |(n, _)| n)
+                .parse::<u64>()
+                .unwrap_or(0);
+            top = top.max(n);
             match kind {
-                "sealed" => sealed = sealed.max(n),
-                "opened" => opened = opened.max(n),
+                "sealed" => {
+                    sealings.insert(key.to_owned());
+                }
+                "opened" => {
+                    let seen = match value {
+                        yrs::Out::Any(Any::String(s)) => s
+                            .split('\n')
+                            .filter(|k| !k.is_empty())
+                            .map(str::to_owned)
+                            .collect(),
+                        _ => HashSet::new(),
+                    };
+                    openings.push(seen);
+                }
                 _ => {}
             }
         }
-        (sealed, opened)
+        (sealings, openings, top)
+    }
+
+    /// Opened only when one opening saw every sealing there is. A sealing that an opening didn't see (a later one, or
+    /// one made on another device at the same time) always wins (E5g-2).
+    fn is_opened(&self, item: &str) -> bool {
+        let (sealings, openings, _) = self.entries(item);
+        openings.iter().any(|seen| sealings.is_subset(seen))
     }
 
     fn add(&self, log: &CrdtLog, items: &[&str], kind: &str) -> Result<()> {
-        let next: Vec<u64> = items
+        let planned: Vec<(String, Any)> = items
             .iter()
             .map(|item| {
-                let (sealed, opened) = self.generations(item);
-                sealed.max(opened) + 1
+                let (sealings, _, top) = self.entries(item);
+                let key = format!("{item}/{kind}/{}.{}", top + 1, unique_token());
+                let value = if kind == "opened" {
+                    // What this opening saw: every sealing known here now.
+                    let mut seen: Vec<String> = sealings.into_iter().collect();
+                    seen.sort();
+                    Any::from(seen.join("\n"))
+                } else {
+                    Any::from(true)
+                };
+                (key, value)
             })
             .collect();
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
-            for (item, n) in items.iter().zip(next) {
-                self.marks
-                    .insert(&mut txn, format!("{item}/{kind}/{n}"), Any::from(true));
+            for (key, value) in planned {
+                self.marks.insert(&mut txn, key, value);
             }
         }
         self.state.flush(log)
     }
 
-    /// Every item whose highest `opened` generation is above its highest `sealed` one.
-    fn opened(&self) -> std::collections::HashSet<String> {
+    /// Every item that's opened now.
+    fn opened(&self) -> HashSet<String> {
         let txn = self.state.doc.transact();
-        let items: std::collections::HashSet<String> = self
+        let items: HashSet<String> = self
             .marks
             .iter(&txn)
             .filter_map(|(key, _)| key.split_once('/').map(|(item, _)| item.to_owned()))
@@ -101,12 +136,24 @@ impl Marks {
         drop(txn);
         items
             .into_iter()
-            .filter(|item| {
-                let (sealed, opened) = self.generations(item);
-                opened > sealed
-            })
+            .filter(|item| self.is_opened(item))
             .collect()
     }
+}
+
+/// A token that keeps two devices' marks of the same generation apart.
+fn unique_token() -> String {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut h = blake3::Hasher::new();
+    h.update(&crate::util::now_ms().to_le_bytes());
+    h.update(
+        &COUNTER
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            .to_le_bytes(),
+    );
+    h.update(&std::process::id().to_le_bytes());
+    h.update(format!("{:p}", &COUNTER).as_bytes());
+    crate::util::hex(&h.finalize().as_bytes()[..8])
 }
 
 /// Tests only: the next opened mark for one of these items fails to save.
@@ -156,8 +203,7 @@ pub(crate) fn opened_items(log: &CrdtLog) -> std::collections::HashSet<String> {
 pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
     match Marks::load(log) {
         Ok(marks) => {
-            let (sealed, opened) = marks.generations(item);
-            if opened > sealed {
+            if marks.is_opened(item) {
                 SealState::Opened
             } else {
                 SealState::Sealed
