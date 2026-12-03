@@ -25,11 +25,15 @@ struct ScanFlowView: View {
                     Task { await session.add(photos, findEdges: false); session.screen = .review }
                 } onCancel: {
                     session.retaking = nil
-                    if session.pages.isEmpty {
+                    if !session.pages.isEmpty {
+                        session.screen = .review
+                    } else if session.closingAsks {
+                        // Deleted pages that Undo still holds aren't thrown away without asking.
+                        session.screen = .review
+                        session.confirmsDiscard = true
+                    } else {
                         session.discardDraft()
                         onFinish(nil)
-                    } else {
-                        session.screen = .review
                     }
                 }
                 .ignoresSafeArea()
@@ -89,11 +93,11 @@ struct ScanFlowView: View {
     }
 
     private func close() {
-        if session.pages.isEmpty {
+        if session.closingAsks {
+            session.confirmsDiscard = true
+        } else {
             session.discardDraft()
             onFinish(nil)
-        } else {
-            session.confirmsDiscard = true
         }
     }
 }
@@ -757,7 +761,7 @@ private struct ScanDiscardQuestion: ViewModifier {
     let discard: () -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var title: Text { Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.pages.count)) }
+    private var title: Text { Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.discardCount)) }
 
     /// The two choices, Discard first: on the iPhone's action sheet it stands on top, in the dialog the system puts
     /// Keep scanning (the cancel role) where it belongs.

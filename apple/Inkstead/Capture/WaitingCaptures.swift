@@ -13,7 +13,8 @@ enum CaptureRetry {
 
     /// Adds the waiting photo where it was meant to go: Today's photo into the notebook already made for it, or a new
     /// one; the editor's photo into its notebook. A scan isn't added here: it continues in Scan.
-    static func add(_ record: CaptureDraftRecord, library: LibraryBackend, drafts: CaptureDrafts = .shared) throws -> Outcome {
+    static func add(_ record: CaptureDraftRecord, library: LibraryBackend, drafts: CaptureDrafts = .shared,
+                    open: OpenNotebooks = .shared) throws -> Outcome {
         guard record.libraryID == library.encryptionLibraryID else { throw Failure.otherLibrary }
         guard let file = record.file else { throw Failure.scan }
         let data = try drafts.data(file, in: record.id)
@@ -22,18 +23,23 @@ enum CaptureRetry {
             let outcome: Outcome
             switch record.target {
             case .today:
-                if let path = record.madeNotebookPath, let id = try library.item(path).notebookID {
-                    try PhotoCapture.add(data, ext: record.ext, toNotebook: id, pageID: nil, library: library)
-                    outcome = .added(try library.item(path))
+                // The quick note made for it, found by its id (also after a rename or a move); when it's gone, a new one.
+                let made = record.madeNotebookID ?? record.madeNotebookPath.flatMap { try? library.item($0).notebookID }
+                if let made, (try? library.openNotebook(id: made)) != nil {
+                    guard !open.isOpen(made) else { throw Failure.notebookOpen }
+                    try PhotoCapture.add(data, ext: record.ext, toNotebook: made, pageID: nil, library: library)
+                    outcome = .added(nil)
                 } else {
                     do {
                         outcome = .added(try PhotoCapture.notebook(with: data, ext: record.ext, library: library))
                     } catch PhotoCapture.Failure.photoNotAdded(let entry, let underlying) {
-                        try? drafts.setMadeNotebook(entry.path, for: record.id)
+                        try? drafts.setMadeNotebook(entry.path, notebookID: entry.notebookID, for: record.id)
                         throw underlying
                     }
                 }
             case .notebook(let id, let pageID):
+                // An open editor would write its own copy of the page over the photo at its next save.
+                guard !open.isOpen(id) else { throw Failure.notebookOpen }
                 try PhotoCapture.add(data, ext: record.ext, toNotebook: id, pageID: pageID, library: library)
                 outcome = .added(nil)
             case .scan:
@@ -49,9 +55,12 @@ enum CaptureRetry {
 
     enum Failure: LocalizedError {
         case otherLibrary, scan
+        /// The notebook is open: adding to it now could be written over by the editor.
+        case notebookOpen
 
         var errorDescription: String? {
             switch self {
+            case .notebookOpen: CaptureDraftsL10n.tr("This notebook is open. Close it, then add the photo.")
             case .otherLibrary: CaptureDraftsL10n.tr("This photo belongs to another library. Open that library to add it.")
             case .scan: CaptureDraftsL10n.tr("Continue these pages in Scan.")
             }

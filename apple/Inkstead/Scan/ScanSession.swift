@@ -176,6 +176,12 @@ final class ScanSession {
         await startCamera()
     }
 
+    /// Pages that Discard would throw away: the ones there, or, when the last was deleted, the ones Undo can bring back.
+    var discardCount: Int { pages.isEmpty ? (undoPages?.pages.count ?? 0) : pages.count }
+
+    /// Closing asks first while anything could be lost: pages, or deleted pages Undo still holds.
+    var closingAsks: Bool { discardCount > 0 }
+
     /// The person discarded the scan: its draft goes too.
     func discardDraft() {
         guard let draftID else { return }

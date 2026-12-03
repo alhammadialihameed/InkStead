@@ -302,7 +302,7 @@ struct TodayKnowledgeView: View {
             // The notebook stays; the photo waits to be added to it.
             if let id = photo.draftID {
                 CaptureDrafts.shared.endSaving(id)
-                try? CaptureDrafts.shared.setMadeNotebook(entry.path, for: id)
+                try? CaptureDrafts.shared.setMadeNotebook(entry.path, notebookID: entry.notebookID, for: id)
             }
             store.changed()
             store.errorMessage = photo.draftID == nil

@@ -11134,6 +11134,29 @@
           }
         }
       }
+    },
+    "This notebook is open. Close it, then add the photo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This notebook is open. Close it, then add the photo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit notitieboek is open. Sluit het en voeg de foto daarna toe."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الدفتر مفتوح. أغلقه، ثم أضف الصورة."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

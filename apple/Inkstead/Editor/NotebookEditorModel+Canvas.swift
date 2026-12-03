@@ -889,11 +889,17 @@ extension NotebookEditorModel {
                 "src": src, "alt": "", "opacity": 1, "flipH": false, "flipV": false,
                 "locked": settings.lockImagesOnPlace,
             ])
-            guard addObject(json) != nil else { return }
+            guard let object = addObject(json) else { return }
+            let pageID = currentPage?.id
             if let draftID { CaptureDrafts.shared.beginSaving(draftID) }
             saveConfirmed { [weak self] error in
                 if let error {
-                    if let draftID { CaptureDrafts.shared.endSaving(draftID) }
+                    if let draftID {
+                        CaptureDrafts.shared.endSaving(draftID)
+                        // The photo is on the page, not saved yet: a later save of this page that works takes the
+                        // draft away, so Add can't put in a second copy.
+                        if let pageID { self?.waitingDrafts[pageID, default: []].append((draftID, object.id)) }
+                    }
                     self?.report(error)
                     if draftID != nil {
                         self?.errorMessage = error.userMessage + " " + CanvasL10n.tr("The photo is kept under Waiting photos on Today.")

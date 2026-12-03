@@ -35,8 +35,10 @@ struct CaptureDraftRecord: Codable, Equatable, Identifiable {
     var ext: String
     /// A scan's pages, in order.
     var pages: [ScanPageDraft]
-    /// A notebook that was made for this photo, but the photo isn't in it yet.
+    /// A notebook that was made for this photo, but the photo isn't in it yet: its path, and its id, which stays the
+    /// same when the notebook is renamed or moved.
     var madeNotebookPath: String?
+    var madeNotebookID: String?
 
     var isScan: Bool {
         if case .scan = target { return true }
@@ -128,9 +130,10 @@ final class CaptureDrafts {
     }
 
     /// The notebook made for a photo that isn't in it yet, so a retry adds it there instead of making another one.
-    func setMadeNotebook(_ path: String, for id: UUID) throws {
+    func setMadeNotebook(_ path: String, notebookID: String? = nil, for id: UUID) throws {
         guard var record = record(id) else { throw Failure.missing }
         record.madeNotebookPath = path
+        record.madeNotebookID = notebookID
         try write(record)
     }
 
@@ -242,5 +245,33 @@ enum CaptureDraftsL10n {
 
     static func tr(_ key: String) -> String {
         AppSettings.shared.stringsBundle.localizedString(forKey: key, value: key, table: table)
+    }
+}
+
+/// Notebooks open in an editor now, by id. Their pages may only be written through that editor: another copy of the
+/// notebook would have its page written over by the editor's next save.
+final class OpenNotebooks: @unchecked Sendable {
+    static let shared = OpenNotebooks()
+
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+
+    func opened(_ id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        counts[id, default: 0] += 1
+    }
+
+    func closed(_ id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        let left = (counts[id] ?? 1) - 1
+        counts[id] = left > 0 ? left : nil
+    }
+
+    func isOpen(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return counts[id] != nil
     }
 }

@@ -368,6 +368,8 @@ final class NotebookEditorModel {
             applyPreset(first)
         }
         try reloadPages()
+        // While this editor is open, nothing else writes this notebook's pages (a waiting photo waits).
+        OpenNotebooks.shared.opened(notebookID)
         // M4: read mode on open (PAG-20) and the outline (PAG-11).
         opensInRead = (notebook as? CanvasNotebookBackend)?.opensInRead() ?? false
         readMode = opensInRead
@@ -392,6 +394,24 @@ final class NotebookEditorModel {
 
     deinit {
         if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
+        OpenNotebooks.shared.closed(notebookID)
+    }
+
+    /// Photos placed on a page whose save didn't work yet, by page: their drafts go once a later save of that page
+    /// works and the photo is still on it.
+    @ObservationIgnored var waitingDrafts: [String: [(draft: UUID, object: String)]] = [:]
+
+    /// A save of `page` worked: the drafts of photos still on it go; one whose photo is gone (Undo) stays.
+    func pageSaved(_ pageID: String?, _ page: PageBackend) {
+        guard let pageID, let waiting = waitingDrafts.removeValue(forKey: pageID) else { return }
+        let onPage = Set(((try? (page as? CanvasPageBackend)?.objects()) ?? []).map(\.id))
+        for item in waiting {
+            if onPage.contains(item.object) {
+                CaptureDrafts.shared.finish(item.draft)
+            } else {
+                CaptureDrafts.shared.endSaving(item.draft)
+            }
+        }
     }
 
     private var lastPageKey: String { "editor.lastPage.\(notebookID)" }
@@ -1055,6 +1075,7 @@ final class NotebookEditorModel {
                 DispatchQueue.main.async {
                     self?.savesInFlight -= 1
                     if let pageID { self?.thumbnails.invalidate(pageID) }
+                    self?.pageSaved(pageID, page)
                     try? self?.reloadPages()
                     Announcer.saved()
                 }
@@ -1095,6 +1116,7 @@ final class NotebookEditorModel {
                 self.savesInFlight -= 1
                 if failure == nil {
                     if let pageID { self.thumbnails.invalidate(pageID) }
+                    self.pageSaved(pageID, page)
                     try? self.reloadPages()
                 } else {
                     self.dirty = true

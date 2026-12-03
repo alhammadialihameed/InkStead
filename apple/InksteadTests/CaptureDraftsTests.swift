@@ -150,15 +150,97 @@ final class CaptureDraftsTests: XCTestCase {
         let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .today)
         try drafts.setMadeNotebook(made.path, for: id)
         let before = try library.listFolder(LibraryPath.parent(made.path), sort: SortSpec()).count
-        guard case .added(let entry) = try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts) else {
+        guard case .added = try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: OpenNotebooks()) else {
             return XCTFail("not added")
         }
-        XCTAssertEqual(entry?.path, made.path)
         XCTAssertEqual(try library.listFolder(LibraryPath.parent(made.path), sort: SortSpec()).count, before, "another notebook was made")
         XCTAssertNil(drafts.record(id), "the draft stays after a proven save")
         let notebook = try library.openNotebook(id: XCTUnwrap(made.notebookID))
         let page = try XCTUnwrap(notebook.openPage(id: XCTUnwrap(notebook.pages().first).id) as? CanvasPageBackend)
         XCTAssertEqual(try page.objects().filter { $0.kind == .image }.count, 1)
+    }
+
+    /// Add never writes a notebook that's open in an editor: its next save would put its own page back over the photo.
+    func testAddWaitsWhileTheNotebookIsOpen() throws {
+        let library = StubLibraryBackend()
+        let book = try library.createNotebook(title: "Lab")
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .notebook(id: book.id, pageID: nil))
+        let open = OpenNotebooks()
+        open.opened(book.id)
+        XCTAssertThrowsError(try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: open)) { error in
+            guard case CaptureRetry.Failure.notebookOpen = error else { return XCTFail("added to an open notebook: \(error)") }
+        }
+        XCTAssertNotNil(drafts.record(id), "the draft went while the photo isn't in the notebook")
+        let notebook = try library.openNotebook(id: book.id)
+        let page = try XCTUnwrap(notebook.openPage(id: XCTUnwrap(notebook.pages().first).id) as? CanvasPageBackend)
+        XCTAssertEqual(try page.objects().filter { $0.kind == .image }.count, 0)
+        // Closed again: Add works.
+        open.closed(book.id)
+        XCTAssertNoThrow(try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: open))
+        XCTAssertNil(drafts.record(id))
+    }
+
+    /// An editor counts its notebook as open while it lives.
+    func testAnEditorMarksItsNotebookOpen() throws {
+        let library = StubLibraryBackend()
+        let book = try library.createNotebook(title: "Open one")
+        var model: NotebookEditorModel? = try NotebookEditorModel(library: library, notebookID: book.id)
+        XCTAssertTrue(OpenNotebooks.shared.isOpen(book.id))
+        _ = model
+        model = nil
+        XCTAssertFalse(OpenNotebooks.shared.isOpen(book.id))
+    }
+
+    /// The quick note made for a photo is found by its id after it was renamed; when it's gone, a new one is made.
+    func testAddFindsTheMadeNoteByItsId() throws {
+        let library = StubLibraryBackend()
+        let made = try XCTUnwrap(library.knowledge).quickCapture(kind: "notebook", via: "app")
+        let notebookID = try XCTUnwrap(made.notebookID)
+        _ = try library.rename(made.path, to: "Renamed made-up note")
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .today)
+        try drafts.setMadeNotebook(made.path, notebookID: notebookID, for: id)
+        _ = try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: OpenNotebooks())
+        let notebook = try library.openNotebook(id: notebookID)
+        let page = try XCTUnwrap(notebook.openPage(id: XCTUnwrap(notebook.pages().first).id) as? CanvasPageBackend)
+        XCTAssertEqual(try page.objects().filter { $0.kind == .image }.count, 1, "the photo didn't go into the renamed note")
+    }
+
+    /// In the editor: "Image added" only once the page is saved, and the draft goes only then.
+    @MainActor
+    func testTheEditorSaysAddedOnlyAfterTheSave() throws {
+        let library = StubLibraryBackend()
+        let book = try library.createNotebook(title: "Camera")
+        let model = try NotebookEditorModel(library: library, notebookID: book.id)
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        // The editor uses the app's store, so this test's made-up draft goes there, and is removed at the end.
+        let shared = try CaptureDrafts.shared.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID,
+                                                         target: .notebook(id: book.id, pageID: nil))
+        defer { try? CaptureDrafts.shared.remove(shared) }
+        model.insertImage(data: data, ext: "jpg", draftID: shared, fromCamera: true)
+        XCTAssertNotEqual(model.toast?.message, CanvasL10n.tr("Image added"), "added before the save")
+        let saved = expectation(description: "saved")
+        func poll() {
+            if model.toast?.message == CanvasL10n.tr("Image added") { saved.fulfill() } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: poll)
+            }
+        }
+        poll()
+        wait(for: [saved], timeout: 5)
+        XCTAssertNil(CaptureDrafts.shared.record(shared), "the draft stayed after a proven save")
+    }
+
+    /// Closing a scan whose last page was just deleted asks first: Undo still holds it, and so does the draft.
+    func testDeletingTheLastPageAsksBeforeClosing() async throws {
+        let session = ScanSession(origin: .library(folder: ""), library: StubLibraryBackend(), drafts: drafts)
+        await session.add([picture()], findEdges: false)
+        let id = try XCTUnwrap(session.draftID)
+        session.delete()
+        XCTAssertTrue(session.pages.isEmpty)
+        XCTAssertTrue(session.closingAsks, "a deleted page was thrown away without asking")
+        XCTAssertEqual(session.discardCount, 1)
+        XCTAssertNotNil(drafts.record(id))
     }
 
     /// A photo of another library is never added here.
