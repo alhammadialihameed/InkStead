@@ -7,14 +7,20 @@ are read only through DebugExtras, which answers nothing in a release build befo
 
 This check fails when:
   - DebugExtras loses its BuildConfig.DEBUG check, or gets another function;
-  - a test extra's name is used anywhere but in a call of DebugExtras;
-  - an intent is read in a file or with a key that is not in READS;
+  - a test extra's name, or a piece of one such as "demo.", is used anywhere but in a call of DebugExtras;
+  - DebugExtras is given anything but a test extra's name, written out;
+  - an intent is read in a file or with a key that is not in READS, also through a function reference such as
+    intent::getStringExtra, or inside with(intent), intent.run or intent.apply, where its parts have no name;
   - the code or the build file brings back PERF_HOOKS, which answered test extras in a release build;
-  - the manifest's exported components, their permissions, actions or link schemes are not those in EXPORTED.
+  - a build type or a manifest is made debuggable: BuildConfig.DEBUG is then true, which turns every test extra on;
+  - a receiver is registered in code with RECEIVER_EXPORTED;
+  - the manifest's exported components, their permissions, actions, link schemes or MIME types are not those in
+    EXPORTED.
 
 It reads the source text, not the types: an intent kept under another name is found by its get...Extra call, its
-dataString or its extras, but its .data or .action only when the name ends in "intent". It does not see components
-that libraries add to the merged manifest, nor what the code does with a value it may read.
+dataString or its extras, but its .data or .action only when the name ends in "intent". A key built at run time, or
+from a constant, is not seen. It does not see components that libraries add to the merged manifest, nor what the code
+does with a value it may read.
 
     python3 tools/design/check_android_launch_extras.py
 """
@@ -62,22 +68,22 @@ READS = {
 }
 
 VIEW = "android.intent.action.VIEW"
-# Exported component: (its permission, its actions, its link schemes).
+# Exported component: (its permission, its actions, its link schemes, its MIME types).
 EXPORTED = {
-    ".MainActivity": (None, {"android.intent.action.MAIN", "android.intent.action.SEND"}, set()),
-    ".sync.OAuthRedirectActivity": (None, {VIEW}, {"org.inkstead.app"}),
-    ".knowledge.KnowledgeLinkActivity": (None, {VIEW}, {"inkstead"}),
-    ".capture.QuickCaptureActivity": (None, {"android.intent.action.CREATE_NOTE"}, set()),
+    ".MainActivity": (None, {"android.intent.action.MAIN", "android.intent.action.SEND"}, set(), {"text/plain"}),
+    ".sync.OAuthRedirectActivity": (None, {VIEW}, {"org.inkstead.app"}, set()),
+    ".knowledge.KnowledgeLinkActivity": (None, {VIEW}, {"inkstead"}, set()),
+    ".capture.QuickCaptureActivity": (None, {"android.intent.action.CREATE_NOTE"}, set(), set()),
     ".assistant.NotesAppFunctionService": ("android.permission.BIND_APP_FUNCTION_SERVICE",
-                                           {"android.app.appfunctions.AppFunctionService"}, set()),
+                                           {"android.app.appfunctions.AppFunctionService"}, set(), set()),
     ".widget.CaptureTileService": ("android.permission.BIND_QUICK_SETTINGS_TILE",
-                                   {"android.service.quicksettings.action.QS_TILE"}, set()),
-    ".widget.CaptureWidgetReceiver": (None, {"android.appwidget.action.APPWIDGET_UPDATE"}, set()),
+                                   {"android.service.quicksettings.action.QS_TILE"}, set(), set()),
+    ".widget.CaptureWidgetReceiver": (None, {"android.appwidget.action.APPWIDGET_UPDATE"}, set(), set()),
     ".tasks.ReminderClockReceiver": (None, {
         "android.intent.action.BOOT_COMPLETED", "android.intent.action.TIME_SET",
         "android.intent.action.TIMEZONE_CHANGED", "android.intent.action.MY_PACKAGE_REPLACED",
-        "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"}, set()),
-    ".audio.PlaybackService": (None, {"androidx.media3.session.MediaSessionService"}, set()),
+        "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"}, set(), set()),
+    ".audio.PlaybackService": (None, {"androidx.media3.session.MediaSessionService"}, set(), set()),
 }
 
 FLAG = ("fun flag(intent: Intent?, name: String): Boolean = "
@@ -89,6 +95,16 @@ PART = re.compile(r"\b(extras|dataString|clipData)\b(?!\s*\()|\b(getExtras|getIn
                   r"|\b\w*[iI]ntent\s*\??\.\s*(data|action|type|categories|scheme)\b")
 KEY = re.compile(r"""['"](%s)['"]""" % "|".join(re.escape(k) for k in TEST_KEYS))
 CALL = re.compile(r"DebugExtras\.(?:flag|text)\(\s*\w+\s*,\s*$")
+# A key built from parts, such as "demo." + "perf": every piece of a test extra's name up to a dot.
+PIECES = sorted({key[:i + 1] for key in TEST_KEYS for i, c in enumerate(key) if c == "."} | {"inkstead.scan"})
+PIECE = re.compile(r"""['"](%s)['"]""" % "|".join(re.escape(p) for p in PIECES))
+# What DebugExtras is given: only a test extra's name, written out.
+GIVEN = re.compile(r"DebugExtras\.(?:flag|text)\(")
+# An intent read without naming its parts: a function reference, or a scope function on an intent.
+REFERENCE = re.compile(r"::\s*(?:get\w*Extra|hasExtra)\b")
+SCOPE = re.compile(r"\bwith\s*\(\s*\w*[iI]ntent\w*\s*\)|\b\w*[iI]ntent\w*\s*\??\.\s*(?:run|apply)\s*\{")
+EXPORTED_RECEIVER = re.compile(r"\bRECEIVER_EXPORTED\b")
+DEBUGGABLE = re.compile(r"\b(?:isDebuggable\s*=\s*true|debuggable\s*(?:=|\()\s*true)")
 
 
 def code(text: str) -> str:
@@ -114,6 +130,23 @@ def first_argument(text: str, at: int) -> str:
     return text[at:].strip()
 
 
+def arguments(text: str, at: int) -> list:
+    """The arguments of the call whose opening bracket ends at [at]."""
+    found, depth, start = [], 0, at
+    for i in range(at, len(text)):
+        if text[i] in "([{":
+            depth += 1
+        elif text[i] in ")]}":
+            if not depth:
+                found.append(text[start:i].strip())
+                return [a for a in found if a]
+            depth -= 1
+        elif text[i] == "," and not depth:
+            found.append(text[start:i].strip())
+            start = i + 1
+    return found
+
+
 def helper_problems(text: str) -> list:
     lines = [line.strip() for line in text.split("\n")]
     functions = [line for line in lines if re.search(r"\b(fun|val|var)\b", line)]
@@ -130,13 +163,26 @@ def source_problems(files: dict) -> list:
         for m in KEY.finditer(text):
             if not CALL.search(text[:m.start()]):
                 found.append((path, line_of(text, m.start()), f"read {m.group(1)} with DebugExtras, nothing else"))
+        for m in PIECE.finditer(text):
+            found.append((path, line_of(text, m.start()), f"{m.group(0)} is a piece of a test extra's name: "
+                          "write the whole name in a DebugExtras call"))
+        for m in GIVEN.finditer(text):
+            given = arguments(text, m.end())
+            key = given[1] if len(given) == 2 else ""
+            if not re.fullmatch(r'"[^"$\\]*"', key) or key.strip('"') not in TEST_KEYS:
+                found.append((path, line_of(text, m.start()), "give DebugExtras a test extra's name, written out"))
         if "PERF_HOOKS" in text:
             found.append((path, line_of(text, text.index("PERF_HOOKS")), "no test hooks in a release build"))
+        for m in EXPORTED_RECEIVER.finditer(text):
+            found.append((path, line_of(text, m.start()), "a receiver registered in code with RECEIVER_EXPORTED: "
+                          "any app can send it intents"))
         if path == HELPER:
             continue
         allowed = READS.get(path, set())
         reads = [(m.start(), first_argument(text, m.end())) for m in EXTRA.finditer(text)]
         reads += [(m.start(), next(g for g in m.groups() if g)) for m in PART.finditer(text)]
+        reads += [(m.start(), "function reference") for m in REFERENCE.finditer(text)]
+        reads += [(m.start(), "parts, without their names") for m in SCOPE.finditer(text)]
         for at, what in sorted(reads):
             if what not in allowed:
                 found.append((path, line_of(text, at), f"an intent's {what} is read, which is not in READS: "
@@ -148,6 +194,8 @@ def exported(manifest: str) -> dict:
     """Exported components, as in EXPORTED. One with an intent filter counts unless it says false."""
     found = {}
     application = ET.fromstring(manifest).find("application")
+    if application is not None and application.get(NS + "debuggable") not in (None, "false"):
+        found["debuggable"] = None
     for c in application if application is not None else []:
         if c.tag not in ("activity", "activity-alias", "service", "receiver", "provider"):
             continue
@@ -158,6 +206,7 @@ def exported(manifest: str) -> dict:
             c.get(NS + "permission"),
             {a.get(NS + "name") for a in c.iter("action")},
             {d.get(NS + "scheme") for d in c.iter("data") if d.get(NS + "scheme")},
+            {d.get(NS + "mimeType") for d in c.iter("data") if d.get(NS + "mimeType")},
         )
     return found
 
@@ -166,11 +215,15 @@ def manifest_problems(manifests: dict) -> list:
     found, seen = [], {}
     for path, text in sorted(manifests.items()):
         for name, now in exported(text).items():
+            if name == "debuggable":
+                found.append((path, 1, "android:debuggable turns BuildConfig.DEBUG and every test extra on"))
+                continue
             seen[name] = now
             if name not in EXPORTED:
                 found.append((path, 1, f"{name} is exported and not in EXPORTED: any app can start it"))
             elif now != EXPORTED[name]:
-                found.append((path, 1, f"{name}: its permission, actions or link schemes are not those in EXPORTED"))
+                found.append((path, 1, f"{name}: its permission, actions, link schemes or MIME types are not those "
+                              "in EXPORTED"))
     found += [(min(manifests, default="AndroidManifest.xml"), 1, f"{name} is not exported any more; take it out of EXPORTED")
               for name in EXPORTED if name not in seen]
     return found
@@ -181,6 +234,9 @@ def problems(files: dict, manifests: dict, build: str) -> list:
     found = helper_problems(code(files.get(HELPER, ""))) + source_problems(files) + manifest_problems(manifests)
     if "PERF_HOOKS" in code(build):
         found.append((BUILD, line_of(build, build.index("PERF_HOOKS")), "no test hooks in a release build"))
+    for m in DEBUGGABLE.finditer(code(build)):
+        found.append((BUILD, line_of(build, m.start()), "a debuggable build type turns BuildConfig.DEBUG and every "
+                      "test extra on: the debug build is debuggable without it"))
     return found
 
 

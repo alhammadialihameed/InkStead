@@ -94,6 +94,55 @@ class AndroidLaunchExtras(unittest.TestCase):
         self.assertTrue(manifest('android:name=".audio.PlaybackService"\n            android:exported="true"',
                                  'android:name=".audio.PlaybackService"\n            android:exported="false"'))
 
+    def test_an_intent_read_without_naming_its_parts_fails(self):
+        for new in ("val read = intent::getStringExtra",
+                    "val read = Intent::getBooleanExtra",
+                    "val read = intent :: hasExtra",
+                    "with(intent) { open(data, action) }",
+                    "with(startIntent) { open(dataString) }",
+                    "intent?.run { open(data) }",
+                    "launchIntent.apply { open(action) }"):
+            with self.subTest(new=new):
+                self.assertTrue(added(check.APP + "New.kt", new))
+
+    def test_a_test_extra_built_from_pieces_fails(self):
+        for new in ('val key = "demo." + "perf"', "val key = 'perf.' + frames", 'val key = "tray." + mode',
+                    'val key = "touch." + "record"', 'val key = "inkstead.scan" + "Samples"',
+                    'val key = "inkstead." + "scanOwnCamera"'):
+            with self.subTest(new=new):
+                self.assertTrue(added(check.APP + "New.kt", new))
+
+    def test_debug_extras_is_given_a_test_extra_written_out(self):
+        for new in ("DebugExtras.flag(intent, KEY)", 'DebugExtras.flag(intent, "demo.$name")',
+                    'DebugExtras.text(intent, "other.key")', 'DebugExtras.flag(intent, "demo.perf" + suffix)',
+                    "DebugExtras.flag(intent)"):
+            with self.subTest(new=new):
+                self.assertTrue(changed(MAIN, 'DebugExtras.flag(intent, "demo.perf")', new))
+
+    def test_a_debuggable_build_fails(self):
+        for new in ("isDebuggable = true", "isDebuggable=true", "debuggable(true)", "debuggable = true"):
+            with self.subTest(new=new):
+                release = BUILD.replace("isMinifyEnabled = true", "isMinifyEnabled = true\n            " + new, 1)
+                self.assertNotEqual(release, BUILD)
+                self.assertTrue(check.problems(FILES, MANIFESTS, release))
+        self.assertTrue(manifest('android:name=".InksteadApplication"',
+                                 'android:name=".InksteadApplication"\n        android:debuggable="true"'))
+        self.assertEqual(manifest('android:name=".InksteadApplication"',
+                                  'android:name=".InksteadApplication"\n        android:debuggable="false"'), [])
+        self.assertEqual(check.problems(FILES, MANIFESTS, BUILD + "\n// isDebuggable = true\n"), [])
+
+    def test_a_receiver_exported_in_code_fails(self):
+        path = check.APP + "capture/QuickCapture.kt"
+        self.assertTrue(changed(path, "Context.RECEIVER_NOT_EXPORTED", "Context.RECEIVER_EXPORTED"))
+        self.assertTrue(added(check.APP + "New.kt", "ContextCompat.registerReceiver(c, r, f, ContextCompat.RECEIVER_EXPORTED)"))
+
+    def test_an_exported_filter_keeps_its_mime_types(self):
+        self.assertTrue(manifest('<data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity>',
+                                 '<data android:mimeType="*/*" />\n            </intent-filter>\n        </activity>'))
+        self.assertTrue(manifest('<data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity>',
+                                 '<data android:mimeType="text/plain" />\n                <data android:mimeType="image/*" />'
+                                 '\n            </intent-filter>\n        </activity>'))
+
 
 if __name__ == "__main__":
     unittest.main()
