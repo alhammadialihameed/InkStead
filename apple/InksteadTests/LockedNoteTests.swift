@@ -104,6 +104,28 @@ final class LockedNoteTests: XCTestCase {
         return AppLockController(defaults: defaults)
     }
 
+    // MARK: Encrypted notes
+
+    /// An encrypted quick note changed elsewhere before Done: its decrypted text shows the change, so the text goes to
+    /// a new note instead of over the other change.
+    @MainActor
+    func testAnEncryptedNoteChangedElsewhereIsNotWrittenOver() throws {
+        let disk = Disk()
+        let secret = "Inbox/Quick.md.age"
+        disk.add(secret, start)
+        let base = files(disk)
+        // The note's decrypted text is read from what the file holds now; the open note keeps its own copy.
+        let encrypted = LockedNoteFiles(open: base.open, data: { path in
+            LockedNoteFiles.currentData(path: path, url: URL(fileURLWithPath: "/made-up/" + path), openText: { disk.text(path) })
+        }, make: base.make)
+        let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
+        disk.data[secret] = Data("# Quick\nmade-up change elsewhere".utf8)
+        model.edited("# Quick\nmade-up typed text")
+        XCTAssertTrue(model.save())
+        XCTAssertEqual(disk.text(secret), "# Quick\nmade-up change elsewhere", "the encrypted note was written over")
+        XCTAssertTrue(model.movedToNewNote)
+    }
+
     // MARK: Which note shows
 
     func testOnlyANewTypedNoteShows() throws {

@@ -8,8 +8,8 @@ import UIKit
 @MainActor
 struct LockedNoteFiles {
     var open: (String) throws -> NoteBackend
-    /// What the file holds now, to see changes made outside; nil when it isn't there. Encrypted notes are only
-    /// checked for being there.
+    /// What the file holds now, to see changes made outside; nil when it isn't there. For an encrypted note, its
+    /// decrypted text, so a change made elsewhere is seen there too.
     var data: (String) -> Data?
     /// Makes a new, empty quick note.
     var make: () throws -> LibraryEntry
@@ -25,14 +25,24 @@ struct LockedNoteFiles {
         self.init(
             open: { try library.openNote($0) },
             data: { path in
-                guard let url = library.fileURL(for: path) else { return nil }
-                return path.lowercased().hasSuffix(".age") ? Data() : try? Data(contentsOf: url)
+                LockedNoteFiles.currentData(path: path, url: library.fileURL(for: path), openText: { try? library.openNote(path).text() })
             },
             make: {
                 guard let knowledge = library.knowledge else { throw LockedNoteProblem() }
                 return try knowledge.quickCapture(kind: "note", via: "app")
             }
         )
+    }
+}
+
+extension LockedNoteFiles {
+    /// What a note's file holds now. An encrypted file's bytes change with every save, so its decrypted text stands for
+    /// it; an empty value there would make every change elsewhere look like none. Nil when it isn't there or can't be
+    /// read.
+    static func currentData(path: String, url: URL?, openText: () -> String?) -> Data? {
+        guard let url else { return nil }
+        if path.lowercased().hasSuffix(".age") { return openText().map { Data($0.utf8) } }
+        return try? Data(contentsOf: url)
     }
 }
 
