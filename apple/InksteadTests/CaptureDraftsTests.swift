@@ -227,6 +227,24 @@ final class CaptureDraftsTests: XCTestCase {
         XCTAssertFalse(StubError.invalid("x").isNotFound)
     }
 
+    /// An older waiting photo with only the quick note's path: a lookup that fails, but not with "not found", refuses
+    /// too. No second quick note is made.
+    func testAnOlderPhotoWhoseNoteCantBeLookedUpIsNotMadeAgain() throws {
+        let library = StubLibraryBackend()
+        let made = try XCTUnwrap(library.knowledge).quickCapture(kind: "notebook", via: "app")
+        let data = try XCTUnwrap(picture().jpegData(compressionQuality: 0.9))
+        let id = try drafts.keepPhoto(data, ext: "jpg", libraryID: library.encryptionLibraryID, target: .today)
+        try drafts.setMadeNotebook(made.path, for: id)
+        XCTAssertNil(try XCTUnwrap(drafts.record(id)).madeNotebookID, "not an older record")
+        let parent = LibraryPath.parent(made.path)
+        let before = try library.listFolder(parent, sort: SortSpec()).count
+        library.itemFailure = StubError.invalid("can't look it up")
+        XCTAssertThrowsError(try CaptureRetry.add(XCTUnwrap(drafts.record(id)), library: library, drafts: drafts, open: OpenNotebooks()))
+        library.itemFailure = nil
+        XCTAssertEqual(try library.listFolder(parent, sort: SortSpec()).count, before, "a second quick note was made for an older photo")
+        XCTAssertNotNil(drafts.record(id))
+    }
+
     /// The quick note made for a photo is found by its id after it was renamed; when it's gone, a new one is made.
     func testAddFindsTheMadeNoteByItsId() throws {
         let library = StubLibraryBackend()

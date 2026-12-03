@@ -11,6 +11,8 @@ import UIKit
 final class StubLibraryBackend: LibraryBackend {
     /// For tests: opening a notebook fails with this, as an unreadable one would.
     var openNotebookFailure: Error?
+    /// For tests: looking up an item fails with this, as an unreadable library would.
+    var itemFailure: Error?
 
     fileprivate final class Node {
         var path: String
@@ -256,7 +258,8 @@ final class StubLibraryBackend: LibraryBackend {
     }
 
     func item(_ path: String) throws -> LibraryEntry {
-        try locked { try entry(lookup(path)) }
+        if let itemFailure { throw itemFailure }
+        return try locked { try entry(lookup(path)) }
     }
 
     func createFolder(in parent: String, name: String) throws -> LibraryEntry {
