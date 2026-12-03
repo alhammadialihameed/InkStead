@@ -54,4 +54,17 @@ class LibrarySwitchWaitTest {
         job.join()
         assertTrue(finished)
     }
+
+    @Test
+    fun aSwitchGivesUpAfterItsWaitAndSwitchesNothing() = runBlocking {
+        val hold = CompletableDeferred<Unit>()
+        val first = launch(Dispatchers.Default) { CloudFolderSync.whileNoRun { hold.await() } }
+        delay(200)
+        var switched = false
+        val result = runCatching { CloudFolderSync.whileNoRun(300) { switched = true } }
+        assertTrue(result.exceptionOrNull() is MirrorBusy)
+        assertFalse(switched)
+        hold.complete(Unit)
+        first.join()
+    }
 }

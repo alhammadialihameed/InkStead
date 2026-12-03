@@ -165,18 +165,29 @@ object CloudFolderText {
     /**
      * Makes a new, empty folder for [base] in [root] and returns it: "Name", "Name 2" and so on. A name counts as free
      * only when this call's own `mkdir` of it worked, so a folder that is there already is never returned. Two calls
-     * at the same time get two different folders.
+     * at the same time get two different folders. A `mkdir` that fails while nothing is at that name (full storage,
+     * no permission) stops at once with an [java.io.IOException]; so does running out of [MAX_TRIES] names.
      */
-    fun makeFreeFolder(root: java.io.File, base: String): java.io.File =
-        java.io.File(root, freeName(base) { !java.io.File(root, it).mkdir() })
-
-    /** "Inkstead", "Inkstead 2", ...: the first name [taken] says is free. */
-    fun freeName(base: String, taken: (String) -> Boolean): String {
-        if (!taken(base)) return base
-        var n = 2
-        while (taken("$base $n")) n++
-        return "$base $n"
+    fun makeFreeFolder(root: java.io.File, base: String): java.io.File {
+        for (n in 1..MAX_TRIES) {
+            val folder = java.io.File(root, if (n == 1) base else "$base $n")
+            if (folder.mkdir()) return folder
+            if (!folder.exists()) throw java.io.IOException("can't make a folder in ${root.path}")
+        }
+        throw java.io.IOException("no free folder name for $base")
     }
+
+    /** "Inkstead", "Inkstead 2", ...: the first name [taken] says is free, within [MAX_TRIES] names, or it throws. */
+    fun freeName(base: String, taken: (String) -> Boolean): String {
+        for (n in 1..MAX_TRIES) {
+            val name = if (n == 1) base else "$base $n"
+            if (!taken(name)) return name
+        }
+        throw java.io.IOException("no free folder name for $base")
+    }
+
+    /** How many names ("Name", "Name 2", ...) are tried before it gives up. */
+    const val MAX_TRIES = 1000
 
     /** The name a new library in a folder gets when the field is left empty. */
     const val DEFAULT_NAME = "Inkstead"

@@ -62,8 +62,9 @@ internal object KeptCopies {
         },
     )
 
-    fun read(text: String?): List<KeptCopy> {
-        val list = runCatching { Json.parse(text ?: return emptyList()) }.getOrNull() as? List<*> ?: return emptyList()
+    /** The list stored as [text]; empty when nothing is stored, and null when the text can't be read. */
+    fun read(text: String?): List<KeptCopy>? {
+        val list = runCatching { Json.parse(text ?: return emptyList()) }.getOrNull() as? List<*> ?: return null
         return list.mapNotNull { e ->
             val m = e as? Map<*, *> ?: return@mapNotNull null
             val tree = m["tree"] as? String ?: return@mapNotNull null
@@ -81,6 +82,19 @@ internal object KeptCopies {
             )
         }
     }
+
+    /**
+     * The stored [text] changed by [change], as the text to store and, when the stored text couldn't be read, that text
+     * to keep aside. A list that can't be read is never written over: it is kept aside first.
+     */
+    fun update(text: String?, change: (List<KeptCopy>) -> List<KeptCopy>): Pair<String, String?> {
+        val now = read(text)
+        return write(change(now.orEmpty())) to (if (now == null) text else null)
+    }
+
+    /** [list] with Inkstead's access to [workingCopy]'s folder given up; the entry itself stays. */
+    fun withoutAccess(list: List<KeptCopy>, workingCopy: String): List<KeptCopy> =
+        list.map { if (it.location.workingCopy == workingCopy) it.copy(permissionKept = false) else it }
 
     /** [list] with [location] added once, by its working copy. */
     fun add(list: List<KeptCopy>, location: LibraryLocation, now: Long): List<KeptCopy> =
@@ -130,21 +144,30 @@ class LibraryLocations(private val prefs: SharedPreferences) {
         }
 
     /** Working copies left without proof that they're copied; never deleted, shown on the Library location screen. */
-    var kept: List<KeptCopy>
-        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null))
-        set(value) {
-            prefs.edit().putString(KEY_KEPT, KeptCopies.write(value)).apply()
-        }
+    /** The kept list; empty when it can't be read (then it's kept aside before the next change, never lost). */
+    val kept: List<KeptCopy>
+        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)).orEmpty()
+
+    /** Changes the kept list, one change at a time. A stored list that can't be read is kept aside, not written over. */
+    @Synchronized
+    fun updateKept(change: (List<KeptCopy>) -> List<KeptCopy>): List<KeptCopy> {
+        val (text, aside) = KeptCopies.update(prefs.getString(KEY_KEPT, null), change)
+        val edit = prefs.edit()
+        if (aside != null) edit.putString(KEY_KEPT_UNREAD + System.currentTimeMillis(), aside)
+        edit.putString(KEY_KEPT, text).commit()
+        return KeptCopies.read(text).orEmpty()
+    }
 
     /** Adds [location] to [kept], once. */
     fun keep(location: LibraryLocation, now: Long = System.currentTimeMillis()) {
-        kept = KeptCopies.add(kept, location, now)
+        updateKept { KeptCopies.add(it, location, now) }
     }
 
     /**
      * Forgets the current location. Its working copy goes on the [kept] list unless [proven] says that every change
      * in it is in the cloud folder. The copy itself is never deleted here.
      */
+    @Synchronized
     fun leave(proven: Boolean) {
         val loc = current ?: return
         if (!proven) keep(loc)
@@ -153,6 +176,9 @@ class LibraryLocations(private val prefs: SharedPreferences) {
 
     private companion object {
         const val KEY_KEPT = "cloudFolderKept"
+
+        /** A kept list that couldn't be read, kept aside under this prefix and the time. */
+        const val KEY_KEPT_UNREAD = "cloudFolderKeptUnread."
         const val KEY_TREE = "cloudFolderTree"
         const val KEY_SUBFOLDER = "cloudFolderSubfolder"
         const val KEY_COPY = "cloudFolderWorkingCopy"
@@ -218,10 +244,13 @@ object CloudFolderSync {
      * on another's files. It waits at most [SWITCH_WAIT_MS], then throws [MirrorBusy], and nothing is switched.
      * Cancelling the caller while it waits switches nothing either.
      */
-    suspend fun <T> whileNoRun(block: suspend () -> T): T {
+    suspend fun <T> whileNoRun(block: suspend () -> T): T = whileNoRun(SWITCH_WAIT_MS, block)
+
+    /** [whileNoRun] with its own limit, for tests. */
+    internal suspend fun <T> whileNoRun(waitMs: Long, block: suspend () -> T): T {
         waitingForRun = true
         val got = try {
-            withTimeoutOrNull(SWITCH_WAIT_MS) { mutex.lock() }
+            withTimeoutOrNull(waitMs) { mutex.lock() }
         } finally {
             waitingForRun = false
         }
@@ -290,10 +319,7 @@ object CloudFolderSync {
         val app = app ?: return
         val stillOpen = location?.treeUri == copy.location.treeUri
         if (!stillOpen) releasePermission(app, Uri.parse(copy.location.treeUri))
-        val list = locations?.kept.orEmpty().map {
-            if (it.location.workingCopy == copy.location.workingCopy) it.copy(permissionKept = false) else it
-        }
-        locations?.kept = list
+        val list = locations?.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) } ?: return
         kept = list
     }
 

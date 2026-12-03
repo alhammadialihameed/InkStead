@@ -318,4 +318,24 @@ class FolderMirrorTest {
         assertEquals("Inkstead", CloudFolderText.freeName("Inkstead") { false })
         assertEquals("Inkstead 3", CloudFolderText.freeName("Inkstead") { it == "Inkstead" || it == "Inkstead 2" })
     }
+
+    /** A folder that can't be made stops at once with an error; it never loops looking for a free name. */
+    @Test(timeout = 10_000)
+    fun aFolderThatCantBeMadeStopsWithAnError() {
+        val root = java.io.File(System.getProperty("java.io.tmpdir"), "inkstead-nofolder-" + System.nanoTime())
+        // The parent doesn't exist, so every mkdir fails while nothing is at that name.
+        try {
+            CloudFolderText.makeFreeFolder(java.io.File(root, "missing"), "Inkstead")
+            org.junit.Assert.fail("it made a folder")
+        } catch (e: java.io.IOException) {
+            // Stopped at once, for this reason, not after trying every name.
+            assertTrue(e.message.orEmpty().startsWith("can't make a folder"))
+        }
+        try {
+            CloudFolderText.freeName("Inkstead") { true }
+            org.junit.Assert.fail("it found a name")
+        } catch (e: java.io.IOException) {
+            // Gave up after the limit.
+        }
+    }
 }

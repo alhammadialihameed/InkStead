@@ -14,7 +14,7 @@ class KeptCopiesTest {
     @Test
     fun aKeptCopyIsStoredAsItIs() {
         val list = KeptCopies.add(KeptCopies.add(emptyList(), first, 10L), second, 20L)
-        val back = KeptCopies.read(KeptCopies.write(list))
+        val back = KeptCopies.read(KeptCopies.write(list))!!
         assertEquals(list, back)
         assertTrue(back.all { it.permissionKept })
     }
@@ -28,17 +28,24 @@ class KeptCopiesTest {
 
     @Test
     fun givingUpAccessKeepsTheEntry() {
-        val list = KeptCopies.add(emptyList(), first, 10L).map { it.copy(permissionKept = false) }
-        val back = KeptCopies.read(KeptCopies.write(list))
-        assertEquals(1, back.size)
-        assertEquals(false, back.single().permissionKept)
-        assertEquals(first, back.single().location)
+        val list = KeptCopies.withoutAccess(KeptCopies.add(KeptCopies.add(emptyList(), first, 10L), second, 20L), first.workingCopy)
+        val back = KeptCopies.read(KeptCopies.write(list))!!
+        assertEquals(2, back.size)
+        assertEquals(false, back.first { it.location == first }.permissionKept)
+        assertEquals(true, back.first { it.location == second }.permissionKept)
     }
 
+    /** A stored list that can't be read is never written over: the next change keeps it aside first. */
     @Test
-    fun brokenTextReadsAsNothingKept() {
-        assertTrue(KeptCopies.read(null).isEmpty())
-        assertTrue(KeptCopies.read("{not json").isEmpty())
+    fun aKeptListThatCantBeReadIsKeptAside() {
+        assertTrue(KeptCopies.read(null)!!.isEmpty())
+        assertEquals(null, KeptCopies.read("{not json"))
+        val (text, aside) = KeptCopies.update("{not json") { KeptCopies.add(it, first, 10L) }
+        assertEquals("{not json", aside)
+        assertEquals(listOf(first), KeptCopies.read(text)!!.map { it.location })
+        // A list that reads keeps nothing aside.
+        val (_, none) = KeptCopies.update(text) { KeptCopies.add(it, second, 20L) }
+        assertEquals(null, none)
     }
 
     /** Leaving without a copy needs the proof again in the same hold as the switch; anything else keeps the copy. */
