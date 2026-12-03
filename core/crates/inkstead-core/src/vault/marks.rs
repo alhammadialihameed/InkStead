@@ -161,6 +161,11 @@ fn unique_token() -> String {
 pub(crate) static FAIL_NEXT_OPENED: std::sync::Mutex<Vec<String>> =
     std::sync::Mutex::new(Vec::new());
 
+/// Tests only: the next migration fails, for the test that it never fails an unlock.
+#[cfg(test)]
+pub(crate) static FAIL_MIGRATION: std::sync::Mutex<Vec<std::path::PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// Tests only: these items act as an app before E5 would: no marks are written for them.
 #[cfg(test)]
 pub(crate) static OLDER_APP_ITEMS: std::sync::Mutex<Vec<String>> =

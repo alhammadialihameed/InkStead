@@ -272,8 +272,11 @@ impl Library {
         let _guard = self.lock_tree();
         let vault = self.log().vault();
         vault.set_sealed(Self::sealed_items(&self.tree()));
-        // E5: before anything reseals, items decrypted before E5 get their marks once.
-        self.migrate_decryption_marks()?;
+        // E5: before anything reseals, items decrypted before E5 get their marks once. Best effort: it never fails the
+        // unlock, and a pass that didn't finish runs again at the next unlock (its flag is set only after a full pass).
+        if self.migrate_decryption_marks().is_err() {
+            crate::crash::log_event("marks_migration.failed", None);
+        }
         if self.log().needs_reseal()? {
             let drop = crate::history::pruned_docs(self.log())?;
             self.log().reseal(&drop)?;
@@ -892,6 +895,16 @@ impl Library {
             || !matches!(self.encryption_setting(), Ok(Some(_)))
         {
             return Ok(());
+        }
+        #[cfg(test)]
+        {
+            let mut fail = super::marks::FAIL_MIGRATION
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some(i) = fail.iter().position(|p| p.as_path() == self.root()) {
+                fail.remove(i);
+                return Err(Error::InvalidArgument("test: the migration fails".into()));
+            }
         }
         let vault = self.log().vault();
         let tree = self.tree();

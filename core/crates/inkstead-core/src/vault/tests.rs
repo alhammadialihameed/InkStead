@@ -2067,3 +2067,25 @@ fn the_migration_skips_an_item_with_any_mark() {
         marks::SealState::Sealed
     );
 }
+
+/// E5 (independent MUST): a migration that fails never fails the unlock, and runs again at the next one.
+#[test]
+fn a_failing_migration_never_fails_the_unlock() {
+    let (d, id, _) = decrypted_before_e5();
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    marks::FAIL_MIGRATION
+        .lock()
+        .unwrap()
+        .push(d.root().to_owned());
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(d.lib.log().vault().is_unlocked());
+    assert!(d.lib.cache.get(super::library::MARKS_MIGRATED).is_none());
+    // The next unlock runs it again.
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+}
