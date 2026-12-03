@@ -396,4 +396,12 @@
     <string name="kb_try_again">Try again</string>
     <string name="kb_not_saved">Not saved. Your text is still here.</string>
     <string name="kb_discard_typed">Tap Cancel again to throw away what you typed.</string>
+    <string name="kb_txt_changed">Not saved: the file changed somewhere else. Your text is still here.</string>
+    <string name="kb_copy_my_text">Copy my text</string>
+    <string name="kb_show_file_text">Show the file\'s text</string>
+    <string name="kb_replace_with_mine">Replace with mine</string>
+    <string name="kb_show_file_text_ask">Show the file\'s text? What you typed here goes, unless you copied it.</string>
+    <string name="kb_show_file_line">Show the file\'s line</string>
+    <string name="kb_file_line_now">In the file now:</string>
+    <string name="kb_line_gone">This line isn\'t in the file any more. Your text is still here.</string>
 </resources>

@@ -453,4 +453,12 @@
     <string name="kb_try_again">حاول مرة أخرى</string>
     <string name="kb_not_saved">لم يُحفظ. نصّك ما زال هنا.</string>
     <string name="kb_discard_typed">اضغط «إلغاء» مرة أخرى للتخلّص مما كتبته.</string>
+    <string name="kb_txt_changed">لم يُحفظ: تغيّر الملف في مكان آخر. نصك ما زال هنا.</string>
+    <string name="kb_copy_my_text">نسخ نصي</string>
+    <string name="kb_show_file_text">عرض نص الملف</string>
+    <string name="kb_replace_with_mine">الاستبدال بنصي</string>
+    <string name="kb_show_file_text_ask">هل تريد عرض نص الملف؟ سيضيع ما كتبته هنا ما لم تنسخه.</string>
+    <string name="kb_show_file_line">عرض السطر من الملف</string>
+    <string name="kb_file_line_now">في الملف الآن:</string>
+    <string name="kb_line_gone">لم يعد هذا السطر في الملف. نصك ما زال هنا.</string>
 </resources>

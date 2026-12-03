@@ -51,6 +51,79 @@ object TextFiles {
     /** One save thread for every text file: a save that started finishes before the next one runs. */
     val saves: ExecutorSaveScheduler by lazy { ExecutorSaveScheduler() }
 
+    /**
+     * Text typed in the text view that isn't in the file yet, by path. It stays when the view closes and is offered
+     * again on the next open, so leaving never throws typing away. Kept in memory only, for as long as the app runs.
+     */
+    val unsaved = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** What a save of typed text did. */
+    sealed interface SaveResult {
+        data object Saved : SaveResult
+
+        /** Nothing was written; [fileNow] is what the file has now, null when that can't be read. */
+        data class Refused(val fileNow: String?) : SaveResult
+    }
+
+    /**
+     * The text view's saves of one open file. Each save names the text it was made from and is refused when the file
+     * changed since; a refused one keeps the typed text in [unsaved]. After a refusal the person chooses: the file's
+     * text ([takeFile]) or theirs over it ([replace], refused again if the file changed once more).
+     */
+    class TypedText internal constructor(
+        private val path: String,
+        private val handle: NoteHandle,
+        opened: String,
+        private val scheduler: org.inkstead.app.ink.SaveScheduler,
+    ) {
+        constructor(path: String, handle: NoteHandle, opened: String) : this(path, handle, opened, saves)
+
+        private val saved = java.util.concurrent.atomic.AtomicReference<String?>(opened)
+
+        /** Saves [text] after [delayMs], on the save thread; [done] runs there too. */
+        fun save(text: String, delayMs: Long, done: (SaveResult) -> Unit) =
+            scheduler.schedule(path, delayMs) { done(write(saved.get(), text)) }
+
+        /** "Replace with mine": [text] over [fileText], the file's text that was shown. */
+        fun replace(fileText: String, text: String, done: (SaveResult) -> Unit) =
+            scheduler.schedule(path, 0) { done(write(fileText, text)) }
+
+        /** "Show the file's text": the file's text is the base from now on, and the typed text is let go. */
+        fun takeFile(fileText: String) {
+            saved.set(fileText)
+            unsaved.remove(path)
+        }
+
+        private fun write(expected: String?, text: String): SaveResult = try {
+            saveWhole(handle, expected, text)
+            saved.set(text)
+            unsaved.remove(path)
+            SaveResult.Saved
+        } catch (e: Exception) {
+            unsaved[path] = text
+            SaveResult.Refused(runCatching { handle.text() }.getOrNull())
+        }
+    }
+
+    /** What [certainlyMissing] needs to know about a cloud folder; null for a library that isn't in one. */
+    internal data class CloudState(val reachable: Boolean, val checking: Boolean, val bringing: Boolean)
+
+    /**
+     * True only when it's certain that no file named [name] is there: the core's lookup failed ([coreFinds] false),
+     * a fresh listing of its folder worked ([names] not null) without that name in any form, and a cloud folder is
+     * reachable, settled and not still bringing files.
+     */
+    internal fun certainlyMissing(coreFinds: Boolean, names: Array<String>?, name: String, cloud: CloudState?): Boolean {
+        if (coreFinds) return false
+        if (names == null) return false
+        val wanted = nfc(name)
+        if (names.any { nfc(it).equals(wanted, ignoreCase = true) }) return false
+        if (cloud != null && (!cloud.reachable || cloud.checking || cloud.bringing)) return false
+        return true
+    }
+
+    private fun nfc(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
+
     internal fun store(repository: InkRepository): Store =
         LibraryStore(repository.library, File(repository.libraryRoot), repository.inCloudFolder)
 
@@ -67,6 +140,20 @@ object TextFiles {
         is Read.Text -> r.text
         Read.Missing -> ""
         is Read.Unreadable -> null
+    }
+
+    /** Line [line] (from 0) of the file as it is now; null when it can't be read or has no such line. */
+    fun lineOrNull(repository: InkRepository, path: String, line: Int): String? =
+        (read(repository, path) as? Read.Text)?.text?.split('\n')?.getOrNull(line)?.removeSuffix("\r")
+
+    /**
+     * Refuses (throws [Refused]) unless the file can be read or there's certainly none, before a core call that
+     * writes to it and would make it when it isn't found (adding a task or a day, archiving).
+     */
+    fun requireReadable(repository: InkRepository, path: String) = requireReadable(store(repository), path)
+
+    internal fun requireReadable(store: Store, path: String) {
+        if (read(store, path) is Read.Unreadable) throw Refused("can't read $path")
     }
 
     /** Opens the file for editing, making it only when there is certainly none. Throws [Refused] otherwise. */
@@ -142,19 +229,15 @@ object TextFiles {
 
         override fun certainlyMissing(path: String): Boolean {
             stub?.let { return !it.hasTextFile(path) }
-            // The core's lookup must fail ...
-            if (runCatching { library.item(path) }.isSuccess) return false
-            // ... a fresh listing of its folder on disk must work and not have the name ...
-            val names = File(root, LibraryPaths.parentOf(path)).list() ?: return false
-            val name = nfc(LibraryPaths.fileName(path))
-            if (names.any { nfc(it).equals(name, ignoreCase = true) }) return false
-            // ... and in a cloud folder, the folder must be reachable, settled and not still bringing it.
-            if (cloud) {
-                if (!CloudFolderSync.reachable || CloudFolderSync.checking) return false
+            val coreFinds = runCatching { library.item(path) }.isSuccess
+            val names = if (coreFinds) null else File(root, LibraryPaths.parentOf(path)).list()
+            val state = if (!cloud) {
+                null
+            } else {
                 val status = CloudFolderSync.status
-                if (status.notLocal.isNotEmpty() || status.waiting.isNotEmpty()) return false
+                CloudState(CloudFolderSync.reachable, CloudFolderSync.checking, status.notLocal.isNotEmpty() || status.waiting.isNotEmpty())
             }
-            return true
+            return certainlyMissing(coreFinds, names, LibraryPaths.fileName(path), state)
         }
 
         override fun create(path: String): NoteHandle {
@@ -172,6 +255,5 @@ object TextFiles {
             }
         }
 
-        private fun nfc(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
     }
 }

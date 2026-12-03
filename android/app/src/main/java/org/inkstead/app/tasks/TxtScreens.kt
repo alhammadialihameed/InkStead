@@ -103,6 +103,7 @@ import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonRow
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkTextField
 
@@ -160,38 +161,55 @@ private class StyledTransformation(private val styled: AnnotatedString) : Visual
 @Composable
 private fun TxtTextView(repository: InkRepository, path: String, spansOf: (String) -> List<TxtSpan>, onChanged: () -> Unit) {
     val ink = LocalInkColors.current
-    var handle by remember(path) { mutableStateOf<NoteHandle?>(null) }
+    var typed by remember(path) { mutableStateOf<TextFiles.TypedText?>(null) }
     var text by remember(path) { mutableStateOf<String?>(null) }
     var unreadable by remember(path) { mutableStateOf(false) }
     var notSaved by remember(path) { mutableStateOf(false) }
+    // After a refusal: what the file has now, for "Show the file's text" and "Replace with mine".
+    var fileNow by remember(path) { mutableStateOf<String?>(null) }
     var attempt by remember(path) { mutableIntStateOf(0) }
-    // The file's text as it was opened or last saved: a save is refused when the file changed since.
-    val saved = remember(path) { java.util.concurrent.atomic.AtomicReference<String?>(null) }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     LaunchedEffect(path, attempt) {
         val h = withContext(Dispatchers.IO) { runCatching { TextFiles.openForEditing(repository, path) }.getOrNull() }
         val opened = withContext(Dispatchers.IO) { h?.let { runCatching { it.text() }.getOrNull() } }
-        handle = h
-        saved.set(opened)
         unreadable = opened == null
-        // No field until the file is open: a file that couldn't be opened is never shown as empty.
-        text = opened
+        if (h == null || opened == null) {
+            // No field until the file is open: a file that couldn't be opened is never shown as empty.
+            typed = null
+            text = null
+            return@LaunchedEffect
+        }
+        typed = TextFiles.TypedText(path, h, opened)
+        // Typing that wasn't saved last time is offered again, next to the file's text.
+        val kept = TextFiles.unsaved[path]?.takeIf { it != opened }
+        if (kept == null) TextFiles.unsaved.remove(path)
+        text = kept ?: opened
+        notSaved = kept != null
+        fileNow = if (kept != null) opened else null
+    }
+
+    fun result(r: TextFiles.SaveResult) {
+        main.post {
+            when (r) {
+                TextFiles.SaveResult.Saved -> {
+                    notSaved = false
+                    fileNow = null
+                    onChanged()
+                }
+                is TextFiles.SaveResult.Refused -> {
+                    notSaved = true
+                    fileNow = r.fileNow
+                }
+            }
+        }
     }
 
     /** Saves [t] a second after the last keystroke, on the one save thread, so an older save never wins. */
     fun save(t: String, delayMs: Long) {
-        val h = handle ?: return
-        TextFiles.saves.schedule(path, delayMs) {
-            val ok = runCatching { TextFiles.saveWhole(h, saved.get(), t) }.isSuccess
-            if (ok) saved.set(t)
-            main.post {
-                notSaved = !ok
-                if (ok) onChanged()
-            }
-        }
+        typed?.save(t, delayMs, ::result)
     }
     DisposableEffect(path) {
-        // A waiting save runs now, still on the save thread.
+        // A waiting save runs now, on the save thread; this doesn't wait for it. A refused one keeps the text.
         onDispose { TextFiles.saves.flush() }
     }
     if (unreadable) {
@@ -202,7 +220,19 @@ private fun TxtTextView(repository: InkRepository, path: String, spansOf: (Strin
     val spans = remember(t) { runCatching { spansOf(t) }.getOrDefault(emptyList()) }
     val shown = styled(t, spans)
     Column(Modifier.fillMaxSize()) {
-        if (notSaved) TxtNotSaved()
+        if (notSaved) {
+            TxtNotSaved(
+                mine = t,
+                fileNow = fileNow,
+                onShowFile = { file ->
+                    typed?.takeFile(file)
+                    text = file
+                    notSaved = false
+                    fileNow = null
+                },
+                onReplace = { file -> typed?.replace(file, t, ::result) },
+            )
+        }
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
             BasicTextField(
                 value = t,
@@ -233,16 +263,53 @@ private fun TxtUnreadable(modifier: Modifier, onRetry: () -> Unit) {
     }
 }
 
-/** The text on screen isn't in the file yet; it stays here and is saved with the next change. */
+/**
+ * The text on screen isn't in the file yet; it stays here, also after leaving. Copy my text puts it on the clipboard.
+ * When the file changed elsewhere ([fileNow] read), the person picks: the file's text (asked first, as their typing
+ * goes) or theirs over it, which is refused again if the file changed once more.
+ */
 @Composable
-private fun TxtNotSaved() {
+private fun TxtNotSaved(mine: String, fileNow: String?, onShowFile: (String) -> Unit, onReplace: (String) -> Unit) {
     val ink = LocalInkColors.current
-    Text(
-        stringResource(R.string.kb_not_saved),
-        style = MaterialTheme.typography.bodySmall,
-        color = ink.danger,
-        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1).testTag("txtNotSaved"),
-    )
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var asking by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s1).testTag("txtNotSaved")) {
+        Text(
+            stringResource(if (fileNow != null) R.string.kb_txt_changed else R.string.kb_not_saved),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.danger,
+        )
+        InkButtonRow {
+            InkButton(
+                stringResource(R.string.kb_copy_my_text),
+                { clipboard.setText(androidx.compose.ui.text.AnnotatedString(mine)) },
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("txtCopyMine"),
+            )
+            if (fileNow != null) {
+                InkButton(stringResource(R.string.kb_show_file_text), { asking = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("txtShowFile"))
+                InkButton(stringResource(R.string.kb_replace_with_mine), { onReplace(fileNow) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("txtReplace"))
+            }
+        }
+    }
+    if (asking && fileNow != null) {
+        InkAlertDialog(
+            onDismissRequest = { asking = false },
+            text = { Text(stringResource(R.string.kb_show_file_text_ask)) },
+            confirmButton = {
+                InkButton(
+                    stringResource(R.string.kb_show_file_text),
+                    {
+                        asking = false
+                        onShowFile(fileNow)
+                    },
+                    style = InkButtonStyle.QuietDanger,
+                    modifier = Modifier.testTag("txtShowFileConfirm"),
+                )
+            },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { asking = false }, style = InkButtonStyle.Quiet) },
+        )
+    }
 }
 
 /** A view switch for the title bar: list or text. */
@@ -319,6 +386,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     ViewToggle(textView) { textView = !textView }
                     TodoMenu(menu, { menu = it }) {
                         change {
+                            withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
                             snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
@@ -330,6 +398,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     ViewToggle(textView) { textView = !textView }
                     TodoMenu(menu, { menu = it }) {
                         change {
+                            withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
                             snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
@@ -377,8 +446,12 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                         }
                     }
                 }
-                TodoInputBar(projects, contexts) { line, done ->
-                    change(onResult = done) { repository.know { todoAdd(path, line) } }
+                // Only on a file that was read, or that is certainly not there yet: never one that couldn't be read.
+                TodoInputBar(projects, contexts, enabled = text != null && !unreadable) { line, done ->
+                    change(onResult = done) {
+                        withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
+                        repository.know { todoAdd(path, line) }
+                    }
                 }
             }
         }
@@ -402,12 +475,13 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                 editing = null
                 editNotSaved = false
             },
-            onDelete = {
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, task.raw, null) } }
+            onDelete = { from ->
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, from, null) } }
             },
-            onSave = { line ->
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, task.raw, line) } }
+            onSave = { from, line ->
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, from, line) } }
             },
+            reload = { withContext(Dispatchers.IO) { TextFiles.lineOrNull(repository, path, task.line) } },
         )
     }
 }
@@ -491,7 +565,7 @@ private fun TodoRow(task: TodoTask, today: LocalDate, onToggle: () -> Unit, onEd
 
 /** The bar that adds a line to todo.txt, completing +projects and @contexts. */
 @Composable
-private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: (String, (Boolean) -> Unit) -> Unit) {
+private fun TodoInputBar(projects: List<String>, contexts: List<String>, enabled: Boolean = true, onAdd: (String, (Boolean) -> Unit) -> Unit) {
     val ink = LocalInkColors.current
     var input by remember { mutableStateOf("") }
     val word = input.substringAfterLast(' ')
@@ -503,7 +577,7 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: 
     // What was typed stays until the task was added; a failed add keeps it for another try.
     fun add() {
         val line = input.trim()
-        if (line.isEmpty()) return
+        if (line.isEmpty() || !enabled) return
         onAdd(line) { ok -> if (ok && input.trim() == line) input = "" }
     }
     Surface(color = ink.surfaceRaised, modifier = Modifier.fillMaxWidth().imePadding()) {
@@ -518,30 +592,39 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: 
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2)) {
                 InkTextField(input, { input = it }, stringResource(R.string.kb_todo_input), modifier = Modifier.weight(1f).testTag("todoInput"), showLabel = false, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
-                KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_task), enabled = input.isNotBlank(), tag = "todoAdd") { add() }
+                KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_task), enabled = enabled && input.isNotBlank(), tag = "todoAdd") { add() }
             }
         }
     }
 }
 
 /**
- * Edits one raw line of a .txt file. When [notSaved], the last Done or Delete was refused: the typed text stays,
- * Done tries again, and Cancel asks once before it throws the text away.
+ * Edits one raw line of a .txt file. When [notSaved], the last Done or Delete was refused: the typed text stays, with
+ * Copy my text and Show the file's line, which reads that line again ([reload]: null when it's gone) and shows it.
+ * Done then tries again over the line shown. Cancel asks once before it throws the text away. [onSave] and
+ * [onDelete] get the line the edit is made from.
  */
 @Composable
 private fun LineEditDialog(
     title: String,
     initial: String,
     onDismiss: () -> Unit,
-    onDelete: (() -> Unit)?,
-    onSave: (String) -> Unit,
+    onDelete: ((String) -> Unit)?,
+    onSave: (String, String) -> Unit,
     notSaved: Boolean = false,
+    reload: (suspend () -> String?)? = null,
 ) {
     val ink = LocalInkColors.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(initial) }
+    // The line this edit is made from: the one first shown, or the file's line after Show the file's line.
+    var base by remember { mutableStateOf(initial) }
+    var fileShown by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
     var discardAsked by remember { mutableStateOf(false) }
     val dismiss: () -> Unit = {
-        if (notSaved && text != initial && !discardAsked) {
+        if (notSaved && text != base && !discardAsked) {
             discardAsked = true
         } else {
             onDismiss()
@@ -562,25 +645,66 @@ private fun LineEditDialog(
                 )
                 if (notSaved) {
                     Text(
-                        stringResource(if (discardAsked) R.string.kb_discard_typed else R.string.kb_not_saved),
+                        stringResource(
+                            when {
+                                discardAsked -> R.string.kb_discard_typed
+                                gone -> R.string.kb_line_gone
+                                else -> R.string.kb_not_saved
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = ink.danger,
                         modifier = Modifier.padding(top = Spacing.s2).testTag("lineNotSaved"),
                     )
+                    if (fileShown) {
+                        Text(stringResource(R.string.kb_file_line_now), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = Spacing.s2))
+                        Text(
+                            base,
+                            style = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                            color = ink.onSurface,
+                            modifier = Modifier.testTag("lineInFile"),
+                        )
+                    }
+                    InkButtonRow(Modifier.padding(top = Spacing.s2)) {
+                        InkButton(
+                            stringResource(R.string.kb_copy_my_text),
+                            { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) },
+                            style = InkButtonStyle.Quiet,
+                            modifier = Modifier.testTag("lineCopyMine"),
+                        )
+                        if (reload != null) {
+                            InkButton(
+                                stringResource(R.string.kb_show_file_line),
+                                {
+                                    scope.launch {
+                                        val fresh = runCatching { reload() }.getOrNull()
+                                        gone = fresh == null
+                                        if (fresh != null) {
+                                            base = fresh
+                                            fileShown = true
+                                        }
+                                    }
+                                },
+                                style = InkButtonStyle.Quiet,
+                                modifier = Modifier.testTag("lineShowFile"),
+                            )
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             InkButton(
                 stringResource(if (notSaved) R.string.kb_try_again else R.string.done),
-                { onSave(text) },
+                { onSave(base, text) },
+                enabled = !gone,
                 style = InkButtonStyle.Quiet,
                 modifier = Modifier.testTag("lineSave"),
             )
         },
         dismissButton = {
             Row {
-                if (onDelete != null) InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.Quiet)
+                if (onDelete != null) InkButton(stringResource(R.string.delete), { onDelete(base) }, enabled = !gone, style = InkButtonStyle.Quiet)
                 InkButton(stringResource(R.string.cancel), dismiss, style = InkButtonStyle.Quiet)
             }
         },
@@ -659,14 +783,14 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                         text = { Text(stringResource(R.string.kb_generate_year, anchor.year)) },
                         onClick = {
                             menu = false
-                            change { repository.know { calendarGenerateYear(path, anchor.year) } }
+                            change { withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }; repository.know { calendarGenerateYear(path, anchor.year) } }
                         },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.kb_sort_merge)) },
                         onClick = {
                             menu = false
-                            change { repository.know { calendarSortMerge(path) } }
+                            change { withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }; repository.know { calendarSortMerge(path) } }
                         },
                     )
                 }
@@ -698,7 +822,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     modifier = Modifier.fillMaxWidth().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
                     Text(stringResource(R.string.kb_calendar_unsorted), style = MaterialTheme.typography.bodySmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    InkButton(stringResource(R.string.kb_sort_merge), { change { repository.know { calendarSortMerge(path) } } }, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.kb_sort_merge), { change { withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }; repository.know { calendarSortMerge(path) } } }, style = InkButtonStyle.Quiet)
                 }
             }
             if (view == "week" || view == "month") {
@@ -730,7 +854,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                         stringResource(R.string.kb_calendar_empty),
                         stringResource(R.string.kb_calendar_empty_body),
                         action = stringResource(R.string.kb_generate_year, today.year),
-                        onAction = { change { repository.know { calendarGenerateYear(path, today.year) } } },
+                        onAction = { change { withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }; repository.know { calendarGenerateYear(path, today.year) } } },
                     )
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("calendarList")) {
                         val shownDays = if (view == "week") list else list.filter { it.items.isNotEmpty() || it.date == today.toString() }
@@ -746,7 +870,10 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             }
             if (view != "text") {
                 CalendarInputBar(picked, today, locale, onPick = { picked = it }) { text ->
-                    change { repository.know { calendarAdd(path, picked.toString(), text) } }
+                    change {
+                        withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
+                        repository.know { calendarAdd(path, picked.toString(), text) }
+                    }
                 }
             }
         }
@@ -769,7 +896,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     editNotSaved = false
                 },
                 onDelete = null,
-                onSave = { newLine ->
+                onSave = { from, newLine ->
                     // Closes only after the write worked; a refused one keeps what was typed.
                     change(onResult = { ok ->
                         if (ok) {
@@ -778,8 +905,9 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                         } else {
                             editNotSaved = true
                         }
-                    }) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, day.line, line, newLine) } }
+                    }) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, day.line, from, newLine) } }
                 },
+                reload = { withContext(Dispatchers.IO) { TextFiles.lineOrNull(repository, path, day.line) } },
             )
         }
     }

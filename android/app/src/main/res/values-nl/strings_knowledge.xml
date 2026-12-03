@@ -393,4 +393,12 @@
     <string name="kb_try_again">Opnieuw proberen</string>
     <string name="kb_not_saved">Niet opgeslagen. Je tekst staat er nog.</string>
     <string name="kb_discard_typed">Tik nog eens op Annuleren om je getypte tekst weg te gooien.</string>
+    <string name="kb_txt_changed">Niet bewaard: het bestand is ergens anders gewijzigd. Je tekst staat hier nog.</string>
+    <string name="kb_copy_my_text">Mijn tekst kopiëren</string>
+    <string name="kb_show_file_text">Tekst van het bestand tonen</string>
+    <string name="kb_replace_with_mine">Vervangen door de mijne</string>
+    <string name="kb_show_file_text_ask">Tekst van het bestand tonen? Wat je hier typte verdwijnt, tenzij je het hebt gekopieerd.</string>
+    <string name="kb_show_file_line">Regel uit het bestand tonen</string>
+    <string name="kb_file_line_now">Nu in het bestand:</string>
+    <string name="kb_line_gone">Deze regel staat niet meer in het bestand. Je tekst staat hier nog.</string>
 </resources>
