@@ -353,7 +353,17 @@ impl Library {
             top.clone()
         };
         let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ".zip")?);
-        let tmp = dest.with_extension("zip.inkstead-tmp");
+        // A temporary file of this export's own: a new name with a random part, made only where nothing is,
+        // so no other file (or another export of the same folder) is ever written over or removed.
+        let tmp = dest.with_extension(format!(
+            "zip.{}.inkstead-tmp",
+            crate::util::hex(&crate::sync::crypto::random::<8>())
+        ));
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .at(&tmp)?;
         let result = (|| {
             let mut zip = ZipOut::create(&tmp)?;
             zip.bytes(EXPORT_README, README.as_bytes())?;
@@ -379,7 +389,7 @@ impl Library {
             // A file that appeared under this name since it was chosen is never replaced.
             place_new_file(&tmp, &dest)
         })();
-        // Only this export's own temporary file, whatever happened.
+        // Only this export's own temporary file, made above, whatever happened.
         let _ = fs::remove_file(&tmp);
         result.map(|()| dest)
     }
@@ -979,5 +989,25 @@ mod zip_tree_tests {
         let fresh = dir.path().join("Biology 2.zip");
         place_new_file(&tmp, &fresh).unwrap();
         assert_eq!(fs::read(&fresh).unwrap(), b"new");
+    }
+
+    #[test]
+    fn an_export_never_touches_another_file_by_its_temporary_name() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        // A file by the name exports used for their temporary file before.
+        let other = out.path().join("Biology.zip.inkstead-tmp");
+        fs::write(&other, b"CANARY-TEXT someone else's").unwrap();
+        // A failed export leaves it as it was.
+        {
+            let _fails = TypeFails::at(&lib.root().join("Biology/Cells/Membrane.md"));
+            assert!(lib.export_zip("Biology", out.path(), &options()).is_err());
+        }
+        assert_eq!(fs::read(&other).unwrap(), b"CANARY-TEXT someone else's");
+        // So does one that works, and no temporary file of its own is left.
+        let zip = lib.export_zip("Biology", out.path(), &options()).unwrap();
+        assert!(zip.is_file());
+        assert_eq!(fs::read(&other).unwrap(), b"CANARY-TEXT someone else's");
+        assert_eq!(files_in(out.path()).len(), 2, "{:?}", files_in(out.path()));
     }
 }
