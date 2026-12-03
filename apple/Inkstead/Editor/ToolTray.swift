@@ -99,6 +99,9 @@ struct ToolTray: View {
 
     private var corner: CGFloat { placement.isVertical ? Self.railCorner : 30 }
 
+    /// A rail swatch's tap slot: its 30 pt and the 6 pt gap shared with its neighbours.
+    private static let swatchSlot: CGFloat = 36
+
     private var arrowEdge: Edge {
         switch placement {
         case .top: .top
@@ -133,7 +136,8 @@ struct ToolTray: View {
                 ToolButton(
                     icon: item.icon, label: item.title, id: item.accessibilityID, value: model.toolValue(item),
                     isSelected: model.tool == item.editorTool, vertical: vertical,
-                    dot: item.editorTool?.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) }
+                    dot: item.editorTool?.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) },
+                    opensPenBox: item.editorTool?.pen != nil
                 ) {
                     model.pickToolbarTool(item)
                 }
@@ -169,11 +173,12 @@ struct ToolTray: View {
             toolButtons(vertical: true)
             ForEach(Array(InkPalette.quickColors(for: model.lastPen).prefix(3))) { entry in
                 ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex,
-                            size: 22, ringGap: 2) {
+                            size: 22, ringGap: 2, hitHeight: Self.swatchSlot) {
                     if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
-                // Drawn 22 pt with 4 pt above and below as the design spaces them; still tapped in 44 pt (HIG).
-                .padding(.vertical, (22 + 8 - Tokens.Size.hitTarget) / 2)
+                // Drawn 22 pt with 4 pt above and below as the design spaces them; each is tapped in its own 36 pt
+                // slot (the 30 pt it takes and half the 6 pt gap on each side), so neighbours never share a tap.
+                .padding(.vertical, (22 + 8 - Self.swatchSlot) / 2)
             }
             toolButtons(vertical: true, more: true)
         }
@@ -275,7 +280,7 @@ struct ToolOptionsBar: View {
 
     @Environment(\.inkColors) private var colors
 
-    /// The bar's height: its 8 pt padding around a row of 44 pt controls.
+    /// The bar's least height: its 8 pt padding around a row of 44 pt controls; it grows with large text.
     static let height: CGFloat = 60
 
     /// The chosen tool's name, first in the bar.
@@ -288,17 +293,19 @@ struct ToolOptionsBar: View {
     // soft shadow.
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
+            // The name grows with the text size and wraps (tool-options-panel: labels grow, rows get taller).
             Text(verbatim: title)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(ToolOptionsPanelTokens.title(colors))
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             ToolOptionsContent(model: model)
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.vertical, Tokens.Spacing.s2)
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .background(
             Rectangle()
                 .fill(ToolOptionsPanelTokens.fill(colors))
@@ -685,6 +692,8 @@ private struct ToolButton: View {
     let isSelected: Bool
     var vertical = false
     let dot: Color?
+    /// A pen: tapping it again while chosen opens the pen box.
+    var opensPenBox = false
     let action: () -> Void
 
     /// Larger in e-ink mode (M9).
@@ -738,7 +747,7 @@ private struct ToolButton: View {
     private var railButton: some View {
         // Pressed, the button fills with the tray's highlight (tool-tray-highlight); the pointer highlights it too.
         InkTapArea(pressedFill: true, action: action) {
-            InkIconView(icon: icon, size: 24)
+            InkIconView(icon: icon, size: 24, lineOnly: icon == .more)
                 .foregroundStyle(isSelected ? ToolTrayTokens.selectedIcon(colors) : ToolTrayTokens.icon(colors))
                 .offset(y: -((dot != nil ? 3 : 0) + (isSelected ? 2 : 0)))
                 .frame(width: side, height: side)
@@ -759,6 +768,10 @@ private struct ToolButton: View {
                 .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
         .hoverEffect(.highlight)
+        // More is a 40 pt button in the design (`.btn`); it is still tapped in 44 pt (HIG).
+        .padding(.vertical, icon == .more && !isSelected ? -2 : 0)
+        // The rail has no wheel: tapping the chosen pen again opens the pen box (more colors).
+        .accessibilityHint(isSelected && opensPenBox ? CanvasL10n.tr("Opens more colors and pen settings.") : "")
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
@@ -978,6 +991,8 @@ struct ColorSwatch: View {
     var size: CGFloat = 30
     /// The gap between the swatch and its chosen ring (the side rail: 2 pt, tool-tray `.sw.sel`).
     var ringGap: CGFloat = 1
+    /// The height it is tapped in; 44 pt except where neighbours sit closer (the side rail's slots).
+    var hitHeight: CGFloat = Tokens.Size.hitTarget
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -998,8 +1013,8 @@ struct ColorSwatch: View {
                                                lineWidth: sinksIntoTray ? 2 : 1))
                 .padding(ringGap + 2)
                 .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))
-                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                .contentShape(Circle())
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: hitHeight)
+                .contentShape(hitHeight < Tokens.Size.hitTarget ? AnyShape(Rectangle()) : AnyShape(Circle()))
         }
         .accessibilityLabel(entry.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

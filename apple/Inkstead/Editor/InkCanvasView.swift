@@ -374,6 +374,16 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
     }
 
+    /// Room the tool options bar takes at the top beside a side rail (pt): the page starts under it. A change moves the
+    /// content with it, so what was in view stays in view.
+    var topClearance: CGFloat = 0 {
+        didSet {
+            guard topClearance != oldValue else { return }
+            if didFitInitially, !isWhiteboard { scrollView.contentOffset.y -= topClearance - oldValue }
+            setNeedsLayout()
+        }
+    }
+
     /// The width the page fits in: the view's, without a side rail.
     private var fitWidth: CGFloat { max(1, bounds.width - sideClearance.left - sideClearance.right) }
 
@@ -615,7 +625,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// whole page above the tool tray (PAG-09: fit to screen).
     private var fitScale: CGFloat {
         guard isHorizontalFlow else { return fitWidthScale }
-        let height = bounds.height - 2 * Tokens.Spacing.s4 - bottomClearance
+        let height = bounds.height - 2 * Tokens.Spacing.s4 - bottomClearance - topClearance
         return max(0.1, min(fitWidthScale, height / largestPage.height))
     }
 
@@ -700,20 +710,21 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // Side by side: room for the outer pages to rest centred, and the
             // pages centred above the tool tray.
             let zoom = scrollView.zoomScale
-            let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
+            let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - topClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
-                top: vertical, left: sideClearance.left + max(0, (fitWidth - leftmost.width * zoom) / 2),
+                top: vertical + topClearance, left: sideClearance.left + max(0, (fitWidth - leftmost.width * zoom) / 2),
                 bottom: vertical + bottomClearance + keyboardOverlap, right: sideClearance.right + max(0, (fitWidth - rightmost.width * zoom) / 2)
             )
             return
         }
         let content = CGSize(width: contentSize.width * scrollView.zoomScale, height: contentSize.height * scrollView.zoomScale)
         let horizontal = max(0, (fitWidth - content.width) / 2)
-        let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
+        let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - topClearance - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        // Beside a side rail the page centres in the width next to it, and scrolls clear of it.
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: sideClearance.left + horizontal, bottom: bottom,
+        // Beside a side rail the page centres in the width next to it and under its options bar, and scrolls clear
+        // of both.
+        scrollView.contentInset = UIEdgeInsets(top: vertical + topClearance, left: sideClearance.left + horizontal, bottom: bottom,
                                                right: sideClearance.right + horizontal)
         // A page that fits across sits where its inset puts it, also when a side rail came or went.
         if content.width <= fitWidth + 0.5, abs(scrollView.contentOffset.x + scrollView.contentInset.left) > 0.5 {
@@ -2341,11 +2352,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             // In read mode nothing draws and the pen scrolls (#193).
             readMode: readOnly,
             holdToShape: CanvasSettings.shared.holdToShape,
-            // The writing hand's palm rests on its side of the pen (PEN-31); not chosen works as right, as Settings says.
-            writingHand: WritingHandSetting.shared.hand ?? .right
+            // The writing hand's palm rests next to the pen (PEN-31).
+            writingHand: Self.palmSide(for: WritingHandSetting.shared.hand)
         ))
         touchState.model.setWhiteboard(whiteboard)
     }
+
+    /// The hand the touch rules get: the one chosen in Settings, or none while it was never chosen, so the palm area
+    /// covers both sides of the pen (a left hand that never said so has its palm left of the tip).
+    static func palmSide(for setting: WritingHand?) -> WritingHand? { setting }
 
     /// A finger tap waits until it is not the first tap of a double tap.
     func waitForDoubleTap(_ doubleTap: UIGestureRecognizer) {

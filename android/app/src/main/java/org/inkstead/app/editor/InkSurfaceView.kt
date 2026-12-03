@@ -1344,8 +1344,9 @@ class InkSurfaceView(
                 readMode = reading,
                 // Hold to shape (PEN-18, #196) is a canvas setting.
                 holdToShape = canvasController?.state?.prefs?.holdToShape ?: HoldToShape.Short,
-                // A finger on the writing hand's side of the pen is its palm; not set works as right (UI-06).
-                writingHand = settings.writingHand ?: org.inkstead.app.ui.WritingHand.Right,
+                // A finger in the palm area next to the pen is the writing hand's palm (UI-06); with no
+                // hand set the area covers both sides of the pen.
+                writingHand = settings.writingHand,
             ),
         )
         touchModel.setWhiteboard(controller?.state?.currentPage?.isWhiteboard == true)

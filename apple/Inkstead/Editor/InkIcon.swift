@@ -102,7 +102,8 @@ enum InkIcon: String {
         }
     }
 
-    var lineWidth: CGFloat { self == .more ? 2.5 : 1.75 }
+    // The design draws More's dots with a 3 px stroke (tool-tray `.btn`).
+    var lineWidth: CGFloat { self == .more ? 3 : 1.75 }
 
     static func forTool(_ tool: InkTool) -> InkIcon {
         switch tool {
@@ -134,9 +135,11 @@ private struct IconShape: Shape {
 struct InkIconView: View {
     let icon: InkIcon
     var size: CGFloat = 22
+    /// Draws the design's line icon even where Apple has a symbol (the side rail's More: tool-tray `.tt.rail`).
+    var lineOnly = false
 
     var body: some View {
-        if let symbol = icon.systemImage {
+        if !lineOnly, let symbol = icon.systemImage {
             // One weight and scale in every bar: regular, at the size of the line icon it stands in for.
             Image(systemName: symbol)
                 .font(.system(size: size * 0.82, weight: .regular))
@@ -157,6 +160,9 @@ struct InkIconView: View {
             // The filled icons of design/icons (play: Ali's choice, #650) fill the same path as well.
             .background { if icon.isFilled { shape.fill() } }
             .frame(width: size, height: size)
+            // Inkstead's own icons (the pens, eraser, lasso, ...) never flip in Arabic: they are drawn objects, not
+            // directions (tool-tray: "Pens, icons and the wheel don't flip").
+            .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
     }
 }

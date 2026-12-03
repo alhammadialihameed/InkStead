@@ -114,6 +114,8 @@ struct NotebookEditorView: View {
     /// The tab this editor shows, in the workspace (M9).
     @Environment(\.workspacePane) private var pane
 
+    /// The tool options bar's height beside a side rail; it grows with the text size.
+    @State private var optionsBarHeight: CGFloat = ToolOptionsBar.height
     private var isCompact: Bool { sizeClass == .compact }
 
     /// "Lock now" for a locked notebook (M9, PAG-25); nil for the others.
@@ -531,6 +533,11 @@ struct NotebookEditorView: View {
     /// Where this device keeps the toolbar (M9); it floats on a phone.
     /// What the top trailing cards (tape, the planner's Today) keep clear of: a side rail on the trailing edge, and
     /// the tool options bar at the top of the canvas beside a rail (tool-tray, Side rail).
+    /// Whether the chosen tool's options show in the bar at the top of the canvas (beside a side rail).
+    private var showsRailOptions: Bool {
+        !isCompact && !model.isReadOnly && model.strokeReplay == nil && placement.isVertical && model.hasRailOptions
+    }
+
     /// The side rail's room at the screen's left or right: its 12 pt inset and its width (tool-tray, Side rail).
     private var railSideClearance: (left: CGFloat, right: CGFloat) {
         guard !isCompact, !model.isReadOnly, model.strokeReplay == nil, placement.isVertical else { return (0, 0) }
@@ -540,7 +547,7 @@ struct NotebookEditorView: View {
 
     private var railClearance: EdgeInsets {
         guard !isCompact, !model.isReadOnly, model.strokeReplay == nil, placement.isVertical else { return EdgeInsets() }
-        let options: CGFloat = model.hasRailOptions ? ToolOptionsBar.height : 0
+        let options: CGFloat = model.hasRailOptions ? max(ToolOptionsBar.height, optionsBarHeight) : 0
         let rail: CGFloat = placement.edge(in: direction) == .trailing ? ToolTray.railWidth + Tokens.Spacing.s3 : 0
         return EdgeInsets(top: options, leading: 0, bottom: 0, trailing: rail)
     }
@@ -551,7 +558,7 @@ struct NotebookEditorView: View {
 
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
-            InkCanvas(model: model, sideClearance: railSideClearance)
+            InkCanvas(model: model, sideClearance: railSideClearance, topClearance: showsRailOptions ? optionsBarHeight : 0)
                 .ignoresSafeArea(edges: .bottom)
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
@@ -591,8 +598,9 @@ struct NotebookEditorView: View {
                     )
                 // With a side rail the chosen tool's options sit in one bar across the top of the canvas
                 // (tool-options-panel, "Options bar with the side rail"), up to the rail's room.
-                if !isCompact, placement.isVertical, model.hasRailOptions {
+                if showsRailOptions {
                     ToolOptionsBar(model: model)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { optionsBarHeight = $0 }
                         .padding(placement.edge(in: direction) == .leading ? .leading : .trailing, ToolTray.railWidth + 2 * Tokens.Spacing.s3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(.inkFade)
@@ -761,6 +769,8 @@ struct InkCanvas: UIViewRepresentable {
     let model: NotebookEditorModel
     /// Room a side rail takes at the screen's left and right (pt).
     var sideClearance: (left: CGFloat, right: CGFloat) = (0, 0)
+    /// Room the tool options bar takes at the top (pt).
+    var topClearance: CGFloat = 0
 
     @Environment(\.inkColors) private var colors
 
@@ -785,6 +795,7 @@ struct InkCanvas: UIViewRepresentable {
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
         view.sideClearance = sideClearance
+        view.topClearance = topClearance
         view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
         view.updateFingerMode()

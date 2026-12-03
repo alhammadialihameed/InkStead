@@ -130,6 +130,23 @@ final class HeldFingerTests: XCTestCase {
         }
     }
 
+    /// The page passes no hand while none was chosen: a left hand that never said so rests its small palm 60 pt left
+    /// of the tip, and that is never the held finger.
+    @MainActor
+    func testWithNoHandChosenTheLeftHandsPalmIsNoHeldFinger() {
+        XCTAssertNil(InkPageView.palmSide(for: nil), "not set was sent as a hand")
+        XCTAssertEqual(InkPageView.palmSide(for: .left), .left)
+        for model in models() {
+            var rules = PageTouchRules()
+            rules.writingHand = InkPageView.palmSide(for: nil)
+            model.setRules(rules)
+            _ = model.touch(id: 1, pointer: .pen, phase: .down, at: CGPoint(x: 500, y: 300), radius: nil, timeMS: 0, onObject: false)
+            let palm = model.touch(id: 2, pointer: .finger, phase: .down, at: CGPoint(x: 440, y: 330), radius: 8, timeMS: 40, onObject: false)
+            XCTAssertEqual(palm, .palm, "\(type(of: model))")
+            XCTAssertNil(model.heldFinger, "\(type(of: model))")
+        }
+    }
+
     /// #182: fingers scroll and the pen grazes the glass next to them: they stay a scroll, so the scroll goes on
     /// once the pen lifts.
     func testAPenGrazingTheGlassDuringAScrollNeverFreezesIt() {

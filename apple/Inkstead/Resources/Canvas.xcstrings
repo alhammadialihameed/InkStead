@@ -9469,6 +9469,29 @@
         }
       }
     },
+    "Opens more colors and pen settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح مزيدًا من الألوان وإعدادات القلم."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens more colors and pen settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opent meer kleuren en peninstellingen."
+          }
+        }
+      }
+    },
     "Typing starts a text box" : {
       "extractionState" : "manual",
       "localizations" : {

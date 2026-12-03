@@ -3219,8 +3219,12 @@ export struct PageCanvas {
     rules.readMode = this.controller?.canvas.readMode === true;
     rules.holdToShape = this.settings.holdToShape;
     rules.palmRadiusPt = palmRadiusFor(DeviceSettings.palmSize());
-    // A finger on the writing hand's side of the pen is its palm; not set works as right (UI-06).
-    rules.writingHand = DeviceSettings.writingHand() === 'left' ? 'left' : 'right';
+    // A finger in the palm area next to the pen is the writing hand's palm (UI-06); with no hand set the area
+    // covers both sides of the pen.
+    const hand = DeviceSettings.writingHand();
+    if (hand === 'left' || hand === 'right') {
+      rules.writingHand = hand;
+    }
     this.touches.setRules(rules);
     this.touches.setWhiteboard(this.isBoard());
   }
