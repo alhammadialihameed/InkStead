@@ -3035,6 +3035,10 @@
     {
       "name": "library_not_switched",
       "value": "De bibliotheek kon niet worden gewisseld: %s"
+    },
+    {
+      "name": "library_tablet_open",
+      "value": "De bibliotheek op deze tablet is open. Die in de map niet: Inkstead probeert die bij de volgende start opnieuw."
     }
   ]
 }

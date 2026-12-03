@@ -42,12 +42,12 @@ export enum LibraryPlace {
  * Where the app's library is opened (STUB-2). A picked cloud folder that's out of reach is still the library's place:
  * it doesn't open and the app shows that, never the library on this tablet in its place. Plain logic.
  */
-export function libraryPlace(chosenPath: string, inCloudFolder: boolean, unreachable: boolean): LibraryPlace {
+export function libraryPlace(chosenPath: string, inCloudFolder: boolean): LibraryPlace {
   if (chosenPath.length === 0) {
     return LibraryPlace.Device;
   }
   if (inCloudFolder) {
-    // Out of reach or not, the picked folder: opening it fails, and the closed screen says so.
+    // Out of reach or not, the picked folder: opening it fails then, and the closed screen says so.
     return LibraryPlace.CloudFolder;
   }
   return LibraryPlace.Folder;
@@ -79,7 +79,7 @@ export interface ClosedScreenActions {
   tryAgain: () => boolean;
   /** Opens the folder picker and the picked folder; true when a library opened. */
   chooseFolder: () => Promise<boolean>;
-  /** Makes the library on this tablet the app's library; true when it opened. */
+  /** Opens the library on this tablet for now, leaving the folder as the library's place; true when it opened. */
   useTablet: () => boolean;
 }
 

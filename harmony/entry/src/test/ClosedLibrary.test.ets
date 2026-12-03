@@ -109,9 +109,9 @@ export default function closedLibraryTest() {
       const sample = (): InkLibrary => StubLibrary.withSamples();
       const real = new StubLibrary();
       // STUB-2: a picked cloud folder out of reach is still where the library is, never the tablet's library.
-      expect(libraryPlace('/cloud/Notes', true, true)).assertEqual(LibraryPlace.CloudFolder);
-      expect(libraryPlace('/cloud/Notes', true, false)).assertEqual(LibraryPlace.CloudFolder);
-      expect(libraryPlace('', false, false)).assertEqual(LibraryPlace.Device);
+      expect(libraryPlace('/cloud/Notes', true)).assertEqual(LibraryPlace.CloudFolder);
+      expect(libraryPlace('/Documents/Notes', false)).assertEqual(LibraryPlace.Folder);
+      expect(libraryPlace('', false)).assertEqual(LibraryPlace.Device);
       // Out of reach: nothing is opened, and the app gets the closed library.
       let opened = false;
       let lost = false;

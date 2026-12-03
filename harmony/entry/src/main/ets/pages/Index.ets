@@ -21,7 +21,8 @@ import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
 import {
-  appLibrary, errorText, libraryFolderUnreachable, libraryOpenFailed, refreshIndex, reopenAppLibrary, repairRecordings
+  appLibrary, errorText, libraryFolderUnreachable, libraryOpenFailed, openTabletLibraryForNow, refreshIndex,
+  reopenAppLibrary, repairRecordings
 } from '../core/CoreBridge';
 import { InkButton, InkButtonVariant } from 'inkdesign';
 import { ClosedScreen, ClosedScreenActions } from '../core/LibraryChoice';
@@ -324,7 +325,7 @@ struct Index {
         return !libraryOpenFailed();
       },
       useTablet: (): boolean => {
-        LibraryLocation.useDevice(context);
+        openTabletLibraryForNow(context);
         return !libraryOpenFailed();
       }
     };
@@ -353,6 +354,8 @@ struct Index {
     try {
       if (this.closedScreen().tapUseTablet()) {
         this.libraryOpened();
+        // The folder's library isn't open; Settings › Library location says so too.
+        this.toast($r('app.string.library_tablet_open'));
       }
     } catch (e) {
       this.toast($r('app.string.library_not_switched', errorText(e)));

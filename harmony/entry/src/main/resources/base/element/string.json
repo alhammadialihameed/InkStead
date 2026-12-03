@@ -3035,6 +3035,10 @@
     {
       "name": "library_not_switched",
       "value": "The library couldn't be switched: %s"
+    },
+    {
+      "name": "library_tablet_open",
+      "value": "The library on this tablet is open. The folder's library isn't: Inkstead tries it again at the next start."
     }
   ]
 }

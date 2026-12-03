@@ -273,7 +273,7 @@ export function libraryDirs(context: common.Context): LibraryDirs {
   }
   const keys = `${context.filesDir}/keys`;
   // STUB-2: a cloud folder out of reach is still the library's place; it doesn't open, and the app says so.
-  if (libraryPlace(chosen, DeviceSettings.libraryInCloudFolder(), folderUnreachable) === LibraryPlace.CloudFolder) {
+  if (libraryPlace(chosen, DeviceSettings.libraryInCloudFolder()) === LibraryPlace.CloudFolder) {
     return new LibraryDirs(chosen, `${context.filesDir}/${indexDirName(chosen)}`, keys, true);
   }
   const leaf = chosen.substring(chosen.lastIndexOf('/') + 1);
@@ -460,7 +460,7 @@ export function isLibraryOpen(): boolean {
  * library's folder stays on disk untouched.
  */
 function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean,
-  folderUri: string = '', cloudFolder: boolean = false): InkLibrary {
+  folderUri: string = '', cloudFolder: boolean = false, keepChoice: boolean = false): InkLibrary {
   const old = library;
   if (old !== undefined && librarySyncs(old)) {
     try {
@@ -484,7 +484,10 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   openFailure = '';
   // Other processes (backup work) can go on again too.
   OpenFailureStore.set(context, false);
-  if (native) {
+  if (native && keepChoice) {
+    // For now only (STUB-2): the picked folder stays the library's place, with its own index.
+    prepare(lib, deviceLibraryDirs(context).index);
+  } else if (native) {
     // The default folder keeps its own setting (''), and with it the index folder it always had.
     DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
     if (!isSharedLibraryPath(context, path)) {
@@ -502,6 +505,22 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
     prepare(lib, libraryDirs(context).index);
   }
   return lib;
+}
+
+/**
+ * STUB-2, the closed screen's "Use the library on this tablet": opens the library on this tablet for now. The picked
+ * cloud folder stays the library's place: its choice, its permission and its working copy aren't touched, the next
+ * start tries the folder again, and Settings › Library location shows that the folder's library isn't open.
+ */
+export function openTabletLibraryForNow(context: common.Context): InkLibrary {
+  if (!hasNativeSync()) {
+    throw new Error('This build of the core cannot open another library.');
+  }
+  const device = deviceLibraryDirs(context);
+  ensureDir(device.library);
+  keysReady(device.keys);
+  const lib: InkLibrary = inkstead.openLibraryWith(device.library, device.keys, deviceIdForOpen());
+  return adopt(context, lib, device.library, true, '', false, true);
 }
 
 /**
