@@ -294,6 +294,16 @@ pub(crate) fn opened_items(log: &CrdtLog) -> HashMap<String, HashSet<u64>> {
 /// E5: records in the synced marks what each new sealed pack covers: `<item>/pack/<pack digest>`, with the original
 /// digests as the value. Older versions keep and send the marks as an ordinary document, so no new wire name is needed.
 pub(crate) fn record_packs(log: &CrdtLog, packs: &[(String, u64, Vec<u64>)]) -> Result<()> {
+    #[cfg(test)]
+    {
+        let mut fail = FAIL_RECORD_PACKS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = fail.iter().position(|p| p.as_path() == log.root_for_test()) {
+            fail.remove(i);
+            return Err(crate::error::Error::InvalidArgument(
+                "test: the packs can't be recorded".into(),
+            ));
+        }
+    }
     let marks = Marks::load(log)?;
     {
         let mut txn = marks.state.doc.transact_mut_with(origin::LOCAL_UI);
@@ -312,6 +322,26 @@ pub(crate) fn record_packs(log: &CrdtLog, packs: &[(String, u64, Vec<u64>)]) -> 
     }
     marks.state.flush(log)
 }
+
+/// E5: records in the synced marks every local pack whose sources aren't there yet (a `record_packs` that failed after
+/// its pack was written). Called at each compaction and unlock; a failure is tried again next time.
+pub(crate) fn reconcile_packs(log: &CrdtLog) -> Result<()> {
+    let synced = pack_sources(log);
+    let missing: Vec<(String, u64, Vec<u64>)> = log
+        .local_pack_sources()?
+        .into_iter()
+        .filter(|(_, pack, _)| !synced.contains_key(pack))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    record_packs(log, &missing)
+}
+
+/// Tests only: the next `record_packs` of these logs (by their folder) fails.
+#[cfg(test)]
+pub(crate) static FAIL_RECORD_PACKS: std::sync::Mutex<Vec<std::path::PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
 
 /// E5: every pack the synced marks know of, with the original sealed records it covers. Read again only when the
 /// marks' records changed. Unreadable marks give none, so those packs stay unseen.

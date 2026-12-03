@@ -1042,11 +1042,28 @@ impl CrdtLog {
     /// E5: compacts, then puts what each new sealed pack covers into the synced marks (after the writer is let go),
     /// so other devices learn it with no new wire name.
     fn compact_and_record(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
-        let (packed, packs) = self.compact_with(drop, force)?;
-        if !packs.is_empty() {
-            crate::vault::marks::record_packs(self, &packs)?;
-        }
+        // Best effort, before and after: a pack whose sources didn't make it into the marks yet is recorded before a
+        // compaction replaces it, and the new ones after. A failure is tried again at the next compaction or unlock.
+        let _ = crate::vault::marks::reconcile_packs(self);
+        let (packed, _new_packs) = self.compact_with(drop, force)?;
+        let _ = crate::vault::marks::reconcile_packs(self);
         Ok(packed)
+    }
+
+    /// E5: every sealed pack in the index with a `Sources` record here, as (document, pack digest, originals).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn local_pack_sources(&self) -> Result<Vec<(String, u64, Vec<u64>)>> {
+        self.with_index(|i| {
+            let mut out = Vec::new();
+            for (doc, locs) in &i.docs {
+                for l in locs.iter().filter(|l| l.kind == RecordKind::Sealed as u8) {
+                    if let Some(originals) = i.sources.get(&l.digest) {
+                        out.push((doc.clone(), l.digest, originals.clone()));
+                    }
+                }
+            }
+            out
+        })
     }
 
     #[allow(clippy::type_complexity)]

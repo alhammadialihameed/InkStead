@@ -2335,3 +2335,33 @@ fn a_retried_snapshot_skips_a_document_sealed_since() {
             .is_none()
     );
 }
+
+/// E5 (pack sources reconciled): recording a pack's sources fails once; the next unlock records it, and after sync B is
+/// proven.
+#[test]
+fn pack_sources_that_failed_to_record_are_recorded_at_the_next_unlock() {
+    let a = with_note();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = a.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    marks::mark_opened(b.lib.log(), &[id.as_str()]).unwrap();
+    // Recording the new pack's sources after the compaction fails (before it, there's nothing to record).
+    marks::FAIL_RECORD_PACKS
+        .lock()
+        .unwrap()
+        .push(a.lib.log().root_for_test().to_owned());
+    a.lib.log().reseal(&HashSet::new()).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.log().vault().remove_sealed(id.as_str());
+    assert!(b.lib.log().stays_sealed(&doc).unwrap());
+    // A's next unlock records it; after sync, B is proven.
+    a.lib.lock_encryption().unwrap();
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.log().vault().remove_sealed(id.as_str());
+    assert!(!b.lib.log().stays_sealed(&doc).unwrap());
+}

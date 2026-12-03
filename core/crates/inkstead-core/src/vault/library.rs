@@ -283,6 +283,10 @@ impl Library {
         let _guard = self.lock_tree();
         let vault = self.log().vault();
         vault.set_sealed(Self::sealed_items(&self.tree()));
+        // E5: packs whose sources didn't reach the synced marks yet are recorded now (best effort).
+        if super::marks::reconcile_packs(self.log()).is_err() {
+            crate::crash::log_event("pack_sources.unrecorded", None);
+        }
         // E5: before anything reseals, items decrypted before E5 get their marks once. Best effort: it never fails the
         // unlock, and a pass that didn't finish runs again at the next unlock (its flag is set only after a full pass).
         if self.migrate_decryption_marks().is_err() {
