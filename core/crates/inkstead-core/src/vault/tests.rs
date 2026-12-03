@@ -1737,3 +1737,80 @@ fn a_failed_decryption_leaves_no_mark() {
     marks::opened_after(log, &["n-worked"], || Ok(())).unwrap();
     assert_eq!(marks::seal_state(log, "n-worked"), marks::SealState::Opened);
 }
+
+/// E5 (design tests 3 and 6): a decryption on one device while another changes the encryption setting: after both
+/// sync, the mark is on both, and the second device's log of that note becomes plain. Without the mark, it would
+/// stay sealed there.
+#[test]
+fn a_decryption_mark_survives_a_setting_change_and_reaches_the_other_device() {
+    let a = with_note();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = a.lib.item_id(&item.path).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!readable_anywhere(b.root(), SECRET));
+    // At the same time: A decrypts the note, B changes the auto-lock time.
+    a.lib.decrypt_item("Private/Diary.md.age").unwrap();
+    b.lib.set_encryption_auto_lock(15).unwrap();
+    sync(&a.lib, &b.lib);
+    sync(&b.lib, &a.lib);
+    for lib in [&a.lib, &b.lib] {
+        assert_eq!(
+            marks::seal_state(lib.log(), id.as_str()),
+            marks::SealState::Opened
+        );
+    }
+    // B, at its next unlock, makes its own records of the note plain: the mark proves the decryption.
+    b.lib.lock_encryption().unwrap();
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!b.lib.log().needs_reseal().unwrap());
+    assert!(readable_anywhere(
+        &b.root().join(crate::library::INKSTEAD_DIR),
+        SECRET
+    ));
+}
+
+/// E5 (design test 7, stored updates): a kept update whose file can't be removed after it went in stays, the unlock
+/// still works, and the next unlock appends it again without harm.
+#[cfg(unix)]
+#[test]
+fn a_kept_update_that_cannot_be_removed_goes_in_again_without_harm() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc_id = format!("md:{}", id.as_str());
+    d.lib.lock_encryption().unwrap();
+    d.lib
+        .log()
+        .append_remote(&doc_id, &update_with("CANARY-KEPT-TWICE"))
+        .unwrap();
+    let kept = files(d.root())
+        .into_iter()
+        .find(|p| p.to_string_lossy().contains("locked-updates"))
+        .unwrap();
+    let dir = kept.parent().unwrap().to_owned();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::File::create(dir.join("probe")).is_ok() {
+        eprintln!(
+            "SKIPPED (doesn't count): {} stays writable for this user.",
+            dir.display()
+        );
+        return;
+    }
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    // It went in although its file couldn't be removed, and the file stays.
+    assert!(kept.is_file());
+    let first = d.lib.log().read_doc(&doc_id).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(first.iter().any(|r| contains(r, b"CANARY-KEPT-TWICE")));
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!kept.exists());
+    let records = d.lib.log().read_doc(&doc_id).unwrap();
+    assert!(records.iter().any(|r| contains(r, b"CANARY-KEPT-TWICE")));
+    assert!(!readable_anywhere(d.root(), "CANARY-KEPT-TWICE"));
+}
