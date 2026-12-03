@@ -51,4 +51,6 @@
     <string name="location_give_up">التخلّي عن الوصول</string>
     <string name="location_give_up_title">هل تتخلّى عن الوصول إلى هذا المجلد؟</string>
     <string name="location_give_up_text">لن يتمكن Inkstead من نسخ التغييرات إليه بعد الآن. لن تُحذف النسخة على هذا الجهاز.</string>
+    <string name="location_waiting_check">بانتظار انتهاء فحص المجلد…</string>
+    <string name="location_kept_after_check">تغيّر شيء بعد الفحص، لذلك احتُفظ بالنسخة. تجدها ضمن النسخ المحفوظة.</string>
 </resources>

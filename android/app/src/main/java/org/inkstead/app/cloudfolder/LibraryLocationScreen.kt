@@ -100,6 +100,10 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     var denied by rememberSaveable { mutableStateOf(false) }
     // Leaving a working copy whose changes aren't proven to be in the cloud folder asks first.
     var leaveAsk by remember { mutableStateOf<Leave?>(null) }
+    // The switch that runs now, for Cancel while it waits for a check of the folder.
+    var switching by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // The person chose to leave without a copy, but something changed after the check: the copy was kept.
+    var keptAfterCheck by remember { mutableStateOf(false) }
     var giveUp by remember { mutableStateOf<KeptCopy?>(null) }
     LaunchedEffect(Unit) { CloudFolderSync.refreshKept() }
 
@@ -128,12 +132,16 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
         busy = true
         failed = false
         denied = false
-        scope.launch {
+        keptAfterCheck = false
+        switching = scope.launch {
             runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null, keepPrevious) }
-                .onSuccess { onLibraryChanged() }
+                .onSuccess { kept ->
+                    keptAfterCheck = kept && !keepPrevious
+                    onLibraryChanged()
+                }
                 .onFailure {
                     Log.w("Inkstead", "Opening a library in a folder failed", it)
-                    failed = true
+                    failed = it !is kotlinx.coroutines.CancellationException
                     denied = generateSequence(it) { e -> e.cause }.any { e -> e is SecurityException }
                 }
             busy = false
@@ -145,10 +153,18 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
         when (action) {
             Leave.Device -> {
                 busy = true
-                scope.launch {
+                failed = false
+                keptAfterCheck = false
+                switching = scope.launch {
                     runCatching { CloudFolderSync.useDeviceLibrary(keepCopy = keep) }
-                        .onSuccess { onLibraryChanged() }
-                        .onFailure { Log.w("Inkstead", "Going back to the library on this device failed", it) }
+                        .onSuccess { kept ->
+                            keptAfterCheck = kept && !keep
+                            onLibraryChanged()
+                        }
+                        .onFailure {
+                            Log.w("Inkstead", "Going back to the library on this device failed", it)
+                            if (it !is kotlinx.coroutines.CancellationException) failed = true
+                        }
                     busy = false
                 }
             }
@@ -226,12 +242,32 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.accent)
                         Text(
-                            stringResource(R.string.location_opening),
+                            stringResource(if (CloudFolderSync.waitingForRun) R.string.location_waiting_check else R.string.location_opening),
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
-                            modifier = Modifier.padding(start = Spacing.s2),
+                            modifier = Modifier.padding(start = Spacing.s2).weight(1f),
                         )
+                        // Only while it waits: nothing has changed yet, and Cancel changes nothing.
+                        if (CloudFolderSync.waitingForRun) {
+                            InkButton(
+                                stringResource(R.string.cancel),
+                                {
+                                    switching?.cancel()
+                                    busy = false
+                                },
+                                style = InkButtonStyle.Quiet,
+                                modifier = Modifier.testTag("locationCancelWait"),
+                            )
+                        }
                     }
+                }
+                if (keptAfterCheck) {
+                    Text(
+                        stringResource(R.string.location_kept_after_check),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurface,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationKeptAfterCheck"),
+                    )
                 }
                 if (failed) {
                     Text(

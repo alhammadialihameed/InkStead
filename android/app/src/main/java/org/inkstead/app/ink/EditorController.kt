@@ -156,6 +156,9 @@ interface SaveScheduler {
     fun schedule(key: String, delayMs: Long, task: () -> Unit)
     fun flush()
     fun shutdown()
+
+    /** The saving code tells each save's result, so it can be told whether anything is still unsaved. */
+    fun saved(key: String, ok: Boolean) {}
 }
 
 class ExecutorSaveScheduler(
@@ -164,15 +167,27 @@ class ExecutorSaveScheduler(
     },
 ) : SaveScheduler {
     private val pending = HashMap<String, Pair<ScheduledFuture<*>, () -> Unit>>()
+    private var running = 0
+    private val failed = HashSet<String>()
 
     @Synchronized
     override fun schedule(key: String, delayMs: Long, task: () -> Unit) {
         pending.remove(key)?.first?.cancel(false)
+        val run = tracked(task)
         val future = executor.schedule({
             synchronized(this) { pending.remove(key) }
-            task()
+            run()
         }, delayMs, TimeUnit.MILLISECONDS)
-        pending[key] = future to task
+        pending[key] = future to run
+    }
+
+    private fun tracked(task: () -> Unit): () -> Unit = {
+        synchronized(this) { running++ }
+        try {
+            task()
+        } finally {
+            synchronized(this) { running-- }
+        }
     }
 
     /** Runs every pending save now, still on the save thread. */
@@ -184,6 +199,15 @@ class ExecutorSaveScheduler(
             if (future.cancel(false)) executor.execute(task)
         }
     }
+
+    @Synchronized
+    override fun saved(key: String, ok: Boolean) {
+        if (ok) failed.remove(key) else failed.add(key)
+    }
+
+    /** True while a save waits or runs, or the last save of any key failed: something may not be on disk. */
+    @Synchronized
+    fun unsaved(): Boolean = pending.isNotEmpty() || running > 0 || failed.isNotEmpty()
 
     override fun shutdown() {
         flush()
@@ -1276,6 +1300,7 @@ class EditorController(
         if (edited) org.inkstead.app.search.HandwritingQueueEdits.edited(notebook.id, notebookPath)
         saver.schedule(pageId, if (now) 0 else saveDelayMs) {
             val ok = runCatching { handle.save() }.isSuccess
+            saver.saved(pageId, ok)
             callbackExecutor.execute {
                 if (ok) {
                     update { it.copy(savedVersions = it.savedVersions + (pageId to (it.savedVersions[pageId] ?: 0) + 1)) }

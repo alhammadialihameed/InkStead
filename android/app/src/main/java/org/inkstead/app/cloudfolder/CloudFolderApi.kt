@@ -162,7 +162,6 @@ object CloudFolderText {
         return cleaned.ifEmpty { DEFAULT_NAME }.take(MAX_NAME)
     }
 
-    /** "Inkstead", "Inkstead 2", ...: the first name [taken] says is free. */
     /**
      * Makes a new, empty folder for [base] in [root] and returns it: "Name", "Name 2" and so on. A name counts as free
      * only when this call's own `mkdir` of it worked, so a folder that is there already is never returned. Two calls
@@ -171,6 +170,7 @@ object CloudFolderText {
     fun makeFreeFolder(root: java.io.File, base: String): java.io.File =
         java.io.File(root, freeName(base) { !java.io.File(root, it).mkdir() })
 
+    /** "Inkstead", "Inkstead 2", ...: the first name [taken] says is free. */
     fun freeName(base: String, taken: (String) -> Boolean): String {
         if (!taken(base)) return base
         var n = 2

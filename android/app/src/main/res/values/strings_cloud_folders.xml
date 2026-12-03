@@ -44,4 +44,6 @@
     <string name="location_give_up">Give up access</string>
     <string name="location_give_up_title">Give up access to this folder?</string>
     <string name="location_give_up_text">Inkstead won\'t be able to copy changes there any more. The copy on this device isn\'t deleted.</string>
+    <string name="location_waiting_check">Waiting for the folder check to finish…</string>
+    <string name="location_kept_after_check">Something changed after the check, so the copy was kept. It\'s under Kept copies.</string>
 </resources>

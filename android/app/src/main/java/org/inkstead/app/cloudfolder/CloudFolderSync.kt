@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -39,6 +40,14 @@ class MirrorBusy : java.io.IOException("the cloud folder is busy; nothing was sw
  * copies themselves stay on disk either way.
  */
 internal object KeptCopies {
+    /**
+     * Whether a library switch keeps the working copy: when the person chose to keep it, or when the proof that it is
+     * in the cloud folder no longer holds when it is read again ([proofNow]) in the same hold as the switch. An error
+     * keeps it too.
+     */
+    suspend fun keepsCopy(chosenKeep: Boolean, proofNow: suspend () -> Boolean): Boolean =
+        chosenKeep || !runCatching { proofNow() }.getOrDefault(false)
+
     fun write(list: List<KeptCopy>): String = Json.write(
         list.map {
             linkedMapOf(
@@ -210,13 +219,24 @@ object CloudFolderSync {
      * Cancelling the caller while it waits switches nothing either.
      */
     suspend fun <T> whileNoRun(block: suspend () -> T): T {
-        withTimeoutOrNull(SWITCH_WAIT_MS) { mutex.lock() } ?: throw MirrorBusy()
+        waitingForRun = true
+        val got = try {
+            withTimeoutOrNull(SWITCH_WAIT_MS) { mutex.lock() }
+        } finally {
+            waitingForRun = false
+        }
+        if (got == null) throw MirrorBusy()
         try {
-            return block()
+            // Once it holds the library, a switch finishes: Cancel only works while it waits.
+            return withContext(NonCancellable) { block() }
         } finally {
             mutex.unlock()
         }
     }
+
+    /** True while a library switch waits for a mirror run, for the screen's Cancel. */
+    var waitingForRun by mutableStateOf(false)
+        private set
 
     /**
      * True only when the open working copy is proven to be in the cloud folder: a new plan from the core, for this same
@@ -224,19 +244,40 @@ object CloudFolderSync {
      * True when no cloud folder is open.
      */
     suspend fun leaveCheck(): Boolean {
+        val repository = repository ?: return false
+        if (location == null) return true
+        if (!savedEverything(repository)) return false
+        return mutex.withLock { provenNow() }
+    }
+
+    /** How long leaving waits for the open editors' and notes' saves before it counts them as not saved. */
+    private const val SAVE_SETTLE_MS = 5_000L
+
+    /** Saves every open editor and note now and waits a little; true only when nothing is left unsaved. */
+    private suspend fun savedEverything(repository: InkRepository): Boolean {
+        repository.flushSaves()
+        withTimeoutOrNull(SAVE_SETTLE_MS) { while (repository.hasUnsavedWork()) delay(50) }
+        return !repository.hasUnsavedWork()
+    }
+
+    /**
+     * The proof, read again with the mutex held by the caller: nothing unsaved in the open editors and notes, and a new
+     * plan from the core for this same library has no step. Any step, error or unknown answer is false. True when no
+     * cloud folder is open.
+     */
+    private suspend fun provenNow(): Boolean {
         val app = app ?: return false
         val repository = repository ?: return false
         val loc = location ?: return true
-        return mutex.withLock {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    if (!repository.inCloudFolder || repository.libraryRoot != loc.workingCopy) return@withContext false
-                    val lib = library() ?: return@withContext false
-                    val tree = SafFolderTree(app, Uri.parse(loc.treeUri), loc.subfolder)
-                    FolderMirror(tree, lib, File(loc.workingCopy), repository.defaultDeviceName).plan().isEmpty()
-                }
-            }.getOrDefault(false)
-        }
+        if (repository.hasUnsavedWork()) return false
+        return runCatching {
+            withContext(Dispatchers.IO) {
+                if (!repository.inCloudFolder || repository.libraryRoot != loc.workingCopy) return@withContext false
+                val lib = library() ?: return@withContext false
+                val tree = SafFolderTree(app, Uri.parse(loc.treeUri), loc.subfolder)
+                FolderMirror(tree, lib, File(loc.workingCopy), repository.defaultDeviceName).plan().isEmpty()
+            }
+        }.getOrDefault(false)
     }
 
     /** Reads the kept copies again: another library switch may have added one. Main thread. */
@@ -373,10 +414,11 @@ object CloudFolderSync {
      * [newName] a new folder of that name inside it. The folder's files are copied into a new
      * working copy, the library opens there, and the first run copies the rest.
      */
-    suspend fun open(treeUri: Uri, newName: String?, keepPrevious: Boolean = false) {
-        val app = app ?: return
-        val repository = repository ?: return
-        val support = CloudFolderBridge.support ?: return
+    suspend fun open(treeUri: Uri, newName: String?, keepPrevious: Boolean = false): Boolean {
+        val app = app ?: return keepPrevious
+        val repository = repository ?: return keepPrevious
+        val support = CloudFolderBridge.support ?: return keepPrevious
+        if (!keepPrevious) savedEverything(repository)
         takePermission(app, treeUri)
         val picked = SafFolderTree(app, treeUri)
         val (subfolder, name) = withContext(Dispatchers.IO) {
@@ -391,7 +433,10 @@ object CloudFolderSync {
         }
         val tree = SafFolderTree(app, treeUri, subfolder)
         var copied = emptyList<RemoteFile>()
-        val dir = mutex.withLock {
+        var keep = keepPrevious
+        val dir = whileNoRun {
+            // The proof is read again here, in the same hold as the switch: a change since the check keeps the copy.
+            keep = KeptCopies.keepsCopy(keep) { provenNow() }
             // Chosen and made in one step, under the lock: only a name whose folder this call made is used, so two
             // opens never share a folder.
             val made = withContext(Dispatchers.IO) {
@@ -414,7 +459,7 @@ object CloudFolderSync {
         }
         val previous = locations?.current
         // A working copy that isn't proven to be copied is kept and listed, with access to its folder (Ali's choice).
-        if (keepPrevious && previous != null) {
+        if (keep && previous != null) {
             locations?.keep(previous)
             kept = locations?.kept.orEmpty()
         }
@@ -426,11 +471,12 @@ object CloudFolderSync {
             provider = providerName(app, treeUri),
         )
         locations?.current = loc
-        if (!keepPrevious) previous?.let { if (it.treeUri != loc.treeUri) releasePermission(app, Uri.parse(it.treeUri)) }
+        if (!keep) previous?.let { if (it.treeUri != loc.treeUri) releasePermission(app, Uri.parse(it.treeUri)) }
         location = loc
         reachable = true
         status = CloudFolderStatus.EMPTY
         run()
+        return keep
     }
 
     /** "Pick it again": the same library, reached through the folder picked now. */
@@ -450,23 +496,30 @@ object CloudFolderSync {
      * "Use the library on this tablet": opens it again. Nothing is copied or deleted. With [keepCopy], the working
      * copy isn't proven to be in the cloud folder: it is kept and listed, with access to its folder (Ali's choice).
      */
-    suspend fun useDeviceLibrary(keepCopy: Boolean) {
-        val app = app ?: return
-        val repository = repository ?: return
+    suspend fun useDeviceLibrary(keepCopy: Boolean): Boolean {
+        val app = app ?: return keepCopy
+        val repository = repository ?: return keepCopy
         val old = location
+        if (!keepCopy) savedEverything(repository)
+        var keep = keepCopy
         // Waits for a run that is going on, so it does not copy into a closed library.
         leavingItself = true
         try {
-            mutex.withLock { repository.openDeviceLibrary() }
+            whileNoRun {
+                // The proof is read again here, in the same hold as the switch: a change since the check keeps the copy.
+                keep = KeptCopies.keepsCopy(keep) { provenNow() }
+                repository.openDeviceLibrary()
+            }
         } finally {
             leavingItself = false
         }
-        locations?.leave(proven = !keepCopy)
+        locations?.leave(proven = !keep)
         kept = locations?.kept.orEmpty()
-        if (!keepCopy) old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
+        if (!keep) old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
         location = null
         status = CloudFolderStatus.EMPTY
         reachable = true
+        return keep
     }
 
     private fun takePermission(context: Context, uri: Uri) {

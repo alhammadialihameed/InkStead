@@ -40,4 +40,17 @@ class KeptCopiesTest {
         assertTrue(KeptCopies.read(null).isEmpty())
         assertTrue(KeptCopies.read("{not json").isEmpty())
     }
+
+    /** Leaving without a copy needs the proof again in the same hold as the switch; anything else keeps the copy. */
+    @Test
+    fun aSwitchKeepsTheCopyUnlessTheProofStillHolds() = kotlinx.coroutines.runBlocking {
+        var asked = 0
+        assertEquals(false, KeptCopies.keepsCopy(false) { asked++; true })
+        assertEquals(true, KeptCopies.keepsCopy(false) { asked++; false })
+        assertEquals(true, KeptCopies.keepsCopy(false) { asked++; throw IllegalStateException("can't list the folder") })
+        assertEquals(3, asked)
+        // The person chose to keep it: kept, without reading again.
+        assertEquals(true, KeptCopies.keepsCopy(true) { asked++; true })
+        assertEquals(3, asked)
+    }
 }

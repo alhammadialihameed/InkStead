@@ -374,8 +374,17 @@ class InkRepository(
     fun createNotebook(title: String): NotebookInfo = library.createNotebook(title)
 
     /** Opens the editor for a notebook, on [pageId] when given. Call [EditorController.close] when done. */
+    /** The save threads of every editor and note opened here, while they are in use. */
+    private val savers = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap<ExecutorSaveScheduler, Boolean>()))
+
+    /** Runs every waiting save of the open editors and notes now. Doesn't wait for them. */
+    fun flushSaves() = synchronized(savers) { savers.toList() }.forEach { it.flush() }
+
+    /** True while any editor or note opened here has a save waiting or running, or a save that failed. */
+    fun hasUnsavedWork(): Boolean = synchronized(savers) { savers.toList() }.any { it.unsaved() }
+
     fun openEditor(notebookId: String, pageId: String? = null): EditorController {
-        val saver = ExecutorSaveScheduler()
+        val saver = ExecutorSaveScheduler().also { savers += it }
         val controller = EditorController(
             core, library, library.openNotebook(notebookId), saver, mainExecutor,
             canvas = org.inkstead.app.canvas.CanvasBridge.support,
@@ -386,7 +395,7 @@ class InkRepository(
 
     /** Opens a Markdown note. Flush and shut down the returned scheduler when the editor closes. */
     fun openNote(path: String, onSaveFailed: (Throwable) -> Unit): Pair<NoteSession, ExecutorSaveScheduler> {
-        val saver = ExecutorSaveScheduler()
+        val saver = ExecutorSaveScheduler().also { savers += it }
         val session = NoteSession(library.openNote(path), saver, onSaveFailed = { e -> mainExecutor.execute { onSaveFailed(e) } })
         return session to saver
     }
@@ -862,7 +871,13 @@ class InkRepository(
                 deviceLibraryDir = deviceFolder,
                 // Another library opened: the working copy isn't proven to be copied, so it's kept and listed. When the
                 // cloud folder code leaves on its own, it decides that itself.
-                leftCloudFolder = { if (!org.inkstead.app.cloudfolder.CloudFolderSync.leavingItself) locations.leave(proven = false) },
+                leftCloudFolder = {
+                    if (!org.inkstead.app.cloudfolder.CloudFolderSync.leavingItself) {
+                        locations.leave(proven = false)
+                        // The Library location screen lists the copy kept now.
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { org.inkstead.app.cloudfolder.CloudFolderSync.refreshKept() }
+                    }
+                },
                 switchGate = { block -> org.inkstead.app.cloudfolder.CloudFolderSync.whileNoRun(block) },
             )
         }
