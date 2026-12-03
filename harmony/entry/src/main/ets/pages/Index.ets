@@ -63,7 +63,7 @@ import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
 import { isLockedNoteItem, lockedIntent, PairingWait } from '../encryption/AppLockModel';
 import { LockState } from '../encryption/LockState';
-import { QuickNote, unsavedSheetShows } from '../encryption/QuickNote';
+import { CAPTURE_TO_CHECK, captureMayOpen, QuickNote, unsavedSheetShows } from '../encryption/QuickNote';
 import { QuickNoteLibrary } from '../encryption/QuickNoteLibrary';
 import { UnsavedNotesSheet } from '../encryption/UnsavedNotesSheet';
 import { WaitingIntents } from '../encryption/WaitingIntents';
@@ -330,9 +330,10 @@ struct Index {
           AppLockCenter.showQuickNote(note);
           AppLockCenter.cancelCheck();
         } else if (captured.item !== undefined) {
-          // Not certain which note it is: it opens in the usual way, after the unlock.
+          // Not certain which note it is: after the unlock it opens in the usual way, if it's still a new, empty note.
           const open = new AppIntent();
           open.kind = 'open';
+          open.action = CAPTURE_TO_CHECK;
           open.value = captured.item.path;
           WaitingIntents.add(getContext(this), encodeIntent(open));
         }
@@ -340,6 +341,14 @@ struct Index {
       }
       default:
         break;
+    }
+    const asked = decodeIntent(raw);
+    if (asked.kind === 'open' && asked.action === CAPTURE_TO_CHECK &&
+      !captureMayOpen(new QuickNoteLibrary(getContext(this)), asked.value)) {
+      // Another note may be at that path by now: nothing opens.
+      this.toast($r('app.string.quicknote_not_opened'));
+      this.handOnWaiting();
+      return;
     }
     const out: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, raw);
     this.handOnWaiting();

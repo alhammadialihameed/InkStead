@@ -143,6 +143,10 @@
     {
       "name": "quicknote_copied",
       "value": "تم النسخ"
+    },
+    {
+      "name": "quicknote_not_opened",
+      "value": "لم يفتح Inkstead الملاحظة السريعة، لأنه تعذّر التحقق من أنها ما زالت الملاحظة الجديدة."
     }
   ]
 }

@@ -143,6 +143,10 @@
     {
       "name": "quicknote_copied",
       "value": "Gekopieerd"
+    },
+    {
+      "name": "quicknote_not_opened",
+      "value": "Inkstead heeft de snelle notitie niet geopend, omdat niet kon worden gecontroleerd of het nog de nieuwe notitie was."
     }
   ]
 }
