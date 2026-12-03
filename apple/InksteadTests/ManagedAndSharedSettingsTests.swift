@@ -38,7 +38,12 @@ final class ManagedAndSharedSettingsTests: XCTestCase {
     func testManagedSettingsAreReadAsBeforeWithoutTheArgument() {
         let cases: [(managed: Any?, expected: AIManaged.Restriction)] = [
             (nil, .none), (["disableExternalAI": true], .organization), (["disableExternalAI": false], .none),
-            (["other": true], .none), (["disableExternalAI": "x"], .none), ("damaged", .none),
+            (["other": true], .none), ("damaged", .none),
+            // A value that isn't a Bool still counts: "true" and 1 turn external AI off, "false" and 0 don't, and
+            // anything else that is there restricts (the safe side). Control: before, all of these left it on.
+            (["disableExternalAI": "true"], .organization), (["disableExternalAI": 1], .organization),
+            (["disableExternalAI": "false"], .none), (["disableExternalAI": 0], .none),
+            (["disableExternalAI": "x"], .organization), (["disableExternalAI": ["a"]], .organization),
         ]
         for arguments: [String: Any] in [[:], ["demo.perf": "", "ai.external": true]] {
             start(arguments: arguments)

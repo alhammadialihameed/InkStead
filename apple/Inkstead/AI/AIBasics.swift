@@ -101,7 +101,21 @@ enum AIManaged {
     /// before, never from the saved-only settings: the system may keep them elsewhere.
     static func restriction(in defaults: UserDefaults) -> Restriction {
         if ProtectedSettings.ignoresArgument(for: key) { return .argument }
-        return defaults.dictionary(forKey: key)?["disableExternalAI"] as? Bool ?? false ? .organization : .none
+        return disables(defaults.dictionary(forKey: key)?["disableExternalAI"]) ? .organization : .none
+    }
+
+    /// Whether a managed `disableExternalAI` value turns external AI off. On: true, 1 or "true". Off: false, 0 or
+    /// "false", or no value. Any other value that is there restricts: the organization meant something, so the safe
+    /// side.
+    static func disables(_ value: Any?) -> Bool {
+        switch value {
+        case nil: false
+        case let flag as Bool: flag
+        case let number as NSNumber: number.intValue != 0
+        case let text as String:
+            text.lowercased() != "false" && text != "0"
+        default: true
+        }
     }
 
     static var externalDisabled: Bool { restriction != .none }
