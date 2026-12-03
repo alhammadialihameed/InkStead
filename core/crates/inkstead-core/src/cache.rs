@@ -149,21 +149,66 @@ pub(crate) fn open_keeping<T>(
 }
 
 /// Moves a damaged SQLite file, with its `-wal` and `-shm` first, to
-/// `<name>.unreadable-<time>`. Stops at the first rename that fails, and
-/// then no new file is started: what wasn't moved stays where it was.
+/// `<name>.unreadable-<time>`, all or nothing: when a rename fails, the
+/// ones done are put back, so a file and its log are never split, and no
+/// new file is started.
 fn move_aside(path: &Path) -> std::io::Result<PathBuf> {
     let aside = PathBuf::from(format!(
         "{}.unreadable-{}",
         path.display(),
         crate::util::now_ms()
     ));
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
     for suffix in ["-wal", "-shm", ""] {
         let from = PathBuf::from(format!("{}{suffix}", path.display()));
-        if from.exists() {
-            std::fs::rename(&from, format!("{}{suffix}", aside.display()))?;
+        if !from.exists() {
+            continue;
         }
+        let to = PathBuf::from(format!("{}{suffix}", aside.display()));
+        if let Err(e) = rename_for_move(&from, &to) {
+            for (from, to) in moved.iter().rev() {
+                let _ = move_to_new_name(to, from);
+            }
+            return Err(e);
+        }
+        moved.push((from, to));
     }
+    // Only that it happened, never where: the log holds no paths.
+    crate::crash::log_event("local_data.moved_aside", None);
     Ok(aside)
+}
+
+/// Gives `from` the new name `to`, never over a file that has that name:
+/// a hard link makes the new name (refused when it's taken), then the old
+/// name goes. Where a folder takes no hard links, it's renamed only when
+/// nothing has the new name.
+fn move_to_new_name(from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(from, to) {
+        Ok(()) => std::fs::remove_file(from).inspect_err(|_| {
+            // The old name stays, so the new one goes again: one name, as before.
+            let _ = std::fs::remove_file(to);
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        Err(_) if std::fs::symlink_metadata(to).is_ok() => Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "the name is taken",
+        )),
+        Err(_) => std::fs::rename(from, to),
+    }
+}
+
+#[cfg(not(test))]
+fn rename_for_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    move_to_new_name(from, to)
+}
+
+/// In tests, renaming the one path a test names fails.
+#[cfg(test)]
+fn rename_for_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    if tests::RENAME_FAILS.with(|f| f.borrow().as_deref() == Some(from)) {
+        return Err(std::io::Error::other("this rename fails in the test"));
+    }
+    move_to_new_name(from, to)
 }
 
 impl Cache {
@@ -672,6 +717,11 @@ impl Cache {
 mod tests {
     use super::*;
 
+    thread_local! {
+        pub(super) static RENAME_FAILS: std::cell::RefCell<Option<PathBuf>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
     #[test]
     fn files_items_and_outbox() {
         let dir = tempfile::tempdir().unwrap();
@@ -866,5 +916,41 @@ mod tests {
         }
         assert_eq!(std::fs::read(&path).unwrap(), before);
         assert_eq!(std::fs::read(&wal).unwrap(), before_wal);
+    }
+
+    #[test]
+    fn a_move_aside_that_fails_half_way_puts_everything_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        let wal = dir.path().join(format!("{CACHE_FILE}-wal"));
+        let shm = dir.path().join(format!("{CACHE_FILE}-shm"));
+        std::fs::write(&path, vec![b'x'; 4096]).unwrap();
+        std::fs::write(&wal, b"CANARY-TEXT only in the log").unwrap();
+        std::fs::write(&shm, b"index").unwrap();
+        // The cache itself can't be renamed, after its log and index were.
+        RENAME_FAILS.with(|f| *f.borrow_mut() = Some(path.clone()));
+        let result = Cache::open(dir.path());
+        RENAME_FAILS.with(|f| *f.borrow_mut() = None);
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), vec![b'x'; 4096]);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"CANARY-TEXT only in the log");
+        assert_eq!(std::fs::read(&shm).unwrap(), b"index");
+        assert!(unreadable_in(dir.path()).is_empty(), "nothing left aside");
+    }
+
+    #[test]
+    fn moving_aside_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("a");
+        let to = dir.path().join("b");
+        std::fs::write(&from, b"damaged").unwrap();
+        std::fs::write(&to, b"CANARY-TEXT kept before").unwrap();
+        assert!(move_to_new_name(&from, &to).is_err());
+        assert_eq!(std::fs::read(&to).unwrap(), b"CANARY-TEXT kept before");
+        assert_eq!(std::fs::read(&from).unwrap(), b"damaged");
+        let free = dir.path().join("c");
+        move_to_new_name(&from, &free).unwrap();
+        assert!(!from.exists());
+        assert_eq!(std::fs::read(&free).unwrap(), b"damaged");
     }
 }
