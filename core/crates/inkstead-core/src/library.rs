@@ -221,9 +221,9 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 }
 
 impl LogHooks for Hub {
-    fn local_update(&self, doc_id: &str, update: &[u8]) {
+    fn local_update(&self, doc_id: &str, update: &[u8], keep_sealed: bool) {
         if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
-            if self.vault.is_sealed(doc_id) {
+            if self.vault.is_sealed(doc_id) || keep_sealed {
                 // Local edits to an encrypted note happen only unlocked.
                 if let Ok(sealed) =
                     self.vault

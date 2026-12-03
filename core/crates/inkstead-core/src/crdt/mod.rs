@@ -148,6 +148,8 @@ impl DocState {
         let sink = Arc::clone(&pending);
         let hooks = log.hooks().cloned();
         let id = doc_id.clone();
+        // E5: read once at load; a document whose state can't be told goes out sealed.
+        let keep_sealed = log.stays_sealed(&doc_id).unwrap_or(true);
         doc.observe_update_v1(LOG_OBSERVER, move |txn, event| {
             let logged = txn
                 .origin()
@@ -163,7 +165,7 @@ impl DocState {
                     .origin()
                     .is_some_and(|o| o == &Origin::from(origin::REMOTE));
             if !remote && let Some(hooks) = &hooks {
-                hooks.local_update(&id, &event.update);
+                hooks.local_update(&id, &event.update, keep_sealed);
             }
         })
         .map_err(|e| Error::Crdt {

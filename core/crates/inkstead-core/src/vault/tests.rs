@@ -1640,3 +1640,52 @@ fn an_unproven_note_is_sent_only_sealed() {
         *wire == format!("{SEALED_PREFIX}{doc}") && !contains(data, SECRET.as_bytes())
     }));
 }
+
+/// A Yrs update holding `word`.
+fn update_with(word: &str) -> Vec<u8> {
+    use yrs::{Text, Transact};
+    let doc = crate::crdt::new_doc();
+    let text = doc.get_or_insert_text("t");
+    let mut txn = doc.transact_mut();
+    text.insert(&mut txn, 0, word);
+    txn.encode_update_v1()
+}
+
+/// E5 (step 4, MUST 1): a note with sealed records whose id is missing from the sealed set is never written plain:
+/// locked, another device's update is kept encrypted and a local one is refused; unlocked, a local one is sealed.
+#[test]
+fn an_unknown_note_is_never_written_plain() {
+    use crate::crdt::log::RecordKind;
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc_id = format!("md:{}", id.as_str());
+    let log = d.lib.log();
+    // Unlocked, unknown: a local record is sealed.
+    log.vault().remove_sealed(id.as_str());
+    log.append(
+        RecordKind::Update,
+        &doc_id,
+        &update_with("CANARY-UNKNOWN-LOCAL"),
+    )
+    .unwrap();
+    assert!(!readable_anywhere(d.root(), "CANARY-UNKNOWN-LOCAL"));
+    // Locked, unknown: another device's update is kept encrypted, and a local one is refused.
+    d.lib.lock_encryption().unwrap();
+    log.vault().remove_sealed(id.as_str());
+    log.append_remote(&doc_id, &update_with("CANARY-UNKNOWN-REMOTE"))
+        .unwrap();
+    assert!(matches!(
+        log.append(
+            RecordKind::Update,
+            &doc_id,
+            &update_with("CANARY-UNKNOWN-LOCKED")
+        ),
+        Err(Error::Locked)
+    ));
+    for word in ["CANARY-UNKNOWN-REMOTE", "CANARY-UNKNOWN-LOCKED"] {
+        assert!(!readable_anywhere(d.root(), word), "{word}");
+        assert!(!readable_anywhere(d._data.path(), word), "{word}");
+    }
+}

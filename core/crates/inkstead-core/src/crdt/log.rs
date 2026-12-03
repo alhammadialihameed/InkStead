@@ -68,7 +68,9 @@ fn is_content(kind: u8) -> bool {
 pub trait LogHooks: Send + Sync {
     /// A local transaction changed `doc_id` (Yrs v1 update). Called inside
     /// the transaction's commit; it must not touch the document.
-    fn local_update(&self, doc_id: &str, update: &[u8]);
+    /// `keep_sealed` (E5): the document has sealed records and no decryption mark, so it goes out only sealed, also
+    /// when its id is missing from the sealed set.
+    fn local_update(&self, doc_id: &str, update: &[u8], keep_sealed: bool);
     /// The core wrote `bytes` to `path` (an absolute path in the library).
     fn file_written(&self, path: &Path, bytes: &[u8]);
     /// Whether the core may write `path` now: not while a change made to
@@ -441,7 +443,12 @@ impl CrdtLog {
     /// encrypted note are sealed; that fails with `Locked` while the
     /// library is locked.
     pub fn append(&self, kind: RecordKind, doc_id: &str, data: &[u8]) -> Result<()> {
-        if kind != RecordKind::Sealed && is_content(kind as u8) && self.vault.is_sealed(doc_id) {
+        // E5: a document with sealed records and no decryption mark is sealed too, also when its id is missing from the
+        // sealed set: locked, that fails with `Locked`, and nothing is written plain.
+        if kind != RecordKind::Sealed
+            && is_content(kind as u8)
+            && (self.vault.is_sealed(doc_id) || self.stays_sealed(doc_id)?)
+        {
             let sealed = self.vault.seal(doc_id, kind as u8, data)?;
             return self.append_raw(RecordKind::Sealed, doc_id, &sealed);
         }
