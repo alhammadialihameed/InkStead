@@ -1943,3 +1943,32 @@ fn a_plain_record_of_an_unproven_note_needs_a_reseal() {
         "CANARY-AFTER-DECRYPT"
     ));
 }
+
+/// E5 (MUST 3): a note decrypted before E5 (no mark; here a decryption whose mark couldn't be saved stands in) gets its
+/// mark at the first unlock after the update, and then reads normally while locked.
+#[test]
+fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    // The first unlock with E5 already ran on this device; the migration runs again only with its note gone.
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    d.lib.lock_encryption().unwrap();
+    assert!(d.lib.log().read_doc(&doc).is_ok());
+}

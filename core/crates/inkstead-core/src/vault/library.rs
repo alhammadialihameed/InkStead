@@ -48,6 +48,9 @@ pub struct EncryptionStatus {
     pub show_locked_titles: bool,
 }
 
+/// E5: this device's note that the migration of decryption marks (MUST 3) ran.
+pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
+
 /// E5: what the person reads when a note is decrypted here but its mark couldn't be saved.
 const MARK_NOT_SAVED: &str = "Decrypted here; other devices still see it encrypted. Try again.";
 
@@ -269,6 +272,8 @@ impl Library {
         let _guard = self.lock_tree();
         let vault = self.log().vault();
         vault.set_sealed(Self::sealed_items(&self.tree()));
+        // E5: before anything reseals, items decrypted before E5 get their marks once.
+        self.migrate_decryption_marks()?;
         if self.log().needs_reseal()? {
             let drop = crate::history::pruned_docs(self.log())?;
             self.log().reseal(&drop)?;
@@ -861,6 +866,58 @@ impl Library {
         // `sealed:<doc>`, or the whole state in the clear.
         self.requeue(self.note_docs(&id)?, encrypt)?;
         Ok(())
+    }
+
+    /// E5 (MUST 3): once, at the first unlock after the update and only after a good read of the encryption setting:
+    /// every item that's plain on disk here, outside the sealed set, but still has sealed records (it was decrypted
+    /// before E5 wrote marks) gets an opened mark. It only writes marks; nothing is unsealed by it. Items this device
+    /// doesn't know stay as they are.
+    fn migrate_decryption_marks(&self) -> Result<()> {
+        if self.cache.get(MARKS_MIGRATED).is_some()
+            || !matches!(self.encryption_setting(), Ok(Some(_)))
+        {
+            return Ok(());
+        }
+        let vault = self.log().vault();
+        let tree = self.tree();
+        let notebooks = vault.notebooks();
+        let mut items: Vec<String> = Vec::new();
+        for (id, path) in &tree.paths {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            match entry.kind {
+                ItemKind::Note if !is_encrypted_path(path) => {
+                    let doc = crate::doc::note::note_doc_id(id);
+                    if !vault.is_sealed(&doc) && self.log().stays_sealed(&doc)? {
+                        items.push(id.as_str().to_owned());
+                    }
+                }
+                ItemKind::Notebook => {
+                    let Some(nb) = entry.notebook.clone() else {
+                        continue;
+                    };
+                    let dir = paths::fs_path(self.root(), path);
+                    let Ok(nb_id) = crate::ids::NotebookId::parse(&nb) else {
+                        continue;
+                    };
+                    let book = crate::doc::notebook::book_doc_id(&nb_id);
+                    if !notebooks.contains(&nb)
+                        && !super::files::folder_is_sealed(&dir)
+                        && self.log().stays_sealed(&book)?
+                    {
+                        items.push(nb.clone());
+                        items.extend(page_ids_on_disk(&dir));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !items.is_empty() {
+            let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+            super::marks::mark_opened(self.log(), &refs)?;
+        }
+        self.cache.set(MARKS_MIGRATED, b"1")
     }
 
     /// E5: a note that's plain here but whose decryption mark wasn't saved (its records are still sealed and nothing
