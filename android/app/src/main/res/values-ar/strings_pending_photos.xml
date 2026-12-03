@@ -10,4 +10,6 @@
     <string name="photo_remove_body">هذه الصورة ليست في أي ملاحظة بعد. إزالتها تحذفها.</string>
     <string name="shot_waiting_title">تم الاحتفاظ باللقطة</string>
     <string name="shot_waiting_body">تعذّر إنشاء صفحة منها حتى الآن.</string>
+    <string name="photo_found_title">تم العثور على صورة</string>
+    <string name="photo_found_body">تعذّر ربطها بملاحظة. ستبقى هنا حتى تزيلها.</string>
 </resources>

@@ -528,11 +528,12 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var cameraPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     fun cameraBack() {
-        val id = cameraPhoto ?: return
+        // The photo as it was when the camera started: its record may have gone meanwhile (a camera that came back late).
+        val started = PendingPhotos.decode(cameraPhoto) ?: return
         cameraPhoto = null
         scope.launch {
             val kept = withContext(Dispatchers.IO) {
-                runCatching { PendingPhotos.find(context, id)?.let { PendingPhotos.cameraDone(context, it) } }.getOrNull()
+                runCatching { PendingPhotos.cameraDone(context, PendingPhotos.find(context, started.id) ?: started) }.getOrNull()
             }
             if (kept == null) {
                 // Cancelled: the long press spot no longer counts.
@@ -571,7 +572,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
                     onError()
                     return@launch
                 }
-                cameraPhoto = photo.id
+                cameraPhoto = PendingPhotos.encode(photo)
                 camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
             }
         },
@@ -629,7 +630,8 @@ fun NotebookWaitingPhotos(screen: CanvasScreenState, modifier: Modifier = Modifi
     val library = LocalInkRepository.current?.libraryRoot
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val notebookId = screen.canvas.editor.notebookId
-    val photos = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.NOTEBOOK).filter { it.into == notebookId }
+    val photos = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.NOTEBOOK)
+        .filter { it.into == notebookId || it.target == PendingPhotos.FOUND }
     org.inkstead.app.capture.WaitingPhotosLines(
         photos,
         onTryAgain = { photo -> scope.launch { addPendingPhoto(context, screen, library, photo) } },

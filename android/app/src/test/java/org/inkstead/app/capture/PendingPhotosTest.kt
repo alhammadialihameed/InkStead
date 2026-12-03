@@ -161,6 +161,68 @@ class PendingPhotosTest {
             PendingPhotos.Photo("p2", "/c/camera.jpg", PendingPhotos.SCAN, "/lib/a", 20L, moved = false, taken = false),
         )
         assertEquals(list, PendingPhotos.parse(PendingPhotos.write(list)))
-        assertTrue(PendingPhotos.parse("{not json").isEmpty())
+        assertNull(PendingPhotos.parse("{not json"))
+    }
+
+    /** Records that can't be read are never written over, and the photos they named still show, as found files. */
+    @Test
+    fun unreadableRecordsAreKeptAsideAndTheirPhotosStillShow() {
+        dir.mkdirs()
+        File(dir, "records.json").writeText("{garbled")
+        File(dir, "p5-1.jpg").writeBytes(byteArrayOf(1, 2))
+        val found = PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 2_000L)
+        assertEquals(listOf("p5-1"), found.map { it.id })
+        assertEquals(PendingPhotos.FOUND, found.single().target)
+        // The next save keeps the unreadable file aside, whole, and the found photo gets a record.
+        begin()
+        val aside = dir.listFiles()!!.filter { it.name.startsWith("records.unread-") }
+        assertEquals(1, aside.size)
+        assertEquals("{garbled", aside.single().readText())
+        assertTrue(PendingPhotos.all(dir).any { it.id == "p5-1" })
+        // Remove deletes the record first, then the file.
+        PendingPhotos.done(dir, found.single())
+        assertFalse(File(dir, "p5-1.jpg").exists())
+        assertTrue(PendingPhotos.all(dir).none { it.id == "p5-1" })
+    }
+
+    /** A camera that comes back after its record was settled away still keeps its picture, with a record again. */
+    @Test
+    fun aCameraThatComesBackLateGetsItsRecordAgain() {
+        val started = begin(at = 0L)
+        // Settled while the camera was still open: nothing written yet, so the record goes.
+        PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, PendingPhotos.SETTLE_MS + 1)
+        assertNull(PendingPhotos.find(dir, started.id))
+        // Then the camera writes and comes back, with the photo as it was when it started.
+        camera.writeBytes(byteArrayOf(3, 1, 4))
+        val kept = PendingPhotos.cameraDone(dir, PendingPhotos.decode(PendingPhotos.encode(started))!!)!!
+        assertEquals(kept, PendingPhotos.find(dir, started.id))
+        assertTrue(File(kept.file).exists())
+    }
+
+    /** After a crash between the move and the record, the record finds the moved file. */
+    @Test
+    fun aRecordFindsItsMovedFileAfterACrash() {
+        camera.writeBytes(byteArrayOf(8))
+        val photo = begin()
+        // The move happened, the record didn't.
+        dir.mkdirs()
+        assertTrue(camera.renameTo(File(dir, photo.id + ".jpg")))
+        val found = PendingPhotos.find(dir, photo.id)!!
+        assertEquals(File(dir, photo.id + ".jpg").absolutePath, found.file)
+        assertTrue(found.moved)
+        assertEquals(1, PendingPhotos.all(dir).size)
+    }
+
+    /** A scan's shots stay while its pages are only in the scan, and go with that scan alone. */
+    @Test
+    fun aScansShotsGoOnlyWithTheirScan() {
+        camera.writeBytes(byteArrayOf(1))
+        val a = PendingPhotos.setInto(dir, PendingPhotos.cameraDone(dir, begin(target = PendingPhotos.SCAN))!!, "scan-a")
+        camera.writeBytes(byteArrayOf(2))
+        val b = PendingPhotos.setInto(dir, PendingPhotos.cameraDone(dir, begin(target = PendingPhotos.SCAN))!!, "scan-b")
+        PendingPhotos.doneFor(dir, PendingPhotos.SCAN, "scan-a")
+        assertNull(PendingPhotos.find(dir, a.id))
+        assertFalse(File(a.file).exists())
+        assertEquals(b, PendingPhotos.find(dir, b.id))
     }
 }

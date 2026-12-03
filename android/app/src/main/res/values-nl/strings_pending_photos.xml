@@ -10,4 +10,6 @@
     <string name="photo_remove_body">Deze foto staat nog in geen enkele notitie. Verwijderen wist hem.</string>
     <string name="shot_waiting_title">Opname bewaard</string>
     <string name="shot_waiting_body">Er kon nog geen pagina van worden gemaakt.</string>
+    <string name="photo_found_title">Foto gevonden</string>
+    <string name="photo_found_body">Hij kon niet aan een notitie worden gekoppeld. Hij blijft hier tot je hem verwijdert.</string>
 </resources>

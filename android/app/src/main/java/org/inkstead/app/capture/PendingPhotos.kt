@@ -23,6 +23,9 @@ object PendingPhotos {
     const val CAPTURE = "capture"
     const val SCAN = "scan"
 
+    /** A photo file found in the folder without a record: it can't be matched to a note, only removed. */
+    const val FOUND = "found"
+
     /** One waiting photo. [moved] is false while it's still in the camera's temporary place. */
     data class Photo(
         val id: String,
@@ -55,6 +58,7 @@ object PendingPhotos {
     internal const val SETTLE_MS = 30 * 60 * 1000L
 
     private const val FOLDER = "pending-photos"
+    private const val RECORDS_PREFIX = "records"
     private const val RECORDS = "records.json"
 
     fun folder(context: Context): File = File(context.noBackupFilesDir, FOLDER)
@@ -83,20 +87,51 @@ object PendingPhotos {
     /** Records where the photo goes (Quick Capture's item, once made), so a retry never makes another. */
     fun setInto(context: Context, photo: Photo, into: String): Photo = setInto(folder(context), photo, into)
 
-    /** The photo is in its note and the note's save has finished: its file and record go. */
+    /** The photo is in its note and the note's save has finished: its record and file go. */
     fun done(context: Context, photo: Photo) = done(folder(context), photo)
 
-    /** "Remove", after the person confirmed that it isn't in any note yet. */
+    /**
+     * "Remove", after the person confirmed that it isn't in any note yet. It deletes the photo's file wherever it is,
+     * also one still in the camera's temporary place.
+     */
     fun remove(context: Context, photo: Photo) = done(folder(context), photo)
+
+    /** The scan with [into] was saved (or discarded by the person): its shots go. */
+    fun doneFor(context: Context, target: String, into: String) = doneFor(folder(context), target, into)
+
+    /** One photo as text, for saved instance state: a result that comes back after its record went still finds it. */
+    fun encode(photo: Photo): String = write(listOf(photo))
+
+    fun decode(text: String?): Photo? = text?.let { parse(it)?.singleOrNull() }
 
     // The same on a folder, for the JVM tests.
 
+    /**
+     * Every record, each pointing at its file: when the recorded file is gone but the moved one is there (a crash
+     * between the move and the record), the moved one. Files in the folder without a record (the records couldn't be
+     * read) are listed too, as [FOUND] photos that can only be removed. Records that can't be read are never lost:
+     * the next save keeps that file aside.
+     */
     @Synchronized
-    internal fun all(dir: File): List<Photo> = read(File(dir, RECORDS))
+    internal fun all(dir: File): List<Photo> {
+        val records = (read(File(dir, RECORDS)) ?: emptyList()).map { located(dir, it) }
+        val ids = records.map { it.id }.toSet()
+        val found = dir.listFiles().orEmpty()
+            .filter { it.isFile && !it.name.startsWith(RECORDS_PREFIX) && it.length() > 0 && it.name.substringBefore('.') !in ids }
+            .map { Photo(it.name.substringBefore('.'), it.absolutePath, FOUND, "", it.lastModified(), moved = true, taken = true) }
+        return records + found
+    }
 
+    private fun located(dir: File, photo: Photo): Photo {
+        if (File(photo.file).exists()) return photo
+        val moved = dir.listFiles().orEmpty().firstOrNull { it.isFile && it.name.substringBefore('.') == photo.id }
+        return if (moved != null) photo.copy(file = moved.absolutePath, moved = true) else photo
+    }
+
+    @Synchronized
     internal fun waiting(dir: File, library: String, target: String, now: Long): List<Photo> {
         all(dir).filter { !it.taken && now - it.atMs > SETTLE_MS }.forEach { cameraDone(dir, it) }
-        return all(dir).filter { it.taken && it.library == library && it.target == target }.sortedBy { it.atMs }
+        return all(dir).filter { it.taken && (it.target == FOUND || (it.library == library && it.target == target)) }.sortedBy { it.atMs }
     }
 
     internal fun find(dir: File, id: String?): Photo? = id?.let { i -> all(dir).firstOrNull { it.id == i } }
@@ -120,20 +155,21 @@ object PendingPhotos {
     /**
      * The camera is done. A missing or empty file held no picture: it and its record go (a cancelled camera cleans
      * up). Any other file is kept, even when the camera said no, and moved into the private folder by rename only.
-     * Returns the kept photo, or null when there was nothing to keep.
+     * Its record is written again when it went meanwhile (a camera that came back late). Returns the kept photo, or
+     * null when there was nothing to keep.
      */
     @Synchronized
     internal fun cameraDone(dir: File, photo: Photo): Photo? {
         val file = File(photo.file)
         if (!file.exists() || file.length() == 0L) {
-            file.delete()
             save(dir, all(dir).filter { it.id != photo.id })
+            file.delete()
             return null
         }
         val target = place(dir, photo, file)
         val moved = file.absolutePath == target.absolutePath || rename(file, target)
         val kept = photo.copy(file = if (moved) target.absolutePath else file.absolutePath, moved = moved, taken = true)
-        save(dir, all(dir).map { if (it.id == photo.id) kept else it })
+        save(dir, replaced(all(dir), kept))
         return kept
     }
 
@@ -144,31 +180,47 @@ object PendingPhotos {
         val target = place(dir, photo, file)
         if (!file.exists() || !rename(file, target)) return photo
         val kept = photo.copy(file = target.absolutePath, moved = true)
-        save(dir, all(dir).map { if (it.id == photo.id) kept else it })
+        save(dir, replaced(all(dir), kept))
         return kept
     }
 
     @Synchronized
     internal fun setInto(dir: File, photo: Photo, into: String): Photo {
         val next = (all(dir).firstOrNull { it.id == photo.id } ?: photo).copy(into = into)
-        save(dir, all(dir).map { if (it.id == photo.id) next else it })
+        save(dir, replaced(all(dir), next))
         return next
     }
 
+    /** Its record goes first, then its file: a crash between them leaves a file that shows as found, never a record without one. */
     @Synchronized
     internal fun done(dir: File, photo: Photo) {
-        File(photo.file).delete()
+        val file = all(dir).firstOrNull { it.id == photo.id }?.file ?: photo.file
         save(dir, all(dir).filter { it.id != photo.id })
+        File(file).delete()
     }
+
+    @Synchronized
+    internal fun doneFor(dir: File, target: String, into: String) {
+        all(dir).filter { it.target == target && it.into == into }.forEach { done(dir, it) }
+    }
+
+    private fun replaced(list: List<Photo>, photo: Photo): List<Photo> =
+        if (list.any { it.id == photo.id }) list.map { if (it.id == photo.id) photo else it } else list + photo
 
     private fun place(dir: File, photo: Photo, file: File): File =
         File(dir.apply { mkdirs() }, photo.id + "." + (file.extension.ifEmpty { "jpg" }))
 
+    /** Writes [list]. A records file that can't be read is moved aside first, never written over; if that fails, nothing is written. */
     private fun save(dir: File, list: List<Photo>) {
         dir.mkdirs()
+        val records = File(dir, RECORDS)
+        if (records.exists() && read(records) == null) {
+            val aside = File(dir, RECORDS_PREFIX + ".unread-" + System.currentTimeMillis() + ".json")
+            if (!records.renameTo(aside)) throw java.io.IOException("can't keep the unreadable records aside")
+        }
         val tmp = File(dir, "$RECORDS.tmp")
         tmp.writeText(write(list))
-        if (!tmp.renameTo(File(dir, RECORDS))) throw java.io.IOException("can't save the waiting photos")
+        if (!tmp.renameTo(records)) throw java.io.IOException("can't save the waiting photos")
         changed()
     }
 
@@ -181,13 +233,16 @@ object PendingPhotos {
         },
     )
 
-    internal fun read(file: File): List<Photo> {
-        val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
+    /** The records in [file]: empty when there is no file, null when it is there but can't be read. */
+    internal fun read(file: File): List<Photo>? {
+        if (!file.exists()) return emptyList()
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
         return parse(text)
     }
 
-    internal fun parse(text: String): List<Photo> {
-        val list = runCatching { Json.parse(text) }.getOrNull() as? List<*> ?: return emptyList()
+    /** Null when [text] isn't a list of records. */
+    internal fun parse(text: String): List<Photo>? {
+        val list = runCatching { Json.parse(text) }.getOrNull() as? List<*> ?: return null
         return list.mapNotNull { e ->
             val m = e as? Map<*, *> ?: return@mapNotNull null
             Photo(

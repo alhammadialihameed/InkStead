@@ -64,6 +64,8 @@ fun WaitingPhotosLines(
     Column(modifier.fillMaxWidth().testTag("waitingPhotos"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         photos.forEach { photo ->
             val scan = photo.target == PendingPhotos.SCAN
+            // A file without a record can't be matched to a note: it can only be removed.
+            val found = photo.target == PendingPhotos.FOUND
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -74,13 +76,20 @@ fun WaitingPhotosLines(
             ) {
                 Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                     Text(
-                        stringResource(if (scan) R.string.shot_waiting_title else R.string.photo_waiting_title),
+                        stringResource(
+                            when {
+                                found -> R.string.photo_found_title
+                                scan -> R.string.shot_waiting_title
+                                else -> R.string.photo_waiting_title
+                            },
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = ink.onSurface,
                     )
                     Text(
                         stringResource(
                             when {
+                                found -> R.string.photo_found_body
                                 !photo.moved -> R.string.photo_waiting_temporary
                                 scan -> R.string.shot_waiting_body
                                 else -> R.string.photo_waiting_body
@@ -97,12 +106,14 @@ fun WaitingPhotosLines(
                         style = InkButtonStyle.QuietDanger,
                         modifier = Modifier.testTag("waitingPhotoRemove"),
                     )
-                    InkButton(
-                        stringResource(R.string.photo_waiting_try_again),
-                        { onTryAgain(photo) },
-                        style = InkButtonStyle.Secondary,
-                        modifier = Modifier.testTag("waitingPhotoTryAgain"),
-                    )
+                    if (!found) {
+                        InkButton(
+                            stringResource(R.string.photo_waiting_try_again),
+                            { onTryAgain(photo) },
+                            style = InkButtonStyle.Secondary,
+                            modifier = Modifier.testTag("waitingPhotoTryAgain"),
+                        )
+                    }
                 }
             }
         }

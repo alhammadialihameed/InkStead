@@ -342,9 +342,10 @@ private fun QuickCaptureScreen(
     }
     LaunchedEffect(repository, cameraBack) {
         val repo = repository ?: return@LaunchedEffect
-        val id = cameraBack ?: return@LaunchedEffect
+        // The photo as it was when the camera started: its record may have gone meanwhile (a camera that came back late).
+        val started = PendingPhotos.decode(cameraBack) ?: return@LaunchedEffect
         val kept = withContext(Dispatchers.IO) {
-            runCatching { PendingPhotos.find(context, id)?.let { PendingPhotos.cameraDone(context, it) } }.getOrNull()
+            runCatching { PendingPhotos.cameraDone(context, PendingPhotos.find(context, started.id) ?: started) }.getOrNull()
         }
         cameraBack = null
         if (kept != null) addPhoto(repo, kept)
@@ -391,7 +392,7 @@ private fun QuickCaptureScreen(
                         val photo = withContext(Dispatchers.IO) {
                             runCatching { PendingPhotos.begin(context, f, PendingPhotos.CAPTURE, repo.libraryRoot) }.getOrNull()
                         } ?: return@launch
-                        cameraPhoto = photo.id
+                        cameraPhoto = PendingPhotos.encode(photo)
                         takenHere = takenHere + photo.id
                         takePhoto(FileProvider.getUriForFile(context, context.packageName + ".files", f))
                     }
@@ -403,7 +404,9 @@ private fun QuickCaptureScreen(
         }
         if (repo != null) {
             WaitingPhotosLines(
-                rememberWaitingPhotos(repo.libraryRoot, PendingPhotos.CAPTURE).filter { !locked || it.id in takenHere },
+                // Notebook photos too: one whose notebook is gone or never opened again can still be added from here.
+                (rememberWaitingPhotos(repo.libraryRoot, PendingPhotos.CAPTURE) + rememberWaitingPhotos(repo.libraryRoot, PendingPhotos.NOTEBOOK).filter { it.target != PendingPhotos.FOUND })
+                    .filter { !locked || it.id in takenHere },
                 onTryAgain = { photo -> addPhoto(repo, photo) },
                 onRemove = { photo -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } } } },
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),

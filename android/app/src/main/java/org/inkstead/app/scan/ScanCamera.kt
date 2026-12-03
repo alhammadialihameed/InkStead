@@ -138,14 +138,18 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
     // Each shot gets a record before the camera writes it (PendingPhotos), and is deleted only once a page with a
     // written picture was made from it (CAP-8). Otherwise it waits, with Try again and Remove.
     val library = org.inkstead.app.editor.LocalInkRepository.current?.libraryRoot.orEmpty()
-    val waitingShots = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.SCAN)
+    // Shots of this scan already have pages; the others still wait.
+    val waitingShots = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.SCAN).filter { it.into != flow.dir.name }
 
-    /** Makes pages from a kept shot; the shot goes only when a page came from it. */
+    /**
+     * Makes pages from a kept shot. The pages are only in this scan until it is saved, so the shot stays, marked as part
+     * of this scan, and goes when the scan is saved or the person discards it (ScanHost).
+     */
     suspend fun pagesFrom(shot: PendingPhotos.Photo): Boolean {
         val pages = withContext(Dispatchers.IO) {
             val ready = if (shot.moved) shot else runCatching { PendingPhotos.retryMove(context, shot) }.getOrDefault(shot)
             flow.importPhotos(context, listOf(Uri.fromFile(File(ready.file)))).also { pages ->
-                if (pages.isNotEmpty()) runCatching { PendingPhotos.done(context, ready) }
+                if (pages.isNotEmpty()) runCatching { PendingPhotos.setInto(context, ready, flow.dir.name) }
             }
         }
         if (pages.isEmpty()) return false

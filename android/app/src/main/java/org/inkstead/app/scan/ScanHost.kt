@@ -107,6 +107,14 @@ fun ScanHost(
         flow = null
     }
 
+    /** The scan was saved, or the person discarded it: the camera shots its pages came from go too. */
+    fun forgetShots(f: ScanFlow) {
+        val session = f.dir.name
+        scope.launch(Dispatchers.IO) {
+            runCatching { org.inkstead.app.capture.PendingPhotos.doneFor(context, org.inkstead.app.capture.PendingPhotos.SCAN, session) }
+        }
+    }
+
     val failedText = stringResource(R.string.scan_save_failed)
     val defaultName = stringResource(R.string.scan_default_name, DateFormat.getDateInstance(DateFormat.LONG).format(Date()))
 
@@ -259,6 +267,7 @@ fun ScanHost(
     }
 
     fun saved(f: ScanFlow, result: ScanSaved) {
+        forgetShots(f)
         repository.changed()
         end()
         when (result) {
@@ -426,6 +435,7 @@ fun ScanHost(
                         )
                         InkButton(stringResource(R.string.scan_discard), {
                             f.discardOpen = false
+                            forgetShots(f)
                             end()
                         }, style = InkButtonStyle.Danger, modifier = Modifier.fillMaxWidth().testTag("scanDiscardConfirm"))
                         InkButton(stringResource(R.string.scan_keep), { f.discardOpen = false }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
@@ -440,6 +450,7 @@ fun ScanHost(
                     confirmButton = {
                         InkButton(stringResource(R.string.scan_discard), {
                             f.discardOpen = false
+                            forgetShots(f)
                             end()
                         }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("scanDiscardConfirm"))
                     },
