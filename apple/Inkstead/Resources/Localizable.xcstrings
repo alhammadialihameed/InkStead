@@ -39638,6 +39638,75 @@
           }
         }
       }
+    },
+    "This answer wasn't kept as typed. It's still in the field." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This answer wasn't kept as typed. It's still in the field."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit antwoord is niet bewaard zoals het is getypt. Het staat nog in het veld."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُحفظ هذا الجواب كما كُتب. ما زال في الحقل."
+          }
+        }
+      }
+    },
+    "This page couldn't be exported." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page couldn't be exported."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina kon niet worden geëxporteerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تصدير هذه الصفحة."
+          }
+        }
+      }
+    },
+    "This field can't be filled in here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This field can't be filled in here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit veld kan hier niet worden ingevuld."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن ملء هذا الحقل هنا."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

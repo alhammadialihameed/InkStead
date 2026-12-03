@@ -39,6 +39,8 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private var highlights: [DocHighlight] = []
     private var fieldViews: [UIView] = []
     private var fields: [DocFormField] = []
+    /// Over each field Inkstead can't fill: it stays visible and read-only, and says so when touched.
+    private var noFillViews: [(view: UIView, rect: CGRect)] = []
     private var noteButtons: [UIButton] = []
     private var zoom: CGFloat = 1
 
@@ -315,20 +317,31 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private func rebuildFields() {
         fieldViews.forEach { $0.removeFromSuperview() }
         fieldViews = []
-        fields = model.formFields(onPage: pageIndex)
-        // PDFKit makes widgets editable on its own, above this layer, and keeps
-        // what is typed there only in memory. Our controls replace them.
-        if !fields.isEmpty, let page {
-            for annotation in page.annotations where annotation.type == "Widget" {
-                page.removeAnnotation(annotation)
-            }
+        noFillViews.forEach { $0.view.removeFromSuperview() }
+        noFillViews = []
+        // PDFKit makes widgets editable on its own, above this layer, and keeps what is typed there only in memory. Only
+        // a widget that one of our controls replaces goes; every other one stays visible and read-only, so nothing can
+        // be typed where it isn't saved. This changes PDFKit's copy in memory only: the reader never writes it.
+        let widgets = page?.annotations.filter { $0.type == "Widget" } ?? []
+        guard let read = model.readFormFields(onPage: pageIndex) else {
+            // The fields couldn't be read: nothing on this page can be edited.
+            fields = []
+            for widget in widgets { widget.isReadOnly = true }
+            addNoFillNotes(widgets.map { space.toVisible($0.bounds) }, names: widgets.map(\.fieldName))
+            return
         }
+        let plan = FormFieldMatch.plan(fields: read, widgets: widgets.map { FormWidget(name: $0.fieldName, rect: space.toVisible($0.bounds)) })
+        for index in plan.replacedWidgets { page?.removeAnnotation(widgets[index]) }
+        for index in plan.keptWidgets { widgets[index].isReadOnly = true }
+        addNoFillNotes(plan.keptWidgets.map { space.toVisible(widgets[$0].bounds) }, names: plan.keptWidgets.map { widgets[$0].fieldName })
+        fields = plan.controlled
         for field in fields {
             let view: UIView
             switch field.kind {
             case .text:
                 let text = FieldTextField(field: field)
-                text.text = field.value
+                // What was typed and not taken yet comes back after a rebuild.
+                text.text = model.fieldDraft(field.id) ?? field.value
                 text.delegate = self
                 text.borderStyle = .none
                 text.isEnabled = !field.readOnly
@@ -337,6 +350,10 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
                 text.textAlignment = .natural
                 text.accessibilityLabel = field.name
                 text.accessibilityIdentifier = "pdf.field.\(field.id)"
+                text.addAction(UIAction { [weak self, weak text] _ in
+                    guard let self, let text else { return }
+                    self.model.draftChanged(text.text ?? "", for: text.field)
+                }, for: .editingChanged)
                 text.addAction(UIAction { [weak self, weak text] _ in
                     guard let self, let text else { return }
                     self.model.setValue(text.text ?? "", for: text.field)
@@ -381,7 +398,29 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         }
     }
 
+    /// A note over each field that can't be filled here: it says so when touched, and VoiceOver reads it.
+    private func addNoFillNotes(_ rects: [CGRect], names: [String?]) {
+        for (rect, name) in zip(rects, names) {
+            let note = UIView()
+            note.backgroundColor = .clear
+            note.isAccessibilityElement = true
+            let message = L10n.tr("This field can't be filled in here.")
+            note.accessibilityLabel = [name, message].compactMap { $0 }.joined(separator: ", ")
+            note.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(noFillTapped)))
+            addSubview(note)
+            noFillViews.append((note, rect))
+        }
+        layoutFields()
+    }
+
+    @objc private func noFillTapped() {
+        model.toast = L10n.tr("This field can't be filled in here.")
+    }
+
     private func layoutFields() {
+        for (view, rect) in noFillViews {
+            view.frame = rect.applying(toLocal)
+        }
         for (view, field) in zip(fieldViews, fields) {
             let frame = field.rect.applying(toLocal)
             view.frame = frame
@@ -744,5 +783,57 @@ final class FieldTextField: UITextField {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
+    }
+}
+
+/// A PDFKit widget as the matching sees it: its field name and its rectangle on the visible page.
+struct FormWidget: Equatable {
+    var name: String?
+    var rect: CGRect
+}
+
+/// Which of the page's fields get Inkstead's own control, and which PDFKit widgets that control replaces.
+enum FormFieldMatch {
+    /// How far a widget's edges may be from the field's, in points.
+    static let tolerance: CGFloat = 2
+
+    struct Plan: Equatable {
+        /// The fields with Inkstead's own control.
+        var controlled: [DocFormField]
+        /// Widgets a control replaces.
+        var replacedWidgets: [Int]
+        /// Widgets that stay, read-only, because Inkstead can't fill them.
+        var keptWidgets: [Int]
+    }
+
+    /// The core gives the full name ("parent.child"); a widget may carry only its own part.
+    static func names(_ core: String, match widget: String?) -> Bool {
+        guard let widget, !widget.isEmpty else { return false }
+        return core == widget || core.hasSuffix("." + widget)
+    }
+
+    static func sameRect(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
+            && abs(a.maxX - b.maxX) <= tolerance && abs(a.maxY - b.maxY) <= tolerance
+    }
+
+    /// A widget is replaced only when its name and its rectangle match a field. A field that matches no widget gets a
+    /// control only when no widget that stays is in its place, so an editable control never lies over a read-only one.
+    static func plan(fields: [DocFormField], widgets: [FormWidget]) -> Plan {
+        var replaced: [Int] = []
+        var matched: Set<String> = []
+        for field in fields {
+            if let index = widgets.indices.first(where: { index in
+                !replaced.contains(index) && sameRect(widgets[index].rect, field.rect) && names(field.name, match: widgets[index].name)
+            }) {
+                replaced.append(index)
+                matched.insert(field.id)
+            }
+        }
+        let kept = widgets.indices.filter { !replaced.contains($0) }
+        let controlled = fields.filter { field in
+            matched.contains(field.id) || !kept.contains { widgets[$0].rect.intersects(field.rect) }
+        }
+        return Plan(controlled: controlled, replacedWidgets: replaced, keptWidgets: kept)
     }
 }

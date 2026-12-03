@@ -209,9 +209,16 @@ struct PDFReaderView: View {
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.saveNow() }
+            // An answer still being typed goes to the core first, so it isn't only on screen.
+            if phase != .active {
+                model.commitFieldDrafts()
+                model.saveNow()
+            }
         }
-        .onDisappear { model.saveNow() }
+        .onDisappear {
+            model.commitFieldDrafts()
+            model.saveNow()
+        }
         .sheet(isPresented: $showsHistory) {
             if let source = DocumentVersionSource(document: model.backend) {
                 VersionHistorySheet(source: source) { _ in

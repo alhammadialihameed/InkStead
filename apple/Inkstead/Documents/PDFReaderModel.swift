@@ -202,6 +202,12 @@ final class PDFReaderModel {
     private(set) var hasForm = false
     var showsFormFields = true
     private var fieldsByPage: [Int: [DocFormField]] = [:]
+    /// Pages whose fields couldn't be read: they're never cached as "no fields", and nothing on them can be edited.
+    private(set) var unreadableFieldPages: Set<Int> = []
+    /// Typed text the core hasn't accepted yet, by field id. A rebuilt field shows it, so typing is never only on screen.
+    @ObservationIgnored private(set) var fieldDrafts: [String: FieldDraft] = [:]
+    /// Why the core didn't take an answer, by field id.
+    private(set) var fieldProblems: [String: String] = [:]
 
     /// Margin widths per page, read by MarginPDFPage on PDFKit's threads.
     @ObservationIgnored let marginTable = MarginTable()
@@ -758,26 +764,71 @@ final class PDFReaderModel {
 
     // MARK: Forms (DOC-15)
 
-    func formFields(onPage page: Int) -> [DocFormField] {
+    /// A page's fields, or nil when they couldn't be read. A failed read isn't cached, so the next look asks again.
+    func readFormFields(onPage page: Int) -> [DocFormField]? {
         if let cached = fieldsByPage[page] { return cached }
-        let fields = (try? backend.formFields(page)) ?? []
-        fieldsByPage[page] = fields
-        if !fields.isEmpty { hasForm = true }
-        return fields
+        do {
+            let fields = try backend.formFields(page)
+            fieldsByPage[page] = fields
+            unreadableFieldPages.remove(page)
+            if !fields.isEmpty { hasForm = true }
+            return fields
+        } catch {
+            unreadableFieldPages.insert(page)
+            return nil
+        }
     }
 
-    func setValue(_ value: String, for field: DocFormField) {
-        guard !field.readOnly else { return }
+    func formFields(onPage page: Int) -> [DocFormField] {
+        readFormFields(onPage: page) ?? []
+    }
+
+    /// The person typed in a field: kept until the core takes it.
+    func draftChanged(_ text: String, for field: DocFormField) {
+        fieldDrafts[field.id] = FieldDraft(field: field, text: text)
+    }
+
+    func fieldDraft(_ fieldID: String) -> String? {
+        fieldDrafts[fieldID]?.text
+    }
+
+    /// Sends an answer and checks that the core took it: a text answer must read back as typed. Otherwise the text
+    /// stays as a draft, with the reason.
+    @discardableResult
+    func setValue(_ value: String, for field: DocFormField) -> Bool {
+        guard !field.readOnly else { return true }
         do {
             try backend.setFormValue(fieldID: field.id, value: value)
+            if field.kind == .text {
+                let kept = try backend.formFields(field.page).first { $0.id == field.id }?.value
+                guard kept == value else { throw FormAnswerError.notKept }
+            }
+            fieldDrafts[field.id] = nil
+            fieldProblems[field.id] = nil
             // Fields that share a name share a value, and radio buttons clear each other.
             let affected = fieldsByPage.filter { $0.value.contains { $0.name == field.name } }.map(\.key)
             for page in affected { fieldsByPage[page] = nil }
             display?.refreshOverlays(pages: Set(affected))
             scheduleSave()
+            return true
         } catch {
+            if field.kind == .text { fieldDrafts[field.id] = FieldDraft(field: field, text: value) }
+            fieldProblems[field.id] = error.localizedDescription
             errorMessage = error.localizedDescription
+            return false
         }
+    }
+
+    /// Ends typing and sends every answer that isn't in the core yet. False when one wasn't taken: its text stays, and
+    /// whatever needed it (a share, an export) doesn't go ahead.
+    @discardableResult
+    func commitFieldDrafts() -> Bool {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        var allTaken = true
+        for draft in fieldDrafts.values.sorted(by: { $0.field.id < $1.field.id }) where !setValue(draft.text, for: draft.field) {
+            allTaken = false
+        }
+        return allTaken
     }
 
     // MARK: Margin (DOC-05)
@@ -1048,16 +1099,31 @@ final class PDFReaderModel {
         toast = L10n.tr("Page \(page + 1) copied as an image")
     }
 
-    /// The page alone as a PDF in a temporary folder, for the share sheet.
+    /// The page alone as a PDF in a temporary folder, for the share sheet. It comes from the same flattened export as the
+    /// whole document, so it has the same answers; the reader's own copy of the PDF is never written. Typed answers are
+    /// sent first; if one isn't taken, there's no page.
     func exportPage(_ page: Int) -> URL? {
-        guard let pdfPage = pdf.page(at: page)?.copy() as? PDFPage else { return nil }
-        let single = PDFDocument()
-        single.insert(pdfPage, at: 0)
+        guard commitFieldDrafts() else { return nil }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = L10n.tr("\(LibraryPath.stem(path)), p. \(page + 1)") + ".pdf"
-        let url = dir.appendingPathComponent(name)
-        return single.write(to: url) ? url : nil
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let whole = dir.appendingPathComponent("whole.pdf")
+            try backend.exportPDF(to: whole.path(percentEncoded: false), flatten: true)
+            let data = try Data(contentsOf: whole)
+            try? FileManager.default.removeItem(at: whole)
+            guard let exported = PDFDocument(data: data), let pdfPage = exported.page(at: page)?.copy() as? PDFPage else {
+                throw FormAnswerError.noPage
+            }
+            let single = PDFDocument()
+            single.insert(pdfPage, at: 0)
+            let name = L10n.tr("\(LibraryPath.stem(path)), p. \(page + 1)") + ".pdf"
+            let url = dir.appendingPathComponent(name)
+            guard single.write(to: url) else { throw FormAnswerError.noPage }
+            return url
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
     }
 
     // MARK: Flashcards (flow 4, Mark A1)
@@ -1107,6 +1173,7 @@ final class PDFReaderModel {
 
     /// Waits for the writes `saveNow` started, before version history reads them.
     func flushSaves() {
+        commitFieldDrafts()
         saveNow()
         queue.sync {}
     }
@@ -1116,6 +1183,8 @@ final class PDFReaderModel {
 
     /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
     func closeNow() {
+        // An answer still being typed goes to the core first; one it doesn't take stays and is said.
+        commitFieldDrafts()
         // The page on screen right now, before the close animation moves anything.
         if let page = display?.visiblePageIndex() { pageDidChange(to: page) }
         isClosing = true
@@ -1394,5 +1463,24 @@ enum FlashcardDeck {
     static func tag(for deck: String) -> String {
         let part = String(deck.map { $0.isWhitespace ? "-" : $0 }.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
         return part.isEmpty ? "#flashcards" : "#flashcards/\(part)"
+    }
+}
+
+/// An answer typed in a form field that the core hasn't taken yet.
+struct FieldDraft: Equatable {
+    let field: DocFormField
+    let text: String
+}
+
+enum FormAnswerError: LocalizedError {
+    /// The core took the answer, but it doesn't read back as typed.
+    case notKept
+    case noPage
+
+    var errorDescription: String? {
+        switch self {
+        case .notKept: L10n.tr("This answer wasn't kept as typed. It's still in the field.")
+        case .noPage: L10n.tr("This page couldn't be exported.")
+        }
     }
 }

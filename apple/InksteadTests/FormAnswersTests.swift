@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import CryptoKit
+import PDFKit
+import XCTest
+@testable import Inkstead
+
+/// Every form answer that's shown is saved, and exported with the document. Made-up forms and answers, the in-memory
+/// library, and fields of each test's own: never a real form.
+@MainActor
+final class FormAnswersTests: XCTestCase {
+    private func field(_ id: String, name: String, kind: DocFieldKind = .text, rect: CGRect, value: String = "") -> DocFormField {
+        DocFormField(id: id, name: name, kind: kind, page: 0, rect: rect, value: value, options: [], readOnly: false)
+    }
+
+    private let box = CGRect(x: 72, y: 100, width: 200, height: 20)
+    private let lower = CGRect(x: 72, y: 200, width: 200, height: 20)
+
+    // MARK: Which fields get a control
+
+    /// A page with only a drop-down: it stays, read-only, and nothing editable is added.
+    func testAFieldInksteadCantFillStaysAndCantBeEdited() {
+        let plan = FormFieldMatch.plan(fields: [], widgets: [FormWidget(name: "choice", rect: box)])
+        XCTAssertEqual(plan.keptWidgets, [0], "an unsupported field could be edited only in memory")
+        XCTAssertTrue(plan.controlled.isEmpty)
+        XCTAssertTrue(plan.replacedWidgets.isEmpty)
+    }
+
+    /// One supported field doesn't take the page's other fields, or their answers, with it.
+    func testOneFieldDoesNotHideAnother() {
+        let name = field("f1", name: "person.name", rect: box)
+        let plan = FormFieldMatch.plan(fields: [name], widgets: [FormWidget(name: "name", rect: box), FormWidget(name: "choice", rect: lower)])
+        XCTAssertEqual(plan.replacedWidgets, [0])
+        XCTAssertEqual(plan.keptWidgets, [1], "one supported field hid another answer")
+        XCTAssertEqual(plan.controlled.map(\.id), ["f1"])
+    }
+
+    /// A field that matches no widget gets no editable control over a widget that stays there.
+    func testNoEditableControlLiesOverAReadOnlyField() {
+        let shifted = field("f1", name: "person.name", rect: box.offsetBy(dx: 30, dy: 0))
+        let plan = FormFieldMatch.plan(fields: [shifted], widgets: [FormWidget(name: "name", rect: box)])
+        XCTAssertEqual(plan.keptWidgets, [0])
+        XCTAssertTrue(plan.controlled.isEmpty, "an editable control lay over a read-only field")
+    }
+
+    /// A field with no widget at all keeps its control: nothing is underneath it.
+    func testAFieldWithNoWidgetKeepsItsControl() {
+        let plan = FormFieldMatch.plan(fields: [field("f1", name: "a", rect: box)], widgets: [])
+        XCTAssertEqual(plan.controlled.map(\.id), ["f1"])
+    }
+
+    /// The same rectangle under another name isn't a match.
+    func testANameMustMatchToo() {
+        let plan = FormFieldMatch.plan(fields: [field("f1", name: "person.name", rect: box)], widgets: [FormWidget(name: "age", rect: box)])
+        XCTAssertTrue(plan.replacedWidgets.isEmpty)
+        XCTAssertEqual(plan.keptWidgets, [0])
+        XCTAssertTrue(plan.controlled.isEmpty)
+    }
+
+    // MARK: Reading the fields
+
+    /// A failed read isn't "no fields": it isn't cached, and the page is marked.
+    func testAFailedReadIsNotNoFields() throws {
+        let (model, backend) = try stubReader()
+        backend.setUpForm(fields: [0: [field("f1", name: "a", rect: box)]], readFails: true)
+        XCTAssertNil(model.readFormFields(onPage: 0))
+        XCTAssertTrue(model.unreadableFieldPages.contains(0))
+        backend.setUpForm(fields: [0: [field("f1", name: "a", rect: box)]])
+        XCTAssertEqual(model.readFormFields(onPage: 0)?.map(\.id), ["f1"], "a failed read was kept as no fields")
+        XCTAssertFalse(model.unreadableFieldPages.contains(0))
+    }
+
+    // MARK: Typed answers
+
+    /// Text that's still being typed reaches the core before a save.
+    func testAnOpenFieldIsSavedBeforeTheSave() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]])
+        model.draftChanged("made-up answer 51", for: name)
+        model.flushSaves()
+        XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 51", "the open field wasn't saved")
+        XCTAssertNil(model.fieldDraft("f1"))
+    }
+
+    /// An answer the core doesn't take stays as typed, with the reason.
+    func testARefusedAnswerStays() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeFails: true)
+        model.draftChanged("made-up answer 52", for: name)
+        XCTAssertFalse(model.commitFieldDrafts())
+        XCTAssertEqual(model.fieldDraft("f1"), "made-up answer 52")
+        XCTAssertNotNil(model.fieldProblems["f1"])
+    }
+
+    // MARK: Exports
+
+    /// A page export sends the open answer first, and comes from the core's export.
+    func testAPageExportHasTheOpenAnswer() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]])
+        model.draftChanged("made-up answer 53", for: name)
+        XCTAssertNotNil(model.exportPage(0))
+        XCTAssertEqual(backend.formCalls, ["set f1", "export"], "a shared form missed the open answer")
+    }
+
+    /// No page export while an answer isn't taken.
+    func testNoPageExportWithARefusedAnswer() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeFails: true)
+        model.draftChanged("made-up answer 54", for: name)
+        XCTAssertNil(model.exportPage(0))
+        XCTAssertFalse(backend.formCalls.contains("export"))
+    }
+
+    /// The person's file never changes from reading, typing, saving, exporting or closing.
+    func testThePersonsFileNeverChanges() throws {
+        let (model, backend) = try stubReader()
+        let url = try XCTUnwrap(model.library.fileURL(for: model.path))
+        let before = SHA256.hash(data: try Data(contentsOf: url))
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]])
+        _ = model.readFormFields(onPage: 0)
+        model.draftChanged("made-up answer 55", for: name)
+        model.flushSaves()
+        _ = model.exportPage(0)
+        model.closeNow()
+        XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: url)), before, "PDFKit's changes reached the file")
+    }
+
+    // MARK: Helpers
+
+    private func stubReader() throws -> (PDFReaderModel, StubDocumentBackend) {
+        let library = StubLibraryBackend()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = dir.appendingPathComponent("Form \(UUID().uuidString.prefix(6)).pdf")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try StubPDF.blankDocument().write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let entry = try library.importFile(at: url.path(percentEncoded: false), into: "")
+        let opened = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)
+        let backend = try XCTUnwrap(opened as? StubDocumentBackend)
+        let pdf = try XCTUnwrap(PDFDocument(data: StubPDF.blankDocument()))
+        return (PDFReaderModel(library: library, backend: backend, pdf: pdf), backend)
+    }
+}
