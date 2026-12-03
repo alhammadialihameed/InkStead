@@ -927,6 +927,18 @@ export interface NaturalDate {
   recurrence?: string | null;
 }
 
+/** A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing. */
+export interface UnreadPart {
+  path: string;
+  /** 'folder', 'unreadable', 'partial' or 'protected'. */
+  reason: string;
+}
+
+export interface ReminderList {
+  reminders: Reminder[];
+  unread: UnreadPart[];
+}
+
 export interface Reminder {
   /** The same task and time give the same id. */
   id: string;
@@ -1055,6 +1067,8 @@ export interface InkLibrary {
   /** "Later": the new reminder time goes into the file. */
   snoozeTask(id: string, untilMs: number): void;
   reminders(fromMs: number, limit: number): Reminder[];
+  /** Like reminders, with what couldn't be read (R-14): keep every planned reminder in or under an unread path. */
+  remindersChecked?(fromMs: number, limit: number): ReminderList;
   todoAdd(path: string, text: string): void;
   todoComplete(path: string, line: number): void;
   /** donePath '' is done.txt next to it. Returns how many moved. */

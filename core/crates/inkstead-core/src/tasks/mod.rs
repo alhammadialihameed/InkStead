@@ -30,6 +30,41 @@ pub use calendar::{CalendarDay, CalendarItem};
 pub use natural::{NaturalDate, parse_natural_date};
 pub use todotxt::TxtSpan;
 
+/// Why part of the library's tasks couldn't be read (R-14).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadReason {
+    /// A folder that couldn't be listed.
+    Folder,
+    /// A note, todo file or notebook that couldn't be read.
+    Unreadable,
+    /// A notebook with a page, or its book file, that couldn't be read.
+    Partial,
+    /// An encrypted note or notebook: not read here, so its tasks aren't known.
+    Protected,
+}
+
+/// A part of the library whose tasks couldn't be read. Its path is for matching only, never for showing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub path: String,
+    pub reason: UnreadReason,
+}
+
+/// Tasks, with what couldn't be read. Complete when `unread` is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TaskList {
+    pub tasks: Vec<TaskItem>,
+    pub unread: Vec<Unread>,
+}
+
+/// Reminders, with what couldn't be read. An app keeps every planned reminder whose task is in or under an unread
+/// path, and changes nothing when the call fails (R-14).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReminderList {
+    pub reminders: Vec<Reminder>,
+    pub unread: Vec<Unread>,
+}
+
 /// A task from anywhere in the library.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskItem {
@@ -380,37 +415,79 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
 impl Library {
     /// Tasks of one file (cached while the file stays the same).
     fn file_tasks(&self, rel: &str, kind: ItemKind) -> Arc<Vec<TaskItem>> {
+        self.file_tasks_checked(rel, kind).0
+    }
+
+    /// Tasks of one file, and why they may be incomplete (R-14). Only a complete read is cached: a read error is
+    /// never kept as "no tasks". Encrypted notes and notebooks aren't read here.
+    fn file_tasks_checked(
+        &self,
+        rel: &str,
+        kind: ItemKind,
+    ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
-        let meta = std::fs::metadata(&abs).ok();
-        let stamp = meta
-            .as_ref()
-            .map(|m| (crate::util::mtime_ms(m), m.len()))
-            .unwrap_or((0, 0));
+        let protected = match kind {
+            ItemKind::Note => crate::vault::is_encrypted_path(rel),
+            ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
+            _ => false,
+        };
+        if protected {
+            return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
+        }
+        let Some(meta) = std::fs::metadata(&abs).ok() else {
+            return (Arc::new(Vec::new()), Some(UnreadReason::Unreadable));
+        };
+        let stamp = (crate::util::mtime_ms(&meta), meta.len());
         let key = (self.id().to_owned(), rel.to_owned());
         if let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
             && (*t, *s) == stamp
             && kind != ItemKind::Notebook
         {
-            return Arc::clone(tasks);
+            return (Arc::clone(tasks), None);
         }
+        let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
-            ItemKind::Note => std::fs::read_to_string(&abs)
-                .map(|text| markdown_tasks(rel, &text))
-                .unwrap_or_default(),
-            ItemKind::Text if is_todo_file(paths::name(rel)) => std::fs::read_to_string(&abs)
-                .map(|text| todo_tasks(rel, &text))
-                .unwrap_or_default(),
+            ItemKind::Note => match std::fs::read_to_string(&abs) {
+                Ok(text) => markdown_tasks(rel, &text),
+                Err(_) => {
+                    unread = Some(UnreadReason::Unreadable);
+                    Vec::new()
+                }
+            },
+            ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
+            {
+                Ok(text) => todo_tasks(rel, &text),
+                Err(_) => {
+                    unread = Some(UnreadReason::Unreadable);
+                    Vec::new()
+                }
+            },
             ItemKind::Notebook => {
                 let mut out = Vec::new();
-                let days = std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE))
-                    .map(|b| notebook::page_days(&b))
-                    .unwrap_or_default();
-                for entry in std::fs::read_dir(&abs).into_iter().flatten().flatten() {
+                let days = match std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE)) {
+                    Ok(b) => notebook::page_days(&b),
+                    Err(_) => {
+                        unread = Some(UnreadReason::Partial);
+                        Default::default()
+                    }
+                };
+                let entries = match std::fs::read_dir(&abs) {
+                    Ok(entries) => entries.flatten().collect::<Vec<_>>(),
+                    Err(_) => {
+                        unread = Some(UnreadReason::Unreadable);
+                        Vec::new()
+                    }
+                };
+                for entry in entries {
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    if let Some(page) = name.strip_suffix(".inkj")
-                        && let Ok(bytes) = std::fs::read(entry.path())
-                        && bytes.windows(10).any(|w| w == b"\"checkbox\"")
-                    {
+                    let Some(page) = name.strip_suffix(".inkj") else {
+                        continue;
+                    };
+                    let Ok(bytes) = std::fs::read(entry.path()) else {
+                        unread = unread.or(Some(UnreadReason::Partial));
+                        continue;
+                    };
+                    if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
                         let recognized = std::fs::read(abs.join(format!("{page}.text.json"))).ok();
                         out.extend(notebook_page_tasks(
                             rel,
@@ -426,16 +503,23 @@ impl Library {
             _ => Vec::new(),
         };
         let tasks = Arc::new(tasks);
-        cache()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
-        tasks
+        if unread.is_none() {
+            cache()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
+        }
+        (tasks, unread)
     }
 
     /// Every task that passes `filter`, by due date (none last), then
     /// priority, then path and line.
     pub fn tasks(&self, filter: &TaskFilter) -> Result<Vec<TaskItem>> {
+        self.tasks_checked(filter).map(|l| l.tasks)
+    }
+
+    /// Like [`Self::tasks`], with what couldn't be read (R-14).
+    pub fn tasks_checked(&self, filter: &TaskFilter) -> Result<TaskList> {
         let roots: Vec<String> = if filter.folders.is_empty() {
             vec![String::new()]
         } else {
@@ -446,13 +530,25 @@ impl Library {
                 .collect::<Result<_>>()?
         };
         let mut out = Vec::new();
+        let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for root in roots {
-            for s in self.walk(&root)? {
+            let (scanned, folders) = self.walk_checked(&root)?;
+            unread.extend(folders.into_iter().map(|path| Unread {
+                path,
+                reason: UnreadReason::Folder,
+            }));
+            for s in scanned {
                 if !seen.insert(s.path.clone()) {
                     continue;
                 }
-                let tasks = self.file_tasks(&s.path, s.kind);
+                let (tasks, why) = self.file_tasks_checked(&s.path, s.kind);
+                if let Some(reason) = why {
+                    unread.push(Unread {
+                        path: s.path.clone(),
+                        reason,
+                    });
+                }
                 out.extend(tasks.iter().filter(|t| matches(t, filter)).cloned());
             }
         }
@@ -467,7 +563,7 @@ impl Library {
                 .then_with(|| a.path.cmp(&b.path))
                 .then_with(|| a.line.cmp(&b.line))
         });
-        Ok(out)
+        Ok(TaskList { tasks: out, unread })
     }
 
     fn find_task(&self, id: &str) -> Result<TaskItem> {
@@ -1243,9 +1339,16 @@ impl Library {
     /// reminder count; with `tasks.dueReminder` set (`09:00`), so do open
     /// tasks that are due.
     pub fn reminders(&self, from_ms: i64, limit: u32) -> Result<Vec<Reminder>> {
+        self.reminders_checked(from_ms, limit).map(|l| l.reminders)
+    }
+
+    /// Like [`Self::reminders`], with what couldn't be read (R-14). An app keeps every planned reminder whose task
+    /// is in or under an unread path, and never cancels on a failed call.
+    pub fn reminders_checked(&self, from_ms: i64, limit: u32) -> Result<ReminderList> {
         let due_time = setting_str(self, "tasks.dueReminder").filter(|t| !t.is_empty());
         let mut out = Vec::new();
-        for t in self.tasks(&TaskFilter::default())? {
+        let list = self.tasks_checked(&TaskFilter::default())?;
+        for t in list.tasks {
             let value = match (&t.reminder, &t.due, &due_time) {
                 (Some(r), _, _) => r.clone(),
                 (None, Some(d), Some(time)) => format!("{d} {time}"),
@@ -1275,7 +1378,10 @@ impl Library {
                 .then_with(|| a.id.cmp(&b.id))
         });
         out.truncate(limit as usize);
-        Ok(out)
+        Ok(ReminderList {
+            reminders: out,
+            unread: list.unread,
+        })
     }
 }
 

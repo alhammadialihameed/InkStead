@@ -147,6 +147,31 @@ pub struct Reminder {
     pub fire_at_ms: i64,
 }
 
+/// A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct UnreadPart {
+    pub path: String,
+    /// `folder`, `unreadable`, `partial` or `protected`.
+    pub reason: String,
+}
+
+/// Reminders, with what couldn't be read: keep every planned reminder in or under an unread path (R-14).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ReminderList {
+    pub reminders: Vec<Reminder>,
+    pub unread: Vec<UnreadPart>,
+}
+
+fn reason_text(r: t::UnreadReason) -> String {
+    match r {
+        t::UnreadReason::Folder => "folder",
+        t::UnreadReason::Unreadable => "unreadable",
+        t::UnreadReason::Partial => "partial",
+        t::UnreadReason::Protected => "protected",
+    }
+    .to_owned()
+}
+
 /// A highlighted range of a todo.txt or calendar.txt file.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct TxtSpan {
@@ -259,6 +284,40 @@ impl InkLibrary {
                     fire_at_ms: r.fire_at_ms,
                 })
                 .collect())
+        })
+    }
+
+    /// Like `reminders`, with what couldn't be read (R-14). On an error, change nothing.
+    pub fn reminders_checked(
+        &self,
+        from_ms: i64,
+        limit: u32,
+    ) -> Result<ReminderList, InksteadError> {
+        self.with(|lib| {
+            let l = lib.reminders_checked(from_ms, limit)?;
+            Ok(ReminderList {
+                reminders: l
+                    .reminders
+                    .into_iter()
+                    .map(|r| Reminder {
+                        id: r.id,
+                        task_id: r.task_id,
+                        title: r.title,
+                        body: r.body,
+                        path: r.path,
+                        line: r.line,
+                        fire_at_ms: r.fire_at_ms,
+                    })
+                    .collect(),
+                unread: l
+                    .unread
+                    .into_iter()
+                    .map(|u| UnreadPart {
+                        path: u.path,
+                        reason: reason_text(u.reason),
+                    })
+                    .collect(),
+            })
         })
     }
 

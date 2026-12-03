@@ -484,30 +484,37 @@ impl Library {
     /// Every visible note, notebook and file in the subtree `rel` (all of
     /// the library for `""`), without descending into notebooks.
     pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
+        self.walk_checked(rel).map(|(out, _)| out)
+    }
+
+    /// Like [`Self::walk`], with the folders that couldn't be read (R-14): they're never left out quietly.
+    pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
         let mut out = Vec::new();
+        let mut unread = Vec::new();
         let start = if rel.is_empty() {
             Some(ItemKind::Folder)
         } else {
             self.item(rel).ok().map(|i| i.kind)
         };
         match start {
-            Some(ItemKind::Folder) => self.walk_into(rel, &mut out)?,
+            Some(ItemKind::Folder) => self.walk_into(rel, &mut out, &mut unread)?,
             Some(kind) => {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));
             }
             None => {}
         }
-        Ok(out)
+        Ok((out, unread))
     }
 
-    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>) -> Result<()> {
+    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>, unread: &mut Vec<String>) -> Result<()> {
         let Ok(children) = self.read_folder(rel) else {
+            unread.push(rel.to_owned());
             return Ok(());
         };
         for (child, abs, kind) in children {
             if kind == ItemKind::Folder {
-                self.walk_into(&child, out)?;
+                self.walk_into(&child, out, unread)?;
             } else {
                 out.push(scanned(&child, &abs, kind));
             }

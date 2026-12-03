@@ -530,3 +530,111 @@ fn a_notebook_checkbox_takes_a_date_reminder_repeat_and_priority() {
         (None, None, None, 0)
     );
 }
+
+/// Makes `path` unreadable for this user; false when it stays readable (running as root), and the test can't count.
+#[cfg(unix)]
+fn make_unreadable(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(path).is_ok() || std::fs::read(path).is_ok() {
+        eprintln!(
+            "SKIPPED (doesn't count): {} stays readable for this user.",
+            path.display()
+        );
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755));
+        return false;
+    }
+    true
+}
+
+#[cfg(unix)]
+fn make_readable(path: &std::path::Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// R-14: a note that can't be read is reported, next to one that can, and its empty read isn't cached.
+#[cfg(unix)]
+#[test]
+fn a_note_that_cannot_be_read_is_reported_and_never_cached_as_empty() {
+    let (dir, _a, lib) = lib();
+    let gone = write(
+        &lib,
+        "",
+        "Plans",
+        "- [ ] Call the dentist (@2030-01-01 09:00 UTC)\n",
+    );
+    write(
+        &lib,
+        "",
+        "Other",
+        "- [ ] Buy bread (@2030-01-02 09:00 UTC)\n",
+    );
+    let abs = dir.path().join(&gone);
+    if !make_unreadable(&abs) {
+        return;
+    }
+    let from = reminder_time("2026-01-01 00:00 UTC", "09:00").unwrap();
+    let list = lib.reminders_checked(from, 64).unwrap();
+    make_readable(&abs, 0o644);
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: gone.clone(),
+            reason: UnreadReason::Unreadable
+        }]
+    );
+    assert_eq!(list.reminders.len(), 1);
+    assert_eq!(list.reminders[0].title, "Buy bread");
+    // Readable again, with the same time and size: its tasks are back.
+    let again = lib.reminders_checked(from, 64).unwrap();
+    assert!(again.unread.is_empty());
+    assert_eq!(again.reminders.len(), 2);
+}
+
+/// R-14: a folder that can't be listed is reported, not left out quietly.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_reported() {
+    let (dir, _a, lib) = lib();
+    lib.create_folder("", "School").unwrap();
+    write(
+        &lib,
+        "School",
+        "Week",
+        "- [ ] Hand in (@2030-01-01 09:00 UTC)\n",
+    );
+    let abs = dir.path().join("School");
+    if !make_unreadable(&abs) {
+        return;
+    }
+    let list = lib.tasks_checked(&TaskFilter::default());
+    make_readable(&abs, 0o755);
+    let list = list.unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == "School" && u.reason == UnreadReason::Folder),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14 (REM-12): an encrypted note isn't read here, and counts as protected, not as "no tasks".
+#[test]
+fn an_encrypted_note_counts_as_protected() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let sealed = lib.encrypt_item(&path).unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(list.tasks.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: sealed.path,
+            reason: UnreadReason::Protected
+        }]
+    );
+}
