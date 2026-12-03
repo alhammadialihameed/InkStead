@@ -3003,6 +3003,22 @@
     {
       "name": "selection_look_up_short",
       "value": "«ابحث عن» يعمل مع كلمة أو عبارة قصيرة"
+    },
+    {
+      "name": "library_closed_title",
+      "value": "تعذّر على Inkstead فتح مكتبتك"
+    },
+    {
+      "name": "library_closed_text",
+      "value": "لم يتغيّر شيء، ولن يُحفظ شيء جديد حتى تُفتح. حاول مرة أخرى، أو أعد تشغيل Inkstead."
+    },
+    {
+      "name": "library_try_again",
+      "value": "حاول مرة أخرى"
+    },
+    {
+      "name": "library_still_closed",
+      "value": "لا يزال تعذّر فتح المكتبة."
     }
   ]
 }

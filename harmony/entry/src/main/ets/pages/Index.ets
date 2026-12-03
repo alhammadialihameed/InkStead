@@ -20,13 +20,16 @@ import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
+import {
+  appLibrary, errorText, libraryFolderUnreachable, libraryOpenFailed, refreshIndex, reopenAppLibrary, repairRecordings
+} from '../core/CoreBridge';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Spacing, Motion, Radius } from '../design/Tokens';
+import { FontWeights, Spacing, Motion, Radius, TypeSize } from '../design/Tokens';
 import { ScanView } from '../scan/ScanView';
 import { recognizedMessage, SavedScan, savedMessage } from '../scan/ScanSave';
 import { centreRect, InkMotion, InkOpen, InkRect, InkScreens, InkThemeSwitch } from '../design/Motion';
@@ -99,6 +102,8 @@ struct Index {
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  /** STUB-1: the library couldn't be opened, so only that message shows, with Try again. */
+  @State libraryClosed: boolean = false;
   /** The page open inside Settings: '', 'pen', 'notes' or 'audio'. */
   @State settingsPage: string = '';
   /** UI-15: the first run, until it is finished or skipped; Settings › General shows it again. */
@@ -190,6 +195,12 @@ struct Index {
 
   private setUp(): void {
     ReadingFont.register(this.getUIContext());
+    // STUB-1: a library that couldn't be opened shows only that; nothing else starts, and nothing is saved anywhere.
+    appLibrary(getContext(this));
+    if (libraryOpenFailed()) {
+      this.libraryClosed = true;
+      return;
+    }
     SyncCenter.start(getContext(this));
     // AUD-23: "Keep views up to date" follows the app's library.
     ViewsKeeper.attach(appLibrary(getContext(this)));
@@ -249,6 +260,44 @@ struct Index {
     }
   }
 
+  /** STUB-1: the library couldn't be opened. Nothing else shows, and Try again opens it again. */
+  @Builder
+  closedLibrary() {
+    Column({ space: Spacing.s4 }) {
+      Text($r('app.string.library_closed_title'))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontColor(inkColors(this.colorMode).onSurface)
+        .textAlign(TextAlign.Center)
+      Text($r('app.string.library_closed_text'))
+        .fontSize(TypeSize.body)
+        .fontColor(inkColors(this.colorMode).onSurfaceMuted)
+        .textAlign(TextAlign.Center)
+      InkButton({
+        label: $r('app.string.library_try_again'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'libraryTryAgain',
+        onTap: () => this.tryLibraryAgain()
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(Spacing.s6)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(inkColors(this.colorMode).surface)
+    .id('libraryClosed')
+  }
+
+  private tryLibraryAgain(): void {
+    reopenAppLibrary(getContext(this));
+    if (libraryOpenFailed()) {
+      this.toast($r('app.string.library_still_closed'));
+      return;
+    }
+    this.libraryClosed = false;
+    this.setUp();
+  }
+
   private offerEink(): void {
     const ink = inkColors(this.colorMode);
     promptAction.showDialog(inkDialog({
@@ -272,7 +321,8 @@ struct Index {
   /** Carries out the intent the ability left in AppStorage, then shows its note or place. */
   onIntent(): void {
     const raw = this.intent;
-    if (raw.length === 0) {
+    if (raw.length === 0 || this.libraryClosed) {
+      // STUB-1: it waits until the library opens (Try again runs it then).
       return;
     }
     this.intent = '';
@@ -451,7 +501,9 @@ struct Index {
     Stack() {
       // The language epoch alternates two identical branches, so changing the language rebuilds
       // every component and each $r() string is looked up again.
-      if (this.languageEpoch % 2 === 0) {
+      if (this.libraryClosed) {
+        this.closedLibrary()
+      } else if (this.languageEpoch % 2 === 0) {
         this.content()
       } else {
         this.content()

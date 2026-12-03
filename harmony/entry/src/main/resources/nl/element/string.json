@@ -3003,6 +3003,22 @@
     {
       "name": "selection_look_up_short",
       "value": "Opzoeken werkt met een woord of een korte zin"
+    },
+    {
+      "name": "library_closed_title",
+      "value": "Inkstead kon je bibliotheek niet openen"
+    },
+    {
+      "name": "library_closed_text",
+      "value": "Er is niets gewijzigd, en er wordt niets nieuws bewaard tot hij opent. Probeer het opnieuw, of start Inkstead opnieuw."
+    },
+    {
+      "name": "library_try_again",
+      "value": "Opnieuw proberen"
+    },
+    {
+      "name": "library_still_closed",
+      "value": "De bibliotheek kan nog steeds niet worden geopend."
     }
   ]
 }

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""HarmonyOS: makes core/ClosedLibrary.ets from every `InkLibrary` method in the binding's index.d.ts (STUB-1, 2026-12-03).
+
+When the library can't be opened, the app gets a ClosedLibrary instead of an in-memory sample library. Each of its
+methods throws `LibraryNotOpen`, so nothing can be saved into memory as if it were the library, and no read looks like
+an empty library to code that acts on it. Optional members (`name?:`) are left out, as the interface allows.
+
+    python3 tools/design/gen_closed_library.py          # writes the file
+    python3 tools/design/gen_closed_library.py --check  # fails when the file isn't what the interface gives now
+"""
+import pathlib
+import re
+import sys
+
+DTS = "harmony/entry/src/main/cpp/types/libinkstead_ohos/index.d.ts"
+OUT = "harmony/entry/src/main/ets/core/ClosedLibrary.ets"
+BUILTIN = {
+    "Promise", "ArrayBuffer", "Uint8Array", "Array", "Record", "Map", "Set", "Object", "Date", "Error",
+    "string", "number", "boolean", "void", "null", "undefined", "bigint", "unknown", "any", "never", "object",
+}
+
+
+def members(dts: str) -> list:
+    """Each member of every `export interface InkLibrary` block, as one line, in order."""
+    out = []
+    for block in re.finditer(r"^export interface InkLibrary \{\n(.*?)^\}", dts, re.S | re.M):
+        depth = 0
+        cur = ""
+        in_doc = False
+        for line in block.group(1).split("\n"):
+            s = line.strip()
+            if depth == 0 and not cur:
+                if s.startswith("/**") or in_doc:
+                    in_doc = not s.endswith("*/")
+                    continue
+                if not s or s.startswith("//"):
+                    continue
+            cur += (" " if cur else "") + s
+            depth += s.count("(") - s.count(")") + s.count("{") - s.count("}")
+            if depth == 0 and cur.endswith(";"):
+                out.append(cur)
+                cur = ""
+    return out
+
+
+def methods(dts: str) -> list:
+    """(name, params, return type) of each required method."""
+    out = []
+    for m in members(dts):
+        found = re.match(r"^([A-Za-z_$][\w$]*)\s*\((.*)\)\s*:\s*(.+);$", m)
+        if found is None:
+            if re.match(r"^[A-Za-z_$][\w$]*\?\s*[:(]", m):
+                continue  # optional
+            raise SystemExit(f"not a method: {m}")
+        out.append((found.group(1), found.group(2).strip(), found.group(3).strip()))
+    return out
+
+
+def exported_types(dts: str) -> set:
+    return set(re.findall(r"^export\s+(?:declare\s+)?(?:interface|class|type|enum)\s+([A-Za-z_$][\w$]*)", dts, re.M))
+
+
+def render(dts: str) -> str:
+    ms = methods(dts)
+    known = exported_types(dts)
+    used = set()
+    for _, params, ret in ms:
+        for word in re.findall(r"\b[A-Z][A-Za-z0-9_]*\b", params + " " + ret):
+            if word in known and word not in BUILTIN:
+                used.add(word)
+    used.add("InkLibrary")
+    lines = [
+        "// SPDX-License-Identifier: GPL-3.0-or-later",
+        "// Made by tools/design/gen_closed_library.py from the binding's index.d.ts. Don't edit; run it again.",
+        "",
+        "import {",
+        "  " + ",\n  ".join(sorted(used, key=str.lower)),
+        "} from 'libinkstead_ohos.so';",
+        "",
+        "/** The error of every call on a library that couldn't be opened. */",
+        "export class LibraryNotOpen extends Error {",
+        "  constructor() {",
+        "    super('The library is not open');",
+        "    this.name = 'LibraryNotOpen';",
+        "  }",
+        "}",
+        "",
+        "/**",
+        " * The library when the real one couldn't be opened (STUB-1). Every call throws LibraryNotOpen: nothing is kept in",
+        " * memory as if it were saved, and no read looks like an empty library to code that removes or replaces on one.",
+        " */",
+        "export class ClosedLibrary implements InkLibrary {",
+    ]
+    for i, (name, params, ret) in enumerate(ms):
+        if i > 0:
+            lines.append("")
+        lines.append(f"  {name}({params}): {ret} {{")
+        lines.append("    throw new LibraryNotOpen();")
+        lines.append("  }")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    dts = pathlib.Path(DTS).read_text()
+    text = render(dts)
+    out = pathlib.Path(OUT)
+    if "--check" in sys.argv:
+        if not out.exists() or out.read_text() != text:
+            print(f"{OUT} doesn't match {DTS}: run tools/design/gen_closed_library.py", file=sys.stderr)
+            return 1
+        print(f"{OUT} matches {DTS} ({len(methods(dts))} methods)")
+        return 0
+    out.write_text(text)
+    print(f"wrote {OUT} ({len(methods(dts))} methods)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

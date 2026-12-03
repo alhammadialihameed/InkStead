@@ -118,7 +118,11 @@ export class LibraryLocation {
     }
     LibraryLocation.permissionKept = activated;
     const reachable = isDirectory(DeviceSettings.libraryPath());
-    setLibraryFolderUnreachable(!reachable);
+    // Only before the library opens: once it's open, what's shown comes from that library, not from this check
+    // (STUB-2). A library opened earlier (a reminder sync) isn't reopened here.
+    if (!isLibraryOpen()) {
+      setLibraryFolderUnreachable(!reachable);
+    }
     if (!reachable) {
       hilog.warn(0x0000, 'Inkstead', 'location: the library folder is out of reach');
     }

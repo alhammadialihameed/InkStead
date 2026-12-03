@@ -3003,6 +3003,22 @@
     {
       "name": "selection_look_up_short",
       "value": "Look up takes a word or a short phrase"
+    },
+    {
+      "name": "library_closed_title",
+      "value": "Inkstead couldn't open your library"
+    },
+    {
+      "name": "library_closed_text",
+      "value": "Nothing was changed, and nothing new is saved until it opens. Try again, or restart Inkstead."
+    },
+    {
+      "name": "library_try_again",
+      "value": "Try again"
+    },
+    {
+      "name": "library_still_closed",
+      "value": "The library still can't be opened."
     }
   ]
 }

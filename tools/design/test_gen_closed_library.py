@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Tests for gen_closed_library.py: every required InkLibrary method is in the ClosedLibrary, and each throws."""
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import gen_closed_library as gen  # noqa: E402
+
+DTS = """export interface Foo { a: string; }
+export interface InkLibrary {
+  /** A doc comment. */
+  id(): string;
+  list(path: string,
+    sort: Foo): Foo[];
+  optional?(x: number): void;
+  later?: () => void;
+}
+export interface InkLibrary {
+  save(): Promise<void>;
+}
+"""
+
+
+class GenTest(unittest.TestCase):
+    def test_every_required_method_throws(self):
+        text = gen.render(DTS)
+        for name in ["id(): string", "list(path: string, sort: Foo): Foo[]", "save(): Promise<void>"]:
+            self.assertIn(f"  {name} {{\n    throw new LibraryNotOpen();\n  }}", text)
+        self.assertNotIn("optional(", text)
+        self.assertNotIn("  later", text)
+        self.assertIn("  Foo,\n  InkLibrary\n} from 'libinkstead_ohos.so';", text)
+
+    def test_the_real_interface_is_covered(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        dts = (root / gen.DTS).read_text()
+        self.assertEqual((root / gen.OUT).read_text(), gen.render(dts))
+
+
+if __name__ == "__main__":
+    unittest.main()
