@@ -15,17 +15,17 @@ import java.util.concurrent.TimeUnit
 
 /** A text file that can't be read is never empty, and an edit is refused when the file changed since it was read. */
 class TextFilesTest {
-    private class FakeFile(var text: String) : NoteHandle {
+    private class FakeFile(var body: String) : NoteHandle {
         var writes = 0
         override fun path() = "todo.txt"
         override fun title() = "todo"
-        override fun text() = text
+        override fun text() = body
         override fun replace(start: Int, len: Int, text: String) {
-            this.text = this.text.substring(0, start) + text + this.text.substring(start + len)
+            this.body = this.body.substring(0, start) + text + this.body.substring(start + len)
             writes++
         }
         override fun setText(text: String) {
-            this.text = text
+            this.body = text
             writes++
         }
         override fun undo() = false
@@ -65,7 +65,7 @@ class TextFilesTest {
         // The first open fails; a second one would work.
         val store = FakeStore(mutableListOf(null, later))
         refused { TextFiles.setLine(store, "todo.txt", 0, "(A) Call the bank", null) }
-        assertEquals("(A) Call the bank\nBuy milk", later.text)
+        assertEquals("(A) Call the bank\nBuy milk", later.body)
         assertEquals(0, later.writes)
         assertEquals(0, store.created)
     }
@@ -74,7 +74,7 @@ class TextFilesTest {
     fun aLineThatChangedIsRefused() {
         val file = FakeFile("(A) Call the bank\nBuy milk")
         refused { TextFiles.setLine(FakeStore(mutableListOf(file)), "todo.txt", 1, "Buy bread", "Buy bread and eggs") }
-        assertEquals("(A) Call the bank\nBuy milk", file.text)
+        assertEquals("(A) Call the bank\nBuy milk", file.body)
         assertEquals(0, file.writes)
     }
 
@@ -82,7 +82,7 @@ class TextFilesTest {
     fun theLineThatWasShownIsChanged() {
         val file = FakeFile("(A) Call the bank\r\nBuy milk")
         TextFiles.setLine(FakeStore(mutableListOf(file)), "todo.txt", 1, "Buy milk", "Buy milk and eggs")
-        assertEquals("(A) Call the bank\r\nBuy milk and eggs", file.text)
+        assertEquals("(A) Call the bank\r\nBuy milk and eggs", file.body)
     }
 
     @Test
@@ -144,19 +144,19 @@ class TextFilesTest {
         val typed = TextFiles.TypedText(TextFiles.keyOf("/lib/a", "t.txt"), file, "a", Now)
         assertEquals(TextFiles.SaveResult.Saved, typed.saveNow("ab"))
         // Changed on another device: every save from the old text is refused, and the typing is kept by path.
-        file.text = "x"
+        file.body = "x"
         assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("abc"))
         assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("abcd"))
-        assertEquals("x", file.text)
+        assertEquals("x", file.body)
         assertEquals("abcd", TextFiles.unsaved[TextFiles.keyOf("/lib/a", "t.txt")]?.text)
         // Replace with mine, over the file's text that was shown.
         assertEquals(TextFiles.SaveResult.Saved, typed.replaceNow("x", "abcd"))
-        assertEquals("abcd", file.text)
+        assertEquals("abcd", file.body)
         assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "t.txt")))
         // It changed once more after it was shown: refused again, nothing written.
-        file.text = "y"
+        file.body = "y"
         assertEquals(TextFiles.SaveResult.Refused("y"), typed.replaceNow("x", "mine"))
-        assertEquals("y", file.text)
+        assertEquals("y", file.body)
         // Show the file's text: that is the base now, and the typing is let go.
         typed.takeFile("y")
         assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "t.txt")))
@@ -180,7 +180,7 @@ class TextFilesTest {
         assertTrue(done.await(2, TimeUnit.SECONDS))
         Thread.sleep(500)
         saves.shutdown()
-        assertEquals("newer", file.text)
+        assertEquals("newer", file.body)
         assertEquals(listOf<TextFiles.SaveResult>(TextFiles.SaveResult.Saved), results.toList())
         assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "todo.txt")))
     }
@@ -216,7 +216,7 @@ class TextFilesTest {
         val file = FakeFile("a")
         val key = TextFiles.keyOf("/lib/a", "todo.txt")
         val typed = TextFiles.TypedText(key, file, "a", Now)
-        file.text = "x"
+        file.body = "x"
         assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("a and mine"))
         // Another library with a file at the same path doesn't see it.
         assertEquals(TextFiles.Opened("other", "other", null), TextFiles.reopen(TextFiles.keyOf("/lib/b", "todo.txt"), "other"))
@@ -225,10 +225,10 @@ class TextFilesTest {
         assertEquals(TextFiles.Opened("a and mine", "a", "x"), shown)
         val again = TextFiles.TypedText(key, file, shown.base, Now)
         assertEquals(TextFiles.SaveResult.Refused("x"), again.saveNow("a and mine, more"))
-        assertEquals("x", file.text)
+        assertEquals("x", file.body)
         // Only Replace with mine writes it.
         assertEquals(TextFiles.SaveResult.Saved, again.replaceNow("x", "a and mine, more"))
-        assertEquals("a and mine, more", file.text)
+        assertEquals("a and mine, more", file.body)
     }
 
     @Test
@@ -251,6 +251,6 @@ class TextFilesTest {
         assertEquals(0, file.writes)
         val again = TextFiles.saveOver(FakeStore(mutableListOf(file)), "t.base", "views:\n  - name: Theirs\n", "views:\n  - name: Mine\n")
         assertEquals(TextFiles.SaveResult.Saved, again)
-        assertEquals("views:\n  - name: Mine\n", file.text)
+        assertEquals("views:\n  - name: Mine\n", file.body)
     }
 }
