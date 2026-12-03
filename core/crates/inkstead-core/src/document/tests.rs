@@ -1576,6 +1576,7 @@ fn your_outline_and_inserted_pages() {
 #[test]
 fn an_older_note_never_replaces_a_newer_one() {
     if cfg!(feature = "pdfium") && !engine() {
+        eprintln!("SKIPPED (doesn't count): no PDFium for the pdfium feature.");
         return;
     }
     let (_a_dir, a, _b_dir, _b_data, b) = two_devices("text.pdf");

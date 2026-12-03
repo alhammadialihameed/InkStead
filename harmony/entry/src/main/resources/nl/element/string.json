@@ -3005,16 +3005,28 @@
       "value": "Opzoeken werkt met een woord of een korte zin"
     },
     {
-      "name": "comment_changed_elsewhere",
-      "value": "Deze opmerking is ergens anders gewijzigd, dus je tekst is niet bewaard. Kopieer hem en open de opmerking opnieuw."
-    },
-    {
       "name": "comment_not_saved",
       "value": "Je opmerking is nog niet bewaard. Probeer het opnieuw of kopieer hem."
     },
     {
       "name": "comment_kept",
       "value": "Je opmerking is niet bewaard. Hij blijft bewaard tot je hem opnieuw opent, zolang Inkstead open blijft."
+    },
+    {
+      "name": "comment_changed_title",
+      "value": "Deze opmerking is ergens anders gewijzigd."
+    },
+    {
+      "name": "comment_show_other",
+      "value": "Andere tekst tonen"
+    },
+    {
+      "name": "comment_replace",
+      "value": "Vervangen door de mijne"
+    },
+    {
+      "name": "comment_copy_mine",
+      "value": "Mijn tekst kopiëren"
     }
   ]
 }

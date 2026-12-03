@@ -37,6 +37,7 @@ import { common, Want } from '@kit.AbilityKit';
 import {
   arkColor,
   commentChanged,
+  commentConflict,
   excerptNoteTitle,
   excerptScale,
   fromCorePage,
@@ -48,7 +49,8 @@ import {
   parsePageInput,
   PendingComments,
   pdfStartPage,
-  sortHighlights
+  sortHighlights,
+  withNote
 } from './DocModel';
 import { DocSidebar } from './DocSidebar';
 import { PdfCanvas, pdfFieldId } from './PdfCanvas';
@@ -193,6 +195,9 @@ export struct PdfReader {
   @State popupX: number = 0;
   @State popupY: number = 0;
   @State noteText: string = '';
+  /** CMT-8: the newer stored note when the typed text was based on an older one; undefined without a conflict. */
+  @State commentConflictNote: string | undefined = undefined;
+  @State showOtherComment: boolean = false;
   @State editColor: string = HIGHLIGHT_COLORS[0];
   @State goToOpen: boolean = false;
   @State marginSheet: boolean = false;
@@ -1167,6 +1172,9 @@ export struct PdfReader {
           }
         })
           .width(280)
+        if (this.commentConflictNote !== undefined) {
+          this.conflictChoices()
+        }
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), 'hlCopy', () => this.copyText(this.editing?.quote ?? ''))
           this.menuButton($r('app.string.delete'), 'hlDelete', () => this.deleteHighlight())
@@ -1444,6 +1452,32 @@ export struct PdfReader {
     s.addMark(kind, this.selectionPage, selectionRects(sel), sel.quote);
     this.dismissPopup(true);
     this.refreshAnnotations();
+  }
+
+  /** CMT-8: the comment changed somewhere else since this text was typed. Only "Replace it with mine" writes. */
+  @Builder
+  conflictChoices() {
+    Column({ space: Spacing.s1 }) {
+      Text($r('app.string.comment_changed_title'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurface)
+      if (this.showOtherComment) {
+        Text(this.commentConflictNote ?? '')
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width(280)
+          .id('cmtOtherText')
+      }
+      Row({ space: Spacing.s1 }) {
+        this.menuButton($r('app.string.comment_show_other'), 'cmtShowOther', () => {
+          this.showOtherComment = !this.showOtherComment;
+        })
+        this.menuButton($r('app.string.comment_replace'), 'cmtReplace', () => this.replaceComment())
+        this.menuButton($r('app.string.comment_copy_mine'), 'cmtCopyMine', () => this.copyText(this.noteText))
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width(280)
   }
 
   @Builder
@@ -2180,12 +2214,38 @@ export struct PdfReader {
     const r = this.session?.saveHighlightEdit(h, this.editColor, this.noteText) ?? 'failed';
     if (r === 'saved') {
       this.refreshAnnotations();
+    } else if (r === 'changed') {
+      // The editor asks: show the other text, replace it, or copy mine (CMT-8). Nothing is written until then.
+      this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
     }
     return r;
   }
 
   private commentNotSaved(r: string): void {
-    this.toast(r === 'changed' ? $r('app.string.comment_changed_elsewhere') : $r('app.string.comment_not_saved'));
+    if (r !== 'changed') {
+      this.toast($r('app.string.comment_not_saved'));
+    }
+  }
+
+  /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */
+  private replaceComment(): void {
+    const h = this.editing;
+    const newer = this.commentConflictNote;
+    if (h === undefined || newer === undefined) {
+      return;
+    }
+    const r = this.session?.saveHighlightEdit(withNote(h, newer), this.editColor, this.noteText) ?? 'failed';
+    if (r === 'saved') {
+      this.refreshAnnotations();
+      this.commentConflictNote = undefined;
+      this.editing = undefined;
+      this.popup = Popup.None;
+    } else if (r === 'changed') {
+      // It changed again: the editor asks again, with that text.
+      this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
+    } else {
+      this.commentNotSaved(r);
+    }
   }
 
   /** Another popup replaces the comment editor: its text is saved first, or kept. */
@@ -2201,7 +2261,7 @@ export struct PdfReader {
     const h = this.editing;
     const r = this.keepComment();
     if ((r === 'changed' || r === 'failed') && h !== undefined) {
-      PendingComments.keep(this.docPath, h.id, this.noteText);
+      PendingComments.keep(this.docPath, h.id, this.noteText, h.note);
       this.toast($r('app.string.comment_kept'));
     }
   }
@@ -2250,8 +2310,20 @@ export struct PdfReader {
     // The note as the document has it now, also when another device changed it.
     const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
     this.editing = h;
-    // Text that couldn't be saved when this comment last closed comes back (CMT-7).
-    this.noteText = PendingComments.take(this.docPath, h.id) ?? h.note;
+    this.noteText = h.note;
+    this.commentConflictNote = undefined;
+    this.showOtherComment = false;
+    // Text that couldn't be saved when this comment last closed comes back (CMT-7). When the stored note changed
+    // since, the editor keeps that text's base, so nothing is written until the person chooses (CMT-8).
+    const kept = PendingComments.take(this.docPath, h.id);
+    if (kept !== undefined) {
+      this.noteText = kept.text;
+      const newer = commentConflict(kept.basedOn, h.note);
+      if (newer !== undefined) {
+        this.editing = withNote(h, kept.basedOn);
+        this.commentConflictNote = newer;
+      }
+    }
     this.editColor = h.color;
     this.editKind = markKindOf(h);
     this.popupX = x;

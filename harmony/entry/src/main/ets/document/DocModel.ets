@@ -205,24 +205,57 @@ export function commentChanged(shown: Highlight | undefined, color: string, note
   return shown !== undefined && (shown.note !== note || shown.color !== color);
 }
 
+/** Typed comment text, and the stored note it was typed from. */
+export class KeptComment {
+  text: string = '';
+  basedOn: string = '';
+}
+
 /**
  * Typed comment text that couldn't be saved when its editor closed (CMT-7), by document and highlight, in memory
  * until that comment is opened again. It's lost if the app ends.
  */
 export class PendingComments {
-  private static texts: Map<string, string> = new Map<string, string>();
+  private static texts: Map<string, KeptComment> = new Map<string, KeptComment>();
 
-  static keep(docPath: string, id: string, text: string): void {
-    PendingComments.texts.set(`${docPath}\n${id}`, text);
+  /** `basedOn`: the stored note the text was typed from. */
+  static keep(docPath: string, id: string, text: string, basedOn: string): void {
+    const kept = new KeptComment();
+    kept.text = text;
+    kept.basedOn = basedOn;
+    PendingComments.texts.set(`${docPath}\n${id}`, kept);
   }
 
   /** The kept text, once; undefined when there is none. */
-  static take(docPath: string, id: string): string | undefined {
+  static take(docPath: string, id: string): KeptComment | undefined {
     const key = `${docPath}\n${id}`;
-    const text = PendingComments.texts.get(key);
+    const kept = PendingComments.texts.get(key);
     PendingComments.texts.delete(key);
-    return text;
+    return kept;
   }
+}
+
+/**
+ * The newer stored note when typed text was based on another one (CMT-8): then the editor asks before anything is
+ * written. Undefined when there's no conflict. Plain logic.
+ */
+export function commentConflict(basedOn: string, stored: string): string | undefined {
+  return basedOn === stored ? undefined : stored;
+}
+
+/** `h` with another note: the one an editor's text was typed from. */
+export function withNote(h: Highlight, note: string): Highlight {
+  return {
+    id: h.id,
+    page: h.page,
+    rects: h.rects,
+    cfi: h.cfi,
+    quote: h.quote,
+    color: h.color,
+    note: note,
+    createdMs: h.createdMs,
+    kind: h.kind
+  };
 }
 
 /** The highlight as [doc] has it now, for opening the popup; [h] when it cannot be read. */

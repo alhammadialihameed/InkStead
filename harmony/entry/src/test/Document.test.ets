@@ -14,6 +14,7 @@ import {
   exportName,
   freshHighlight,
   commentChanged,
+  commentConflict,
   fromCorePage,
   hasChildren,
   highlightFill,
@@ -27,6 +28,7 @@ import {
   PendingComments,
   resolveHighlightEdit,
   saveHighlightEdit,
+  withNote,
   toCorePage,
   visibleOutline,
   webImportFailureOf,
@@ -454,10 +456,38 @@ export default function documentTest() {
       expect(commentChanged(shown, '#A', 'typed')).assertTrue();
       expect(commentChanged(shown, '#B', 'n')).assertTrue();
       expect(commentChanged(undefined, '#A', 'typed')).assertFalse();
-      PendingComments.keep('Books/A.pdf', 'h', 'typed');
+      PendingComments.keep('Books/A.pdf', 'h', 'typed', 'n');
       expect(PendingComments.take('Books/B.pdf', 'h')).assertUndefined();
-      expect(PendingComments.take('Books/A.pdf', 'h')).assertEqual('typed');
+      const kept = PendingComments.take('Books/A.pdf', 'h');
+      expect(kept?.text).assertEqual('typed');
+      expect(kept?.basedOn).assertEqual('n');
       expect(PendingComments.take('Books/A.pdf', 'h')).assertUndefined();
+    });
+
+    it('keptTextFromAnOlderNoteOnlyReplacesTheNewerOneWhenThePersonChooses', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const h: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      // Typed from "First", couldn't be saved, and kept.
+      PendingComments.keep('Cell biology.pdf', h.id, 'Typed here', 'First');
+      // Meanwhile another device changed the note.
+      doc.updateHighlight(h.id, h.color, 'CANARY-TEXT newer');
+      const fresh: Highlight = doc.highlights()[0];
+      // Opening it again: the text comes back on its own base, and the editor knows the newer note.
+      const kept = PendingComments.take('Cell biology.pdf', h.id);
+      expect(kept === undefined).assertFalse();
+      const newer = commentConflict(kept?.basedOn ?? '', fresh.note);
+      expect(newer).assertEqual('CANARY-TEXT newer');
+      const editing = withNote(fresh, kept?.basedOn ?? '');
+      // Done writes nothing over the newer note.
+      expect(saveHighlightEdit(doc, editing, editing.color, kept?.text ?? '')).assertFalse();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      // "Replace it with mine" writes over exactly the note that was shown.
+      expect(saveHighlightEdit(doc, withNote(editing, newer ?? ''), editing.color, kept?.text ?? '')).assertTrue();
+      expect(doc.highlights()[0].note).assertEqual('Typed here');
+      // Without a change in between, there's nothing to ask.
+      expect(commentConflict('Typed here', 'Typed here')).assertUndefined();
     });
 
     it('resolvesHighlightEditsPerField', 0, () => {

@@ -3005,16 +3005,28 @@
       "value": "Look up takes a word or a short phrase"
     },
     {
-      "name": "comment_changed_elsewhere",
-      "value": "This comment changed somewhere else, so your text wasn't saved. Copy it, then open the comment again."
-    },
-    {
       "name": "comment_not_saved",
       "value": "Your comment isn't saved yet. Try again, or copy it."
     },
     {
       "name": "comment_kept",
       "value": "Your comment wasn't saved. It's kept until you open it again, as long as Inkstead stays open."
+    },
+    {
+      "name": "comment_changed_title",
+      "value": "This comment changed somewhere else."
+    },
+    {
+      "name": "comment_show_other",
+      "value": "Show the other text"
+    },
+    {
+      "name": "comment_replace",
+      "value": "Replace it with mine"
+    },
+    {
+      "name": "comment_copy_mine",
+      "value": "Copy mine"
     }
   ]
 }
