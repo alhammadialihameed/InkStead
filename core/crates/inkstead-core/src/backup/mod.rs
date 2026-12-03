@@ -8,15 +8,15 @@
 //! `Inkstead` folder or right in the chosen backup folder:
 //! the readable files and `.inkstead/` with the CRDT logs, so a restore
 //! keeps the full history. `.inkstead/local/` belongs to one copy of the
-//! library and stays out. Old backups are pruned to the last 7 daily, 4
-//! weekly and 12 monthly ones.
+//! library and stays out. Old backups are never removed automatically, and
+//! a new backup never replaces a file that is already there.
 //!
 //! The core keeps the server address and user name, or the folder, the
 //! schedule and the last result in `<app-data>/libraries/<id>/backup.json`.
 //! A folder the core can't write itself (an Android document tree) is
 //! filled by the app: [`Library::make_backup_in`] writes the files to a
 //! folder of the app's, the app copies them and
-//! [`Library::finish_backup`] says which old ones to delete. The password is
+//! [`Library::finish_backup`] records the result. The password is
 //! never written by the core: the app keeps it in the Keychain or Keystore
 //! and passes it to each call. The calls that reach the server block;
 //! call them off the main thread.
@@ -286,14 +286,40 @@ fn due(s: &Stored) -> bool {
     s.has_place() && due && !resting
 }
 
-/// Keeps the result of an attempt in `backup.json` at `path`. Settings
-/// changed in the meantime (the schedule) win.
+/// The backup place a run was made for.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct PlaceKey {
+    url: String,
+    user: String,
+    folder: String,
+    folder_direct: bool,
+}
+
+impl Stored {
+    fn place_key(&self) -> PlaceKey {
+        PlaceKey {
+            url: self.url.clone(),
+            user: self.user.clone(),
+            folder: self.folder.clone(),
+            folder_direct: self.folder_direct,
+        }
+    }
+}
+
+/// Keeps the result of an attempt in `backup.json` at `path`, only for the
+/// place the run started with (`run` holds its settings). The current
+/// settings stay as they are; only the result is added. When the place
+/// changed or was removed in the meantime, the result is dropped.
 fn record_to(
     path: &Path,
-    mut s: Stored,
+    run: Stored,
     made_ms: Option<i64>,
     error: Option<String>,
 ) -> Result<()> {
+    let Some(mut s) = read_stored(path).filter(|now| now.place_key() == run.place_key()) else {
+        crate::crash::log_event("backup.result_dropped", None);
+        return Ok(());
+    };
     match error {
         None => {
             s.last_backup_ms = made_ms.unwrap_or(0).max(now_ms());
@@ -302,21 +328,27 @@ fn record_to(
         Some(e) => s.last_error = e,
     }
     s.last_attempt_ms = now_ms();
-    if let Some(now) = read_stored(path) {
-        s.schedule = now.schedule;
-        s.encrypt = now.encrypt;
-        if !now.recipient.is_empty() {
-            s.recipient = now.recipient;
-        }
-    }
     save_stored(path, &s)
 }
+
+/// What [`Library::make_backup_in`] made, kept until
+/// [`Library::finish_backup`]: the backup's name and its place.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Pending {
+    name: String,
+    place: PlaceKey,
+}
+
+/// `backup-pending.json`, next to `backup.json` in the app data folder.
+const PENDING_FILE: &str = "backup-pending.json";
 
 /// The recipient, the wrapped identity and the wrapped recovery identity.
 type Keys = (age::x25519::Recipient, String, Option<String>);
 
-/// Zips the library at `root` (through `tmp`), puts it in `place` with the
-/// key files first when `keys` encrypt it, and prunes old backups.
+/// Zips the library at `root` (through `tmp`) and puts it in `place` with
+/// the key files first when `keys` encrypt it. Nothing already in the place
+/// is replaced or removed: when a file by one of the new names is there (a
+/// backup made in the same minute), nothing is written and it fails.
 fn run_backup(
     root: &Path,
     tmp: &Path,
@@ -325,17 +357,41 @@ fn run_backup(
     place: &Place,
     prune: bool,
 ) -> Result<BackupEntry> {
-    let made = now_ms();
+    run_backup_at(root, tmp, library, keys, place, prune, now_ms())
+}
+
+fn run_backup_at(
+    root: &Path,
+    tmp: &Path,
+    library: &str,
+    keys: Option<&Keys>,
+    place: &Place,
+    prune: bool,
+    made: i64,
+) -> Result<BackupEntry> {
     let name = match keys {
         Some(_) => encrypted_backup_name(library, made),
         None => backup_name(library, made),
     };
     let stem = backup_stem(&name).to_owned();
+    let mut writes = vec![name.clone()];
+    if let Some((_, _, recovery)) = keys {
+        writes.push(format!("{stem}{IDENTITY_SUFFIX}"));
+        if recovery.is_some() {
+            writes.push(format!("{stem}{RECOVERY_SUFFIX}"));
+        }
+    }
     let result = (|| {
+        let present: Vec<String> = runtime().block_on(async {
+            place.prepare().await?;
+            Ok::<_, Error>(place.list().await?.into_iter().map(|(n, _)| n).collect())
+        })?;
+        if writes.iter().any(|w| present.contains(w)) {
+            return Err(webdav::already_there());
+        }
         snapshot(root, tmp, keys.map(|k| &k.0))?;
         let size = fs::metadata(tmp).at(tmp)?.len();
         runtime().block_on(async {
-            place.prepare().await?;
             // The key files go first: an encrypted backup in the place can
             // always be opened.
             if let Some((_, identity, recovery)) = keys {
@@ -356,9 +412,7 @@ fn run_backup(
             }
             place.put_file(&name, tmp).await?;
             if prune {
-                let present: Vec<String> =
-                    place.list().await?.into_iter().map(|(n, _)| n).collect();
-                // Pruning is only for this library's backups.
+                // Cleanup is off: the list is always empty.
                 for old in backups_to_remove(&present, library, &name) {
                     place.delete(&old).await?;
                 }
@@ -488,7 +542,8 @@ pub(crate) fn parse_backup_name(name: &str) -> Option<(String, i64)> {
 }
 
 /// The backups to keep: the newest of each of the last 7 days, 4 weeks and
-/// 12 months that have one.
+/// 12 months that have one. Used by nothing while cleanup is off.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn to_keep(backups: &[(String, i64)]) -> HashSet<String> {
     let mut sorted: Vec<&(String, i64)> = backups.iter().collect();
     sorted.sort_by_key(|b| std::cmp::Reverse(b.1));
@@ -551,16 +606,21 @@ fn snapshot(root: &Path, dest: &Path, to: Option<&age::x25519::Recipient>) -> Re
 }
 
 /// Adds the files and folders of the library at `root` to `zip`, without
-/// `.inkstead/local/` and temporary files.
+/// `.inkstead/local/` and temporary files. Fails when anything couldn't be
+/// read, so an incomplete backup is never counted as one.
 fn add_tree<W: Write + Seek>(zip: &mut zip::ZipWriter<W>, root: &Path) -> Result<()> {
     let local = Path::new(INKSTEAD_DIR).join(LOCAL_DIR);
     let mut stack = vec![PathBuf::new()];
+    let mut skipped = 0u64;
     while let Some(rel) = stack.pop() {
         let dir = root.join(&rel);
-        let mut entries: Vec<fs::DirEntry> = fs::read_dir(&dir)
-            .at(&dir)?
-            .filter_map(|e| e.ok())
-            .collect();
+        let mut entries: Vec<fs::DirEntry> = Vec::new();
+        for entry in fs::read_dir(&dir).at(&dir)? {
+            match entry {
+                Ok(entry) => entries.push(entry),
+                Err(_) => skipped += 1,
+            }
+        }
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let name = entry.file_name();
@@ -574,6 +634,7 @@ fn add_tree<W: Write + Seek>(zip: &mut zip::ZipWriter<W>, root: &Path) -> Result
                 .collect::<Vec<_>>()
                 .join("/");
             let Ok(kind) = entry.file_type() else {
+                skipped += 1;
                 continue;
             };
             if kind.is_dir() {
@@ -583,10 +644,13 @@ fn add_tree<W: Write + Seek>(zip: &mut zip::ZipWriter<W>, root: &Path) -> Result
             } else if kind.is_file() {
                 let path = root.join(&child);
                 let len = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                let mut src = match fs::File::open(&path) {
+                let mut src = match open_for_backup(&path) {
                     Ok(f) => f,
-                    // Removed since the listing.
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    // Removed since the listing: this backup misses it.
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        skipped += 1;
+                        continue;
+                    }
                     Err(e) => return Err(e).at(&path),
                 };
                 zip.start_file(zip_name, options(len)).map_err(zip_err)?;
@@ -594,7 +658,37 @@ fn add_tree<W: Write + Seek>(zip: &mut zip::ZipWriter<W>, root: &Path) -> Result
             }
         }
     }
+    if skipped > 0 {
+        return Err(Error::Sync(format!(
+            "The backup is incomplete: {skipped} item(s) couldn't be read. It wasn't saved; the \
+             next backup tries again."
+        )));
+    }
     Ok(())
+}
+
+/// Opens a file for the backup. In tests a file can be made to look as if
+/// it disappeared after the folder was listed.
+fn open_for_backup(path: &Path) -> std::io::Result<fs::File> {
+    if vanished_for_test(path) {
+        return Err(std::io::ErrorKind::NotFound.into());
+    }
+    fs::File::open(path)
+}
+
+#[cfg(not(test))]
+fn vanished_for_test(_: &Path) -> bool {
+    false
+}
+
+#[cfg(test)]
+fn vanished_for_test(path: &Path) -> bool {
+    VANISHED.with(|v| v.borrow().as_deref() == Some(path))
+}
+
+#[cfg(test)]
+thread_local! {
+    static VANISHED: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 fn options(len: u64) -> zip::write::SimpleFileOptions {
@@ -677,11 +771,18 @@ fn entries(files: Vec<(String, u64)>) -> Vec<BackupEntry> {
 }
 
 /// Of the files `present` in a backup place, the ones to delete after a
-/// backup of the library `library` (its name as in the file names): its
-/// backups beyond the 7 daily, 4 weekly and 12 monthly ones to keep, with
-/// their key files. `newest` is never deleted. Other libraries' backups
-/// and other files stay.
+/// backup of the library `library`: none. Automatic cleanup is off, so
+/// every backup and key file stays, on every route.
 pub fn backups_to_remove(present: &[String], library: &str, newest: &str) -> Vec<String> {
+    let _ = (present, library, newest);
+    Vec::new()
+}
+
+/// The earlier cleanup rule, kept for reference and reachable only from
+/// tests: this library's backups beyond the 7 daily, 4 weekly and 12
+/// monthly ones to keep, with their key files.
+#[cfg(test)]
+fn retention_by_name_for_test(present: &[String], library: &str, newest: &str) -> Vec<String> {
     let mine = safe_file_stem(library);
     let ours: Vec<(String, i64)> = present
         .iter()
@@ -1158,6 +1259,13 @@ impl Library {
                     .collect();
                 files.sort();
                 files.push(entry.name.clone());
+                let pending = Pending {
+                    name: entry.name.clone(),
+                    place: s.place_key(),
+                };
+                let path = self.backup_file()?.with_file_name(PENDING_FILE);
+                let json = serde_json::to_vec_pretty(&pending).unwrap_or_default();
+                write_atomic(&path, &json)?;
                 Ok(BackupMade { entry, files })
             }
             Err(e) => {
@@ -1168,9 +1276,10 @@ impl Library {
     }
 
     /// Ends a backup the app copied to its folder: `error` is empty after
-    /// a good copy, else what went wrong (kept for the Backup page).
-    /// `present` are the file names in the folder now; returns the ones to
-    /// delete there (old backups of this library beyond the ones kept).
+    /// a good copy, else what went wrong (kept for the Backup page). The
+    /// result counts only for the backup [`Library::make_backup_in`] made
+    /// last and for the place it was made for; otherwise it is dropped.
+    /// Returns the files to delete in the folder: none, as cleanup is off.
     pub fn finish_backup(
         &self,
         newest: &str,
@@ -1178,6 +1287,13 @@ impl Library {
         present: &[String],
     ) -> Result<Vec<String>> {
         let s = self.stored_with_place()?;
+        let pending: Option<Pending> = fs::read(self.backup_file()?.with_file_name(PENDING_FILE))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok());
+        if !pending.is_some_and(|p| p.name == newest && p.place == s.place_key()) {
+            crate::crash::log_event("backup.result_dropped", None);
+            return Ok(Vec::new());
+        }
         if !error.trim().is_empty() {
             self.record(s, None, Some(error.trim().to_owned()))?;
             return Ok(Vec::new());
@@ -1355,5 +1471,138 @@ mod tests {
         let other = age::x25519::Identity::generate();
         let err = decrypt_backup(&enc, &other, &out.path().join("b3.zip")).unwrap_err();
         assert!(err.to_string().contains("does not fit"), "{err}");
+    }
+
+    fn names_in(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut v: Vec<(String, Vec<u8>)> = fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), fs::read(e.path()).unwrap()))
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn cleanup_lists_nothing_and_the_earlier_rule_is_only_kept() {
+        let mut present: Vec<String> = (1..=30)
+            .map(|d| format!("Inkstead-Notes-2025-03-{d:02}T0300.zip.age"))
+            .collect();
+        for d in 1..=30 {
+            present.push(format!("Inkstead-Notes-2025-03-{d:02}T0300.identity.age"));
+        }
+        let newest = "Inkstead-Notes-2025-04-01T0300.zip.age";
+        present.push(newest.into());
+        assert!(backups_to_remove(&present, "Notes", newest).is_empty());
+        assert!(!retention_by_name_for_test(&present, "Notes", newest).is_empty());
+    }
+
+    fn library_with_a_note() -> (tempfile::TempDir, PathBuf) {
+        let root = tempfile::tempdir().unwrap();
+        let lib = Library::open(root.path()).unwrap();
+        lib.create_folder("", "Biology").unwrap();
+        lib.create_note("Biology", "Cells").unwrap();
+        let note = root.path().join("Biology/Cells.md");
+        (root, note)
+    }
+
+    #[test]
+    fn a_backup_in_the_same_minute_replaces_nothing() {
+        let (root, _) = library_with_a_note();
+        let out = tempfile::tempdir().unwrap();
+        let folder = out.path().join("place");
+        fs::create_dir_all(&folder).unwrap();
+        let place = Place::dir(folder.to_str().unwrap()).unwrap();
+        let at = ms("2026-12-03T0300");
+        let tmp = out.path().join("upload.zip");
+
+        // A plain backup of that minute is there.
+        fs::write(folder.join(backup_name("Notes", at)), b"first").unwrap();
+        let before = names_in(&folder);
+        let err = run_backup_at(root.path(), &tmp, "Notes", None, &place, true, at).unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        assert_eq!(names_in(&folder), before);
+
+        // Only the key file of an encrypted one is there: nothing is written.
+        let identity = age::x25519::Identity::generate();
+        let keys: Keys = (identity.to_public(), "identity".into(), Some("recovery".into()));
+        let stem = backup_stem(&encrypted_backup_name("Notes", at)).to_owned();
+        fs::write(folder.join(format!("{stem}{RECOVERY_SUFFIX}")), b"kept").unwrap();
+        let before = names_in(&folder);
+        let err =
+            run_backup_at(root.path(), &tmp, "Notes", Some(&keys), &place, true, at).unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        assert_eq!(names_in(&folder), before);
+
+        // The write itself refuses too, whatever was listed before it.
+        let err = runtime()
+            .block_on(place.put(&backup_name("Notes", at), b"second".to_vec()))
+            .unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        fs::write(&tmp, b"second").unwrap();
+        let err = runtime()
+            .block_on(place.put_file(&backup_name("Notes", at), &tmp))
+            .unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        assert_eq!(names_in(&folder), before);
+
+        // Another minute is a new backup.
+        let next = ms("2026-12-03T0301");
+        run_backup_at(root.path(), &tmp, "Notes", None, &place, true, next).unwrap();
+        assert_eq!(names_in(&folder).len(), before.len() + 1);
+    }
+
+    #[test]
+    fn a_backup_that_misses_a_file_is_incomplete_and_not_saved() {
+        let (root, note) = library_with_a_note();
+        let out = tempfile::tempdir().unwrap();
+        let folder = out.path().join("place");
+        let place = Place::dir(folder.to_str().unwrap()).unwrap();
+        let tmp = out.path().join("upload.zip");
+        VANISHED.with(|v| *v.borrow_mut() = Some(note.clone()));
+        let result = run_backup(root.path(), &tmp, "Notes", None, &place, true);
+        VANISHED.with(|v| *v.borrow_mut() = None);
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("incomplete: 1 item"), "{err}");
+        assert!(names_in(&folder).is_empty());
+    }
+
+    fn stored_for(folder: &str) -> Stored {
+        Stored {
+            v: 1,
+            folder: folder.into(),
+            folder_direct: true,
+            schedule: BackupSchedule::Daily,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_result_counts_only_for_the_place_it_was_made_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SETTINGS_FILE);
+
+        // The place changed during the run: the result is dropped.
+        save_stored(&path, &stored_for("/b")).unwrap();
+        record_to(&path, stored_for("/a"), Some(now_ms()), None).unwrap();
+        let now = read_stored(&path).unwrap();
+        assert_eq!(now.folder, "/b");
+        assert_eq!(now.last_backup_ms, 0);
+        record_to(&path, stored_for("/a"), None, Some("failed".into())).unwrap();
+        assert!(read_stored(&path).unwrap().last_error.is_empty());
+
+        // The place was removed during the run: nothing comes back.
+        let gone = dir.path().join("gone").join(SETTINGS_FILE);
+        record_to(&gone, stored_for("/a"), Some(now_ms()), None).unwrap();
+        assert!(!gone.exists());
+
+        // Same place: only the result is added to the current settings.
+        let mut current = stored_for("/b");
+        current.schedule = BackupSchedule::Off;
+        save_stored(&path, &current).unwrap();
+        record_to(&path, stored_for("/b"), Some(now_ms()), None).unwrap();
+        let now = read_stored(&path).unwrap();
+        assert!(now.last_backup_ms > 0);
+        assert_eq!(now.schedule, BackupSchedule::Off);
     }
 }

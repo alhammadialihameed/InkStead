@@ -10,9 +10,8 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use super::BACKUP_FOLDER;
-use super::webdav::Dav;
+use super::webdav::{Dav, already_there};
 use crate::error::{Error, IoContext, Result};
-use crate::util::write_atomic;
 
 pub(crate) enum Place {
     /// The server's `Inkstead` folder.
@@ -111,15 +110,26 @@ impl Place {
         }
     }
 
+    /// Writes `bytes` as the new file `name`; a file by that name is never
+    /// replaced (the write is refused).
     pub(crate) async fn put(&self, name: &str, bytes: Vec<u8>) -> Result<()> {
         match self {
-            Place::Dav(dav) => dav.put(&Self::dav_path(name), bytes).await,
-            Place::Dir(dir) => write_atomic(&Self::file(dir, name)?, &bytes),
+            Place::Dav(dav) => dav.put_new(&Self::dav_path(name), bytes).await,
+            Place::Dir(dir) => {
+                let dest = Self::file(dir, name)?;
+                let part = dir.join(format!(".{name}.part"));
+                let result = fs::write(&part, &bytes)
+                    .map_err(|e| full_or(&part, e))
+                    .and_then(|_| place_new(&part, &dest));
+                let _ = fs::remove_file(&part);
+                result
+            }
         }
     }
 
-    /// Copies the local file `src` in as `name`. In a folder the copy is
-    /// written under a hidden name first, so a cloud provider never
+    /// Copies the local file `src` in as the new file `name`; a file by
+    /// that name is never replaced (the copy is refused). In a folder the
+    /// copy is written under a hidden name first, so a cloud provider never
     /// uploads half a backup.
     pub(crate) async fn put_file(&self, name: &str, src: &Path) -> Result<()> {
         match self {
@@ -129,10 +139,8 @@ impl Place {
                 let part = dir.join(format!(".{name}.part"));
                 let result = fs::copy(src, &part)
                     .map_err(|e| full_or(&part, e))
-                    .and_then(|_| fs::rename(&part, &dest).at(&dest));
-                if result.is_err() {
-                    let _ = fs::remove_file(&part);
-                }
+                    .and_then(|_| place_new(&part, &dest));
+                let _ = fs::remove_file(&part);
                 result
             }
         }
@@ -151,6 +159,34 @@ impl Place {
             }
         }
     }
+}
+
+/// Gives the finished hidden copy `part` the name `dest`, only when
+/// nothing is called `dest` yet. A hard link does that in one step; where
+/// a folder takes no hard links, the copy goes into a file that must be
+/// new. The caller removes `part` afterwards.
+fn place_new(part: &Path, dest: &Path) -> Result<()> {
+    match fs::hard_link(part, dest) {
+        Ok(()) => return Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_there()),
+        Err(_) => {}
+    }
+    let mut out = match fs::OpenOptions::new().write(true).create_new(true).open(dest) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_there()),
+        Err(e) => return Err(e).at(dest),
+    };
+    let copied = fs::File::open(part)
+        .and_then(|mut src| std::io::copy(&mut src, &mut out))
+        .and_then(|_| out.sync_all());
+    if let Err(e) = copied {
+        // Only the file this call just made, so no half backup keeps a
+        // backup's name.
+        drop(out);
+        let _ = fs::remove_file(dest);
+        return Err(full_or(dest, e));
+    }
+    Ok(())
 }
 
 fn unreachable_folder(dir: &Path, e: &std::io::Error) -> Error {

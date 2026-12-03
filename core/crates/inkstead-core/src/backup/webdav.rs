@@ -168,6 +168,12 @@ fn refused(status: StatusCode, what: &str) -> Error {
     })
 }
 
+/// A backup or key file by this name is in the place already: it is never
+/// replaced.
+pub(crate) fn already_there() -> Error {
+    Error::Sync("A backup from this minute is already there. Try again in a minute.".into())
+}
+
 /// Percent-encodes one path segment.
 pub(crate) fn enc_segment(seg: &str) -> String {
     let mut out = String::new();
@@ -404,8 +410,30 @@ impl Dav {
         Err(refused(status, "an upload"))
     }
 
-    /// Uploads a file from disk: in chunks on Nextcloud when it is big,
-    /// otherwise in one request.
+    /// Uploads `bytes` as a new file: refused with [`already_there`] when
+    /// the server has a file by that name (`If-None-Match: *`).
+    pub(crate) async fn put_new(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
+        let resp = self
+            .request(Method::PUT, &self.url(path))?
+            .header("content-type", "application/octet-stream")
+            .header("If-None-Match", "*")
+            .body(bytes)
+            .send()
+            .await
+            .map_err(net)?;
+        let status = resp.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        if status == StatusCode::PRECONDITION_FAILED {
+            return Err(already_there());
+        }
+        Err(refused(status, "an upload"))
+    }
+
+    /// Uploads a file from disk as a new file, never over one that is
+    /// there: in chunks on Nextcloud when it is big, otherwise in one
+    /// request.
     pub(crate) async fn put_file(&self, path: &str, file: &Path) -> Result<()> {
         let size = std::fs::metadata(file).at(file)?.len();
         if size as usize > chunk_size()
@@ -414,7 +442,7 @@ impl Dav {
             return self.put_chunked(&uploads, path, file).await;
         }
         let bytes = std::fs::read(file).at(file)?;
-        self.put(path, bytes).await
+        self.put_new(path, bytes).await
     }
 
     /// `<origin>/remote.php/dav/uploads/<user>` when the base is a
@@ -477,9 +505,13 @@ impl Dav {
                 )?
                 .header("Destination", &dest)
                 .header("OC-Total-Length", total.to_string())
+                .header("Overwrite", "F")
                 .send()
                 .await
                 .map_err(net)?;
+            if resp.status() == StatusCode::PRECONDITION_FAILED {
+                return Err(already_there());
+            }
             if !resp.status().is_success() {
                 return Err(refused(resp.status(), "finishing an upload"));
             }
