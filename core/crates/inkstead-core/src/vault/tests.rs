@@ -2417,3 +2417,35 @@ fn a_fresh_decryption_waits_for_a_sealing_still_arriving() {
         marks::SealState::Opened
     );
 }
+
+/// E5 (no sealing marks): a note decrypted before E5, with no marks at all, decrypts on purpose with a fresh opening,
+/// and is proven after.
+#[test]
+fn a_note_with_no_sealing_marks_decrypts_with_a_fresh_opening() {
+    let (d, _id, doc) = decrypted_and_edited_before_e5();
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.decrypt_item("Private/Diary.md").unwrap();
+    assert!(!d.lib.log().stays_sealed(&doc).unwrap());
+}
+
+/// E5 (half decrypted, sealed on disk): an item with no marks that's sealed on disk (`.md.age`), even outside the
+/// sealed set, isn't listed as half decrypted.
+#[test]
+fn an_item_sealed_on_disk_is_not_listed_as_half_decrypted() {
+    let (d, id, _doc) = decrypted_before_e5();
+    assert_eq!(d.lib.half_decrypted_items().unwrap(), ["Private/Diary.md"]);
+    // Sealed again by an app before E5 (no mark): `.md.age` on disk; then a stale sealed set leaves it out.
+    marks::OLDER_APP_ITEMS
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    let sealed = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    marks::OLDER_APP_ITEMS
+        .lock()
+        .unwrap()
+        .retain(|i| i != id.as_str());
+    assert!(sealed.path.ends_with(".md.age"));
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(!marks::has_any_mark(d.lib.log(), id.as_str()));
+    assert!(d.lib.half_decrypted_items().unwrap().is_empty());
+}
