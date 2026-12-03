@@ -134,20 +134,29 @@ final class FormAnswersTests: XCTestCase {
         XCTAssertTrue(store.take(inB).isEmpty, "another library's answers came back here")
     }
 
-    /// Without a library id, the form's own file stands for its library; and a replaced library takes its answers along.
-    func testKeptAnswersFollowTheirLibrary() {
-        let store = FormDrafts(center: NotificationCenter())
+    /// Two libraries with a form at the same path: an answer kept in one never comes back in the other. Through the
+    /// readers themselves, so the key they really use is what's tested.
+    func testAnAnswerKeptInOneLibraryStaysThere() throws {
+        let (a, backendA) = try stubReader(named: "Intake.pdf")
         let name = field("f1", name: "a", rect: box)
-        let a = FormDrafts.key(libraryID: "", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/A/Forms/Intake.pdf"))
-        let b = FormDrafts.key(libraryID: "", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/B/Forms/Intake.pdf"))
-        XCTAssertNotEqual(a, b, "two libraries without an id shared a key")
-        let inLibrary = FormDrafts.key(libraryID: "made-up library A", path: "Forms/Intake.pdf")
-        let other = FormDrafts.key(libraryID: "made-up library C", path: "Forms/Intake.pdf")
-        store.keep(inLibrary, ["f1": FieldDraft(field: name, text: "made-up answer 63")])
-        store.keep(other, ["f1": FieldDraft(field: name, text: "made-up answer 64")])
-        store.dropLibrary("made-up library A")
-        XCTAssertTrue(store.take(inLibrary).isEmpty, "a replaced library's answers stayed")
-        XCTAssertEqual(store.take(other)["f1"]?.text, "made-up answer 64")
+        backendA.setUpForm(fields: [0: [name]], writeFails: true)
+        a.draftChanged("made-up answer 65", for: name)
+        XCTAssertFalse(a.commitFieldDrafts())
+        let (b, backendB) = try stubReader(named: "Intake.pdf")
+        XCTAssertEqual(a.path, b.path, "the two forms aren't at the same path")
+        XCTAssertNil(b.fieldDraft("f1"), "another library's answer came back here")
+        _ = backendB
+        // The library it was typed in still has it.
+        let again = PDFReaderModel(library: a.library, backend: backendA, pdf: try XCTUnwrap(PDFDocument(data: StubPDF.blankDocument())))
+        XCTAssertEqual(again.fieldDraft("f1"), "made-up answer 65")
+        FormDrafts.shared.clear(a.draftKey)
+    }
+
+    /// Copies of one library (the same id) at two places on this device are two keys.
+    func testTwoCopiesOfOneLibraryKeepTheirOwnAnswers() {
+        let a = FormDrafts.key(libraryID: "made-up id", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/A/Forms/Intake.pdf"))
+        let b = FormDrafts.key(libraryID: "made-up id", path: "Forms/Intake.pdf", file: URL(fileURLWithPath: "/made-up/B/Forms/Intake.pdf"))
+        XCTAssertNotEqual(a, b, "two copies of one library shared kept answers")
     }
 
     /// A read that fails after an earlier one shows the fields read last, read-only, so none goes missing.
@@ -222,10 +231,10 @@ final class FormAnswersTests: XCTestCase {
 
     // MARK: Helpers
 
-    private func stubReader() throws -> (PDFReaderModel, StubDocumentBackend) {
+    private func stubReader(named: String? = nil) throws -> (PDFReaderModel, StubDocumentBackend) {
         let library = StubLibraryBackend()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let url = dir.appendingPathComponent("Form \(UUID().uuidString.prefix(6)).pdf")
+        let url = dir.appendingPathComponent(named ?? "Form \(UUID().uuidString.prefix(6)).pdf")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try StubPDF.blankDocument().write(to: url)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }

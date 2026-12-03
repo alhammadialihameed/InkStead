@@ -1543,35 +1543,10 @@ enum FormAnswerError: LocalizedError {
 final class FormDrafts: @unchecked Sendable {
     static let shared = FormDrafts()
 
-    /// One form in one library: the same path in another library is another key. Without a library id, the form's
-    /// own file on this device stands for its library.
+    /// One form in one library: the library's id, where it is on this device (the form's own file, so two copies of
+    /// one library are two keys), and the form's path. The same path in another library, or another copy, is another key.
     static func key(libraryID: String, path: String, file: URL? = nil) -> String {
-        let library = libraryID.isEmpty ? "file:" + (file?.path(percentEncoded: false) ?? path) : libraryID
-        return library + "\u{0}" + path
-    }
-
-    /// The library that `key` belongs to.
-    private static func library(of key: String) -> Substring {
-        key.split(separator: "\u{0}", maxSplits: 1).first ?? ""
-    }
-
-    /// Another library takes this library's place (a join, a restore, a recovery): its kept answers go with it.
-    func dropLibrary(_ libraryID: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        byKey = byKey.filter { Self.library(of: $0.key) != Substring(libraryID) }
-    }
-
-    private var observer: NSObjectProtocol?
-
-    init(center: NotificationCenter = .default) {
-        observer = center.addObserver(forName: LibraryStore.libraryWillChange, object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated {
-                if let id = (note.object as? LibraryStore)?.backend?.encryptionLibraryID, !id.isEmpty {
-                    self?.dropLibrary(id)
-                }
-            }
-        }
+        [libraryID, file?.path(percentEncoded: false) ?? "", path].joined(separator: "\u{0}")
     }
 
     private let lock = NSLock()
