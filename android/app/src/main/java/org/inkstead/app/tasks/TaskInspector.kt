@@ -136,7 +136,7 @@ private fun ColumnScope.InspectorBody(
             crop = withContext(Dispatchers.IO) { runCatching { TaskInk.crop(repository, task, repository.revision, heightPx, false, darkInk) }.getOrNull() }
         } else if (todo) {
             raw = withContext(Dispatchers.IO) {
-                runCatching { TextFiles.read(repository.library, task.path).split('\n').getOrNull(task.line)?.removeSuffix("\r") }.getOrNull()
+                runCatching { TextFiles.textOrNull(repository, task.path)?.split('\n')?.getOrNull(task.line)?.removeSuffix("\r") }.getOrNull()
             }
         }
     }
