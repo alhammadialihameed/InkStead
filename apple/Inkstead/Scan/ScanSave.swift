@@ -88,11 +88,14 @@ enum ScanSaved {
 enum ScanSaver {
     enum Failure: LocalizedError {
         case unreadable, noCanvas
+        /// A finished page's picture can't be read: no blank page is made instead.
+        case unreadablePage(Int)
 
         var errorDescription: String? {
             switch self {
             case .unreadable: ScanL10n.tr("The scanned pages could not be read")
             case .noCanvas: ScanL10n.tr("Notebook pages need the full app; this build has no canvas.")
+            case .unreadablePage(let index): ScanL10n.format("Page %lld can't be read, so nothing was saved.", index + 1)
             }
         }
     }
@@ -105,15 +108,17 @@ enum ScanSaver {
         }
     }
 
-    /// One PDF page per picture, A4 wide.
-    static func pdfData(_ pictures: [(jpeg: Data, size: CGSize)]) -> Data {
+    /// One PDF page per picture, A4 wide. A picture that can't be read stops it: no blank page.
+    static func pdfData(_ pictures: [(jpeg: Data, size: CGSize)]) throws -> Data {
+        let images = pictures.map { UIImage(data: $0.jpeg) }
+        if let bad = images.firstIndex(where: { $0 == nil }) { throw Failure.unreadablePage(bad) }
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: Units.a4))
         return renderer.pdfData { context in
-            for picture in pictures {
+            for (picture, image) in zip(pictures, images) {
                 let size = ScanRules.pdfPageSize(for: picture.size)
                 context.beginPage(withBounds: CGRect(origin: .zero, size: size), pageInfo: [:])
                 // Drawn from the JPEG, so the PDF keeps it compressed.
-                UIImage(data: picture.jpeg)?.draw(in: CGRect(origin: .zero, size: size))
+                image?.draw(in: CGRect(origin: .zero, size: size))
             }
         }
     }
@@ -140,10 +145,10 @@ enum ScanSaver {
         let pictures = try finished(pages)
         switch plan.destination {
         case .pdf:
-            return (.pdf(try importPDF(pdfData(pictures), named: plan.fileName, into: plan.folder, library: library)), [])
+            return (.pdf(try importPDF(try pdfData(pictures), named: plan.fileName, into: plan.folder, library: library)), [])
         case .attachment:
             guard let notePath = plan.notePath else { throw Failure.unreadable }
-            let pdf = try importPDF(pdfData(pictures), named: plan.fileName, into: plan.targetFolder, library: library)
+            let pdf = try importPDF(try pdfData(pictures), named: plan.fileName, into: plan.targetFolder, library: library)
             let note = try library.openNote(notePath)
             try note.setText(ScanSavePlan.appending(ScanSavePlan.embed(pdf.fileName), to: note.text()))
             try note.save()

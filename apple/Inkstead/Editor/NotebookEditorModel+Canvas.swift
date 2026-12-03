@@ -868,7 +868,9 @@ extension NotebookEditorModel {
 
     // MARK: Images (PAG-17)
 
-    func insertImage(data: Data, ext: String, at point: CGPoint? = nil) {
+    /// Places a picture and saves the page. "Image added" shows only once that save has worked; a camera photo's draft
+    /// (`draftID`) goes only then, and stays after an error.
+    func insertImage(data: Data, ext: String, at point: CGPoint? = nil, draftID: UUID? = nil) {
         guard let notebookCanvas else { return }
         let settings = CanvasSettings.shared
         guard let prepared = ImageImport.prepare(data, ext: ext, original: settings.imageOriginal, stripLocation: settings.stripLocation) else {
@@ -885,7 +887,18 @@ extension NotebookEditorModel {
                 "src": src, "alt": "", "opacity": 1, "flipH": false, "flipV": false,
                 "locked": settings.lockImagesOnPlace,
             ])
-            if addObject(json) != nil { addedToast(CanvasL10n.tr("Image added")) }
+            guard addObject(json) != nil else { return }
+            if let draftID { CaptureDrafts.shared.beginSaving(draftID) }
+            saveConfirmed { [weak self] error in
+                if let error {
+                    if let draftID { CaptureDrafts.shared.endSaving(draftID) }
+                    self?.report(error)
+                    if draftID != nil { self?.errorMessage = error.userMessage + " " + CanvasL10n.tr("The photo is kept under Waiting photos on Today.") }
+                    return
+                }
+                if let draftID { CaptureDrafts.shared.finish(draftID) }
+                self?.addedToast(CanvasL10n.tr("Image added"))
+            }
         } catch {
             report(error)
         }

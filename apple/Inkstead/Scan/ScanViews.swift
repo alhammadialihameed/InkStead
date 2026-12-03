@@ -25,7 +25,12 @@ struct ScanFlowView: View {
                     Task { await session.add(photos, findEdges: false); session.screen = .review }
                 } onCancel: {
                     session.retaking = nil
-                    if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
+                    if session.pages.isEmpty {
+                        session.discardDraft()
+                        onFinish(nil)
+                    } else {
+                        session.screen = .review
+                    }
                 }
                 .ignoresSafeArea()
             case .review:
@@ -48,11 +53,48 @@ struct ScanFlowView: View {
             }
             .inkThemed()
         }
-        .modifier(ScanDiscardQuestion(session: session) { onFinish(nil) })
+        .modifier(ScanDiscardQuestion(session: session) {
+            session.discardDraft()
+            onFinish(nil)
+        })
+        .inkAlert(
+            Text(verbatim: waitingTitle),
+            isPresented: Binding(get: { session.asksAboutWaiting && session.screen == .starting }, set: { _ in }),
+            message: Text(verbatim: waitingMessage),
+            actions: waitingActions
+        )
+    }
+
+    /// a scan of this library that wasn't saved can go on; one of another library is only mentioned, never added.
+    private var waitingTitle: String {
+        session.resumable != nil
+            ? ScanL10n.format("%lld scanned pages are waiting", session.resumable?.pages.count ?? 0)
+            : ScanL10n.tr("Scanned pages from another library are waiting")
+    }
+
+    private var waitingMessage: String {
+        session.resumable != nil
+            ? ScanL10n.tr("They aren't in a note yet. Continue with them, or keep them for later.")
+            : ScanL10n.tr("They're offered when that library is open, and stay until then.")
+    }
+
+    private var waitingActions: [InkAlertAction] {
+        if session.resumable != nil {
+            return [
+                InkAlertAction(Text(scan: "Keep for later"), role: .cancel) { Task { await session.scanWithoutWaiting() } },
+                InkAlertAction(Text(scan: "Continue")) { Task { await session.resumeWaiting() } },
+            ]
+        }
+        return [InkAlertAction(Text(scan: "OK"), role: .cancel) { Task { await session.scanWithoutWaiting() } }]
     }
 
     private func close() {
-        if session.pages.isEmpty { onFinish(nil) } else { session.confirmsDiscard = true }
+        if session.pages.isEmpty {
+            session.discardDraft()
+            onFinish(nil)
+        } else {
+            session.confirmsDiscard = true
+        }
     }
 }
 

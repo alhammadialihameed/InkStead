@@ -296,6 +296,89 @@
         }
       }
     },
+    "%lld pages of the waiting scan can't be read. They stay under Waiting photos." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld page of the waiting scan can't be read. It stays under Waiting photos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pages of the waiting scan can't be read. They stay under Waiting photos."
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagina van de wachtende scan is niet te lezen. Die blijft onder Wachtende foto's."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pagina's van de wachtende scan zijn niet te lezen. Die blijven onder Wachtende foto's."
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "كل صفحات المسح المنتظر مقروءة."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تعذّرت قراءة صفحة واحدة من المسح المنتظر. تبقى في «صور بالانتظار»."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تعذّرت قراءة صفحتين من المسح المنتظر. تبقيان في «صور بالانتظار»."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تعذّرت قراءة %lld صفحات من المسح المنتظر. تبقى في «صور بالانتظار»."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تعذّرت قراءة %lld صفحة من المسح المنتظر. تبقى في «صور بالانتظار»."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تعذّرت قراءة %lld صفحة من المسح المنتظر. تبقى في «صور بالانتظار»."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld pages ready to search. Keep reading or writing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -372,6 +455,89 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld pagina's klaar om te doorzoeken. Lees of schrijf gewoon verder."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld scanned pages are waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scanned page is waiting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld scanned pages are waiting"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gescande pagina wacht"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gescande pagina's wachten"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا صفحات ممسوحة بالانتظار"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "صفحة ممسوحة واحدة بالانتظار"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "صفحتان ممسوحتان بالانتظار"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld صفحات ممسوحة بالانتظار"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld صفحة ممسوحة بالانتظار"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld صفحة ممسوحة بالانتظار"
                 }
               }
             }
@@ -1442,6 +1608,29 @@
         }
       }
     },
+    "Keep for later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep for later"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaar voor later"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احتفظ بها لوقت لاحق"
+          }
+        }
+      }
+    },
     "Keep reading or writing. Pages are ready one by one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1948,6 +2137,29 @@
         }
       }
     },
+    "OK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حسنًا"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2059,6 +2271,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagina %lld"
+          }
+        }
+      }
+    },
+    "Page %lld can't be read, so nothing was saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld can't be read, so nothing was saved."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld is niet te lezen, dus er is niets opgeslagen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة الصفحة %lld، لذا لم يُحفظ شيء."
           }
         }
       }
@@ -2988,6 +3223,29 @@
         }
       }
     },
+    "Scanned pages from another library are waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanned pages from another library are waiting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wachten gescande pagina's uit een andere bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحات ممسوحة من مكتبة أخرى بالانتظار"
+          }
+        }
+      }
+    },
     "Search and select the words. Runs on this iPad." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3545,6 +3803,52 @@
         }
       }
     },
+    "These pages are only kept until the app closes. Save them first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These pages are only kept until the app closes. Save them first."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina's worden alleen bewaard tot de app sluit. Sla ze eerst op."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ هذه الصفحات فقط حتى يُغلق التطبيق. احفظها أولًا."
+          }
+        }
+      }
+    },
+    "These pages couldn't be kept on this device. Save them before closing the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These pages couldn't be kept on this device. Save them before closing the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina's konden niet op dit apparaat worden bewaard. Sla ze op voordat je de app sluit."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ هذه الصفحات على هذا الجهاز. احفظها قبل إغلاق التطبيق."
+          }
+        }
+      }
+    },
     "They are not saved anywhere yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3564,6 +3868,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ze zijn nog nergens bewaard."
+          }
+        }
+      }
+    },
+    "They aren't in a note yet. Continue with them, or keep them for later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They aren't in a note yet. Continue with them, or keep them for later."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze staan nog niet in een notitie. Ga ermee verder, of bewaar ze voor later."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليست في أي ملاحظة بعد. تابع العمل عليها، أو احتفظ بها لوقت لاحق."
+          }
+        }
+      }
+    },
+    "They're offered when that library is open, and stay until then." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're offered when that library is open, and stay until then."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze worden aangeboden als die bibliotheek open is, en blijven tot dan bewaard."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُعرض عند فتح تلك المكتبة، وتبقى محفوظة حتى ذلك الحين."
           }
         }
       }

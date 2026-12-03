@@ -160,6 +160,9 @@ struct TodayKnowledgeView: View {
     @State private var tasks: [TaskEntry] = []
     @State private var agenda: [AgendaEntry] = []
     @State private var showsCamera = false
+    /// photos and scans of this library that aren't in a note yet.
+    @State private var waiting = 0
+    @State private var showsWaiting = false
 
     var body: some View {
         if embedded {
@@ -219,8 +222,28 @@ struct TodayKnowledgeView: View {
                     }
                 }
                 .fullScreenCover(isPresented: $showsCamera) {
-                    CameraPicker { data, ext in capturePhoto(data, ext: ext) }
-                        .ignoresSafeArea()
+                    CameraPicker(draft: CaptureDraftContext.make(library: store.backend, target: .today)) { photo in
+                        capturePhoto(photo)
+                    } onProblem: { message in
+                        store.errorMessage = message
+                    }
+                    .ignoresSafeArea()
+                }
+                // On the row that always shows, so the sheet stays open when the last item goes.
+                .sheet(isPresented: $showsWaiting, onDismiss: countWaiting) {
+                    if let library = store.backend {
+                        WaitingCapturesSheet(library: library) { entry in
+                            store.changed()
+                            if let entry { store.open(entry, from: KL.tr("Quick note")) }
+                        }
+                        .inkThemed()
+                    }
+                }
+                if waiting > 0 {
+                    InkButton(variant: .secondary) { showsWaiting = true } label: {
+                        Text(verbatim: CaptureDraftsL10n.format("%lld waiting, not in a note yet", waiting))
+                    }
+                    .accessibilityIdentifier("today.waitingPhotos")
                 }
                 if !agenda.isEmpty {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -257,18 +280,41 @@ struct TodayKnowledgeView: View {
         }.value
         tasks = found.0
         agenda = found.1
+        countWaiting()
+    }
+
+    private func countWaiting() {
+        guard let library = store.backend else { waiting = 0; return }
+        waiting = CaptureDrafts.shared.all(libraryID: library.encryptionLibraryID).count
     }
 
     /// Quick capture "Photo": a new notebook with the photo on its first page.
-    private func capturePhoto(_ data: Data, ext: String) {
+    private func capturePhoto(_ photo: CapturedPhoto) {
+        // The draft stays until the photo is proven to be in the new notebook.
         guard let library = store.backend else { return }
+        if let id = photo.draftID { CaptureDrafts.shared.beginSaving(id) }
         do {
-            let entry = try PhotoCapture.notebook(with: data, ext: ext, library: library)
+            let entry = try PhotoCapture.notebook(with: photo.data, ext: photo.ext, library: library)
+            if let id = photo.draftID { CaptureDrafts.shared.finish(id) }
             store.changed()
             store.open(entry, from: KL.tr("Quick note"))
+        } catch PhotoCapture.Failure.photoNotAdded(let entry, let underlying) {
+            // The notebook stays; the photo waits to be added to it.
+            if let id = photo.draftID {
+                CaptureDrafts.shared.endSaving(id)
+                try? CaptureDrafts.shared.setMadeNotebook(entry.path, for: id)
+            }
+            store.changed()
+            store.errorMessage = photo.draftID == nil
+                ? KL.tr("A quick note was made, but the photo couldn't be added to it.") + " " + underlying.userMessage
+                : KL.tr("A quick note was made, but the photo couldn't be added to it. The photo is kept under Waiting photos.")
         } catch {
-            store.errorMessage = error.userMessage
+            if let id = photo.draftID { CaptureDrafts.shared.endSaving(id) }
+            store.errorMessage = photo.draftID == nil
+                ? error.userMessage
+                : error.userMessage + " " + KL.tr("The photo is kept under Waiting photos.")
         }
+        countWaiting()
     }
 
     private func toggle(_ task: TaskEntry) {

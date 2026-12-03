@@ -1067,6 +1067,43 @@ final class NotebookEditorModel {
         }
     }
 
+    /// Saves the open page now and says whether it worked: for what may only say "added" after a proven save.
+    /// After an error the page stays unsaved, so a later save tries again.
+    func saveConfirmed(_ done: @escaping (Error?) -> Void) {
+        saveWork?.cancel()
+        saveWork = nil
+        guard let page else {
+            done(PhotoCapture.Failure.noCanvas)
+            return
+        }
+        dirty = false
+        let pageID = currentPage?.id
+        savesInFlight += 1
+        Self.saveQueue.async { [weak self] in
+            let failure: Error?
+            do {
+                try page.save()
+                failure = nil
+            } catch {
+                failure = error
+            }
+            DispatchQueue.main.async {
+                guard let self else {
+                    done(failure)
+                    return
+                }
+                self.savesInFlight -= 1
+                if failure == nil {
+                    if let pageID { self.thumbnails.invalidate(pageID) }
+                    try? self.reloadPages()
+                } else {
+                    self.dirty = true
+                }
+                done(failure)
+            }
+        }
+    }
+
     /// Waits for pending writes, for tests and for closing the editor.
     func flushSaves() {
         saveNow()

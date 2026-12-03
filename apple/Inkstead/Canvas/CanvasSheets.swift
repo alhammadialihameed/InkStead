@@ -202,8 +202,15 @@ struct PhotoPicker: UIViewControllerRepresentable {
     }
 }
 
+/// The camera. The photo is kept as a draft before the camera closes and before it's passed on, so an error later
+/// on doesn't lose it. Without a `draft` context (a library with encryption set up) it stays in memory only, as before.
 struct CameraPicker: UIViewControllerRepresentable {
-    let onPick: (Data, String) -> Void
+    var draft: CaptureDraftContext?
+    /// The tests pass their own.
+    var drafts: CaptureDrafts?
+    let onPick: (CapturedPhoto) -> Void
+    /// Says what went wrong: no picture came back, or it couldn't be kept.
+    var onProblem: (String) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
 
     static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
@@ -219,15 +226,31 @@ struct CameraPicker: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+    /// The picture is made into a JPEG and kept first; only then is it passed on and the camera closed.
+    func take(_ image: UIImage?) {
+        guard let image, let data = image.jpegData(compressionQuality: 0.9) else {
+            dismiss()
+            onProblem(CanvasL10n.tr("The photo couldn't be kept. Take it again."))
+            return
+        }
+        var draftID: UUID?
+        if let draft {
+            do {
+                draftID = try (drafts ?? .shared).keepPhoto(data, ext: "jpg", libraryID: draft.libraryID, target: draft.target)
+            } catch {
+                onProblem(CanvasL10n.tr("The photo couldn't be kept on this device. If adding it fails, take it again."))
+            }
+        }
+        onPick(CapturedPhoto(data: data, ext: "jpg", draftID: draftID))
+        dismiss()
+    }
+
     final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
         let parent: CameraPicker
         init(_ parent: CameraPicker) { self.parent = parent }
 
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            parent.dismiss()
-            if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
-                parent.onPick(data, "jpg")
-            }
+            parent.take(info[.originalImage] as? UIImage)
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

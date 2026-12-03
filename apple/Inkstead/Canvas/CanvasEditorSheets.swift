@@ -76,8 +76,14 @@ struct CanvasEditorSheets: ViewModifier {
                         PhotoPicker { data, ext in model.insertImage(data: data, ext: ext, at: CGPoint(x: x, y: y)) }
                             .ignoresSafeArea()
                     case .camera:
-                        CameraPicker { data, ext in model.insertImage(data: data, ext: ext) }
-                            .ignoresSafeArea()
+                        CameraPicker(draft: CaptureDraftContext.make(
+                            library: model.library, target: .notebook(id: model.notebookID, pageID: model.currentPage?.id)
+                        )) { photo in
+                            model.insertImage(data: photo.data, ext: photo.ext, draftID: photo.draftID)
+                        } onProblem: { message in
+                            model.errorMessage = message
+                        }
+                        .ignoresSafeArea()
                     case .link:
                         LinkPickerSheet(model: model)
                     case .linkedFrom:

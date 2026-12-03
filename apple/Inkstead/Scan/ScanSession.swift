@@ -26,7 +26,9 @@ final class ScanSession {
     let library: LibraryBackend
 
     var screen = Screen.starting
-    private(set) var pages: [ScanPage] = []
+    private(set) var pages: [ScanPage] = [] {
+        didSet { keepDraft() }
+    }
     var selected = 0
     /// The corners being moved, while Crop is on.
     var cropDraft: ScanQuad?
@@ -55,11 +57,131 @@ final class ScanSession {
     private(set) var previews: [UUID: UIImage] = [:]
     @ObservationIgnored private var previewTasks: [UUID: Task<Void, Never>] = [:]
 
-    init(origin: ScanOrigin, library: LibraryBackend) {
+    // MARK: Draft
+
+    /// The pages wait in a draft until the save is proven, also if the app ends. A library with encryption set up gets
+    /// none: its pages stay in memory only, as before, and the person is told.
+    private let drafts: CaptureDrafts
+    let keepsDraft: Bool
+    private let libraryID: String
+    @ObservationIgnored private(set) var draftID: UUID?
+    @ObservationIgnored private var keptFiles: [UUID: String] = [:]
+    @ObservationIgnored private var toldMemoryOnly = false
+    @ObservationIgnored private(set) var draftProblem: String?
+    /// A waiting scan of this library, offered once at the start.
+    var resumable: CaptureDraftRecord?
+    /// Waiting scans of other libraries: they're never added here, only mentioned.
+    var otherLibraryScans = 0
+
+    init(origin: ScanOrigin, library: LibraryBackend, drafts: CaptureDrafts? = nil) {
         self.origin = origin
         self.library = library
+        self.drafts = drafts ?? .shared
+        keepsDraft = CaptureDrafts.mayKeep(library: library)
+        libraryID = library.encryptionLibraryID
         folder = origin.folder
         if case .notebook = origin { destination = .notebook } else { destination = .pdf }
+    }
+
+    /// Whether a waiting scan needs an answer before the camera.
+    var asksAboutWaiting: Bool { resumable != nil || otherLibraryScans > 0 }
+
+    /// Keeps the pages as they are now. Pictures are written once each and stay until the whole draft goes, so Undo
+    /// still has them.
+    private func keepDraft() {
+        guard keepsDraft else {
+            if !pages.isEmpty, !toldMemoryOnly {
+                toldMemoryOnly = true
+                tell(ScanL10n.tr("These pages are only kept until the app closes. Save them first."))
+            }
+            return
+        }
+        do {
+            if draftID == nil {
+                guard !pages.isEmpty else { return }
+                draftID = try drafts.startScan(libraryID: libraryID, target: .scan(folder: origin.folder, notebookID: targetNotebook?.id))
+            }
+            guard let draftID else { return }
+            var kept: [ScanPageDraft] = []
+            for page in pages {
+                let file: String
+                if let known = keptFiles[page.id] {
+                    file = known
+                } else {
+                    guard let jpeg = page.photo.jpegData(compressionQuality: 0.9) else { throw ScanSaver.Failure.unreadable }
+                    file = try drafts.keepScanPicture(jpeg, page: page.id, in: draftID)
+                    keptFiles[page.id] = file
+                }
+                kept.append(page.draft(file: file))
+            }
+            try drafts.setScanPages(kept, in: draftID)
+            draftProblem = nil
+        } catch {
+            if draftProblem == nil {
+                let message = ScanL10n.tr("These pages couldn't be kept on this device. Save them before closing the app.")
+                draftProblem = message
+                tell(message)
+            }
+        }
+    }
+
+    /// A message in the toast that leaves Undo as it is.
+    private func tell(_ message: String) {
+        toast = message
+        Announcer.say(message)
+    }
+
+    /// Looks for waiting scans before the camera. Only this library's can be resumed here.
+    private func findWaiting() {
+        let scans = drafts.all().filter(\.isScan)
+        resumable = scans.first { $0.libraryID == libraryID }
+        otherLibraryScans = scans.filter { $0.libraryID != libraryID }.count
+    }
+
+    /// Resume: the waiting scan's pages, with their changes, and its draft. A page whose picture can't be read stays in
+    /// the draft and is named.
+    func resumeWaiting() async {
+        guard let record = resumable, record.libraryID == libraryID else { return }
+        resumable = nil
+        otherLibraryScans = 0
+        var restored: [ScanPage] = []
+        var unreadable = 0
+        for page in record.pages {
+            if let data = try? drafts.data(page.file, in: record.id), let photo = UIImage(data: data) {
+                restored.append(ScanPage(restoring: page, photo: photo))
+                keptFiles[page.id] = page.file
+            } else {
+                unreadable += 1
+            }
+        }
+        draftID = record.id
+        if unreadable > 0 {
+            // The draft keeps its unreadable pages: nothing is removed without the person.
+            keptFiles = [:]
+            draftID = nil
+            pages = restored
+            tell(ScanL10n.format("%lld pages of the waiting scan can't be read. They stay under Waiting photos.", unreadable))
+        } else {
+            pages = restored
+        }
+        selected = 0
+        restored.forEach(renderPreview)
+        screen = .review
+    }
+
+    /// Not now: the waiting scans stay, and this scan starts on its own.
+    func scanWithoutWaiting() async {
+        resumable = nil
+        otherLibraryScans = 0
+        await startCamera()
+    }
+
+    /// The person discarded the scan: its draft goes too.
+    func discardDraft() {
+        guard let draftID else { return }
+        try? drafts.remove(draftID)
+        self.draftID = nil
+        keptFiles = [:]
     }
 
     var current: ScanPage? { pages.indices.contains(selected) ? pages[selected] : nil }
@@ -82,6 +204,12 @@ final class ScanSession {
     /// The camera when it may run, the sample pages in the simulator, or the
     /// screen that says why not.
     func begin() async {
+        findWaiting()
+        if asksAboutWaiting { return }
+        await startCamera()
+    }
+
+    private func startCamera() async {
         if ScanSamples.requested {
             if ScanCamera.access == .denied { screen = .denied; return }
             await add(ScanSamples.photos(), findEdges: true)
@@ -312,12 +440,17 @@ final class ScanSession {
         }
         isSaving = true
         defer { isSaving = false }
+        if let draftID { drafts.beginSaving(draftID) }
         let pages = pages, plan = plan
         let box = UncheckedSendable(library)
         do {
             let (saved, pictures) = try await Task.detached(priority: .userInitiated) {
                 try ScanSaver.saveWithPictures(pages, plan: plan, library: box.value)
             }.value
+            if let draftID {
+                drafts.finish(draftID)
+                self.draftID = nil
+            }
             ScanLanguages.stored = languages
             // Notebook pages: their scans are read now, as a saved PDF is.
             if recognize, let path = ScanSession.notebookPath(saved, origin: origin) {
@@ -325,6 +458,7 @@ final class ScanSession {
             }
             return saved
         } catch {
+            if let draftID { drafts.endSaving(draftID) }
             saveError = error.userMessage
             return nil
         }

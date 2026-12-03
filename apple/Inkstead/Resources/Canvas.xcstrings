@@ -12642,6 +12642,75 @@
           }
         }
       }
+    },
+    "The photo couldn't be kept on this device. If adding it fails, take it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo couldn't be kept on this device. If adding it fails, take it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto kon niet op dit apparaat worden bewaard. Als toevoegen mislukt, maak hem dan opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ الصورة على هذا الجهاز. إن فشلت إضافتها، فالتقطها مرة أخرى."
+          }
+        }
+      }
+    },
+    "The photo couldn't be kept. Take it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo couldn't be kept. Take it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto kon niet worden bewaard. Maak hem opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ الصورة. التقطها مرة أخرى."
+          }
+        }
+      }
+    },
+    "The photo is kept under Waiting photos on Today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo is kept under Waiting photos on Today."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De foto wordt bewaard onder Wachtende foto's bij Vandaag."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة محفوظة في «صور بالانتظار» ضمن «اليوم»."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

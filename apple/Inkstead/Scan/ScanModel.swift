@@ -123,6 +123,22 @@ struct ScanPage: Identifiable, Equatable {
         self.filter = filter
     }
 
+    /// A page from a waiting scan, with its own id and changes.
+    init(restoring draft: ScanPageDraft, photo: UIImage) {
+        id = draft.id
+        self.photo = photo
+        found = draft.found
+        quad = draft.quad
+        crop = draft.crop
+        turns = draft.turns
+        filter = draft.filter
+    }
+
+    /// What a scan draft keeps of this page, next to its picture file.
+    func draft(file: String) -> ScanPageDraft {
+        ScanPageDraft(id: id, file: file, found: found, quad: quad, crop: crop, turns: turns, filter: filter)
+    }
+
     static func == (a: ScanPage, b: ScanPage) -> Bool {
         a.id == b.id && a.photo === b.photo && a.quad == b.quad && a.crop == b.crop && a.turns == b.turns && a.filter == b.filter
     }
