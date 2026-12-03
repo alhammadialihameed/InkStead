@@ -823,15 +823,15 @@ mod tests {
                 axum::serve(listener, app).await.unwrap();
             });
         });
-        (files, format!("http://127.0.0.1:{port}/remote.php/dav/files/ali/"))
+        (files, format!("http://127.0.0.1:{port}/remote.php/dav/files/demo/"))
     }
 
     #[test]
     fn an_upload_never_replaces_a_file_the_server_has() {
         let (files, base) = start_refusing_server();
-        let dav = Dav::new(&base, "ali", "pw").unwrap();
+        let dav = Dav::new(&base, "demo", "pw").unwrap();
         let rt = crate::sync::runtime();
-        let at = "/remote.php/dav/files/ali/Inkstead/Inkstead-Notes-2026-12-03T0300.zip";
+        let at = "/remote.php/dav/files/demo/Inkstead/Inkstead-Notes-2026-12-03T0300.zip";
         files.lock().unwrap().insert(at.to_owned(), b"first".to_vec());
 
         // One request.
@@ -855,7 +855,7 @@ mod tests {
         // A new name is written.
         rt.block_on(dav.put_new("Inkstead/new.zip", b"new".to_vec())).unwrap();
         assert_eq!(
-            files.lock().unwrap().get("/remote.php/dav/files/ali/Inkstead/new.zip").unwrap(),
+            files.lock().unwrap().get("/remote.php/dav/files/demo/Inkstead/new.zip").unwrap(),
             b"new"
         );
     }
