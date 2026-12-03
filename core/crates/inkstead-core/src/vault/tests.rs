@@ -1917,3 +1917,29 @@ fn a_sealing_wins_over_an_opening_that_never_saw_it() {
     assert_eq!(state(&a.lib), marks::SealState::Opened);
     assert_eq!(state(&b.lib), marks::SealState::Opened);
 }
+
+/// E5 (independent should 5): a plain record of a document that the marks no longer prove decrypted counts for a
+/// reseal, which then seals it.
+#[test]
+fn a_plain_record_of_an_unproven_note_needs_a_reseal() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    d.lib.decrypt_item(&item.path).unwrap();
+    // Plain edits after the decryption.
+    let note = d.lib.open_note("Private/Diary.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.replace(end, 0, "CANARY-AFTER-DECRYPT\n").unwrap();
+    note.save().unwrap();
+    drop(note);
+    // The note's old sealed records are still in the log, next to the new plain ones. A sealing this device's opening
+    // never saw (another device): nothing proves the decryption any more.
+    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    assert!(d.lib.log().needs_reseal().unwrap());
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    assert!(!readable_anywhere(
+        &d.root().join(crate::library::INKSTEAD_DIR),
+        "CANARY-AFTER-DECRYPT"
+    ));
+}

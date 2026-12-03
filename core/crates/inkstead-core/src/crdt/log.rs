@@ -718,15 +718,15 @@ impl CrdtLog {
     /// note that are not sealed, or records of a plain note that are.
     pub fn needs_reseal(&self) -> Result<bool> {
         let own = self.device_dir();
-        // E5: a sealed record of a document the marks don't prove decrypted stays sealed, so it isn't a mismatch.
+        // E5: per document, as compaction decides: sealed when in the sealed set, or when it has sealed records (on any
+        // device) and the marks don't prove a decryption.
         let opened = crate::vault::marks::opened_items(self);
         self.with_index(|i| {
             i.docs.iter().any(|(doc, locs)| {
-                let in_set = self.vault.is_sealed(doc);
+                let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
+                let should = self.vault.is_sealed(doc) || (any_sealed && !proven(doc, &opened));
                 locs.iter().any(|l| {
-                    let is_sealed = l.kind == RecordKind::Sealed as u8;
-                    let should = in_set || (is_sealed && !proven(doc, &opened));
-                    l.file.starts_with(&own) && is_sealed != should
+                    l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != should
                 })
             })
         })
@@ -925,7 +925,14 @@ impl CrdtLog {
         } else {
             HashSet::new()
         };
-        let mut had_sealed: HashSet<String> = HashSet::new();
+        // Sealed records on any device count, as in `needs_reseal` and `stays_sealed`.
+        let mut had_sealed: HashSet<String> = self.with_index(|i| {
+            i.docs
+                .iter()
+                .filter(|(_, locs)| locs.iter().any(|l| l.kind == RecordKind::Sealed as u8))
+                .map(|(doc, _)| doc.clone())
+                .collect()
+        })?;
         let mut kept: Vec<(String, Vec<u8>)> = Vec::new();
         for (_, path) in old_packs.iter().chain(&old_segments) {
             let bytes = fs::read(path).at(path)?;
