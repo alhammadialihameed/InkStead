@@ -33,7 +33,7 @@ import {
   StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
 } from './StubCore';
 import { ClosedLibrary } from './ClosedLibrary';
-import { LibraryPlace, libraryPlace, openInPlace, openOrClosed, switchSavesPlace } from './LibraryChoice';
+import { LibraryPlace, libraryPlace, openInPlace, openOrClosed, placeToSave, SavedPlace } from './LibraryChoice';
 import { OpenFailureStore } from './OpenFailureStore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
@@ -486,17 +486,19 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   openFailure = '';
   // Other processes (backup work) can go on again too.
   OpenFailureStore.set(context, false);
-  if (native && !switchSavesPlace(keepChoice)) {
+  const place: SavedPlace | undefined = native ?
+    placeToSave(keepChoice, path, defaultLibraryDir(context), isSharedLibraryPath(context, path), folderUri,
+      cloudFolder) : undefined;
+  if (native && place === undefined) {
     // For now only (STUB-2): the picked folder stays the library's place, with its own index.
     prepare(lib, deviceLibraryDirs(context).index);
-  } else if (native) {
-    // The default folder keeps its own setting (''), and with it the index folder it always had.
-    DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
-    if (!isSharedLibraryPath(context, path)) {
+  } else if (native && place !== undefined) {
+    DeviceSettings.setLibraryPath(place.libraryPath);
+    if (place.ownLibrary) {
       // The person's own library, on this tablet or in a cloud folder (M8). A shared library
       // never opens in cloud folder mode and leaves the cloud folder setting alone.
       DeviceSettings.setHomeLibraryPath(path);
-      DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
+      DeviceSettings.setLibraryFolder(place.folderUri, place.cloudFolder);
     }
     // The next start opens this library with openLibraryWith, under the id the core gave it.
     try {

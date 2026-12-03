@@ -5,7 +5,7 @@ import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
-  ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed, switchSavesPlace
+  ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed, placeToSave
 } from '../main/ets/core/LibraryChoice';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
@@ -103,9 +103,19 @@ export default function closedLibraryTest() {
       expect(plain.tapUseTablet()).assertFalse();
       expect(await plain.tapChooseFolder()).assertFalse();
       expect(taps.length).assertEqual(0);
-      // The tablet's library for now never saves itself as the library's place: the folder stays it.
-      expect(switchSavesPlace(true)).assertFalse();
-      expect(switchSavesPlace(false)).assertTrue();
+      // The tablet's library for now saves nothing: the picked folder stays the library's place.
+      expect(placeToSave(true, '/data/library', '/data/library', false, '', false) === undefined).assertTrue();
+      // Any other switch saves its place: the default folder as '', a picked cloud folder with its uri.
+      const tablet = placeToSave(false, '/data/library', '/data/library', false, '', false);
+      expect(tablet?.libraryPath).assertEqual('');
+      expect(tablet?.cloudFolder).assertFalse();
+      const folder = placeToSave(false, '/cloud/Notes', '/data/library', false, 'file://cloud/Notes', true);
+      expect(folder?.libraryPath).assertEqual('/cloud/Notes');
+      expect(folder?.folderUri).assertEqual('file://cloud/Notes');
+      expect(folder?.cloudFolder).assertTrue();
+      expect(folder?.ownLibrary).assertTrue();
+      // A shared library leaves the person's own folder choice alone.
+      expect(placeToSave(false, '/data/shared/a', '/data/library', true, '', false)?.ownLibrary).assertFalse();
     });
 
     it('aCloudFolderThatCantOpenIsNeverAnotherLibrary', 0, () => {

@@ -73,13 +73,33 @@ export function openInPlace(cloudFolder: boolean, unreachable: boolean, open: ()
   }
 }
 
+/** What a library switch saves on this device as the library's place (M8). */
+export class SavedPlace {
+  /** The library's folder; '' for the default folder on this tablet. */
+  libraryPath: string = '';
+  /** The person's own library (not a shared one): its home path and its picked folder are saved too. */
+  ownLibrary: boolean = false;
+  folderUri: string = '';
+  cloudFolder: boolean = false;
+}
+
 /**
- * Whether a switch saves its library as the library's place (M8). The closed screen's tablet library for now
- * (`forNow`) never does: the picked cloud folder stays the place, so the next start and Settings › Library location go
- * back to it (STUB-2). Plain logic.
+ * What a switch to the library in `path` saves as the library's place (M8), or undefined when it saves nothing. The
+ * closed screen's tablet library for now (`forNow`) saves nothing: the picked cloud folder stays the place, so the next
+ * start and Settings › Library location go back to it (STUB-2). Plain logic.
  */
-export function switchSavesPlace(forNow: boolean): boolean {
-  return !forNow;
+export function placeToSave(forNow: boolean, path: string, defaultPath: string, shared: boolean, folderUri: string,
+  cloudFolder: boolean): SavedPlace | undefined {
+  if (forNow) {
+    return undefined;
+  }
+  const place = new SavedPlace();
+  // The default folder keeps its own setting (''), and with it the index folder it always had.
+  place.libraryPath = path === defaultPath ? '' : path;
+  place.ownLibrary = !shared;
+  place.folderUri = folderUri;
+  place.cloudFolder = cloudFolder;
+  return place;
 }
 
 /** What the closed screen can do; each runs only when the person taps its button. */
