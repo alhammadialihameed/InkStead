@@ -579,6 +579,35 @@ final class AppLockSceneTests: XCTestCase {
         await controller.unlocked(in: "w-1")
     }
 
+    /// AP-7: a window's lock that becomes due while the waiting tasks are checked. Each one is checked once, so a task
+    /// that goes on is out of the list and can't be resumed a second time.
+    func testAWaitingTaskIsResumedOnceWhenTheLockBecomesDueMeanwhile() async {
+        let (controller, _, clock) = await sceneController(after: 15)
+        let start = clock.time, due = start + 16 * 60
+        controller.didBecomeActive("w-2")
+        controller.didBecomeActive("w-1")
+        controller.didEnterBackground("w-1")
+        clock.time = due
+        let waiting = Task { @MainActor in await controller.unlocked(in: "w-1") }
+        for _ in 0..<100 where controller.waitingCount == 0 { await Task.yield() }
+        XCTAssertEqual(controller.waitingCount, 1, "the task doesn't wait")
+
+        // Not due at the first read, due from the next one on.
+        clock.time = start + 60
+        controller.now = { defer { clock.time = due }; return clock.time }
+        controller.lockedNotebookOpen.toggle()
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertTrue(controller.isLocked(in: "w-1"))
+        XCTAssertEqual(controller.waitingCount, 1, "a resumed task stayed in the list: it would be resumed again")
+        guard controller.waitingCount == 1 else { return }
+
+        // In time again: the task is resumed once more and ends.
+        controller.now = { start + 60 }
+        controller.lockedNotebookOpen.toggle()
+        await waiting.value
+        XCTAssertEqual(controller.waitingCount, 0)
+    }
+
     // MARK: Accepting
 
     /// A library with a device that waits to be added, and the same for a person who waits to join.

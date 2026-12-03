@@ -147,6 +147,9 @@ final class AppLockController {
         if isLocked(in: window) { throw AppLockWaits() }
     }
 
+    /// How many tasks wait for an unlock, for the tests.
+    var waitingCount: Int { waiters.count }
+
     /// Returns once `window` is unlocked, also when the task was cancelled meanwhile.
     func unlocked(in window: String) async {
         while isLocked(in: window) {
@@ -400,9 +403,15 @@ final class AppLockController {
             let out = holds(cover.windowID)
             cover.update(shows: isLocked || shielded.contains(cover.windowID) || out, holds: out, locked: isLocked)
         }
-        let ready = waiters.filter { !isLocked(in: $0.window) }
-        waiters.removeAll { !isLocked(in: $0.window) }
-        ready.forEach { $0.resume.resume() }
+        // One check per waiter: the clock moves, so a second one could keep a waiter that is resumed already, and it
+        // would be resumed again. The ready ones are out of the list before any is resumed.
+        var ready: [CheckedContinuation<Void, Never>] = []
+        waiters = waiters.filter { waiter in
+            if isLocked(in: waiter.window) { return true }
+            ready.append(waiter.resume)
+            return false
+        }
+        ready.forEach { $0.resume() }
     }
 }
 
