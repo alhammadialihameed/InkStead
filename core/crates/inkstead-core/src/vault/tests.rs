@@ -1814,3 +1814,23 @@ fn a_kept_update_that_cannot_be_removed_goes_in_again_without_harm() {
     assert!(records.iter().any(|r| contains(r, b"CANARY-KEPT-TWICE")));
     assert!(!readable_anywhere(d.root(), "CANARY-KEPT-TWICE"));
 }
+
+/// E5: a decryption whose mark wasn't saved (here: a newer sealed mark stands in for the missing one) is finished by
+/// decrypting again, which writes the mark.
+#[test]
+fn decrypting_again_writes_a_missing_mark() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    d.lib.decrypt_item(&item.path).unwrap();
+    // The half state: the note is plain here, its records are still sealed, and no mark proves the decryption.
+    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.decrypt_item("Private/Diary.md").unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+}

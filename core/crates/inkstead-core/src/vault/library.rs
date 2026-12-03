@@ -48,6 +48,9 @@ pub struct EncryptionStatus {
     pub show_locked_titles: bool,
 }
 
+/// E5: what the person reads when a note is decrypted here but its mark couldn't be saved.
+const MARK_NOT_SAVED: &str = "Decrypted here; other devices still see it encrypted. Try again.";
+
 impl Library {
     pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
         Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
@@ -273,8 +276,10 @@ impl Library {
             self.cache.scrub()?;
         }
         // E5: updates that arrived while locked go into the log, sealed, before anything reads it.
-        // Never fails: a kept file that can't go in stays for the next unlock.
-        self.log().seal_locked_updates();
+        // Never fails: a kept file that can't go in stays for the next unlock, and the run's log says so (no paths).
+        if self.log().seal_locked_updates().kept > 0 {
+            crate::crash::log_event("locked_updates.kept", None);
+        }
         let pending = vault.take_pending();
         if !pending.is_empty() {
             self.dirty
@@ -695,7 +700,11 @@ impl Library {
         let _guard = self.lock_tree();
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
-            ItemKind::Note => rel,
+            ItemKind::Note => {
+                // Already plain: a decryption whose mark wasn't saved is finished now.
+                self.mark_half_decrypted(&rel)?;
+                rel
+            }
             ItemKind::Notebook => {
                 if item.locked && self.notebook_closed(&item) {
                     return Err(Error::Locked);
@@ -831,11 +840,7 @@ impl Library {
             write_atomic(&new_abs, &bytes)?;
             fs::remove_file(&old_abs).at(&old_abs)
         };
-        if encrypt {
-            switch()?;
-        } else {
-            super::marks::opened_after(self.log(), &[id.as_str()], switch)?;
-        }
+        switch()?;
         self.manifest
             .set_name(&id, paths::name(target), origin::LOCAL_UI);
         self.commit_manifest()?;
@@ -848,6 +853,28 @@ impl Library {
         self.requeue(self.note_docs(&id)?, encrypt)?;
         self.index_refresh(&[rel, target]);
         self.rename_recents(rel, target);
+        if !encrypt {
+            // E5: marked only once the whole decryption is done. A mark that can't be saved leaves the note plain here
+            // and sealed elsewhere; decrypting it again writes the mark (`mark_half_decrypted`).
+            super::marks::mark_opened(self.log(), &[id.as_str()])
+                .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+        }
+        Ok(())
+    }
+
+    /// E5: a note that's plain here but whose decryption mark wasn't saved (its records are still sealed and nothing
+    /// proves the decryption) gets its mark now, so other devices can follow.
+    fn mark_half_decrypted(&self, rel: &str) -> Result<()> {
+        let Some(id) = self.id_locked(rel) else {
+            return Ok(());
+        };
+        if self
+            .log()
+            .stays_sealed(&crate::doc::note::note_doc_id(&id))?
+        {
+            super::marks::mark_opened(self.log(), &[id.as_str()])
+                .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+        }
         Ok(())
     }
 
