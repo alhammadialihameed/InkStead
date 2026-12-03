@@ -175,19 +175,27 @@ class ExecutorSaveScheduler(
         synchronized(every) { every += this }
     }
 
+    /**
+     * A save leaves [pending] and counts as [running] in one step, under this lock, so [unsaved] never sees a gap
+     * between the two: not when it starts on its own, and not when [flush] hands it to the save thread.
+     */
     @Synchronized
     override fun schedule(key: String, delayMs: Long, task: () -> Unit) {
         pending.remove(key)?.first?.cancel(false)
-        val run = tracked(task)
-        val future = executor.schedule({
-            synchronized(this) { pending.remove(key) }
-            run()
+        lateinit var future: ScheduledFuture<*>
+        future = executor.schedule({
+            // Waits for this method to return, so [future] is set.
+            synchronized(this) {
+                if (pending[key]?.first === future) pending.remove(key)
+                running++
+            }
+            finishing(task)
         }, delayMs, TimeUnit.MILLISECONDS)
-        pending[key] = future to run
+        pending[key] = future to task
     }
 
-    private fun tracked(task: () -> Unit): () -> Unit = {
-        synchronized(this) { running++ }
+    /** Runs [task], already counted as running, and counts it off when it ends. */
+    private fun finishing(task: () -> Unit) {
         try {
             task()
         } finally {
@@ -195,13 +203,19 @@ class ExecutorSaveScheduler(
         }
     }
 
-    /** Runs every pending save now, still on the save thread. */
+    /**
+     * Runs every pending save now, still on the save thread. A save handed over counts as running at once; one that
+     * already started stays in [pending] until it counts itself as running.
+     */
     @Synchronized
     override fun flush() {
-        val tasks = pending.values.toList()
-        pending.clear()
-        for ((future, task) in tasks) {
-            if (future.cancel(false)) executor.execute(task)
+        for ((key, entry) in pending.toList()) {
+            val (future, task) = entry
+            if (future.cancel(false)) {
+                pending.remove(key)
+                running++
+                executor.execute { finishing(task) }
+            }
         }
     }
 

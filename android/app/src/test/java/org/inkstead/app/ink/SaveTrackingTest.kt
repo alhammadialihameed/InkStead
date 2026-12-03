@@ -52,4 +52,29 @@ class SaveTrackingTest {
             elsewhere.shutdown()
         }
     }
+
+    /** A save that flush handed to the save thread counts as unsaved until it has run, with no gap. */
+    @Test
+    fun aFlushedSaveCountsUntilItHasRun() {
+        val thread = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+        val saves = ExecutorSaveScheduler(thread)
+        try {
+            // The save thread is busy with something else, so the flushed save has to wait in its queue.
+            val busy = CountDownLatch(1)
+            thread.execute { busy.await(5, TimeUnit.SECONDS) }
+            val ran = CountDownLatch(1)
+            saves.schedule("page", 10_000) {
+                saves.saved("page", true)
+                ran.countDown()
+            }
+            saves.flush()
+            assertTrue("queued after the flush", saves.unsaved())
+            busy.countDown()
+            assertTrue(ran.await(2, TimeUnit.SECONDS))
+            Thread.sleep(100)
+            assertFalse(saves.unsaved())
+        } finally {
+            saves.shutdown()
+        }
+    }
 }

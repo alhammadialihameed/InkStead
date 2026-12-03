@@ -228,12 +228,24 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     }
                 }
                 val keptCopies = CloudFolderSync.kept
-                if (keptCopies.isNotEmpty()) {
+                val keptUnreadable = CloudFolderSync.keptUnreadable
+                if (keptCopies.isNotEmpty() || keptUnreadable) {
                     SectionTitle(stringResource(R.string.location_kept_title))
-                    Card {
-                        keptCopies.forEachIndexed { i, copy ->
-                            if (i > 0) HorizontalDivider(color = ink.outline)
-                            KeptRow(copy, onGiveUp = { giveUp = copy })
+                    if (keptUnreadable) {
+                        // Never shown as empty: the list is still on this device, set aside.
+                        Text(
+                            stringResource(R.string.location_kept_unreadable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.danger,
+                            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s2).testTag("locationKeptUnreadable"),
+                        )
+                    }
+                    if (keptCopies.isNotEmpty()) {
+                        Card {
+                            keptCopies.forEachIndexed { i, copy ->
+                                if (i > 0) HorizontalDivider(color = ink.outline)
+                                KeptRow(copy, onGiveUp = { giveUp = copy })
+                            }
                         }
                     }
                     Footer(stringResource(R.string.location_kept_footer))

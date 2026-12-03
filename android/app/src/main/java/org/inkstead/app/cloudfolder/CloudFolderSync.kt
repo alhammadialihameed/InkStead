@@ -148,6 +148,10 @@ class LibraryLocations(private val prefs: SharedPreferences) {
     val kept: List<KeptCopy>
         get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)).orEmpty()
 
+    /** False when a stored kept list can't be read; the screen says so instead of showing it as empty. */
+    val keptReadable: Boolean
+        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)) != null
+
     /** Changes the kept list, one change at a time. A stored list that can't be read is kept aside, not written over. */
     @Synchronized
     fun updateKept(change: (List<KeptCopy>) -> List<KeptCopy>): List<KeptCopy> {
@@ -312,15 +316,20 @@ object CloudFolderSync {
     /** Reads the kept copies again: another library switch may have added one. Main thread. */
     fun refreshKept() {
         kept = locations?.kept.orEmpty()
+        keptUnreadable = locations?.keptReadable == false
     }
+
+    /** True when the stored kept list can't be read. Main thread. */
+    var keptUnreadable by mutableStateOf(false)
+        private set
 
     /** Gives up Inkstead's access to a kept copy's folder. The copy and its entry in the list stay. */
     fun giveUpAccess(copy: KeptCopy) {
         val app = app ?: return
         val stillOpen = location?.treeUri == copy.location.treeUri
         if (!stillOpen) releasePermission(app, Uri.parse(copy.location.treeUri))
-        val list = locations?.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) } ?: return
-        kept = list
+        locations?.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) } ?: return
+        refreshKept()
     }
 
     val state: FolderState get() = CloudFolderText.state(status, reachable)
@@ -335,7 +344,7 @@ object CloudFolderSync {
         this.app = app
         this.repository = repository
         locations = LibraryLocations(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
-        kept = locations?.kept.orEmpty()
+        refreshKept()
         // Changes are reported on the main thread; posted again so a call from elsewhere is safe too.
         repository.onLibraryChange = { main.post { soon() } }
         refreshLocation()
@@ -487,7 +496,7 @@ object CloudFolderSync {
         // A working copy that isn't proven to be copied is kept and listed, with access to its folder (Ali's choice).
         if (keep && previous != null) {
             locations?.keep(previous)
-            kept = locations?.kept.orEmpty()
+            refreshKept()
         }
         val loc = LibraryLocation(
             treeUri = treeUri.toString(),
@@ -540,7 +549,7 @@ object CloudFolderSync {
             leavingItself = false
         }
         locations?.leave(proven = !keep)
-        kept = locations?.kept.orEmpty()
+        refreshKept()
         if (!keep) old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
         location = null
         status = CloudFolderStatus.EMPTY

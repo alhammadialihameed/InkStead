@@ -45,4 +45,5 @@
     <string name="location_give_up_text">Inkstead kan er dan geen wijzigingen meer naartoe kopiëren. De kopie op dit apparaat wordt niet verwijderd.</string>
     <string name="location_waiting_check">Wachten tot de controle van de map klaar is…</string>
     <string name="location_kept_after_check">Er is na de controle iets veranderd, dus de kopie is bewaard. Je vindt hem onder Bewaarde kopieën.</string>
+    <string name="location_kept_unreadable">De lijst met bewaarde kopieën kon niet worden gelezen. Er is niets verwijderd: de kopieën en de lijst staan nog op dit apparaat.</string>
 </resources>
