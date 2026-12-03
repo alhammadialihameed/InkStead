@@ -16,6 +16,7 @@
 pub(crate) mod files;
 mod library;
 mod locked;
+pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 

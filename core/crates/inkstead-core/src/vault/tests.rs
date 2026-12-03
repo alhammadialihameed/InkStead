@@ -1464,3 +1464,48 @@ fn views_follow_their_note_in_and_out_of_encryption() {
     assert!(lib.item("Private/Diary.views/Overview.md").is_ok());
     assert!(!lib.in_encrypted_folder("Private/Diary.views"));
 }
+
+/// E5 (R-03): a notebook missing from the synced list keeps its sealed folder sealed while unlocked, unless someone
+/// decrypted it since its last sealing.
+#[test]
+fn a_notebook_missing_from_the_list_stays_sealed_without_a_mark() {
+    let (d, id, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    let dir = d.root().join("Private/Lab.ink");
+    assert!(dir.join("book.json.age").is_file());
+    let vault = d.lib.log().vault();
+    assert!(vault.is_unlocked());
+    // The id is missing from the list (a stale or lost setting): the folder stays sealed.
+    vault.set_notebooks(HashSet::new());
+    d.lib.sync_notebook_folders().unwrap();
+    assert!(dir.join("book.json.age").is_file());
+    assert!(!readable_anywhere(d.root(), INK_SECRET));
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
+}
+
+/// E5: a decryption writes its mark, which allows plain; a later sealing needs a new decryption (E5g-2).
+#[test]
+fn a_decryption_mark_allows_plain_until_the_next_sealing() {
+    let (d, id, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
+    // With the earlier decryption's mark still there, a missing id doesn't open it.
+    let dir = d.root().join("Private/Lab.ink");
+    d.lib.log().vault().set_notebooks(HashSet::new());
+    d.lib.sync_notebook_folders().unwrap();
+    assert!(dir.join("book.json.age").is_file());
+}

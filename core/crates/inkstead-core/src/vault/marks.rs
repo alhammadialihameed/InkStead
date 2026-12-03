@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! E5 (R-03): the lasting proof that someone chose to decrypt an item (E5g-1). It's its own synced record, never part
+//! of the encryption setting. Entries are only ever added, so two devices' records merge as a union, and a setting
+//! change can't remove them. A missing or lost entry can only keep an item sealed, never open it.
+//!
+//! Each entry is a generation, `<item>/sealed/<n>` or `<item>/opened/<n>`, numbered one past the highest known for that
+//! item. An item may be opened only while its highest `opened` generation is above its highest `sealed` one, so a
+//! later sealing needs a new decryption before plain is allowed again (E5g-2).
+
+use yrs::{Any, Map, MapRef, Transact};
+
+use crate::crdt::log::CrdtLog;
+use crate::crdt::{DocState, SCHEMA, origin};
+use crate::error::Result;
+
+/// The synced document of the marks.
+pub(crate) const MARKS_DOC: &str = "marks:decrypted";
+
+/// What the marks say about one item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SealState {
+    /// Deliberately decrypted since its last sealing.
+    Opened,
+    /// Sealed, or nothing known: it stays sealed.
+    Sealed,
+}
+
+struct Marks {
+    state: DocState,
+    meta: MapRef,
+    marks: MapRef,
+}
+
+impl Marks {
+    fn load(log: &CrdtLog) -> Result<Self> {
+        let mut roots = None;
+        let state = DocState::load(log, MARKS_DOC.to_owned(), |doc| {
+            roots = Some((
+                doc.get_or_insert_map("meta"),
+                doc.get_or_insert_map("marks"),
+            ));
+        })?;
+        let Some((meta, marks)) = roots else {
+            unreachable!("roots are created by DocState::load");
+        };
+        Ok(Marks { state, meta, marks })
+    }
+
+    /// The highest `sealed` and `opened` generations of `item`.
+    fn generations(&self, item: &str) -> (u64, u64) {
+        let txn = self.state.doc.transact();
+        let (mut sealed, mut opened) = (0, 0);
+        for (key, _) in self.marks.iter(&txn) {
+            let Some(rest) = key.strip_prefix(item).and_then(|r| r.strip_prefix('/')) else {
+                continue;
+            };
+            let Some((kind, n)) = rest.split_once('/') else {
+                continue;
+            };
+            let Ok(n) = n.parse::<u64>() else {
+                continue;
+            };
+            match kind {
+                "sealed" => sealed = sealed.max(n),
+                "opened" => opened = opened.max(n),
+                _ => {}
+            }
+        }
+        (sealed, opened)
+    }
+
+    fn add(&self, log: &CrdtLog, item: &str, kind: &str) -> Result<()> {
+        let (sealed, opened) = self.generations(item);
+        let next = sealed.max(opened) + 1;
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            self.marks
+                .insert(&mut txn, format!("{item}/{kind}/{next}"), Any::from(true));
+        }
+        self.state.flush(log)
+    }
+}
+
+/// Records that `item` was deliberately decrypted. It's written before anything is made plain.
+pub(crate) fn mark_opened(log: &CrdtLog, item: &str) -> Result<()> {
+    Marks::load(log)?.add(log, item, "opened")
+}
+
+/// Records that `item` was sealed: an earlier decryption no longer allows plain.
+pub(crate) fn mark_sealed(log: &CrdtLog, item: &str) -> Result<()> {
+    Marks::load(log)?.add(log, item, "sealed")
+}
+
+/// What the marks allow for `item`, read from the log as it is now, with every device's marks that arrived. Anything
+/// that can't be read counts as sealed.
+pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
+    match Marks::load(log) {
+        Ok(marks) => {
+            let (sealed, opened) = marks.generations(item);
+            if opened > sealed {
+                SealState::Opened
+            } else {
+                SealState::Sealed
+            }
+        }
+        Err(_) => SealState::Sealed,
+    }
+}

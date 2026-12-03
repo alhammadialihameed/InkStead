@@ -953,7 +953,13 @@ impl Library {
                 && vault.is_set_up()
             {
                 super::files::seal_folder(vault, &dir)?;
-            } else if !ids.contains(&nb) && sealed_files && vault.is_unlocked() {
+            } else if !ids.contains(&nb)
+                && sealed_files
+                && vault.is_unlocked()
+                && super::marks::seal_state(self.log(), &nb) == super::marks::SealState::Opened
+            {
+                // E5: a notebook missing from the list is opened only with proof that someone decrypted it since its
+                // last sealing. A missing id alone keeps it sealed.
                 super::files::open_folder(vault, &dir)?;
             }
         }
@@ -989,6 +995,13 @@ impl Library {
             // A notebook without encryption can't stay locked.
             setting.locked.retain(|n| *n != nb);
             vault.set_locked_books(setting.locked.iter().cloned().collect());
+        }
+        // E5: the mark goes first. A decryption is proven before anything is made plain; a sealing ends what an earlier
+        // decryption allowed.
+        if encrypt {
+            super::marks::mark_sealed(self.log(), &nb)?;
+        } else {
+            super::marks::mark_opened(self.log(), &nb)?;
         }
         let mut ids = vault.notebooks();
         if encrypt {
