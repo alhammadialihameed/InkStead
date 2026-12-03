@@ -1072,11 +1072,17 @@ fn proven(doc_id: &str, opened: &HashSet<String>, newest_sealed: bool) -> bool {
     !newest_sealed && crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
 }
 
-/// E5: whether the newest of `locs`, across every device's log in this device's index (arrival) order, is sealed. An
-/// app before E5 seals on another device, so its sealed records may be in that device's log only.
+/// E5: whether any device's newest record of the document is sealed. Each device's own log keeps its records in the
+/// order that device wrote or took them in, also when the index is built again from disk (packs, then segments by
+/// number, then offset); across devices there's no such order, since a rebuild reads the device folders by name. So
+/// an app before E5 that sealed on another device counts as long as that is its newest record there; without shared
+/// folders, everything this device took in is in its own log, in the order it came.
 fn newest_sealed(locs: &[Loc]) -> bool {
-    locs.last()
-        .is_some_and(|l| l.kind == RecordKind::Sealed as u8)
+    let mut newest: HashMap<&Path, &Loc> = HashMap::new();
+    for loc in locs {
+        newest.insert(loc.file.parent().unwrap_or(Path::new("")), loc);
+    }
+    newest.values().any(|l| l.kind == RecordKind::Sealed as u8)
 }
 
 /// What [`CrdtLog::seal_locked_updates`] did: how many kept updates went into the log, and how many stay.
@@ -1099,6 +1105,23 @@ fn drop_index(index: &Mutex<Index>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E5 (b after a rebuild): device B writes plain, then device A's sealing arrives; a fresh index (read from disk,
+    /// folders by name, so A's before B's) still counts the sealing as A's newest record.
+    #[test]
+    fn a_sealing_still_counts_after_the_index_is_built_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let b = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-b").unwrap());
+        let a = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        b.append(RecordKind::Update, "md:i-y", b"plain").unwrap();
+        a.append_sealed("md:i-y", b"sealed later").unwrap();
+        let fresh = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-b").unwrap());
+        assert!(
+            fresh
+                .with_index(|i| newest_sealed(&i.docs["md:i-y"]))
+                .unwrap()
+        );
+    }
 
     /// E5 (b across all logs): another device's sealed record that came in after this device's plain one is the newest,
     /// though this device's own newest record is plain (an app before E5 sealed it there, without a mark).
