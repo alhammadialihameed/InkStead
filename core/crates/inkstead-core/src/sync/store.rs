@@ -23,6 +23,8 @@ pub(crate) const STORE_FILE: &str = "mesh.sqlite";
 
 pub(crate) struct Store {
     conn: Mutex<Connection>,
+    /// Where a damaged store was moved when this one was started.
+    moved_aside: Option<std::path::PathBuf>,
 }
 
 fn sql(e: rusqlite::Error) -> Error {
@@ -37,22 +39,27 @@ pub(crate) fn remove(dir: &Path) {
 }
 
 impl Store {
-    /// Opens `<dir>/mesh.sqlite`, creating it when there is none. When an
-    /// existing store can't be opened, the error is returned and the files
-    /// stay as they are: they may hold envelopes and positions found
-    /// nowhere else on this device.
+    /// Opens `<dir>/mesh.sqlite`, creating it when there is none. The store
+    /// may hold envelopes and positions found nowhere else on this device,
+    /// so it is never removed: one that SQLite shows is damaged is moved
+    /// aside and kept, and a new one started ([`Store::moved_aside`]); any
+    /// other error fails, with every file kept.
     pub(crate) fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(STORE_FILE);
-        let conn = Self::open_file(&path).map_err(|e| Error::Io {
-            path: path.clone(),
-            source: std::io::Error::other(format!(
-                "couldn't open this library's local sync data: {e}"
-            )),
-        })?;
+        let (conn, moved_aside) = crate::cache::open_keeping(&path, Self::open_file)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            moved_aside,
         })
+    }
+
+    /// Where a damaged store was moved and kept when this one was started;
+    /// `None` when it opened as it was.
+    // Its callers in sync/ report it in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn moved_aside(&self) -> Option<&Path> {
+        self.moved_aside.as_deref()
     }
 
     #[cfg(test)]
@@ -61,27 +68,37 @@ impl Store {
         Self::init(&conn)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            moved_aside: None,
         })
     }
 
-    fn open_file(path: &Path) -> Result<Connection> {
-        let conn = Connection::open(path).map_err(sql)?;
+    fn open_file(path: &Path) -> std::result::Result<Connection, crate::cache::OpenFail> {
+        let fail = |e| crate::cache::OpenFail::from_sql(path, e);
+        let conn = Connection::open(path).map_err(fail)?;
+        conn.busy_timeout(std::time::Duration::from_millis(500))
+            .map_err(fail)?;
         conn.pragma_update(None, "journal_mode", "WAL")
-            .map_err(sql)?;
+            .map_err(fail)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
-            .map_err(sql)?;
-        Self::init(&conn)?;
+            .map_err(fail)?;
+        Self::init_sql(&conn).map_err(fail)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(fail)?;
         Ok(conn)
     }
 
+    #[cfg(test)]
     fn init(conn: &Connection) -> Result<()> {
+        Self::init_sql(conn).map_err(sql)
+    }
+
+    fn init_sql(conn: &Connection) -> rusqlite::Result<()> {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS env (
                  sender BLOB NOT NULL, msg INTEGER NOT NULL, own INTEGER NOT NULL,
                  data BLOB NOT NULL, PRIMARY KEY (sender, msg)) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);",
         )
-        .map_err(sql)
     }
 
     fn conn(&self) -> MutexGuard<'_, Connection> {
@@ -311,11 +328,30 @@ mod tests {
             return;
         }
         assert!(Store::open(dir.path()).is_err());
+        assert!(
+            std::fs::read_dir(dir.path())
+                .unwrap()
+                .flatten()
+                .all(|e| !e.file_name().to_string_lossy().contains(".unreadable-")),
+            "nothing moved aside"
+        );
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), before);
         assert_eq!(std::fs::read(&wal).unwrap(), b"");
         assert_eq!(std::fs::read(&shm).unwrap(), b"");
         let store = Store::open(dir.path()).unwrap();
         assert!(store.has(b"a", 1));
+    }
+
+    #[test]
+    fn a_damaged_store_is_moved_aside_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(STORE_FILE);
+        let junk = vec![b'x'; 4096];
+        std::fs::write(&path, &junk).unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let aside = store.moved_aside().expect("moved aside").to_path_buf();
+        assert_eq!(std::fs::read(&aside).unwrap(), junk);
+        assert!(store.insert(b"a", 1, true, b"one").unwrap());
     }
 }
