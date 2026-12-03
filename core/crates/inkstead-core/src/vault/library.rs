@@ -52,7 +52,7 @@ pub struct EncryptionStatus {
 pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
 
 /// E5: the documents whose plain snapshots a migration pass still has to write (should 4).
-const MIGRATION_SNAPSHOTS: &str = "e5.migration_snapshots";
+pub(super) const MIGRATION_SNAPSHOTS: &str = "e5.migration_snapshots";
 
 /// E5: what the person reads when a note was just encrypted on another device and that hasn't fully arrived yet.
 const TRY_LATER: &str = "This note was just encrypted on another device. Try again later.";
@@ -945,7 +945,7 @@ impl Library {
     /// opened under E5, and a sealing that's still arriving (its rename and setting not here yet) must never be
     /// covered by an opening. It only writes marks; nothing is unsealed by it. Items this device
     /// doesn't know stay as they are.
-    fn migrate_decryption_marks(&self) -> Result<()> {
+    pub(super) fn migrate_decryption_marks(&self) -> Result<()> {
         if self.cache.get(MARKS_MIGRATED).is_some()
             || !matches!(self.encryption_setting(), Ok(Some(_)))
         {
@@ -953,11 +953,17 @@ impl Library {
         }
         // Snapshots a pass that stopped after its marks didn't write yet.
         if let Some(pending) = self.cache.get(MIGRATION_SNAPSHOTS) {
-            let docs: Vec<String> = String::from_utf8_lossy(&pending)
+            // Only what's still proven: a sealing that arrived since keeps its document out (`proven`, through
+            // `stays_sealed`).
+            let mut docs: Vec<String> = Vec::new();
+            for doc in String::from_utf8_lossy(&pending)
                 .split('\n')
                 .filter(|d| !d.is_empty())
-                .map(str::to_owned)
-                .collect();
+            {
+                if !self.log().stays_sealed(doc)? {
+                    docs.push(doc.to_owned());
+                }
+            }
             self.append_plain_snapshots(&docs)?;
             let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
         }

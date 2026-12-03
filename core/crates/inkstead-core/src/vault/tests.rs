@@ -2301,3 +2301,37 @@ fn a_note_sealed_again_without_a_mark_can_be_decrypted_again() {
     d.lib.decrypt_item("Private/Diary.md").unwrap();
     assert!(!d.lib.log().stays_sealed(&doc).unwrap());
 }
+
+/// E5 (snapshot retry): a migration pass stops after its marks; a sealing arrives before the next pass, which then
+/// writes no snapshot of that document.
+#[test]
+fn a_retried_snapshot_skips_a_document_sealed_since() {
+    let (d, id, doc) = decrypted_and_edited_before_e5();
+    marks::mark_opened(d.lib.log(), &[id.as_str()]).unwrap();
+    d.lib
+        .cache
+        .set(super::library::MIGRATION_SNAPSHOTS, doc.as_bytes())
+        .unwrap();
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("sealed since"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    let before = d.lib.log().record_counts().unwrap()[&doc];
+    d.lib.migrate_decryption_marks().unwrap();
+    assert_eq!(d.lib.log().record_counts().unwrap()[&doc], before);
+    assert!(
+        d.lib
+            .cache
+            .get(super::library::MIGRATION_SNAPSHOTS)
+            .is_none()
+    );
+}
