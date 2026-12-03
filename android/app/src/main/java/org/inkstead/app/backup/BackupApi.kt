@@ -152,8 +152,8 @@ interface TreeStore {
     /** The file names in the tree. Fails when the tree is out of reach. */
     fun list(tree: String): List<String>
 
-    /** Copies the local [file] in as [name], replacing one with that name. */
-    fun copyIn(tree: String, file: java.io.File, name: String)
+    /** The folder's documents, for copying a backup in with [TreeCopy]: never over a file that is there. */
+    fun docs(tree: String): TreeDocs
 
     /** Copies [name] out to the local [dest]; false when it is not there. */
     fun copyOut(tree: String, name: String, dest: java.io.File): Boolean
@@ -190,19 +190,33 @@ object BackupNames {
  * backups to delete there. Restoring copies the backup out again for the core.
  */
 object FolderBackup {
-    /** Makes a backup and copies it into the tree. The core keeps the result either way. */
+    /**
+     * Makes a backup and copies it into the tree. The core keeps the result either way. Nothing in the tree is ever
+     * replaced: every name is checked in a fresh listing first, and a name that is taken copies nothing. When a copy
+     * fails, only this backup's own documents are removed (or renamed to ".part").
+     */
     fun backUp(service: BackupService, store: TreeStore, tree: String, staging: java.io.File): BackupEntry {
         staging.deleteRecursively()
         val made = service.makeBackupIn(staging.path)
         try {
-            for (name in made.files) store.copyIn(tree, java.io.File(staging, name), name)
+            val copy = TreeCopy(store.docs(tree))
+            try {
+                copy.requireFree(made.files)
+                for (name in made.files) copy.copyIn(java.io.File(staging, name), name)
+            } catch (e: Exception) {
+                val left = copy.undoAll()
+                val reason = if (left.isEmpty()) {
+                    e.message?.takeIf { it.isNotBlank() } ?: "The backup could not be copied to the folder."
+                } else {
+                    TreeCopy.partMessage(e, left)
+                }
+                runCatching { service.finishBackup(made.entry.name, reason, emptyList()) }
+                throw IllegalStateException("sync: $reason", e)
+            }
+            // The whole backup is in the folder: the core's retention rule may now prune old ones.
             val present = store.list(tree)
             for (old in service.finishBackup(made.entry.name, "", present)) runCatching { store.delete(tree, old) }
             return made.entry
-        } catch (e: Exception) {
-            val reason = e.message?.takeIf { it.isNotBlank() } ?: "The backup could not be copied to the folder."
-            runCatching { service.finishBackup(made.entry.name, reason, emptyList()) }
-            throw IllegalStateException("sync: $reason", e)
         } finally {
             staging.deleteRecursively()
         }

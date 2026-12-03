@@ -26,12 +26,27 @@ class BackupFolderSyncTest {
     private class MemoryTree : TreeStore {
         val files = LinkedHashMap<String, ByteArray>()
         var failCopy = false
+        var writes = 0
 
         override fun list(tree: String): List<String> = files.keys.toList()
 
-        override fun copyIn(tree: String, file: File, name: String) {
-            if (failCopy) throw IllegalStateException("The folder is full.")
-            files[name] = file.readBytes()
+        override fun docs(tree: String): TreeDocs = object : TreeDocs {
+            override fun children(): Map<String, String> = files.keys.associateWith { it }
+
+            override fun create(name: String): Pair<String, String?>? {
+                files[name] = ByteArray(0)
+                return name to name
+            }
+
+            override fun write(id: String, file: File) {
+                if (failCopy) throw IllegalStateException("The folder is full.")
+                writes++
+                files[id] = file.readBytes()
+            }
+
+            override fun delete(id: String): Boolean = files.remove(id) != null
+
+            override fun rename(id: String, name: String): Boolean = false
         }
 
         override fun copyOut(tree: String, name: String, dest: File): Boolean {
@@ -130,6 +145,18 @@ class BackupFolderSyncTest {
         assertEquals(BackupProblem.Message("The folder is full."), model.lastProblem)
         assertEquals(setOf("Inkstead-Library-2025-09-01T0300.zip"), tree.files.keys)
         assertEquals(0L, model.settings.lastBackupMs)
+    }
+
+    /** A second backup in the same minute finds its name taken: nothing in the folder is written or replaced. */
+    @Test
+    fun aSecondBackupInTheSameMinuteReplacesNothing() = runBlocking {
+        assertTrue(model.chooseFolder("content://tree/primary%3ABackups", "Backups"))
+        assertTrue(model.backUpNow())
+        val before = tree.files.mapValues { it.value.toList() }
+        val written = tree.writes
+        assertFalse(model.backUpNow())
+        assertEquals(written, tree.writes)
+        assertEquals(before, tree.files.mapValues { it.value.toList() })
     }
 
     @Test

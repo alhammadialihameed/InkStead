@@ -41,20 +41,30 @@ class SafTree(private val context: Context) : TreeStore {
 
     override fun list(tree: String): List<String> = children(tree).keys.toList()
 
-    override fun copyIn(tree: String, file: File, name: String) {
-        children(tree)[name]?.let { DocumentsContract.deleteDocument(resolver, docUri(tree, it)) }
-        val (uri, docId) = treeDoc(tree)
-        val parent = DocumentsContract.buildDocumentUriUsingTree(uri, docId)
-        // A neutral type, so no provider adds an extension of its own.
-        val created = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name)
-            ?: throw IllegalStateException("The backup folder does not take new files.")
-        try {
-            resolver.openOutputStream(created, "w")?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                ?: throw IllegalStateException("The backup folder does not take new files.")
-        } catch (e: Exception) {
-            runCatching { DocumentsContract.deleteDocument(resolver, created) }
-            throw e
+    override fun docs(tree: String): TreeDocs = object : TreeDocs {
+        override fun children(): Map<String, String> = this@SafTree.children(tree)
+
+        override fun create(name: String): Pair<String, String?>? {
+            val (uri, docId) = treeDoc(tree)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(uri, docId)
+            // A neutral type, so no provider adds an extension of its own.
+            val created = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name) ?: return null
+            val id = DocumentsContract.getDocumentId(created)
+            // The name the provider really gave it: some answer a taken name with "name (1)".
+            val given = resolver.query(created, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            return id to given
         }
+
+        override fun write(id: String, file: File) {
+            resolver.openOutputStream(docUri(tree, id), "w")?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                ?: throw IllegalStateException("The backup folder does not take new files.")
+        }
+
+        override fun delete(id: String): Boolean = DocumentsContract.deleteDocument(resolver, docUri(tree, id))
+
+        override fun rename(id: String, name: String): Boolean =
+            DocumentsContract.renameDocument(resolver, docUri(tree, id), name) != null
     }
 
     override fun copyOut(tree: String, name: String, dest: File): Boolean {
