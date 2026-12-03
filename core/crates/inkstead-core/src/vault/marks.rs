@@ -71,27 +71,57 @@ impl Marks {
         (sealed, opened)
     }
 
-    fn add(&self, log: &CrdtLog, item: &str, kind: &str) -> Result<()> {
-        let (sealed, opened) = self.generations(item);
-        let next = sealed.max(opened) + 1;
+    fn add(&self, log: &CrdtLog, items: &[&str], kind: &str) -> Result<()> {
+        let next: Vec<u64> = items
+            .iter()
+            .map(|item| {
+                let (sealed, opened) = self.generations(item);
+                sealed.max(opened) + 1
+            })
+            .collect();
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
-            self.marks
-                .insert(&mut txn, format!("{item}/{kind}/{next}"), Any::from(true));
+            for (item, n) in items.iter().zip(next) {
+                self.marks
+                    .insert(&mut txn, format!("{item}/{kind}/{n}"), Any::from(true));
+            }
         }
         self.state.flush(log)
     }
+
+    /// Every item whose highest `opened` generation is above its highest `sealed` one.
+    fn opened(&self) -> std::collections::HashSet<String> {
+        let txn = self.state.doc.transact();
+        let items: std::collections::HashSet<String> = self
+            .marks
+            .iter(&txn)
+            .filter_map(|(key, _)| key.split_once('/').map(|(item, _)| item.to_owned()))
+            .collect();
+        drop(txn);
+        items
+            .into_iter()
+            .filter(|item| {
+                let (sealed, opened) = self.generations(item);
+                opened > sealed
+            })
+            .collect()
+    }
 }
 
-/// Records that `item` was deliberately decrypted. It's written before anything is made plain.
-pub(crate) fn mark_opened(log: &CrdtLog, item: &str) -> Result<()> {
-    Marks::load(log)?.add(log, item, "opened")
+/// Records that `items` were deliberately decrypted. It's written before anything is made plain.
+pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
+    Marks::load(log)?.add(log, items, "opened")
 }
 
-/// Records that `item` was sealed: an earlier decryption no longer allows plain.
-pub(crate) fn mark_sealed(log: &CrdtLog, item: &str) -> Result<()> {
-    Marks::load(log)?.add(log, item, "sealed")
+/// Records that `items` were sealed: an earlier decryption no longer allows plain.
+pub(crate) fn mark_sealed(log: &CrdtLog, items: &[&str]) -> Result<()> {
+    Marks::load(log)?.add(log, items, "sealed")
+}
+
+/// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.
+pub(crate) fn opened_items(log: &CrdtLog) -> std::collections::HashSet<String> {
+    Marks::load(log).map(|m| m.opened()).unwrap_or_default()
 }
 
 /// What the marks allow for `item`, read from the log as it is now, with every device's marks that arrived. Anything

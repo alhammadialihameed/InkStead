@@ -627,11 +627,15 @@ impl CrdtLog {
     /// note that are not sealed, or records of a plain note that are.
     pub fn needs_reseal(&self) -> Result<bool> {
         let own = self.device_dir();
+        // E5: a sealed record of a document the marks don't prove decrypted stays sealed, so it isn't a mismatch.
+        let opened = crate::vault::marks::opened_items(self);
         self.with_index(|i| {
             i.docs.iter().any(|(doc, locs)| {
-                let sealed = self.vault.is_sealed(doc);
+                let in_set = self.vault.is_sealed(doc);
                 locs.iter().any(|l| {
-                    l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != sealed
+                    let is_sealed = l.kind == RecordKind::Sealed as u8;
+                    let should = in_set || (is_sealed && !proven(doc, &opened));
+                    l.file.starts_with(&own) && is_sealed != should
                 })
             })
         })
@@ -823,6 +827,14 @@ impl CrdtLog {
         // records of an encrypted note end up sealed and those of a plain
         // note in the clear. Locked, they stay as they are.
         let unlocked = self.vault.is_unlocked();
+        // E5: a document with a sealed record stays sealed unless the marks prove someone decrypted it. An id missing
+        // from the sealed set alone never makes it plain.
+        let opened = if unlocked {
+            crate::vault::marks::opened_items(self)
+        } else {
+            HashSet::new()
+        };
+        let mut had_sealed: HashSet<String> = HashSet::new();
         let mut kept: Vec<(String, Vec<u8>)> = Vec::new();
         for (_, path) in old_packs.iter().chain(&old_segments) {
             let bytes = fs::read(path).at(path)?;
@@ -837,6 +849,7 @@ impl CrdtLog {
                         kept.push((r.doc_id, r.data));
                         continue;
                     }
+                    had_sealed.insert(r.doc_id.clone());
                     self.vault.open(&r.doc_id, &r.data)?
                 } else {
                     (r.kind, r.data)
@@ -872,7 +885,9 @@ impl CrdtLog {
                 path: path.clone(),
                 source: e,
             })?;
-            if unlocked && self.vault.is_sealed(id) {
+            if unlocked
+                && (self.vault.is_sealed(id) || (had_sealed.contains(*id) && !proven(id, &opened)))
+            {
                 let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
                 out.extend_from_slice(&encode_record(RecordKind::Sealed, id, &sealed)?);
             } else {
@@ -893,6 +908,11 @@ impl CrdtLog {
         drop_index(&self.index);
         Ok(ids.len())
     }
+}
+
+/// E5: whether the marks prove that `doc_id`'s item was deliberately decrypted since its last sealing.
+fn proven(doc_id: &str, opened: &HashSet<String>) -> bool {
+    crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
 }
 
 fn drop_index(index: &Mutex<Index>) {

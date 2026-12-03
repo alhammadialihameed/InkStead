@@ -1544,3 +1544,34 @@ fn the_marks_read_while_locked_and_hold_only_ids() {
         assert!(!text.contains(word), "{word} in {text}");
     }
 }
+
+/// E5 (design test 1): a sealed note record whose id is missing from the sealed set stays sealed on compaction and
+/// reseal, and nothing readable is left in the log.
+#[test]
+fn a_sealed_record_outside_the_sealed_set_stays_sealed() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    // The id goes missing from the set (a stale tree): no mark proves a decryption.
+    let vault = d.lib.log().vault();
+    vault.remove_sealed(id.as_str());
+    assert!(!d.lib.log().needs_reseal().unwrap());
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+}
+
+/// E5: a deliberate decryption writes its mark, so its records become plain again on reseal.
+#[test]
+fn a_decrypted_note_becomes_plain_in_the_log() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    d.lib.decrypt_item("Private/Diary.md.age").unwrap();
+    let log_dir = d.root().join(crate::library::INKSTEAD_DIR);
+    d.lib.log().reseal(&HashSet::new()).unwrap();
+    assert!(!d.lib.log().needs_reseal().unwrap());
+    assert!(readable_anywhere(&log_dir, SECRET));
+}

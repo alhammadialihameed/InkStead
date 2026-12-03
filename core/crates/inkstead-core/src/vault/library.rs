@@ -810,9 +810,12 @@ impl Library {
         note.save()?;
         let text = note.text();
         let vault = self.log().vault();
+        // E5: the mark first. A decryption is proven before anything is made plain.
         if encrypt {
+            super::marks::mark_sealed(self.log(), &[id.as_str()])?;
             vault.add_sealed(id.as_str());
         } else {
+            super::marks::mark_opened(self.log(), &[id.as_str()])?;
             vault.remove_sealed(id.as_str());
         }
         let bytes = if encrypt {
@@ -998,10 +1001,12 @@ impl Library {
         }
         // E5: the mark goes first. A decryption is proven before anything is made plain; a sealing ends what an earlier
         // decryption allowed.
+        let mut marked: Vec<&str> = vec![nb.as_str()];
+        marked.extend(pages.iter().map(|p| p.as_str()));
         if encrypt {
-            super::marks::mark_sealed(self.log(), &nb)?;
+            super::marks::mark_sealed(self.log(), &marked)?;
         } else {
-            super::marks::mark_opened(self.log(), &nb)?;
+            super::marks::mark_opened(self.log(), &marked)?;
         }
         let mut ids = vault.notebooks();
         if encrypt {
