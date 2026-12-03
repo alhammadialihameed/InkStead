@@ -2218,3 +2218,22 @@ fn a_pack_with_an_unseen_sealing_stays_sealed() {
     d.lib.log().vault().remove_sealed(id.as_str());
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
 }
+
+/// E5 (packs over sync): B opens, then A compacts and sends its new sealed pack over sync; the pack's Sources record
+/// goes with it, so on B it's still proven.
+#[test]
+fn a_pack_sent_over_sync_keeps_its_sources() {
+    let a = with_note();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = a.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    marks::mark_opened(b.lib.log(), &[id.as_str()]).unwrap();
+    a.lib.log().reseal(&HashSet::new()).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.log().vault().remove_sealed(id.as_str());
+    assert!(!b.lib.log().stays_sealed(&doc).unwrap());
+}

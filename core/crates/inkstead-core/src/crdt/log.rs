@@ -613,6 +613,12 @@ impl CrdtLog {
         // read this record from the file into the index before this one adds it as well: the
         // record indexed twice.
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        if index.built
+            && kind == RecordKind::Sources
+            && let Some((pack, originals)) = decode_sources(data)
+        {
+            index.sources.insert(pack, originals);
+        }
         if index.built && is_content(kind as u8) {
             let (key, known) = match index.files.get(&path) {
                 Some((k, known)) => (Arc::clone(k), *known),
@@ -764,6 +770,34 @@ impl CrdtLog {
                 &locs,
                 &sources,
             ))
+    }
+
+    /// E5: the `Sources` record data of every sealed pack of `doc_id`, to send with its sealed records.
+    pub(crate) fn pack_sources(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
+        self.with_index(|i| {
+            i.docs
+                .get(doc_id)
+                .map(|locs| {
+                    locs.iter()
+                        .filter(|l| l.kind == RecordKind::Sealed as u8)
+                        .filter_map(|l| {
+                            i.sources
+                                .get(&l.digest)
+                                .map(|o| encode_sources(l.digest, o))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+    }
+
+    /// E5: stores another device's `Sources` record next to the sealed pack it came with. One that can't be read is
+    /// left out.
+    pub fn append_sources(&self, doc_id: &str, data: &[u8]) -> Result<()> {
+        if decode_sources(data).is_none() {
+            return Ok(());
+        }
+        self.append_raw(RecordKind::Sources, doc_id, data)
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {

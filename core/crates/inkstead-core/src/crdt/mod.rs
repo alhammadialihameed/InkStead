@@ -96,11 +96,19 @@ pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String,
     // the sealed set.
     if log.vault().is_sealed(doc_id) || log.stays_sealed(doc_id)? {
         let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
-        return Ok(log
+        let mut out: Vec<(String, Vec<u8>)> = log
             .sealed_records(doc_id)?
             .into_iter()
             .map(|r| (wire.clone(), r))
-            .collect());
+            .collect();
+        // E5: each sealed pack goes with its `Sources` record, so the receiver knows what it covers.
+        let sources = format!("{}{doc_id}", crate::vault::SOURCES_PREFIX);
+        out.extend(
+            log.pack_sources(doc_id)?
+                .into_iter()
+                .map(|s| (sources.clone(), s)),
+        );
+        return Ok(out);
     }
     Ok(stored_state(log, doc_id)?
         .map(|s| vec![(doc_id.to_owned(), s)])
