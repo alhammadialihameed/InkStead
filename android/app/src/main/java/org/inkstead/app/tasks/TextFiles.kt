@@ -51,11 +51,34 @@ object TextFiles {
     /** One save thread for every text file: a save that started finishes before the next one runs. */
     val saves: ExecutorSaveScheduler by lazy { ExecutorSaveScheduler() }
 
+    /** Typing that wasn't saved: the [text], and the file's text it was refused against ([base], null if never read). */
+    data class Kept(val base: String?, val text: String)
+
     /**
-     * Text typed in the text view that isn't in the file yet, by path. It stays when the view closes and is offered
-     * again on the next open, so leaving never throws typing away. Kept in memory only, for as long as the app runs.
+     * Text typed in the text view that isn't in the file yet, by library and path ([keyOf]). It stays when the view
+     * closes and is offered again on the next open, so leaving never throws typing away; another library never sees
+     * it. Kept in memory only, for as long as the app runs.
      */
-    val unsaved = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val unsaved = java.util.concurrent.ConcurrentHashMap<String, Kept>()
+
+    /** The [unsaved] key of [path] in the library at [library] (its folder). */
+    fun keyOf(library: String, path: String): String = library + "\u0000" + path
+
+    /** What the text view shows when it opens: the [text], the [base] its saves are made from, and [fileNow] if kept. */
+    data class Opened(val text: String, val base: String?, val fileNow: String?)
+
+    /**
+     * Opening [key] with the file's text [opened]: kept typing comes back with the base it was refused against, never
+     * [opened], so a keystroke can't write it over another device's change (only Replace with mine can).
+     */
+    fun reopen(key: String, opened: String): Opened {
+        val kept = unsaved[key]?.takeIf { it.text != opened }
+        if (kept == null) {
+            unsaved.remove(key)
+            return Opened(opened, opened, null)
+        }
+        return Opened(kept.text, kept.base, opened)
+    }
 
     /** What a save of typed text did. */
     sealed interface SaveResult {
@@ -66,44 +89,72 @@ object TextFiles {
     }
 
     /**
-     * The text view's saves of one open file. Each save names the text it was made from and is refused when the file
-     * changed since; a refused one keeps the typed text in [unsaved]. After a refusal the person chooses: the file's
-     * text ([takeFile]) or theirs over it ([replace], refused again if the file changed once more).
+     * The text view's saves of one open file. Each save names the text it was made from ([base] at first) and is
+     * refused when the file changed since; a refused one keeps the typed text, with what it was refused against, in
+     * [unsaved]. After a refusal the person chooses: the file's text ([takeFile]) or theirs over it ([replace],
+     * refused again if the file changed once more).
      */
     class TypedText internal constructor(
-        private val path: String,
+        private val key: String,
         private val handle: NoteHandle,
-        opened: String,
+        base: String?,
         private val scheduler: org.inkstead.app.ink.SaveScheduler,
     ) {
-        constructor(path: String, handle: NoteHandle, opened: String) : this(path, handle, opened, saves)
+        constructor(key: String, handle: NoteHandle, base: String?) : this(key, handle, base, saves)
 
-        private val saved = java.util.concurrent.atomic.AtomicReference<String?>(opened)
+        private val saved = java.util.concurrent.atomic.AtomicReference(base)
 
         /** Saves [text] after [delayMs], on the save thread; [done] runs there too. */
         fun save(text: String, delayMs: Long, done: (SaveResult) -> Unit) =
-            scheduler.schedule(path, delayMs) { done(write(saved.get(), text)) }
+            scheduler.schedule(key, delayMs) { done(write(saved.get(), text)) }
 
         /** "Replace with mine": [text] over [fileText], the file's text that was shown. */
         fun replace(fileText: String, text: String, done: (SaveResult) -> Unit) =
-            scheduler.schedule(path, 0) { done(write(fileText, text)) }
+            scheduler.schedule(key, 0) { done(write(fileText, text)) }
 
         /** "Show the file's text": the file's text is the base from now on, and the typed text is let go. */
         fun takeFile(fileText: String) {
             saved.set(fileText)
-            unsaved.remove(path)
+            unsaved.remove(key)
         }
 
         private fun write(expected: String?, text: String): SaveResult = try {
             saveWhole(handle, expected, text)
             saved.set(text)
-            unsaved.remove(path)
+            unsaved.remove(key)
             SaveResult.Saved
         } catch (e: Exception) {
-            unsaved[path] = text
+            unsaved[key] = Kept(expected, text)
             SaveResult.Refused(runCatching { handle.text() }.getOrNull())
         }
     }
+
+    /** Writes [text] over [expected] once, without throwing: the result, with the file's text when refused. */
+    fun saveOver(repository: InkRepository, path: String, expected: String?, text: String): SaveResult =
+        saveOver(store(repository), path, expected, text)
+
+    internal fun saveOver(store: Store, path: String, expected: String?, text: String): SaveResult = try {
+        if (expected == null) throw Refused("not read")
+        write(store, path, expected, text)
+        SaveResult.Saved
+    } catch (e: Exception) {
+        SaveResult.Refused((read(store, path) as? Read.Text)?.text)
+    }
+
+    /**
+     * Where the line [old], shown at [index], is in [text] now: [index] when it is still there, or the one other line
+     * with exactly that text. Null when it's gone or appears more than once elsewhere, so it can't be told for certain.
+     */
+    internal fun findLine(text: String, index: Int, old: String): Int? {
+        val lines = text.split('\n').map { it.removeSuffix("\r") }
+        val wanted = old.removeSuffix("\r")
+        if (lines.getOrNull(index) == wanted) return index
+        return lines.indices.filter { lines[it] == wanted }.singleOrNull()
+    }
+
+    /** The line [old] that was shown at [index], found again by its exact text; null when that isn't certain. */
+    fun locateLine(repository: InkRepository, path: String, index: Int, old: String): Int? =
+        (read(repository, path) as? Read.Text)?.let { findLine(it.text, index, old) }
 
     /** What [certainlyMissing] needs to know about a cloud folder; null for a library that isn't in one. */
     internal data class CloudState(val reachable: Boolean, val checking: Boolean, val bringing: Boolean)
@@ -141,10 +192,6 @@ object TextFiles {
         Read.Missing -> ""
         is Read.Unreadable -> null
     }
-
-    /** Line [line] (from 0) of the file as it is now; null when it can't be read or has no such line. */
-    fun lineOrNull(repository: InkRepository, path: String, line: Int): String? =
-        (read(repository, path) as? Read.Text)?.text?.split('\n')?.getOrNull(line)?.removeSuffix("\r")
 
     /**
      * Refuses (throws [Refused]) unless the file can be read or there's certainly none, before a core call that

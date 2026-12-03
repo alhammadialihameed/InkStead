@@ -179,13 +179,15 @@ private fun TxtTextView(repository: InkRepository, path: String, spansOf: (Strin
             text = null
             return@LaunchedEffect
         }
-        typed = TextFiles.TypedText(path, h, opened)
-        // Typing that wasn't saved last time is offered again, next to the file's text.
-        val kept = TextFiles.unsaved[path]?.takeIf { it != opened }
-        if (kept == null) TextFiles.unsaved.remove(path)
-        text = kept ?: opened
-        notSaved = kept != null
-        fileNow = if (kept != null) opened else null
+        // Typing that wasn't saved last time, in this library, is offered again next to the file's text. Its base is
+        // the text it was refused against, never the file as it is now, so a keystroke can't write it over another
+        // device's change: that is only Replace with mine.
+        val key = TextFiles.keyOf(repository.libraryRoot, path)
+        val shown = TextFiles.reopen(key, opened)
+        typed = TextFiles.TypedText(key, h, shown.base)
+        text = shown.text
+        notSaved = shown.fileNow != null
+        fileNow = shown.fileNow
     }
 
     fun result(r: TextFiles.SaveResult) {
@@ -470,18 +472,19 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
         LineEditDialog(
             title = stringResource(R.string.kb_edit_task),
             initial = task.raw,
+            line = task.line,
             notSaved = editNotSaved,
             onDismiss = {
                 editing = null
                 editNotSaved = false
             },
-            onDelete = { from ->
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, from, null) } }
+            onDelete = { at, from ->
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, at, from, null) } }
             },
-            onSave = { from, line ->
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, from, line) } }
+            onSave = { at, from, line ->
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, at, from, line) } }
             },
-            reload = { withContext(Dispatchers.IO) { TextFiles.lineOrNull(repository, path, task.line) } },
+            reload = { at, from -> withContext(Dispatchers.IO) { TextFiles.locateLine(repository, path, at, from) } },
         )
     }
 }
@@ -599,27 +602,29 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, enabled
 }
 
 /**
- * Edits one raw line of a .txt file. When [notSaved], the last Done or Delete was refused: the typed text stays, with
- * Copy my text and Show the file's line, which reads that line again ([reload]: null when it's gone) and shows it.
- * Done then tries again over the line shown. Cancel asks once before it throws the text away. [onSave] and
- * [onDelete] get the line the edit is made from.
+ * Edits one raw line ([initial], at [line]) of a .txt file. When [notSaved], the last Done or Delete was refused: the
+ * typed text stays, with Copy my text and Show the file's line. That finds the line again by its exact text
+ * ([reload]); when it can't be found for certain, it says so, and only Copy is left. Done then tries again on the line
+ * found. Cancel asks once before it throws the text away. [onSave] and [onDelete] get the line's place and text.
  */
 @Composable
-private fun LineEditDialog(
+internal fun LineEditDialog(
     title: String,
     initial: String,
+    line: Int,
     onDismiss: () -> Unit,
-    onDelete: ((String) -> Unit)?,
-    onSave: (String, String) -> Unit,
+    onDelete: ((Int, String) -> Unit)?,
+    onSave: (Int, String, String) -> Unit,
     notSaved: Boolean = false,
-    reload: (suspend () -> String?)? = null,
+    reload: (suspend (Int, String) -> Int?)? = null,
 ) {
     val ink = LocalInkColors.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(initial) }
-    // The line this edit is made from: the one first shown, or the file's line after Show the file's line.
-    var base by remember { mutableStateOf(initial) }
+    // The line this edit is made from, and where it is: as first shown, or as found again by Show the file's line.
+    val base = initial
+    var at by remember { mutableStateOf(line) }
     var fileShown by remember { mutableStateOf(false) }
     var gone by remember { mutableStateOf(false) }
     var discardAsked by remember { mutableStateOf(false) }
@@ -677,12 +682,10 @@ private fun LineEditDialog(
                                 stringResource(R.string.kb_show_file_line),
                                 {
                                     scope.launch {
-                                        val fresh = runCatching { reload() }.getOrNull()
-                                        gone = fresh == null
-                                        if (fresh != null) {
-                                            base = fresh
-                                            fileShown = true
-                                        }
+                                        val found = runCatching { reload(at, base) }.getOrNull()
+                                        gone = found == null
+                                        fileShown = found != null
+                                        if (found != null) at = found
                                     }
                                 },
                                 style = InkButtonStyle.Quiet,
@@ -696,7 +699,7 @@ private fun LineEditDialog(
         confirmButton = {
             InkButton(
                 stringResource(if (notSaved) R.string.kb_try_again else R.string.done),
-                { onSave(base, text) },
+                { onSave(at, base, text) },
                 enabled = !gone,
                 style = InkButtonStyle.Quiet,
                 modifier = Modifier.testTag("lineSave"),
@@ -704,7 +707,7 @@ private fun LineEditDialog(
         },
         dismissButton = {
             Row {
-                if (onDelete != null) InkButton(stringResource(R.string.delete), { onDelete(base) }, enabled = !gone, style = InkButtonStyle.Quiet)
+                if (onDelete != null) InkButton(stringResource(R.string.delete), { onDelete(at, base) }, enabled = !gone, style = InkButtonStyle.Quiet)
                 InkButton(stringResource(R.string.cancel), dismiss, style = InkButtonStyle.Quiet)
             }
         },
@@ -890,13 +893,14 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             LineEditDialog(
                 title = stringResource(R.string.kb_edit_day),
                 initial = line,
+                line = day.line,
                 notSaved = editNotSaved,
                 onDismiss = {
                     editing = null
                     editNotSaved = false
                 },
                 onDelete = null,
-                onSave = { from, newLine ->
+                onSave = { at, from, newLine ->
                     // Closes only after the write worked; a refused one keeps what was typed.
                     change(onResult = { ok ->
                         if (ok) {
@@ -905,9 +909,9 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                         } else {
                             editNotSaved = true
                         }
-                    }) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, day.line, from, newLine) } }
+                    }) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, at, from, newLine) } }
                 },
-                reload = { withContext(Dispatchers.IO) { TextFiles.lineOrNull(repository, path, day.line) } },
+                reload = { at, from -> withContext(Dispatchers.IO) { TextFiles.locateLine(repository, path, at, from) } },
             )
         }
     }

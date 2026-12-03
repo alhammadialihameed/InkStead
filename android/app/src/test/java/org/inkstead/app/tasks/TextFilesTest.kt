@@ -141,25 +141,25 @@ class TextFilesTest {
     fun typingIsKeptAfterTheFileChangedElsewhereAndCanReplaceIt() {
         TextFiles.unsaved.clear()
         val file = FakeFile("a")
-        val typed = TextFiles.TypedText("t.txt", file, "a", Now)
+        val typed = TextFiles.TypedText(TextFiles.keyOf("/lib/a", "t.txt"), file, "a", Now)
         assertEquals(TextFiles.SaveResult.Saved, typed.saveNow("ab"))
         // Changed on another device: every save from the old text is refused, and the typing is kept by path.
         file.text = "x"
         assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("abc"))
         assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("abcd"))
         assertEquals("x", file.text)
-        assertEquals("abcd", TextFiles.unsaved["t.txt"])
+        assertEquals("abcd", TextFiles.unsaved[TextFiles.keyOf("/lib/a", "t.txt")]?.text)
         // Replace with mine, over the file's text that was shown.
         assertEquals(TextFiles.SaveResult.Saved, typed.replaceNow("x", "abcd"))
         assertEquals("abcd", file.text)
-        assertFalse(TextFiles.unsaved.containsKey("t.txt"))
+        assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "t.txt")))
         // It changed once more after it was shown: refused again, nothing written.
         file.text = "y"
         assertEquals(TextFiles.SaveResult.Refused("y"), typed.replaceNow("x", "mine"))
         assertEquals("y", file.text)
         // Show the file's text: that is the base now, and the typing is let go.
         typed.takeFile("y")
-        assertFalse(TextFiles.unsaved.containsKey("t.txt"))
+        assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "t.txt")))
         assertEquals(TextFiles.SaveResult.Saved, typed.saveNow("y and more"))
     }
 
@@ -168,7 +168,7 @@ class TextFilesTest {
         TextFiles.unsaved.clear()
         val saves = ExecutorSaveScheduler()
         val file = FakeFile("start")
-        val typed = TextFiles.TypedText("todo.txt", file, "start", saves)
+        val typed = TextFiles.TypedText(TextFiles.keyOf("/lib/a", "todo.txt"), file, "start", saves)
         val results = java.util.Collections.synchronizedList(ArrayList<TextFiles.SaveResult>())
         val done = CountDownLatch(1)
         // A slower save of older text, then the newer text: only the newer one runs, and nothing is refused.
@@ -182,7 +182,7 @@ class TextFilesTest {
         saves.shutdown()
         assertEquals("newer", file.text)
         assertEquals(listOf<TextFiles.SaveResult>(TextFiles.SaveResult.Saved), results.toList())
-        assertFalse(TextFiles.unsaved.containsKey("todo.txt"))
+        assertFalse(TextFiles.unsaved.containsKey(TextFiles.keyOf("/lib/a", "todo.txt")))
     }
 
     /** Adding a task or a day, or archiving, goes through the core, which would make a file it can't find. */
@@ -208,5 +208,49 @@ class TextFilesTest {
         assertFalse(TextFiles.certainlyMissing(false, emptyArray(), "todo.txt", settled.copy(reachable = false)))
         assertFalse(TextFiles.certainlyMissing(false, emptyArray(), "todo.txt", settled.copy(checking = true)))
         assertFalse(TextFiles.certainlyMissing(false, emptyArray(), "todo.txt", settled.copy(bringing = true)))
+    }
+
+    @Test
+    fun keptTypingBelongsToItsLibraryAndKeepsWhatItWasRefusedAgainst() {
+        TextFiles.unsaved.clear()
+        val file = FakeFile("a")
+        val key = TextFiles.keyOf("/lib/a", "todo.txt")
+        val typed = TextFiles.TypedText(key, file, "a", Now)
+        file.text = "x"
+        assertEquals(TextFiles.SaveResult.Refused("x"), typed.saveNow("a and mine"))
+        // Another library with a file at the same path doesn't see it.
+        assertEquals(TextFiles.Opened("other", "other", null), TextFiles.reopen(TextFiles.keyOf("/lib/b", "todo.txt"), "other"))
+        // Reopened here: the typing comes back with its old base, so a keystroke is still refused.
+        val shown = TextFiles.reopen(key, "x")
+        assertEquals(TextFiles.Opened("a and mine", "a", "x"), shown)
+        val again = TextFiles.TypedText(key, file, shown.base, Now)
+        assertEquals(TextFiles.SaveResult.Refused("x"), again.saveNow("a and mine, more"))
+        assertEquals("x", file.text)
+        // Only Replace with mine writes it.
+        assertEquals(TextFiles.SaveResult.Saved, again.replaceNow("x", "a and mine, more"))
+        assertEquals("a and mine, more", file.text)
+    }
+
+    @Test
+    fun aLineIsFoundAgainOnlyByItsExactText() {
+        val text = "(A) Call Sam\nBuy milk\nWrite report"
+        assertEquals(1, TextFiles.findLine(text, 1, "Buy milk"))
+        // A line added above: found at its new place.
+        assertEquals(2, TextFiles.findLine("New task\n$text", 1, "Buy milk"))
+        // Changed elsewhere, or gone: not certain, never another task.
+        assertEquals(null, TextFiles.findLine("(A) Call Sam\nBuy oat milk\nWrite report", 1, "Buy milk"))
+        // There twice somewhere else: not certain either.
+        assertEquals(null, TextFiles.findLine("Buy milk\nx\nWrite report\nBuy milk", 1, "Buy milk"))
+    }
+
+    @Test
+    fun aChoiceSaveIsRefusedWhenTheFileChangedAndThenReplaces() {
+        val file = FakeFile("views:\n  - name: Theirs\n")
+        val r = TextFiles.saveOver(FakeStore(mutableListOf(file, file)), "t.base", "views: []\n", "views:\n  - name: Mine\n")
+        assertEquals(TextFiles.SaveResult.Refused("views:\n  - name: Theirs\n"), r)
+        assertEquals(0, file.writes)
+        val again = TextFiles.saveOver(FakeStore(mutableListOf(file)), "t.base", "views:\n  - name: Theirs\n", "views:\n  - name: Mine\n")
+        assertEquals(TextFiles.SaveResult.Saved, again)
+        assertEquals("views:\n  - name: Mine\n", file.text)
     }
 }

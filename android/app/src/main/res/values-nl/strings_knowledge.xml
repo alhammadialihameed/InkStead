@@ -400,5 +400,6 @@
     <string name="kb_show_file_text_ask">Tekst van het bestand tonen? Wat je hier typte verdwijnt, tenzij je het hebt gekopieerd.</string>
     <string name="kb_show_file_line">Regel uit het bestand tonen</string>
     <string name="kb_file_line_now">Nu in het bestand:</string>
-    <string name="kb_line_gone">Deze regel staat niet meer in het bestand. Je tekst staat hier nog.</string>
+    <string name="kb_line_gone">Deze regel is niet meer met zekerheid in het bestand te vinden. Je tekst staat hier nog, om te kopiëren.</string>
+    <string name="kb_base_changed">Niet bewaard: dit bestand is ergens anders gewijzigd. Je keuzes staan hier nog.</string>
 </resources>

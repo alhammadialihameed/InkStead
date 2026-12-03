@@ -403,5 +403,6 @@
     <string name="kb_show_file_text_ask">Show the file\'s text? What you typed here goes, unless you copied it.</string>
     <string name="kb_show_file_line">Show the file\'s line</string>
     <string name="kb_file_line_now">In the file now:</string>
-    <string name="kb_line_gone">This line isn\'t in the file any more. Your text is still here.</string>
+    <string name="kb_line_gone">This line can\'t be found for certain in the file any more. Your text is still here, to copy.</string>
+    <string name="kb_base_changed">Not saved: this file changed somewhere else. Your choices are still here.</string>
 </resources>

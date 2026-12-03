@@ -460,5 +460,6 @@
     <string name="kb_show_file_text_ask">هل تريد عرض نص الملف؟ سيضيع ما كتبته هنا ما لم تنسخه.</string>
     <string name="kb_show_file_line">عرض السطر من الملف</string>
     <string name="kb_file_line_now">في الملف الآن:</string>
-    <string name="kb_line_gone">لم يعد هذا السطر في الملف. نصك ما زال هنا.</string>
+    <string name="kb_line_gone">لم يعد بالإمكان العثور على هذا السطر في الملف بشكل مؤكد. نصك ما زال هنا لتنسخه.</string>
+    <string name="kb_base_changed">لم يُحفظ: تغيّر هذا الملف في مكان آخر. اختياراتك ما زالت هنا.</string>
 </resources>
