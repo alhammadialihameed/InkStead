@@ -524,7 +524,8 @@ private fun AppFrameBody(
         val found = runCatching { repository.io { item(path) } }
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         val item = found.getOrElse {
-            if (!mayOpen(arrival)) return false
+            // Only the message: a reminder's bar without its item would point at nothing (1019-7).
+            if (!mayOpen(null)) return false
             scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
             return true
         }
