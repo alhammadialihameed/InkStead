@@ -18,6 +18,7 @@ class ReleaseHooksTest(unittest.TestCase):
 
     def test_every_kind_of_read_is_found(self):
         for line in ['ProcessInfo.processInfo.environment["X"]', "CommandLine.arguments", 'getenv("X")',
+                     "CommandLine.unsafeArgv[1]", "CommandLine.argc",
                      "UserDefaults.argumentDomain", "ProcessInfo\n    .processInfo\n    .arguments"]:
             self.assertEqual(len(found(line)), 1, line)
 
@@ -39,6 +40,30 @@ class ReleaseHooksTest(unittest.TestCase):
         self.assertEqual(len(found('defaults.bool(forKey: "applock.fakeAuth")')), 1)
         self.assertEqual(len(found('@AppStorage("demo.mode") var mode = false')), 1)
         self.assertEqual(found('defaults.bool(forKey: "study.readAloud")'), [])
+
+    def test_a_saved_test_setting_read_through_a_constant_is_found(self):
+        text = 'enum K { static let store = "test.storeError" }\nlet x = defaults.string(forKey: K.store)\n'
+        self.assertEqual(len(found(text)), 1)
+        self.assertEqual(len(found('static let key = "test.x"\nlet y = defaults.bool(forKey: Self.key)')), 1)
+        self.assertEqual(found('static let key = "study.readAloud"\nlet y = defaults.bool(forKey: Self.key)'), [])
+        self.assertEqual(found('#if DEBUG\nstatic let key = "test.x"\nlet y = defaults.bool(forKey: Self.key)\n#endif'), [])
+
+    def test_a_directive_inside_a_multi_line_string_is_not_a_directive(self):
+        text = 'let s = """\n#if DEBUG\n"""\n' + READ + 'let t = """\n#endif\n"""\n'
+        self.assertEqual(len(found(text)), 1)
+        self.assertEqual(found('let s = """\n#if DEBUG\nabc\n"""\n'), [])
+
+    def test_an_interpolation_in_a_multi_line_string_is_still_code(self):
+        text = 'let s = """\n\\(ProcessInfo.processInfo.arguments.contains("-x"))\n"""\n'
+        self.assertEqual(len(found(text)), 1)
+        self.assertEqual(found('#if DEBUG\n' + text + '#endif\n'), [])
+
+    def test_the_performance_switches_that_write_to_the_library_are_debug_only(self):
+        path = "apple/Inkstead/Library/LibraryStore.swift"
+        for name in ["-demo.perf", "-perf.openCycle"]:
+            self.assertNotIn((path, name), check.ALLOWED)
+            text = f'ProcessInfo.processInfo.arguments.contains("{name}")'
+            self.assertEqual(len(check.findings(path, text)[0]), 1, name)
 
     def test_process_info_kept_in_a_variable_is_found(self):
         self.assertEqual(len(found("let info = ProcessInfo.processInfo\nprint(info.arguments)")), 1)

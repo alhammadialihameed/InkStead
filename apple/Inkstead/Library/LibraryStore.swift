@@ -319,13 +319,15 @@ final class LibraryStore {
             }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
-            // device (docs/perf/measuring.md).
-            if ProcessInfo.processInfo.arguments.contains("-demo.perf") {
+            // device (docs/perf/measuring.md). Debug builds only: it writes a
+            // notebook into the library, so Release ignores it.
+            if TestSwitches.has("-demo.perf") {
                 DemoContent.seedPerfNotebook(backend)
             }
             // Performance runs: the performance notebook opened and closed three times once the
-            // launch's deferred work is done, with no test tool reading the screen (#183).
-            if ProcessInfo.processInfo.arguments.contains("-perf.openCycle") {
+            // launch's deferred work is done, with no test tool reading the screen (#183). Debug
+            // builds only: it opens a notebook of the library.
+            if TestSwitches.has("-perf.openCycle") {
                 StartupGate.shared.later("perf: open cycle") { [weak self] in self?.runOpenCycle() }
             }
             if TestSwitches.has("-demo.seed") {
