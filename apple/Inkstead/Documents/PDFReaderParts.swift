@@ -467,6 +467,7 @@ struct FlashcardSheet: View {
 
     @State private var front = ""
     @State private var back: String
+    @State private var asksDiscard = false
     @FocusState private var frontFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -498,7 +499,8 @@ struct FlashcardSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    InkBarButton("Cancel") { dismiss() }
+                    // Typed text isn't thrown away without asking.
+                    InkBarButton("Cancel") { if changed { asksDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     InkBarButton("Add card") {
@@ -512,6 +514,22 @@ struct FlashcardSheet: View {
             .onAppear { frontFocused = true }
         }
         .presentationDetents([.medium, .large])
+        // A swipe or a tap outside doesn't close it while there's typed text: Cancel asks first.
+        .interactiveDismissDisabled(changed)
+        .inkAlert(
+            Text("Discard this flashcard?"),
+            isPresented: $asksDiscard,
+            message: Text("The question and answer aren't saved."),
+            actions: [
+                InkAlertAction(Text("Keep editing"), role: .cancel),
+                InkAlertAction(Text("Discard"), role: .destructive) { dismiss() },
+            ]
+        )
+    }
+
+    /// The person typed a question or changed the answer.
+    var changed: Bool {
+        !front.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || back != draft.back
     }
 }
 

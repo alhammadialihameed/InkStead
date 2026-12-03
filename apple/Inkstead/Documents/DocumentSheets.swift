@@ -12,12 +12,16 @@ struct HighlightEditorSheet: View {
     @Bindable var model: PDFReaderModel
     let highlight: DocHighlight
 
-    @State private var note: String
+    /// The note: what the sheet loaded, what's typed, and whether it changed here. In state, so a sheet that's made again
+    /// keeps both together.
+    @State private var editing: CommentEditing
+    @State private var confirmsDiscard = false
+    /// Done or Delete closed it; any other close saves the note first.
+    @State private var closing = false
     @State private var flashcard: FlashcardDraft?
     @FocusState private var noteFocused: Bool
-    /// The note as the sheet loaded it: only a note typed here is saved.
-    private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.inkColors) private var colors
 
     init(model: PDFReaderModel, highlight: DocHighlight) {
@@ -26,8 +30,7 @@ struct HighlightEditorSheet: View {
         // Fresh from the document: another device may have changed the note
         // since the reader loaded its highlights.
         let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
-        loadedNote = fresh
-        _note = State(initialValue: fresh)
+        _editing = State(initialValue: CommentEditing(path: model.path, highlightID: highlight.id, loaded: fresh, drafts: .shared))
     }
 
     private var current: DocHighlight {
@@ -69,15 +72,17 @@ struct HighlightEditorSheet: View {
                             isSelected: HighlightPalette.matches(current.color, entry),
                             position: Text("\(index + 1) of \(entries.count)")
                         ) {
-                            model.update(current, color: entry.hex)
+                            _ = model.update(current, color: entry.hex)
                         }
                         .disabled(!HighlightEditorRules.takesColor(current.kind))
                         .accessibilityIdentifier("pdf.highlight.color.\(entry.name.lowercased())")
                     }
                 }
                 Section {
-                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
+                    InkTextField(Text("Note"), text: Binding(get: { editing.text }, set: { editing.type($0) }),
+                                 prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
                         .accessibilityIdentifier("pdf.highlight.note")
+                    CommentNoteStatus(editing: editing, onCopy: copyNote, onDiscard: { confirmsDiscard = true })
                 } header: {
                     Text("Note · shows as an icon in the margin")
                 }
@@ -87,6 +92,20 @@ struct HighlightEditorSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .onDisappear(perform: saveOnClose)
+        .onChange(of: scenePhase) { _, phase in
+            // Into the background: saved now, or kept if that doesn't work.
+            if phase != .active { _ = editing.save { model.update(current, note: $0) } }
+        }
+        .inkAlert(
+            Text("Discard this note?"),
+            isPresented: $confirmsDiscard,
+            message: Text("It wasn't saved, so this removes it."),
+            actions: [
+                InkAlertAction(Text("Keep"), role: .cancel),
+                InkAlertAction(Text("Discard"), role: .destructive) { editing.discard() },
+            ]
+        )
         .sheet(item: $flashcard) { draft in
             FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
                 model.addFlashcard(front: front, back: back, page: draft.page)
@@ -99,6 +118,8 @@ struct HighlightEditorSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                closing = true
+                editing.forget()
                 model.delete(current)
                 dismiss()
             } label: {
@@ -137,12 +158,70 @@ struct HighlightEditorSheet: View {
         model.showCopiedToast(page: page)
     }
 
+    /// Done: closes only when the note is saved, or when nothing changed. Otherwise the text and the reason stay.
     private func save() {
-        if note != loadedNote {
-            model.update(current, note: note)
-            model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        switch editing.save({ model.update(current, note: $0) }) {
+        case nil:
+            closing = true
+            dismiss()
+        case .saved?:
+            model.toast = editing.text.isEmpty ? nil : L10n.tr("Note saved")
+            closing = true
+            dismiss()
+        case .gone?, .failed?:
+            break
         }
-        dismiss()
+    }
+
+    /// A swipe, a tap outside, another window or the app ending: the note is saved as Done saves it. If that doesn't
+    /// work, it's kept and shown the next time, and the reader says so.
+    private func saveOnClose() {
+        guard !closing else { return }
+        switch editing.save({ model.update(current, note: $0) }) {
+        case .saved?:
+            model.toast = editing.text.isEmpty ? nil : L10n.tr("Note saved")
+        case .gone?, .failed?:
+            model.errorMessage = editing.problem
+        case nil:
+            break
+        }
+    }
+
+    private func copyNote() {
+        UIPasteboard.general.string = editing.text
+    }
+}
+
+/// Under a highlight's note: that it wasn't saved yet (with Discard), or why the last save didn't work (with Copy).
+/// Shared by the PDF and the book editors.
+struct CommentNoteStatus: View {
+    let editing: CommentEditing
+    let onCopy: () -> Void
+    let onDiscard: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        if let problem = editing.problem {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(verbatim: problem)
+                    .font(.footnote)
+                    .foregroundStyle(colors.danger)
+                    .accessibilityIdentifier("highlight.note.problem")
+                InkButton(variant: .secondary) { onCopy() } label: { Text("Copy note") }
+                    .accessibilityIdentifier("highlight.note.copy")
+            }
+        } else if editing.fromBefore {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Text("Not saved yet")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("highlight.note.notSaved")
+                Spacer(minLength: 0)
+                InkButton(variant: .quietDanger) { onDiscard() } label: { Text("Discard") }
+                    .accessibilityIdentifier("highlight.note.discard")
+            }
+        }
     }
 }
 

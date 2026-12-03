@@ -287,13 +287,19 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     // MARK: Highlights
 
-    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
+    /// Changes the colour or the note. A note's result goes back to its editor, which says what happened; a colour's
+    /// error shows here.
+    @discardableResult
+    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) -> CommentSaveResult {
         do {
             try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights()
             if activeHighlight?.id == highlight.id { activeHighlight = highlights.first { $0.id == highlight.id } }
+            return .saved
         } catch {
-            errorMessage = error.localizedDescription
+            if note == nil { errorMessage = error.localizedDescription }
+            return backend.currentHighlight(id: highlight.id) == nil && (try? backend.highlights()) != nil
+                ? .gone : .failed(error.localizedDescription)
         }
     }
 
@@ -1919,12 +1925,16 @@ struct EpubHighlightSheet: View {
     @Bindable var model: EpubReaderModel
     let highlight: DocHighlight
 
-    @State private var note: String
+    /// The note: what the sheet loaded, what's typed, and whether it changed here. In state, so a sheet that's made again
+    /// keeps both together.
+    @State private var editing: CommentEditing
+    @State private var confirmsDiscard = false
+    /// Done or Delete closed it; any other close saves the note first.
+    @State private var closing = false
     @State private var flashcard: EpubCardPick?
     @FocusState private var noteFocused: Bool
-    /// The note as the sheet loaded it: only a note typed here is saved.
-    private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.inkColors) private var colors
 
     init(model: EpubReaderModel, highlight: DocHighlight) {
@@ -1933,8 +1943,7 @@ struct EpubHighlightSheet: View {
         // Fresh from the document: another device may have changed the note
         // since the reader loaded its highlights.
         let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
-        loadedNote = fresh
-        _note = State(initialValue: fresh)
+        _editing = State(initialValue: CommentEditing(path: model.path, highlightID: highlight.id, loaded: fresh, drafts: .shared))
     }
 
     private var current: DocHighlight { model.highlights.first { $0.id == highlight.id } ?? highlight }
@@ -1973,14 +1982,16 @@ struct EpubHighlightSheet: View {
                             isSelected: HighlightPalette.matches(current.color, entry),
                             position: Text("\(index + 1) of \(entries.count)")
                         ) {
-                            model.update(current, color: entry.hex)
+                            _ = model.update(current, color: entry.hex)
                         }
                         .accessibilityIdentifier("epub.highlight.color.\(entry.name.lowercased())")
                     }
                 }
                 Section {
-                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
+                    InkTextField(Text("Note"), text: Binding(get: { editing.text }, set: { editing.type($0) }),
+                                 prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
                         .accessibilityIdentifier("epub.highlight.note")
+                    CommentNoteStatus(editing: editing, onCopy: copyNote, onDiscard: { confirmsDiscard = true })
                 } header: {
                     Text("Note · shows as an icon in the margin")
                 }
@@ -1990,6 +2001,20 @@ struct EpubHighlightSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .onDisappear(perform: saveOnClose)
+        .onChange(of: scenePhase) { _, phase in
+            // Into the background: saved now, or kept if that doesn't work.
+            if phase != .active { _ = editing.save { model.update(current, note: $0) } }
+        }
+        .inkAlert(
+            Text("Discard this note?"),
+            isPresented: $confirmsDiscard,
+            message: Text("It wasn't saved, so this removes it."),
+            actions: [
+                InkAlertAction(Text("Keep"), role: .cancel),
+                InkAlertAction(Text("Discard"), role: .destructive) { editing.discard() },
+            ]
+        )
         .accessibilityIdentifier("epub.highlightEditor")
         .sheet(item: $flashcard) { pick in
             FlashcardSheet(draft: pick.draft, source: model.sourceLine(href: pick.href)) { front, back in
@@ -2003,6 +2028,8 @@ struct EpubHighlightSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                closing = true
+                editing.forget()
                 model.delete(current)
                 dismiss()
             } label: {
@@ -2040,11 +2067,36 @@ struct EpubHighlightSheet: View {
         model.showCopiedToast(href: href)
     }
 
+    /// Done: closes only when the note is saved, or when nothing changed. Otherwise the text and the reason stay.
     private func save() {
-        if note != loadedNote {
-            model.update(current, note: note)
-            model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        switch editing.save({ model.update(current, note: $0) }) {
+        case nil:
+            closing = true
+            dismiss()
+        case .saved?:
+            model.toast = editing.text.isEmpty ? nil : L10n.tr("Note saved")
+            closing = true
+            dismiss()
+        case .gone?, .failed?:
+            break
         }
-        dismiss()
+    }
+
+    /// A swipe, a tap outside, another window or the app ending: the note is saved as Done saves it. If that doesn't
+    /// work, it's kept and shown the next time, and the reader says so.
+    private func saveOnClose() {
+        guard !closing else { return }
+        switch editing.save({ model.update(current, note: $0) }) {
+        case .saved?:
+            model.toast = editing.text.isEmpty ? nil : L10n.tr("Note saved")
+        case .gone?, .failed?:
+            model.errorMessage = editing.problem
+        case nil:
+            break
+        }
+    }
+
+    private func copyNote() {
+        UIPasteboard.general.string = editing.text
     }
 }

@@ -608,15 +608,21 @@ final class PDFReaderModel {
         }
     }
 
-    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
+    /// Changes the colour or the note. A note's result goes back to its editor, which says what happened; a colour's
+    /// error shows here.
+    @discardableResult
+    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) -> CommentSaveResult {
         do {
             try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights(pages: highlight.page.map { [$0] })
             if activeHighlight?.id == highlight.id {
                 activeHighlight = highlights.first { $0.id == highlight.id }
             }
+            return .saved
         } catch {
-            errorMessage = error.localizedDescription
+            if note == nil { errorMessage = error.localizedDescription }
+            return backend.currentHighlight(id: highlight.id) == nil && (try? backend.highlights()) != nil
+                ? .gone : .failed(error.localizedDescription)
         }
     }
 
