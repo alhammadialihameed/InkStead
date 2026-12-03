@@ -65,6 +65,19 @@ pub struct ReminderList {
     pub unread: Vec<Unread>,
 }
 
+/// The reason to report when two apply: protected, then unreadable, then partial.
+fn worse(a: Option<UnreadReason>, b: UnreadReason) -> Option<UnreadReason> {
+    let rank = |r: UnreadReason| match r {
+        UnreadReason::Protected => 3,
+        UnreadReason::Unreadable | UnreadReason::Folder => 2,
+        UnreadReason::Partial => 1,
+    };
+    match a {
+        Some(a) if rank(a) >= rank(b) => Some(a),
+        _ => Some(b),
+    }
+}
+
 /// A task from anywhere in the library.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskItem {
@@ -426,11 +439,12 @@ impl Library {
         kind: ItemKind,
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
+        // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
         let protected = match kind {
             ItemKind::Note => crate::vault::is_encrypted_path(rel),
             ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
             _ => false,
-        };
+        } || rel.ends_with(crate::vault::ENCRYPTED_EXT);
         if protected {
             return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
         }
@@ -467,28 +481,47 @@ impl Library {
                 let days = match std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE)) {
                     Ok(b) => notebook::page_days(&b),
                     Err(_) => {
-                        unread = Some(UnreadReason::Partial);
+                        unread = worse(unread, UnreadReason::Partial);
                         Default::default()
                     }
                 };
-                let entries = match std::fs::read_dir(&abs) {
-                    Ok(entries) => entries.flatten().collect::<Vec<_>>(),
-                    Err(_) => {
-                        unread = Some(UnreadReason::Unreadable);
-                        Vec::new()
+                let mut entries = Vec::new();
+                match std::fs::read_dir(&abs) {
+                    Ok(list) => {
+                        for entry in list {
+                            match entry {
+                                Ok(entry) => entries.push(entry),
+                                Err(_) => unread = worse(unread, UnreadReason::Partial),
+                            }
+                        }
                     }
-                };
+                    Err(_) => unread = worse(unread, UnreadReason::Unreadable),
+                }
                 for entry in entries {
                     let name = entry.file_name().to_string_lossy().into_owned();
+                    if name.ends_with(".inkj.age") {
+                        // A sealed page next to a plain book file (part way through encrypting or decrypting, or a
+                        // partial sync): its tasks aren't known.
+                        unread = worse(unread, UnreadReason::Protected);
+                        continue;
+                    }
                     let Some(page) = name.strip_suffix(".inkj") else {
                         continue;
                     };
                     let Ok(bytes) = std::fs::read(entry.path()) else {
-                        unread = unread.or(Some(UnreadReason::Partial));
+                        unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
                     if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
-                        let recognized = std::fs::read(abs.join(format!("{page}.text.json"))).ok();
+                        let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
+                        {
+                            Ok(b) => Some(b),
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                            Err(_) => {
+                                unread = worse(unread, UnreadReason::Partial);
+                                None
+                            }
+                        };
                         out.extend(notebook_page_tasks(
                             rel,
                             page,
@@ -533,6 +566,14 @@ impl Library {
         let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for root in roots {
+            // A filter folder that can't be found or read isn't left out quietly.
+            if !root.is_empty() && self.item(&root).is_err() {
+                unread.push(Unread {
+                    path: root.clone(),
+                    reason: UnreadReason::Folder,
+                });
+                continue;
+            }
             let (scanned, folders) = self.walk_checked(&root)?;
             unread.extend(folders.into_iter().map(|path| Unread {
                 path,

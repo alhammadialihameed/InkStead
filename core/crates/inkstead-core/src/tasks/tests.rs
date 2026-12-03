@@ -638,3 +638,41 @@ fn an_encrypted_note_counts_as_protected() {
         }]
     );
 }
+
+/// R-14: an encrypted notebook isn't read here, and counts as protected.
+#[test]
+fn an_encrypted_notebook_counts_as_protected() {
+    let (_d, _a, lib) = lib();
+    let book = lib.create_notebook("Private").unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item(&book.path).unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == book.path && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14: a sealed page next to a plain book file (part way through, or a partial sync) is reported, not skipped.
+#[test]
+fn a_sealed_page_in_a_plain_notebook_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    let book = lib.create_notebook("Lab").unwrap();
+    std::fs::write(
+        dir.path().join(&book.path).join("p-sealed.inkj.age"),
+        b"age-encryption.org/v1 sealed bytes",
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: book.path,
+            reason: UnreadReason::Protected
+        }]
+    );
+}
