@@ -37,18 +37,19 @@ pub(crate) fn remove(dir: &Path) {
 }
 
 impl Store {
+    /// Opens `<dir>/mesh.sqlite`, creating it when there is none. When an
+    /// existing store can't be opened, the error is returned and the files
+    /// stay as they are: they may hold envelopes and positions found
+    /// nowhere else on this device.
     pub(crate) fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(STORE_FILE);
-        let conn = match Self::open_file(&path) {
-            Ok(c) => c,
-            Err(_) => {
-                for suffix in ["", "-wal", "-shm"] {
-                    let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
-                }
-                Self::open_file(&path)?
-            }
-        };
+        let conn = Self::open_file(&path).map_err(|e| Error::Io {
+            path: path.clone(),
+            source: std::io::Error::other(format!(
+                "couldn't open this library's local sync data: {e}"
+            )),
+        })?;
         Ok(Store {
             conn: Mutex::new(conn),
         })
@@ -166,6 +167,8 @@ impl Store {
             == 0
     }
 
+    /// A small value, `None` when it is missing. A failed read also gives
+    /// `None` here; use [`Store::try_get`] where that difference matters.
     pub(crate) fn get(&self, key: &str) -> Option<Vec<u8>> {
         self.conn()
             .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
@@ -195,6 +198,33 @@ impl Store {
         Ok(())
     }
 
+    /// A small value: `Ok(None)` when it is missing, an error when it
+    /// can't be read.
+    // Callers in sync/ move to this in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn try_get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        self.conn()
+            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()
+            .map_err(sql)
+    }
+
+    /// A position: `Ok(None)` when it is missing, an error when it can't be
+    /// read or isn't 8 bytes long.
+    // Callers in sync/ move to this in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn try_get_u64(&self, key: &str) -> Result<Option<u64>> {
+        match self.try_get(key)? {
+            None => Ok(None),
+            Some(b) => <[u8; 8]>::try_from(b.as_slice())
+                .map(|b| Some(u64::from_be_bytes(b)))
+                .map_err(|_| Error::Index(format!("envelope store: {key} is not a position"))),
+        }
+    }
+
+    /// A position, 0 when it is missing. A failed read or a malformed value
+    /// also gives 0 here; use [`Store::try_get_u64`] where that difference
+    /// matters.
     pub(crate) fn get_u64(&self, key: &str) -> u64 {
         self.get(key)
             .and_then(|b| <[u8; 8]>::try_from(b.as_slice()).ok())
@@ -233,5 +263,59 @@ mod tests {
         assert_eq!(store.get_u64("cloud:x:seq"), 42);
         store.remove_prefix("cloud:x:").unwrap();
         assert_eq!(store.get_u64("cloud:x:seq"), 0);
+    }
+
+    #[test]
+    fn failed_read_is_an_error() {
+        let store = Store::in_memory().unwrap();
+        store.set_u64("cloud:x:seq", 42).unwrap();
+        store.set("short", b"abc").unwrap();
+        assert_eq!(store.try_get_u64("cloud:x:seq").unwrap(), Some(42));
+        assert_eq!(store.try_get_u64("absent").unwrap(), None);
+        assert_eq!(store.try_get("absent").unwrap(), None);
+        assert!(store.try_get_u64("short").is_err());
+        store.conn().execute_batch("DROP TABLE meta").unwrap();
+        assert!(store.try_get("cloud:x:seq").is_err());
+        assert!(store.try_get_u64("cloud:x:seq").is_err());
+    }
+
+    /// Makes `path` unreadable. False when it stays readable (as root, say),
+    /// so the caller skips its test.
+    #[cfg(unix)]
+    fn make_unreadable(path: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::File::open(path).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return false;
+        }
+        true
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_error_keeps_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let store = Store::open(dir.path()).unwrap();
+            assert!(store.insert(b"a", 1, true, b"one").unwrap());
+        }
+        let path = dir.path().join(STORE_FILE);
+        let wal = dir.path().join(format!("{STORE_FILE}-wal"));
+        let shm = dir.path().join(format!("{STORE_FILE}-shm"));
+        std::fs::write(&wal, b"").unwrap();
+        std::fs::write(&shm, b"").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        if !make_unreadable(&path) {
+            return;
+        }
+        assert!(Store::open(dir.path()).is_err());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"");
+        assert_eq!(std::fs::read(&shm).unwrap(), b"");
+        let store = Store::open(dir.path()).unwrap();
+        assert!(store.has(b"a", 1));
     }
 }

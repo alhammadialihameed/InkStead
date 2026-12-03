@@ -247,6 +247,15 @@ impl Row {
     }
 }
 
+/// Whether SQLite showed that the file itself is damaged or isn't a
+/// database: only then may the index files be replaced.
+fn is_damaged(e: &rusqlite::Error) -> bool {
+    matches!(
+        e.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase)
+    )
+}
+
 const ROW_COLUMNS: &str = "i.path, i.name, i.kind, i.size, i.mtime, i.created, i.notebook_id";
 
 fn read_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
@@ -275,22 +284,29 @@ pub(crate) struct Index {
 }
 
 impl Index {
-    /// Opens or creates `<dir>/index.sqlite`. A damaged file, or one built
-    /// for another library, is replaced.
+    /// Opens or creates `<dir>/index.sqlite`. One built for another library
+    /// or with another schema is rebuilt in place. The files are replaced
+    /// only when SQLite shows they are damaged; when the file can't be
+    /// opened for any other reason (busy, locked, no permission, disk
+    /// full), the index lives in memory for this run and the files stay.
     pub fn open_file(dir: &Path, library_id: &str) -> Result<Index> {
         let path = dir.join(INDEX_FILE);
         match Self::open_path(&path, library_id) {
-            Ok(index) => Ok(index),
-            Err(_) => {
+            Ok(index) => return Ok(index),
+            Err(e) if is_damaged(&e) => {
                 for suffix in ["", "-wal", "-shm"] {
                     let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
                 }
-                Self::open_path(&path, library_id)
+                if let Ok(index) = Self::open_path(&path, library_id) {
+                    return Ok(index);
+                }
             }
+            Err(_) => {}
         }
+        Self::open_memory(library_id)
     }
 
-    fn open_path(path: &Path, library_id: &str) -> Result<Index> {
+    fn open_path(path: &Path, library_id: &str) -> rusqlite::Result<Index> {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
@@ -299,10 +315,10 @@ impl Index {
 
     /// An index in memory, for when the app has not attached one.
     pub fn open_memory(library_id: &str) -> Result<Index> {
-        Self::init(Connection::open_in_memory()?, library_id)
+        Ok(Self::init(Connection::open_in_memory()?, library_id)?)
     }
 
-    fn init(conn: Connection, library_id: &str) -> Result<Index> {
+    fn init(conn: Connection, library_id: &str) -> rusqlite::Result<Index> {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS recent(path TEXT PRIMARY KEY, opened INTEGER NOT NULL);",
@@ -965,5 +981,61 @@ impl Index {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod open_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn open_error_keeps_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let index = Index::open_file(dir.path(), "lib-a").unwrap();
+            index.mark_opened("Note.md", 1).unwrap();
+        }
+        let path = dir.path().join(INDEX_FILE);
+        let before = std::fs::read(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::File::open(&path).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return;
+        }
+        let index = Index::open_file(dir.path(), "lib-a").unwrap();
+        assert_eq!(index.count().unwrap(), 0);
+        drop(index);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn damaged_file_is_rebuilt() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(INDEX_FILE);
+        std::fs::write(&path, vec![b'x'; 4096]).unwrap();
+        let index = Index::open_file(dir.path(), "lib-a").unwrap();
+        index.mark_opened("Note.md", 1).unwrap();
+        drop(index);
+        assert!(std::fs::read(&path).unwrap().starts_with(b"SQLite format 3\0"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn other_library_is_rebuilt_in_place() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(INDEX_FILE);
+        {
+            let index = Index::open_file(dir.path(), "lib-a").unwrap();
+            index.mark_opened("Note.md", 1).unwrap();
+        }
+        let ino = std::fs::metadata(&path).unwrap().ino();
+        let index = Index::open_file(dir.path(), "lib-b").unwrap();
+        assert!(index.recent().unwrap().is_empty());
+        drop(index);
+        assert_eq!(std::fs::metadata(&path).unwrap().ino(), ino);
     }
 }

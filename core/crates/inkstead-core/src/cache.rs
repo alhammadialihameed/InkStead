@@ -6,8 +6,10 @@
 //! outside Inkstead, SYN-02), where each manifest item is on disk, the sync
 //! outbox (SYN-05) and small values such as the server position.
 //!
-//! Everything here can be rebuilt: deleting the file loses no notes. A
-//! library opened without an app data folder keeps the cache in memory.
+//! The outbox holds changes not sent yet and the file records hold merge
+//! bases, so a cache that can't be opened is kept and the open fails; it
+//! is never replaced. A library opened without an app data folder keeps
+//! the cache in memory.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,7 +19,12 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Error, IoContext, Result};
 
-/// Version of the cache tables. A file with another version is rebuilt.
+/// Version of the cache tables. A file with another version is kept and
+/// refused, never rebuilt.
+///
+/// When this is raised, a cache of an older version must be migrated, or
+/// moved aside and kept, and never refused: otherwise everyone who updates
+/// can't open their library any more.
 const SCHEMA: i64 = 1;
 
 /// The file name inside `<app-data>/libraries/<library-id>/`.
@@ -65,19 +72,22 @@ fn sql(e: rusqlite::Error) -> Error {
 }
 
 impl Cache {
-    /// Opens `<dir>/crdt-cache.sqlite`, creating or rebuilding it.
+    /// Opens `<dir>/crdt-cache.sqlite`, creating it when there is none.
+    /// When an existing cache can't be opened, or another version of
+    /// Inkstead made it, the error is returned and the files stay as they
+    /// are.
     pub fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(CACHE_FILE);
-        let conn = match Self::open_file(&path) {
-            Ok(c) => c,
-            Err(_) => {
-                for suffix in ["", "-wal", "-shm"] {
-                    let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
-                }
-                Self::open_file(&path)?
-            }
-        };
+        let conn = Self::open_file(&path).map_err(|e| match e {
+            Error::NewerVersion { .. } | Error::Format { .. } => e,
+            e => Error::Io {
+                path: path.clone(),
+                source: std::io::Error::other(format!(
+                    "couldn't open this library's local data: {e}"
+                )),
+            },
+        })?;
         Ok(Cache {
             conn: Mutex::new(conn),
             path: Some(path),
@@ -96,6 +106,23 @@ impl Cache {
 
     fn open_file(path: &Path) -> Result<Connection> {
         let conn = Connection::open(path).map_err(sql)?;
+        // The version is checked before anything is written, so a cache
+        // that is refused keeps every byte.
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(sql)?;
+        if version > SCHEMA {
+            return Err(Error::NewerVersion {
+                path: path.to_path_buf(),
+                version: version as u64,
+            });
+        }
+        if version != 0 && version != SCHEMA {
+            return Err(Error::Format {
+                path: path.to_path_buf(),
+                message: "made by another version of Inkstead".into(),
+            });
+        }
         conn.pragma_update(None, "journal_mode", "WAL")
             .map_err(sql)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
@@ -104,12 +131,6 @@ impl Cache {
         // in freed pages (SYN-23).
         conn.pragma_update(None, "secure_delete", "ON")
             .map_err(sql)?;
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(sql)?;
-        if version != 0 && version != SCHEMA {
-            return Err(Error::Index("cache: other version".into()));
-        }
         Self::init(&conn)?;
         Ok(conn)
     }
@@ -583,5 +604,72 @@ mod tests {
         let cache = Cache::open(dir.path()).unwrap();
         assert_eq!(cache.get_i64("last_seq"), Some(42));
         assert_eq!(cache.outbox_len(), 2);
+    }
+
+    /// Makes `path` unreadable. False when it stays readable (as root, say),
+    /// so the caller skips its test.
+    #[cfg(unix)]
+    fn make_unreadable(path: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::File::open(path).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return false;
+        }
+        true
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_error_keeps_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let cache = Cache::open(dir.path()).unwrap();
+            cache.push_outbox("md:1", b"unsent", 1).unwrap();
+        }
+        let path = dir.path().join(CACHE_FILE);
+        let wal = dir.path().join(format!("{CACHE_FILE}-wal"));
+        let shm = dir.path().join(format!("{CACHE_FILE}-shm"));
+        std::fs::write(&wal, b"").unwrap();
+        std::fs::write(&shm, b"").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        if !make_unreadable(&path) {
+            return;
+        }
+        assert!(Cache::open(dir.path()).is_err());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"");
+        assert_eq!(std::fs::read(&shm).unwrap(), b"");
+        let cache = Cache::open(dir.path()).unwrap();
+        assert_eq!(cache.outbox_len(), 1);
+    }
+
+    #[test]
+    fn other_version_is_refused_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE marker (x INTEGER); PRAGMA user_version = 2;")
+                .unwrap();
+        }
+        let before = std::fs::read(&path).unwrap();
+        match Cache::open(dir.path()) {
+            Err(Error::NewerVersion { version, .. }) => assert_eq!(version, 2),
+            Err(e) => panic!("wrong error: {e}"),
+            Ok(_) => panic!("a cache of another version was opened"),
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let conn = Connection::open(&path).unwrap();
+        let marker: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'marker'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(marker, 1);
     }
 }
