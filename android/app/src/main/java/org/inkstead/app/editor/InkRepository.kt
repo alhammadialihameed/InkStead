@@ -96,8 +96,16 @@ class InkRepository(
     cloudFolderOpen: Boolean = false,
     /** The library on this device, for going back from a cloud folder. */
     private val deviceLibraryDir: () -> File = { File(libraryPath) },
-    /** Forgets the cloud folder once another library (this device's, a joined one) is opened. */
+    /**
+     * Forgets the cloud folder once another library (this device's, a joined one) is opened. Its working copy isn't
+     * proven to be copied then, so the app keeps it on the list of kept copies; it is never deleted.
+     */
     private val leftCloudFolder: () -> Unit = {},
+    /**
+     * Runs a library switch while no cloud folder mirror run holds the library. In the app it waits a limited time,
+     * then fails without switching. Tests run the switch at once.
+     */
+    private val switchGate: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -527,7 +535,7 @@ class InkRepository(
     }
 
     /** Restores the library with the recovery code (SYN-08) and makes it the open one. */
-    suspend fun recover(recoveryCode: String, serverUrl: String, deviceName: String) {
+    suspend fun recover(recoveryCode: String, serverUrl: String, deviceName: String) = switchGate {
         switchTo { dir -> core.recoverLibrary(recoveryCode, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
     }
 
@@ -536,7 +544,7 @@ class InkRepository(
      * unpacks it into the folder it is given, on the IO dispatcher. The library that was open
      * stays on disk, untouched, as after a join.
      */
-    suspend fun openRestored(restore: (String) -> Unit) {
+    suspend fun openRestored(restore: (String) -> Unit) = switchGate {
         switchTo { dir ->
             try {
                 restore(dir)
@@ -670,7 +678,7 @@ class InkRepository(
     }
 
     /** Opens this person's own library again: the cloud folder in cloud folder mode, or the one on this device. */
-    suspend fun openOwnLibrary() {
+    suspend fun openOwnLibrary() = switchGate {
         val copy = cloudFolderWorkingCopy()
         val support = cloudFolder()
         if (copy != null && support != null) {
@@ -699,14 +707,16 @@ class InkRepository(
      */
     suspend fun openExisting(path: String) {
         if (File(path).absolutePath == File(libraryPath).absolutePath) return
-        val handle = withContext(Dispatchers.IO) {
-            if (appDataDir != null) core.openLibraryWith(path, appDataDir, deviceId()) else core.openLibrary(path, deviceId())
+        switchGate {
+            val handle = withContext(Dispatchers.IO) {
+                if (appDataDir != null) core.openLibraryWith(path, appDataDir, deviceId()) else core.openLibrary(path, deviceId())
+            }
+            install(File(path), handle)
         }
-        install(File(path), handle)
     }
 
     /** Makes [handle], a library the core just made in [dir] (a join or a share), the open one. */
-    suspend fun adopt(dir: File, handle: InkLibraryHandle) = install(dir, handle)
+    suspend fun adopt(dir: File, handle: InkLibraryHandle) = switchGate { install(dir, handle) }
 
     private suspend fun switchTo(make: (String) -> InkLibraryHandle) {
         val dir = newLibraryDir()
@@ -850,7 +860,10 @@ class InkRepository(
                 cloudFolder = cloudFolder,
                 cloudFolderOpen = workingCopy != null,
                 deviceLibraryDir = deviceFolder,
-                leftCloudFolder = { locations.current = null },
+                // Another library opened: the working copy isn't proven to be copied, so it's kept and listed. When the
+                // cloud folder code leaves on its own, it decides that itself.
+                leftCloudFolder = { if (!org.inkstead.app.cloudfolder.CloudFolderSync.leavingItself) locations.leave(proven = false) },
+                switchGate = { block -> org.inkstead.app.cloudfolder.CloudFolderSync.whileNoRun(block) },
             )
         }
 

@@ -40,8 +40,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +71,13 @@ import org.inkstead.inkdesign.InkTextField
 /** What the folder picker was opened for. */
 private enum class Pick { Open, New, Again }
 
+/** Leaving the open cloud folder: for the library on this device, or for another folder. */
+private sealed interface Leave {
+    data object Device : Leave
+
+    data class Open(val uri: String, val reason: Pick) : Leave
+}
+
 /**
  * Settings › Library location (M8, docs/cloud-folders.md): where the library is, opening or
  * making a library in a folder another app syncs, its status, and going back to the library on
@@ -89,6 +98,10 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     var failed by rememberSaveable { mutableStateOf(false) }
     // Flow 11 (Library A4): the folder was picked, but access to it wasn't given.
     var denied by rememberSaveable { mutableStateOf(false) }
+    // Leaving a working copy whose changes aren't proven to be in the cloud folder asks first.
+    var leaveAsk by remember { mutableStateOf<Leave?>(null) }
+    var giveUp by remember { mutableStateOf<KeptCopy?>(null) }
+    LaunchedEffect(Unit) { CloudFolderSync.refreshKept() }
 
     BackHandler(enabled = !busy) { onBack() }
 
@@ -111,12 +124,12 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
         runCatching { picker.launch(null) }.onFailure { pick = null }
     }
 
-    fun open(uri: String, reason: Pick) {
+    fun open(uri: String, reason: Pick, keepPrevious: Boolean = false) {
         busy = true
         failed = false
         denied = false
         scope.launch {
-            runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null) }
+            runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null, keepPrevious) }
                 .onSuccess { onLibraryChanged() }
                 .onFailure {
                     Log.w("Inkstead", "Opening a library in a folder failed", it)
@@ -124,6 +137,32 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     denied = generateSequence(it) { e -> e.cause }.any { e -> e is SecurityException }
                 }
             busy = false
+        }
+    }
+
+    /** Leaves the open cloud folder; with [keep], its working copy is kept and listed (Ali's choice). */
+    fun leave(action: Leave, keep: Boolean) {
+        when (action) {
+            Leave.Device -> {
+                busy = true
+                scope.launch {
+                    runCatching { CloudFolderSync.useDeviceLibrary(keepCopy = keep) }
+                        .onSuccess { onLibraryChanged() }
+                        .onFailure { Log.w("Inkstead", "Going back to the library on this device failed", it) }
+                    busy = false
+                }
+            }
+            is Leave.Open -> open(action.uri, action.reason, keepPrevious = keep)
+        }
+    }
+
+    /** Leaves at once only when the working copy is proven to be in the cloud folder; otherwise asks first. */
+    fun tryLeave(action: Leave) {
+        busy = true
+        scope.launch {
+            val proven = runCatching { CloudFolderSync.leaveCheck() }.getOrDefault(false)
+            busy = false
+            if (proven) leave(action, keep = false) else leaveAsk = action
         }
     }
 
@@ -168,15 +207,20 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     if (location != null) {
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_device, stringResource(R.string.location_use_device), enabled = !busy, tag = "locationUseDevice") {
-                            busy = true
-                            scope.launch {
-                                runCatching { CloudFolderSync.useDeviceLibrary() }
-                                    .onSuccess { onLibraryChanged() }
-                                    .onFailure { Log.w("Inkstead", "Going back to the library on this device failed", it) }
-                                busy = false
-                            }
+                            tryLeave(Leave.Device)
                         }
                     }
+                }
+                val keptCopies = CloudFolderSync.kept
+                if (keptCopies.isNotEmpty()) {
+                    SectionTitle(stringResource(R.string.location_kept_title))
+                    Card {
+                        keptCopies.forEachIndexed { i, copy ->
+                            if (i > 0) HorizontalDivider(color = ink.outline)
+                            KeptRow(copy, onGiveUp = { giveUp = copy })
+                        }
+                    }
+                    Footer(stringResource(R.string.location_kept_footer))
                 }
                 if (busy) {
                     Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
@@ -221,11 +265,80 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
             confirmButton = {
                 InkButton(stringResource(R.string.location_open), {
                         picked = null
-                        open(uri, reason)
+                        // Another folder replaces the open one: that one is checked first, like leaving.
+                        if (location != null) tryLeave(Leave.Open(uri, reason)) else open(uri, reason)
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
             dismissButton = { InkButton(stringResource(R.string.cancel), { picked = null }, style = InkButtonStyle.Quiet) },
         )
+    }
+
+    // Ali's choice: leaving with changes that may not be in the cloud folder asks first. The copy is kept, nothing
+    // is deleted, and Stay and Leave both work.
+    leaveAsk?.let { action ->
+        InkAlertDialog(
+            onDismissRequest = { leaveAsk = null },
+            title = { Text(stringResource(R.string.location_leave_title)) },
+            text = { Text(stringResource(R.string.location_leave_text)) },
+            confirmButton = {
+                InkButton(stringResource(R.string.location_leave), {
+                        leaveAsk = null
+                        leave(action, keep = true)
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeave"))
+            },
+            dismissButton = {
+                Row {
+                    InkButton(stringResource(R.string.location_try_again), {
+                            leaveAsk = null
+                            tryLeave(action)
+                        }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeaveRetry"))
+                    InkButton(stringResource(R.string.location_stay), { leaveAsk = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationStay"))
+                }
+            },
+        )
+    }
+
+    giveUp?.let { copy ->
+        InkAlertDialog(
+            onDismissRequest = { giveUp = null },
+            title = { Text(stringResource(R.string.location_give_up_title)) },
+            text = { Text(stringResource(R.string.location_give_up_text)) },
+            confirmButton = {
+                InkButton(stringResource(R.string.location_give_up), {
+                        giveUp = null
+                        CloudFolderSync.giveUpAccess(copy)
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationGiveUpConfirm"))
+            },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { giveUp = null }, style = InkButtonStyle.Quiet) },
+        )
+    }
+}
+
+/** A working copy that was kept: its name, whether Inkstead still has access to its folder, and Give up access. */
+@Composable
+private fun KeptRow(copy: KeptCopy, onGiveUp: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("locationKept"),
+    ) {
+        // Isolated, so a Latin folder name keeps its order in Arabic.
+        Text("⁨${copy.location.name}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+        Text(
+            stringResource(if (copy.permissionKept) R.string.location_kept_access else R.string.location_kept_no_access),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+        )
+        if (copy.permissionKept) {
+            InkButton(
+                stringResource(R.string.location_give_up),
+                onGiveUp,
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.padding(top = Spacing.s2).testTag("locationGiveUp"),
+            )
+        }
     }
 }
 

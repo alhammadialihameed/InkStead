@@ -31,4 +31,17 @@
     <string name="location_pick_again">Pick it again</string>
     <string name="location_footer">Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept.</string>
     <string name="location_footer_android">Android keeps a working copy on this tablet and copies changes both ways every minute. Google Drive and OneDrive don\'t offer folders to other apps on Android; use sync through them instead.</string>
+    <!-- Leaving a cloud folder whose changes may not be copied yet, and kept copies. Provisional until approved. -->
+    <string name="location_leave_title">Some changes may not be in the cloud folder yet</string>
+    <string name="location_leave_text">If you leave, the copy on this device is kept and nothing is deleted. You\'ll find it under Kept copies on this screen, and Inkstead keeps access to its folder.</string>
+    <string name="location_leave">Leave</string>
+    <string name="location_stay">Stay</string>
+    <string name="location_try_again">Try again</string>
+    <string name="location_kept_title">Kept copies</string>
+    <string name="location_kept_footer">These copies were kept because some changes may not have reached the cloud folder. Nothing in them was deleted.</string>
+    <string name="location_kept_access">Inkstead still has access to this folder.</string>
+    <string name="location_kept_no_access">Inkstead no longer has access to this folder. The copy is still on this device.</string>
+    <string name="location_give_up">Give up access</string>
+    <string name="location_give_up_title">Give up access to this folder?</string>
+    <string name="location_give_up_text">Inkstead won\'t be able to copy changes there any more. The copy on this device isn\'t deleted.</string>
 </resources>

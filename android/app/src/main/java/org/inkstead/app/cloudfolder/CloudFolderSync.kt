@@ -20,7 +20,63 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.Json
+
+/**
+ * A working copy that was left without proof that every change in it is in the cloud folder. It is never deleted
+ * because of that: the Library location screen lists it. [permissionKept] is false once the person gave up Inkstead's
+ * access to its folder; the copy itself stays.
+ */
+data class KeptCopy(val location: LibraryLocation, val keptAtMs: Long, val permissionKept: Boolean)
+
+/** A library switch didn't happen: a mirror run held the library longer than a switch waits. Nothing changed. */
+class MirrorBusy : java.io.IOException("the cloud folder is busy; nothing was switched")
+
+/**
+ * The kept working copies, as text for the preferences, and back. Text that can't be read gives an empty list; the
+ * copies themselves stay on disk either way.
+ */
+internal object KeptCopies {
+    fun write(list: List<KeptCopy>): String = Json.write(
+        list.map {
+            linkedMapOf(
+                "tree" to it.location.treeUri,
+                "subfolder" to it.location.subfolder,
+                "copy" to it.location.workingCopy,
+                "name" to it.location.name,
+                "provider" to it.location.provider,
+                "keptAt" to it.keptAtMs,
+                "access" to it.permissionKept,
+            )
+        },
+    )
+
+    fun read(text: String?): List<KeptCopy> {
+        val list = runCatching { Json.parse(text ?: return emptyList()) }.getOrNull() as? List<*> ?: return emptyList()
+        return list.mapNotNull { e ->
+            val m = e as? Map<*, *> ?: return@mapNotNull null
+            val tree = m["tree"] as? String ?: return@mapNotNull null
+            val copy = m["copy"] as? String ?: return@mapNotNull null
+            KeptCopy(
+                LibraryLocation(
+                    treeUri = tree,
+                    subfolder = m["subfolder"] as? String ?: "",
+                    workingCopy = copy,
+                    name = m["name"] as? String ?: "",
+                    provider = m["provider"] as? String,
+                ),
+                keptAtMs = (m["keptAt"] as? Number)?.toLong() ?: 0L,
+                permissionKept = m["access"] as? Boolean ?: true,
+            )
+        }
+    }
+
+    /** [list] with [location] added once, by its working copy. */
+    fun add(list: List<KeptCopy>, location: LibraryLocation, now: Long): List<KeptCopy> =
+        if (list.any { it.location.workingCopy == location.workingCopy }) list else list + KeptCopy(location, now, permissionKept = true)
+}
 
 /**
  * Where the library in a cloud folder is: the picked tree, the library folder inside it (empty
@@ -64,7 +120,30 @@ class LibraryLocations(private val prefs: SharedPreferences) {
             edit.apply()
         }
 
+    /** Working copies left without proof that they're copied; never deleted, shown on the Library location screen. */
+    var kept: List<KeptCopy>
+        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null))
+        set(value) {
+            prefs.edit().putString(KEY_KEPT, KeptCopies.write(value)).apply()
+        }
+
+    /** Adds [location] to [kept], once. */
+    fun keep(location: LibraryLocation, now: Long = System.currentTimeMillis()) {
+        kept = KeptCopies.add(kept, location, now)
+    }
+
+    /**
+     * Forgets the current location. Its working copy goes on the [kept] list unless [proven] says that every change
+     * in it is in the cloud folder. The copy itself is never deleted here.
+     */
+    fun leave(proven: Boolean) {
+        val loc = current ?: return
+        if (!proven) keep(loc)
+        current = null
+    }
+
     private companion object {
+        const val KEY_KEPT = "cloudFolderKept"
         const val KEY_TREE = "cloudFolderTree"
         const val KEY_SUBFOLDER = "cloudFolderSubfolder"
         const val KEY_COPY = "cloudFolderWorkingCopy"
@@ -113,6 +192,70 @@ object CloudFolderSync {
     var checking by mutableStateOf(false)
         private set
 
+    /** Working copies left without proof that they're copied: never deleted, listed on the Library location screen. */
+    var kept by mutableStateOf<List<KeptCopy>>(emptyList())
+        private set
+
+    /** True while this object leaves or replaces the cloud folder itself, so the repository doesn't keep it twice. */
+    @Volatile
+    var leavingItself = false
+        private set
+
+    /** How long a library switch waits for a mirror run that holds the library, before it gives up and changes nothing. */
+    const val SWITCH_WAIT_MS = 30_000L
+
+    /**
+     * Runs [block], a library switch, while no mirror run holds the library, so a run never uses one library's plan
+     * on another's files. It waits at most [SWITCH_WAIT_MS], then throws [MirrorBusy], and nothing is switched.
+     * Cancelling the caller while it waits switches nothing either.
+     */
+    suspend fun <T> whileNoRun(block: suspend () -> T): T {
+        withTimeoutOrNull(SWITCH_WAIT_MS) { mutex.lock() } ?: throw MirrorBusy()
+        try {
+            return block()
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /**
+     * True only when the open working copy is proven to be in the cloud folder: a new plan from the core, for this same
+     * library, has no step at all. It only reads: no mirror step runs. Any step, error or unknown answer is false.
+     * True when no cloud folder is open.
+     */
+    suspend fun leaveCheck(): Boolean {
+        val app = app ?: return false
+        val repository = repository ?: return false
+        val loc = location ?: return true
+        return mutex.withLock {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    if (!repository.inCloudFolder || repository.libraryRoot != loc.workingCopy) return@withContext false
+                    val lib = library() ?: return@withContext false
+                    val tree = SafFolderTree(app, Uri.parse(loc.treeUri), loc.subfolder)
+                    FolderMirror(tree, lib, File(loc.workingCopy), repository.defaultDeviceName).plan().isEmpty()
+                }
+            }.getOrDefault(false)
+        }
+    }
+
+    /** Reads the kept copies again: another library switch may have added one. Main thread. */
+    fun refreshKept() {
+        kept = locations?.kept.orEmpty()
+    }
+
+    /** Gives up Inkstead's access to a kept copy's folder. The copy and its entry in the list stay. */
+    fun giveUpAccess(copy: KeptCopy) {
+        val app = app ?: return
+        val stillOpen = location?.treeUri == copy.location.treeUri
+        if (!stillOpen) releasePermission(app, Uri.parse(copy.location.treeUri))
+        val list = locations?.kept.orEmpty().map {
+            if (it.location.workingCopy == copy.location.workingCopy) it.copy(permissionKept = false) else it
+        }
+        locations?.kept = list
+        kept = list
+    }
+
     val state: FolderState get() = CloudFolderText.state(status, reachable)
 
     /** True when this build can open libraries in folders. */
@@ -125,6 +268,7 @@ object CloudFolderSync {
         this.app = app
         this.repository = repository
         locations = LibraryLocations(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+        kept = locations?.kept.orEmpty()
         // Changes are reported on the main thread; posted again so a call from elsewhere is safe too.
         repository.onLibraryChange = { main.post { soon() } }
         refreshLocation()
@@ -229,7 +373,7 @@ object CloudFolderSync {
      * [newName] a new folder of that name inside it. The folder's files are copied into a new
      * working copy, the library opens there, and the first run copies the rest.
      */
-    suspend fun open(treeUri: Uri, newName: String?) {
+    suspend fun open(treeUri: Uri, newName: String?, keepPrevious: Boolean = false) {
         val app = app ?: return
         val repository = repository ?: return
         val support = CloudFolderBridge.support ?: return
@@ -246,23 +390,34 @@ object CloudFolderSync {
             }
         }
         val tree = SafFolderTree(app, treeUri, subfolder)
-        val root = File(app.filesDir, "libraries").apply { mkdirs() }
-        val dir = File(root, CloudFolderText.freeName(CloudFolderText.safeName(name)) { File(root, it).exists() })
         var copied = emptyList<RemoteFile>()
-        try {
-            mutex.withLock {
+        val dir = mutex.withLock {
+            // Chosen and made in one step, under the lock: only a name whose folder this call made is used, so two
+            // opens never share a folder.
+            val made = withContext(Dispatchers.IO) {
+                val root = File(app.filesDir, "libraries").apply { mkdirs() }
+                CloudFolderText.makeFreeFolder(root, CloudFolderText.safeName(name))
+            }
+            try {
                 repository.openCloudFolder(
-                    dir,
-                    prepare = { copied = FolderMirror.clone(tree, dir) },
+                    made,
+                    prepare = { copied = FolderMirror.clone(tree, made) },
                     opened = { handle -> support.library(handle)?.let { FolderMirror.recordClone(it, copied) } },
                 )
+            } catch (e: Throwable) {
+                // Only the folder this call made, empty when it started, goes, and only when no library was installed
+                // there. Nothing else can be in it. The picked folder is not touched.
+                withContext(Dispatchers.IO) { if (!repository.inCloudFolder || repository.libraryRoot != made.absolutePath) made.deleteRecursively() }
+                throw e
             }
-        } catch (e: Throwable) {
-            // Only the new working copy goes; the picked folder is not touched.
-            withContext(Dispatchers.IO) { if (!repository.inCloudFolder || repository.libraryRoot != dir.absolutePath) dir.deleteRecursively() }
-            throw e
+            made
         }
         val previous = locations?.current
+        // A working copy that isn't proven to be copied is kept and listed, with access to its folder (Ali's choice).
+        if (keepPrevious && previous != null) {
+            locations?.keep(previous)
+            kept = locations?.kept.orEmpty()
+        }
         val loc = LibraryLocation(
             treeUri = treeUri.toString(),
             subfolder = subfolder,
@@ -271,7 +426,7 @@ object CloudFolderSync {
             provider = providerName(app, treeUri),
         )
         locations?.current = loc
-        previous?.let { if (it.treeUri != loc.treeUri) releasePermission(app, Uri.parse(it.treeUri)) }
+        if (!keepPrevious) previous?.let { if (it.treeUri != loc.treeUri) releasePermission(app, Uri.parse(it.treeUri)) }
         location = loc
         reachable = true
         status = CloudFolderStatus.EMPTY
@@ -291,15 +446,24 @@ object CloudFolderSync {
         run()
     }
 
-    /** "Use the library on this tablet": opens it again. Nothing is copied or deleted. */
-    suspend fun useDeviceLibrary() {
+    /**
+     * "Use the library on this tablet": opens it again. Nothing is copied or deleted. With [keepCopy], the working
+     * copy isn't proven to be in the cloud folder: it is kept and listed, with access to its folder (Ali's choice).
+     */
+    suspend fun useDeviceLibrary(keepCopy: Boolean) {
         val app = app ?: return
         val repository = repository ?: return
         val old = location
         // Waits for a run that is going on, so it does not copy into a closed library.
-        mutex.withLock { repository.openDeviceLibrary() }
-        locations?.current = null
-        old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
+        leavingItself = true
+        try {
+            mutex.withLock { repository.openDeviceLibrary() }
+        } finally {
+            leavingItself = false
+        }
+        locations?.leave(proven = !keepCopy)
+        kept = locations?.kept.orEmpty()
+        if (!keepCopy) old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
         location = null
         status = CloudFolderStatus.EMPTY
         reachable = true

@@ -38,4 +38,17 @@
     <string name="location_pick_again">اختره مرة أخرى</string>
     <string name="location_footer">تفتح الأجهزة الأخرى المجلد نفسه لمشاركة هذه المكتبة. تُدمج التعديلات من كل جهاز، وعندما يتغيّر ملف في مكانين يُحتفظ بالنسختين.</string>
     <string name="location_footer_android">يحتفظ Android بنسخة عمل على هذا الجهاز اللوحي وينسخ التغييرات في الاتجاهين كل دقيقة. لا يتيح Google Drive وOneDrive المجلدات للتطبيقات الأخرى على Android؛ استخدم المزامنة عبرهما بدلًا من ذلك.</string>
+    <!-- Leaving a cloud folder whose changes may not be copied yet, and kept copies. Provisional until approved. -->
+    <string name="location_leave_title">قد لا تكون بعض التغييرات في المجلد السحابي بعد</string>
+    <string name="location_leave_text">إذا غادرت، ستبقى النسخة على هذا الجهاز ولن يُحذف شيء. ستجدها تحت «النسخ المحفوظة» في هذه الشاشة، وسيحتفظ Inkstead بالوصول إلى مجلدها.</string>
+    <string name="location_leave">مغادرة</string>
+    <string name="location_stay">البقاء</string>
+    <string name="location_try_again">حاول مرة أخرى</string>
+    <string name="location_kept_title">النسخ المحفوظة</string>
+    <string name="location_kept_footer">حُفظت هذه النسخ لأن بعض التغييرات ربما لم تصل إلى المجلد السحابي. لم يُحذف منها شيء.</string>
+    <string name="location_kept_access">ما زال لدى Inkstead وصول إلى هذا المجلد.</string>
+    <string name="location_kept_no_access">لم يعد لدى Inkstead وصول إلى هذا المجلد. النسخة ما زالت على هذا الجهاز.</string>
+    <string name="location_give_up">التخلّي عن الوصول</string>
+    <string name="location_give_up_title">هل تتخلّى عن الوصول إلى هذا المجلد؟</string>
+    <string name="location_give_up_text">لن يتمكن Inkstead من نسخ التغييرات إليه بعد الآن. لن تُحذف النسخة على هذا الجهاز.</string>
 </resources>

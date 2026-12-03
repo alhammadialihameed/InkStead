@@ -233,6 +233,54 @@ class FolderMirrorTest {
     }
 
     @Test
+    fun cloneOnlyFillsAnEmptyFolderAndNeverWritesOverAFile() {
+        tree.put("Notes/Plan.md", "# from the cloud")
+        write("Notes/Plan.md", "# an edit only on this device")
+
+        try {
+            FolderMirror.clone(tree, root())
+            fail("it cloned into a working copy")
+        } catch (e: java.io.IOException) {
+            // Refused before any write.
+        }
+        assertEquals("# an edit only on this device", local("Notes/Plan.md").readText())
+    }
+
+    @Test
+    fun planningLeavesBothSidesAsTheyAre() {
+        tree.put("Notes/From iPad.md", "# iPad")
+        write("Notes/From tablet.md", "# tablet")
+        library.plan = listOf(
+            MirrorStep(MirrorAction.Pull, "Notes/From iPad.md"),
+            MirrorStep(MirrorAction.Push, "Notes/From tablet.md"),
+            MirrorStep(MirrorAction.DeleteThere, "Notes/From iPad.md"),
+        )
+
+        val planned = mirror().plan()
+
+        assertEquals(3, planned.size)
+        assertEquals("# iPad", tree.text("Notes/From iPad.md"))
+        assertEquals(null, tree.text("Notes/From tablet.md"))
+        assertFalse(local("Notes/From iPad.md").exists())
+        assertTrue("no step was done or reported", library.done.isEmpty())
+    }
+
+    @Test
+    fun aNewWorkingCopyFolderIsAlwaysOneThisCallMade() {
+        val libraries = tmp.newFolder("libraries")
+        File(libraries, "Inkstead").mkdir()
+        File(libraries, "Inkstead/edit.md").writeText("only here")
+
+        val first = CloudFolderText.makeFreeFolder(libraries, "Inkstead")
+        val second = CloudFolderText.makeFreeFolder(libraries, "Inkstead")
+
+        assertEquals("Inkstead 2", first.name)
+        assertEquals("Inkstead 3", second.name)
+        assertTrue(first.isDirectory && first.list()!!.isEmpty())
+        assertEquals("only here", File(libraries, "Inkstead/edit.md").readText())
+    }
+
+    @Test
     fun cloneCopiesTheFolderButNotWhatStaysOnOneDevice() {
         tree.put(".inkstead/library.json", "{}")
         tree.put(".inkstead/crdt/ipad/0001.log", "log")
