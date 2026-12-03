@@ -638,7 +638,11 @@ impl CrdtLog {
         // never returned without them as if complete.
         if !unlocked
             && locs.iter().any(|l| l.kind == RecordKind::Sealed as u8)
-            && !proven(doc_id, &crate::vault::marks::opened_items(self))
+            && !proven(
+                doc_id,
+                &crate::vault::marks::opened_items(self),
+                newest_own_sealed(&locs, &self.device_dir()),
+            )
         {
             return Err(Error::Locked);
         }
@@ -692,12 +696,21 @@ impl CrdtLog {
     /// E5: true when `doc_id` has sealed records and the marks don't prove it was decrypted since its last sealing.
     /// It's then treated as sealed, also when its id is missing from the sealed set.
     pub(crate) fn stays_sealed(&self, doc_id: &str) -> Result<bool> {
-        let any_sealed = self.with_index(|i| {
-            i.docs
-                .get(doc_id)
-                .is_some_and(|locs| locs.iter().any(|l| l.kind == RecordKind::Sealed as u8))
+        let own = self.device_dir();
+        let (any_sealed, newest_sealed) = self.with_index(|i| {
+            i.docs.get(doc_id).map_or((false, false), |locs| {
+                (
+                    locs.iter().any(|l| l.kind == RecordKind::Sealed as u8),
+                    newest_own_sealed(locs, &own),
+                )
+            })
         })?;
-        Ok(any_sealed && !proven(doc_id, &crate::vault::marks::opened_items(self)))
+        Ok(any_sealed
+            && !proven(
+                doc_id,
+                &crate::vault::marks::opened_items(self),
+                newest_sealed,
+            ))
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
@@ -724,7 +737,8 @@ impl CrdtLog {
         self.with_index(|i| {
             i.docs.iter().any(|(doc, locs)| {
                 let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
-                let should = self.vault.is_sealed(doc) || (any_sealed && !proven(doc, &opened));
+                let should = self.vault.is_sealed(doc)
+                    || (any_sealed && !proven(doc, &opened, newest_own_sealed(locs, &own)));
                 locs.iter().any(|l| {
                     l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != should
                 })
@@ -959,6 +973,14 @@ impl CrdtLog {
         } else {
             HashSet::new()
         };
+        // A sealed record after the last plain one here wins over an opening (an app before E5), as in `stays_sealed`.
+        let newest_sealed: HashSet<String> = self.with_index(|i| {
+            i.docs
+                .iter()
+                .filter(|(_, locs)| newest_own_sealed(locs, &dir))
+                .map(|(doc, _)| doc.clone())
+                .collect()
+        })?;
         // Sealed records on any device count, as in `needs_reseal` and `stays_sealed`.
         let mut had_sealed: HashSet<String> = self.with_index(|i| {
             i.docs
@@ -1018,7 +1040,9 @@ impl CrdtLog {
                 source: e,
             })?;
             if unlocked
-                && (self.vault.is_sealed(id) || (had_sealed.contains(*id) && !proven(id, &opened)))
+                && (self.vault.is_sealed(id)
+                    || (had_sealed.contains(*id)
+                        && !proven(id, &opened, newest_sealed.contains(*id))))
             {
                 let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
                 out.extend_from_slice(&encode_record(RecordKind::Sealed, id, &sealed)?);
@@ -1042,9 +1066,20 @@ impl CrdtLog {
     }
 }
 
-/// E5: whether the marks prove that `doc_id`'s item was deliberately decrypted since its last sealing.
-fn proven(doc_id: &str, opened: &HashSet<String>) -> bool {
-    crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
+/// E5: whether the marks prove that `doc_id`'s item was deliberately decrypted since its last sealing, and no sealed
+/// record came after its last plain one here (`newest_sealed`): an app before E5 seals without a mark, and that
+/// sealing wins over an older opening.
+fn proven(doc_id: &str, opened: &HashSet<String>, newest_sealed: bool) -> bool {
+    !newest_sealed && crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
+}
+
+/// E5: whether the newest of `locs` in `own` (this device's log, which holds what it took in from others in the order
+/// it came) is sealed.
+fn newest_own_sealed(locs: &[Loc], own: &Path) -> bool {
+    locs.iter()
+        .rev()
+        .find(|l| l.file.starts_with(own))
+        .is_some_and(|l| l.kind == RecordKind::Sealed as u8)
 }
 
 /// What [`CrdtLog::seal_locked_updates`] did: how many kept updates went into the log, and how many stay.

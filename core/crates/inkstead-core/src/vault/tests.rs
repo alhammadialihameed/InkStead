@@ -2112,3 +2112,34 @@ fn a_failing_migration_never_fails_the_unlock() {
         marks::SealState::Opened
     );
 }
+
+/// E5 (option b, older apps): after a decryption with its mark, a sealed record that arrives later without a mark (an
+/// app before E5 sealed it again) keeps the note sealed.
+#[test]
+fn a_later_sealed_record_without_a_mark_wins_over_an_opening() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.decrypt_item(&item.path).unwrap();
+    assert!(!d.lib.log().stays_sealed(&doc).unwrap());
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("sealed by an older app"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.lock_encryption().unwrap();
+    assert!(matches!(d.lib.log().read_doc(&doc), Err(Error::Locked)));
+}
