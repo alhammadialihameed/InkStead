@@ -618,6 +618,14 @@ impl CrdtLog {
             return Err(Error::Locked);
         }
         let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
+        // E5 (E5-P): locked, a document with sealed records that the marks don't prove decrypted is locked as a whole,
+        // never returned without them as if complete.
+        if !unlocked
+            && locs.iter().any(|l| l.kind == RecordKind::Sealed as u8)
+            && !proven(doc_id, &crate::vault::marks::opened_items(self))
+        {
+            return Err(Error::Locked);
+        }
         let mut out = Vec::with_capacity(locs.len());
         let mut open: Option<(Arc<PathBuf>, File)> = None;
         for loc in locs {

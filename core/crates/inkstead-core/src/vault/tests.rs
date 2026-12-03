@@ -1608,3 +1608,17 @@ fn a_remote_update_while_locked_is_never_stored_plain() {
     );
     assert_eq!(d.lib.log().seal_locked_updates().unwrap(), 0);
 }
+
+/// E5 (design test 5): locked, a note with sealed records whose id is missing from the sealed set reads as locked,
+/// never as a partial note.
+#[test]
+fn an_unproven_note_reads_as_locked_while_locked() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc_id = format!("md:{}", id.as_str());
+    d.lib.lock_encryption().unwrap();
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(matches!(d.lib.log().read_doc(&doc_id), Err(Error::Locked)));
+}
