@@ -154,8 +154,8 @@ export function markHandled(state: ReminderState, id: string): void {
 
 /** What a sync needs from the system's reminder agent. Neither call throws. */
 export interface ReminderSystem {
-  /** The ids the system still has. */
-  validIds(): Promise<Set<number>>;
+  /** The ids the system still has, or undefined when it couldn't say. */
+  validIds(): Promise<Set<number> | undefined>;
   cancel(systemId: number): Promise<void>;
   /** The system's id, or -1 when it couldn't be published. */
   publish(r: Reminder, look: ReminderLook): Promise<number>;
@@ -174,12 +174,16 @@ export interface ReminderStore {
 /**
  * Brings the system's reminders in step with `all`. Focus mode never empties the plan (REM-3). An older version's hold
  * is cleared only once the state with every reminder published is saved (R17-1); a reminder that couldn't be published
- * is wanted again at the next sync. Plain logic.
+ * is wanted again at the next sync. When the system can't say which reminders it has, nothing is cancelled, published
+ * or saved: that sync is skipped. Plain logic.
  */
 export async function syncReminders(system: ReminderSystem, store: ReminderStore, all: Reminder[], nowMs: number,
   look: ReminderLook): Promise<void> {
-  const state = store.state();
   const valid = await system.validIds();
+  if (valid === undefined) {
+    return;
+  }
+  const state = store.state();
   // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
   state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > nowMs);
   const held = store.held();

@@ -29,11 +29,13 @@ function scheduled(id: string, systemId: number, at: number): Scheduled {
 class FakeSystem implements ReminderSystem {
   published: string[] = [];
   cancelled: number[] = [];
+  /** The system can't say which reminders it has. */
+  unknown: boolean = false;
   private next: number = 1;
   private live: Set<number> = new Set<number>();
 
-  async validIds(): Promise<Set<number>> {
-    return new Set<number>(this.live);
+  async validIds(): Promise<Set<number> | undefined> {
+    return this.unknown ? undefined : new Set<number>(this.live);
   }
 
   async cancel(systemId: number): Promise<void> {
@@ -150,6 +152,24 @@ export default function reminderPrivacyTest() {
       expect(store.heldNow).assertFalse();
       expect(store.saved.scheduled.length).assertEqual(3);
       expect(system.cancelled.length).assertEqual(0);
+    });
+
+    it('aSyncThatCannotReadTheSystemsRemindersChangesNothing', 0, async () => {
+      const now = 1000;
+      const all = [reminder('a', now + 60000), reminder('b', now + 120000)];
+      const system = new FakeSystem();
+      const store = new FakeStore();
+      await syncReminders(system, store, all, now, reminderLook(false));
+      expect(system.published.join()).assertEqual('a,b');
+      const before = encodeState(store.saved);
+      system.unknown = true;
+      for (let i = 0; i < 3; i++) {
+        await syncReminders(system, store, all, now, reminderLook(false));
+      }
+      // Nothing published twice, nothing cancelled, nothing saved.
+      expect(system.published.join()).assertEqual('a,b');
+      expect(system.cancelled.length).assertEqual(0);
+      expect(encodeState(store.saved)).assertEqual(before);
     });
   });
 }

@@ -36,12 +36,6 @@ const SNOOZE_SECONDS = 10 * 60;
 export const REMINDER_ACTION = 'inksteadReminderAction';
 export const REMINDER_TASK = 'inksteadReminderTask';
 
-/**
- * Task reminders through reminderAgentManager (LRN-02, reminders table in 06): the next 25 are
- * published as calendar reminders with "Dismiss" and "Later" buttons; tapping opens the task. The
- * schedule is brought in step when the app starts, comes to the foreground, and after any task
- * change. Ids and handled reminders are kept in app preferences (per device, not synced).
- */
 /** The system's reminder agent, for syncReminders. */
 class AgentSystem implements ReminderSystem {
   private context: common.UIAbilityContext;
@@ -50,7 +44,7 @@ class AgentSystem implements ReminderSystem {
     this.context = context;
   }
 
-  validIds(): Promise<Set<number>> {
+  validIds(): Promise<Set<number> | undefined> {
     return ReminderScheduler.validIdsNow();
   }
 
@@ -92,6 +86,12 @@ class PrefsStore implements ReminderStore {
   }
 }
 
+/**
+ * Task reminders through reminderAgentManager (LRN-02, reminders table in 06): the next 25 are
+ * published as calendar reminders with "Dismiss" and "Later" buttons; tapping opens the task. The
+ * schedule is brought in step when the app starts, comes to the foreground, and after any task
+ * change. Ids and handled reminders are kept in app preferences (per device, not synced).
+ */
 export class ReminderScheduler {
   private static busy: boolean = false;
   private static again: boolean = false;
@@ -220,7 +220,8 @@ export class ReminderScheduler {
     ReminderScheduler.save(context, state);
   }
 
-  static async validIdsNow(): Promise<Set<number>> {
+  /** The ids the system has, or undefined when it couldn't say. */
+  static async validIdsNow(): Promise<Set<number> | undefined> {
     const out = new Set<number>();
     try {
       const list: reminderAgentManager.ReminderInfo[] = await reminderAgentManager.getAllValidReminders();
@@ -229,6 +230,7 @@ export class ReminderScheduler {
       }
     } catch (e) {
       hilog.warn(0x0000, TAG, 'getValidReminders failed: %{public}s', errorText(e));
+      return undefined;
     }
     return out;
   }
