@@ -1479,8 +1479,11 @@ pub enum ReminderTask {
     Found(TaskItem),
     /// The reminder belongs to another library than the open one: nothing is done here.
     WrongLibrary,
-    /// The task is gone or changed.
+    /// The task is gone or changed. Only a complete read gives this.
     Gone,
+    /// The task wasn't found, but part of the library couldn't be read (R-14): it may be there. An app treats this
+    /// like a failed read and changes nothing: the reminder is kept.
+    Unknown,
 }
 
 impl Library {
@@ -1490,11 +1493,19 @@ impl Library {
         if library_id != self.id() {
             return Ok(ReminderTask::WrongLibrary);
         }
-        match self.find_task(task_id) {
-            Ok(task) => Ok(ReminderTask::Found(task)),
-            Err(Error::NotFound(_)) => Ok(ReminderTask::Gone),
-            Err(e) => Err(e),
+        // The checked read, so a task in a file that can't be read is never taken as gone.
+        let list = self.tasks_checked(&TaskFilter {
+            include_done: true,
+            ..TaskFilter::default()
+        })?;
+        if let Some(task) = list.tasks.into_iter().find(|t| t.id == task_id) {
+            return Ok(ReminderTask::Found(task));
         }
+        Ok(if list.unread.is_empty() {
+            ReminderTask::Gone
+        } else {
+            ReminderTask::Unknown
+        })
     }
 }
 

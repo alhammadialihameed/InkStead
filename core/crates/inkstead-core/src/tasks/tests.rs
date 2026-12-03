@@ -862,3 +862,25 @@ fn a_todo_file_still_in_the_cloud_is_never_made_again() {
             .contains("Buy bread")
     );
 }
+
+/// R-15: a reminder whose task is in a file that can't be read is unknown, never gone, so its reminder is kept.
+#[cfg(unix)]
+#[test]
+fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
+    let (dir, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Plans",
+        "- [ ] Call the dentist (@2030-01-01 09:00 UTC)\n",
+    );
+    // Unreadable before anything reads it, so no earlier read is cached.
+    let abs = dir.path().join(&path);
+    if !make_unreadable(&abs) {
+        return;
+    }
+    // The task's id isn't known without reading the file: any task id that isn't found is unknown, not gone.
+    let result = lib.reminder_task(lib.id(), "t-in-the-unread-file").unwrap();
+    make_readable(&abs, 0o644);
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
