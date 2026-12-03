@@ -14,7 +14,8 @@ use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::Result;
 
-/// The synced document of the marks.
+/// The synced document of the marks. It's never sealed (`vault::item_of` gives no item for it), so it reads while
+/// locked too, and it holds only item ids and generation numbers: never a title, a path or any text (R03v3-1).
 pub(crate) const MARKS_DOC: &str = "marks:decrypted";
 
 /// What the marks say about one item.

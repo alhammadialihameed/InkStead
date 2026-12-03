@@ -1509,3 +1509,38 @@ fn a_decryption_mark_allows_plain_until_the_next_sealing() {
     d.lib.sync_notebook_folders().unwrap();
     assert!(dir.join("book.json.age").is_file());
 }
+
+/// E5 (R03v3-1): the marks are never sealed, read while locked, and hold no title, path or text.
+#[test]
+fn the_marks_read_while_locked_and_hold_only_ids() {
+    let (d, id, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    let vault = d.lib.log().vault();
+    assert!(!vault.is_sealed(marks::MARKS_DOC));
+    d.lib.lock_encryption().unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    // Only the notebook's id and the generations: no title, path or text.
+    let doc = crate::crdt::load_plain(d.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    let text = {
+        use yrs::{Map, Transact};
+        let map = doc.get_or_insert_map("marks");
+        let txn = doc.transact();
+        map.keys(&txn)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert!(text.contains(id.as_str()), "{text}");
+    for word in ["Lab", "Private", INK_SECRET] {
+        assert!(!text.contains(word), "{word} in {text}");
+    }
+}
