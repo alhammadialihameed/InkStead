@@ -676,3 +676,43 @@ fn a_sealed_page_in_a_plain_notebook_counts_as_protected() {
         }]
     );
 }
+
+/// R-14: a sealed item that isn't a note (here a todo file) counts as protected, by its `.age` name.
+#[test]
+fn a_sealed_file_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    std::fs::write(
+        dir.path().join("todo.txt.AGE"),
+        b"age-encryption.org/v1 sealed bytes",
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == "todo.txt.AGE" && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14: a notebook whose book file is sealed, with no sealed pages yet, counts as protected, not as partial.
+#[test]
+fn a_notebook_with_a_sealed_book_file_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    let book = lib.create_notebook("Lab").unwrap();
+    let folder = dir.path().join(&book.path);
+    std::fs::rename(
+        folder.join(crate::doc::notebook::BOOK_FILE),
+        folder.join(format!("{}.age", crate::doc::notebook::BOOK_FILE)),
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == book.path && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}

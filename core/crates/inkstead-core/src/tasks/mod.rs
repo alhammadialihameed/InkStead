@@ -444,7 +444,7 @@ impl Library {
             ItemKind::Note => crate::vault::is_encrypted_path(rel),
             ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
             _ => false,
-        } || rel.ends_with(crate::vault::ENCRYPTED_EXT);
+        } || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
         if protected {
             return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
         }
