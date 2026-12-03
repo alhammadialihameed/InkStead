@@ -957,14 +957,14 @@ impl Library {
         }
         // Snapshots a pass that stopped after its marks didn't write yet.
         if let Some(pending) = self.cache.get(MIGRATION_SNAPSHOTS) {
-            // Only what's still proven: a sealing that arrived since keeps its document out (`proven`, through
-            // `stays_sealed`).
+            // Only what's still proven and not in the sealed set: a sealing that arrived since keeps its document out
+            // (`proven`, through `stays_sealed`), as the other plain-write guards do.
             let mut docs: Vec<String> = Vec::new();
             for doc in String::from_utf8_lossy(&pending)
                 .split('\n')
                 .filter(|d| !d.is_empty())
             {
-                if !self.log().stays_sealed(doc)? {
+                if !self.log().vault().is_sealed(doc) && !self.log().stays_sealed(doc)? {
                     docs.push(doc.to_owned());
                 }
             }

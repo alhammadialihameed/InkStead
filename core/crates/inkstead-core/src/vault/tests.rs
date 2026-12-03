@@ -2365,3 +2365,19 @@ fn pack_sources_that_failed_to_record_are_recorded_at_the_next_unlock() {
     b.lib.log().vault().remove_sealed(id.as_str());
     assert!(!b.lib.log().stays_sealed(&doc).unwrap());
 }
+
+/// E5 (snapshot retry): a document that's in the sealed set now gets no retried snapshot either.
+#[test]
+fn a_retried_snapshot_skips_a_document_in_the_sealed_set() {
+    let (d, id, doc) = decrypted_and_edited_before_e5();
+    marks::mark_opened(d.lib.log(), &[id.as_str()]).unwrap();
+    d.lib
+        .cache
+        .set(super::library::MIGRATION_SNAPSHOTS, doc.as_bytes())
+        .unwrap();
+    d.lib.log().vault().add_sealed(id.as_str());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    let before = d.lib.log().record_counts().unwrap()[&doc];
+    d.lib.migrate_decryption_marks().unwrap();
+    assert_eq!(d.lib.log().record_counts().unwrap()[&doc], before);
+}
