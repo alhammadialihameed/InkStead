@@ -147,6 +147,10 @@
     {
       "name": "timer_minutes_short",
       "value": "%d min"
+    },
+    {
+      "name": "timer_other_library",
+      "value": "This timer belongs to another library, so it didn't start."
     }
   ]
 }

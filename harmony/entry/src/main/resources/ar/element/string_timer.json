@@ -147,6 +147,10 @@
     {
       "name": "timer_minutes_short",
       "value": "%d د"
+    },
+    {
+      "name": "timer_other_library",
+      "value": "هذا المؤقت تابع لمكتبة أخرى، لذا لم يبدأ."
     }
   ]
 }
