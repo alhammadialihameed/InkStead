@@ -6,6 +6,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, TimerState } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { settingNumber, setSettingJson, setSettingNumber } from '../knowledge/KnowledgeSettings';
 import { emptyTimer } from './StubStudy';
@@ -94,6 +95,23 @@ export class TimerPrefs {
   static setCorner(context: common.Context, corner: number): void {
     DeviceStore.put(context, TimerPrefs.CORNER, `${corner}`);
   }
+}
+
+/** The timer's state as shown: empty when it belongs to another library than the open one (TIM-2). Plain logic. */
+export function timerShown(state: TimerState, owner: string, openLibrary: string): TimerState {
+  return owner.length > 0 && owner === openLibrary ? state : emptyTimer();
+}
+
+/**
+ * Whether a timer may start for `subject` (TIM-2): no subject, or one shown for the open library that's an item in it.
+ * Never a path from another library. Plain logic.
+ */
+export function timerStartAllowed(subject: string, owner: string, openLibrary: string,
+  isItemHere: (path: string) => boolean): boolean {
+  if (subject.length === 0) {
+    return true;
+  }
+  return owner.length > 0 && owner === openLibrary && isItemHere(subject);
 }
 
 /**
@@ -301,9 +319,28 @@ export class StudyTimer {
   static onFocusRequest: (on: boolean) => string = (): string => 'failed';
   /** Whether focus mode is on now. */
   static focusOn: () => boolean = (): boolean => false;
+  /** A start was refused: its subject belongs to another library (TIM-2). */
+  static onRefused: () => void = () => {
+  };
+  /** The id of the library the shown state belongs to. */
+  private static owner: string = '';
 
+  /** The shown state, only while it belongs to the open library (TIM-2). */
   static state(): TimerState {
-    return AppStorage.get<TimerState>(TIMER_STATE_KEY) ?? emptyTimer();
+    return timerShown(AppStorage.get<TimerState>(TIMER_STATE_KEY) ?? emptyTimer(), StudyTimer.owner, StudyTimer.openId());
+  }
+
+  /** The open library's lasting id, or '' when it can't be read. */
+  private static openId(): string {
+    const ctx = StudyTimer.context;
+    if (ctx === undefined) {
+      return '';
+    }
+    try {
+      return appLibrary(ctx).id();
+    } catch (e) {
+      return '';
+    }
   }
 
   /** When the state the screens show was read, so a stopwatch counts up between reads. */
@@ -314,6 +351,7 @@ export class StudyTimer {
   /** The library's timer from now on; a timer started on another device gets its signals here too. */
   static attach(context: common.UIAbilityContext): void {
     StudyTimer.context = context;
+    StudyTimer.owner = StudyTimer.openId();
     StudyTimer.refresh();
     const s = StudyTimer.state();
     if (s.running) {
@@ -323,7 +361,27 @@ export class StudyTimer {
 
   private static set(next: TimerState): void {
     StudyTimer.readAt = Date.now();
+    StudyTimer.owner = StudyTimer.openId();
     AppStorage.setOrCreate<TimerState>(TIMER_STATE_KEY, next);
+  }
+
+  /**
+   * Another library is open (TIM-2): the old library's state is no longer shown, this device's signals for it end,
+   * and the new library's timer is read. The old library's timer itself isn't changed; it shows again with its library.
+   */
+  static libraryChanged(): void {
+    StudyTimer.endTimerFocus();
+    const ctx = StudyTimer.context;
+    if (ctx === undefined) {
+      return;
+    }
+    StudyTimer.set(emptyTimer());
+    TimerSignals.update(ctx, emptyTimer());
+    StudyTimer.refresh();
+    const s = StudyTimer.state();
+    if (s.running) {
+      TimerSignals.update(ctx, s);
+    }
   }
 
   /** Reads the timer again and settles a phase that ended (another device may have changed it). */
@@ -351,6 +409,12 @@ export class StudyTimer {
   static start(phase: string, subject: string): void {
     const ctx = StudyTimer.context;
     if (ctx === undefined) {
+      return;
+    }
+    // Never a subject from another library (TIM-2).
+    if (!timerStartAllowed(subject, StudyTimer.owner, StudyTimer.openId(),
+      (path: string): boolean => LibraryApi.of(ctx).find(path) !== undefined)) {
+      StudyTimer.onRefused();
       return;
     }
     TimerSignals.askOnce(ctx);

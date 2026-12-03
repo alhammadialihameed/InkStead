@@ -5,7 +5,9 @@ import { StubLibrary } from '../main/ets/core/StubCore';
 import { Study, timerVisible } from '../main/ets/study/StudyCore';
 import { TimerState } from 'libinkstead_ohos.so';
 import { emptyTimer } from '../main/ets/study/StubStudy';
-import { clockText, subjectName, timerFocusStep, timerSeconds, TimerPrefs } from '../main/ets/study/StudyTimer';
+import {
+  clockText, subjectName, timerFocusStep, timerSeconds, timerShown, timerStartAllowed, TimerPrefs
+} from '../main/ets/study/StudyTimer';
 
 const NOW = new Date(2027, 2, 15, 10, 0).getTime();
 const MIN = 60000;
@@ -98,6 +100,29 @@ export default function timerTest() {
       expect(timerFocusStep(false, false, undefined)).assertEqual('keep');
       expect(timerFocusStep(false, false, onBreak)).assertEqual('keep');
       expect(timerFocusStep(true, false, running)).assertEqual('keep');
+    });
+
+    it('anotherLibrarysTimerIsNotShown', 0, () => {
+      const study = new Study(new StubLibrary());
+      const running = study.timerStart('focus', 'Courses/Biology.ink', NOW);
+      expect(timerShown(running, 'lib-a', 'lib-a').subject).assertEqual('Courses/Biology.ink');
+      // After a switch to library B, A's state isn't shown, also not its subject.
+      expect(timerShown(running, 'lib-a', 'lib-b').running).assertFalse();
+      expect(timerShown(running, 'lib-a', 'lib-b').subject).assertEqual('');
+      // When the library can't be read, nothing is shown.
+      expect(timerShown(running, '', '').running).assertFalse();
+    });
+
+    it('aStartNeverTakesASubjectFromAnotherLibrary', 0, () => {
+      const inB = (path: string): boolean => path === 'Courses/Chemistry.ink';
+      // A's subject, shown before the switch: refused in B, also if B has a note at that path.
+      expect(timerStartAllowed('Courses/Biology.ink', 'lib-a', 'lib-b', inB)).assertFalse();
+      expect(timerStartAllowed('Courses/Chemistry.ink', 'lib-a', 'lib-b', inB)).assertFalse();
+      // B's own subject, and no subject, start.
+      expect(timerStartAllowed('Courses/Chemistry.ink', 'lib-b', 'lib-b', inB)).assertTrue();
+      expect(timerStartAllowed('', 'lib-a', 'lib-b', inB)).assertTrue();
+      // A path that isn't an item in the open library.
+      expect(timerStartAllowed('Courses/Biology.ink', 'lib-b', 'lib-b', inB)).assertFalse();
     });
   });
 }

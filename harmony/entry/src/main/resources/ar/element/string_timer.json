@@ -151,6 +151,10 @@
     {
       "name": "focus_failed",
       "value": "تعذّر بدء وضع التركيز."
+    },
+    {
+      "name": "timer_other_library",
+      "value": "هذا المؤقت تابع لمكتبة أخرى، لذا لم يبدأ."
     }
   ]
 }

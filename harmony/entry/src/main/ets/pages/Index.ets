@@ -201,6 +201,7 @@ struct Index {
     const ability = getContext(this) as common.UIAbilityContext;
     StudyTimer.onFocusRequest = (on: boolean): string => FocusMode.request(on);
     StudyTimer.focusOn = (): boolean => FocusMode.active();
+    StudyTimer.onRefused = () => this.toast($r('app.string.timer_other_library'));
     FocusMode.attach(ability);
     StudyTimer.attach(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
@@ -1030,8 +1031,8 @@ struct Index {
 
   /** A joined, recovered or (M8) switched library replaced the old one: start over at its root. */
   libraryReplaced(): void {
-    // Focus mode that the old library's timer turned on ends with it (REM-18).
-    StudyTimer.endTimerFocus();
+    // The old library's timer is no longer shown, and its focus mode ends (TIM-2, REM-18).
+    StudyTimer.libraryChanged();
     // M9: the tabs are the new library's.
     this.workspace = loadWorkspace(appLibrary(getContext(this)));
     this.showWorkspace = false;

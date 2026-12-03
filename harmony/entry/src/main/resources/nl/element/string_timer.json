@@ -151,6 +151,10 @@
     {
       "name": "focus_failed",
       "value": "Focusmodus kon niet starten."
+    },
+    {
+      "name": "timer_other_library",
+      "value": "Deze timer hoort bij een andere bibliotheek en is daarom niet gestart."
     }
   ]
 }

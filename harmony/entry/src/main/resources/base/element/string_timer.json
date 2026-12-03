@@ -151,6 +151,10 @@
     {
       "name": "focus_failed",
       "value": "Focus mode couldn't start."
+    },
+    {
+      "name": "timer_other_library",
+      "value": "This timer belongs to another library, so it didn't start."
     }
   ]
 }
