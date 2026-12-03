@@ -1019,7 +1019,11 @@ mod open_tests {
         let index = Index::open_file(dir.path(), "lib-a").unwrap();
         index.mark_opened("Note.md", 1).unwrap();
         drop(index);
-        assert!(std::fs::read(&path).unwrap().starts_with(b"SQLite format 3\0"));
+        assert!(
+            std::fs::read(&path)
+                .unwrap()
+                .starts_with(b"SQLite format 3\0")
+        );
     }
 
     #[cfg(unix)]
