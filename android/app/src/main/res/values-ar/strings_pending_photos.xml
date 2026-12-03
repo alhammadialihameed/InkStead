@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="photo_waiting_title">صورة في الانتظار</string>
+    <string name="photo_waiting_body">تعذّرت إضافتها إلى ملاحظة حتى الآن. ستبقى هنا حتى تصبح في ملاحظة.</string>
+    <string name="photo_waiting_temporary">ما زالت في مكان مؤقت. أعد المحاولة لحفظها بأمان.</string>
+    <string name="photo_waiting_try_again">إعادة المحاولة</string>
+    <string name="photo_waiting_remove">إزالة</string>
+    <string name="photo_remove_title">هل تريد إزالة هذه الصورة؟</string>
+    <string name="photo_remove_body">هذه الصورة ليست في أي ملاحظة بعد. إزالتها تحذفها.</string>
+    <string name="shot_waiting_title">تم الاحتفاظ باللقطة</string>
+    <string name="shot_waiting_body">تعذّر إنشاء صفحة منها حتى الآن.</string>
+</resources>

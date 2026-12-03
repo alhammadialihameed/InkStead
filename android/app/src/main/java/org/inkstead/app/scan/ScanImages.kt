@@ -36,7 +36,7 @@ object ScanImages {
     /**
      * Copies a photo (a camera file, a scanner's page or a picked image) into [dir] as page [id]:
      * turned upright from its EXIF orientation and no longer than [PHOTO_MAX]. Null when it is not
-     * a picture.
+     * a picture, or when its copy couldn't be written.
      */
     fun importPhoto(context: Context, uri: Uri, dir: File, id: Long): ScanPage? {
         fun open(): InputStream? = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
@@ -50,7 +50,12 @@ object ScanImages {
         val upright = scaleAndTurn(raw, PHOTO_MAX, degrees)
         dir.mkdirs()
         val file = File(dir, "p$id.jpg")
-        FileOutputStream(file).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // A picture that wasn't written is never a page, so it never replaces one in a retake.
+        val written = runCatching { FileOutputStream(file).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.getOrDefault(false)
+        if (!written || file.length() == 0L) {
+            upright.recycle()
+            return null
+        }
         val page = ScanPage(id = id, file = file.path, photoWidth = upright.width, photoHeight = upright.height)
         upright.recycle()
         return page

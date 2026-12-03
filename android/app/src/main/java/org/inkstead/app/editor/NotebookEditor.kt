@@ -1415,6 +1415,14 @@ fun NotebookEditorScreen(
                             val longPressPickers = rememberCanvasPickers(cv) { show(uiResources.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
                             PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
+                            // Camera photos that wait to be added to this notebook (CAP-7), with Try again and Remove.
+                            NotebookWaitingPhotos(
+                                cv,
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                    .widthIn(max = 480.dp),
+                            )
                             val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
                             ObjectMenu(
                                 cv,

@@ -46,6 +46,28 @@ class BackupRulesTest {
         assertEquals(sealed, excludedPrefs(File(res, "backup_rules.xml")))
     }
 
+    private fun excluded(file: File, parent: String?, domain: String): Set<String> {
+        val root = doc(file).documentElement
+        val scope = if (parent == null) listOf(root) else (0 until root.getElementsByTagName(parent).length).map { root.getElementsByTagName(parent).item(it) as org.w3c.dom.Element }
+        return scope.flatMap { e ->
+            val ex = e.getElementsByTagName("exclude")
+            (0 until ex.length).map { ex.item(it) as org.w3c.dom.Element }.filter { it.getAttribute("domain") == domain }.map { it.getAttribute("path") }
+        }.toSet()
+    }
+
+    /** Camera photos that wait to be added to a note stay on this device, also when Android's default changes. */
+    @Test
+    fun waitingCameraPhotosNeverLeaveTheDevice() {
+        val rules = File(res, "data_extraction_rules.xml")
+        val folder = "no_backup/pending-photos"
+        assertTrue(folder in excluded(rules, "cloud-backup", "root"))
+        assertTrue(folder in excluded(rules, "device-transfer", "root"))
+        assertTrue(folder in excluded(File(res, "backup_rules.xml"), null, "root"))
+        val code = File("src/main/java/org/inkstead/app/capture/PendingPhotos.kt").readText()
+        assertTrue(code.contains("File(context.noBackupFilesDir, FOLDER)"))
+        assertTrue(code.contains("private const val FOLDER = \"pending-photos\""))
+    }
+
     @Test
     fun theSealedPreferenceFilesAreTheOnesTheAppWrites() {
         val src = File("src/main/java/org/inkstead/app")

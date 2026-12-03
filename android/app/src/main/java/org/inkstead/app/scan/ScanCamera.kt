@@ -89,6 +89,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.sync.hasCameraPermission
 import java.io.File
+import org.inkstead.app.capture.PendingPhotos
 import org.inkstead.inkdesign.CameraControlsTokens
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -134,41 +135,67 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
         }
     }
 
+    // Each shot gets a record before the camera writes it (PendingPhotos), and is deleted only once a page with a
+    // written picture was made from it (CAP-8). Otherwise it waits, with Try again and Remove.
+    val library = org.inkstead.app.editor.LocalInkRepository.current?.libraryRoot.orEmpty()
+    val waitingShots = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.SCAN)
+
+    /** Makes pages from a kept shot; the shot goes only when a page came from it. */
+    suspend fun pagesFrom(shot: PendingPhotos.Photo): Boolean {
+        val pages = withContext(Dispatchers.IO) {
+            val ready = if (shot.moved) shot else runCatching { PendingPhotos.retryMove(context, shot) }.getOrDefault(shot)
+            flow.importPhotos(context, listOf(Uri.fromFile(File(ready.file)))).also { pages ->
+                if (pages.isNotEmpty()) runCatching { PendingPhotos.done(context, ready) }
+            }
+        }
+        if (pages.isEmpty()) return false
+        val wasRetake = flow.retake >= 0
+        flow.add(pages)
+        if (wasRetake) {
+            retakenText?.let(onToast)
+            onReview()
+        }
+        return true
+    }
+
     fun shoot() {
         if (busy) return
         busy = true
         flashing = true
         val file = File(flow.dir, "shot-${System.nanoTime()}.jpg").apply { parentFile?.mkdirs() }
-        capture.takePicture(
-            ImageCapture.OutputFileOptions.Builder(file).build(),
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    scope.launch {
-                        val pages = withContext(Dispatchers.IO) {
-                            flow.importPhotos(context, listOf(Uri.fromFile(file))).also { file.delete() }
-                        }
-                        busy = false
-                        if (pages.isEmpty()) {
-                            onToast(failed)
-                            return@launch
-                        }
-                        val wasRetake = flow.retake >= 0
-                        flow.add(pages)
-                        if (wasRetake) {
-                            retakenText?.let(onToast)
-                            onReview()
+        scope.launch {
+            val record = withContext(Dispatchers.IO) {
+                runCatching { PendingPhotos.begin(context, file, PendingPhotos.SCAN, library) }.getOrNull()
+            }
+            if (record == null) {
+                busy = false
+                onToast(failed)
+                return@launch
+            }
+            capture.takePicture(
+                ImageCapture.OutputFileOptions.Builder(file).build(),
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                        scope.launch {
+                            val kept = withContext(Dispatchers.IO) { runCatching { PendingPhotos.cameraDone(context, record) }.getOrNull() }
+                            val made = kept != null && pagesFrom(kept)
+                            busy = false
+                            if (!made) onToast(failed)
                         }
                     }
-                }
 
-                override fun onError(exception: ImageCaptureException) {
-                    busy = false
-                    file.delete()
-                    onToast(failed)
-                }
-            },
-        )
+                    override fun onError(exception: ImageCaptureException) {
+                        // Only a missing or empty shot goes; anything with bytes waits.
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { PendingPhotos.cameraDone(context, record) } }
+                            busy = false
+                            onToast(failed)
+                        }
+                    }
+                },
+            )
+        }
     }
 
     Row(Modifier.fillMaxSize().background(CameraControlsTokens.view(Cam)).testTag("scanCamera")) {
@@ -212,6 +239,12 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
                 Pill(
                     if (flow.retake >= 0) stringResource(R.string.scan_retaking, flow.retake + 1) else stringResource(R.string.scan_manual),
                     Modifier.align(Alignment.TopCenter).testTag("scanCameraStatus"),
+                )
+                org.inkstead.app.capture.WaitingPhotosLines(
+                    waitingShots,
+                    onTryAgain = { shot -> scope.launch { if (!pagesFrom(shot)) onToast(failed) } },
+                    onRemove = { shot -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, shot) } } } },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).widthIn(max = 420.dp),
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s1),

@@ -37,6 +37,27 @@ class EditorControllerTest {
         controller.onMessage = { messages += it }
     }
 
+    /** A camera photo is deleted only after its page's save: only a save that started after the call answers. */
+    @Test
+    fun savePageNowIsAnsweredOnlyByALaterSave() {
+        assertNotNull(controller.commitStroke(line(50f)))
+        val page = controller.state.currentPage.id
+        val earlier = saver.pending.getValue(page)
+        val answers = ArrayList<Boolean>()
+        controller.savePageNow(page) { answers += it }
+        earlier()
+        assertTrue(answers.isEmpty())
+        saver.flush()
+        assertEquals(listOf(true), answers)
+    }
+
+    @Test
+    fun savePageNowOnAPageThatIsNotOpenSaysNo() {
+        val answers = ArrayList<Boolean>()
+        controller.savePageNow("gone") { answers += it }
+        assertEquals(listOf(false), answers)
+    }
+
     @Test
     fun startsOnTheFirstPageWithTheBallpoint() {
         val s = controller.state

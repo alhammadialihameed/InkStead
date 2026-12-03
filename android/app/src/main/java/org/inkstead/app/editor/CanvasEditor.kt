@@ -72,6 +72,10 @@ import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.EventBox
 import org.inkstead.app.planner.PlannerEvents
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.capture.PendingPhotos
 import java.time.LocalDate
 import java.time.ZoneId
 import org.inkstead.inkdesign.InkButton
@@ -517,17 +521,31 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         val (x, y) = screen.viewCentre()
         canvas.addVideo(picked.bytes, picked.ext, picked.poster, org.inkstead.app.ink.PageVideo.frameSize(picked.width, picked.height), picked.seconds, picked.title, x, y)
     }
-    var cameraFile by remember { mutableStateOf<File?>(null) }
+    // The camera's photo is found by its record (PendingPhotos), not by a path kept in memory, so a screen or a
+    // process made again while the camera is open still adds it. It is deleted only once it is on the page and that
+    // page's save worked; otherwise it waits, with Try again.
+    val library = LocalInkRepository.current?.libraryRoot
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var cameraPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    fun cameraBack() {
+        val id = cameraPhoto ?: return
+        cameraPhoto = null
+        scope.launch {
+            val kept = withContext(Dispatchers.IO) {
+                runCatching { PendingPhotos.find(context, id)?.let { PendingPhotos.cameraDone(context, it) } }.getOrNull()
+            }
+            if (kept == null) {
+                // Cancelled: the long press spot no longer counts.
+                screen.insertAt = null
+                return@launch
+            }
+            addPendingPhoto(context, screen, library, kept)
+        }
+    }
     val camera = org.inkstead.app.capture.rememberTakePicture(
-        onResult = { ok ->
-            val f = cameraFile
-            if (ok && f != null) insert(listOf(Uri.fromFile(f)))
-            f?.delete()
-            cameraFile = null
-        },
+        onResult = { cameraBack() },
         onDenied = {
-            cameraFile?.delete()
-            cameraFile = null
+            cameraBack()
             onError()
         },
     )
@@ -544,12 +562,82 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         camera = {
             val f = CanvasImages.cameraFile(context)
-            cameraFile = f
-            camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            scope.launch {
+                // The record is written before the camera starts.
+                val photo = withContext(Dispatchers.IO) {
+                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, library.orEmpty(), canvas.editor.notebookId) }.getOrNull()
+                }
+                if (photo == null) {
+                    onError()
+                    return@launch
+                }
+                cameraPhoto = photo.id
+                camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            }
         },
         files = { files.launch(arrayOf("image/*")) },
         stickerPack = { pack.launch(arrayOf("application/zip")) },
         video = { video.launch(arrayOf("video/*")) },
+    )
+}
+
+/** How long a camera photo waits for its page's save before it stays waiting. */
+private const val PHOTO_SAVE_WAIT_MS = 15_000L
+
+/** Photos that are on a page whose save hasn't worked yet: the photo's id to its page and object. Main thread. */
+private val photosNotSaved = HashMap<String, Pair<String, String>>()
+
+/**
+ * Adds a waiting camera photo to the page on screen (CAP-7), and deletes it once it is on the page and that page's
+ * save worked. Anything else leaves it waiting: another library, a photo that can't be read, a page or layer that
+ * refuses the image, or a save that fails or doesn't finish. A photo already on the page is saved again, not added
+ * twice. Returns true when the photo is safely in the note.
+ */
+suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScreenState, library: String?, photo: PendingPhotos.Photo): Boolean {
+    val canvas = screen.canvas
+    val editor = canvas.editor
+    // A photo is only added to the library it was taken for.
+    if (library == null || photo.library != library) return false
+    val ready = if (photo.moved) photo else withContext(Dispatchers.IO) { runCatching { PendingPhotos.retryMove(context, photo) }.getOrDefault(photo) }
+    val already = photosNotSaved[ready.id]?.takeIf { (page, obj) -> page == editor.state.currentPage.id && editor.scene.objectOf(obj) != null }
+    val pageId: String
+    if (already != null) {
+        pageId = already.first
+    } else {
+        val prefs = canvas.state.prefs
+        val img = withContext(Dispatchers.IO) {
+            CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
+        } ?: return false
+        val rect = ImageLayout.place(listOf(img.width to img.height), screen.insertRect(), editor.state.currentPage.width).first()
+        pageId = editor.state.currentPage.id
+        val added = canvas.addImage(img.bytes, img.ext, rect) ?: return false
+        photosNotSaved[ready.id] = pageId to added.id
+    }
+    val saved = kotlinx.coroutines.withTimeoutOrNull(PHOTO_SAVE_WAIT_MS) {
+        kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { c -> editor.savePageNow(pageId) { ok -> if (c.isActive) c.resumeWith(Result.success(ok)) } }
+    } ?: false
+    if (!saved) return false
+    photosNotSaved.remove(ready.id)
+    withContext(Dispatchers.IO) { runCatching { PendingPhotos.done(context, ready) } }
+    return true
+}
+
+/** The notebook's waiting camera photos, one line each, with Try again (on the page on screen) and Remove. */
+@Composable
+fun NotebookWaitingPhotos(screen: CanvasScreenState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val library = LocalInkRepository.current?.libraryRoot
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val notebookId = screen.canvas.editor.notebookId
+    val photos = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.NOTEBOOK).filter { it.into == notebookId }
+    org.inkstead.app.capture.WaitingPhotosLines(
+        photos,
+        onTryAgain = { photo -> scope.launch { addPendingPhoto(context, screen, library, photo) } },
+        onRemove = { photo ->
+            photosNotSaved.remove(photo.id)
+            scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } } }
+        },
+        modifier = modifier,
     )
 }
 

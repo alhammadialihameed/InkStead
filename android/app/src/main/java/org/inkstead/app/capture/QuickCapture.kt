@@ -314,26 +314,40 @@ private fun QuickCaptureScreen(
         }
     }
 
-    // "Photo": the camera writes into a file, which becomes the first page of a new notebook.
-    var photoFile by remember { mutableStateOf<java.io.File?>(null) }
-    val takePhoto = rememberTakePicture(onDenied = { photoFile?.delete(); photoFile = null }) { ok ->
-        val f = photoFile
-        photoFile = null
-        val repo = repository
-        if (!ok || f == null || repo == null) {
-            f?.delete()
-            return@rememberTakePicture
-        }
+    // "Photo": the camera writes into a file, which becomes the first page of a new notebook. The photo is found by
+    // its record (PendingPhotos), not by a path kept in memory, so a screen or a process made again still adds it,
+    // to the one notebook it made (CAP-2). It is deleted only after that notebook's save (CAP-1); otherwise it waits
+    // under the top bar, with Try again and Remove.
+    var cameraPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraBack by rememberSaveable { mutableStateOf<String?>(null) }
+    // Over the lock screen only the photos taken on this screen are shown, never other waiting photos.
+    var takenHere by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val takePhoto = rememberTakePicture(
+        onDenied = {
+            cameraBack = cameraPhoto
+            cameraPhoto = null
+        },
+    ) { _ ->
+        cameraBack = cameraPhoto
+        cameraPhoto = null
+    }
+    fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { PhotoCapture.notebookWithPhoto(context, repo, f, via) } }
-                .onSuccess {
-                    repo.changed()
-                    if (stillLocked()) LockedCaptures.items.add(it)
-                    current = it
-                }
-                .onFailure { failed = true }
-            f.delete()
+            val item = withContext(Dispatchers.IO) { runCatching { PhotoCapture.addWaitingPhoto(context, repo, photo, via) }.getOrNull() }
+                ?: return@launch
+            repo.changed()
+            if (stillLocked() && LockedCaptures.items.none { it.path == item.path }) LockedCaptures.items.add(item)
+            current = item
         }
+    }
+    LaunchedEffect(repository, cameraBack) {
+        val repo = repository ?: return@LaunchedEffect
+        val id = cameraBack ?: return@LaunchedEffect
+        val kept = withContext(Dispatchers.IO) {
+            runCatching { PendingPhotos.find(context, id)?.let { PendingPhotos.cameraDone(context, it) } }.getOrNull()
+        }
+        cameraBack = null
+        if (kept != null) addPhoto(repo, kept)
     }
 
     LaunchedEffect(Unit) {
@@ -372,13 +386,28 @@ private fun QuickCaptureScreen(
                 KbIconButton(R.drawable.ic_kb_keyboard, stringResource(R.string.kb_capture_type), tag = "captureType") { capture(repo, "note") }
                 KbIconButton(R.drawable.ic_camera, stringResource(R.string.kb_capture_photo), tag = "capturePhoto") {
                     val f = CanvasImages.cameraFile(context)
-                    photoFile = f
-                    takePhoto(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+                    scope.launch {
+                        // The record is written before the camera starts.
+                        val photo = withContext(Dispatchers.IO) {
+                            runCatching { PendingPhotos.begin(context, f, PendingPhotos.CAPTURE, repo.libraryRoot) }.getOrNull()
+                        } ?: return@launch
+                        cameraPhoto = photo.id
+                        takenHere = takenHere + photo.id
+                        takePhoto(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+                    }
                 }
             }
             if (item != null) {
                 KbIconButton(R.drawable.ic_kb_inbox, stringResource(R.string.kb_capture_open_in_app), tag = "captureOpen") { onOpenInApp(item) }
             }
+        }
+        if (repo != null) {
+            WaitingPhotosLines(
+                rememberWaitingPhotos(repo.libraryRoot, PendingPhotos.CAPTURE).filter { !locked || it.id in takenHere },
+                onTryAgain = { photo -> addPhoto(repo, photo) },
+                onRemove = { photo -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } } } },
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            )
         }
         if (locked) {
             KbNotice(stringResource(R.string.kb_capture_locked_body), Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))

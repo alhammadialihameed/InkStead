@@ -20,12 +20,21 @@ import java.io.File
  * photo on its first page, scaled and stripped like any image on the canvas (PAG-17).
  */
 object PhotoCapture {
-    /** Makes the notebook from the camera's file. Touches the library, so not on the main thread. */
-    fun notebookWithPhoto(context: Context, repository: InkRepository, photo: File, via: String): LibraryItem {
+    /**
+     * Adds a waiting camera photo to its Quick Capture notebook, made the first time and found again by the record
+     * after that, so a retry or a screen made again never makes a second one (CAP-2). The photo and its record are
+     * deleted only after the notebook's page was saved (CAP-1); any failure throws and leaves the photo waiting.
+     * Touches the library, so not on the main thread.
+     */
+    fun addWaitingPhoto(context: Context, repository: InkRepository, photo: PendingPhotos.Photo, via: String): LibraryItem {
+        // A photo is only added to the library it was taken for.
+        if (photo.library != repository.libraryRoot) throw IllegalStateException("The photo is for another library")
+        val ready = if (photo.moved) photo else PendingPhotos.retryMove(context, photo)
         val prefs = CanvasPrefsStore(context).load()
-        val image = CanvasImages.prepare(context, Uri.fromFile(photo), prefs.imageOriginal, prefs.stripLocation)
+        val image = CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
             ?: throw IllegalArgumentException("The photo could not be read")
-        val item = repository.knowledge.quickCapture("notebook", via)
+        val item = ready.into?.let { path -> runCatching { repository.library.item(path) }.getOrNull() }
+            ?: repository.knowledge.quickCapture("notebook", via).also { PendingPhotos.setInto(context, ready, it.path) }
         val notebook = repository.library.openNotebook(item.notebookId ?: throw IllegalStateException("No notebook was made"))
         val page = notebook.pages().first()
         val handle = notebook.openPage(page.id)
@@ -42,6 +51,7 @@ object PhotoCapture {
             ),
         )
         handle.save()
+        PendingPhotos.done(context, ready)
         return item
     }
 }
