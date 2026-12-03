@@ -2096,7 +2096,8 @@ struct EpubHighlightSheet: View {
         }
     }
 
+    /// The person's own note, on this device only: it doesn't go to their other devices' clipboards.
     private func copyNote() {
-        UIPasteboard.general.string = editing.text
+        UIPasteboard.general.setItems([["public.utf8-plain-text": editing.text]], options: [.localOnly: true])
     }
 }

@@ -46,11 +46,29 @@ final class CommentDraftsTests: XCTestCase {
         XCTAssertEqual(note.text, "made-up marker 43")
         XCTAssertTrue(note.edited)
         XCTAssertNotNil(note.problem)
+        let reopened = editing()
+        XCTAssertEqual(reopened.text, "made-up marker 43", "a failed save lost the typed note")
+        XCTAssertTrue(reopened.fromBefore)
 
         var cleared = editing()
         cleared.type("")
         cleared.save { _ in .failed("disk full") }
         XCTAssertEqual(cleared.problem?.hasPrefix(L10n.tr("The note wasn't cleared.")), true, "a failed clear hid the result")
+    }
+
+    /// The same in a book: a note for a removed highlight isn't saved, and a saved one is in the document.
+    func testABookNoteIsSavedOnlyWhenItIs() throws {
+        let model = try stubBook()
+        let kept = try model.backend.addHighlight(page: nil, rects: [], cfi: "made-up-cfi-1", quote: "made-up words",
+                                                  color: HighlightPalette.defaultHex, note: "")
+        let removed = try model.backend.addHighlight(page: nil, rects: [], cfi: "made-up-cfi-2", quote: "other made-up words",
+                                                     color: HighlightPalette.defaultHex, note: "")
+        model.reloadHighlights()
+        try model.backend.deleteHighlight(id: removed.id)
+        XCTAssertEqual(model.update(removed, note: "made-up marker 48"), .gone, "a failed book comment said saved")
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.update(kept, note: "made-up marker 49"), .saved)
+        XCTAssertEqual(model.backend.currentHighlight(id: kept.id)?.note, "made-up marker 49")
     }
 
     // MARK: Only typed text
@@ -133,6 +151,21 @@ final class CommentDraftsTests: XCTestCase {
         let backend = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)
         let pdf = try XCTUnwrap(PDFDocument(data: StubPDF.blankDocument()))
         return PDFReaderModel(library: library, backend: backend, pdf: pdf)
+    }
+
+    private func stubBook() throws -> EpubReaderModel {
+        let library = StubLibraryBackend()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = dir.appendingPathComponent("Book \(UUID().uuidString.prefix(6)).pdf")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try StubPDF.blankDocument().write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let entry = try library.importFile(at: url.path(percentEncoded: false), into: "")
+        let backend = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)
+        let suite = "CommentDraftsTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        return EpubReaderModel(library: library, backend: backend, fileURL: url, appDark: false, darkPages: false, defaults: defaults)
     }
 
     private func highlighted(_ model: PDFReaderModel) throws -> DocHighlight {
