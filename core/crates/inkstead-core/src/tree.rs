@@ -537,7 +537,18 @@ impl Library {
     }
 
     fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>, unread: &mut Vec<String>) -> Result<()> {
-        let Ok((children, skipped)) = self.read_folder_checked(rel) else {
+        self.walk_into_with(rel, out, unread, &|folder| self.read_folder_checked(folder))
+    }
+
+    /// [`Self::walk_into`] with the listing of each folder from `list` (a test gives one with unreadable entries).
+    pub(crate) fn walk_into_with(
+        &self,
+        rel: &str,
+        out: &mut Vec<Scanned>,
+        unread: &mut Vec<String>,
+        list: &dyn Fn(&str) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)>,
+    ) -> Result<()> {
+        let Ok((children, skipped)) = list(rel) else {
             unread.push(rel.to_owned());
             return Ok(());
         };
@@ -547,7 +558,7 @@ impl Library {
         }
         for (child, abs, kind) in children {
             if kind == ItemKind::Folder {
-                self.walk_into(&child, out, unread)?;
+                self.walk_into_with(&child, out, unread, list)?;
             } else {
                 out.push(scanned(&child, &abs, kind));
             }

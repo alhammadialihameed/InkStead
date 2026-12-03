@@ -743,6 +743,24 @@ fn a_listing_counts_entries_it_cannot_read() {
     // Nothing skipped in a folder that reads in full.
     let (_, none) = lib.read_folder_checked("").unwrap();
     assert_eq!(none, 0);
+    // The walk reports a folder with entries it couldn't read, and still reads the rest of it.
+    std::fs::create_dir(dir.path().join("Lab")).unwrap();
+    let mut out = Vec::new();
+    let mut unread = Vec::new();
+    lib.walk_into_with("", &mut out, &mut unread, &|folder| {
+        let (listed, skipped) = lib.read_folder_checked(folder)?;
+        Ok((
+            listed,
+            if folder == "Lab" {
+                skipped + 1
+            } else {
+                skipped
+            },
+        ))
+    })
+    .unwrap();
+    assert_eq!(unread, vec!["Lab".to_owned()]);
+    assert!(out.iter().any(|s| s.path == "Plan.md"));
 }
 
 /// #1039: a todo file that a cloud provider hasn't brought to this device yet is never written over with an empty
