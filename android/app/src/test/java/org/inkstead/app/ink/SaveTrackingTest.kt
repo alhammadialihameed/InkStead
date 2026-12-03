@@ -77,4 +77,22 @@ class SaveTrackingTest {
             saves.shutdown()
         }
     }
+
+    /** A save that throws counts as failed, also for a saver that never reports its result. */
+    @Test
+    fun aSaveThatThrowsCountsAsUnsaved() {
+        val saves = ExecutorSaveScheduler()
+        try {
+            val done = CountDownLatch(1)
+            saves.schedule("block", 0) { throw IllegalStateException("can't write") }
+            saves.schedule("after", 0) { done.countDown() }
+            assertTrue(done.await(2, TimeUnit.SECONDS))
+            Thread.sleep(100)
+            assertTrue(saves.unsaved())
+            saves.saved("block", true)
+            assertFalse(saves.unsaved())
+        } finally {
+            saves.shutdown()
+        }
+    }
 }

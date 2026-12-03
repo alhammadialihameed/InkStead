@@ -189,15 +189,21 @@ class ExecutorSaveScheduler(
                 if (pending[key]?.first === future) pending.remove(key)
                 running++
             }
-            finishing(task)
+            finishing(key, task)
         }, delayMs, TimeUnit.MILLISECONDS)
         pending[key] = future to task
     }
 
-    /** Runs [task], already counted as running, and counts it off when it ends. */
-    private fun finishing(task: () -> Unit) {
+    /**
+     * Runs [task], already counted as running, and counts it off when it ends. A task that throws marks [key] as
+     * failed, so a saver that doesn't report through [saved] still counts as unsaved.
+     */
+    private fun finishing(key: String, task: () -> Unit) {
         try {
             task()
+        } catch (e: Throwable) {
+            synchronized(this) { failed.add(key) }
+            throw e
         } finally {
             synchronized(this) { running-- }
         }
@@ -214,7 +220,7 @@ class ExecutorSaveScheduler(
             if (future.cancel(false)) {
                 pending.remove(key)
                 running++
-                executor.execute { finishing(task) }
+                executor.execute { finishing(key, task) }
             }
         }
     }
