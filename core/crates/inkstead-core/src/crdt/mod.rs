@@ -92,7 +92,9 @@ pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>
 /// records one by one under `sealed:<doc>`. Works while locked; plain
 /// records of an encrypted note not sealed yet are not sent.
 pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
-    if log.vault().is_sealed(doc_id) {
+    // E5: a document with sealed records and no decryption mark is sent only sealed, also when its id is missing from
+    // the sealed set.
+    if log.vault().is_sealed(doc_id) || log.stays_sealed(doc_id)? {
         let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
         return Ok(log
             .sealed_records(doc_id)?

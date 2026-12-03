@@ -1622,3 +1622,21 @@ fn an_unproven_note_reads_as_locked_while_locked() {
     d.lib.log().vault().remove_sealed(id.as_str());
     assert!(matches!(d.lib.log().read_doc(&doc_id), Err(Error::Locked)));
 }
+
+/// E5 (design test 5, sending): unlocked, a note with sealed records whose id is missing from the sealed set is sent
+/// only as its sealed records, never as plain state.
+#[test]
+fn an_unproven_note_is_sent_only_sealed() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.log().vault().remove_sealed(id.as_str());
+    assert!(d.lib.log().vault().is_unlocked());
+    let out = crate::crdt::outgoing_state(d.lib.log(), &doc).unwrap();
+    assert!(!out.is_empty());
+    assert!(out.iter().all(|(wire, data)| {
+        *wire == format!("{SEALED_PREFIX}{doc}") && !contains(data, SECRET.as_bytes())
+    }));
+}

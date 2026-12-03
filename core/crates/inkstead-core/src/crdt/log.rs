@@ -673,6 +673,17 @@ impl CrdtLog {
 
     /// The sealed records of `doc_id` as stored, for sending to other
     /// devices without unlocking.
+    /// E5: true when `doc_id` has sealed records and the marks don't prove it was decrypted since its last sealing.
+    /// It's then treated as sealed, also when its id is missing from the sealed set.
+    pub(crate) fn stays_sealed(&self, doc_id: &str) -> Result<bool> {
+        let any_sealed = self.with_index(|i| {
+            i.docs
+                .get(doc_id)
+                .is_some_and(|locs| locs.iter().any(|l| l.kind == RecordKind::Sealed as u8))
+        })?;
+        Ok(any_sealed && !proven(doc_id, &crate::vault::marks::opened_items(self)))
+    }
+
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
         let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
         let mut out = Vec::new();
