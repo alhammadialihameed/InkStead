@@ -451,6 +451,12 @@ impl InkNote {
             .map(crate::sync::text_edits)
             .unwrap_or_default()
     }
+
+    /// True while edits from other devices wait for `take_remote_edits`.
+    /// Asking applies nothing and takes nothing.
+    pub fn has_remote_edits(&self) -> bool {
+        self.inner.has_remote_edits()
+    }
 }
 
 #[uniffi::export]

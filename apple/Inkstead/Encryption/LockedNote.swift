@@ -55,7 +55,8 @@ extension LockedNoteFiles {
 struct LockedNoteProblem: Error {}
 
 /// The text of one new quick note written while locked (UI-26). It saves only to that note. When the note has gone,
-/// changed somewhere else, or another note has its name, the text goes to a new note instead.
+/// changed somewhere else (its file, or an edit from another device waiting in it), or another note has its name, the
+/// text goes to a new note instead.
 @MainActor
 @Observable
 final class LockedNoteModel {
@@ -106,7 +107,8 @@ final class LockedNoteModel {
         guard entry.kind == .note else { throw LockedNoteProblem() }
         let note = try files.open(entry.path)
         let text = note.text()
-        guard note.path == entry.path, isNew(text), let data = files.data(entry.path) else { throw LockedNoteProblem() }
+        guard note.path == entry.path, isNew(text), !note.hasRemoteEdits(),
+              let data = files.data(entry.path) else { throw LockedNoteProblem() }
         return (note, text, data)
     }
 
@@ -178,9 +180,10 @@ final class LockedNoteModel {
         note.text() == applied && (try? files.open(note.path))?.text() == applied
     }
 
-    /// Nothing else wrote the file. A save that failed at the end may have written it already.
+    /// Nothing else wrote the file, and no edit from another device waits in the open note. A save that failed at
+    /// the end may have written the file already. A waiting edit isn't taken here: it stays for the note's editor.
     private var isFileUnchanged: Bool {
-        guard let now = files.data(note.path) else { return false }
+        guard !note.hasRemoteEdits(), let now = files.data(note.path) else { return false }
         return now == fileData || now == Data(applied.utf8)
     }
 }

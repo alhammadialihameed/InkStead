@@ -40,6 +40,15 @@ final class LockedNoteTests: XCTestCase {
         var made = 0
         var failsSave = false
         var failsMake = false
+        /// As in the core: a document that's open again gives back the same note.
+        var notes: [ObjectIdentifier: Note] = [:]
+
+        func note(_ doc: Doc) -> Note {
+            if let open = notes[ObjectIdentifier(doc)] { return open }
+            let open = Note(doc, self)
+            notes[ObjectIdentifier(doc)] = open
+            return open
+        }
 
         func add(_ path: String, _ text: String) {
             docs[path] = Doc(path, text)
@@ -50,7 +59,10 @@ final class LockedNoteTests: XCTestCase {
     }
 
     private final class Note: NoteBackend {
-        let doc: Doc, disk: Disk
+        let doc: Doc
+        unowned let disk: Disk
+        /// Edits from another device, waiting as in the core until the note's editor takes them.
+        var waitingEdits: [RemoteTextEdit] = []
         init(_ doc: Doc, _ disk: Disk) { self.doc = doc; self.disk = disk }
         var path: String { doc.path }
         var title: String { LibraryPath.stem(doc.path) }
@@ -67,7 +79,11 @@ final class LockedNoteTests: XCTestCase {
             if disk.failsSave { throw LockedNoteProblem() }
             disk.data[doc.path] = Data(doc.text.utf8)
         }
-        func takeRemoteEdits() -> [RemoteTextEdit] { [] }
+        func takeRemoteEdits() -> [RemoteTextEdit] {
+            defer { waitingEdits = [] }
+            return waitingEdits
+        }
+        func hasRemoteEdits() -> Bool { !waitingEdits.isEmpty }
     }
 
     private func entry(_ path: String, kind: EntryKind = .note) -> LibraryEntry {
@@ -78,7 +94,7 @@ final class LockedNoteTests: XCTestCase {
     private func files(_ disk: Disk) -> LockedNoteFiles {
         LockedNoteFiles(open: { path in
             guard let doc = disk.docs[path] else { throw LockedNoteProblem() }
-            return Note(doc, disk)
+            return disk.note(doc)
         }, data: { disk.data[$0] }, make: {
             if disk.failsMake { throw LockedNoteProblem() }
             disk.made += 1
@@ -106,8 +122,8 @@ final class LockedNoteTests: XCTestCase {
 
     // MARK: Encrypted notes
 
-    /// An encrypted quick note changed elsewhere before Done: its decrypted text shows the change, so the text goes to
-    /// a new note instead of over the other change.
+    /// An encrypted quick note changed elsewhere before Done: its sealed bytes on disk show the change, so the text
+    /// goes to a new note instead of over the other change.
     @MainActor
     func testAnEncryptedNoteChangedElsewhereIsNotWrittenOver() throws {
         let disk = Disk()
@@ -121,11 +137,62 @@ final class LockedNoteTests: XCTestCase {
         let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
         // Another device's save: new sealed bytes; the open note's text is the same as before.
         disk.data[secret] = Data("made-up sealed bytes 2".utf8)
+        XCTAssertTrue(try encrypted.open(secret) as AnyObject === encrypted.open(secret) as AnyObject)
         XCTAssertEqual(try encrypted.open(secret).text(), start)
         model.edited("# Quick\nmade-up typed text")
         XCTAssertTrue(model.save())
         XCTAssertEqual(disk.data[secret], Data("made-up sealed bytes 2".utf8), "the encrypted note was written over")
         XCTAssertTrue(model.movedToNewNote)
+    }
+
+    /// An edit from another device that waits in the open note, with the file not yet written: the text goes to a new
+    /// note, and the waiting edit stays for the note's editor.
+    @MainActor
+    func testAnEncryptedNoteWithAnEditWaitingFromElsewhereIsNotWrittenOver() throws {
+        let disk = Disk()
+        let secret = "Inbox/Quick.md.age"
+        disk.add(secret, start)
+        let encrypted = encryptedFiles(disk)
+        let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
+        let sealed = disk.data[secret]
+        let open = try XCTUnwrap(try encrypted.open(secret) as? Note)
+        open.waitingEdits = [RemoteTextEdit(start: start.utf16.count, length: 0, text: "made-up edit from elsewhere")]
+        model.edited("# Quick\nmade-up typed text")
+        XCTAssertTrue(model.save())
+        XCTAssertEqual(disk.data[secret], sealed, "the encrypted note was written over")
+        XCTAssertEqual(open.text(), start)
+        XCTAssertTrue(model.movedToNewNote)
+        XCTAssertEqual(open.waitingEdits.count, 1, "the waiting edit was taken")
+    }
+
+    /// The sealed bytes can't be read any more: that counts as changed, so nothing is written over.
+    @MainActor
+    func testAnEncryptedNoteThatCantBeReadIsNotWrittenOver() throws {
+        let disk = Disk()
+        let secret = "Inbox/Quick.md.age"
+        disk.add(secret, start)
+        var unreadable = false
+        let base = files(disk)
+        let encrypted = LockedNoteFiles(open: base.open, fileURL: { URL(fileURLWithPath: "/made-up/" + $0) }, make: base.make,
+                                        read: { url in
+                                            let path = String(url.path(percentEncoded: false).dropFirst("/made-up/".count))
+                                            return unreadable && path == secret ? nil : disk.data[path]
+                                        })
+        let model = try LockedNoteModel(entry: entry(secret), files: encrypted, center: NotificationCenter())
+        let sealed = disk.data[secret]
+        unreadable = true
+        model.edited("# Quick\nmade-up typed text")
+        XCTAssertTrue(model.save())
+        XCTAssertEqual(disk.data[secret], sealed, "the encrypted note was written over")
+        XCTAssertEqual(try encrypted.open(secret).text(), start)
+        XCTAssertTrue(model.movedToNewNote)
+    }
+
+    /// Files for an encrypted note, read through the app's own disk check, as in the app.
+    private func encryptedFiles(_ disk: Disk) -> LockedNoteFiles {
+        let base = files(disk)
+        return LockedNoteFiles(open: base.open, fileURL: { URL(fileURLWithPath: "/made-up/" + $0) }, make: base.make,
+                               read: { url in disk.data[String(url.path(percentEncoded: false).dropFirst("/made-up/".count))] })
     }
 
     // MARK: Which note shows
