@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import BuildProfile from 'BuildProfile';
+import { failLibraryOpenForTest } from '../core/CoreBridge';
 import { StudyReminder } from '../study/StudyReminder';
 import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
@@ -59,6 +60,7 @@ export default class EntryAbility extends UIAbility {
     DisplaySettings.init(this.context);
     AppSettings.init(this.context);
     this.testLanguage(want);
+    this.testClosedLibrary(want);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
     this.route(want.uri);
@@ -84,6 +86,7 @@ export default class EntryAbility extends UIAbility {
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     this.testLanguage(want);
     this.testScan(want);
+    this.testClosedLibrary(want);
     this.route(want.uri);
     IntentRouter.handle(want);
     receiveSharedWebPage(want);
@@ -112,7 +115,15 @@ export default class EntryAbility extends UIAbility {
    * Flow 10's device test scans pictures from a folder instead of the camera (`--pb scan.samples <folder>`, debug
    * builds only): the scan view opens on them, as New › Scan would.
    */
-  private testScan(want: Want): void {
+  /** Debug builds only: `--pb library.failOpen 1` makes the next open of the library fail (STUB-1's device test). */
+  private testClosedLibrary(want: Want): void {
+    if (!BuildProfile.DEBUG || want.parameters?.['library.failOpen'] !== '1') {
+      return;
+    }
+    failLibraryOpenForTest();
+  }
+
+    private testScan(want: Want): void {
     const folder = want.parameters?.['scan.samples'];
     if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {
       return;

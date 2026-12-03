@@ -3,6 +3,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
+import { StubLibrary } from '../main/ets/core/StubCore';
+import { openOrClosed } from '../main/ets/core/LibraryChoice';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
 
@@ -31,6 +33,24 @@ export default function closedLibraryTest() {
       const lib: InkLibrary = new ClosedLibrary();
       expect(notOpen(() => lib.createNote('', 'CANARY-TEXT'))).assertTrue();
       expect(notOpen(() => lib.listFolder('', BY_NAME))).assertTrue();
+    });
+
+    it('aLibraryThatFailsToOpenIsNeverTheSample', 0, () => {
+      const sample = (): InkLibrary => StubLibrary.withSamples();
+      const fails = (): InkLibrary => {
+        throw new Error('CANARY-TEXT cannot open');
+      };
+      // The native core and an open that fails: the closed library, with the reason.
+      const closed = openOrClosed(true, fails, sample);
+      expect(closed.lib instanceof ClosedLibrary).assertTrue();
+      expect(closed.failure).assertEqual('CANARY-TEXT cannot open');
+      // An open that works is the library itself.
+      const real = new StubLibrary();
+      const opened = openOrClosed(true, (): InkLibrary => real, sample);
+      expect(opened.lib === real).assertTrue();
+      expect(opened.failure).assertEqual('');
+      // Only a build without the native core gets the sample.
+      expect(openOrClosed(false, fails, sample).lib instanceof StubLibrary).assertTrue();
     });
   });
 }

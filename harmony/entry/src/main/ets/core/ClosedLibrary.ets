@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Made by tools/design/gen_closed_library.py from the binding's index.d.ts. Don't edit; run it again.
+// Made by tools/design/gen_closed_library.py from the binding's index.d.ts, and checked by it in the
+// design rules (--check). Don't edit by hand: run it again.
 
 import {
   AgendaItem,
@@ -17,6 +18,7 @@ import {
   CardMark,
   CardStateInfo,
   CardSyntax,
+  CatalogFont,
   CloudAuthRequest,
   CloudDevice,
   CloudFolderStatus,
@@ -45,6 +47,7 @@ import {
   InkPage,
   Invite,
   JoinRequest,
+  KeptFont,
   LanAdapter,
   LanPeer,
   LibraryItem,
@@ -132,7 +135,9 @@ import {
   VoiceConversation,
   VoiceMessage,
   VoiceNoteStart,
+  WebDavAccount,
   WebNote,
+  WebRefresh,
   Workspace
 } from 'libinkstead_ohos.so';
 
@@ -557,6 +562,30 @@ export class ClosedLibrary implements InkLibrary {
     throw new LibraryNotOpen();
   }
 
+  setBackupFolder(folder: string, label: string): BackupSettings {
+    throw new LibraryNotOpen();
+  }
+
+  enableWebdavSync(url: string, user: string, password: string, deviceName: string, platform: string): Promise<SyncStatus> {
+    throw new LibraryNotOpen();
+  }
+
+  webdavSyncAccount(): WebDavAccount | null {
+    throw new LibraryNotOpen();
+  }
+
+  webdavNeedsHttps(): boolean {
+    throw new LibraryNotOpen();
+  }
+
+  syncSecretsMissing(): boolean {
+    throw new LibraryNotOpen();
+  }
+
+  syncSecretsUnavailable(): boolean {
+    throw new LibraryNotOpen();
+  }
+
   encryptionStatus(): EncryptionStatus {
     throw new LibraryNotOpen();
   }
@@ -657,11 +686,19 @@ export class ClosedLibrary implements InkLibrary {
     throw new LibraryNotOpen();
   }
 
+  mergeWebNote(path: string): Promise<WebRefresh> {
+    throw new LibraryNotOpen();
+  }
+
   queueWebPage(url: string, parent: string): void {
     throw new LibraryNotOpen();
   }
 
   pendingWebPages(): PendingWebPage[] {
+    throw new LibraryNotOpen();
+  }
+
+  savePendingWebPages(): Promise<WebNote[]> {
     throw new LibraryNotOpen();
   }
 
@@ -1722,6 +1759,42 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   focusStatus(): FocusRecord | null {
+    throw new LibraryNotOpen();
+  }
+
+  refreshFontManifest(baseUrl?: string | null): Promise<number> {
+    throw new LibraryNotOpen();
+  }
+
+  setFontManifest(json: ArrayBuffer, signature: string): number {
+    throw new LibraryNotOpen();
+  }
+
+  fontCatalog(query: string, group: string): CatalogFont[] {
+    throw new LibraryNotOpen();
+  }
+
+  downloadFont(id: string, baseUrl?: string | null): Promise<number> {
+    throw new LibraryNotOpen();
+  }
+
+  keptFonts(): KeptFont[] {
+    throw new LibraryNotOpen();
+  }
+
+  removeUnusedFonts(): number {
+    throw new LibraryNotOpen();
+  }
+
+  removeFont(id: string): void {
+    throw new LibraryNotOpen();
+  }
+
+  fontsOverMobileData(): boolean {
+    throw new LibraryNotOpen();
+  }
+
+  setFontsOverMobileData(on: boolean): void {
     throw new LibraryNotOpen();
   }
 }

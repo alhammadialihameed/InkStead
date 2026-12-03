@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
+import BuildProfile from 'BuildProfile';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, {
@@ -32,6 +33,8 @@ import {
   StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
 } from './StubCore';
 import { ClosedLibrary } from './ClosedLibrary';
+import { openOrClosed } from './LibraryChoice';
+import { OpenFailureStore } from './OpenFailureStore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
@@ -344,7 +347,8 @@ function prepare(lib: InkLibrary, indexDir: string): void {
 
 /** The library the app has open, or undefined before the app opened one (ORG-20 actions). */
 export function openedLibrary(): InkLibrary | undefined {
-  return library;
+  // A library that couldn't be opened isn't one (STUB-1).
+  return isLibraryOpen() ? library : undefined;
 }
 
 /**
@@ -359,52 +363,74 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
   if (library !== undefined) {
     return library;
   }
-  if (hasNativeLibrary()) {
-    try {
-      let lib: InkLibrary;
-      const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
-      if (dirs.cloudFolder && hasNativeCloudFolder()) {
-        keysReady(dirs.keys);
-        lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
-      } else if (deviceId.length > 0) {
-        keysReady(dirs.keys);
-        lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
-      } else {
-        lib = inkstead.openLibrary(dirs.library);
-      }
-      library = lib;
-      nativeLibrary = true;
-      rootPath = dirs.library;
-      // Performance runs: the same 50 pages of handwriting on every device.
-      if (PerfTrace.seedRequested) {
-        PerfTrace.begin('seed performance notebook');
-        lib.seedPerfNotebook(50);
-        PerfTrace.end('seed performance notebook');
-      }
-      prepare(lib, dirs.index);
-      return lib;
-    } catch (e) {
-      hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
-      if (dirs.cloudFolder) {
-        // The folder is out of reach (permission gone, folder removed): the library on this
-        // tablet stands in, and Settings › Library location offers to pick the folder again.
-        folderUnreachable = true;
-        const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
-        return openInkLibrary(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
-      }
-      // Never the sample, and never another library: nothing is saved anywhere until it opens.
-      const why = errorText(e);
-      openFailure = why.length > 0 ? why : 'unknown';
-      library = new ClosedLibrary();
-      nativeLibrary = false;
-      rootPath = '';
-      return library;
-    }
+  const choice = openOrClosed(hasNativeLibrary(), () => openNative(dirs), (): InkLibrary => {
+    const stub = StubLibrary.withSamples();
+    stub.inCloudFolder = dirs.cloudFolder;
+    return stub;
+  });
+  library = choice.lib;
+  openFailure = choice.failure;
+  if (choice.failure.length > 0) {
+    // Never the sample, and never another library: nothing is saved anywhere until it opens.
+    hilog.error(0x0000, 'Inkstead', 'core: the library could not be opened: %{public}s', choice.failure);
+    nativeLibrary = false;
+    rootPath = '';
   }
-  const stub = StubLibrary.withSamples();
-  stub.inCloudFolder = dirs.cloudFolder;
-  library = stub;
   return library;
+}
+
+/** Debug builds only: the next open fails, for the device test of a library that can't be opened. */
+let failNextOpen: boolean = false;
+
+export function failLibraryOpenForTest(): void {
+  if (BuildProfile.DEBUG) {
+    failNextOpen = true;
+  }
+}
+
+/**
+ * Opens the native library in `dirs`; throws when it can't. A cloud folder that can't be opened gives the library on
+ * this tablet, and Settings › Library location says so (STUB-2).
+ */
+function openNative(dirs: LibraryDirs): InkLibrary {
+  if (BuildProfile.DEBUG && failNextOpen) {
+    failNextOpen = false;
+    throw new Error('the library could not be opened (debug test)');
+  }
+  try {
+    let lib: InkLibrary;
+    const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
+    if (dirs.cloudFolder && hasNativeCloudFolder()) {
+      keysReady(dirs.keys);
+      lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
+    } else if (deviceId.length > 0) {
+      keysReady(dirs.keys);
+      lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
+    } else {
+      lib = inkstead.openLibrary(dirs.library);
+    }
+    library = lib;
+    nativeLibrary = true;
+    rootPath = dirs.library;
+    // Performance runs: the same 50 pages of handwriting on every device.
+    if (PerfTrace.seedRequested) {
+      PerfTrace.begin('seed performance notebook');
+      lib.seedPerfNotebook(50);
+      PerfTrace.end('seed performance notebook');
+    }
+    prepare(lib, dirs.index);
+    return lib;
+  } catch (e) {
+    hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
+    if (dirs.cloudFolder) {
+      // The folder is out of reach (permission gone, folder removed): the library on this
+      // tablet stands in, and Settings › Library location offers to pick the folder again.
+      folderUnreachable = true;
+      const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
+      return openNative(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
+    }
+    throw e as Error;
+  }
 }
 
 
@@ -419,7 +445,10 @@ export function appLibrary(context: common.Context): InkLibrary {
       DeviceSettings.setSampleFolder(sample);
     }
   }
-  return openInkLibrary(dirs);
+  const lib = openInkLibrary(dirs);
+  // Other processes (backup work) see it too, and wait (STUB-1).
+  OpenFailureStore.set(context, libraryOpenFailed());
+  return lib;
 }
 
 /** True once the app's library has been opened. A library that couldn't be opened doesn't count (STUB-1). */

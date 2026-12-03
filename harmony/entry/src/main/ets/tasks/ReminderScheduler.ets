@@ -5,7 +5,7 @@ import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { errorText } from '../core/CoreBridge';
+import { errorText, libraryOpenFailed } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { Reminder } from 'libinkstead_ohos.so';
@@ -91,6 +91,10 @@ export class ReminderScheduler {
   static async sync(context: common.UIAbilityContext): Promise<void> {
     if (ReminderScheduler.busy) {
       ReminderScheduler.again = true;
+      return;
+    }
+    if (libraryOpenFailed()) {
+      // STUB-1: nothing is planned, cancelled or saved while the library can't be opened.
       return;
     }
     ReminderScheduler.busy = true;

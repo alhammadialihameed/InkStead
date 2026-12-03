@@ -27,8 +27,14 @@ class GenTest(unittest.TestCase):
         text = gen.render(DTS)
         for name in ["id(): string", "list(path: string, sort: Foo): Foo[]", "save(): Promise<void>"]:
             self.assertIn(f"  {name} {{\n    throw new LibraryNotOpen();\n  }}", text)
-        self.assertNotIn("optional(", text)
-        self.assertNotIn("  later", text)
+        # Optional members throw too: `lib.optional?.()` must not read as "not supported".
+        self.assertIn("  optional(x: number): void {\n    throw new LibraryNotOpen();\n  }", text)
+        self.assertIn("  later(): void {\n    throw new LibraryNotOpen();\n  }", text)
+        self.assertEqual(gen.bodies_only_throw(text), [])
+
+    def test_a_member_that_returns_is_found(self):
+        text = gen.render(DTS).replace("  id(): string {\n    throw new LibraryNotOpen();", "  id(): string {\n    return '';")
+        self.assertEqual(gen.bodies_only_throw(text), ["id"])
         self.assertIn("  Foo,\n  InkLibrary\n} from 'libinkstead_ohos.so';", text)
 
     def test_the_real_interface_is_covered(self):

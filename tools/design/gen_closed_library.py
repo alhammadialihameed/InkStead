@@ -3,10 +3,12 @@
 
 When the library can't be opened, the app gets a ClosedLibrary instead of an in-memory sample library. Each of its
 methods throws `LibraryNotOpen`, so nothing can be saved into memory as if it were the library, and no read looks like
-an empty library to code that acts on it. Optional members (`name?:`) are left out, as the interface allows.
+an empty library to code that acts on it. Optional members (`name?(…)` and `name?: (…) => …`) are made too, so that a
+caller's `lib.name?.()` throws as well instead of reading "not supported" or "nothing there".
 
     python3 tools/design/gen_closed_library.py          # writes the file
-    python3 tools/design/gen_closed_library.py --check  # fails when the file isn't what the interface gives now
+    python3 tools/design/gen_closed_library.py --check  # fails when the file isn't what the interface gives now, or
+                                                        # when any of its methods does anything but throw
 """
 import pathlib
 import re
@@ -44,16 +46,25 @@ def members(dts: str) -> list:
 
 
 def methods(dts: str) -> list:
-    """(name, params, return type) of each required method."""
+    """(name, params, return type) of each method, the optional ones and optional function properties included."""
     out = []
     for m in members(dts):
-        found = re.match(r"^([A-Za-z_$][\w$]*)\s*\((.*)\)\s*:\s*(.+);$", m)
+        found = (re.match(r"^([A-Za-z_$][\w$]*)\??\s*\((.*)\)\s*:\s*(.+);$", m) or
+                 re.match(r"^([A-Za-z_$][\w$]*)\?\s*:\s*\((.*)\)\s*=>\s*(.+);$", m))
         if found is None:
-            if re.match(r"^[A-Za-z_$][\w$]*\?\s*[:(]", m):
-                continue  # optional
             raise SystemExit(f"not a method: {m}")
         out.append((found.group(1), found.group(2).strip(), found.group(3).strip()))
     return out
+
+
+def bodies_only_throw(text: str) -> list:
+    """The ClosedLibrary members whose body is anything but the one throw."""
+    cls = text[text.index("export class ClosedLibrary"):]
+    bad = []
+    for found in re.finditer(r"^  ([A-Za-z_$][\w$]*)\(.*?\{\n(.*?)^  \}", cls, re.S | re.M):
+        if found.group(2) != "    throw new LibraryNotOpen();\n":
+            bad.append(found.group(1))
+    return bad
 
 
 def exported_types(dts: str) -> set:
@@ -71,7 +82,8 @@ def render(dts: str) -> str:
     used.add("InkLibrary")
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
-        "// Made by tools/design/gen_closed_library.py from the binding's index.d.ts. Don't edit; run it again.",
+        "// Made by tools/design/gen_closed_library.py from the binding's index.d.ts, and checked by it in the",
+        "// design rules (--check). Don't edit by hand: run it again.",
         "",
         "import {",
         "  " + ",\n  ".join(sorted(used, key=str.lower)),
@@ -108,6 +120,10 @@ def main() -> int:
     if "--check" in sys.argv:
         if not out.exists() or out.read_text() != text:
             print(f"{OUT} doesn't match {DTS}: run tools/design/gen_closed_library.py", file=sys.stderr)
+            return 1
+        bad = bodies_only_throw(out.read_text())
+        if bad:
+            print(f"{OUT}: these don't only throw: {', '.join(bad)}", file=sys.stderr)
             return 1
         print(f"{OUT} matches {DTS} ({len(methods(dts))} methods)")
         return 0
