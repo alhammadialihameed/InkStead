@@ -129,12 +129,14 @@ final class CommentDraftsTests: XCTestCase {
         XCTAssertNil(drafts.text(path: "Made up.pdf", highlightID: "h1"))
     }
 
-    /// Deleting the highlight takes its draft along.
-    func testDeletingTheHighlightForgetsItsDraft() {
+    /// Deleting the highlight takes its draft along, but only once the delete worked.
+    func testDeletingTheHighlightForgetsItsDraftOnlyWhenDeleted() {
         var note = editing()
         note.type("made-up marker 47")
         note.save { _ in .failed("x") }
-        editing().forget()
+        editing().deleted(false)
+        XCTAssertEqual(drafts.text(path: "Made up.pdf", highlightID: "h1"), "made-up marker 47", "a failed delete lost the note")
+        editing().deleted(true)
         XCTAssertNil(drafts.text(path: "Made up.pdf", highlightID: "h1"))
     }
 

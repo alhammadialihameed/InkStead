@@ -108,8 +108,9 @@ struct CommentEditing {
         problem = nil
     }
 
-    /// The highlight was deleted: its draft goes with it.
-    func forget() {
+    /// Delete ended: only a deleted highlight takes its draft along. A delete that failed keeps the note.
+    func deleted(_ ok: Bool) {
+        guard ok else { return }
         drafts.clear(path: path, highlightID: highlightID)
     }
 }

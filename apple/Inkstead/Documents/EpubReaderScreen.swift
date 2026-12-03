@@ -303,14 +303,18 @@ final class EpubReaderModel: EpubNavigatorEvents {
         }
     }
 
-    func delete(_ highlight: DocHighlight) {
+    /// Deletes the highlight; false when that didn't work (the error shows).
+    @discardableResult
+    func delete(_ highlight: DocHighlight) -> Bool {
         do {
             try backend.deleteHighlight(id: highlight.id)
             if activeHighlight?.id == highlight.id { activeHighlight = nil }
             reloadHighlights()
             toast = L10n.tr("Highlight removed")
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -2028,10 +2032,11 @@ struct EpubHighlightSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                // The note that wasn't saved goes only once the highlight is really deleted; otherwise it stays.
                 closing = true
-                editing.forget()
-                model.delete(current)
-                dismiss()
+                let deleted = model.delete(current)
+                editing.deleted(deleted)
+                if deleted { dismiss() } else { closing = false }
             } label: {
                 Image(systemName: "trash")
                     .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)

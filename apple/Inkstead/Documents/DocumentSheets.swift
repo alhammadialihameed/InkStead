@@ -118,10 +118,11 @@ struct HighlightEditorSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                // The note that wasn't saved goes only once the highlight is really deleted; otherwise it stays.
                 closing = true
-                editing.forget()
-                model.delete(current)
-                dismiss()
+                let deleted = model.delete(current)
+                editing.deleted(deleted)
+                if deleted { dismiss() } else { closing = false }
             } label: {
                 Image(systemName: "trash")
                     .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)

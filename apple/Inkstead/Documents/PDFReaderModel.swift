@@ -626,14 +626,18 @@ final class PDFReaderModel {
         }
     }
 
-    func delete(_ highlight: DocHighlight) {
+    /// Deletes the highlight; false when that didn't work (the error shows).
+    @discardableResult
+    func delete(_ highlight: DocHighlight) -> Bool {
         do {
             try backend.deleteHighlight(id: highlight.id)
             if activeHighlight?.id == highlight.id { activeHighlight = nil }
             reloadHighlights(pages: highlight.page.map { [$0] })
             toast = L10n.tr("Highlight removed")
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
