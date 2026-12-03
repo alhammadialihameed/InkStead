@@ -951,6 +951,46 @@ mod tests {
         assert_eq!(note_of(&m, &txn), "newer");
     }
 
+    /// CMT-8: a note stored as a plain string (older files) is what the expected-note check compares, so a change made
+    /// against it is saved, and one made against anything else is refused.
+    #[test]
+    fn a_plain_string_note_is_checked_and_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = crate::Library::open_with(
+            dir.path(),
+            crate::OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let ann = AnnDoc::load(lib.log(), "ann-plain-note".into()).unwrap();
+        {
+            let mut txn = ann.state.doc.transact_mut();
+            let m = ann.annotations.insert(
+                &mut txn,
+                "h1",
+                nested(vec![("kind", any_string("highlight"))]),
+            );
+            m.insert(&mut txn, "note", any_string("older"));
+        }
+        assert_eq!(
+            ann.update_annotation_if("h1", None, "mine", "CANARY-TEXT other", 1),
+            Some(false)
+        );
+        assert_eq!(
+            ann.update_annotation_if("h1", None, "mine", "older", 2),
+            Some(true)
+        );
+        let txn = ann.state.doc.transact();
+        let Some(Out::YMap(m)) = ann.annotations.get(&txn, "h1") else {
+            panic!("the annotation is gone");
+        };
+        assert_eq!(note_of(&m, &txn), "mine");
+    }
+
     #[test]
     fn set_text_keeps_surrogates_whole() {
         let doc = crate::crdt::new_doc();
