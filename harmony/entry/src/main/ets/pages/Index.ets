@@ -24,6 +24,8 @@ import {
   appLibrary, errorText, libraryFolderUnreachable, libraryOpenFailed, refreshIndex, reopenAppLibrary, repairRecordings
 } from '../core/CoreBridge';
 import { InkButton, InkButtonVariant } from 'inkdesign';
+import { ClosedScreen, ClosedScreenActions } from '../core/LibraryChoice';
+import { LibraryLocation, PickedFolder } from '../location/LibraryLocation';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
@@ -269,7 +271,8 @@ struct Index {
         .fontWeight(FontWeights.title)
         .fontColor(inkColors(this.colorMode).onSurface)
         .textAlign(TextAlign.Center)
-      Text($r('app.string.library_closed_text'))
+      Text(this.closedScreen().offersOtherPlaces ? $r('app.string.library_closed_folder_text') :
+        $r('app.string.library_closed_text'))
         .fontSize(TypeSize.body)
         .fontColor(inkColors(this.colorMode).onSurfaceMuted)
         .textAlign(TextAlign.Center)
@@ -279,6 +282,21 @@ struct Index {
         controlId: 'libraryTryAgain',
         onTap: () => this.tryLibraryAgain()
       })
+      // STUB-2: a picked cloud folder that can't be opened. The tablet's library opens only on this tap.
+      if (this.closedScreen().offersOtherPlaces) {
+        InkButton({
+          label: $r('app.string.library_choose_folder_again'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'libraryChooseFolderAgain',
+          onTap: () => this.chooseLibraryFolderAgain()
+        })
+        InkButton({
+          label: $r('app.string.library_use_tablet'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'libraryUseTablet',
+          onTap: () => this.useTabletLibrary()
+        })
+      }
     }
     .width('100%')
     .height('100%')
@@ -288,12 +306,61 @@ struct Index {
     .id('libraryClosed')
   }
 
+  /** What the closed screen's buttons do (STUB-2); nothing runs until one is tapped. */
+  private closedScreen(): ClosedScreen {
+    const context = getContext(this);
+    const actions: ClosedScreenActions = {
+      tryAgain: (): boolean => {
+        reopenAppLibrary(context);
+        return !libraryOpenFailed();
+      },
+      chooseFolder: async (): Promise<boolean> => {
+        const folder: PickedFolder | undefined =
+          await LibraryLocation.pick(context as common.UIAbilityContext);
+        if (folder === undefined) {
+          return false;
+        }
+        await LibraryLocation.open(context, folder, null);
+        return !libraryOpenFailed();
+      },
+      useTablet: (): boolean => {
+        LibraryLocation.useDevice(context);
+        return !libraryOpenFailed();
+      }
+    };
+    return new ClosedScreen(DeviceSettings.libraryInCloudFolder(), actions);
+  }
+
   private tryLibraryAgain(): void {
-    reopenAppLibrary(getContext(this));
-    if (libraryOpenFailed()) {
+    if (!this.closedScreen().tapTryAgain()) {
       this.toast($r('app.string.library_still_closed'));
       return;
     }
+    this.libraryOpened();
+  }
+
+  private chooseLibraryFolderAgain(): void {
+    this.closedScreen().tapChooseFolder().then((opened: boolean) => {
+      if (opened) {
+        this.libraryOpened();
+      }
+    }).catch((e: Error) => {
+      this.toast($r('app.string.library_not_switched', errorText(e)));
+    });
+  }
+
+  private useTabletLibrary(): void {
+    try {
+      if (this.closedScreen().tapUseTablet()) {
+        this.libraryOpened();
+      }
+    } catch (e) {
+      this.toast($r('app.string.library_not_switched', errorText(e)));
+    }
+  }
+
+  /** The library is open after the closed screen: the app starts as it would have. */
+  private libraryOpened(): void {
     this.libraryClosed = false;
     this.setUp();
   }

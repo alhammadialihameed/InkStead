@@ -3019,6 +3019,22 @@
     {
       "name": "library_still_closed",
       "value": "The library still can't be opened."
+    },
+    {
+      "name": "library_closed_folder_text",
+      "value": "Your library is in a folder Inkstead can't reach right now. You can choose the folder again, or use the library on this tablet. That's a different library: it doesn't have the notes in the folder."
+    },
+    {
+      "name": "library_choose_folder_again",
+      "value": "Choose the folder again"
+    },
+    {
+      "name": "library_use_tablet",
+      "value": "Use the library on this tablet"
+    },
+    {
+      "name": "library_not_switched",
+      "value": "The library couldn't be switched: %s"
     }
   ]
 }

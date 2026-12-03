@@ -4,7 +4,9 @@ import { describe, expect, it } from '@ohos/hypium';
 import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
 import { StubLibrary } from '../main/ets/core/StubCore';
-import { LibraryPlace, libraryPlace, openInPlace, openOrClosed } from '../main/ets/core/LibraryChoice';
+import {
+  ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed
+} from '../main/ets/core/LibraryChoice';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
 
@@ -67,6 +69,40 @@ export default function closedLibraryTest() {
       }
       expect(thrown).assertFalse();
       expect(refused).assertTrue();
+    });
+
+    it('theTabletLibraryOpensOnlyOnItsTap', 0, async () => {
+      const taps: string[] = [];
+      const actions: ClosedScreenActions = {
+        tryAgain: (): boolean => {
+          taps.push('again');
+          return false;
+        },
+        chooseFolder: async (): Promise<boolean> => {
+          taps.push('folder');
+          return true;
+        },
+        useTablet: (): boolean => {
+          taps.push('tablet');
+          return true;
+        }
+      };
+      // A cloud folder: the screen offers both, and nothing opens until a tap.
+      const screen = new ClosedScreen(true, actions);
+      expect(screen.offersOtherPlaces).assertTrue();
+      expect(taps.length).assertEqual(0);
+      expect(screen.tapTryAgain()).assertFalse();
+      expect(taps.join()).assertEqual('again');
+      expect(await screen.tapChooseFolder()).assertTrue();
+      expect(screen.tapUseTablet()).assertTrue();
+      expect(taps.join()).assertEqual('again,folder,tablet');
+      // The library on this tablet that couldn't open: no other place is offered, and none opens.
+      taps.length = 0;
+      const plain = new ClosedScreen(false, actions);
+      expect(plain.offersOtherPlaces).assertFalse();
+      expect(plain.tapUseTablet()).assertFalse();
+      expect(await plain.tapChooseFolder()).assertFalse();
+      expect(taps.length).assertEqual(0);
     });
 
     it('aCloudFolderThatCantOpenIsNeverAnotherLibrary', 0, () => {

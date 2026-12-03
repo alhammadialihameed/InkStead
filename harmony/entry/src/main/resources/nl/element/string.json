@@ -3019,6 +3019,22 @@
     {
       "name": "library_still_closed",
       "value": "De bibliotheek kan nog steeds niet worden geopend."
+    },
+    {
+      "name": "library_closed_folder_text",
+      "value": "Je bibliotheek staat in een map die Inkstead nu niet kan bereiken. Je kunt de map opnieuw kiezen, of de bibliotheek op deze tablet gebruiken. Dat is een andere bibliotheek: de notities uit de map staan er niet in."
+    },
+    {
+      "name": "library_choose_folder_again",
+      "value": "Map opnieuw kiezen"
+    },
+    {
+      "name": "library_use_tablet",
+      "value": "Bibliotheek op deze tablet gebruiken"
+    },
+    {
+      "name": "library_not_switched",
+      "value": "De bibliotheek kon niet worden gewisseld: %s"
     }
   ]
 }

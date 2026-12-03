@@ -72,3 +72,40 @@ export function openInPlace(cloudFolder: boolean, unreachable: boolean, open: ()
     throw e as Error;
   }
 }
+
+/** What the closed screen can do; each runs only when the person taps its button. */
+export interface ClosedScreenActions {
+  /** Opens the app's library again; true when it opened. */
+  tryAgain: () => boolean;
+  /** Opens the folder picker and the picked folder; true when a library opened. */
+  chooseFolder: () => Promise<boolean>;
+  /** Makes the library on this tablet the app's library; true when it opened. */
+  useTablet: () => boolean;
+}
+
+/**
+ * The closed screen (STUB-1, STUB-2). For a picked cloud folder it also offers to choose the folder again or to use the
+ * library on this tablet, which is a different library. Nothing opens until the person taps one. Plain logic.
+ */
+export class ClosedScreen {
+  /** The folder buttons show: the library is in a picked cloud folder. */
+  readonly offersOtherPlaces: boolean;
+  private actions: ClosedScreenActions;
+
+  constructor(inCloudFolder: boolean, actions: ClosedScreenActions) {
+    this.offersOtherPlaces = inCloudFolder;
+    this.actions = actions;
+  }
+
+  tapTryAgain(): boolean {
+    return this.actions.tryAgain();
+  }
+
+  tapChooseFolder(): Promise<boolean> {
+    return this.offersOtherPlaces ? this.actions.chooseFolder() : Promise.resolve(false);
+  }
+
+  tapUseTablet(): boolean {
+    return this.offersOtherPlaces ? this.actions.useTablet() : false;
+  }
+}
