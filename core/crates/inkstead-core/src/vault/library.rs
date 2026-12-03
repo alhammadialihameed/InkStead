@@ -51,6 +51,9 @@ pub struct EncryptionStatus {
 /// E5: this device's note that the migration of decryption marks (MUST 3) ran.
 pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
 
+/// E5: the documents whose plain snapshots a migration pass still has to write (should 4).
+const MIGRATION_SNAPSHOTS: &str = "e5.migration_snapshots";
+
 /// E5: what the person reads when a note was just encrypted on another device and that hasn't fully arrived yet.
 const TRY_LATER: &str = "This note was just encrypted on another device. Try again later.";
 
@@ -879,7 +882,8 @@ impl Library {
             // again writes the mark and queues it (`mark_half_decrypted`).
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
-            self.cache.remove(&half_key(&id))?;
+            // Only a note to itself; a failed remove never skips what follows.
+            let _ = self.cache.remove(&half_key(&id));
             self.append_plain_snapshots(&self.note_docs(&id)?)?;
         }
         // What waits to be sent goes in its new form: sealed records under
@@ -947,6 +951,16 @@ impl Library {
         {
             return Ok(());
         }
+        // Snapshots a pass that stopped after its marks didn't write yet.
+        if let Some(pending) = self.cache.get(MIGRATION_SNAPSHOTS) {
+            let docs: Vec<String> = String::from_utf8_lossy(&pending)
+                .split('\n')
+                .filter(|d| !d.is_empty())
+                .map(str::to_owned)
+                .collect();
+            self.append_plain_snapshots(&docs)?;
+            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
+        }
         #[cfg(test)]
         {
             let mut fail = super::marks::FAIL_MIGRATION
@@ -1010,9 +1024,14 @@ impl Library {
             }
         }
         if !items.is_empty() {
+            // The snapshots are noted as pending before the marks, so a pass that stops between the two writes them at
+            // the next unlock.
+            self.cache
+                .set(MIGRATION_SNAPSHOTS, docs.join("\n").as_bytes())?;
             let refs: Vec<&str> = items.iter().map(String::as_str).collect();
             super::marks::mark_opened(self.log(), &refs)?;
             self.append_plain_snapshots(&docs)?;
+            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
         }
         self.cache.set(MARKS_MIGRATED, b"1")
     }
@@ -1044,7 +1063,8 @@ impl Library {
             }
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
-            self.cache.remove(&half_key(&id))?;
+            // Only a note to itself; a failed remove never skips what follows.
+            let _ = self.cache.remove(&half_key(&id));
             self.append_plain_snapshots(&self.note_docs(&id)?)?;
             // Only now does the plain state go out.
             self.requeue(self.note_docs(&id)?, false)?;
