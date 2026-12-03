@@ -1494,6 +1494,12 @@ mod tests {
         a.append_sealed("md:i-x", b"sealed by A").unwrap();
         b.refresh().unwrap();
         let seen = sealed_digests(&b, "md:i-x");
+        // E5's unproven-document write guard (760db450c) refuses a plain append until B saves its opening.
+        assert!(matches!(
+            b.append(RecordKind::Update, "md:i-x", b"plain before B's opening"),
+            Err(Error::Locked)
+        ));
+        crate::vault::marks::mark_opened(&b, &["i-x"]).unwrap();
         b.append(RecordKind::Update, "md:i-x", b"plain after B's decryption")
             .unwrap();
         // Proven on B, and on A, though A's newest record there is still the sealed one.
@@ -1507,6 +1513,7 @@ mod tests {
         c.append_sealed("md:i-x", b"sealed later by C").unwrap();
         let fresh = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-b").unwrap());
         assert!(!proven_with(&fresh, "md:i-x", &seen));
+        assert!(fresh.stays_sealed("md:i-x").unwrap());
         // No opening at all: never proven.
         assert!(!proven_with(&fresh, "md:i-x", &HashSet::new()));
     }
