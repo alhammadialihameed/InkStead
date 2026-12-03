@@ -104,6 +104,36 @@ final class FormAnswersTests: XCTestCase {
         XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 56", "closing lost the open field")
     }
 
+    /// Close with an answer the core didn't take: the reader stays, and the answer outlives it, back on the next open.
+    func testCloseKeepsARefusedAnswer() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeFails: true)
+        model.draftChanged("made-up answer 61", for: name)
+        XCTAssertNotNil(model.prepareClose(), "it closed with an answer that wasn't taken")
+        XCTAssertTrue(model.untakenAnswers.contains("made-up answer 61"))
+        // The reader goes anyway (Close anyway, or the screen going): the next one for this form has it again.
+        model.closeNow()
+        let again = PDFReaderModel(library: model.library, backend: backend, pdf: try XCTUnwrap(PDFDocument(data: StubPDF.blankDocument())))
+        XCTAssertEqual(again.fieldDraft("f1"), "made-up answer 61", "the answer was lost with the reader")
+        // Taken now: it's in the document, and nothing is kept any more.
+        backend.setUpForm(fields: [0: [name]])
+        XCTAssertNil(again.prepareClose())
+        XCTAssertEqual(backend.storedFormValues["f1"], "made-up answer 61")
+        XCTAssertTrue(FormDrafts.shared.take(again.path).isEmpty)
+    }
+
+    /// A read that fails after an earlier one shows the fields read last, read-only, so none goes missing.
+    func testAFailedReadKeepsTheLastFields() throws {
+        let (model, backend) = try stubReader()
+        backend.setUpForm(fields: [0: [field("f1", name: "a", rect: box)]])
+        XCTAssertEqual(model.readFormFields(onPage: 0)?.map(\.id), ["f1"])
+        model.pullRemoteChanges()
+        backend.setUpForm(fields: [0: [field("f1", name: "a", rect: box)]], readFails: true)
+        XCTAssertNil(model.readFormFields(onPage: 0))
+        XCTAssertEqual(model.lastFields(onPage: 0).map(\.id), ["f1"], "a field went missing after a failed read")
+    }
+
     /// An answer that doesn't read back as typed isn't counted as saved: the text stays.
     func testAnAnswerThatDoesntReadBackStays() throws {
         let (model, backend) = try stubReader()

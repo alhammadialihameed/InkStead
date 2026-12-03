@@ -323,13 +323,11 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         // a widget that one of our controls replaces goes; every other one stays visible and read-only, so nothing can
         // be typed where it isn't saved. This changes PDFKit's copy in memory only: the reader never writes it.
         let widgets = page?.annotations.filter { $0.type == "Widget" } ?? []
-        guard let read = model.readFormFields(onPage: pageIndex) else {
-            // The fields couldn't be read: nothing on this page can be edited.
-            fields = []
-            for widget in widgets { widget.isReadOnly = true }
-            addNoFillNotes(widgets.map { space.toVisible($0.bounds) }, names: widgets.map(\.fieldName))
-            return
-        }
+        // A failed read: the page shows the fields it read last, read-only, so none goes missing. Nothing can be edited.
+        let fresh = model.readFormFields(onPage: pageIndex)
+        let pageReadOnly = fresh == nil
+        let read = fresh ?? model.lastFields(onPage: pageIndex)
+        if pageReadOnly { for widget in widgets { widget.isReadOnly = true } }
         let plan = FormFieldMatch.plan(fields: read, widgets: widgets.map { FormWidget(name: $0.fieldName, rect: space.toVisible($0.bounds)) })
         for index in plan.replacedWidgets { page?.removeAnnotation(widgets[index]) }
         for index in plan.keptWidgets { widgets[index].isReadOnly = true }
@@ -344,7 +342,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
                 text.text = model.fieldDraft(field.id) ?? field.value
                 text.delegate = self
                 text.borderStyle = .none
-                text.isEnabled = !field.readOnly
+                text.isEnabled = !field.readOnly && !pageReadOnly
                 text.returnKeyType = .next
                 text.autocorrectionType = .no
                 text.textAlignment = .natural
@@ -367,7 +365,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
                 button.imageView?.contentMode = .scaleAspectFit
                 button.contentHorizontalAlignment = .fill
                 button.contentVerticalAlignment = .fill
-                button.isEnabled = !field.readOnly
+                button.isEnabled = !field.readOnly && !pageReadOnly
                 button.accessibilityLabel = field.name
                 button.accessibilityTraits = field.isChecked ? [.button, .selected] : .button
                 button.accessibilityIdentifier = "pdf.field.\(field.id)"

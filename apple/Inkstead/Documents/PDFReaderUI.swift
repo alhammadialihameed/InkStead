@@ -20,6 +20,8 @@ struct PDFReaderView: View {
     @State private var showsSidebar: Bool?
     @State private var sidebarTab: DocumentSidebarTab = .contents
     @State private var askingPage = false
+    /// Why Close didn't close: answers not taken, or the form not saved.
+    @State private var closeProblem: String?
     @State private var pageEntry = ""
     @State private var showsExport = false
     @State private var showsHistory = false
@@ -207,6 +209,22 @@ struct PDFReaderView: View {
             isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
             message: Text(verbatim: model.errorMessage ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
+        // Close found answers that aren't saved: stay, copy them, or close anyway (they come back when it opens again).
+        .inkAlert(
+            Text("Close this form?"),
+            isPresented: Binding(get: { closeProblem != nil }, set: { if !$0 { closeProblem = nil } }),
+            message: Text(verbatim: (closeProblem ?? "") + " " + L10n.tr("Answers that weren't taken come back when you open it again, until Inkstead quits.")),
+            actions: [
+                InkAlertAction(Text("Keep editing"), role: .cancel),
+                InkAlertAction(Text("Copy answers")) {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": model.untakenAnswers]], options: [.localOnly: true])
+                },
+                InkAlertAction(Text("Close anyway"), role: .destructive) {
+                    model.closeNow()
+                    onClose()
+                },
+            ]
         )
         .onChange(of: scenePhase) { _, phase in
             // An answer still being typed goes to the core first, so it isn't only on screen.
@@ -971,7 +989,12 @@ struct PDFReaderView: View {
         model.toast = L10n.tr("There is no page \(entry)")
     }
 
+    /// Close: only once the typed answers are taken and the form is saved. Otherwise the reader stays, and says why.
     private func close() {
+        if let problem = model.prepareClose() {
+            closeProblem = problem
+            return
+        }
         model.closeNow()
         onClose()
     }
