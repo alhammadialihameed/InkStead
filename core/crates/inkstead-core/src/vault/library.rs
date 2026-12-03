@@ -1272,10 +1272,10 @@ impl Library {
             super::marks::opened_after(self.log(), &marked, || {
                 super::files::open_folder(vault, &dir)
             })?;
+            self.refresh_sealed_notebooks(&self.tree());
             let mut snapshot = vec![crate::doc::notebook::book_doc_id(&nb_id)];
             snapshot.extend(pages.iter().map(crate::doc::page::page_doc_id));
             self.append_plain_snapshots(&snapshot)?;
-            self.refresh_sealed_notebooks(&self.tree());
         }
         self.save_encryption_setting(&setting)?;
         let mut docs = vec![crate::doc::notebook::book_doc_id(&nb_id)];
