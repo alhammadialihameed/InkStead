@@ -448,14 +448,70 @@ impl CrdtLog {
         self.append_raw(kind, doc_id, data)
     }
 
-    /// Appends an update from another device. For an encrypted note while
-    /// the library is locked it is kept unsealed until the next unlock
-    /// seals it (see [`CrdtLog::reseal`]).
+    /// Appends an update from another device. For an encrypted note while the library is locked, it's never stored
+    /// plain (E5): it's kept in this device's folder encrypted to the library's public key, and sealed into the log
+    /// at the next unlock ([`CrdtLog::seal_locked_updates`]).
     pub fn append_remote(&self, doc_id: &str, data: &[u8]) -> Result<()> {
         match self.append(RecordKind::Update, doc_id, data) {
-            Err(Error::Locked) => self.append_raw(RecordKind::Update, doc_id, data),
+            Err(Error::Locked) => self.store_locked_update(doc_id, data),
             other => other,
         }
+    }
+
+    /// Where updates that arrived while locked wait: in this device's folder, never read as log records.
+    fn locked_dir(&self) -> PathBuf {
+        self.device_dir().join(LOCKED_DIR)
+    }
+
+    /// Keeps an update that arrived while locked, encrypted to the library's public key (no unlock needed).
+    fn store_locked_update(&self, doc_id: &str, data: &[u8]) -> Result<()> {
+        let mut plain = Vec::with_capacity(4 + doc_id.len() + data.len());
+        plain.extend_from_slice(&(doc_id.len() as u32).to_le_bytes());
+        plain.extend_from_slice(doc_id.as_bytes());
+        plain.extend_from_slice(data);
+        let sealed = self.vault.encrypt_file(&plain)?;
+        let dir = self.locked_dir();
+        fs::create_dir_all(&dir).at(&dir)?;
+        let n = LOCKED_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let path = dir.join(format!("{:016}-{:08}.age", crate::util::now_ms(), n));
+        crate::util::write_atomic_raw(&path, &sealed)
+    }
+
+    /// After an unlock: every update kept while locked is sealed into the log, in the order it came, and only then is
+    /// its kept copy removed. One that can't be read stays where it is. Returns how many went in.
+    pub fn seal_locked_updates(&self) -> Result<usize> {
+        let dir = self.locked_dir();
+        let mut files: Vec<PathBuf> = match fs::read_dir(&dir) {
+            Ok(entries) => entries
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "age"))
+                .collect(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            Err(e) => return Err(e).at(&dir),
+        };
+        files.sort();
+        let mut done = 0;
+        for path in files {
+            let bytes = fs::read(&path).at(&path)?;
+            let plain = self.vault.decrypt_file(&bytes, &path)?;
+            let Some(len) = plain
+                .get(..4)
+                .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+            else {
+                continue;
+            };
+            let (Some(doc), Some(data)) = (plain.get(4..4 + len), plain.get(4 + len..)) else {
+                continue;
+            };
+            let Ok(doc_id) = std::str::from_utf8(doc) else {
+                continue;
+            };
+            self.append(RecordKind::Update, doc_id, data)?;
+            fs::remove_file(&path).at(&path)?;
+            done += 1;
+        }
+        Ok(done)
     }
 
     /// Appends a record sealed elsewhere, as it came.
@@ -914,6 +970,12 @@ impl CrdtLog {
 fn proven(doc_id: &str, opened: &HashSet<String>) -> bool {
     crate::vault::item_of(doc_id).is_some_and(|item| opened.contains(item))
 }
+
+/// The folder, inside this device's log folder, of updates kept while locked (E5).
+const LOCKED_DIR: &str = "locked-updates";
+
+/// Makes the kept files' names unique within a millisecond.
+static LOCKED_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 fn drop_index(index: &Mutex<Index>) {
     *index.lock().unwrap_or_else(|e| e.into_inner()) = Index::default();

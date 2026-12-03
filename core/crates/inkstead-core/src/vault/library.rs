@@ -272,6 +272,8 @@ impl Library {
             self.index_scrub();
             self.cache.scrub()?;
         }
+        // E5: updates that arrived while locked go into the log, sealed, before anything reads it.
+        self.log().seal_locked_updates()?;
         let pending = vault.take_pending();
         if !pending.is_empty() {
             self.dirty

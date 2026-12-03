@@ -1575,3 +1575,36 @@ fn a_decrypted_note_becomes_plain_in_the_log() {
     assert!(!d.lib.log().needs_reseal().unwrap());
     assert!(readable_anywhere(&log_dir, SECRET));
 }
+
+/// E5 (design test 4): an update from another device for an encrypted note while locked is never stored plain, and
+/// is in the note's records after the unlock.
+#[test]
+fn a_remote_update_while_locked_is_never_stored_plain() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc_id = format!("md:{}", id.as_str());
+    d.lib.lock_encryption().unwrap();
+    let update = {
+        use yrs::{GetString, Text, Transact};
+        let doc = crate::crdt::new_doc();
+        let text = doc.get_or_insert_text("remote");
+        let mut txn = doc.transact_mut();
+        text.insert(&mut txn, 0, "CANARY-REMOTE-UPDATE");
+        assert_eq!(text.get_string(&txn), "CANARY-REMOTE-UPDATE");
+        txn.encode_update_v1()
+    };
+    d.lib.log().append_remote(&doc_id, &update).unwrap();
+    assert!(!readable_anywhere(d.root(), "CANARY-REMOTE-UPDATE"));
+    assert!(!readable_anywhere(d._data.path(), "CANARY-REMOTE-UPDATE"));
+    // After the unlock it's in the log, sealed, and the kept copy is gone.
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!readable_anywhere(d.root(), "CANARY-REMOTE-UPDATE"));
+    let records = d.lib.log().read_doc(&doc_id).unwrap();
+    assert!(
+        records.iter().any(|r| contains(r, b"CANARY-REMOTE-UPDATE")),
+        "the update is in the note's records"
+    );
+    assert_eq!(d.lib.log().seal_locked_updates().unwrap(), 0);
+}
