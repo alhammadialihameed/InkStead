@@ -291,6 +291,79 @@ pub(crate) fn opened_items(log: &CrdtLog) -> HashMap<String, HashSet<u64>> {
     opened
 }
 
+/// E5: records in the synced marks what each new sealed pack covers: `<item>/pack/<pack digest>`, with the original
+/// digests as the value. Older versions keep and send the marks as an ordinary document, so no new wire name is needed.
+pub(crate) fn record_packs(log: &CrdtLog, packs: &[(String, u64, Vec<u64>)]) -> Result<()> {
+    let marks = Marks::load(log)?;
+    {
+        let mut txn = marks.state.doc.transact_mut_with(origin::LOCAL_UI);
+        marks.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+        for (doc, pack, originals) in packs {
+            let Some(item) = super::item_of(doc) else {
+                continue;
+            };
+            let value: Vec<String> = originals.iter().map(|d| format!("{d:016x}")).collect();
+            marks.marks.insert(
+                &mut txn,
+                format!("{item}/pack/{pack:016x}"),
+                Any::from(value.join("\n")),
+            );
+        }
+    }
+    marks.state.flush(log)
+}
+
+/// E5: every pack the synced marks know of, with the original sealed records it covers. Read again only when the
+/// marks' records changed. Unreadable marks give none, so those packs stay unseen.
+pub(crate) fn pack_sources(log: &CrdtLog) -> HashMap<u64, Vec<u64>> {
+    let Ok(revision) = log.doc_revision(MARKS_DOC) else {
+        return HashMap::new();
+    };
+    {
+        let cache = PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, packs)) = cache.iter().find(|(r, _)| *r == revision) {
+            return packs.clone();
+        }
+    }
+    let Ok(marks) = Marks::load(log) else {
+        return HashMap::new();
+    };
+    let mut packs = HashMap::new();
+    {
+        let txn = marks.state.doc.transact();
+        for (key, value) in marks.marks.iter(&txn) {
+            let Some((_, pack)) = key.split_once("/pack/") else {
+                continue;
+            };
+            let (Ok(pack), yrs::Out::Any(Any::String(list))) =
+                (u64::from_str_radix(pack, 16), value)
+            else {
+                continue;
+            };
+            let originals: Option<Vec<u64>> = list
+                .split('\n')
+                .filter(|l| !l.is_empty())
+                .map(|l| u64::from_str_radix(l, 16).ok())
+                .collect();
+            if let Some(originals) = originals {
+                packs.insert(pack, originals);
+            }
+        }
+    }
+    let mut cache = PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|(r, _)| *r != revision);
+    cache.push((revision, packs.clone()));
+    if cache.len() > OPENED_CACHE_SIZE {
+        cache.remove(0);
+    }
+    packs
+}
+
+/// The packs of the last few marks revisions read.
+#[allow(clippy::type_complexity)]
+static PACKS_CACHE: std::sync::Mutex<Vec<(u64, HashMap<u64, Vec<u64>>)>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// The opened items of the last few marks revisions read.
 #[allow(clippy::type_complexity)]
 static OPENED_CACHE: std::sync::Mutex<Vec<(u64, HashMap<String, HashSet<u64>>)>> =

@@ -39,9 +39,6 @@ use crate::sync::crypto;
 pub const ENCRYPTED_EXT: &str = ".age";
 /// Document ids on the wire for sealed records: `sealed:<document id>`.
 pub const SEALED_PREFIX: &str = "sealed:";
-/// E5: the wire name of a sealed pack's `Sources` record (which original sealed records it covers), sent with the
-/// pack's sealed records.
-pub const SOURCES_PREFIX: &str = "sources:";
 /// The synced setting that holds the wrapped identity.
 pub const SETTING: &str = "encryption";
 /// Where the wrapped identity files are written, under `.inkstead/`.

@@ -701,7 +701,7 @@ impl CrdtLog {
                 doc_id,
                 &crate::vault::marks::opened_items(self),
                 &locs,
-                &sources,
+                &with_synced_packs(&sources, &crate::vault::marks::pack_sources(self)),
             )
         {
             return Err(Error::Locked);
@@ -768,36 +768,8 @@ impl CrdtLog {
                 doc_id,
                 &crate::vault::marks::opened_items(self),
                 &locs,
-                &sources,
+                &with_synced_packs(&sources, &crate::vault::marks::pack_sources(self)),
             ))
-    }
-
-    /// E5: the `Sources` record data of every sealed pack of `doc_id`, to send with its sealed records.
-    pub(crate) fn pack_sources(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
-        self.with_index(|i| {
-            i.docs
-                .get(doc_id)
-                .map(|locs| {
-                    locs.iter()
-                        .filter(|l| l.kind == RecordKind::Sealed as u8)
-                        .filter_map(|l| {
-                            i.sources
-                                .get(&l.digest)
-                                .map(|o| encode_sources(l.digest, o))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
-    }
-
-    /// E5: stores another device's `Sources` record next to the sealed pack it came with. One that can't be read is
-    /// left out.
-    pub fn append_sources(&self, doc_id: &str, data: &[u8]) -> Result<()> {
-        if decode_sources(data).is_none() {
-            return Ok(());
-        }
-        self.append_raw(RecordKind::Sources, doc_id, data)
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
@@ -821,11 +793,13 @@ impl CrdtLog {
         // E5: per document, as compaction decides: sealed when in the sealed set, or when it has sealed records (on any
         // device) and the marks don't prove a decryption.
         let opened = crate::vault::marks::opened_items(self);
+        let packs = crate::vault::marks::pack_sources(self);
         self.with_index(|i| {
+            let sources = with_synced_packs(&i.sources, &packs);
             i.docs.iter().any(|(doc, locs)| {
                 let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
                 let should = self.vault.is_sealed(doc)
-                    || (any_sealed && !proven(doc, &opened, locs, &i.sources));
+                    || (any_sealed && !proven(doc, &opened, locs, &sources));
                 locs.iter().any(|l| {
                     l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != should
                 })
@@ -862,14 +836,16 @@ impl CrdtLog {
     /// E5: the digests of every sealed record, on any device, of the documents of `item` (a note's, a notebook's book
     /// or a page's), for an opening to record what it saw.
     pub(crate) fn sealed_digests_for_item(&self, item: &str) -> Result<HashSet<u64>> {
+        let packs = crate::vault::marks::pack_sources(self);
         self.with_index(|i| {
+            let sources = with_synced_packs(&i.sources, &packs);
             i.docs
                 .iter()
                 .filter(|(doc, _)| crate::vault::item_of(doc) == Some(item))
                 .flat_map(|(_, locs)| locs.iter())
                 .filter(|l| l.kind == RecordKind::Sealed as u8)
                 .flat_map(|l| {
-                    let mut all = originals_of(l.digest, &i.sources);
+                    let mut all = originals_of(l.digest, &sources);
                     all.push(l.digest);
                     all
                 })
@@ -1054,16 +1030,31 @@ impl CrdtLog {
     /// `drop` (permanently deleted items) are left out. Other devices'
     /// folders are never touched. Returns the number of documents packed.
     pub fn compact(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.compact_with(drop, false)
+        self.compact_and_record(drop, false)
     }
 
     /// Compacts even a log that is one pack already, so the records of
     /// notes encrypted or decrypted since are sealed or opened.
     pub fn reseal(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.compact_with(drop, true)
+        self.compact_and_record(drop, true)
     }
 
-    fn compact_with(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
+    /// E5: compacts, then puts what each new sealed pack covers into the synced marks (after the writer is let go),
+    /// so other devices learn it with no new wire name.
+    fn compact_and_record(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
+        let (packed, packs) = self.compact_with(drop, force)?;
+        if !packs.is_empty() {
+            crate::vault::marks::record_packs(self, &packs)?;
+        }
+        Ok(packed)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn compact_with(
+        &self,
+        drop: &HashSet<String>,
+        force: bool,
+    ) -> Result<(usize, Vec<(String, u64, Vec<u64>)>)> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         *writer = None;
@@ -1071,8 +1062,9 @@ impl CrdtLog {
         let old_segments = segments(&dir)?;
         let old_packs = packs(&dir)?;
         if old_segments.is_empty() && old_packs.len() <= 1 && !force {
-            return Ok(0);
+            return Ok((0, Vec::new()));
         }
+        let mut new_packs: Vec<(String, u64, Vec<u64>)> = Vec::new();
         let mut docs: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
         // Sealed records are opened and merged while unlocked, so the
         // records of an encrypted note end up sealed and those of a plain
@@ -1086,13 +1078,16 @@ impl CrdtLog {
             HashMap::new()
         };
         // E5: what the packs read so far stand for, and, per document, the originals of its sealed records here.
-        let pack_sources = self.with_index(|i| i.sources.clone())?;
+        let pack_sources = with_synced_packs(
+            &self.with_index(|i| i.sources.clone())?,
+            &crate::vault::marks::pack_sources(self),
+        );
         let mut originals: HashMap<String, HashSet<u64>> = HashMap::new();
         // Which documents the marks prove decrypted, as `stays_sealed` decides.
         let unproven: HashSet<String> = self.with_index(|i| {
             i.docs
                 .iter()
-                .filter(|(doc, locs)| !proven(doc, &opened, locs, &i.sources))
+                .filter(|(doc, locs)| !proven(doc, &opened, locs, &pack_sources))
                 .map(|(doc, _)| doc.clone())
                 .collect()
         })?;
@@ -1170,9 +1165,10 @@ impl CrdtLog {
                 if let Some(list) = originals.get(*id).filter(|l| !l.is_empty()) {
                     let mut list: Vec<u64> = list.iter().copied().collect();
                     list.sort_unstable();
-                    let data =
-                        encode_sources(record_digest(RecordKind::Sealed as u8, &sealed), &list);
+                    let pack = record_digest(RecordKind::Sealed as u8, &sealed);
+                    let data = encode_sources(pack, &list);
                     out.extend_from_slice(&encode_record(RecordKind::Sources, id, &data)?);
+                    new_packs.push(((*id).clone(), pack, list));
                 }
             } else {
                 out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
@@ -1190,7 +1186,7 @@ impl CrdtLog {
             }
         }
         drop_index(&self.index);
-        Ok(ids.len())
+        Ok((ids.len(), new_packs))
     }
 }
 
@@ -1219,6 +1215,16 @@ fn proven(
                     .get(&l.digest)
                     .is_some_and(|o| !o.is_empty() && o.iter().all(|d| seen.contains(d)))
         })
+}
+
+/// E5: the packs this device read from `Sources` records, with those other devices made known in the synced marks.
+fn with_synced_packs(
+    local: &HashMap<u64, Vec<u64>>,
+    synced: &HashMap<u64, Vec<u64>>,
+) -> HashMap<u64, Vec<u64>> {
+    let mut all = synced.clone();
+    all.extend(local.iter().map(|(k, v)| (*k, v.clone())));
+    all
 }
 
 /// E5: the original sealed records `digest` stands for: a pack's listed originals, or itself.

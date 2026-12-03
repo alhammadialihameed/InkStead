@@ -73,21 +73,11 @@ impl Library {
         if updates.is_empty() {
             return Ok(());
         }
-        // E5: a sealed pack's `Sources` record is stored next to it, never applied as an update.
-        let (sources, updates): (Vec<_>, Vec<_>) = updates
-            .iter()
-            .cloned()
-            .partition(|(doc, _)| doc.starts_with(crate::vault::SOURCES_PREFIX));
-        if !shared {
-            for (wire, data) in &sources {
-                let doc = &wire[crate::vault::SOURCES_PREFIX.len()..];
-                self.log().append_sources(doc, data)?;
-            }
-        }
         // Records of encrypted notes (SYN-23) come sealed, one by one; they
         // are stored as they came and opened when the library is unlocked.
         let (sealed, plain): (Vec<_>, Vec<_>) = updates
-            .into_iter()
+            .iter()
+            .cloned()
             .partition(|(doc, _)| doc.starts_with(crate::vault::SEALED_PREFIX));
         let mut updates = group(&plain);
         let _guard = self.lock_tree();

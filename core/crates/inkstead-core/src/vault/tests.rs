@@ -2219,8 +2219,8 @@ fn a_pack_with_an_unseen_sealing_stays_sealed() {
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
 }
 
-/// E5 (packs over sync): B opens, then A compacts and sends its new sealed pack over sync; the pack's Sources record
-/// goes with it, so on B it's still proven.
+/// E5 (packs over sync): B opens, then A compacts and syncs; what A's new sealed pack covers reaches B in the synced
+/// marks (no new wire name), so on B it's still proven.
 #[test]
 fn a_pack_sent_over_sync_keeps_its_sources() {
     let a = with_note();
@@ -2233,6 +2233,13 @@ fn a_pack_sent_over_sync_keeps_its_sources() {
     b.lib.unlock_encryption(PASSWORD).unwrap();
     marks::mark_opened(b.lib.log(), &[id.as_str()]).unwrap();
     a.lib.log().reseal(&HashSet::new()).unwrap();
+    // What the pack covers goes in the synced marks; nothing under a wire name an older version would take for a
+    // document.
+    for each in a.lib.log().doc_ids().unwrap() {
+        for (wire, _) in crate::crdt::outgoing_state(a.lib.log(), &each).unwrap() {
+            assert!(!wire.starts_with("sources:"), "{wire}");
+        }
+    }
     sync(&a.lib, &b.lib);
     b.lib.log().vault().remove_sealed(id.as_str());
     assert!(!b.lib.log().stays_sealed(&doc).unwrap());
