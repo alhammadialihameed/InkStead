@@ -654,7 +654,8 @@ impl Library {
             if !create {
                 return Err(Error::NotFound(format!("file {rel}")));
             }
-            let stand_in = abs.with_file_name(format!(".{}.icloud", paths::name(rel)));
+            let stand_in =
+                abs.with_file_name(crate::cloudfolder::placeholder_name(paths::name(rel)));
             if std::fs::symlink_metadata(&stand_in).is_ok() {
                 return Err(Error::InvalidArgument(format!(
                     "{rel} isn't on this device yet"
