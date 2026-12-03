@@ -79,8 +79,16 @@ def strip_comments(text: str) -> str:
                 out.append("\n" if text[i] == "\n" else " ")
                 i += 1
         elif quote:
-            if text[i] == "\\" and i + 1 < len(text):
-                # Inside a multi-line string nothing is code: blank it, so a line in it is never a directive.
+            if quote == '"""' and text.startswith("\\(", i):
+                # An interpolation is code, also in a multi-line string: keep it as it is.
+                end, depth = i + 2, 1
+                while end < len(text) and depth:
+                    depth += {"(": 1, ")": -1}.get(text[end], 0)
+                    end += 1
+                out.append(text[i:end])
+                i = end
+            elif text[i] == "\\" and i + 1 < len(text):
+                # The rest of a multi-line string is text, not code: blank it, so a line in it is never a directive.
                 out.append("  " if quote == '"""' else text[i:i + 2])
                 i += 2
             elif text.startswith(quote, i):

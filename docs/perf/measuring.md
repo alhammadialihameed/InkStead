@@ -157,4 +157,6 @@ The window still draws each tick, because the player's timeline moves on purpose
 
 All of them are read only in debug builds, except two of Apple's: release builds also read `-perf.frames` and
 `-perf.noWarmEditor`, however the app is started. `-demo.perf` and `-perf.openCycle` write to or open the library,
-so a release build ignores them: measure a release build without test options.
+so a release build ignores them: measure a release build without test options, on a performance notebook made
+beforehand by a Debug run of the same commit, or with a profiling scheme ([budgets.md](budgets.md), Apple Release
+numbers).

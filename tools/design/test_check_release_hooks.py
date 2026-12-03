@@ -52,6 +52,11 @@ class ReleaseHooksTest(unittest.TestCase):
         self.assertEqual(len(found(text)), 1)
         self.assertEqual(found('let s = """\n#if DEBUG\nabc\n"""\n'), [])
 
+    def test_an_interpolation_in_a_multi_line_string_is_still_code(self):
+        text = 'let s = """\n\\(ProcessInfo.processInfo.arguments.contains("-x"))\n"""\n'
+        self.assertEqual(len(found(text)), 1)
+        self.assertEqual(found('#if DEBUG\n' + text + '#endif\n'), [])
+
     def test_the_performance_switches_that_write_to_the_library_are_debug_only(self):
         path = "apple/Inkstead/Library/LibraryStore.swift"
         for name in ["-demo.perf", "-perf.openCycle"]:
