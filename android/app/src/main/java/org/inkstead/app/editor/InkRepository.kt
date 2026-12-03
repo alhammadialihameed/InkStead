@@ -374,17 +374,14 @@ class InkRepository(
     fun createNotebook(title: String): NotebookInfo = library.createNotebook(title)
 
     /** Opens the editor for a notebook, on [pageId] when given. Call [EditorController.close] when done. */
-    /** The save threads of every editor and note opened here, while they are in use. */
-    private val savers = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap<ExecutorSaveScheduler, Boolean>()))
+    /** Runs every waiting save of the app's editors (notebooks, notes, PDF ink, ink blocks) now. Doesn't wait. */
+    fun flushSaves() = ExecutorSaveScheduler.flushAll()
 
-    /** Runs every waiting save of the open editors and notes now. Doesn't wait for them. */
-    fun flushSaves() = synchronized(savers) { savers.toList() }.forEach { it.flush() }
-
-    /** True while any editor or note opened here has a save waiting or running, or a save that failed. */
-    fun hasUnsavedWork(): Boolean = synchronized(savers) { savers.toList() }.any { it.unsaved() }
+    /** True while any editor of the app has a save waiting or running, or a save that failed. */
+    fun hasUnsavedWork(): Boolean = ExecutorSaveScheduler.anyUnsaved()
 
     fun openEditor(notebookId: String, pageId: String? = null): EditorController {
-        val saver = ExecutorSaveScheduler().also { savers += it }
+        val saver = ExecutorSaveScheduler()
         val controller = EditorController(
             core, library, library.openNotebook(notebookId), saver, mainExecutor,
             canvas = org.inkstead.app.canvas.CanvasBridge.support,
@@ -395,7 +392,7 @@ class InkRepository(
 
     /** Opens a Markdown note. Flush and shut down the returned scheduler when the editor closes. */
     fun openNote(path: String, onSaveFailed: (Throwable) -> Unit): Pair<NoteSession, ExecutorSaveScheduler> {
-        val saver = ExecutorSaveScheduler().also { savers += it }
+        val saver = ExecutorSaveScheduler()
         val session = NoteSession(library.openNote(path), saver, onSaveFailed = { e -> mainExecutor.execute { onSaveFailed(e) } })
         return session to saver
     }

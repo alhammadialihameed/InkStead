@@ -170,6 +170,11 @@ class ExecutorSaveScheduler(
     private var running = 0
     private val failed = HashSet<String>()
 
+    init {
+        // Every save thread of the app, wherever it was made (notebooks, notes, PDF ink, ink blocks, inserted pages).
+        synchronized(every) { every += this }
+    }
+
     @Synchronized
     override fun schedule(key: String, delayMs: Long, task: () -> Unit) {
         pending.remove(key)?.first?.cancel(false)
@@ -208,6 +213,19 @@ class ExecutorSaveScheduler(
     /** True while a save waits or runs, or the last save of any key failed: something may not be on disk. */
     @Synchronized
     fun unsaved(): Boolean = pending.isNotEmpty() || running > 0 || failed.isNotEmpty()
+
+    companion object {
+        /** Every save thread made in this process, while it is in use (weak: a closed one goes with its editor). */
+        private val every: MutableSet<ExecutorSaveScheduler> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+        private fun all(): List<ExecutorSaveScheduler> = synchronized(every) { every.toList() }
+
+        /** Runs every waiting save of every save thread now. Doesn't wait for them. */
+        fun flushAll() = all().forEach { it.flush() }
+
+        /** True while any save thread of the app has a save waiting or running, or a save that failed. */
+        fun anyUnsaved(): Boolean = all().any { it.unsaved() }
+    }
 
     override fun shutdown() {
         flush()

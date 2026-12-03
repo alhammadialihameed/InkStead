@@ -36,4 +36,20 @@ class SaveTrackingTest {
         assertFalse(saves.unsaved())
         saves.shutdown()
     }
+
+    /** Any save thread, wherever it was made (a PDF's ink, an ink block), counts for the whole app. */
+    @Test
+    fun everySaveThreadCountsForTheApp() {
+        val elsewhere = ExecutorSaveScheduler()
+        try {
+            elsewhere.saved("pdf-ink-page", false)
+            assertTrue(ExecutorSaveScheduler.anyUnsaved())
+            elsewhere.saved("pdf-ink-page", true)
+            elsewhere.schedule("ink-block", 10_000) {}
+            assertTrue(ExecutorSaveScheduler.anyUnsaved())
+        } finally {
+            elsewhere.saved("pdf-ink-page", true)
+            elsewhere.shutdown()
+        }
+    }
 }

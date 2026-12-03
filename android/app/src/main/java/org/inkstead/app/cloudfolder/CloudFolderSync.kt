@@ -154,7 +154,7 @@ class LibraryLocations(private val prefs: SharedPreferences) {
         val (text, aside) = KeptCopies.update(prefs.getString(KEY_KEPT, null), change)
         val edit = prefs.edit()
         if (aside != null) edit.putString(KEY_KEPT_UNREAD + System.currentTimeMillis(), aside)
-        edit.putString(KEY_KEPT, text).commit()
+        if (!edit.putString(KEY_KEPT, text).commit()) throw java.io.IOException("can't store the kept copies")
         return KeptCopies.read(text).orEmpty()
     }
 
