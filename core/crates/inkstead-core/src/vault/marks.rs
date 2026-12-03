@@ -254,6 +254,17 @@ pub(crate) fn sealings(log: &CrdtLog, item: &str) -> Result<HashSet<String>> {
     Ok(Marks::load(log)?.entries(item).0)
 }
 
+/// True when every sealing of `item` was seen by some opening (none at all counts as seen). When the marks can't be read,
+/// an error.
+pub(crate) fn sealings_all_seen(log: &CrdtLog, item: &str) -> Result<bool> {
+    let (sealings, openings, _) = Marks::load(log)?.entries(item);
+    let mut seen: HashSet<String> = HashSet::new();
+    for (saw, _) in openings {
+        seen.extend(saw);
+    }
+    Ok(sealings.is_subset(&seen))
+}
+
 /// True when `item` has any mark, sealed or opened. When the marks can't be read, true: nothing is assumed about it.
 pub(crate) fn has_any_mark(log: &CrdtLog, item: &str) -> bool {
     match Marks::load(log) {

@@ -1070,6 +1070,11 @@ impl Library {
                 if !now.is_subset(&seen) {
                     return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
                 }
+            } else if !super::marks::sealings_all_seen(self.log(), id.as_str())? {
+                // Nothing pending: a fresh opening only covers sealings an earlier opening saw. A new sealing (another
+                // device encrypted it, and its rename hasn't arrived) waits; a sealed record with no sealing mark (an
+                // app before E5, or a stale sealed set) is still covered.
+                return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
             }
             super::marks::mark_opened(self.log(), &[id.as_str()])
                 .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;

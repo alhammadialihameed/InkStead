@@ -2358,7 +2358,8 @@ fn pack_sources_that_failed_to_record_are_recorded_at_the_next_unlock() {
     sync(&a.lib, &b.lib);
     b.lib.log().vault().remove_sealed(id.as_str());
     assert!(b.lib.log().stays_sealed(&doc).unwrap());
-    // A's next unlock records it; after sync, B is proven.
+    // A's next unlock records it (and doesn't reseal, so only the unlock's reconcile can); after sync, B is proven.
+    assert!(!a.lib.log().needs_reseal().unwrap());
     a.lib.lock_encryption().unwrap();
     a.lib.unlock_encryption(PASSWORD).unwrap();
     sync(&a.lib, &b.lib);
@@ -2380,4 +2381,30 @@ fn a_retried_snapshot_skips_a_document_in_the_sealed_set() {
     let before = d.lib.log().record_counts().unwrap()[&doc];
     d.lib.migrate_decryption_marks().unwrap();
     assert_eq!(d.lib.log().record_counts().unwrap()[&doc], before);
+}
+
+/// E5 (independent MUST, a sealing still arriving): a note decrypted properly, then another device encrypts it under
+/// E5 (its sealing mark and records arrive, its rename doesn't); decrypting the note that only looks plain here waits.
+#[test]
+fn a_fresh_decryption_waits_for_a_sealing_still_arriving() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    d.lib.decrypt_item(&item.path).unwrap();
+    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("sealed on another device"),
+        )
+        .unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert!(d.lib.decrypt_item("Private/Diary.md").is_err());
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
 }
