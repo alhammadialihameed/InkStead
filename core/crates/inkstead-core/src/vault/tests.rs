@@ -2058,7 +2058,7 @@ fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
         )
         .unwrap();
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
-    assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
+    assert!(d.lib.log().newest_is_sealed_anywhere(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();
@@ -2236,4 +2236,35 @@ fn a_pack_sent_over_sync_keeps_its_sources() {
     sync(&a.lib, &b.lib);
     b.lib.log().vault().remove_sealed(id.as_str());
     assert!(!b.lib.log().stays_sealed(&doc).unwrap());
+}
+
+/// E5 (independent MUST, the migration and an older app): an app before E5 on another device seals the note (sealed
+/// records, no mark), and its rename hasn't arrived; this device's own newest record is plain, but the migration still
+/// writes no mark.
+#[test]
+fn the_migration_skips_a_note_an_older_app_sealed_elsewhere() {
+    let (d, id, doc) = decrypted_and_edited_before_e5();
+    let other = crate::crdt::log::CrdtLog::new(
+        d.lib.log().root_for_test().to_owned(),
+        crate::DeviceId::parse("d-c").unwrap(),
+    );
+    let sealed = d
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &update_with("sealed elsewhere"),
+        )
+        .unwrap();
+    other.append_sealed(&doc, &sealed).unwrap();
+    d.lib.log().refresh().unwrap();
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
 }

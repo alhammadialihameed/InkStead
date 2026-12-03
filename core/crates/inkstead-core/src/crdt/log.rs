@@ -839,16 +839,24 @@ impl CrdtLog {
         self.append_raw(RecordKind::Update, doc_id, data)
     }
 
-    /// E5: true when the newest record of `doc_id` in this device's own log is sealed. Only the migration uses it, as
-    /// its proof for writing the first opening of an item decrypted before E5; after that, `proven` decides.
-    pub(crate) fn newest_own_is_sealed(&self, doc_id: &str) -> Result<bool> {
-        let own = self.device_dir();
+    /// E5: true when any device's newest record of `doc_id` is sealed (each device's log keeps its own order, also
+    /// after the index is built again). Only the migration uses it, as its proof for writing the first opening of an
+    /// item decrypted before E5: a sealing by an app before E5 on another device, whose rename hasn't arrived, makes
+    /// it skip. After that, `proven` decides.
+    pub(crate) fn newest_is_sealed_anywhere(&self, doc_id: &str) -> Result<bool> {
         self.with_index(|i| {
-            i.docs
-                .get(doc_id)
-                .and_then(|locs| locs.iter().rev().find(|l| l.file.starts_with(&own)))
-                .is_some_and(|l| l.kind == RecordKind::Sealed as u8)
+            let mut newest: HashMap<&Path, &Loc> = HashMap::new();
+            for loc in i.docs.get(doc_id).map(Vec::as_slice).unwrap_or_default() {
+                newest.insert(loc.file.parent().unwrap_or(Path::new("")), loc);
+            }
+            newest.values().any(|l| l.kind == RecordKind::Sealed as u8)
         })
+    }
+
+    /// Tests only: the folder that holds every device's log.
+    #[cfg(test)]
+    pub(crate) fn root_for_test(&self) -> &Path {
+        &self.root
     }
 
     /// E5: the digests of every sealed record, on any device, of the documents of `item` (a note's, a notebook's book
