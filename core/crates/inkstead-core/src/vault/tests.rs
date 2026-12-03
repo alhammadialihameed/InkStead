@@ -1996,8 +1996,7 @@ fn the_cached_marks_follow_every_change() {
     assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
 }
 
-/// A note encrypted and decrypted as an app before E5 did: no marks and no snapshot, its plain file written after its
-/// sealed records.
+/// A note encrypted and decrypted as an app before E5 did: no marks and no snapshot.
 fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
@@ -2008,9 +2007,6 @@ fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
         .unwrap()
         .push(id.as_str().to_owned());
     let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
-    // Its sealed records packed, and the decryption's plain file written after them; no later edit.
-    d.lib.log().reseal(&HashSet::new()).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(50));
     d.lib.decrypt_item(&item.path).unwrap();
     marks::OLDER_APP_ITEMS
         .lock()
@@ -2020,11 +2016,21 @@ fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
     (d, id, doc)
 }
 
+/// A note decrypted as an app before E5 did, with a plain edit after the decryption: its newest record here is plain.
+fn decrypted_and_edited_before_e5() -> (Device, crate::ids::ItemId, String) {
+    let (d, id, doc) = decrypted_before_e5();
+    d.lib
+        .log()
+        .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
+        .unwrap();
+    (d, id, doc)
+}
+
 /// E5 (MUST 3): a note decrypted before E5 gets its mark at the first unlock after the update, and then reads
 /// normally while locked.
 #[test]
 fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
-    let (d, id, doc) = decrypted_before_e5();
+    let (d, id, doc) = decrypted_and_edited_before_e5();
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
@@ -2037,10 +2043,10 @@ fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
     assert!(d.lib.log().read_doc(&doc).is_ok());
 }
 
-/// E5 (MUST 3, condition 2): no mark when a sealed record was written after the note's plain file.
+/// E5 (MUST 3, condition 2): no mark when a sealing arrived after the item's last plain record here.
 #[test]
 fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
-    let (d, id, doc) = decrypted_before_e5();
+    let (d, id, doc) = decrypted_and_edited_before_e5();
     let sealed = d
         .lib
         .log()
@@ -2051,8 +2057,8 @@ fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
             &update_with("later"),
         )
         .unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(50));
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();
@@ -2094,7 +2100,7 @@ fn the_migration_skips_an_item_with_any_mark() {
 /// E5 (independent MUST): a migration that fails never fails the unlock, and runs again at the next one.
 #[test]
 fn a_failing_migration_never_fails_the_unlock() {
-    let (d, id, _) = decrypted_before_e5();
+    let (d, id, _) = decrypted_and_edited_before_e5();
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     marks::FAIL_MIGRATION
         .lock()
@@ -2142,4 +2148,22 @@ fn a_later_sealed_record_without_a_mark_wins_over_an_opening() {
     assert!(d.lib.log().stays_sealed(&doc).unwrap());
     d.lib.lock_encryption().unwrap();
     assert!(matches!(d.lib.log().read_doc(&doc), Err(Error::Locked)));
+}
+
+/// E5 (option c): a note decrypted before E5 with no later edit can't be proven, so the migration leaves it sealed,
+/// and `half_decrypted_items` lists it for the apps to offer "Make them readable?". A note with a mark isn't listed.
+#[test]
+fn a_skipped_pre_e5_note_is_listed_as_half_decrypted() {
+    let (d, id, _) = decrypted_before_e5();
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
+    assert_eq!(d.lib.half_decrypted_items().unwrap(), ["Private/Diary.md"]);
+    // Made readable on a yes: decrypting the plain note writes its mark, and it's no longer listed.
+    d.lib.decrypt_item("Private/Diary.md").unwrap();
+    assert!(d.lib.half_decrypted_items().unwrap().is_empty());
 }

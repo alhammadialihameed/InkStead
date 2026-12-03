@@ -905,17 +905,29 @@ impl Library {
         Ok(())
     }
 
-    /// E5 (MUST 3, condition 2): whether the plain file at `abs` was written after every sealed record of `doc`, on
-    /// any device. A time that can't be read, or an older file, says no: a copied or synced file with an old time errs
-    /// toward sealed, and so does a clock that's off between devices.
-    fn written_after_sealing(&self, abs: &Path, doc: &str) -> bool {
-        let Ok(file) = fs::metadata(abs).and_then(|m| m.modified()) else {
-            return false;
-        };
-        match self.log().newest_sealed_file_time(doc) {
-            Ok(Some(sealed)) => file > sealed,
-            _ => false,
+    /// E5 (option c): the notes the migration couldn't prove: plain on disk here, outside the sealed set, with sealed
+    /// records and no marks at all. They stay sealed in the log (Locked while locked). An app offers "Make them
+    /// readable?" once, and on a yes decrypts each again (`decrypt_item`), which writes its mark through
+    /// `mark_half_decrypted`. Read only; paths, sorted.
+    pub fn half_decrypted_items(&self) -> Result<Vec<String>> {
+        let vault = self.log().vault();
+        let tree = self.tree();
+        let mut out = Vec::new();
+        for (id, path) in &tree.paths {
+            if is_encrypted_path(path) || tree.entry(id).is_none_or(|e| e.kind != ItemKind::Note) {
+                continue;
+            }
+            let doc = crate::doc::note::note_doc_id(id);
+            if !vault.is_sealed(&doc)
+                && !super::marks::has_any_mark(self.log(), id.as_str())
+                && self.log().stays_sealed(&doc)?
+                && paths::fs_path(self.root(), path).is_file()
+            {
+                out.push(path.clone());
+            }
         }
+        out.sort();
+        Ok(out)
     }
 
     /// E5 (MUST 3): once, at the first unlock after the update and only after a good read of the encryption setting:
@@ -960,7 +972,7 @@ impl Library {
                     if !vault.is_sealed(&doc)
                         && !super::marks::has_any_mark(self.log(), id.as_str())
                         && self.log().stays_sealed(&doc)?
-                        && self.written_after_sealing(&paths::fs_path(self.root(), path), &doc)
+                        && !self.log().newest_own_is_sealed(&doc)?
                     {
                         items.push(id.as_str().to_owned());
                         docs.extend(self.note_docs(id)?);
@@ -979,7 +991,7 @@ impl Library {
                         && !super::marks::has_any_mark(self.log(), &nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
-                        && self.written_after_sealing(&dir.join(BOOK_FILE), &book)
+                        && !self.log().newest_own_is_sealed(&book)?
                     {
                         items.push(nb.clone());
                         docs.push(book);

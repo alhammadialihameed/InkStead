@@ -751,32 +751,17 @@ impl CrdtLog {
         self.append_raw(RecordKind::Update, doc_id, data)
     }
 
-    /// E5: the latest modification time of the log files that hold a sealed record of `doc_id`, on any device. A
-    /// record's own write time isn't stored; its file's time is that or later, so a file written after this time was
-    /// written after every sealed record. `None` when there's none; an error when a time can't be read.
-    pub(crate) fn newest_sealed_file_time(
-        &self,
-        doc_id: &str,
-    ) -> Result<Option<std::time::SystemTime>> {
-        let files: Vec<Arc<PathBuf>> = self.with_index(|i| {
+    /// E5: true when the newest record of `doc_id` in this device's own log is sealed: a sealing arrived after the
+    /// last plain state here. Records from other devices that this device took in are in its own log too, in the order
+    /// they came. False when it has none.
+    pub(crate) fn newest_own_is_sealed(&self, doc_id: &str) -> Result<bool> {
+        let own = self.device_dir();
+        self.with_index(|i| {
             i.docs
                 .get(doc_id)
-                .map(|locs| {
-                    locs.iter()
-                        .filter(|l| l.kind == RecordKind::Sealed as u8)
-                        .map(|l| Arc::clone(&l.file))
-                        .collect()
-                })
-                .unwrap_or_default()
-        })?;
-        let mut newest = None;
-        for file in files {
-            let time = fs::metadata(file.as_ref())
-                .and_then(|m| m.modified())
-                .at(file.as_ref())?;
-            newest = newest.max(Some(time));
-        }
-        Ok(newest)
+                .and_then(|locs| locs.iter().rev().find(|l| l.file.starts_with(&own)))
+                .is_some_and(|l| l.kind == RecordKind::Sealed as u8)
+        })
     }
 
     /// E5: a value that changes whenever the records of `doc_id` change (a record added, packed or removed), for
