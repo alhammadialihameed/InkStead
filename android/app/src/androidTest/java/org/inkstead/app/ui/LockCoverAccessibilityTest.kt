@@ -63,12 +63,25 @@ class LockCoverAccessibilityTest {
         val out = ArrayList<String>()
         fun walk(n: AccessibilityNodeInfo?) {
             if (n == null) return
+            n.refresh()
             n.text?.let { out += it.toString() }
             n.contentDescription?.let { out += it.toString() }
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
         walk(ui.rootInActiveWindow)
         return out
+    }
+
+    /** Reads the tree until [ready] holds (the tree is loaded and up to date), for at most five seconds. */
+    private fun spokenWhen(ready: (List<String>) -> Boolean): List<String> {
+        var last = emptyList<String>()
+        repeat(50) {
+            compose.waitForIdle()
+            last = spoken()
+            if (ready(last)) return last
+            Thread.sleep(100)
+        }
+        return last
     }
 
     @Test
@@ -86,15 +99,16 @@ class LockCoverAccessibilityTest {
             }
         }
         compose.onNodeWithTag("notebookLockCover").assertExists()
-        compose.waitForIdle()
-        val whileCovered = spoken()
+        val title = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(org.inkstead.app.R.string.applock_cover_title)
+        // Only a tree that shows the cover counts: an empty or stale one would hide nothing.
+        val whileCovered = spokenWhen { list -> list.any { title in it } }
+        assertTrue("the cover can be heard: $whileCovered", whileCovered.any { title in it })
         assertFalse("the page can't be heard: $whileCovered", whileCovered.any { secret in it })
         assertFalse("nor the second surface: $whileCovered", whileCovered.any { zoomed in it })
-        assertTrue("the cover can", whileCovered.isNotEmpty())
         covered = false
-        compose.waitForIdle()
-        val after = spoken()
-        assertTrue("the page is back", after.any { secret in it })
-        assertTrue("and the second surface", after.any { zoomed in it })
+        val after = spokenWhen { list -> list.any { secret in it } && list.any { zoomed in it } }
+        assertTrue("the page is back: $after", after.any { secret in it })
+        assertTrue("and the second surface: $after", after.any { zoomed in it })
     }
 }
