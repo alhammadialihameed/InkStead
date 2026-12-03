@@ -883,7 +883,9 @@ impl Library {
 
     /// E5 (MUST 3): once, at the first unlock after the update and only after a good read of the encryption setting:
     /// every item that's plain on disk here, outside the sealed set, but still has sealed records (it was decrypted
-    /// before E5 wrote marks) gets an opened mark. It only writes marks; nothing is unsealed by it. Items this device
+    /// before E5 wrote marks) gets an opened mark. Only items with no marks at all: one with any mark was sealed or
+    /// opened under E5, and a sealing that's still arriving (its rename and setting not here yet) must never be
+    /// covered by an opening. It only writes marks; nothing is unsealed by it. Items this device
     /// doesn't know stay as they are.
     fn migrate_decryption_marks(&self) -> Result<()> {
         if self.cache.get(MARKS_MIGRATED).is_some()
@@ -909,6 +911,7 @@ impl Library {
                 ItemKind::Note if !is_encrypted_path(path) && !in_encrypted_folder(path) => {
                     let doc = crate::doc::note::note_doc_id(id);
                     if !vault.is_sealed(&doc)
+                        && !super::marks::has_any_mark(self.log(), id.as_str())
                         && self.log().stays_sealed(&doc)?
                         && !self.log().newest_own_is_sealed(&doc)?
                     {
@@ -926,6 +929,7 @@ impl Library {
                     };
                     let book = crate::doc::notebook::book_doc_id(&nb_id);
                     if !notebooks.contains(&nb)
+                        && !super::marks::has_any_mark(self.log(), &nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
                         && !self.log().newest_own_is_sealed(&book)?

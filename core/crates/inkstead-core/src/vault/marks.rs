@@ -161,8 +161,23 @@ fn unique_token() -> String {
 pub(crate) static FAIL_NEXT_OPENED: std::sync::Mutex<Vec<String>> =
     std::sync::Mutex::new(Vec::new());
 
+/// Tests only: these items act as an app before E5 would: no marks are written for them.
+#[cfg(test)]
+pub(crate) static OLDER_APP_ITEMS: std::sync::Mutex<Vec<String>> =
+    std::sync::Mutex::new(Vec::new());
+
+#[cfg(test)]
+fn older_app(items: &[&str]) -> bool {
+    let older = OLDER_APP_ITEMS.lock().unwrap_or_else(|e| e.into_inner());
+    items.iter().any(|i| older.iter().any(|o| o == i))
+}
+
 /// Records that `items` were deliberately decrypted.
 pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
+    #[cfg(test)]
+    if older_app(items) {
+        return Ok(());
+    }
     #[cfg(test)]
     {
         let mut fail = FAIL_NEXT_OPENED.lock().unwrap_or_else(|e| e.into_inner());
@@ -178,6 +193,10 @@ pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
 
 /// Records that `items` were sealed: an earlier decryption no longer allows plain.
 pub(crate) fn mark_sealed(log: &CrdtLog, items: &[&str]) -> Result<()> {
+    #[cfg(test)]
+    if older_app(items) {
+        return Ok(());
+    }
     Marks::load(log)?.add(log, items, "sealed")
 }
 
@@ -191,6 +210,17 @@ pub(crate) fn opened_after<T>(
     let out = decrypt()?;
     mark_opened(log, items)?;
     Ok(out)
+}
+
+/// True when `item` has any mark, sealed or opened. When the marks can't be read, true: nothing is assumed about it.
+pub(crate) fn has_any_mark(log: &CrdtLog, item: &str) -> bool {
+    match Marks::load(log) {
+        Ok(marks) => {
+            let (sealings, openings, _) = marks.entries(item);
+            !sealings.is_empty() || !openings.is_empty()
+        }
+        Err(_) => true,
+    }
 }
 
 /// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.

@@ -1944,41 +1944,6 @@ fn a_plain_record_of_an_unproven_note_needs_a_reseal() {
     ));
 }
 
-/// E5 (MUST 3): a note decrypted before E5 (no mark; here a decryption whose mark couldn't be saved stands in) gets its
-/// mark at the first unlock after the update, and then reads normally while locked.
-#[test]
-fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
-    let d = with_note();
-    d.lib.set_up_encryption(PASSWORD, false).unwrap();
-    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
-    let id = d.lib.item_id(&item.path).unwrap();
-    let doc = crate::doc::note::note_doc_id(&id);
-    // The first unlock with E5 already ran on this device; the migration runs again only with its note gone.
-    d.lib.lock_encryption().unwrap();
-    d.lib.unlock_encryption(PASSWORD).unwrap();
-    marks::FAIL_NEXT_OPENED
-        .lock()
-        .unwrap()
-        .push(id.as_str().to_owned());
-    assert!(d.lib.decrypt_item(&item.path).is_err());
-    // A plain edit after the decryption, as a version before E5 wrote it.
-    d.lib
-        .log()
-        .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
-        .unwrap();
-    assert!(d.lib.log().stays_sealed(&doc).unwrap());
-    assert!(!d.lib.log().newest_own_is_sealed(&doc).unwrap());
-    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
-    d.lib.lock_encryption().unwrap();
-    d.lib.unlock_encryption(PASSWORD).unwrap();
-    assert_eq!(
-        marks::seal_state(d.lib.log(), id.as_str()),
-        marks::SealState::Opened
-    );
-    d.lib.lock_encryption().unwrap();
-    assert!(d.lib.log().read_doc(&doc).is_ok());
-}
-
 /// E5 (MUST 6): a decrypted note read while locked is complete, never only its plain records.
 #[test]
 fn a_decrypted_note_reads_in_full_while_locked() {
@@ -2008,27 +1973,51 @@ fn the_cached_marks_follow_every_change() {
     assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
 }
 
-/// E5 (MUST 3, conditions): the migration writes no mark for an item missing from the sealed set when a sealing
-/// arrived after its last plain state here.
-#[test]
-fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
+/// A note encrypted and decrypted as an app before E5 did: no marks, and a plain edit after the decryption.
+fn decrypted_before_e5() -> (Device, crate::ids::ItemId, String) {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
-    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
-    let id = d.lib.item_id(&item.path).unwrap();
+    let id = d.lib.item_id("Private/Diary.md").unwrap();
     let doc = crate::doc::note::note_doc_id(&id);
-    d.lib.lock_encryption().unwrap();
-    d.lib.unlock_encryption(PASSWORD).unwrap();
-    // A decryption whose mark failed (plain here, no mark), then a sealed record that came after it.
-    marks::FAIL_NEXT_OPENED
+    marks::OLDER_APP_ITEMS
         .lock()
         .unwrap()
         .push(id.as_str().to_owned());
-    assert!(d.lib.decrypt_item(&item.path).is_err());
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    d.lib.decrypt_item(&item.path).unwrap();
+    marks::OLDER_APP_ITEMS
+        .lock()
+        .unwrap()
+        .retain(|i| i != id.as_str());
     d.lib
         .log()
         .append_plain_for_test(&doc, &update_with("an edit after the decryption"))
         .unwrap();
+    assert!(!marks::has_any_mark(d.lib.log(), id.as_str()));
+    (d, id, doc)
+}
+
+/// E5 (MUST 3): a note decrypted before E5 gets its mark at the first unlock after the update, and then reads
+/// normally while locked.
+#[test]
+fn a_note_decrypted_before_e5_reads_after_the_first_unlock() {
+    let (d, id, doc) = decrypted_before_e5();
+    assert!(d.lib.log().stays_sealed(&doc).unwrap());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Opened
+    );
+    d.lib.lock_encryption().unwrap();
+    assert!(d.lib.log().read_doc(&doc).is_ok());
+}
+
+/// E5 (MUST 3, conditions): no mark when a sealing arrived after the item's last plain state here.
+#[test]
+fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
+    let (d, id, doc) = decrypted_before_e5();
     let sealed = d
         .lib
         .log()
@@ -2041,6 +2030,35 @@ fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
         .unwrap();
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
     assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(d.lib.log(), id.as_str()),
+        marks::SealState::Sealed
+    );
+}
+
+/// E5 (independent MUST, the lag): an item another device sealed under E5, whose rename and setting haven't arrived
+/// yet (plain here, missing from the set), has a sealed mark, so the migration never opens it.
+#[test]
+fn the_migration_skips_an_item_with_any_mark() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let id = d.lib.item_id(&item.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    // Plain here and missing from the set, with a plain record newest: as if the sealing were still arriving.
+    marks::FAIL_NEXT_OPENED
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    assert!(d.lib.decrypt_item(&item.path).is_err());
+    d.lib
+        .log()
+        .append_plain_for_test(&doc, &update_with("an edit"))
+        .unwrap();
+    assert!(marks::has_any_mark(d.lib.log(), id.as_str()));
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();
