@@ -27,6 +27,7 @@ use crate::manifest::{MANIFEST_DOC, Tree};
 use crate::paths;
 use crate::penbox::SETTINGS_DOC;
 use crate::tree::ItemKind;
+use crate::vault::marks::MARKS_DOC;
 
 /// Merges the updates of one document in a batch into one.
 fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
@@ -107,14 +108,26 @@ impl Library {
         if shared {
             self.log().refresh()?;
         }
-        for (doc, data) in updates.iter().filter(|_| !shared) {
-            self.log().append_remote(doc, data)?;
+        let metadata = |doc: &str| matches!(doc, MANIFEST_DOC | SETTINGS_DOC | MARKS_DOC);
+        if !shared {
+            for (doc, data) in updates.iter().filter(|(doc, _)| metadata(doc)) {
+                self.log().append_remote(doc, data)?;
+            }
+            // Store ciphertext before deciding which plain records the batch can append. An opening has to
+            // cover all the protected records that have arrived, including ones from this batch.
+            for (wire, data) in &sealed {
+                let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
+                self.log().append_sealed(doc, data)?;
+            }
+        }
+        self.apply_batch_metadata(&updates)?;
+        if !shared {
+            for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
+                self.log().append_remote(doc, data)?;
+            }
         }
         for (wire, data) in &sealed {
             let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
-            if !shared {
-                self.log().append_sealed(doc, data)?;
-            }
             match vault.open_update(doc, data) {
                 Ok(update) => updates.push((doc.to_owned(), update)),
                 Err(crate::error::Error::Locked) => vault.mark_pending(doc),
@@ -138,22 +151,12 @@ impl Library {
         }
         // Files left behind by notes and pages closed since.
         self.write_dirty()?;
-        let mut touched: HashSet<String> = HashSet::new();
-        let mut tree_changed = false;
-        for (doc, data) in &updates {
-            touched.insert(doc.clone());
-            match doc.as_str() {
-                MANIFEST_DOC => {
-                    self.manifest.apply_logged(data)?;
-                    tree_changed = true;
-                }
-                SETTINGS_DOC => self.apply_settings_update(data)?,
-                crate::study::history::STUDY_DOC => self.apply_study_update(data)?,
-                _ => {}
-            }
-        }
-        if tree_changed {
-            self.forget_tree();
+        let touched: HashSet<String> = updates.iter().map(|(doc, _)| doc.clone()).collect();
+        for (_, data) in updates
+            .iter()
+            .filter(|(doc, _)| doc == crate::study::history::STUDY_DOC)
+        {
+            self.apply_study_update(data)?;
         }
         // New, moved, trashed and restored items first; new items are
         // written from their documents, which this batch may hold.
@@ -224,6 +227,19 @@ impl Library {
         for path in changed {
             self.notify(ChangeKind::Document, Some(path));
         }
+        Ok(())
+    }
+
+    fn apply_batch_metadata(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        if let Some((_, data)) = updates.iter().find(|(doc, _)| doc == MANIFEST_DOC) {
+            self.manifest.apply_logged(data)?;
+            self.forget_tree();
+        }
+        if let Some((_, data)) = updates.iter().find(|(doc, _)| doc == SETTINGS_DOC) {
+            self.apply_settings_update(data)?;
+        }
+        // Rebuild the protected set from the batch's tree and settings before routing content.
+        self.tree();
         Ok(())
     }
 
