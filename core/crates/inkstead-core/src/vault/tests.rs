@@ -1986,3 +1986,18 @@ fn a_decrypted_note_reads_in_full_while_locked() {
     let records = d.lib.log().read_doc(&doc).unwrap();
     assert!(records.iter().any(|r| contains(r, SECRET.as_bytes())));
 }
+
+/// E5 (should 7): the cached opened set follows every new mark at once.
+#[test]
+fn the_cached_marks_follow_every_change() {
+    let d = Device::new();
+    let log = d.lib.log();
+    let item = "n-cached-item";
+    assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
+    marks::mark_opened(log, &[item]).unwrap();
+    assert_eq!(marks::seal_state(log, item), marks::SealState::Opened);
+    marks::mark_sealed(log, &[item]).unwrap();
+    assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
+    // Read twice with nothing new: the same answer.
+    assert_eq!(marks::seal_state(log, item), marks::SealState::Sealed);
+}

@@ -194,21 +194,42 @@ pub(crate) fn opened_after<T>(
 }
 
 /// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.
-pub(crate) fn opened_items(log: &CrdtLog) -> std::collections::HashSet<String> {
-    Marks::load(log).map(|m| m.opened()).unwrap_or_default()
+pub(crate) fn opened_items(log: &CrdtLog) -> HashSet<String> {
+    // Read again only when the marks' records changed (should 7). The revision covers the log's own paths, so two
+    // libraries never share an entry.
+    let Ok(revision) = log.doc_revision(MARKS_DOC) else {
+        return HashSet::new();
+    };
+    {
+        let cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, opened)) = cache.iter().find(|(r, _)| *r == revision) {
+            return opened.clone();
+        }
+    }
+    let Ok(marks) = Marks::load(log) else {
+        return HashSet::new();
+    };
+    let opened = marks.opened();
+    let mut cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|(r, _)| *r != revision);
+    cache.push((revision, opened.clone()));
+    if cache.len() > OPENED_CACHE_SIZE {
+        cache.remove(0);
+    }
+    opened
 }
+
+/// The opened items of the last few marks revisions read.
+static OPENED_CACHE: std::sync::Mutex<Vec<(u64, HashSet<String>)>> =
+    std::sync::Mutex::new(Vec::new());
+const OPENED_CACHE_SIZE: usize = 8;
 
 /// What the marks allow for `item`, read from the log as it is now, with every device's marks that arrived. Anything
 /// that can't be read counts as sealed.
 pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
-    match Marks::load(log) {
-        Ok(marks) => {
-            if marks.is_opened(item) {
-                SealState::Opened
-            } else {
-                SealState::Sealed
-            }
-        }
-        Err(_) => SealState::Sealed,
+    if opened_items(log).contains(item) {
+        SealState::Opened
+    } else {
+        SealState::Sealed
     }
 }

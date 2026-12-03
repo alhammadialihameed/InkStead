@@ -732,6 +732,21 @@ impl CrdtLog {
         })
     }
 
+    /// E5: a value that changes whenever the records of `doc_id` change (a record added, packed or removed), for
+    /// caches of what was read from it.
+    pub(crate) fn doc_revision(&self, doc_id: &str) -> Result<u64> {
+        self.with_index(|i| {
+            let mut h = blake3::Hasher::new();
+            for loc in i.docs.get(doc_id).map(Vec::as_slice).unwrap_or_default() {
+                h.update(loc.file.as_os_str().as_encoded_bytes());
+                h.update(&loc.offset.to_le_bytes());
+                h.update(&loc.len.to_le_bytes());
+            }
+            let bytes = h.finalize();
+            u64::from_le_bytes(bytes.as_bytes()[..8].try_into().unwrap_or_default())
+        })
+    }
+
     /// True when the log has at least one record for `doc_id`.
     pub fn has_doc(&self, doc_id: &str) -> Result<bool> {
         self.with_index(|i| i.docs.contains_key(doc_id))
