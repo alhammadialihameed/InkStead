@@ -2058,7 +2058,7 @@ fn the_migration_skips_an_item_sealed_after_its_last_plain_state() {
         )
         .unwrap();
     d.lib.log().append_sealed(&doc, &sealed).unwrap();
-    assert!(d.lib.log().newest_own_is_sealed(&doc).unwrap());
+    assert!(d.lib.log().newest_is_sealed(&doc).unwrap());
     d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
     d.lib.lock_encryption().unwrap();
     d.lib.unlock_encryption(PASSWORD).unwrap();

@@ -912,9 +912,14 @@ impl Library {
     pub fn half_decrypted_items(&self) -> Result<Vec<String>> {
         let vault = self.log().vault();
         let tree = self.tree();
+        // As the migration: never inside a folder the setting lists as encrypted.
+        let encrypted_folders = self.encrypted_folder_paths();
         let mut out = Vec::new();
         for (id, path) in &tree.paths {
-            if is_encrypted_path(path) || tree.entry(id).is_none_or(|e| e.kind != ItemKind::Note) {
+            if is_encrypted_path(path)
+                || tree.entry(id).is_none_or(|e| e.kind != ItemKind::Note)
+                || encrypted_folders.iter().any(|f| paths::is_within(path, f))
+            {
                 continue;
             }
             let doc = crate::doc::note::note_doc_id(id);
@@ -972,7 +977,7 @@ impl Library {
                     if !vault.is_sealed(&doc)
                         && !super::marks::has_any_mark(self.log(), id.as_str())
                         && self.log().stays_sealed(&doc)?
-                        && !self.log().newest_own_is_sealed(&doc)?
+                        && !self.log().newest_is_sealed(&doc)?
                     {
                         items.push(id.as_str().to_owned());
                         docs.extend(self.note_docs(id)?);
@@ -991,7 +996,7 @@ impl Library {
                         && !super::marks::has_any_mark(self.log(), &nb)
                         && !super::files::folder_is_sealed(&dir)
                         && self.log().stays_sealed(&book)?
-                        && !self.log().newest_own_is_sealed(&book)?
+                        && !self.log().newest_is_sealed(&book)?
                     {
                         items.push(nb.clone());
                         docs.push(book);
