@@ -73,6 +73,15 @@ export function openInPlace(cloudFolder: boolean, unreachable: boolean, open: ()
   }
 }
 
+/**
+ * Whether a switch saves its library as the library's place (M8). The closed screen's tablet library for now
+ * (`forNow`) never does: the picked cloud folder stays the place, so the next start and Settings › Library location go
+ * back to it (STUB-2). Plain logic.
+ */
+export function switchSavesPlace(forNow: boolean): boolean {
+  return !forNow;
+}
+
 /** What the closed screen can do; each runs only when the person taps its button. */
 export interface ClosedScreenActions {
   /** Opens the app's library again; true when it opened. */

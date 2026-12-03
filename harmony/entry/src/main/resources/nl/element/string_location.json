@@ -65,6 +65,10 @@
       "value": "Inkstead kan deze map niet meer bereiken."
     },
     {
+      "name": "loc_go_back_folder",
+      "value": "Terug naar de map"
+    },
+    {
       "name": "loc_pick_again",
       "value": "Kies de map opnieuw"
     },

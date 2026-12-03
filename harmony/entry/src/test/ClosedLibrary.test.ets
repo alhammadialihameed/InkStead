@@ -5,7 +5,7 @@ import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
-  ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed
+  ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed, switchSavesPlace
 } from '../main/ets/core/LibraryChoice';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
@@ -103,6 +103,9 @@ export default function closedLibraryTest() {
       expect(plain.tapUseTablet()).assertFalse();
       expect(await plain.tapChooseFolder()).assertFalse();
       expect(taps.length).assertEqual(0);
+      // The tablet's library for now never saves itself as the library's place: the folder stays it.
+      expect(switchSavesPlace(true)).assertFalse();
+      expect(switchSavesPlace(false)).assertTrue();
     });
 
     it('aCloudFolderThatCantOpenIsNeverAnotherLibrary', 0, () => {

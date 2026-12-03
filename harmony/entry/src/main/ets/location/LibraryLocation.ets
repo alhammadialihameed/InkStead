@@ -173,6 +173,31 @@ export class LibraryLocation {
     return lib;
   }
 
+  /**
+   * "Go back to the folder" (STUB-2): after the closed screen's tablet library for now, opens the picked cloud folder's
+   * library again, with its permission activated first. Rejects when the folder still can't be read. The caller
+   * restarts sync.
+   */
+  static async goBackToFolder(context: common.Context): Promise<InkLibrary> {
+    const path = DeviceSettings.libraryPath();
+    const uri = DeviceSettings.libraryUri();
+    if (uri.length > 0 && canAuthorizeFolders()) {
+      try {
+        await fileShare.activatePermission([readWrite(uri)]);
+      } catch (e) {
+        hilog.info(0x0000, 'Inkstead', 'location: activatePermission failed: %{public}s', errorText(e));
+      }
+    }
+    if (!isDirectory(path)) {
+      throw new Error(NOT_A_FOLDER);
+    }
+    const lib = switchInkLibrary(context, path, uri, true);
+    LibraryLocation.status = LibraryLocation.readStatus(lib);
+    LibraryLocation.startTimer();
+    bump();
+    return lib;
+  }
+
   /** "Use the library on this tablet": nothing is copied or deleted. The caller restarts sync. */
   static useDevice(context: common.Context): InkLibrary {
     const lib = switchInkLibrary(context, '', '', false);
