@@ -8,6 +8,14 @@ and on the high-end devices for the 120 Hz rows. Simulator numbers only show whe
 worse. The pen latency targets of PEN-01 in [01-pen-and-ink.md](../spec/01-pen-and-ink.md) stay as they are; this page
 adds the rest of what "fast and solid under the pen" means and how each number is taken.
 
+**Apple Release numbers, from 3 December 2026.** A Release build no longer reads `-demo.perf` or `-perf.openCycle`
+(they write to or open the library), so Release is measured without test options. Make the performance notebook
+first with a Debug run of the same commit on the same simulator (`-demo.perf`), then install the Release build over it,
+which keeps the library, and measure. Or use a profiling scheme (Instruments on the Profile action), which needs the
+notebook made first in the same way. The Apple rounds
+below that name `-demo.perf` or `-perf.openCycle` on a Release build were measured before that date, while Release
+still read those switches; they are marked "(Debug switch, before 3 December)".
+
 ## Ink
 
 | Budget | iPad | Android | HarmonyOS | How |
@@ -568,7 +576,8 @@ The first notebook opened after a launch took about 200 ms more than the next on
 
 **How it was measured.**
 - Release build without coverage counters, iPad Air 11 (M2) simulator, 1-minute load 2.5 to 4.3.
-- Cold launches into the library, with `-perf.openCycle`, so the opens come from the app and no tool reads the screen.
+- Cold launches into the library, with `-perf.openCycle`, so the opens come from the app and no tool reads the screen
+  (Debug switch, before 3 December).
 - The same build each time, with and without `-perf.noWarmEditor`, back to back.
 
 | | Without the warm-up (4 launches) | With the warm-up (5 launches) |
@@ -592,7 +601,7 @@ in the simulator's or the library's state changed in between. It needs a look on
 
 Release build of main `2774e6bf` without coverage counters, iPhone 17 simulator (iOS 26.5), the performance notebook.
 - **Touch input:** argent (real touches).
-- **Opening:** `-perf.openCycle`, so no tool reads the screen during the opens.
+- **Opening:** `-perf.openCycle`, so no tool reads the screen during the opens (Debug switch, before 3 December).
 - **1-minute load:** 1.4 to 4.4 unless stated.
 
 | Measurement | Budget | iPhone 17 simulator | Met? |

@@ -20,10 +20,10 @@ final class CorePageTouchModel: PageTouchModel {
     private let model = InksteadCore.TouchModel()
 
     init() {
-        // `-touch.record`: every gesture on a page goes to a JSON file in
+        // `-touch.record` (debug builds only): every gesture on a page goes to a JSON file in
         // Documents/Touch recordings, to play back in the core's tests
         // (docs/perf/touch-recordings.md).
-        if ProcessInfo.processInfo.arguments.contains("-touch.record") {
+        if TestSwitches.has("-touch.record") {
             let dir = URL.documentsDirectory.appending(path: "Touch recordings", directoryHint: .isDirectory)
             model.recordTo(dir: dir.path(percentEncoded: false))
         }

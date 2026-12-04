@@ -13,9 +13,10 @@ Either of these, on the iPad Air 11 (M2) or newer:
 - **TestFlight**: a build from `apple/scripts/archive-release.sh <build> --upload` (the owner's account and signing).
   It has the owner's own notebooks; Settings › About › For testers › Add the performance notebook adds the 50 pages of
   handwriting (TestFlight and debug builds only, never the App Store's).
-- **Xcode, on a cable**: the `Inkstead` scheme in the Release configuration, with the launch arguments
-  `-demo.perf -perf.frames`. It adds the performance notebook (50 pages of handwriting) and logs frames and hitches
-  under the `perf` category, which Console.app shows for the iPad.
+- **Xcode, on a cable**: the `Inkstead` scheme in the Release configuration, with the launch argument `-perf.frames`,
+  which logs frames and hitches under the `perf` category (Console.app shows it for the iPad). A Release build ignores
+  `-demo.perf`, so make the performance notebook (50 pages of handwriting) first: run the same commit once in the
+  Debug configuration with `-demo.perf`, or use Settings › About › For testers › Add the performance notebook.
 
 ## How it feels (5 minutes)
 
@@ -53,8 +54,10 @@ cannot be traced (Apple does not let Instruments attach to it), so this uses a R
    account; Xcode makes the signing itself).
 5. **Product › Scheme › Edit Scheme…** › **Profile** (left column):
    - **Info** tab: Build Configuration **Release**.
-   - **Arguments** tab, under Arguments Passed On Launch, add two lines: `-demo.perf` and `-perf.frames`. The first
-     adds the performance notebook (50 pages of handwriting); the second makes the app log every late frame.
+   - **Arguments** tab, under Arguments Passed On Launch, add one line: `-perf.frames`. It makes the app log every late
+     frame. Release ignores `-demo.perf`, so make the performance notebook (50 pages of handwriting) first: one run
+     of the same commit in the Debug configuration with `-demo.perf`, or Settings › About › For testers › Add the
+     performance notebook.
    - Close.
 
 ### Each time: record (about 10 minutes)

@@ -198,9 +198,7 @@ enum AssistantRequests {
     /// app took it first (AssistantTests failed on both devices).
     @MainActor
     static func takeForApp() -> AssistantRequest? {
-        guard !hostsUnitTests else { return nil }
+        guard !TestSwitches.hostsUnitTests else { return nil }
         return take()
     }
-
-    private static let hostsUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 }
