@@ -56,6 +56,7 @@ import org.inkstead.app.editor.addPendingPhoto
 import org.inkstead.app.editor.rememberCanvasPickers
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockSettings
+import org.inkstead.app.encryption.EncryptionBridge
 import org.inkstead.app.encryption.PlainAppLockRules
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
@@ -627,15 +628,62 @@ class CapturePhotoTest {
     }
 
     @Test
+    fun aDetachedPhotoOpensItsMovedNotebookOnlyWhenTheVaultIsOpen() {
+        assumeTrue("Requires vault bindings", CoreBridge.core.isNative && EncryptionBridge.support != null)
+        val repo = repository(CoreBridge.core)
+        val library = repo.library
+        val notebook = library.createNotebookIn("", "Camera source")
+        val notebookId = requireNotNull(notebook.notebookId)
+        val photo = keptPhoto(repo, notebookId)
+        val folder = library.createFolder("", "Vault")
+        val vault = requireNotNull(EncryptionBridge.support?.service(library))
+        val password = "correct horse battery staple"
+        vault.setUp(password, recoveryCode = false)
+        vault.encrypt(folder.path)
+        val moved = library.moveItem(notebook.path, folder.path)
+        assertTrue(moved.encrypted)
+        assertEquals(notebookId, moved.notebookId)
+        vault.lock()
+        assertThrows(Exception::class.java) { library.notebookItem(notebookId) }
+        val prefsName = scratch.name + "-vault"
+        val appLock = AppLockController(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE), PlainAppLockRules)
+        val opened = AtomicReference<LibraryItem?>()
+        try {
+            compose.setContent {
+                QuickCaptureFixture(repo, QuickCaptureAccess(appLock) { false }, onOpenInApp = { opened.set(it) })
+            }
+            awaitCaptureNotebook()
+            val retry = compose.onNodeWithTag("waitingPhotoTryAgain")
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhotoTryAgain").fetchSemanticsNodes().isNotEmpty() }
+            retry.performClick()
+            compose.waitUntil(10_000) { !PendingPhotos.isAdding(photo) }
+            retry.assertIsEnabled()
+            assertNull(opened.get())
+            assertEquals(photo, PendingPhotos.find(storage, photo.id))
+
+            vault.unlock(password)
+            retry.performClick()
+            compose.waitUntil(10_000) { opened.get() != null }
+            assertEquals(moved.path, opened.get()?.path)
+            assertEquals(notebookId, opened.get()?.notebookId)
+            assertEquals(photo, PendingPhotos.find(storage, photo.id))
+            assertTrue(File(photo.file).exists())
+        } finally {
+            vault.lock()
+            app.deleteSharedPreferences(prefsName)
+        }
+    }
+
+    @Test
     fun aFailedQuickCaptureImportClaimsThePhotoAndRetriesInTheSameNotebook() {
         val stub = StubCore()
         val lib = stub.openLibrary("capture", null)
         var failOpen = true
         var failLookup = false
         val failingLibrary = object : InkLibraryHandle by lib {
-            override fun item(path: String): LibraryItem {
-                check(!failLookup) { "The capture path is temporarily unavailable" }
-                return lib.item(path)
+            override fun notebookItem(id: String): LibraryItem {
+                check(!failLookup) { "The capture notebook is temporarily unavailable" }
+                return lib.notebookItem(id)
             }
 
             override fun openNotebook(id: String): InkNotebookHandle {
@@ -659,7 +707,8 @@ class CapturePhotoTest {
         val claimed = PendingPhotos.find(storage, photo.id)!!
         val created = repo.library.listFolder(inbox, SortOrder.Default).single()
         assertEquals(PendingPhotos.CAPTURE, claimed.target)
-        assertEquals(created.path, claimed.into)
+        assertEquals(created.notebookId, claimed.captureNotebookId)
+        assertNull(claimed.into)
         assertTrue(File(claimed.file).exists())
 
         failOpen = false
@@ -670,12 +719,77 @@ class CapturePhotoTest {
         assertEquals(claimed, PendingPhotos.find(storage, photo.id))
         assertEquals(listOf(created.path), repo.library.listFolder(inbox, SortOrder.Default).map { it.path })
         failLookup = false
+        val movedFolder = repo.library.createFolder("", "Moved captures")
+        val renamed = repo.library.renameItem(created.path, "Renamed photo notebook")
+        val moved = repo.library.moveItem(renamed.path, movedFolder.path)
+        assertEquals(created.notebookId, moved.notebookId)
+        val replacement = makeNotebook()
+        assertEquals(created.path, replacement.path)
         val saved = PhotoCapture.addWaitingPhoto(storage, repo, claimed, makeNotebook)
-        assertEquals(created.path, saved.path)
+        assertEquals(moved.path, saved.path)
+        assertEquals(created.notebookId, saved.notebookId)
         assertEquals(listOf(created.path), repo.library.listFolder(inbox, SortOrder.Default).map { it.path })
         assertEquals(1, imageCount(repo.library.openNotebook(saved.notebookId!!)))
+        assertEquals(0, imageCount(repo.library.openNotebook(replacement.notebookId!!)))
         assertNull(PendingPhotos.find(storage, claimed.id))
         assertFalse(File(claimed.file).exists())
+    }
+
+    @Test
+    fun aLegacyPathClaimNeverUsesTheNotebookNowAtThatPath() {
+        val repo = repository()
+        val inbox = repo.library.createFolder("", "Inbox").path
+        val original = repo.library.createNotebookIn(inbox, "Capture")
+        val photo = keptPhoto(repo, requireNotNull(original.notebookId))
+        val legacy = PendingPhotos.setInto(storage, photo, original.path, target = PendingPhotos.CAPTURE)
+        val moved = repo.library.renameItem(original.path, "Old capture")
+        val replacement = repo.library.createNotebookIn(inbox, "Capture")
+        assertEquals(original.path, replacement.path)
+
+        assertThrows(IllegalStateException::class.java) {
+            PhotoCapture.addWaitingPhoto(storage, repo, legacy) { throw AssertionError("An ambiguous claim created another notebook") }
+        }
+        assertEquals(legacy, PendingPhotos.find(storage, legacy.id))
+        assertTrue(File(legacy.file).exists())
+        assertEquals(0, imageCount(repo.library.openNotebook(moved.notebookId!!)))
+        assertEquals(0, imageCount(repo.library.openNotebook(replacement.notebookId!!)))
+    }
+
+    @Test
+    fun appLockClosesThePreviewOfAClaimedInboxPhoto() {
+        val repo = repository(CoreBridge.core)
+        val destination = repo.library.createNotebookIn("", "Existing photo notebook")
+        val notebookId = requireNotNull(destination.notebookId)
+        val waiting = keptPhoto(repo, notebookId)
+        PendingPhotos.claimCapture(storage, waiting, notebookId)
+        val prefsName = scratch.name + "-preview-lock"
+        val appLock = AppLockController(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE), PlainAppLockRules)
+        appLock.save(AppLockSettings(on = true, afterMinutes = 0, quickCapture = true))
+        try {
+            compose.setContent { QuickCaptureFixture(repo, QuickCaptureAccess(appLock) { false }) }
+            awaitCaptureNotebook()
+            val capture = repo.library.listNotebooks().single { it.id != notebookId }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhotoTryAgain").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("waitingPhotoTryAgain").performClick()
+            compose.waitUntil(10_000) {
+                PendingPhotos.find(storage, waiting.id) == null &&
+                    compose.onAllNodesWithText(destination.name).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(1, imageCount(repo.library.openNotebook(notebookId)))
+
+            compose.runOnIdle {
+                appLock.left(nowMs = 1L)
+                appLock.returned(nowMs = 2L)
+            }
+            compose.onAllNodesWithText(destination.name).assertCountEquals(0)
+            assertTrue(compose.onAllNodesWithText(capture.title).fetchSemanticsNodes().isNotEmpty())
+            compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
+            compose.onNodeWithTag("captureOpen").assertDoesNotExist()
+            runBlocking { withContext(Dispatchers.Main) { appLock.unlock { true } } }
+            compose.onAllNodesWithText(destination.name).assertCountEquals(0)
+        } finally {
+            app.deleteSharedPreferences(prefsName)
+        }
     }
 
     @Test

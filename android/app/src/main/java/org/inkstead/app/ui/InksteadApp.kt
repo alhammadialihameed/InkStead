@@ -588,6 +588,16 @@ private fun AppFrameBody(
         }
     }
 
+    suspend fun openNotebookFromOutside(id: String, opening: () -> Unit): Boolean {
+        val lock = org.inkstead.app.encryption.AppLockController.of(context)
+        val item = runCatching { repository.io { notebookItem(id) } }.getOrNull()
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        if (!org.inkstead.app.knowledge.OutsideOpen.mayOpen({ lock.locked }, opening)) return false
+        if (item != null) openNotebook(item)
+        else scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+        return true
+    }
+
     /**
      * Opens a search hit where it was found (AUD-14): a notebook page with the matched words
      * marked, a recording two seconds before the word, a PDF page, or a note's line.
@@ -728,7 +738,15 @@ private fun AppFrameBody(
 
     // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
     // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
-    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openFromOutside = { p, l, f, o -> openFromOutside(p, l, f, o) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) }, snackbar = snackbar)
+    org.inkstead.app.knowledge.KnowledgeAppEffects(
+        repository,
+        openPath = { p, l -> openPath(p, l) },
+        openFromOutside = ::openFromOutside,
+        openNotebookFromOutside = ::openNotebookFromOutside,
+        openDoc = { workspace.open(it) },
+        go = { workspace.shown = false; go(it) },
+        snackbar = snackbar,
+    )
 
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)

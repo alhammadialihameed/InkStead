@@ -41,11 +41,15 @@ object PendingPhotos {
         val moved: Boolean,
         /** True once the camera was done and the file held a picture; false while the camera is open. */
         val taken: Boolean,
-        /** Where it goes: the notebook's id, or Quick Capture's item path once that item was made. */
+        /** The editor notebook or scan id. Older Quick Capture claims used this field for a path. */
         val into: String? = null,
         /** The app process that launched the camera. Older records have no token. */
         val session: String? = null,
-    )
+        /** The stable id of the notebook made for a Quick Capture photo. */
+        val captureNotebookId: String? = null,
+    ) {
+        val hasLegacyCaptureClaim: Boolean get() = target == CAPTURE && into != null && captureNotebookId == null
+    }
 
     /** Bumped on every change, for screens that show the waiting photos. Main thread reads only. */
     var revision by mutableIntStateOf(0)
@@ -133,6 +137,9 @@ object PendingPhotos {
     /** Records a destination and, when claiming a notebook photo for Quick Capture, its new target together. */
     fun setInto(context: Context, photo: Photo, into: String, target: String? = null): Photo =
         setInto(folder(context), photo, into, target)
+
+    internal fun claimCapture(context: Context, photo: Photo, notebookId: String): Photo =
+        claimCapture(folder(context), photo, notebookId)
 
     /** The photo is in its note and the note's save has finished: its record and file go. */
     fun done(context: Context, photo: Photo) = done(folder(context), photo)
@@ -256,6 +263,16 @@ object PendingPhotos {
         return next
     }
 
+    @Synchronized
+    internal fun claimCapture(dir: File, photo: Photo, notebookId: String): Photo {
+        require(notebookId.isNotBlank())
+        val records = all(dir)
+        val current = records.firstOrNull { it.id == photo.id } ?: photo
+        val claimed = current.copy(target = CAPTURE, into = null, captureNotebookId = notebookId)
+        save(dir, replaced(records, claimed))
+        return claimed
+    }
+
     /** Its record goes first, then its file: a crash between them leaves a file that shows as found, never a record without one. */
     @Synchronized
     internal fun done(dir: File, photo: Photo) {
@@ -294,7 +311,7 @@ object PendingPhotos {
             linkedMapOf(
                 "id" to it.id, "file" to it.file, "target" to it.target, "library" to it.library,
                 "at" to it.atMs, "moved" to it.moved, "taken" to it.taken, "into" to it.into,
-                "session" to it.session,
+                "session" to it.session, "captureNotebookId" to it.captureNotebookId,
             )
         },
     )
@@ -321,6 +338,7 @@ object PendingPhotos {
                 taken = m["taken"] as? Boolean ?: true,
                 into = m["into"] as? String,
                 session = m["session"] as? String,
+                captureNotebookId = m["captureNotebookId"] as? String,
             )
         }
     }

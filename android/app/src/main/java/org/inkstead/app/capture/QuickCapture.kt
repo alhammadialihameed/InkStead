@@ -76,7 +76,6 @@ import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.addPendingPhoto
 import org.inkstead.app.editor.removePendingPhoto
 import org.inkstead.app.encryption.AppLockController
-import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.KbIconButton
@@ -89,7 +88,6 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
-import org.inkstead.app.library.SortOrder
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.ThemeChoice
@@ -260,8 +258,9 @@ class QuickCaptureActivity : ComponentActivity() {
     /** Opens the current capture in the app once neither lock restricts access. */
     private fun openInApp(item: LibraryItem) {
         if (isFinishing || captureAccess.restricted) return
+        val link = item.notebookId?.let(KnowledgeRoutes::openNotebookLink) ?: KnowledgeRoutes.openLink(item.path)
         startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(KnowledgeRoutes.openLink(item.path)))
+            Intent(Intent.ACTION_VIEW, Uri.parse(link))
                 .setClass(this, KnowledgeLinkActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
@@ -350,9 +349,16 @@ internal fun QuickCaptureScreen(
     val photoCanvas = remember { mutableStateOf<CanvasScreenState?>(null) }
     var repository by remember { mutableStateOf<InkRepository?>(null) }
     var current by remember { mutableStateOf<LibraryItem?>(null) }
-    // For when the activity is made again (a rotation) on an unlocked device.
-    var currentPath by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(current) { current?.let { currentPath = it.path } }
+    // A library notebook reached by Retry is visible only while unlocked and is never restored as the capture.
+    var photoPreview by remember(restricted) { mutableStateOf<LibraryItem?>(null) }
+    var currentNotebookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var currentTextPath by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(current) {
+        current?.let { item ->
+            currentNotebookId = item.notebookId
+            currentTextPath = item.path.takeIf { item.notebookId == null }
+        }
+    }
     var failed by remember { mutableStateOf(false) }
 
     fun capture(repo: InkRepository, what: String) {
@@ -361,6 +367,7 @@ internal fun QuickCaptureScreen(
                 .onSuccess {
                     repo.changed()
                     if (overKeyguard()) LockedCaptures.items.add(it)
+                    photoPreview = null
                     current = it
                 }
                 .onFailure { failed = true }
@@ -369,32 +376,33 @@ internal fun QuickCaptureScreen(
 
     val camera = LocalActivityPhotoCapture.current
     val captureResult = camera?.result?.value?.takeIf { it.target == PendingPhotos.CAPTURE }
-    suspend fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo, fromCamera: Boolean) {
-        if (photo.target != PendingPhotos.CAPTURE) return
+    suspend fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo): LibraryItem? {
+        if (photo.target != PendingPhotos.CAPTURE) return null
         val item = withContext(Dispatchers.IO) {
             runCatching {
                 PhotoCapture.addWaitingPhoto(context, repo, photo) { repo.knowledge.quickCapture("notebook", via) }
             }.getOrNull()
-        } ?: return
+        } ?: return null
         repo.changed()
-        if (!fromCamera && access.restricted) return
-        if (overKeyguard() && LockedCaptures.items.none { it.path == item.path }) LockedCaptures.items.add(item)
-        current = item
+        return item
     }
 
     suspend fun retryPhoto(repo: InkRepository, photo: PendingPhotos.Photo) {
         val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) } ?: return
         if (access.restricted || latest.library != repo.libraryRoot || !latest.taken) return
         when (latest.target) {
-            PendingPhotos.CAPTURE -> addPhoto(repo, latest, fromCamera = false)
+            PendingPhotos.CAPTURE -> {
+                val imported = addPhoto(repo, latest)
+                if (imported != null && !access.restricted) photoPreview = imported
+            }
             PendingPhotos.NOTEBOOK -> {
                 val notebookId = latest.into ?: return
                 val canvas = photoCanvas.value
-                if (canvas != null && current?.notebookId == notebookId && canvas.canvas.editor.notebookId == notebookId) {
+                if (canvas != null && (photoPreview ?: current)?.notebookId == notebookId && canvas.canvas.editor.notebookId == notebookId) {
                     addPendingPhoto(context, canvas, repo.libraryRoot, latest)
                 } else {
                     // Let the main app apply its normal notebook locks before the photo is retried there.
-                    val destination = runCatching { repo.io { notebookWithId(notebookId) } }.getOrNull()
+                    val destination = runCatching { repo.io { notebookItem(notebookId) } }.getOrNull()
                     if (access.restricted) return
                     if (destination != null) onOpenInApp(destination)
                     else Toast.makeText(context, R.string.toast_cannot_open, Toast.LENGTH_SHORT).show()
@@ -407,8 +415,15 @@ internal fun QuickCaptureScreen(
         val repo = repository ?: return@LaunchedEffect
         val kept = captureResult ?: return@LaunchedEffect
         PendingPhotos.addOnce(kept) {
-            val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, kept.id) }
-            if (latest != null) addPhoto(repo, latest, fromCamera = true)
+            val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, kept.id) } ?: return@addOnce
+            val item = addPhoto(repo, latest) ?: return@addOnce
+            if (latest.captureNotebookId == null) {
+                if (overKeyguard() && LockedCaptures.items.none { it.notebookId == item.notebookId }) LockedCaptures.items.add(item)
+                photoPreview = null
+                current = item
+            } else if (!access.restricted) {
+                photoPreview = item
+            }
         }
         camera?.consume?.invoke(kept)
     }
@@ -422,10 +437,14 @@ internal fun QuickCaptureScreen(
         repository = repo
         // A recreated activity (rotation) keeps the capture it already made.
         // Over the lock screen only one made since the device was locked.
+        val notebookId = currentNotebookId
         val kept = when {
             firstTime -> null
-            overKeyguard() -> LockedCaptures.items.firstOrNull { it.path == currentPath } ?: LockedCaptures.items.lastOrNull()
-            else -> currentPath?.let { path -> runCatching { repo.io { item(path) } }.getOrNull() }
+            overKeyguard() -> LockedCaptures.items.firstOrNull {
+                if (notebookId != null) it.notebookId == notebookId else it.path == currentTextPath
+            } ?: LockedCaptures.items.lastOrNull()
+            notebookId != null -> runCatching { repo.io { notebookItem(notebookId) } }.getOrNull()
+            else -> currentTextPath?.let { path -> runCatching { repo.io { item(path).takeIf { it.kind == ItemKind.Note } } }.getOrNull() }
         }
         if (kept != null) current = kept else capture(repo, kind)
     }
@@ -437,7 +456,7 @@ internal fun QuickCaptureScreen(
             .safeDrawingPadding()
             .testTag("quickCapture"),
     ) {
-        val item = current
+        val item = photoPreview ?: current
         val repo = repository
         KbTopBar(
             title = item?.name ?: stringResource(R.string.kb_quick_capture),
@@ -463,7 +482,7 @@ internal fun QuickCaptureScreen(
                     if (!access.restricted) scope.launch { removePendingPhoto(context, photo) }
                 },
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                openNotebookId = photoCanvas.value?.canvas?.editor?.notebookId?.takeIf { it == current?.notebookId },
+                openNotebookId = photoCanvas.value?.canvas?.editor?.notebookId?.takeIf { it == item?.notebookId },
             )
         }
         if (restricted) {
@@ -514,17 +533,6 @@ internal fun QuickCaptureWaitingPhotos(
             else -> R.string.kb_capture_open_in_app
         }
     })
-}
-
-private fun InkLibraryHandle.notebookWithId(id: String): LibraryItem? {
-    val folders = ArrayDeque<String>().apply { add("") }
-    while (folders.isNotEmpty()) {
-        for (item in listFolder(folders.removeFirst(), SortOrder.Default)) {
-            if (item.notebookId == id) return item
-            if (item.kind == ItemKind.Folder && !item.encrypted) folders.add(item.path)
-        }
-    }
-    return null
 }
 
 internal val LocalCaptureLocked = compositionLocalOf { false }

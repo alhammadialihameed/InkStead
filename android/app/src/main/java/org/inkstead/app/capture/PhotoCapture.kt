@@ -33,16 +33,20 @@ object PhotoCapture {
     ): LibraryItem {
         // A photo is only added to the library it was taken for.
         if (photo.library != repository.libraryRoot) throw IllegalStateException("The photo is for another library")
+        check(!photo.hasLegacyCaptureClaim) { "The original capture notebook is unknown" }
         var ready = if (photo.moved) photo else PendingPhotos.retryMove(context, photo)
         val prefs = CanvasPrefsStore(context).load()
         val image = CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
             ?: throw IllegalArgumentException("The photo could not be read")
-        // Quick Capture's own item, made before; a notebook photo added here gets a new Quick Capture notebook.
-        val item = ready.into?.takeIf { ready.target == PendingPhotos.CAPTURE }?.let { path -> repository.library.item(path) }
+        // A claim follows the notebook when it moves, even if a different item now uses the old path.
+        val item = ready.captureNotebookId?.let(repository.library::notebookItem)
             ?: makeNotebook().also {
-                ready = PendingPhotos.setInto(context, ready, it.path, target = PendingPhotos.CAPTURE)
+                ready = PendingPhotos.claimCapture(context, ready, requireNotNull(it.notebookId))
             }
-        val notebook = repository.library.openNotebook(item.notebookId ?: throw IllegalStateException("No notebook was made"))
+        val notebookId = requireNotNull(ready.captureNotebookId)
+        check(item.notebookId == notebookId) { "The capture notebook changed" }
+        val notebook = repository.library.openNotebook(notebookId)
+        check(notebook.id == notebookId) { "The capture notebook changed" }
         val page = notebook.pages().first()
         val handle = notebook.openPage(page.id)
         val canvasNotebook = CanvasBridge.support.notebook(notebook) ?: throw IllegalStateException("This core has no canvas")

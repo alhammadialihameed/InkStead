@@ -119,6 +119,7 @@ fun KnowledgeAppEffects(
     openPath: (String, Int?) -> Unit,
     /** Opens the item unless the app is locked by then; the last argument runs only when it opens (OutsideOpen). */
     openFromOutside: suspend (String, Int?, org.inkstead.app.tasks.ArrivedReminder.Found?, () -> Unit) -> Boolean,
+    openNotebookFromOutside: suspend (String, () -> Unit) -> Boolean,
     openDoc: (OpenDoc) -> Unit,
     go: (Place) -> Unit,
     snackbar: androidx.compose.material3.SnackbarHostState? = null,
@@ -183,7 +184,7 @@ fun KnowledgeAppEffects(
                 go(Place.Search)
             }
             // Handled below: it waits until it really opens.
-            is KnowledgeRoutes.Link.Open -> Unit
+            is KnowledgeRoutes.Link.Open, is KnowledgeRoutes.Link.OpenNotebook -> Unit
             KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
                 repository.changed()
                 openMade(it.path)
@@ -222,17 +223,22 @@ fun KnowledgeAppEffects(
         }
         when (LinkSafety.step(l, locked, lock.capturesWhileLocked)) {
             LinkSafety.Step.AfterUnlock -> return@LaunchedEffect
-            LinkSafety.Step.Follow -> if (l is KnowledgeRoutes.Link.Open) {
-                // The link and its reminder keep waiting until the item really opens. If the app locks first, this
-                // starts again after the unlock.
-                OutsideOpen.untilOpened({ lock.locked }) {
-                    openFromOutside(l.path, l.line, org.inkstead.app.tasks.ArrivedReminder.find(repository, l.path)) {
-                        if (PendingLink.uri == uri) PendingLink.uri = null
+            LinkSafety.Step.Follow -> when (l) {
+                is KnowledgeRoutes.Link.OpenNotebook -> OutsideOpen.untilOpened({ lock.locked }) {
+                    openNotebookFromOutside(l.id) { if (PendingLink.uri == uri) PendingLink.uri = null }
+                }
+                is KnowledgeRoutes.Link.Open -> {
+                    // The link and its reminder keep waiting until the item opens, even if App Lock engages first.
+                    OutsideOpen.untilOpened({ lock.locked }) {
+                        openFromOutside(l.path, l.line, org.inkstead.app.tasks.ArrivedReminder.find(repository, l.path)) {
+                            if (PendingLink.uri == uri) PendingLink.uri = null
+                        }
                     }
                 }
-            } else {
-                PendingLink.uri = null
-                scope.launch { follow(l) }
+                else -> {
+                    PendingLink.uri = null
+                    scope.launch { follow(l) }
+                }
             }
             LinkSafety.Step.Confirm -> {
                 PendingLink.uri = null

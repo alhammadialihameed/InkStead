@@ -76,8 +76,8 @@ fun WaitingPhotosLines(
         photos.forEach { photo ->
             val adding = PendingPhotos.isAdding(photo)
             val scan = photo.target == PendingPhotos.SCAN
-            // A file without a record can't be matched to a note: it can only be removed.
-            val found = photo.target == PendingPhotos.FOUND
+            // A file without a verifiable destination can only be removed here.
+            val found = photo.target == PendingPhotos.FOUND || photo.hasLegacyCaptureClaim
             Column(
                 Modifier
                     .fillMaxWidth()

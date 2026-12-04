@@ -115,6 +115,19 @@ class PendingPhotosTest {
     }
 
     @Test
+    fun aCaptureClaimPersistsTheStableNotebookIdInsteadOfTheOldDestination() {
+        val record = begin()
+        camera.writeBytes(byteArrayOf(1))
+        val taken = requireNotNull(PendingPhotos.cameraDone(dir, record))
+        val claimed = PendingPhotos.claimCapture(dir, taken, "b-capture")
+
+        assertEquals(taken.copy(target = PendingPhotos.CAPTURE, into = null, captureNotebookId = "b-capture"), claimed)
+        assertEquals(claimed, PendingPhotos.find(dir, taken.id))
+        assertEquals(claimed, PendingPhotos.decode(PendingPhotos.encode(claimed)))
+        assertFalse(claimed.hasLegacyCaptureClaim)
+    }
+
+    @Test
     fun aFailedRenameLeavesThePhotoWhereTheCameraWroteIt() {
         camera.writeBytes(byteArrayOf(9))
         PendingPhotos.rename = { _, _ -> false }
