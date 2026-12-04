@@ -348,7 +348,7 @@ impl Library {
         if !updates.is_empty() {
             cf.last_log_ms.store(now_ms(), Ordering::SeqCst);
         }
-        self.apply_shared_batch(&updates)?;
+        self.apply_shared_batch(&updates, seen)?;
         if let Ok(bytes) = serde_json::to_vec(&next) {
             self.cache.set(SEEN_KEY, &bytes)?;
         }

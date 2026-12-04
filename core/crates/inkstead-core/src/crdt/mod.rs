@@ -77,14 +77,11 @@ pub(crate) fn stored_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVe
     })
 }
 
-/// The state vector before a shared batch has been put into the index.
-pub(crate) fn indexed_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVector> {
-    Ok(
-        match decode_stored_doc(doc_id, log.read_indexed_doc(doc_id)?)? {
-            Some(doc) => doc.transact().state_vector(),
-            None => StateVector::default(),
-        },
-    )
+pub(crate) fn update_state_vector(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<StateVector> {
+    Ok(match decode_stored_doc(doc_id, updates)? {
+        Some(doc) => doc.transact().state_vector(),
+        None => StateVector::default(),
+    })
 }
 
 /// True when `now` has changes that `then` does not.

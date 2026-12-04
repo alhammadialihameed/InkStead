@@ -1019,11 +1019,6 @@ impl CrdtLog {
         self.read_doc_with_refresh(doc_id, true)
     }
 
-    /// Reads the state known before an incoming cloud-folder batch refreshes the index.
-    pub(crate) fn read_indexed_doc(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
-        self.read_doc_with_refresh(doc_id, false)
-    }
-
     fn read_doc_with_refresh(&self, doc_id: &str, refresh: bool) -> Result<Vec<Vec<u8>>> {
         let unlocked = self.vault.is_unlocked();
         if !unlocked && self.vault.is_sealed(doc_id) {
@@ -1252,6 +1247,77 @@ impl CrdtLog {
         }
         seen.retain(|k, _| present.contains(k));
         Ok(out)
+    }
+
+    /// Reconstructs the note state before the current cloud-folder batch. Local records are already known.
+    /// A peer's prefix must still match the cursor from the last successful ingest. When a provider replaced
+    /// that prefix, its old bytes are unavailable, so skip line repair for this batch.
+    pub(crate) fn ingested_note_updates(
+        &self,
+        seen: &HashMap<String, FileCursor>,
+        docs: &HashSet<&str>,
+    ) -> Result<HashMap<String, Vec<Vec<u8>>>> {
+        let mut updates: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
+        if docs.is_empty() {
+            return Ok(updates);
+        }
+        let own = self.device_dir();
+        let mut records = Vec::new();
+        let mut validated = 0;
+        let relevant =
+            |record: &Record| is_content(record.kind) && docs.contains(record.doc_id.as_str());
+        for path in self.all_files()? {
+            if path.starts_with(&own) {
+                let mut file = File::open(&path).at(&path)?;
+                if let Some(scan) = scan_file(&mut file, &path, None)? {
+                    records.extend(
+                        scan.records
+                            .into_iter()
+                            .map(|(_, record)| record)
+                            .filter(relevant),
+                    );
+                }
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(&self.root) else {
+                continue;
+            };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            let Some(cursor) = seen.get(&rel).filter(|cursor| cursor.done != 0) else {
+                continue;
+            };
+            let Ok(file) = File::open(&path) else {
+                return Ok(HashMap::new());
+            };
+            let mut bytes = Vec::new();
+            file.take(cursor.done).read_to_end(&mut bytes).at(&path)?;
+            if bytes.len() as u64 != cursor.done || *blake3::hash(&bytes).as_bytes() != cursor.hash
+            {
+                return Ok(HashMap::new());
+            }
+            records.extend(parse_segment(&bytes, &path)?.0.into_iter().filter(relevant));
+            validated += 1;
+        }
+        if validated != seen.values().filter(|cursor| cursor.done != 0).count() {
+            return Ok(HashMap::new());
+        }
+        for record in records {
+            let record = SharedRecord {
+                kind: record.kind,
+                doc_id: record.doc_id,
+                data: record.data,
+            };
+            match self.open_shared(&record) {
+                Ok(data) => updates.entry(record.doc_id).or_default().push(data),
+                // No line repair on a baseline that could not be read in full.
+                Err(Error::Locked) => return Ok(HashMap::new()),
+                Err(error) => return Err(error),
+            }
+        }
+        for doc in docs {
+            updates.entry((*doc).to_owned()).or_default();
+        }
+        Ok(updates)
     }
 
     /// Turns a record from [`CrdtLog::read_others`] into a Yrs update:

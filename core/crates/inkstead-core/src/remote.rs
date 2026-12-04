@@ -18,6 +18,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::crdt::log::FileCursor;
 use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
 use crate::error::Result;
@@ -56,21 +57,30 @@ fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
 impl Library {
     /// Applies updates (Yrs v1) from other devices. See the module notes.
     pub(crate) fn apply_remote_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
-        self.apply_batch(updates, false)
+        self.apply_batch(updates, None)
     }
 
     /// Applies updates that other devices wrote to their own log folders
     /// in a cloud folder (see [`crate::cloudfolder`]). They are in the log
     /// already, so nothing is appended; the log's index is refreshed once
     /// the notes' earlier states were taken.
-    pub(crate) fn apply_shared_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+    pub(crate) fn apply_shared_batch(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        seen: &HashMap<String, FileCursor>,
+    ) -> Result<()> {
         if updates.is_empty() {
             return self.log().refresh();
         }
-        self.apply_batch(updates, true)
+        self.apply_batch(updates, Some(seen))
     }
 
-    fn apply_batch(&self, updates: &[(String, Vec<u8>)], shared: bool) -> Result<()> {
+    fn apply_batch(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        seen: Option<&HashMap<String, FileCursor>>,
+    ) -> Result<()> {
+        let shared = seen.is_some();
         if updates.is_empty() {
             return Ok(());
         }
@@ -85,18 +95,24 @@ impl Library {
         let vault = Arc::clone(self.log().vault());
         // What each note knew before, to find lines typed at the same place
         // on two devices (MD-12).
-        let mut known: HashMap<String, yrs::StateVector> = HashMap::new();
         let sealed_docs = sealed
             .iter()
-            .filter_map(|(d, _)| d.strip_prefix(crate::vault::SEALED_PREFIX));
-        for doc in updates.iter().map(|(d, _)| d.as_str()).chain(sealed_docs) {
-            if doc.starts_with("md:") && !known.contains_key(doc) {
-                let state_vector = if shared {
-                    crate::crdt::indexed_state_vector(self.log(), doc)
-                } else {
-                    crate::crdt::stored_state_vector(self.log(), doc)
-                };
-                match state_vector {
+            .filter_map(|(doc, _)| doc.strip_prefix(crate::vault::SEALED_PREFIX));
+        let note_docs: HashSet<_> = updates
+            .iter()
+            .map(|(doc, _)| doc.as_str())
+            .chain(sealed_docs)
+            .filter(|doc| doc.starts_with("md:"))
+            .collect();
+        let mut known = HashMap::new();
+        if let Some(seen) = seen {
+            for (doc, records) in self.log().ingested_note_updates(seen, &note_docs)? {
+                let vector = crate::crdt::update_state_vector(&doc, records)?;
+                known.insert(doc, vector);
+            }
+        } else {
+            for doc in note_docs {
+                match crate::crdt::stored_state_vector(self.log(), doc) {
                     Ok(sv) => {
                         known.insert(doc.to_owned(), sv);
                     }
