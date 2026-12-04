@@ -247,6 +247,8 @@ fun NotebookEditorScreen(
         toastAction = action
         toastSerial++
     }
+    // The camera result belongs to this editor even when rotation replaces the toolbar that launched it.
+    val pickers = cv?.let { rememberCanvasPickers(it) { show(uiResources.getString(R.string.toast_edit_failed)) } }
     // Messages for this notebook from elsewhere, such as the pages a scan added (flow 10, Result A1).
     val notice = EditorNotices.pending.value
     LaunchedEffect(notice, controller.notebookPath) {
@@ -988,8 +990,10 @@ fun NotebookEditorScreen(
                 },
                 onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
                 onNotebookSettings = { notebookSettings = true },
-                canvasActions = cv?.let { screen ->
-                    { CanvasTitleActions(screen, compact) { show(uiResources.getString(R.string.toast_edit_failed)) } }
+                canvasActions = if (cv != null && pickers != null) {
+                    { CanvasTitleActions(cv, compact, pickers) }
+                } else {
+                    null
                 },
                 cardsButton = cards?.let { c ->
                     {
@@ -1092,6 +1096,7 @@ fun NotebookEditorScreen(
                     {
                         InsertGroup(
                             screen = cv,
+                            pickers = pickers,
                             tool = state.tool,
                             // R5 (Ali 2026-11-27): the microphone steps aside while this notebook records;
                             // the capsule then does its job.
@@ -1414,8 +1419,7 @@ fun NotebookEditorScreen(
                         } }
                         if (cv != null && !reading) {
                             // The long press menu at the finger (#194), over the page.
-                            val longPressPickers = rememberCanvasPickers(cv) { show(uiResources.getString(R.string.toast_edit_failed)) }
-                            LongPressMenu(cv, longPressPickers)
+                            pickers?.let { LongPressMenu(cv, it) }
                             PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
                             // Camera photos that wait to be added to this notebook (CAP-7), with Try again and Remove.
                             NotebookWaitingPhotos(
@@ -1497,8 +1501,7 @@ fun NotebookEditorScreen(
                         // The tools a narrow window's tray had no room for; More tools lists them (M3 sizes).
                         var trayOverflow by remember { mutableStateOf<List<EditorTool>>(emptyList()) }
                         val onTrayOverflow: (List<EditorTool>) -> Unit = { if (it != trayOverflow) trayOverflow = it }
-                        val morePickers = cv?.let { rememberCanvasPickers(it) { show(uiResources.getString(R.string.toast_edit_failed)) } }
-                        val moreTools: (@Composable () -> Unit)? = if (cv != null && morePickers != null) {
+                        val moreTools: (@Composable () -> Unit)? = if (cv != null && pickers != null) {
                             {
                                 Box {
                                     MoreToolsButton(
@@ -1509,7 +1512,7 @@ fun NotebookEditorScreen(
                                         open = moreToolsOpen,
                                         compact = compact,
                                         screen = cv,
-                                        pickers = morePickers,
+                                        pickers = pickers,
                                         trayTools = trayTools,
                                         overflow = trayOverflow,
                                         onTool = onTrayTool,
@@ -1571,8 +1574,7 @@ fun NotebookEditorScreen(
                             if (cv != null && !reading) {
                                 cv.state.restyle?.let { RestyleBar(cv.canvas, it) }
                                 cv.state.editing?.let { target -> TextBoxEditor(cv.canvas, target, onClose = { cv.canvas.stopEditing() }) }
-                                if (cv.dialog == CanvasDialog.Stickers) {
-                                    val pickers = rememberCanvasPickers(cv) { show(uiResources.getString(R.string.toast_edit_failed)) }
+                                if (cv.dialog == CanvasDialog.Stickers && pickers != null) {
                                     StickersSheet(
                                         cv.canvas,
                                         lang = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language,

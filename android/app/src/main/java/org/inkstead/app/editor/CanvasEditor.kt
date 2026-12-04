@@ -828,7 +828,7 @@ fun goToToday(canvas: CanvasController): Boolean = canvas.goToToday(LocalDate.no
 
 /** The canvas buttons in the title bar (flow 2 toolbar): read mode, guides, insert, today. */
 @Composable
-fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, onInsertError: () -> Unit) {
+fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, pickers: CanvasPickers) {
     val canvas = screen.canvas
     val context = LocalContext.current
     var menu by remember { mutableStateOf<String?>(null) }
@@ -848,7 +848,6 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, onInsertErro
     // where the insert group folds into it (`e2-narrow`).
     if (compact) Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
-        val pickers = rememberCanvasPickers(screen, onInsertError)
         InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null })
     }
 }
@@ -877,7 +876,7 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
  * shapes and image in notebooks with the canvas, then [mic] when the notebook records.
  */
 @Composable
-fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable () -> Unit)?) {
+fun InsertGroup(screen: CanvasScreenState?, pickers: CanvasPickers?, tool: EditorTool, mic: (@Composable () -> Unit)?) {
     val ink = org.inkstead.app.design.LocalInkColors.current
     androidx.compose.foundation.layout.Row(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
@@ -887,9 +886,8 @@ fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable 
             .background(ink.surfaceSunken)
             .padding(3.dp),
     ) {
-        if (screen != null) {
+        if (screen != null && pickers != null) {
             val editor = screen.canvas.editor
-            val pickers = rememberCanvasPickers(screen) {}
             InsertButton(R.drawable.ic_text, R.string.cv_tool_text, on = tool == EditorTool.Text, tag = "insertText") { editor.selectTool(EditorTool.Text) }
             InsertButton(R.drawable.ic_shapes, R.string.cv_tool_shapes, on = tool == EditorTool.Shapes, tag = "insertShapes") {
                 // As the tray's Shapes did: the shape panel opens with the tool, and a second tap closes it.

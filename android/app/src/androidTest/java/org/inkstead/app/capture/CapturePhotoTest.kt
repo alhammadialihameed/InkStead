@@ -14,11 +14,13 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,6 +40,7 @@ import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.CanvasTitleActions
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.addPendingPhoto
+import org.inkstead.app.editor.rememberCanvasPickers
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
@@ -111,7 +114,7 @@ class CapturePhotoTest {
         return StubCanvas.page(page)!!.objects().count { it.kind == ObjectKind.Image }
     }
 
-    private fun cameraRegistry(take: (Uri) -> Unit): ActivityResultRegistryOwner {
+    private fun cameraRegistry(take: (Uri, () -> Unit) -> Unit): ActivityResultRegistryOwner {
         val main = Handler(Looper.getMainLooper())
         return object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
@@ -124,8 +127,7 @@ class CapturePhotoTest {
                     when (contract) {
                         is ActivityResultContracts.RequestPermission -> main.post { dispatchResult(requestCode, true) }
                         is ActivityResultContracts.TakePicture -> main.post {
-                            take(input as Uri)
-                            dispatchResult(requestCode, true)
+                            take(input as Uri) { dispatchResult(requestCode, true) }
                         }
                         else -> error("Unexpected activity result contract")
                     }
@@ -144,9 +146,10 @@ class CapturePhotoTest {
         val repo = repository()
         val notebook = repo.library.createNotebook("Quick Capture")
         val started = AtomicReference<PendingPhotos.Photo?>()
-        val registry = cameraRegistry { uri ->
+        val registry = cameraRegistry { uri, finish ->
             started.set(PendingPhotos.all(storage).single())
             app.contentResolver.openOutputStream(uri)!!.use(::writePhoto)
+            finish()
         }
 
         compose.setContent {
@@ -176,19 +179,65 @@ class CapturePhotoTest {
     }
 
     @Test
+    fun aCompactCameraResultAddsItsPhotoAfterRestoringTheWideEditor() {
+        val repo = repository()
+        val notebook = repo.library.createNotebook("Rotating Quick Capture")
+        val width = mutableStateOf(360.dp)
+        val deliver = AtomicReference<(() -> Unit)?>()
+        val registry = cameraRegistry { uri, finish ->
+            deliver.set {
+                app.contentResolver.openOutputStream(uri)!!.use(::writePhoto)
+                finish()
+            }
+        }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            CompositionLocalProvider(
+                LocalContext provides isolatedStorage(LocalContext.current),
+                LocalActivityResultRegistryOwner provides registry,
+            ) {
+                InksteadTheme {
+                    Box {
+                        Box(Modifier.requiredWidth(width.value)) {
+                            CaptureNotebook(repo, notebook.id, locked = false, onClose = {})
+                        }
+                    }
+                }
+            }
+        }
+
+        openCamera()
+        compose.waitUntil(10_000) { deliver.get() != null }
+        val started = PendingPhotos.all(storage).single()
+        assertFalse(started.taken)
+
+        compose.runOnIdle { width.value = 720.dp }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("insert").assertDoesNotExist()
+        compose.runOnIdle { deliver.get()!!.invoke() }
+
+        compose.waitUntil(10_000) { PendingPhotos.find(storage, started.id) == null }
+        assertFalse(File(started.file).exists())
+        compose.runOnIdle { assertEquals(1, imageCount(repo.library.openNotebook(notebook.id))) }
+    }
+
+    @Test
     fun theNotebookCameraWithoutALibraryReportsAnErrorBeforeLaunching() {
         val repo = repository()
         val editor = repo.openEditor(repo.library.createNotebook("No repository provided").id)
         val screen = CanvasScreenState(CanvasController(editor))
         var errors = 0
-        val registry = cameraRegistry { error("the camera opened without a library") }
+        val registry = cameraRegistry { _, _ -> error("the camera opened without a library") }
         try {
             compose.setContent {
                 CompositionLocalProvider(
                     LocalContext provides isolatedStorage(LocalContext.current),
                     LocalActivityResultRegistryOwner provides registry,
                 ) {
-                    InksteadTheme { CanvasTitleActions(screen, compact = true, onInsertError = { errors++ }) }
+                    InksteadTheme {
+                        val pickers = rememberCanvasPickers(screen) { errors++ }
+                        CanvasTitleActions(screen, compact = true, pickers = pickers)
+                    }
                 }
             }
             openCamera()
