@@ -453,7 +453,13 @@ impl Library {
         let abs = paths::fs_path(self.root(), rel);
         // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
         let protected = match kind {
-            ItemKind::Note => crate::vault::is_encrypted_path(rel),
+            ItemKind::Note => {
+                crate::vault::is_encrypted_path(rel)
+                    || !matches!(
+                        std::fs::symlink_metadata(crate::vault::files::age_path(&abs)),
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound
+                    )
+            }
             ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
             _ => false,
         } || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);

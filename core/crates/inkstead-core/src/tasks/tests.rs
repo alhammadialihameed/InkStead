@@ -1092,6 +1092,26 @@ fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
 }
 
 #[test]
+fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let abs = dir.path().join(&path);
+    let plain = std::fs::read(&abs).unwrap();
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let sealed = lib.encrypt_item(&path).unwrap();
+    // The sealed file is already there when removal of the plain file fails.
+    std::fs::write(&abs, plain).unwrap();
+    assert!(dir.path().join(sealed.path).is_file());
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
 fn a_reminder_in_a_sealed_note_is_unknown_after_listing() {
     let (_d, _a, lib) = lib();
     let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
