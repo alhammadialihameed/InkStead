@@ -13,7 +13,8 @@ pub mod recurrence;
 pub mod todotxt;
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use chrono::{Duration, NaiveDate};
@@ -295,7 +296,15 @@ pub fn notebook_page_tasks(
         .flatten()
         .filter_map(|o| o.as_object())
         .collect();
-    notebook_checkbox_tasks(path, page_id, boxes, &objects, page_day, recognized)
+    let recognized = recognized.and_then(|bytes| serde_json::from_slice(bytes).ok());
+    notebook_checkbox_tasks(
+        path,
+        page_id,
+        boxes,
+        &objects,
+        page_day,
+        recognized.as_ref(),
+    )
 }
 
 type PageObject = serde_json::Map<String, serde_json::Value>;
@@ -306,7 +315,7 @@ fn notebook_checkbox_tasks(
     boxes: Vec<&PageObject>,
     objects: &[&PageObject],
     page_day: Option<&str>,
-    recognized: Option<&[u8]>,
+    recognized: Option<&serde_json::Value>,
 ) -> Vec<TaskItem> {
     boxes
         .into_iter()
@@ -437,10 +446,11 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
     true
 }
 
-fn check_sealed_sibling(
+fn check_task_source_siblings(
     path: &Path,
     cloud_folder: bool,
     unread: UnreadReason,
+    missing: bool,
 ) -> std::result::Result<(), UnreadReason> {
     let parent = path.parent().ok_or(unread)?;
     let name = path
@@ -449,37 +459,57 @@ fn check_sealed_sibling(
         .ok_or(unread)?;
     let name = crate::text::nfc(name);
     let (stem, extension) = name.rsplit_once('.').unwrap_or((&name, ""));
+    let mut offloaded = false;
     for entry in std::fs::read_dir(parent).map_err(|_| unread)? {
         let entry = entry.map_err(|_| unread)?;
         let sibling = entry.file_name();
-        let Some(plain) = sibling
-            .to_str()
-            .and_then(|name| crate::vault::plain_name_of_sealed(name, cloud_folder))
-        else {
+        let Some(sibling) = sibling.to_str() else {
             continue;
         };
-        let plain = crate::text::nfc(plain);
-        let (plain_stem, plain_extension) = plain.rsplit_once('.').unwrap_or((&plain, ""));
-        if plain_stem == stem
-            && plain_extension.eq_ignore_ascii_case(extension)
+        if let Some(plain) = crate::vault::plain_name_of_sealed(sibling, cloud_folder) {
+            let plain = crate::text::nfc(plain);
+            let (plain_stem, plain_extension) = plain.rsplit_once('.').unwrap_or((&plain, ""));
+            if plain_stem == stem
+                && plain_extension.eq_ignore_ascii_case(extension)
+                && entry.file_type().map_err(|_| unread)?.is_file()
+            {
+                return Err(UnreadReason::Protected);
+            }
+        } else if missing
+            && cloud_folder
+            && crate::cloudfolder::placeholder_target(sibling)
+                .is_some_and(|target| crate::text::nfc(target) == name)
             && entry.file_type().map_err(|_| unread)?.is_file()
         {
-            return Err(UnreadReason::Protected);
+            offloaded = true;
         }
     }
-    Ok(())
+    if offloaded { Err(unread) } else { Ok(()) }
 }
 
 fn read_task_source(
     path: &Path,
     cloud_folder: bool,
     unread: UnreadReason,
-    read: impl FnOnce() -> std::io::Result<Vec<u8>>,
+    read: impl FnOnce() -> io::Result<Vec<u8>>,
 ) -> std::result::Result<Vec<u8>, UnreadReason> {
-    check_sealed_sibling(path, cloud_folder, unread)?;
+    read_task_source_if_present(path, cloud_folder, unread, read)?.ok_or(unread)
+}
+
+fn read_task_source_if_present(
+    path: &Path,
+    cloud_folder: bool,
+    unread: UnreadReason,
+    read: impl FnOnce() -> io::Result<Vec<u8>>,
+) -> std::result::Result<Option<Vec<u8>>, UnreadReason> {
+    check_task_source_siblings(path, cloud_folder, unread, false)?;
     let bytes = read();
+    let missing = matches!(&bytes, Err(error) if error.kind() == ErrorKind::NotFound);
     // Another device or process can publish the replacement while the plain file is open.
-    check_sealed_sibling(path, cloud_folder, unread)?;
+    check_task_source_siblings(path, cloud_folder, unread, missing)?;
+    if missing {
+        return Ok(None);
+    }
     let bytes = bytes.map_err(|_| unread)?;
     if crate::vault::has_age_header(&bytes) {
         return Err(UnreadReason::Protected);
@@ -487,7 +517,7 @@ fn read_task_source(
     if crate::vault::has_age_framing(&bytes) {
         return Err(unread);
     }
-    Ok(bytes)
+    Ok(Some(bytes))
 }
 
 fn read_notebook_page(
@@ -501,6 +531,51 @@ fn read_notebook_page(
     read_task_source(path, cloud_folder, UnreadReason::Partial, || {
         std::fs::read(path)
     })
+}
+
+#[derive(Default)]
+struct NotebookSources {
+    pages: Vec<(String, PathBuf)>,
+    sealed_pages: HashSet<String>,
+    unread: Option<UnreadReason>,
+}
+
+type NotebookEntry = (std::ffi::OsString, PathBuf, std::fs::FileType);
+
+fn notebook_sources(
+    entries: io::Result<impl Iterator<Item = io::Result<NotebookEntry>>>,
+    cloud_folder: bool,
+) -> NotebookSources {
+    let mut sources = NotebookSources::default();
+    let Ok(entries) = entries else {
+        sources.unread = Some(UnreadReason::Unreadable);
+        return sources;
+    };
+    for entry in entries {
+        let Ok((name, path, kind)) = entry else {
+            sources.unread = worse(sources.unread, UnreadReason::Partial);
+            continue;
+        };
+        let Some(name) = name.to_str() else {
+            sources.unread = worse(sources.unread, UnreadReason::Partial);
+            continue;
+        };
+        if let Some(plain) = crate::vault::plain_name_of_sealed(name, cloud_folder) {
+            if !kind.is_file() {
+                continue;
+            }
+            if let Some((page, extension)) = plain.rsplit_once('.')
+                && extension.eq_ignore_ascii_case("inkj")
+            {
+                sources.sealed_pages.insert(page.to_owned());
+            } else {
+                sources.unread = worse(sources.unread, UnreadReason::Protected);
+            }
+        } else if let Some(page) = name.strip_suffix(".inkj") {
+            sources.pages.push((page.to_owned(), path));
+        }
+    }
+    sources
 }
 
 impl Library {
@@ -552,7 +627,8 @@ impl Library {
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
         if use_cache
             && matches!(kind, ItemKind::Note | ItemKind::Text)
-            && let Err(reason) = check_sealed_sibling(&abs, cloud_folder, UnreadReason::Unreadable)
+            && let Err(reason) =
+                check_task_source_siblings(&abs, cloud_folder, UnreadReason::Unreadable, false)
         {
             return unread_file(reason);
         }
@@ -588,6 +664,18 @@ impl Library {
             }
             ItemKind::Notebook => {
                 let mut out = Vec::new();
+                let entries = std::fs::read_dir(&abs).map(|entries| {
+                    entries.map(|entry| {
+                        let entry = entry?;
+                        Ok((entry.file_name(), entry.path(), entry.file_type()?))
+                    })
+                });
+                let NotebookSources {
+                    pages: entries,
+                    sealed_pages,
+                    unread: source_unread,
+                } = notebook_sources(entries, cloud_folder);
+                unread = source_unread;
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
                 let book =
                     read_task_source(&book_path, cloud_folder, UnreadReason::Partial, || {
@@ -599,43 +687,20 @@ impl Library {
                     });
                 let book = match book {
                     Ok(book) => book,
-                    Err(reason) => return unread_file(reason),
+                    Err(reason) => {
+                        if !sealed_pages.is_empty() {
+                            unread = worse(unread, UnreadReason::Protected);
+                        }
+                        unread = worse(unread, reason);
+                        evict();
+                        return (Arc::new(out), unread);
+                    }
                 };
                 let pages: HashMap<_, _> = book
                     .pages
                     .into_iter()
                     .map(|page| (page.id.to_string(), page))
                     .collect();
-                let mut entries = Vec::new();
-                let mut sealed_pages = HashSet::new();
-                match std::fs::read_dir(&abs) {
-                    Ok(list) => {
-                        for entry in list {
-                            match entry {
-                                Ok(entry) => {
-                                    let name = entry.file_name();
-                                    let name = name.to_string_lossy();
-                                    if let Some(page) =
-                                        crate::vault::plain_name_of_sealed(&name, cloud_folder)
-                                            .and_then(|plain| plain.strip_suffix(".inkj"))
-                                    {
-                                        match entry.file_type() {
-                                            Ok(kind) if kind.is_file() => {
-                                                sealed_pages.insert(page.to_owned());
-                                            }
-                                            Ok(_) => {}
-                                            Err(_) => unread = worse(unread, UnreadReason::Partial),
-                                        }
-                                    } else if let Some(page) = name.strip_suffix(".inkj") {
-                                        entries.push((page.to_owned(), entry.path()));
-                                    }
-                                }
-                                Err(_) => unread = worse(unread, UnreadReason::Partial),
-                            }
-                        }
-                    }
-                    Err(_) => unread = worse(unread, UnreadReason::Unreadable),
-                }
                 if sealed_pages.iter().any(|page| {
                     !pages
                         .get(page)
@@ -669,12 +734,24 @@ impl Library {
                         .filter(|o| o.get("type").and_then(|v| v.as_str()) == Some("checkbox"))
                         .collect();
                     if !boxes.is_empty() {
-                        let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
-                        {
-                            Ok(b) => Some(b),
-                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-                            Err(_) => {
-                                unread = worse(unread, UnreadReason::Partial);
+                        let suffix = crate::recognize::files::TEXT_SUFFIX;
+                        let path = abs.join(format!("{page}{suffix}"));
+                        let recognized = read_task_source_if_present(
+                            &path,
+                            cloud_folder,
+                            UnreadReason::Partial,
+                            || std::fs::read(&path),
+                        )
+                        .and_then(|bytes| {
+                            bytes
+                                .map(|bytes| serde_json::from_slice(&bytes))
+                                .transpose()
+                                .map_err(|_| UnreadReason::Partial)
+                        });
+                        let recognized = match recognized {
+                            Ok(recognized) => recognized,
+                            Err(reason) => {
+                                unread = worse(unread, reason);
                                 None
                             }
                         };
@@ -684,7 +761,7 @@ impl Library {
                             boxes,
                             &objects.iter().collect::<Vec<_>>(),
                             notebook::page_day(page_entry),
-                            recognized.as_deref(),
+                            recognized.as_ref(),
                         ));
                     }
                     read_pages.insert(page.as_str());

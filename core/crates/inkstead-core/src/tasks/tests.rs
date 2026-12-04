@@ -4,6 +4,10 @@ use super::*;
 use crate::library::{Library, OpenOptions};
 
 fn lib() -> (tempfile::TempDir, tempfile::TempDir, Library) {
+    test_library(false)
+}
+
+fn test_library(cloud_folder: bool) -> (tempfile::TempDir, tempfile::TempDir, Library) {
     let dir = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
     let lib = Library::open_with(
@@ -11,6 +15,7 @@ fn lib() -> (tempfile::TempDir, tempfile::TempDir, Library) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            cloud_folder,
             ..Default::default()
         },
     )
@@ -992,10 +997,225 @@ fn a_reminder_on_a_damaged_notebook_page_is_unknown() {
     // Truncation can leave the checkbox marker intact or remove it.
     for damaged in [r#"{"objects":[{"type":"checkbox""#, r#"{"objects":["#] {
         std::fs::write(&page, damaged).unwrap();
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty());
+        assert_eq!(
+            list.unread,
+            vec![Unread {
+                path: reminder.path.clone(),
+                reason: UnreadReason::Partial,
+            }]
+        );
         let result = lib
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
         assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    }
+}
+
+#[test]
+fn corrupt_book_metadata_keeps_the_notebook_incomplete() {
+    let (_dir, _data, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    std::fs::write(
+        page.with_file_name(crate::doc::notebook::BOOK_FILE),
+        b"{\"pages\":[",
+    )
+    .unwrap();
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: reminder.path,
+            reason: UnreadReason::Partial,
+        }]
+    );
+}
+
+#[test]
+fn missing_corrupt_offloaded_and_sealed_recognition_are_distinct() {
+    let (_dir, _data, lib) = test_library(true);
+    let (page, reminder) = notebook_reminder(&lib);
+    let page = page.file_stem().unwrap().to_str().unwrap();
+    let book = lib.root().join(&reminder.path);
+    let name = format!("{page}.text.json");
+    let sealed_name = format!("{name}.AGE");
+    let words = br#"{"words":[{"text":"Read chapter","bbox":[58,120,110,134]}]}"#;
+    let absent = lib.reminders_checked(0, 10).unwrap();
+    assert!(absent.unread.is_empty());
+    assert_eq!(absent.reminders, vec![reminder.clone()]);
+
+    for (name, bytes, reason) in [
+        (name.clone(), &b"{\"words\":["[..], UnreadReason::Partial),
+        (
+            crate::cloudfolder::placeholder_name(&name),
+            &b"provider stand-in"[..],
+            UnreadReason::Partial,
+        ),
+        (
+            crate::cloudfolder::placeholder_name(&sealed_name),
+            &b"provider stand-in"[..],
+            UnreadReason::Protected,
+        ),
+        (
+            sealed_name.clone(),
+            &b"sealed bytes"[..],
+            UnreadReason::Protected,
+        ),
+    ] {
+        let path = book.join(&name);
+        std::fs::write(&path, bytes).unwrap();
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert_eq!(
+            list.unread,
+            vec![Unread {
+                path: reminder.path.clone(),
+                reason,
+            }],
+            "{name}"
+        );
+        std::fs::remove_file(path).unwrap();
+    }
+
+    std::fs::write(book.join(&name), words).unwrap();
+    let clear = lib.reminders_checked(0, 10).unwrap();
+    assert!(clear.unread.is_empty());
+    assert_eq!(clear.reminders[0].title, "Read chapter");
+    std::fs::write(book.join(&sealed_name), b"sealed bytes").unwrap();
+    let protected = lib.reminders_checked(0, 10).unwrap();
+    assert_eq!(protected.reminders, vec![reminder]);
+    assert_eq!(
+        protected.unread,
+        vec![Unread {
+            path: clear.reminders[0].path.clone(),
+            reason: UnreadReason::Protected,
+        }]
+    );
+}
+
+#[test]
+fn offloaded_book_and_pages_are_reported_at_the_notebook_path() {
+    let (_dir, _data, lib) = test_library(true);
+    let (page, reminder) = notebook_reminder(&lib);
+    let book = page.with_file_name(crate::doc::notebook::BOOK_FILE);
+    let staging = tempfile::tempdir().unwrap();
+    for (path, sealed, reason) in [
+        (&page, false, UnreadReason::Partial),
+        (&page, true, UnreadReason::Protected),
+        (&book, false, UnreadReason::Partial),
+        (&book, true, UnreadReason::Protected),
+    ] {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let target = if sealed {
+            format!("{name}.AGE")
+        } else {
+            name.to_owned()
+        };
+        let stand_in = path.with_file_name(crate::cloudfolder::placeholder_name(&target));
+        let staged = staging.path().join(name);
+        std::fs::rename(path, &staged).unwrap();
+        std::fs::write(&stand_in, b"provider stand-in").unwrap();
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty());
+        assert_eq!(
+            list.unread,
+            vec![Unread {
+                path: reminder.path.clone(),
+                reason,
+            }],
+            "{target}"
+        );
+        std::fs::remove_file(stand_in).unwrap();
+        std::fs::rename(&staged, path).unwrap();
+    }
+}
+
+#[test]
+fn notebook_listing_reports_failures_and_retains_readable_pages() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p-readable.inkj");
+    std::fs::write(&path, b"{}").unwrap();
+    let ft = std::fs::metadata(&path).unwrap().file_type();
+    let listed = notebook_sources(
+        Ok([
+            Err(io::Error::other("entry could not be read")),
+            Ok(("p-readable.inkj".into(), path.clone(), ft)),
+        ]
+        .into_iter()),
+        false,
+    );
+    assert_eq!(listed.pages, vec![("p-readable".to_owned(), path)]);
+    assert_eq!(listed.unread, Some(UnreadReason::Partial));
+
+    let unavailable = notebook_sources(
+        Err::<std::iter::Empty<io::Result<NotebookEntry>>, _>(io::Error::other(
+            "directory could not be read",
+        )),
+        false,
+    );
+    assert!(unavailable.pages.is_empty());
+    assert_eq!(unavailable.unread, Some(UnreadReason::Unreadable));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_non_utf8_notebook_entry_is_partial() {
+    use std::os::unix::ffi::OsStringExt;
+
+    // Some filesystems reject non-UTF-8 names before they can appear in a listing.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p-page.inkj");
+    std::fs::write(&path, b"{}").unwrap();
+    let ft = std::fs::metadata(&path).unwrap().file_type();
+    let name = std::ffi::OsString::from_vec(b"p-\xff.inkj".to_vec());
+    let sources = notebook_sources(Ok(std::iter::once(Ok((name, path, ft)))), false);
+    assert!(sources.pages.is_empty());
+    assert_eq!(sources.unread, Some(UnreadReason::Partial));
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_notebook_files_report_partial_and_sealed_sources_take_precedence() {
+    let (_dir, _data, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let book = page.with_file_name(crate::doc::notebook::BOOK_FILE);
+    let text = page.with_extension("text.json");
+    std::fs::write(&text, b"{\"words\":[]}").unwrap();
+    let sealed = page.with_extension("INKJ.AGE");
+    for path in [&book, &page, &text] {
+        require_permission_denied(make_unreadable(path));
+        let report = lib.reminders_checked(0, 10);
+        make_readable(path, 0o644);
+        assert_eq!(
+            report.unwrap().unread,
+            vec![Unread {
+                path: reminder.path.clone(),
+                reason: UnreadReason::Partial,
+            }],
+            "{}",
+            path.display()
+        );
+    }
+
+    require_permission_denied(make_unreadable(&book));
+    std::fs::write(&sealed, b"sealed page").unwrap();
+    let protected = lib.reminders_checked(0, 10);
+    make_readable(&book, 0o644);
+    assert_eq!(
+        protected.unwrap().unread,
+        vec![Unread {
+            path: reminder.path,
+            reason: UnreadReason::Protected,
+        }]
+    );
+    // The rank must win in either encounter order.
+    for (lower, higher) in [
+        (UnreadReason::Partial, UnreadReason::Unreadable),
+        (UnreadReason::Unreadable, UnreadReason::Protected),
+    ] {
+        assert_eq!(worse(Some(lower), higher), Some(higher));
+        assert_eq!(worse(Some(higher), lower), Some(higher));
     }
 }
 

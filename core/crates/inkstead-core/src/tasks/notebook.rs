@@ -50,10 +50,7 @@ struct Word {
     strokes: Vec<String>,
 }
 
-fn words(json: &[u8]) -> Vec<Word> {
-    let Ok(v) = serde_json::from_slice::<Value>(json) else {
-        return Vec::new();
-    };
+fn words(v: &Value) -> Vec<Word> {
     v.get("words")
         .and_then(Value::as_array)
         .into_iter()
@@ -107,7 +104,7 @@ fn text_box_line(obj: &serde_json::Map<String, Value>, r: &Rect, cb: &Rect) -> S
 pub(super) fn label_of(
     cb: &serde_json::Map<String, Value>,
     objects: &[&serde_json::Map<String, Value>],
-    recognized: Option<&[u8]>,
+    recognized: Option<&Value>,
 ) -> String {
     let at = rect(cb);
     let words = recognized.map(words).unwrap_or_default();
