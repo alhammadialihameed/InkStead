@@ -1783,6 +1783,8 @@ fn a_truncated_sealed_replacement_keeps_the_reminder_unknown() {
     for truncated in [
         &sealed[..first_line + 13],
         b"age-encryption.org/v1\n-> X25519".as_slice(),
+        b"-----BEGIN AGE ENCRYPTED FI".as_slice(),
+        b"age-encryption.org/v".as_slice(),
     ] {
         std::fs::write(&abs, truncated).unwrap();
         let list = lib.reminders_checked(0, 10).unwrap();

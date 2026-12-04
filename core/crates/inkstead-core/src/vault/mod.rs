@@ -246,6 +246,12 @@ pub(crate) fn has_age_framing(bytes: &[u8]) -> bool {
         b"age-encryption.org/v1" => &[b"-> ", b"--- "],
         // Base64 of the binary version line, up to its newline.
         b"-----BEGIN AGE ENCRYPTED FILE-----" => &[b"YWdlLWVuY3J5cHRpb24ub3JnL3Yx"],
+        _ if rest.is_empty() => {
+            return (line.starts_with(b"age-encryption.org/")
+                && b"age-encryption.org/v1".starts_with(line))
+                || (line.starts_with(b"-----BEGIN AGE ENCRYPTED")
+                    && b"-----BEGIN AGE ENCRYPTED FILE-----".starts_with(line));
+        }
         _ => return false,
     };
     prefixes
