@@ -306,9 +306,9 @@ Format: **row, option or control** — screen id(s) — what it does — code it
 
 Checked against origin/main (7ce00621f and later) on all three platforms, by searching each row's text, key words and screens in `apple/`, `android/` and `harmony/`. **Built** means the control is there and does what the row says; **partly** names what is missing. Evidence is a file and line on main, or a PR. The two Apple Pencil rows are n/a on Android and HarmonyOS. Sizes: S under a day, M one to three days, L more.
 
-Updated after each merge since then: #975 (HarmonyOS flow 8, 12 rows; checked on main at cfc9f90ee).
+Updated after each merge since then: #975 (HarmonyOS flow 8, 11 rows built and 1 still partly; checked on main at cfc9f90ee, corrected on 30 November).
 
-**116 rows: 8 built on every platform that has them, 108 not built (or only partly built) on at least one platform** (46 S, 50 M, 12 L). By platform, rows with something missing: Apple 88, Android 102, HarmonyOS 91.
+**116 rows: 8 built on every platform that has them, 108 not built (or only partly built) on at least one platform** (46 S, 50 M, 12 L). By platform, rows with something missing: Apple 88, Android 102, HarmonyOS 92.
 
 ### Not built
 
@@ -385,7 +385,7 @@ Updated after each merge since then: #975 (HarmonyOS flow 8, 12 rows; checked on
 | 8 | **Tools in the bar as drag rows in Settings** | Android (partly) | S |
 | 8 | **Eye comfort schedule: Sunset to sunrise** | Android | S |
 | 8 | **What leaves this device (a page)** | Android (partly) | S |
-| 8 | **Export the whole library (row in Backup and export)** | Android (partly) | S |
+| 8 | **Export the whole library (row in Backup and export)** | Android (partly), HarmonyOS (partly) | S |
 | 8 | **Export as an encrypted .zip.age** | Apple, Android, HarmonyOS | M |
 | 9 | **Show in todo.txt** | Apple (partly) | S |
 | 9 | **todo.txt list: Group, sort and filter, Change file…** | Apple, Android (partly), HarmonyOS (partly) | M |
@@ -505,7 +505,7 @@ Updated after each merge since then: #975 (HarmonyOS flow 8, 12 rows; checked on
 | 8 | **Eye comfort schedule: Sunset to sunrise** | built `apple/Inkstead/Settings/DisplaySettingsView.swift:196` | not built (fixed-times schedule only) `android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt:98` | built `harmony/entry/src/main/ets/components/DisplaySettingsSection.ets:169` (estimated from the time zone, `harmony/entry/src/main/ets/common/SunTimes.ets:35`; #975) | S |
 | 8 | **What leaves this device (a page)** | built `apple/Inkstead/Settings/SettingsPieces.swift:557` | partly: the page lists each feature, but the rows don't open their own settings `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:1069` | built `harmony/entry/src/main/ets/components/SettingsView.ets:1637` (the sheet at :459; #975) | S |
 | 8 | **Encrypted notes, Lock after: When Inkstead closes** | built (as "When you leave Inkstead") `apple/Inkstead/Core/EncryptionTypes.swift:34` | built `android/app/src/main/java/org/inkstead/app/encryption/EncryptionSettingsScreen.kt:71` | built `harmony/entry/src/main/ets/encryption/EncryptionSettingsView.ets:30` | - |
-| 8 | **Export the whole library (row in Backup and export)** | built `apple/Inkstead/Settings/BackupSettingsView.swift:347` | partly: only in the library import sheet, not in Backup `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:874` | built `harmony/entry/src/main/ets/components/SettingsView.ets:1421` (the export at :1438; #975) | S |
+| 8 | **Export the whole library (row in Backup and export)** | built `apple/Inkstead/Settings/BackupSettingsView.swift:347` | partly: only in the library import sheet, not in Backup `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:874` | partly: the row exports the whole library but without the history its line promises (`withHistory` is `false`, `harmony/entry/src/main/ets/components/SettingsView.ets:1447`; row at :1407; #975) | S |
 | 8 | **Export as an encrypted .zip.age** | not built | not built | not built | M |
 | 9 | **Show in todo.txt** | partly: "Open todo.txt" opens the file but not at the task's line `apple/Inkstead/Knowledge/KnowledgeShell.swift:64` | built `android/app/src/main/java/org/inkstead/app/tasks/TaskInspector.kt:214` | built `harmony/entry/src/main/ets/tasks/TasksView.ets:1566` | S |
 | 9 | **todo.txt list: Group, sort and filter, Change file…** | not built (fixed priority sort) `apple/Inkstead/Tasks/TextFileScreens.swift:284` | partly: project and context filter chips, but fixed sort, no grouping, no Change file… `android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt:251` | partly: groups by priority, project, context, due date or file order; no Change file… `harmony/entry/src/main/ets/tasks/TodoView.ets:101` | M |
