@@ -1372,6 +1372,34 @@ impl CrdtLog {
             .sealing_unopened(doc_id, index.item_sealings(doc_id)))
     }
 
+    /// Keys that can be removed from the notebook protection set after a proven opening.
+    pub(crate) fn opened_notebook_keys(
+        &self,
+        candidates: &HashSet<String>,
+    ) -> Result<HashSet<String>> {
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        self.refresh_locked(&mut index)?;
+        let view = self.protection_view(&index)?;
+        if !view.complete {
+            return Ok(HashSet::new());
+        }
+        Ok(candidates
+            .iter()
+            .filter(|item| {
+                let doc = if item.starts_with("b-") {
+                    format!("book:{item}")
+                } else {
+                    format!("page:{item}")
+                };
+                let sealings = index.item_sealings(&doc);
+                view.marks.opened.contains_key(item.as_str())
+                    && !view.sealing_unopened(&doc, sealings)
+                    && !view.has_new_sealing(&doc, sealings)
+            })
+            .cloned()
+            .collect())
+    }
+
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
         let (locs, records, _) = self.checked_doc(doc_id, true)?;
         Ok(locs

@@ -1249,32 +1249,71 @@ impl Library {
         pages
     }
 
-    /// The sealed set and folders of encrypted notebooks, from the tree:
-    /// the notebook id and its page ids (from the file names, so they are
-    /// known while locked too). Keys added since (a new page) are kept.
+    /// Refreshes the protection inherited from settings or the manifest, including the trash.
+    /// A page learned from an update can be protected before its files arrive.
     pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
         let vault = self.log().vault();
-        let ids = vault.notebooks();
-        let mut keys: HashSet<String> = HashSet::new();
-        let mut dirs: HashSet<std::path::PathBuf> = HashSet::new();
-        for (item, path) in &tree.paths {
-            let Some(nb) = tree
-                .entry(item)
-                .filter(|e| e.kind == ItemKind::Notebook)
-                .and_then(|e| e.notebook.clone())
+        let protected = self
+            .encrypted_folder_ids()
+            .map(|folders| Self::protected_folder_items(tree, &folders))
+            .unwrap_or_default();
+        let mut keys = vault.notebooks();
+        let mut dirs = Vec::new();
+        for (item, entry) in &tree.entries {
+            let Some(nb) = entry
+                .notebook
+                .as_deref()
+                .and_then(|id| crate::NotebookId::parse(id).ok())
             else {
                 continue;
             };
-            let dir = paths::fs_path(self.root(), path);
-            if !ids.contains(&nb) && !vault.in_encrypted_folder(&dir) {
+            if entry.kind != ItemKind::Notebook {
                 continue;
             }
-            keys.extend(page_ids_on_disk(&dir));
-            keys.insert(nb);
-            dirs.insert(dir);
+            if Self::in_protected_folder(item, entry, &protected) {
+                keys.insert(nb.to_string());
+            }
+            if let Some(dir) = self.notebook_membership_dir(tree, item, entry) {
+                if keys.contains(nb.as_str()) {
+                    keys.extend(
+                        Self::notebook_pages_on_disk(&nb, &dir)
+                            .into_iter()
+                            .map(|page| page.to_string()),
+                    );
+                }
+                dirs.push((nb, dir));
+            }
         }
-        vault.set_sealed_dirs(dirs);
-        vault.set_sealed_books(keys);
+        for (page, book) in vault.known_notebook_pages() {
+            if book
+                .strip_prefix("book:")
+                .is_some_and(|id| keys.contains(id))
+            {
+                keys.insert(page);
+            }
+        }
+        let previously_sealed = vault.sealed_book_keys();
+        let candidates = previously_sealed
+            .difference(&keys)
+            .cloned()
+            .collect::<HashSet<_>>();
+        let opened = if candidates.is_empty() {
+            HashSet::new()
+        } else {
+            self.log()
+                .opened_notebook_keys(&candidates)
+                .unwrap_or_default()
+        };
+        vault.refresh_sealed_book_keys(keys, &opened);
+        vault.set_sealed_dirs(
+            dirs.into_iter()
+                .filter_map(|(nb, dir)| {
+                    vault
+                        .is_sealed(&crate::doc::notebook::book_doc_id(&nb))
+                        .then_some(dir)
+                })
+                .collect(),
+        );
     }
 
     /// Brings notebook folders in line with the setting after another
@@ -1283,7 +1322,6 @@ impl Library {
     /// one's when this device is unlocked.
     pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
         let vault = self.log().vault();
-        let ids = vault.notebooks();
         let tree = self.tree();
         for (item, path) in &tree.paths {
             let Some(nb) = tree
@@ -1295,13 +1333,14 @@ impl Library {
             };
             let dir = paths::fs_path(self.root(), path);
             let sealed_files = super::files::folder_is_sealed(&dir);
-            if ids.contains(&nb)
+            let protection = self.log().protection(&format!("book:{nb}"), true)?;
+            if protection == Protection::Sealed
                 && !sealed_files
                 && dir.join(BOOK_FILE).is_file()
                 && vault.is_set_up()
             {
                 super::files::seal_folder(vault, &dir)?;
-            } else if !ids.contains(&nb)
+            } else if protection == Protection::Plain
                 && sealed_files
                 && vault.is_unlocked()
                 && super::marks::seal_state(self.log(), &nb) == super::marks::SealState::Opened

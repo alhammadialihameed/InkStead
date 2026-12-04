@@ -282,11 +282,8 @@ impl Library {
         updates: &[(String, Vec<u8>)],
     ) -> Result<HashSet<String>> {
         let tree = self.tree();
-        let protected_items = Self::protected_folder_items(&tree, &self.encrypted_folder_ids()?);
         let vault = self.log().vault();
         let before = vault.known_notebook_pages();
-        let protected_books = vault.notebooks();
-        let protected_notes = Self::sealed_items(&tree, &protected_items);
         let mut known = HashSet::new();
         let mut books = HashSet::new();
         for (id, entry) in &tree.entries {
@@ -310,14 +307,6 @@ impl Library {
             else {
                 continue;
             };
-            let protected = Self::in_protected_folder(id, entry, &protected_items)
-                || protected_books.contains(nb.as_str());
-            if protected {
-                vault.add_sealed_book_key(nb.as_str());
-                if let Some(path) = tree.path(id) {
-                    vault.add_sealed_dir(&paths::fs_path(self.root(), path));
-                }
-            }
             let dir = self.notebook_membership_dir(&tree, id, entry);
             self.remember_book_pages(&nb, dir.as_deref(), updates)?;
             books.insert(nb);
@@ -345,7 +334,6 @@ impl Library {
             books.contains(&notebook).then_some(page)
         }));
         known.extend(books.into_iter().map(|book| book.to_string()));
-        vault.set_sealed(protected_notes);
         Ok(known)
     }
 

@@ -427,8 +427,14 @@ impl Vault {
         self.read().mirror_root.clone()
     }
 
-    pub(crate) fn set_sealed_books(&self, keys: HashSet<String>) {
-        self.write().sealed_books = keys;
+    pub(crate) fn sealed_book_keys(&self) -> HashSet<String> {
+        self.read().sealed_books.clone()
+    }
+
+    pub(crate) fn refresh_sealed_book_keys(&self, keys: HashSet<String>, opened: &HashSet<String>) {
+        let mut state = self.write();
+        state.sealed_books.retain(|key| !opened.contains(key));
+        state.sealed_books.extend(keys);
     }
 
     pub(crate) fn add_sealed_book_key(&self, key: &str) {

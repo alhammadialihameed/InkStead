@@ -3203,3 +3203,65 @@ fn a_locally_created_page_remembers_its_protected_notebook_after_reopen() {
     assert!(!reopened.encryption_unlocked());
     assert!(matches!(reopened.log().read_doc(&doc), Err(Error::Locked)));
 }
+
+#[test]
+fn rebuilding_the_tree_keeps_a_trashed_notebooks_protected_ancestor() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Private").unwrap();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    let item = b.lib.create_notebook_in("Private", "Trashed").unwrap();
+    let id = crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let page = b.lib.open_notebook(&id).unwrap().page_ids().remove(0);
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    let book = crate::crdt::stored_state(b.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    b.lib.trash_item(&item.path).unwrap();
+    let manifest = crate::crdt::stored_state(b.lib.log(), crate::manifest::MANIFEST_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib.manifest.apply_logged(&manifest).unwrap();
+    a.lib.forget_tree();
+    a.lib
+        .refresh_incoming_protection(&[(book_doc.clone(), book.clone())])
+        .unwrap();
+    let pending_page = crate::PageId::generate();
+    a.lib
+        .log()
+        .vault()
+        .add_sealed_book_key(pending_page.as_str());
+    a.lib.create_folder("", "Other").unwrap();
+    a.lib.tree();
+    assert!(matches!(
+        a.lib.log().read_doc(&book_doc),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        a.lib.log().read_doc(&page_doc),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        a.lib
+            .log()
+            .read_doc(&crate::doc::page::page_doc_id(&pending_page)),
+        Err(Error::Locked)
+    ));
+    let canary = "CANARY-TRASHED-NOTEBOOK-WITH-PROTECTED-ANCESTOR";
+    a.lib
+        .log()
+        .append_remote(&book_doc, &update_with(canary))
+        .unwrap();
+    assert!(!readable_anywhere(a.lib.log().root(), canary));
+    a.lib
+        .apply_remote_batch(&[
+            (crate::manifest::MANIFEST_DOC.to_owned(), manifest),
+            (book_doc, book),
+        ])
+        .unwrap();
+}
