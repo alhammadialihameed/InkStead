@@ -67,6 +67,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonRow
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
@@ -332,19 +333,17 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
             title = { Text(stringResource(R.string.location_leave_title)) },
             text = { Text(stringResource(R.string.location_leave_text)) },
             confirmButton = {
-                InkButton(stringResource(R.string.location_leave), {
+                LibraryLeaveActions(
+                    onStay = { leaveAsk = null },
+                    onRetry = {
+                        leaveAsk = null
+                        tryLeave(action)
+                    },
+                    onLeave = {
                         leaveAsk = null
                         leave(action, keep = true)
-                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeave"))
-            },
-            dismissButton = {
-                Row {
-                    InkButton(stringResource(R.string.location_try_again), {
-                            leaveAsk = null
-                            tryLeave(action)
-                        }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeaveRetry"))
-                    InkButton(stringResource(R.string.location_stay), { leaveAsk = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationStay"))
-                }
+                    },
+                )
             },
         )
     }
@@ -372,6 +371,24 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     }
 }
 
+@Composable
+internal fun LibraryLeaveActions(onStay: () -> Unit, onRetry: () -> Unit, onLeave: () -> Unit) {
+    InkButtonRow(Modifier.fillMaxWidth()) {
+        InkButton(
+            stringResource(R.string.location_stay), onStay,
+            style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationStay"),
+        )
+        InkButton(
+            stringResource(R.string.location_try_again), onRetry,
+            style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeaveRetry"),
+        )
+        InkButton(
+            stringResource(R.string.location_leave), onLeave,
+            style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationLeave"),
+        )
+    }
+}
+
 /** A working copy that was kept: its name, whether Inkstead still has access to its folder, and Give up access. */
 @Composable
 private fun KeptRow(copy: KeptCopy, onGiveUp: () -> Unit) {
@@ -383,7 +400,7 @@ private fun KeptRow(copy: KeptCopy, onGiveUp: () -> Unit) {
             .testTag("locationKept"),
     ) {
         // Isolated, so a Latin folder name keeps its order in Arabic.
-        Text("⁨${copy.location.name}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+        Text("\u2068${copy.location.name}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
         Text(
             stringResource(if (copy.permissionKept) R.string.location_kept_access else R.string.location_kept_no_access),
             style = MaterialTheme.typography.bodySmall,
