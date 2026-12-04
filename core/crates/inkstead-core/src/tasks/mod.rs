@@ -483,8 +483,8 @@ impl Library {
             },
             ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
             {
-                Ok(text) => todo_tasks(rel, &text),
-                Err(_) => {
+                Ok(text) if !text.contains('\0') => todo_tasks(rel, &text),
+                _ => {
                     unread = Some(UnreadReason::Unreadable);
                     Vec::new()
                 }
@@ -492,16 +492,13 @@ impl Library {
             ItemKind::Notebook => {
                 let mut out = Vec::new();
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
-                let mut pages = match std::fs::read(&book_path)
+                let Ok(book) = std::fs::read(&book_path)
                     .at(&book_path)
                     .and_then(|bytes| crate::book::BookFile::parse(&bytes, &book_path))
-                {
-                    Ok(book) => notebook::page_days(book),
-                    Err(_) => {
-                        unread = worse(unread, UnreadReason::Partial);
-                        Default::default()
-                    }
+                else {
+                    return (Arc::new(Vec::new()), Some(UnreadReason::Partial));
                 };
+                let mut pages = notebook::page_days(book);
                 let mut entries = Vec::new();
                 match std::fs::read_dir(&abs) {
                     Ok(list) => {

@@ -1019,6 +1019,34 @@ fn a_reminder_on_a_notebook_checkbox_with_an_escaped_type_is_found() {
 }
 
 #[test]
+fn a_reminder_in_a_notebook_missing_its_book_file_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    std::fs::remove_file(page.with_file_name(crate::doc::notebook::BOOK_FILE)).unwrap();
+    assert!(page.is_file());
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
+fn a_reminder_in_a_registered_todo_file_with_invalid_utf8_is_unknown() {
+    let (dir, _a, lib) = lib();
+    lib.todo_add("todo.txt", "Water plants").unwrap();
+    let path = dir.path().join("todo.txt");
+    std::fs::write(&path, "Water plants rem:2030-01-01T09:00\n").unwrap();
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    assert_eq!(reminder.path, "todo.txt");
+    std::fs::write(&path, [0xff]).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
 fn a_reminder_on_a_missing_notebook_page_is_unknown() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);

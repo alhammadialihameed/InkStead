@@ -513,20 +513,45 @@ impl Library {
     /// Every visible note, notebook and file in the subtree `rel` (all of
     /// the library for `""`), without descending into notebooks.
     pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
-        self.walk_checked(rel).map(|(out, _)| out)
+        self.walk_with(rel, |_, kind| kind).map(|(out, _)| out)
     }
 
-    /// Like [`Self::walk`], with the folders that couldn't be read (R-14): they're never left out quietly.
+    /// Like [`Self::walk`], with the folders that couldn't be read. Keep the registered kinds of task sources
+    /// when incomplete files would be classified differently.
     pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
+        let tree = self.tree();
+        self.walk_with(rel, |path, observed| {
+            let known = tree.id_at(path).and_then(|id| tree.entry(id));
+            match known.map(|entry| entry.kind) {
+                Some(kind @ (ItemKind::Note | ItemKind::Notebook)) => kind,
+                Some(ItemKind::Text) if crate::tasks::is_todo_file(paths::name(path)) => {
+                    ItemKind::Text
+                }
+                _ => observed,
+            }
+        })
+    }
+
+    fn walk_with(
+        &self,
+        rel: &str,
+        kind_for: impl Fn(&str, ItemKind) -> ItemKind,
+    ) -> Result<(Vec<Scanned>, Vec<String>)> {
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let start = if rel.is_empty() {
             Some(ItemKind::Folder)
         } else {
-            self.item(rel).ok().map(|i| i.kind)
+            self.item(rel).ok().map(|i| kind_for(rel, i.kind))
         };
         match start {
-            Some(ItemKind::Folder) => self.walk_into(rel, &mut out, &mut unread)?,
+            Some(ItemKind::Folder) => self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
+                let (mut entries, skipped) = self.read_folder_checked(folder)?;
+                for (path, _, kind) in &mut entries {
+                    *kind = kind_for(path, *kind);
+                }
+                Ok((entries, skipped))
+            })?,
             Some(kind) => {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));
@@ -536,11 +561,7 @@ impl Library {
         Ok((out, unread))
     }
 
-    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>, unread: &mut Vec<String>) -> Result<()> {
-        self.walk_into_with(rel, out, unread, &|folder| self.read_folder_checked(folder))
-    }
-
-    /// [`Self::walk_into`] with the listing of each folder from `list` (a test gives one with unreadable entries).
+    /// Walks the listings from `list` (a test gives one with unreadable entries).
     pub(crate) fn walk_into_with(
         &self,
         rel: &str,
