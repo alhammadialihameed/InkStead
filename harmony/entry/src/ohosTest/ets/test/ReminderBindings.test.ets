@@ -33,14 +33,23 @@ export default function reminderBindingsTest() {
         expect(reminder.legacyId).assertEqual(reminder.id);
         expect(reminder.scopedId).assertEqual('r2-5467135347c87beb3dd01603');
         expect(reminder.libraryId).assertEqual(library.id());
+        const both = library.reminders(0, 2);
+        expect(both.length).assertEqual(2);
+        expect(both[0].scopedId).assertEqual(reminder.scopedId);
+        expect(both[1].id).assertEqual('r-7b5146f18b31526968a120b3');
+        expect(both[1].scopedId).assertEqual('r2-14f64b82e58c54120f304ef1');
 
         library.setTaskDone(reminder.taskId, true);
         const found = library.reminderTask?.(library.id(), reminder.taskId);
         expect(found?.state).assertEqual('found');
         expect(found?.task?.id).assertEqual(reminder.taskId);
         expect(found?.task?.done).assertTrue();
-        expect(library.reminderTask?.('another-library', reminder.taskId)?.state).assertEqual('wrongLibrary');
-        expect(library.reminderTask?.(library.id(), 't-gone')?.state).assertEqual('gone');
+        const wrong = library.reminderTask?.('another-library', reminder.taskId);
+        expect(wrong?.state).assertEqual('wrongLibrary');
+        expect(wrong?.task === undefined || wrong?.task === null).assertTrue();
+        const gone = library.reminderTask?.(library.id(), 't-gone');
+        expect(gone?.state).assertEqual('gone');
+        expect(gone?.task === undefined || gone?.task === null).assertTrue();
 
         const damaged = fs.openSync(`${root}/${item.path}`, fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
         try {
@@ -48,7 +57,9 @@ export default function reminderBindingsTest() {
         } finally {
           fs.closeSync(damaged);
         }
-        expect(library.reminderTask?.(library.id(), reminder.taskId)?.state).assertEqual('unknown');
+        const unknown = library.reminderTask?.(library.id(), reminder.taskId);
+        expect(unknown?.state).assertEqual('unknown');
+        expect(unknown?.task === undefined || unknown?.task === null).assertTrue();
       } finally {
         fs.rmdirSync(root);
       }

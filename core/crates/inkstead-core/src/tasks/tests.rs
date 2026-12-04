@@ -1496,6 +1496,47 @@ fn a_failed_fresh_read_discards_the_cached_tasks() {
 }
 
 #[test]
+fn early_task_read_failures_evict_cached_notes() {
+    for protected in [false, true] {
+        let (dir, _a, lib) = lib();
+        let path = write(&lib, "", "Diary", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+        let reminder = lib.reminders(0, 10).unwrap().remove(0);
+        assert_eq!(reminder.title, "Water plants");
+        let abs = dir.path().join(&path);
+        let sealed = crate::vault::files::age_path(&abs);
+        let stash = tempfile::tempdir().unwrap();
+        let staged = stash.path().join(&path);
+        if protected {
+            std::fs::write(&sealed, b"sealed bytes").unwrap();
+        } else {
+            std::fs::rename(&abs, &staged).unwrap();
+        }
+
+        let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+        assert!(list.tasks.is_empty(), "{list:?}");
+        assert!(list.unread.contains(&Unread {
+            path,
+            reason: if protected {
+                UnreadReason::Protected
+            } else {
+                UnreadReason::Unreadable
+            },
+        }));
+
+        if protected {
+            std::fs::remove_file(sealed).unwrap();
+        } else {
+            std::fs::rename(staged, &abs).unwrap();
+        }
+        overwrite_with_same_task_cache_stamp(&abs, b"- [ ] Water garden (@2030-01-01 09:00 UTC)\n");
+        let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+        assert!(list.unread.is_empty());
+        assert_eq!(list.tasks.len(), 1);
+        assert_eq!(list.tasks[0].text, "Water garden");
+    }
+}
+
+#[test]
 fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("Diary.md");
