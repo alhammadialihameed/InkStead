@@ -19,7 +19,7 @@ use chrono::{Duration, NaiveDate};
 
 use crate::crdt::origin;
 use crate::doc::note::{Note, note_doc_id};
-use crate::error::{Error, Result};
+use crate::error::{Error, IoContext, Result};
 use crate::library::{ChangeKind, Library};
 use crate::paths;
 use crate::templates::{local_time, setting_bool, setting_str};
@@ -29,6 +29,54 @@ use fields::FieldKey;
 pub use calendar::{CalendarDay, CalendarItem};
 pub use natural::{NaturalDate, parse_natural_date};
 pub use todotxt::TxtSpan;
+
+/// Why part of the library's tasks couldn't be read (R-14).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadReason {
+    /// A folder that couldn't be listed.
+    Folder,
+    /// A note, todo file or notebook that couldn't be read.
+    Unreadable,
+    /// A notebook with a page, or its book file, that couldn't be read.
+    Partial,
+    /// An encrypted note or notebook: not read here, so its tasks aren't known.
+    Protected,
+}
+
+/// A part of the library whose tasks couldn't be read. Its path is for matching only, never for showing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub path: String,
+    pub reason: UnreadReason,
+}
+
+/// Tasks, with what couldn't be read. Complete when `unread` is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TaskList {
+    pub tasks: Vec<TaskItem>,
+    pub unread: Vec<Unread>,
+}
+
+/// Reminders, with what couldn't be read. An app keeps every planned reminder whose task is in or under an unread
+/// path, and changes nothing when the call fails (R-14).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReminderList {
+    pub reminders: Vec<Reminder>,
+    pub unread: Vec<Unread>,
+}
+
+/// The reason to report when two apply: protected, then unreadable, then partial.
+fn worse(a: Option<UnreadReason>, b: UnreadReason) -> Option<UnreadReason> {
+    let rank = |r: UnreadReason| match r {
+        UnreadReason::Protected => 3,
+        UnreadReason::Unreadable | UnreadReason::Folder => 2,
+        UnreadReason::Partial => 1,
+    };
+    match a {
+        Some(a) if rank(a) >= rank(b) => Some(a),
+        _ => Some(b),
+    }
+}
 
 /// A task from anywhere in the library.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -380,38 +428,100 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
 impl Library {
     /// Tasks of one file (cached while the file stays the same).
     fn file_tasks(&self, rel: &str, kind: ItemKind) -> Arc<Vec<TaskItem>> {
+        self.file_tasks_checked(rel, kind).0
+    }
+
+    /// Tasks of one file, and why they may be incomplete (R-14). Only a complete read is cached: a read error is
+    /// never kept as "no tasks". Encrypted notes and notebooks aren't read here.
+    fn file_tasks_checked(
+        &self,
+        rel: &str,
+        kind: ItemKind,
+    ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
-        let meta = std::fs::metadata(&abs).ok();
-        let stamp = meta
-            .as_ref()
-            .map(|m| (crate::util::mtime_ms(m), m.len()))
-            .unwrap_or((0, 0));
+        // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
+        let protected = match kind {
+            ItemKind::Note => crate::vault::is_encrypted_path(rel),
+            ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
+            _ => false,
+        } || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
+        if protected {
+            return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
+        }
+        let Some(meta) = std::fs::metadata(&abs).ok() else {
+            return (Arc::new(Vec::new()), Some(UnreadReason::Unreadable));
+        };
+        let stamp = (crate::util::mtime_ms(&meta), meta.len());
         let key = (self.id().to_owned(), rel.to_owned());
         if let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
             && (*t, *s) == stamp
             && kind != ItemKind::Notebook
         {
-            return Arc::clone(tasks);
+            return (Arc::clone(tasks), None);
         }
+        let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
-            ItemKind::Note => std::fs::read_to_string(&abs)
-                .map(|text| markdown_tasks(rel, &text))
-                .unwrap_or_default(),
-            ItemKind::Text if is_todo_file(paths::name(rel)) => std::fs::read_to_string(&abs)
-                .map(|text| todo_tasks(rel, &text))
-                .unwrap_or_default(),
+            ItemKind::Note => match std::fs::read_to_string(&abs) {
+                Ok(text) => markdown_tasks(rel, &text),
+                Err(_) => {
+                    unread = Some(UnreadReason::Unreadable);
+                    Vec::new()
+                }
+            },
+            ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
+            {
+                Ok(text) => todo_tasks(rel, &text),
+                Err(_) => {
+                    unread = Some(UnreadReason::Unreadable);
+                    Vec::new()
+                }
+            },
             ItemKind::Notebook => {
                 let mut out = Vec::new();
-                let days = std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE))
-                    .map(|b| notebook::page_days(&b))
-                    .unwrap_or_default();
-                for entry in std::fs::read_dir(&abs).into_iter().flatten().flatten() {
+                let days = match std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE)) {
+                    Ok(b) => notebook::page_days(&b),
+                    Err(_) => {
+                        unread = worse(unread, UnreadReason::Partial);
+                        Default::default()
+                    }
+                };
+                let mut entries = Vec::new();
+                match std::fs::read_dir(&abs) {
+                    Ok(list) => {
+                        for entry in list {
+                            match entry {
+                                Ok(entry) => entries.push(entry),
+                                Err(_) => unread = worse(unread, UnreadReason::Partial),
+                            }
+                        }
+                    }
+                    Err(_) => unread = worse(unread, UnreadReason::Unreadable),
+                }
+                for entry in entries {
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    if let Some(page) = name.strip_suffix(".inkj")
-                        && let Ok(bytes) = std::fs::read(entry.path())
-                        && bytes.windows(10).any(|w| w == b"\"checkbox\"")
-                    {
-                        let recognized = std::fs::read(abs.join(format!("{page}.text.json"))).ok();
+                    if name.ends_with(".inkj.age") {
+                        // A sealed page next to a plain book file (part way through encrypting or decrypting, or a
+                        // partial sync): its tasks aren't known.
+                        unread = worse(unread, UnreadReason::Protected);
+                        continue;
+                    }
+                    let Some(page) = name.strip_suffix(".inkj") else {
+                        continue;
+                    };
+                    let Ok(bytes) = std::fs::read(entry.path()) else {
+                        unread = worse(unread, UnreadReason::Partial);
+                        continue;
+                    };
+                    if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
+                        let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
+                        {
+                            Ok(b) => Some(b),
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                            Err(_) => {
+                                unread = worse(unread, UnreadReason::Partial);
+                                None
+                            }
+                        };
                         out.extend(notebook_page_tasks(
                             rel,
                             page,
@@ -426,16 +536,25 @@ impl Library {
             _ => Vec::new(),
         };
         let tasks = Arc::new(tasks);
-        cache()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
-        tasks
+        if unread.is_none() {
+            cache()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
+        }
+        (tasks, unread)
     }
 
     /// Every task that passes `filter`, by due date (none last), then
-    /// priority, then path and line.
+    /// priority, then path and line. Notes and folders that couldn't be
+    /// read are left out without a word: use [`Self::tasks_checked`] to
+    /// know which (R-14).
     pub fn tasks(&self, filter: &TaskFilter) -> Result<Vec<TaskItem>> {
+        self.tasks_checked(filter).map(|l| l.tasks)
+    }
+
+    /// Like [`Self::tasks`], with what couldn't be read (R-14).
+    pub fn tasks_checked(&self, filter: &TaskFilter) -> Result<TaskList> {
         let roots: Vec<String> = if filter.folders.is_empty() {
             vec![String::new()]
         } else {
@@ -446,13 +565,33 @@ impl Library {
                 .collect::<Result<_>>()?
         };
         let mut out = Vec::new();
+        let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for root in roots {
-            for s in self.walk(&root)? {
+            // A filter folder that can't be found or read isn't left out quietly.
+            if !root.is_empty() && self.item(&root).is_err() {
+                unread.push(Unread {
+                    path: root.clone(),
+                    reason: UnreadReason::Folder,
+                });
+                continue;
+            }
+            let (scanned, folders) = self.walk_checked(&root)?;
+            unread.extend(folders.into_iter().map(|path| Unread {
+                path,
+                reason: UnreadReason::Folder,
+            }));
+            for s in scanned {
                 if !seen.insert(s.path.clone()) {
                     continue;
                 }
-                let tasks = self.file_tasks(&s.path, s.kind);
+                let (tasks, why) = self.file_tasks_checked(&s.path, s.kind);
+                if let Some(reason) = why {
+                    unread.push(Unread {
+                        path: s.path.clone(),
+                        reason,
+                    });
+                }
                 out.extend(tasks.iter().filter(|t| matches(t, filter)).cloned());
             }
         }
@@ -467,7 +606,7 @@ impl Library {
                 .then_with(|| a.path.cmp(&b.path))
                 .then_with(|| a.line.cmp(&b.line))
         });
-        Ok(out)
+        Ok(TaskList { tasks: out, unread })
     }
 
     fn find_task(&self, id: &str) -> Result<TaskItem> {
@@ -503,15 +642,37 @@ impl Library {
     /// `create` is set and there is none.
     pub(crate) fn ensure_text_item(&self, rel: &str, create: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        if !abs.is_file() {
+        // Only a path that's really not there is made (#1039): one whose metadata can't be read, a folder, a link or a
+        // provider's stand-in is never written over.
+        let missing = match std::fs::symlink_metadata(&abs) {
+            Ok(meta) if meta.is_file() => false,
+            Ok(_) => return Err(Error::InvalidArgument(format!("not a file: {rel}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+            Err(e) => return Err(e).at(&abs),
+        };
+        if missing {
             if !create {
                 return Err(Error::NotFound(format!("file {rel}")));
+            }
+            let stand_in =
+                abs.with_file_name(crate::cloudfolder::placeholder_name(paths::name(rel)));
+            if std::fs::symlink_metadata(&stand_in).is_ok() {
+                return Err(Error::InvalidArgument(format!(
+                    "{rel} isn't on this device yet"
+                )));
             }
             let _guard = self.lock_tree();
             let parent = paths::parent(rel);
             if !parent.is_empty() && self.id_locked(parent).is_none() {
                 return Err(Error::NotFound(format!("folder {parent}")));
             }
+            // Made only when nothing is there, also if something came since the check above.
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&abs)
+                .at(&abs)?;
+            // A file in a sealed notebook is written sealed; a plain empty file is left as it is.
             crate::util::write_atomic(&abs, b"")?;
             let kind = if crate::tree::is_text_name(paths::name(rel)) {
                 ItemKind::Text
@@ -1241,11 +1402,20 @@ impl Library {
     /// Reminders that fire at or after `from_ms`, soonest first, at most
     /// `limit` (iOS keeps 64 pending notifications). Open tasks with a
     /// reminder count; with `tasks.dueReminder` set (`09:00`), so do open
-    /// tasks that are due.
+    /// tasks that are due. Notes and folders that couldn't be read are left
+    /// out without a word, so an app must never cancel reminders from this
+    /// list: use [`Self::reminders_checked`] (R-14).
     pub fn reminders(&self, from_ms: i64, limit: u32) -> Result<Vec<Reminder>> {
+        self.reminders_checked(from_ms, limit).map(|l| l.reminders)
+    }
+
+    /// Like [`Self::reminders`], with what couldn't be read (R-14). An app keeps every planned reminder whose task
+    /// is in or under an unread path, and never cancels on a failed call.
+    pub fn reminders_checked(&self, from_ms: i64, limit: u32) -> Result<ReminderList> {
         let due_time = setting_str(self, "tasks.dueReminder").filter(|t| !t.is_empty());
         let mut out = Vec::new();
-        for t in self.tasks(&TaskFilter::default())? {
+        let list = self.tasks_checked(&TaskFilter::default())?;
+        for t in list.tasks {
             let value = match (&t.reminder, &t.due, &due_time) {
                 (Some(r), _, _) => r.clone(),
                 (None, Some(d), Some(time)) => format!("{d} {time}"),
@@ -1275,7 +1445,10 @@ impl Library {
                 .then_with(|| a.id.cmp(&b.id))
         });
         out.truncate(limit as usize);
-        Ok(out)
+        Ok(ReminderList {
+            reminders: out,
+            unread: list.unread,
+        })
     }
 }
 

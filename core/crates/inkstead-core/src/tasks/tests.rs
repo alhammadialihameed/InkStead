@@ -530,3 +530,258 @@ fn a_notebook_checkbox_takes_a_date_reminder_repeat_and_priority() {
         (None, None, None, 0)
     );
 }
+
+/// Makes `path` unreadable for this user; false when it stays readable (running as root), and the test can't count.
+#[cfg(unix)]
+fn make_unreadable(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(path).is_ok() || std::fs::read(path).is_ok() {
+        eprintln!(
+            "SKIPPED (doesn't count): {} stays readable for this user.",
+            path.display()
+        );
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755));
+        return false;
+    }
+    true
+}
+
+#[cfg(unix)]
+fn make_readable(path: &std::path::Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// R-14: a note that can't be read is reported, next to one that can, and its empty read isn't cached.
+#[cfg(unix)]
+#[test]
+fn a_note_that_cannot_be_read_is_reported_and_never_cached_as_empty() {
+    let (dir, _a, lib) = lib();
+    let gone = write(
+        &lib,
+        "",
+        "Plans",
+        "- [ ] Call the dentist (@2030-01-01 09:00 UTC)\n",
+    );
+    write(
+        &lib,
+        "",
+        "Other",
+        "- [ ] Buy bread (@2030-01-02 09:00 UTC)\n",
+    );
+    let abs = dir.path().join(&gone);
+    if !make_unreadable(&abs) {
+        return;
+    }
+    let from = reminder_time("2026-01-01 00:00 UTC", "09:00").unwrap();
+    let list = lib.reminders_checked(from, 64).unwrap();
+    make_readable(&abs, 0o644);
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: gone.clone(),
+            reason: UnreadReason::Unreadable
+        }]
+    );
+    assert_eq!(list.reminders.len(), 1);
+    assert_eq!(list.reminders[0].title, "Buy bread");
+    // Readable again, with the same time and size: its tasks are back.
+    let again = lib.reminders_checked(from, 64).unwrap();
+    assert!(again.unread.is_empty());
+    assert_eq!(again.reminders.len(), 2);
+}
+
+/// R-14: a folder that can't be listed is reported, not left out quietly.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_reported() {
+    let (dir, _a, lib) = lib();
+    lib.create_folder("", "School").unwrap();
+    write(
+        &lib,
+        "School",
+        "Week",
+        "- [ ] Hand in (@2030-01-01 09:00 UTC)\n",
+    );
+    let abs = dir.path().join("School");
+    if !make_unreadable(&abs) {
+        return;
+    }
+    let list = lib.tasks_checked(&TaskFilter::default());
+    make_readable(&abs, 0o755);
+    let list = list.unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == "School" && u.reason == UnreadReason::Folder),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14 (REM-12): an encrypted note isn't read here, and counts as protected, not as "no tasks".
+#[test]
+fn an_encrypted_note_counts_as_protected() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let sealed = lib.encrypt_item(&path).unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(list.tasks.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: sealed.path,
+            reason: UnreadReason::Protected
+        }]
+    );
+}
+
+/// R-14: an encrypted notebook isn't read here, and counts as protected.
+#[test]
+fn an_encrypted_notebook_counts_as_protected() {
+    let (_d, _a, lib) = lib();
+    let book = lib.create_notebook("Private").unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item(&book.path).unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == book.path && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14: a sealed page next to a plain book file (part way through, or a partial sync) is reported, not skipped.
+#[test]
+fn a_sealed_page_in_a_plain_notebook_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    let book = lib.create_notebook("Lab").unwrap();
+    std::fs::write(
+        dir.path().join(&book.path).join("p-sealed.inkj.age"),
+        b"age-encryption.org/v1 sealed bytes",
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: book.path,
+            reason: UnreadReason::Protected
+        }]
+    );
+}
+
+/// R-14: a sealed item that isn't a note (here a todo file) counts as protected, by its `.age` name.
+#[test]
+fn a_sealed_file_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    std::fs::write(
+        dir.path().join("todo.txt.AGE"),
+        b"age-encryption.org/v1 sealed bytes",
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == "todo.txt.AGE" && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14: a notebook whose book file is sealed, with no sealed pages yet, counts as protected, not as partial.
+#[test]
+fn a_notebook_with_a_sealed_book_file_counts_as_protected() {
+    let (dir, _a, lib) = lib();
+    let book = lib.create_notebook("Lab").unwrap();
+    let folder = dir.path().join(&book.path);
+    std::fs::rename(
+        folder.join(crate::doc::notebook::BOOK_FILE),
+        folder.join(format!("{}.age", crate::doc::notebook::BOOK_FILE)),
+    )
+    .unwrap();
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(
+        list.unread
+            .iter()
+            .any(|u| u.path == book.path && u.reason == UnreadReason::Protected),
+        "{:?}",
+        list.unread
+    );
+}
+
+/// R-14: entries a folder listing can't read (an entry error, a name that isn't UTF-8) are counted, never dropped
+/// quietly.
+#[cfg(unix)]
+#[test]
+fn a_listing_counts_entries_it_cannot_read() {
+    use std::os::unix::ffi::OsStringExt;
+    let (dir, _a, lib) = lib();
+    let plain = dir.path().join("Plan.md");
+    std::fs::write(&plain, "- [ ] Water plants").unwrap();
+    let ft = std::fs::metadata(&plain).unwrap().file_type();
+    let entries = vec![
+        Ok((std::ffi::OsString::from("Plan.md"), plain.clone(), ft)),
+        Err(std::io::Error::other("an entry that errors")),
+        Ok((
+            std::ffi::OsString::from_vec(vec![b'x', 0xff, b'.', b'm', b'd']),
+            plain.clone(),
+            ft,
+        )),
+    ];
+    let (listed, skipped) = lib.list_entries("", dir.path(), entries.into_iter());
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].0, "Plan.md");
+    assert_eq!(skipped, 2);
+    // Nothing skipped in a folder that reads in full.
+    let (_, none) = lib.read_folder_checked("").unwrap();
+    assert_eq!(none, 0);
+    // The walk reports a folder with entries it couldn't read, and still reads the rest of it.
+    std::fs::create_dir(dir.path().join("Lab")).unwrap();
+    let mut out = Vec::new();
+    let mut unread = Vec::new();
+    lib.walk_into_with("", &mut out, &mut unread, &|folder| {
+        let (listed, skipped) = lib.read_folder_checked(folder)?;
+        Ok((
+            listed,
+            if folder == "Lab" {
+                skipped + 1
+            } else {
+                skipped
+            },
+        ))
+    })
+    .unwrap();
+    assert_eq!(unread, vec!["Lab".to_owned()]);
+    assert!(out.iter().any(|s| s.path == "Plan.md"));
+}
+
+/// #1039: a todo file that a cloud provider hasn't brought to this device yet is never written over with an empty
+/// one.
+#[test]
+fn a_todo_file_still_in_the_cloud_is_never_made_again() {
+    let (dir, _a, lib) = lib();
+    let stand_in = dir.path().join(".todo.txt.icloud");
+    std::fs::write(&stand_in, b"provider stand-in").unwrap();
+    assert!(lib.todo_add("todo.txt", "Call Mom").is_err());
+    assert!(!dir.path().join("todo.txt").exists());
+    assert_eq!(std::fs::read(&stand_in).unwrap(), b"provider stand-in");
+    // A folder by that name isn't written over either.
+    std::fs::create_dir(dir.path().join("Later.txt")).unwrap();
+    assert!(lib.todo_add("Later.txt", "Call Mom").is_err());
+    assert!(dir.path().join("Later.txt").is_dir());
+    // A file that's really not there is made, as before.
+    lib.todo_add("errands.txt", "Buy bread").unwrap();
+    assert!(
+        std::fs::read_to_string(dir.path().join("errands.txt"))
+            .unwrap()
+            .contains("Buy bread")
+    );
+}
