@@ -535,11 +535,11 @@ impl Library {
                         continue;
                     };
                     let day = pages.remove(page).flatten();
-                    if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
-                        let boxes = objects
-                            .iter()
-                            .filter(|o| o.get("type").and_then(|v| v.as_str()) == Some("checkbox"))
-                            .collect();
+                    let boxes: Vec<_> = objects
+                        .iter()
+                        .filter(|o| o.get("type").and_then(|v| v.as_str()) == Some("checkbox"))
+                        .collect();
+                    if !boxes.is_empty() {
                         let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
                         {
                             Ok(b) => Some(b),

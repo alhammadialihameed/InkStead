@@ -1002,6 +1002,23 @@ fn a_reminder_on_a_structurally_invalid_notebook_page_is_unknown() {
 }
 
 #[test]
+fn a_reminder_on_a_notebook_checkbox_with_an_escaped_type_is_found() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let original = std::fs::read_to_string(&page).unwrap();
+    let escaped = original.replacen(r#""checkbox""#, r#""check\u0062ox""#, 1);
+    assert_ne!(original, escaped);
+    std::fs::write(&page, escaped).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(
+        matches!(&result, ReminderTask::Found(task) if task.id == reminder.task_id),
+        "{result:?}"
+    );
+}
+
+#[test]
 fn a_reminder_on_a_missing_notebook_page_is_unknown() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);
