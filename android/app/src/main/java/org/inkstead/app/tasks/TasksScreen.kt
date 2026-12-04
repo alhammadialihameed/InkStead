@@ -1016,7 +1016,7 @@ private fun TaskPickerFor(
     LaunchedEffect(task.id) {
         if (kind != TaskPickerModel.Kind.Notebook) {
             raw = withContext(Dispatchers.IO) {
-                runCatching { TextFiles.read(repository.library, task.path).split('\n').getOrNull(task.line)?.removeSuffix("\r") }.getOrNull()
+                runCatching { TextFiles.textOrNull(repository, task.path)?.split('\n')?.getOrNull(task.line)?.removeSuffix("\r") }.getOrNull()
             }
         }
     }

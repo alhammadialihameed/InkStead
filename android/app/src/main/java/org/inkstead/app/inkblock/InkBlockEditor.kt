@@ -32,7 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import org.inkstead.app.encryption.CoverableAndroidView
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.canvas.CanvasController
@@ -117,7 +117,7 @@ fun InkBlockEditor(
                     .height(heightDp)
                     .clip(RoundedCornerShape(8.dp)),
             ) {
-                AndroidView(
+                CoverableAndroidView(
                     factory = { ctx ->
                         InkSurfaceView(ctx, penSettings).apply {
                             bind(session.controller)

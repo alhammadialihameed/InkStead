@@ -215,6 +215,15 @@ export struct LocationSettingsView {
           controlId: 'locationPickAgain',
           onTap: () => this.pickAgain()
         })
+        // STUB-2: the folder is still the library's place; the tablet's library is open for now.
+        InkButton({
+          label: $r('app.string.loc_go_back_folder'),
+          variant: InkButtonVariant.SECONDARY,
+          available: !this.busy,
+          fill: true,
+          controlId: 'locationGoBackFolder',
+          onTap: () => this.goBackToFolder()
+        })
       } else if (this.view.inFolder) {
         Divider().color(this.c().outline)
         Row({ space: Spacing.s2 }) {
@@ -299,6 +308,31 @@ export struct LocationSettingsView {
         this.confirmOpen(folder, null);
       }
     }).catch((e: Error) => this.pickFailed(e));
+  }
+
+  /** STUB-2: the picked folder's library opens again, when it can be read. */
+  private goBackToFolder(): void {
+    if (this.busy) {
+      return;
+    }
+    const context = getContext(this);
+    this.busy = true;
+    LibraryLocation.goBackToFolder(context).then((opened: boolean) => {
+      this.busy = false;
+      if (!opened) {
+        this.toast($r('app.string.loc_lost'));
+        this.reload();
+        return;
+      }
+      SyncCenter.restart(context);
+      this.reload();
+      this.onLibraryChanged();
+    }).catch((e: Error) => {
+      this.busy = false;
+      hilog.error(0x0000, 'Inkstead', 'location: going back failed: %{public}s', errorText(e));
+      this.toast($r('app.string.loc_reopen_failed'));
+      this.reload();
+    });
   }
 
   /** Lost access: the same folder (or another) is picked again and opened without asking. */
