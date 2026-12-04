@@ -225,6 +225,12 @@ fn reminder_ids_are_per_library_and_task() {
     assert_eq!(before, after);
 }
 
+#[test]
+fn reminder_task_fits_under_the_enum_variant_size_limit() {
+    let size = std::mem::size_of::<ReminderTask>();
+    assert!(size <= 200, "ReminderTask takes {size} bytes");
+}
+
 /// R-15: a reminder from another library is never acted on in the open one.
 #[test]
 fn a_reminder_from_another_library_is_not_acted_on() {

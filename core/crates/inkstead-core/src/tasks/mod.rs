@@ -1476,7 +1476,7 @@ impl Library {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReminderTask {
     /// The task, in the open library.
-    Found(TaskItem),
+    Found(Box<TaskItem>),
     /// The reminder belongs to another library than the open one: nothing is done here.
     WrongLibrary,
     /// The task is gone or changed. Only a complete read gives this.
@@ -1499,7 +1499,7 @@ impl Library {
             ..TaskFilter::default()
         })?;
         if let Some(task) = list.tasks.into_iter().find(|t| t.id == task_id) {
-            return Ok(ReminderTask::Found(task));
+            return Ok(ReminderTask::Found(Box::new(task)));
         }
         Ok(if list.unread.is_empty() {
             ReminderTask::Gone
