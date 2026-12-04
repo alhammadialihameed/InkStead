@@ -315,8 +315,15 @@ object CloudFolderSync {
 
     /** Reads the kept copies again: another library switch may have added one. Main thread. */
     fun refreshKept() {
+        if (locations?.current == null && location != null) clearLocation()
         kept = locations?.kept.orEmpty()
         keptUnreadable = locations?.keptReadable == false
+    }
+
+    private fun clearLocation() {
+        location = null
+        status = CloudFolderStatus.EMPTY
+        reachable = true
     }
 
     /** True when the stored kept list can't be read. Main thread. */

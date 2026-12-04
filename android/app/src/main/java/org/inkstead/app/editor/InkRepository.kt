@@ -100,7 +100,7 @@ class InkRepository(
      * Forgets the cloud folder once another library (this device's, a joined one) is opened. Its working copy isn't
      * proven to be copied then, so the app keeps it on the list of kept copies; it is never deleted.
      */
-    private val leftCloudFolder: () -> Unit = {},
+    private val leftCloudFolder: suspend () -> Unit = {},
     /**
      * Runs a library switch while no cloud folder mirror run holds the library. In the app it waits a limited time,
      * then fails without switching. Tests run the switch at once.
@@ -734,6 +734,9 @@ class InkRepository(
     }
 
     private suspend fun install(dir: File, handle: InkLibraryHandle, remember: Boolean = true, cloud: Boolean = false) {
+        val shared = isSharedLibrary(dir.absolutePath)
+        // Keep the old copy before replacing the repository's library. A failed write aborts the switch.
+        if (!cloud && !shared) leftCloudFolder()
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {
                 opened?.let { old ->
@@ -745,9 +748,6 @@ class InkRepository(
                 inCloudFolder = cloud
             }
             if (remember) rememberLibrary(dir.absolutePath)
-            // A shared library is never this person's own; the cloud folder stays theirs.
-            val shared = isSharedLibrary(dir.absolutePath)
-            if (!cloud && !shared) leftCloudFolder()
             if (!shared) leftSharedLibrary()
             connectingSince = clock()
             attach(handle)
@@ -870,9 +870,8 @@ class InkRepository(
                 // cloud folder code leaves on its own, it decides that itself.
                 leftCloudFolder = {
                     if (!org.inkstead.app.cloudfolder.CloudFolderSync.leavingItself) {
-                        locations.leave(proven = false)
-                        // The Library location screen lists the copy kept now.
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { org.inkstead.app.cloudfolder.CloudFolderSync.refreshKept() }
+                        withContext(Dispatchers.IO) { locations.leave(proven = false) }
+                        withContext(Dispatchers.Main.immediate) { org.inkstead.app.cloudfolder.CloudFolderSync.refreshKept() }
                     }
                 },
                 switchGate = { block -> org.inkstead.app.cloudfolder.CloudFolderSync.whileNoRun(block) },

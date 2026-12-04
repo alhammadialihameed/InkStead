@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.cloudfolder
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.StubCore
+import org.inkstead.app.sync.AppSync
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CloudFolderLeaveTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val target = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var directory: File
+    private lateinit var preferences: TestPreferences
+    private lateinit var locations: LibraryLocations
+    private lateinit var repository: InkRepository
+    private lateinit var location: LibraryLocation
+    private lateinit var live: InkRepository
+
+    @Before
+    fun openFixture() = runBlocking {
+        directory = Files.createTempDirectory(target.cacheDir.toPath(), "library-location-").toFile()
+        preferences = TestPreferences(target.getSharedPreferences(directory.name, Context.MODE_PRIVATE))
+        locations = LibraryLocations(preferences)
+        val workingCopy = File(directory, "copy").apply { mkdir() }
+        location = LibraryLocation("content://inkstead.test/tree/fixture", "", workingCopy.path, "Fixture", null)
+        locations.current = location
+        repository = InkRepository(
+            StubCore(), workingCopy.path, null, { null }, { it.run() },
+            cloudFolderOpen = true,
+            deviceLibraryDir = { File(directory, "device") },
+        )
+        val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = preferences
+        }
+        live = InkRepository.shared(target)
+        withContext(Dispatchers.Main) {
+            AppSync.attach(target, live)
+            CloudFolderSync.attach(context, repository)
+        }
+    }
+
+    @After
+    fun closeFixture() = runBlocking {
+        withContext(Dispatchers.Main) {
+            CloudFolderSync.attach(target, live)
+        }
+        target.deleteSharedPreferences(directory.name)
+        directory.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun aKeptCopyFromAnExternalSwitchIsNoLongerShownAsCurrent() = runBlocking {
+        withContext(Dispatchers.Main) {
+            locations.leave(proven = false)
+            CloudFolderSync.refreshKept()
+
+            assertNull(CloudFolderSync.location)
+            assertEquals(CloudFolderStatus.EMPTY, CloudFolderSync.status)
+            assertTrue(CloudFolderSync.reachable)
+            assertEquals(listOf(location), CloudFolderSync.kept.map { it.location })
+        }
+    }
+
+    private class TestPreferences(private val stored: SharedPreferences) : SharedPreferences by stored {
+        var rejectCommit = false
+
+        override fun edit(): SharedPreferences.Editor {
+            val editor = stored.edit()
+            return object : SharedPreferences.Editor by editor {
+                override fun putString(key: String, value: String?): SharedPreferences.Editor = apply {
+                    editor.putString(key, value)
+                }
+
+                override fun commit(): Boolean = !rejectCommit && editor.commit()
+            }
+        }
+    }
+}
