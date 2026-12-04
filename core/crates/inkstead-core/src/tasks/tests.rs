@@ -262,6 +262,26 @@ fn a_reminder_from_another_library_is_not_acted_on() {
 }
 
 #[test]
+fn a_task_completed_after_scheduling_is_found_as_done() {
+    let (_d, _a, lib) = lib();
+    write(
+        &lib,
+        "",
+        "Home",
+        "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+    );
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    lib.set_task_done(&reminder.task_id, true).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(
+        matches!(&result, ReminderTask::Found(task) if task.id == reminder.task_id && task.done),
+        "{result:?}"
+    );
+}
+
+#[test]
 fn a_notebook_label_edit_keeps_the_reminder_id() {
     let (_d, _a, lib) = lib();
     let item = lib.create_notebook_in("", "Lab").unwrap();

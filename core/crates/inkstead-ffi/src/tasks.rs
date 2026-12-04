@@ -137,10 +137,12 @@ pub fn parse_natural_date(text: String, lang: String, now_ms: i64) -> Option<Nat
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct Reminder {
-    /// Stable (R-15): the library, the task and the time give the same id; two libraries never share one.
+    /// The scheduling id used by current clients.
     pub id: String,
-    /// The id before R-15, only for the move: publish `id` first, then cancel this one.
+    /// The id to cancel after a replacement using `scoped_id` is published.
     pub legacy_id: String,
+    /// The R-15 id, scoped to the library, task and fire time.
+    pub scoped_id: String,
     /// The lasting id of the library the task is in. Only the open library's reminders are planned.
     pub library_id: String,
     pub task_id: String,
@@ -149,6 +151,38 @@ pub struct Reminder {
     pub path: String,
     pub line: u32,
     pub fire_at_ms: i64,
+}
+
+impl From<t::Reminder> for Reminder {
+    fn from(r: t::Reminder) -> Self {
+        Self {
+            id: r.legacy_id.clone(),
+            legacy_id: r.legacy_id,
+            scoped_id: r.id,
+            library_id: r.library_id,
+            task_id: r.task_id,
+            title: r.title,
+            body: r.body,
+            path: r.path,
+            line: r.line,
+            fire_at_ms: r.fire_at_ms,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ReminderTaskState {
+    Found,
+    WrongLibrary,
+    Gone,
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ReminderTask {
+    pub state: ReminderTaskState,
+    /// Present only when the task was found in the open library.
+    pub task: Option<TaskItem>,
 }
 
 /// A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing.
@@ -278,17 +312,7 @@ impl InkLibrary {
             Ok(lib
                 .reminders(from_ms, limit)?
                 .into_iter()
-                .map(|r| Reminder {
-                    id: r.id,
-                    legacy_id: r.legacy_id,
-                    library_id: r.library_id,
-                    task_id: r.task_id,
-                    title: r.title,
-                    body: r.body,
-                    path: r.path,
-                    line: r.line,
-                    fire_at_ms: r.fire_at_ms,
-                })
+                .map(Into::into)
                 .collect())
         })
     }
@@ -302,21 +326,7 @@ impl InkLibrary {
         self.with(|lib| {
             let l = lib.reminders_checked(from_ms, limit)?;
             Ok(ReminderList {
-                reminders: l
-                    .reminders
-                    .into_iter()
-                    .map(|r| Reminder {
-                        id: r.id,
-                        legacy_id: r.legacy_id,
-                        library_id: r.library_id,
-                        task_id: r.task_id,
-                        title: r.title,
-                        body: r.body,
-                        path: r.path,
-                        line: r.line,
-                        fire_at_ms: r.fire_at_ms,
-                    })
-                    .collect(),
+                reminders: l.reminders.into_iter().map(Into::into).collect(),
                 unread: l
                     .unread
                     .into_iter()
@@ -326,6 +336,23 @@ impl InkLibrary {
                     })
                     .collect(),
             })
+        })
+    }
+
+    /// Resolves a reminder action in its owning library. Keep the reminder when its state is unknown.
+    pub fn reminder_task(
+        &self,
+        library_id: String,
+        task_id: String,
+    ) -> Result<ReminderTask, InksteadError> {
+        self.with(|lib| {
+            let (state, task) = match lib.reminder_task(&library_id, &task_id)? {
+                t::ReminderTask::Found(task) => (ReminderTaskState::Found, Some((*task).into())),
+                t::ReminderTask::WrongLibrary => (ReminderTaskState::WrongLibrary, None),
+                t::ReminderTask::Gone => (ReminderTaskState::Gone, None),
+                t::ReminderTask::Unknown => (ReminderTaskState::Unknown, None),
+            };
+            Ok(ReminderTask { state, task })
         })
     }
 
@@ -422,5 +449,51 @@ impl InkLibrary {
     /// Ticks or unticks line `line`; ticked items move to the bottom.
     pub fn checklist_toggle(&self, path: String, line: u32) -> Result<(), InksteadError> {
         self.with(|lib| Ok(lib.checklist_toggle(&path, line)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reminder_action_exposes_the_library_and_all_lookup_states() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let item = lib.create_note(String::new(), "Home".into()).unwrap();
+        let note = lib.open_note(item.path.clone()).unwrap();
+        note.set_text("- [ ] Water plants (@2030-01-01 09:00 UTC)\n".into());
+        note.save().unwrap();
+        drop(note);
+
+        let r = lib.reminders_checked(0, 10).unwrap().reminders.remove(0);
+        assert_eq!(r.library_id, lib.id());
+        assert!(r.scoped_id.starts_with("r2-"));
+        assert_eq!(r.id, r.legacy_id);
+        assert_eq!(r, lib.reminders(0, 10).unwrap().remove(0));
+        lib.set_task_done(r.task_id.clone(), true).unwrap();
+        let found = lib
+            .reminder_task(r.library_id.clone(), r.task_id.clone())
+            .unwrap();
+        assert_eq!(found.state, ReminderTaskState::Found);
+        let task = found.task.unwrap();
+        assert_eq!(task.id, r.task_id);
+        assert!(task.done);
+
+        let wrong = lib
+            .reminder_task("another-library".into(), r.task_id.clone())
+            .unwrap();
+        assert_eq!(wrong.state, ReminderTaskState::WrongLibrary);
+        assert!(wrong.task.is_none());
+        let gone = lib
+            .reminder_task(r.library_id.clone(), "t-gone".into())
+            .unwrap();
+        assert_eq!(gone.state, ReminderTaskState::Gone);
+        assert!(gone.task.is_none());
+
+        std::fs::write(dir.path().join(item.path), [0xff]).unwrap();
+        let unknown = lib.reminder_task(r.library_id, r.task_id).unwrap();
+        assert_eq!(unknown.state, ReminderTaskState::Unknown);
+        assert!(unknown.task.is_none());
     }
 }

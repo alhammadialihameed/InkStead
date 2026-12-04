@@ -1392,12 +1392,12 @@ pub fn checklist_toggle_text(text: &str, line: usize, done_date: Option<&str>) -
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reminder {
     /// Stable (R-15): `r2-` and a hash of the library's lasting id, the task id and the time. Two libraries, or two
-    /// identical tasks in one note, never share one. Apple uses it as its request identifier.
+    /// identical tasks in one note, never share one.
     /// Editing a notebook checkbox's label keeps this id when the fire time stays the same. Replace the scheduled
     /// request's content under the same id.
     pub id: String,
-    /// The id this reminder had before R-15 (`r-`), only for an app's move to `id`: publish the new one first, then
-    /// cancel the old one, saving the state after each step.
+    /// The id this reminder had before R-15 (`r-`). The bindings still expose it as the scheduling id.
+    /// To migrate, publish the new one first, then cancel the old one, saving the state after each step.
     pub legacy_id: String,
     /// The lasting id of the library the task is in (`Library::id`), never a path or a name. An app only plans the
     /// reminders of the open library, and keeps the others.
@@ -1523,7 +1523,8 @@ impl Library {
         out.sort_by(|a, b| {
             a.fire_at_ms
                 .cmp(&b.fire_at_ms)
-                .then_with(|| a.id.cmp(&b.id))
+                // Preserve which tied reminders are selected at the limit until clients migrate.
+                .then_with(|| a.legacy_id.cmp(&b.legacy_id))
         });
         out.truncate(limit as usize);
         Ok(ReminderList {

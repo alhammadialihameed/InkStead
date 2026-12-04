@@ -940,10 +940,12 @@ export interface ReminderList {
 }
 
 export interface Reminder {
-  /** Stable (R-15): the library, the task and the time give the same id; two libraries never share one. */
+  /** The scheduling id used by current clients. */
   id: string;
-  /** The id before R-15, only for the move: publish `id` first, then cancel this one. Optional for older cores. */
+  /** The id to cancel after publishing a replacement using scopedId. */
   legacyId?: string;
+  /** The R-15 id, scoped to the library, task and fire time. */
+  scopedId?: string;
   /** The lasting id of the library the task is in. Only the open library's reminders are planned. */
   libraryId?: string;
   taskId: string;
@@ -952,6 +954,14 @@ export interface Reminder {
   path: string;
   line: number;
   fireAtMs: number;
+}
+
+export type ReminderTaskState = 'found' | 'wrongLibrary' | 'gone' | 'unknown';
+
+export interface ReminderTask {
+  state: ReminderTaskState;
+  /** Present only when the task was found in the open library. */
+  task?: TaskItem | null;
 }
 
 export interface TxtSpan {
@@ -1073,6 +1083,8 @@ export interface InkLibrary {
   reminders(fromMs: number, limit: number): Reminder[];
   /** Like reminders, with what couldn't be read (R-14): keep every planned reminder in or under an unread path. */
   remindersChecked?(fromMs: number, limit: number): ReminderList;
+  /** Resolves a reminder action in its owning library. Keep the reminder when its state is unknown. */
+  reminderTask?(libraryId: string, taskId: string): ReminderTask;
   todoAdd(path: string, text: string): void;
   todoComplete(path: string, line: number): void;
   /** donePath '' is done.txt next to it. Returns how many moved. */

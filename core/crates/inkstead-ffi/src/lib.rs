@@ -357,6 +357,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn existing_clients_keep_the_pre_r15_scheduling_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let item = lib.create_note(String::new(), "Home".into()).unwrap();
+        let note = lib.open_note(item.path).unwrap();
+        note.set_text("- [ ] Water plants (@2030-01-01 09:00 UTC)\n".into());
+        note.save().unwrap();
+
+        let plain = lib.reminders(0, 10).unwrap().remove(0);
+        let checked = lib.reminders_checked(0, 10).unwrap().reminders.remove(0);
+        assert_eq!(plain.id, "r-7b5146f18b31526968a120b3");
+        assert_eq!(checked.id, "r-7b5146f18b31526968a120b3");
+    }
+
+    #[test]
     fn api_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
