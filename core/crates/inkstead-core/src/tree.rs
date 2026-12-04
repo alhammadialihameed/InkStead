@@ -4,7 +4,7 @@
 //! folders, creating folders, notes and notebooks, renaming, moving and
 //! importing. Items are addressed by item path (see [`crate::paths`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -519,25 +519,34 @@ impl Library {
     /// Like [`Self::walk`], with the folders that couldn't be read. Recognize incomplete
     /// task sources even after reconciliation has classified them as a folder or file.
     pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
-        let tree = self.tree();
-        self.walk_with(rel, |path, abs, observed| {
+        let (mut out, unread) = self.walk_with(rel, |path, _, observed| {
             let name = paths::name(path);
             match observed {
                 ItemKind::File if crate::tasks::is_todo_file(name) => ItemKind::Text,
-                ItemKind::Folder if name.ends_with(".ink") => {
-                    let registered = tree
-                        .id_at(path)
-                        .and_then(|id| tree.entry(id))
-                        .is_some_and(|entry| entry.kind == ItemKind::Notebook);
-                    if registered || has_notebook_pages(abs) {
-                        ItemKind::Notebook
-                    } else {
-                        observed
-                    }
-                }
+                // A provider can bring the directory before any of the notebook's files.
+                ItemKind::Folder if name.ends_with(".ink") => ItemKind::Notebook,
                 _ => observed,
             }
-        })
+        })?;
+        let tree = self.tree();
+        let seen: HashSet<_> = out.iter().map(|entry| entry.path.to_lowercase()).collect();
+        for (id, path) in tree.within(rel) {
+            let Some(entry) = tree.entry(id) else { continue };
+            let kind = entry.kind;
+            let task_source = matches!(kind, ItemKind::Note | ItemKind::Notebook)
+                || (kind == ItemKind::Text && crate::tasks::is_todo_file(paths::name(path)));
+            if task_source
+                && !seen.contains(&path.to_lowercase())
+                && !self.ignore().is_ignored(path, kind == ItemKind::Notebook)
+            {
+                let abs = paths::fs_path(self.root(), path);
+                // A live manifest entry whose file is unavailable is still a task source.
+                if fs::symlink_metadata(&abs).is_err() {
+                    out.push(scanned(path, &abs, kind));
+                }
+            }
+        }
+        Ok((out, unread))
     }
 
     fn walk_with(
@@ -1026,19 +1035,6 @@ impl Library {
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
     }
-}
-
-/// A notebook missing its book file can still be identified by its page files.
-fn has_notebook_pages(dir: &Path) -> bool {
-    fs::read_dir(dir).into_iter().flatten().flatten().any(|entry| {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let page = name
-            .strip_suffix(".inkj")
-            .or_else(|| name.strip_suffix(".inkj.age"));
-        page.is_some_and(|id| crate::PageId::parse(id).is_ok())
-            && entry.file_type().is_ok_and(|kind| kind.is_file())
-    })
 }
 
 /// M6: file names kept as text documents (see [`ItemKind::Text`]).

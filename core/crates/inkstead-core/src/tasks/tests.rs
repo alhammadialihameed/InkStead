@@ -1179,12 +1179,91 @@ fn incomplete_notebook_and_todo_sources_are_seen_before_registration() {
     std::fs::remove_file(external.join(crate::doc::notebook::BOOK_FILE)).unwrap();
     assert!(external.join(page.file_name().unwrap()).is_file());
     std::fs::write(todo, [0xff]).unwrap();
+    let incomplete = lib.reminders_checked(0, 10).unwrap();
+    assert!(incomplete.unread.contains(&Unread {
+        path: "External.ink".into(),
+        reason: UnreadReason::Partial,
+    }));
+    assert!(incomplete.unread.contains(&Unread {
+        path: "todo.txt".into(),
+        reason: UnreadReason::Unreadable,
+    }));
     for reminder in listed {
         let result = lib
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
         assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
     }
+}
+
+#[test]
+fn a_notebook_with_its_book_and_pages_away_is_unknown() {
+    let (_donor_dir, _donor_data, donor) = lib();
+    let (page, _) = notebook_reminder(&donor);
+    let (dir, _a, lib) = lib();
+    let external = dir.path().join("External.ink");
+    std::fs::create_dir(&external).unwrap();
+    let book = crate::doc::notebook::BOOK_FILE;
+    let page_name = page.file_name().unwrap().to_str().unwrap();
+    std::fs::copy(page.with_file_name(book), external.join(book)).unwrap();
+    std::fs::copy(&page, external.join(page_name)).unwrap();
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    assert_eq!(reminder.path, "External.ink");
+    assert!(lib.tree().id_at(&reminder.path).is_none());
+
+    let staged = tempfile::tempdir().unwrap();
+    for name in [book, page_name] {
+        std::fs::rename(external.join(name), staged.path().join(name)).unwrap();
+    }
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: reminder.path.clone(),
+            reason: UnreadReason::Partial,
+        }]
+    );
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+
+    for name in [book, page_name] {
+        std::fs::rename(staged.path().join(name), external.join(name)).unwrap();
+    }
+    assert_eq!(lib.reminders(0, 10).unwrap(), vec![reminder]);
+}
+
+#[test]
+fn a_missing_registered_source_is_unknown_until_it_is_trashed() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Home", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let staged = tempfile::tempdir().unwrap();
+    let abs = dir.path().join(&path);
+    let stash = staged.path().join("Home.md");
+    std::fs::rename(&abs, &stash).unwrap();
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: path.clone(),
+            reason: UnreadReason::Unreadable,
+        }]
+    );
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+
+    std::fs::rename(stash, abs).unwrap();
+    lib.trash_item(&path).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Gone), "{result:?}");
 }
 
 #[test]
