@@ -480,13 +480,21 @@ impl Library {
         }
         let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
-            ItemKind::Note => match std::fs::read_to_string(&abs) {
-                Ok(text) => markdown_tasks(rel, &text),
-                Err(_) => {
+            ItemKind::Note => {
+                let bytes = std::fs::read(&abs).ok();
+                if bytes.as_deref().is_some_and(crate::vault::looks_like_age) {
+                    unread = Some(UnreadReason::Protected);
+                    Vec::new()
+                } else if let Some(text) = bytes
+                    .as_deref()
+                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                {
+                    markdown_tasks(rel, text)
+                } else {
                     unread = Some(UnreadReason::Unreadable);
                     Vec::new()
                 }
-            },
+            }
             ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
             {
                 Ok(text) if !text.contains('\0') => todo_tasks(rel, &text),

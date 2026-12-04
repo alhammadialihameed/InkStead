@@ -1058,8 +1058,20 @@ fn a_reminder_on_a_missing_notebook_page_is_unknown() {
     assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
 }
 
+fn overwrite_with_same_task_cache_stamp(path: &std::path::Path, bytes: &[u8]) {
+    let before = std::fs::metadata(path).unwrap();
+    assert_eq!(before.len(), bytes.len() as u64);
+    std::fs::write(path, bytes).unwrap();
+    std::fs::File::open(path)
+        .unwrap()
+        .set_modified(before.modified().unwrap())
+        .unwrap();
+    let after = std::fs::metadata(path).unwrap();
+    assert_eq!(crate::util::mtime_ms(&before), crate::util::mtime_ms(&after));
+    assert_eq!(before.len(), after.len());
+}
+
 /// R-15: a reminder whose task is in a file that can't be read is unknown, never gone, so its reminder is kept.
-#[cfg(unix)]
 #[test]
 fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
     let (dir, _a, lib) = lib();
@@ -1071,23 +1083,32 @@ fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
     );
     // Unreadable before anything reads it, so no earlier read is cached.
     let abs = dir.path().join(&path);
-    if !make_unreadable(&abs) {
-        return;
+    #[cfg(unix)]
+    if make_unreadable(&abs) {
+        let result = lib.reminder_task(lib.id(), "t-in-the-unread-file");
+        make_readable(&abs, 0o644);
+        let result = result.unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
     }
-    // The task's id isn't known without reading the file: any task id that isn't found is unknown, not gone.
-    let result = lib.reminder_task(lib.id(), "t-in-the-unread-file").unwrap();
-    make_readable(&abs, 0o644);
-    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
 
     // Listing the reminder caches its task. Taking away read access leaves the file's time and size alone.
     let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
     let reminder = lib.reminders(from, 10).unwrap().remove(0);
-    if !make_unreadable(&abs) {
-        return;
+    #[cfg(unix)]
+    if make_unreadable(&abs) {
+        let result = lib.reminder_task(&reminder.library_id, &reminder.task_id);
+        make_readable(&abs, 0o644);
+        let result = result.unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
     }
-    let result = lib.reminder_task(&reminder.library_id, &reminder.task_id);
-    make_readable(&abs, 0o644);
-    let result = result.unwrap();
+
+    // The cache hit must also fail when the test user can read a mode-000 file.
+    let mut invalid_utf8 = std::fs::read(&abs).unwrap();
+    invalid_utf8[0] = 0xff;
+    overwrite_with_same_task_cache_stamp(&abs, &invalid_utf8);
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
     assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
 }
 
@@ -1113,13 +1134,17 @@ fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
 
 #[test]
 fn a_reminder_in_a_sealed_note_is_unknown_after_listing() {
-    let (_d, _a, lib) = lib();
-    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
-    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
-    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    let (dir, _a, lib) = lib();
     lib.set_up_encryption("correct horse battery staple", false)
         .unwrap();
-    lib.encrypt_item(&path).unwrap();
+    let sealed = lib.log().vault().encrypt_file(b"Private").unwrap();
+    let line = "- [ ] Private (@2030-01-01 09:00 UTC)\n";
+    let plain = format!("{line:<width$}", width = sealed.len());
+    let path = write(&lib, "", "Diary", &plain);
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    // A replacement can arrive before the .age rename is visible.
+    overwrite_with_same_task_cache_stamp(&dir.path().join(path), &sealed);
     let result = lib
         .reminder_task(&reminder.library_id, &reminder.task_id)
         .unwrap();
