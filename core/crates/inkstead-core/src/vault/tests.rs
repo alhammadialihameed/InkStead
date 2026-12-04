@@ -3118,3 +3118,88 @@ fn a_restored_encrypted_file_arriving_before_its_manifest_is_never_logged_plain(
     assert!(!a.lib.log().sealed_records(&doc).unwrap().is_empty());
     assert!(a.lib.open_note(rel).unwrap().text().contains(canary));
 }
+
+#[test]
+fn a_page_waits_if_the_notebooks_sealing_mark_precedes_encryption_setup() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    let c = Device::new();
+    let marker = Device::new();
+    sync(&a.lib, &b.lib);
+    sync(&a.lib, &c.lib);
+    marks::mark_sealed(marker.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(marker.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    let book = b.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let doc = crate::doc::notebook::book_doc_id(&id);
+    let book_state = crate::crdt::stored_state(b.lib.log(), &doc)
+        .unwrap()
+        .unwrap();
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    let canary = "CANARY-PAGE-BEFORE-ENCRYPTION-SETUP";
+    assert!(!a.lib.log().vault().is_set_up());
+    let result = a.lib.apply_remote_batch(&[
+        (marks::MARKS_DOC.to_owned(), mark),
+        (page_doc.clone(), update_with(canary)),
+        (doc.clone(), book_state.clone()),
+    ]);
+    assert!(!readable_anywhere(a.lib.log().root(), canary));
+    assert!(matches!(result, Err(Error::Locked)));
+
+    b.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let sealed = b
+        .lib
+        .log()
+        .vault()
+        .seal(
+            &doc,
+            crate::crdt::log::RecordKind::Update as u8,
+            &book_state,
+        )
+        .unwrap();
+    assert!(!c.lib.log().vault().is_set_up());
+    let result = c.lib.apply_remote_batch(&[
+        (format!("{SEALED_PREFIX}{doc}"), sealed),
+        (page_doc, update_with(canary)),
+    ]);
+    assert!(!readable_anywhere(c.lib.log().root(), canary));
+    assert!(matches!(result, Err(Error::Locked)));
+}
+
+#[test]
+fn a_locally_created_page_remembers_its_protected_notebook_after_reopen() {
+    use crate::crdt::log::{CrdtLog, RecordKind};
+
+    let (a, id, _) = with_notebook();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let book = a.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    let doc = crate::doc::page::page_doc_id(&page);
+    drop(book);
+    let peer = CrdtLog::new(
+        a.lib.log().root().to_owned(),
+        crate::DeviceId::parse("d-mark").unwrap(),
+    );
+    marks::mark_sealed(&peer, &[id.as_str()]).unwrap();
+    assert_eq!(
+        a.lib
+            .log()
+            .prepare_update(&doc, RecordKind::Update, &update_with("local page edit"))
+            .unwrap()
+            .0,
+        format!("{SEALED_PREFIX}{doc}")
+    );
+
+    let Device { _dir, _data, lib } = a;
+    drop(lib);
+    let reopened = open(_dir.path(), _data.path());
+    assert!(!reopened.encryption_unlocked());
+    assert!(matches!(reopened.log().read_doc(&doc), Err(Error::Locked)));
+}

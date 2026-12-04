@@ -160,7 +160,7 @@ struct State {
     sealed: HashSet<String>,
     /// Ids of encrypted notebooks and of their pages.
     sealed_books: HashSet<String>,
-    /// Notebook documents that own the pages seen in synced book updates.
+    /// Notebook documents that own pages seen in records, files or live notebooks.
     page_notebooks: HashMap<String, String>,
     /// Ids of encrypted notebooks, from the synced setting.
     notebooks: HashSet<String>,
@@ -447,6 +447,17 @@ impl Vault {
         }
     }
 
+    pub(crate) fn known_notebook_pages(&self) -> HashMap<String, String> {
+        self.read().page_notebooks.clone()
+    }
+
+    pub(crate) fn restore_notebook_pages(&self, pages: HashMap<String, String>) {
+        let mut state = self.write();
+        for (page, book) in pages {
+            state.page_notebooks.entry(page).or_insert(book);
+        }
+    }
+
     pub(crate) fn notebook_of_page(&self, doc: &str) -> Option<String> {
         let page = item_of(doc)?;
         self.read().page_notebooks.get(page).cloned()
@@ -464,7 +475,9 @@ impl Vault {
     pub fn is_sealed(&self, doc_id: &str) -> bool {
         item_of(doc_id).is_some_and(|key| {
             let state = self.read();
-            state.sealed.contains(key) || state.sealed_books.contains(key)
+            state.sealed.contains(key)
+                || state.sealed_books.contains(key)
+                || state.notebooks.contains(key)
         })
     }
 

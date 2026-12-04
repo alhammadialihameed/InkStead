@@ -18,9 +18,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use yrs::updates::decoder::Decode;
-use yrs::{Map, Transact, Update};
-
 use crate::crdt::log::FileCursor;
 use crate::crdt::log::Protection;
 use crate::doc::note::Note;
@@ -33,6 +30,8 @@ use crate::paths;
 use crate::penbox::SETTINGS_DOC;
 use crate::tree::ItemKind;
 use crate::vault::marks::MARKS_DOC;
+
+const NOTEBOOK_MEMBERSHIP: &str = "vault.notebook_pages";
 
 /// Merges the updates of one document in a batch into one.
 fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
@@ -144,16 +143,10 @@ impl Library {
             }
         }
         self.apply_batch_metadata(&updates)?;
-        let known_items = if vault.is_set_up() {
-            Some(self.refresh_incoming_protection(&updates)?)
-        } else {
-            None
-        };
+        let known_items = self.refresh_incoming_protection(&updates)?;
         let mut deferred = HashSet::new();
         for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
-            let classified = known_items
-                .as_ref()
-                .is_none_or(|known| Self::incoming_doc_known(doc, known));
+            let classified = Self::incoming_doc_known(doc, &known_items);
             let applied = if shared {
                 match self.log().protection(doc, classified)? {
                     Protection::Plain => true,
@@ -169,7 +162,7 @@ impl Library {
             }
         }
         updates.retain(|(doc, _)| !deferred.contains(doc));
-        if known_items.is_some() && vault.is_unlocked() {
+        if vault.is_unlocked() {
             self.flush_classified_incoming()?;
         }
         for (wire, data) in &sealed {
@@ -275,6 +268,15 @@ impl Library {
         Ok(())
     }
 
+    pub(crate) fn load_notebook_membership(&self) -> Result<()> {
+        if let Some(bytes) = self.cache.get(NOTEBOOK_MEMBERSHIP)
+            && let Ok(pages) = serde_json::from_slice(&bytes)
+        {
+            self.log().vault().restore_notebook_pages(pages);
+        }
+        self.refresh_incoming_protection(&[]).map(drop)
+    }
+
     pub(crate) fn refresh_incoming_protection(
         &self,
         updates: &[(String, Vec<u8>)],
@@ -282,11 +284,12 @@ impl Library {
         let tree = self.tree();
         let protected_items = Self::protected_folder_items(&tree, &self.encrypted_folder_ids()?);
         let vault = self.log().vault();
+        let before = vault.known_notebook_pages();
         let protected_books = vault.notebooks();
         let protected_notes = Self::sealed_items(&tree, &protected_items);
         let mut known = HashSet::new();
+        let mut books = HashSet::new();
         for (id, entry) in &tree.entries {
-            let protected_parent = Self::in_protected_folder(id, entry, &protected_items);
             if matches!(entry.kind, ItemKind::Note | ItemKind::Text) {
                 known.insert(id.to_string());
             }
@@ -307,68 +310,64 @@ impl Library {
             else {
                 continue;
             };
-            let book_doc = crate::doc::notebook::book_doc_id(&nb);
-            let mut pages = self.notebook_page_ids(&nb).unwrap_or_default();
-            if updates.iter().any(|(doc, _)| doc == &book_doc) {
-                pages.extend(self.incoming_book_pages(&book_doc, updates)?);
-            }
-            vault.remember_notebook_pages(&book_doc, &pages);
-            known.insert(nb.to_string());
-            let protected = protected_parent || protected_books.contains(nb.as_str());
+            let protected = Self::in_protected_folder(id, entry, &protected_items)
+                || protected_books.contains(nb.as_str());
             if protected {
                 vault.add_sealed_book_key(nb.as_str());
                 if let Some(path) = tree.path(id) {
                     vault.add_sealed_dir(&paths::fs_path(self.root(), path));
                 }
             }
-            for page in pages {
-                if protected {
-                    vault.add_sealed_book_key(page.as_str());
-                }
-                known.insert(page.to_string());
+            let dir = self.notebook_membership_dir(&tree, id, entry);
+            self.remember_book_pages(&nb, dir.as_deref(), updates)?;
+            books.insert(nb);
+        }
+        // A book update can arrive before its manifest entry, along with a page that needs its protection.
+        for (doc, _) in updates {
+            if let Some(nb) = doc
+                .strip_prefix("book:")
+                .and_then(|id| NotebookId::parse(id).ok())
+                && !books.contains(&nb)
+            {
+                self.remember_book_pages(&nb, None, updates)?;
             }
         }
+        let pages = vault.known_notebook_pages();
+        if pages != before {
+            let bytes = serde_json::to_vec(&pages)
+                .map_err(|error| crate::error::Error::InvalidArgument(error.to_string()))?;
+            self.cache.set(NOTEBOOK_MEMBERSHIP, &bytes)?;
+        }
+        known.extend(pages.into_iter().filter_map(|(page, book)| {
+            let notebook = book
+                .strip_prefix("book:")
+                .and_then(|id| NotebookId::parse(id).ok())?;
+            books.contains(&notebook).then_some(page)
+        }));
+        known.extend(books.into_iter().map(|book| book.to_string()));
         vault.set_sealed(protected_notes);
         Ok(known)
     }
 
-    fn incoming_book_pages(
+    fn remember_book_pages(
         &self,
-        doc_id: &str,
+        notebook: &NotebookId,
+        dir: Option<&std::path::Path>,
         updates: &[(String, Vec<u8>)],
-    ) -> Result<Vec<PageId>> {
-        let doc = crate::crdt::new_doc();
-        let pages = doc.get_or_insert_map("pages");
-        let prior = match self.log().read_doc(doc_id) {
-            Ok(records) => records,
-            Err(crate::error::Error::Locked) => Vec::new(),
-            Err(error) => return Err(error),
-        };
-        {
-            let mut txn = doc.transact_mut();
-            for update in prior.iter().chain(
-                updates
-                    .iter()
-                    .filter(|(id, _)| id == doc_id)
-                    .map(|(_, data)| data),
-            ) {
-                let update =
-                    Update::decode_v1(update).map_err(|error| crate::error::Error::Crdt {
-                        doc: doc_id.to_owned(),
-                        message: error.to_string(),
-                    })?;
-                txn.apply_update(update)
-                    .map_err(|error| crate::error::Error::Crdt {
-                        doc: doc_id.to_owned(),
-                        message: error.to_string(),
-                    })?;
-            }
+    ) -> Result<()> {
+        let book_doc = crate::doc::notebook::book_doc_id(notebook);
+        let incoming = updates
+            .iter()
+            .filter(|(doc, _)| doc == &book_doc)
+            .map(|(_, data)| data.as_slice());
+        let mut pages = self.log().notebook_membership(notebook, incoming)?;
+        if let Some(dir) = dir {
+            pages.extend(Self::notebook_pages_on_disk(notebook, dir));
         }
-        let txn = doc.transact();
-        Ok(pages
-            .keys(&txn)
-            .filter_map(|id| PageId::parse(id).ok())
-            .collect())
+        self.log()
+            .vault()
+            .remember_notebook_pages(&book_doc, &pages);
+        Ok(())
     }
 
     fn incoming_doc_known(doc: &str, known: &HashSet<String>) -> bool {

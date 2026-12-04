@@ -143,7 +143,7 @@ impl Notebook {
         let Some((meta, layers, pages, outline, audio)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
-        Ok(Notebook {
+        let book = Notebook {
             id,
             dir: std::sync::RwLock::new(dir),
             log,
@@ -157,7 +157,15 @@ impl Notebook {
             recorder: None,
             history: None,
             replaced_last: Mutex::new(None),
-        })
+        };
+        book.remember_pages(&book.page_ids());
+        Ok(book)
+    }
+
+    pub(crate) fn remember_pages(&self, pages: &[PageId]) {
+        self.log
+            .vault()
+            .remember_notebook_pages(&self.state.doc_id, pages);
     }
 
     /// Creates a notebook in `dir` (which must not exist yet) with one layer
@@ -200,6 +208,13 @@ impl Notebook {
     }
 
     fn import(&self, book: &BookFile) {
+        self.remember_pages(
+            &book
+                .pages
+                .iter()
+                .map(|page| page.id.clone())
+                .collect::<Vec<_>>(),
+        );
         let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
         self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
         self.meta.insert(&mut txn, "title", any_string(&book.title));
@@ -507,6 +522,7 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, at)?;
         let id = PageId::generate();
+        self.remember_pages(std::slice::from_ref(&id));
         // A page of an encrypted notebook is sealed from its first record.
         let vault = self.log.vault();
         if self.log.protection(&book_doc_id(&self.id), true)? != Protection::Plain {
@@ -632,6 +648,7 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, index + 1)?;
         let new_id = PageId::generate();
+        self.remember_pages(std::slice::from_ref(&new_id));
         if self.log.protection(&book_doc_id(&self.id), true)? != Protection::Plain {
             self.log.vault().add_sealed_book_key(new_id.as_str());
         }
@@ -809,6 +826,7 @@ impl Notebook {
                 }
             }
             let new_id = PageId::generate();
+            target.remember_pages(std::slice::from_ref(&new_id));
             if target.log.protection(&book_doc_id(&target.id), true)? != Protection::Plain {
                 target.log.vault().add_sealed_book_key(new_id.as_str());
             }
@@ -1148,6 +1166,7 @@ impl Notebook {
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
         let before = self.turns();
         self.state.apply_remote(update)?;
+        self.remember_pages(&self.page_ids());
         self.follow_turns(&before)
     }
 
@@ -1155,6 +1174,7 @@ impl Notebook {
     pub(crate) fn apply_logged(&self, update: &[u8]) -> Result<()> {
         let before = self.turns();
         self.state.apply_logged(update)?;
+        self.remember_pages(&self.page_ids());
         self.follow_turns(&before)
     }
 
@@ -1267,6 +1287,13 @@ impl Notebook {
     /// direction, layers and pages that differ are set in the document.
     /// Page entries missing from the file are kept.
     pub(crate) fn import_changes(&self, book: &BookFile) {
+        self.remember_pages(
+            &book
+                .pages
+                .iter()
+                .map(|page| page.id.clone())
+                .collect::<Vec<_>>(),
+        );
         let now = self.to_book();
         let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
         if now.title != book.title {

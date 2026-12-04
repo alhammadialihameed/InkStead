@@ -891,8 +891,25 @@ impl Library {
         if let Some(open) = self.open_notebook_if_live(nb) {
             return Ok(open.lock().unwrap_or_else(|e| e.into_inner()).page_ids());
         }
-        let Some(doc) = crate::crdt::load_plain(self.log(), &book_doc_id(nb))? else {
-            return Ok(Vec::new());
+        let book_doc = book_doc_id(nb);
+        let doc = match crate::crdt::load_plain(self.log(), &book_doc) {
+            Ok(Some(doc)) => doc,
+            Ok(None) => return Ok(Vec::new()),
+            Err(crate::error::Error::Locked) => {
+                let mut pages = self.log().notebook_membership(nb, std::iter::empty())?;
+                pages.extend(
+                    self.log()
+                        .vault()
+                        .known_notebook_pages()
+                        .into_iter()
+                        .filter(|(_, owner)| owner == &book_doc)
+                        .filter_map(|(page, _)| crate::PageId::parse(&page).ok()),
+                );
+                pages.sort_unstable();
+                pages.dedup();
+                return Ok(pages);
+            }
+            Err(error) => return Err(error),
         };
         let pages = doc.get_or_insert_map("pages");
         let txn = yrs::Transact::transact(&doc);

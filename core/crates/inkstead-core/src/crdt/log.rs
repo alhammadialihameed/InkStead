@@ -723,6 +723,13 @@ impl ProtectionView {
         })
     }
 
+    fn has_protection_evidence(&self, vault: &Vault, index: &Index) -> bool {
+        vault.is_set_up()
+            || !self.marks.sealed.is_empty()
+            || !self.marks.opened.is_empty()
+            || !index.sealings_by_item.is_empty()
+    }
+
     /// A protected set entry (including encrypted ancestors), an outstanding sealing mark, or any
     /// sealed record for any document of the item without a covering opening requires encryption.
     /// So does a newer sealing outside
@@ -741,7 +748,9 @@ impl ProtectionView {
                 .is_some_and(|book| requires_sealing(&book))
         {
             Protection::Sealed
-        } else if crate::vault::item_of(doc).is_some() && (!self.complete || !classified) {
+        } else if crate::vault::item_of(doc).is_some()
+            && (!self.complete || (!classified && self.has_protection_evidence(vault, index)))
+        {
             Protection::Pending
         } else {
             Protection::Plain
@@ -939,7 +948,7 @@ impl CrdtLog {
             .unwrap_or(Protection::Pending);
         match self.write_content(&mut writer, RecordKind::Update, doc, data, protection) {
             Ok(()) => Ok(true),
-            Err(Error::Locked) => {
+            Err(Error::Locked) if self.vault.is_set_up() => {
                 self.store_locked_update(doc, data)?;
                 self.vault.mark_pending(doc);
                 Ok(false)
@@ -1285,10 +1294,55 @@ impl CrdtLog {
         if !unlocked && self.vault.is_sealed(doc_id) {
             return Err(Error::Locked);
         }
-        let (locs, records, _) = self.checked_doc(doc_id, refresh)?;
+        let records = self.checked_doc(doc_id, refresh)?;
         if !unlocked && self.protection(doc_id, true)? == Protection::Sealed {
             return Err(Error::Locked);
         }
+        self.decode_records(doc_id, records, unlocked)
+    }
+
+    /// The page identifiers in a notebook's verified records and incoming updates. When locked,
+    /// its existing plain metadata can still establish membership without exposing the book.
+    pub(crate) fn notebook_membership<'a>(
+        &self,
+        notebook: &crate::NotebookId,
+        mut incoming: impl Iterator<Item = &'a [u8]>,
+    ) -> Result<Vec<crate::PageId>> {
+        use yrs::{Map, Transact, Update, updates::decoder::Decode};
+
+        let doc_id = crate::doc::notebook::book_doc_id(notebook);
+        let records = self.checked_doc(&doc_id, true)?;
+        let prior = self.decode_records(&doc_id, records, self.vault.is_unlocked())?;
+        let doc = crate::crdt::new_doc();
+        let pages = doc.get_or_insert_map("pages");
+        {
+            let mut txn = doc.transact_mut();
+            let mut apply = |bytes: &[u8]| -> Result<()> {
+                let update = Update::decode_v1(bytes).map_err(|error| Error::Crdt {
+                    doc: doc_id.clone(),
+                    message: error.to_string(),
+                })?;
+                txn.apply_update(update).map_err(|error| Error::Crdt {
+                    doc: doc_id.clone(),
+                    message: error.to_string(),
+                })
+            };
+            prior.iter().map(Vec::as_slice).try_for_each(&mut apply)?;
+            incoming.try_for_each(apply)?;
+        }
+        let txn = doc.transact();
+        Ok(pages
+            .keys(&txn)
+            .filter_map(|id| crate::PageId::parse(id).ok())
+            .collect())
+    }
+
+    fn decode_records(
+        &self,
+        doc_id: &str,
+        (locs, records, _): CheckedRecords,
+        unlocked: bool,
+    ) -> Result<Vec<Vec<u8>>> {
         let mut out = Vec::with_capacity(locs.len());
         for (loc, mut data) in locs.into_iter().zip(records) {
             if loc.kind == RecordKind::Sealed as u8 && !unlocked {

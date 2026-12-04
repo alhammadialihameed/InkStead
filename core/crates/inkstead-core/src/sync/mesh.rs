@@ -44,6 +44,7 @@ use crate::util::{b64_encode, now_ms};
 
 pub(crate) const ROSTER_KEY: &str = "roster";
 const BASELINE_KEY: &str = "baseline";
+const WAITING_FOR_VAULT: &str = "waiting_for_vault";
 pub(crate) const LAN_ENABLED_KEY: &str = "lan_enabled";
 /// Local updates that arrive within this time are sealed together and go
 /// out together (SYN-04).
@@ -780,7 +781,7 @@ pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>, via: &str) 
 /// the store yet, then stores them. One at a time per library.
 pub(crate) async fn ingest_opened(
     engine: &Engine,
-    opened: Vec<Opened>,
+    mut opened: Vec<Opened>,
     via: &str,
 ) -> Result<usize> {
     if opened.is_empty() {
@@ -789,6 +790,34 @@ pub(crate) async fn ingest_opened(
     let mesh = &engine.mesh;
     let received = std::time::Instant::now();
     let _guard = mesh.ingest_lock.lock().await;
+    let Some(lib) = engine.lib_arc() else {
+        return Ok(0);
+    };
+    let vault = Arc::clone(lib.log().vault());
+    let retry = vault.is_set_up() || opened.iter().any(|o| o.doc == crate::penbox::SETTINGS_DOC);
+    let waiting_bytes = mesh.store.get(WAITING_FOR_VAULT);
+    let had_waiting = waiting_bytes.is_some();
+    let mut waiting = waiting_bytes.map_or_else(
+        || Ok(pb::Entries::default()),
+        |bytes| {
+            pb::Entries::decode(bytes.as_slice()).map_err(|error| Error::Sync(error.to_string()))
+        },
+    )?;
+    if retry && !waiting.entries.is_empty() {
+        let cfg = engine.config();
+        waiting.entries.retain(|env| {
+            if let Some((doc, update)) = open_envelope(&cfg, env) {
+                opened.push(Opened {
+                    env: env.clone(),
+                    doc,
+                    update,
+                });
+                false
+            } else {
+                true
+            }
+        });
+    }
     let total = opened.len();
     let mut seen = HashSet::new();
     let mut fresh: Vec<Opened> = Vec::with_capacity(total);
@@ -810,26 +839,36 @@ pub(crate) async fn ingest_opened(
     mesh.skipped
         .fetch_add((total - fresh.len()) as u64, Ordering::SeqCst);
     if fresh.is_empty() {
+        if retry && had_waiting {
+            save_waiting_for_vault(&mesh.store, waiting)?;
+        }
         return Ok(0);
     }
-    let Some(lib) = engine.lib_arc() else {
-        return Ok(0);
-    };
     let updates: Vec<(String, Vec<u8>)> = fresh
         .iter()
         .map(|o| (o.doc.clone(), o.update.clone()))
         .collect();
     let waited = received.elapsed();
     let applying = std::time::Instant::now();
-    tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
+    let applied = tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
         .await
-        .map_err(|_| Error::Sync("applying changes failed".into()))?
-        .map_err(|e| {
+        .map_err(|_| Error::Sync("applying changes failed".into()))?;
+    match applied {
+        Ok(()) => {}
+        Err(Error::Locked) if !vault.is_set_up() => {
+            // There is no recipient for locked updates yet. Keep the original encrypted
+            // envelopes so the transport can continue until it delivers the settings.
+            waiting.entries.extend(fresh.into_iter().map(|o| o.env));
+            save_waiting_for_vault(&mesh.store, waiting)?;
+            return Ok(0);
+        }
+        Err(e) => {
             trace::event("apply_failed", format_args!("via={via} error={e}"));
-            Error::Sync(format!(
+            return Err(Error::Sync(format!(
                 "Changes from another device could not be saved: {e}"
-            ))
-        })?;
+            )));
+        }
+    }
     let took = applying.elapsed();
     let learned: Vec<(&pb::Envelope, &[u8])> = fresh
         .iter()
@@ -859,12 +898,26 @@ pub(crate) async fn ingest_opened(
             &env.encode_to_vec(),
         )?;
     }
+    if retry && had_waiting {
+        save_waiting_for_vault(&mesh.store, waiting)?;
+    }
     mesh.applied.fetch_add(fresh.len() as u64, Ordering::SeqCst);
     mesh.changed.send_modify(|v| *v += 1);
     engine.mark_synced();
     // The manifest may name files this device does not have yet.
     engine.run_blobs();
     Ok(fresh.len())
+}
+
+fn save_waiting_for_vault(store: &Store, mut waiting: pb::Entries) -> Result<()> {
+    if waiting.entries.is_empty() {
+        return store.remove_prefix(WAITING_FOR_VAULT);
+    }
+    let mut seen = HashSet::new();
+    waiting
+        .entries
+        .retain(|env| seen.insert((env.sender_device.clone(), env.client_msg_id)));
+    store.set(WAITING_FOR_VAULT, &waiting.encode_to_vec())
 }
 
 /// Starts what the mesh runs for a library: the sealer, the LAN and the

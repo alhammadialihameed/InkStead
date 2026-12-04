@@ -150,7 +150,7 @@ impl Library {
         );
         vault.set_show_locked_titles(setting.as_ref().is_some_and(|s| s.show_locked_titles));
         self.forget_tree();
-        self.tree();
+        self.load_notebook_membership()?;
         if let Some(setting) = &setting {
             // Best effort: a read-only library folder still works.
             let _ = self.write_key_files(setting);
@@ -1210,6 +1210,43 @@ impl Library {
             self.cache.scrub()?;
         }
         Ok(())
+    }
+
+    pub(crate) fn notebook_membership_dir(
+        &self,
+        tree: &crate::manifest::Tree,
+        item: &ItemId,
+        entry: &crate::manifest::Entry,
+    ) -> Option<std::path::PathBuf> {
+        if let Some(path) = tree.path(item) {
+            Some(paths::fs_path(self.root(), path))
+        } else if tree.trashed.contains(item) {
+            Some(
+                self.trash_dir()
+                    .join(item.as_str())
+                    .join(crate::manifest::disk_name(entry.kind, &entry.name)),
+            )
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn notebook_pages_on_disk(
+        notebook: &crate::NotebookId,
+        dir: &Path,
+    ) -> Vec<crate::PageId> {
+        let mut pages: Vec<_> = page_ids_on_disk(dir)
+            .iter()
+            .filter_map(|id| crate::PageId::parse(id).ok())
+            .collect();
+        let path = dir.join(BOOK_FILE);
+        if let Ok(bytes) = fs::read(&path)
+            && let Ok(book) = crate::book::BookFile::parse(&bytes, &path)
+            && &book.id == notebook
+        {
+            pages.extend(book.pages.into_iter().map(|page| page.id));
+        }
+        pages
     }
 
     /// The sealed set and folders of encrypted notebooks, from the tree:
