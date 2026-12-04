@@ -11,17 +11,19 @@ import InksteadCore
 final class PDFiumLocatorTests: XCTestCase {
     func testTheLibraryIsFoundOnlyInsideTheFramework() throws {
         let frameworks = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PDFiumLocatorTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PDFium Locator Tests \(UUID().uuidString)", isDirectory: true)
         let framework = frameworks.appendingPathComponent("PDFium.framework", isDirectory: true)
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: frameworks) }
 
         XCTAssertNil(PDFiumLocator.library(in: nil))
         XCTAssertNil(PDFiumLocator.library(in: frameworks), "a build without PDFium has no path")
+        var handedOffPaths: [String?] = []
+        PDFiumLocator.handOffLibraryPath(in: frameworks) { handedOffPaths.append($0) }
         let library = framework.appendingPathComponent("PDFium")
         try Data().write(to: library)
-        XCTAssertEqual(PDFiumLocator.library(in: frameworks)?.path(percentEncoded: false),
-                       library.path(percentEncoded: false))
+        PDFiumLocator.handOffLibraryPath(in: frameworks) { handedOffPaths.append($0) }
+        XCTAssertEqual(handedOffPaths, [nil, library.path(percentEncoded: false)])
     }
 
     func testAValueSetFromOutsideIsTakenAway() {
@@ -32,10 +34,14 @@ final class PDFiumLocatorTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
-    /// With PDFium in the build, opening a library and then loading PDFium uses the one in the app's bundle and no
-    /// other. This is the check that the path arrives: it looks at the libraries the process has loaded.
+    /// Checks the explicit path separately from the image the loader selects.
     func testTheLoadedPDFiumIsTheOneInTheApp() throws {
-        guard let own = PDFiumLocator.libraryURL else { throw XCTSkip("this build has no PDFium") }
+        let frameworks = Bundle.main.privateFrameworksURL
+        guard let own = PDFiumLocator.library(in: frameworks) else { throw XCTSkip("this build has no PDFium") }
+        var handedOffPaths: [String?] = []
+        PDFiumLocator.handOffLibraryPath(in: frameworks) { handedOffPaths.append($0) }
+        XCTAssertEqual(handedOffPaths, [own.path(percentEncoded: false)])
+
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("PDFiumLocatorTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

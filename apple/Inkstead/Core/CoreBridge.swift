@@ -50,7 +50,7 @@ enum CoreBridge {
     /// until the app quits. Nil when the build has none.
     private static let preparePDFium: Void = {
         PDFiumLocator.dropOutsideValue()
-        setPdfiumLibraryPath(path: PDFiumLocator.libraryURL?.path(percentEncoded: false))
+        PDFiumLocator.handOffLibraryPath(in: Bundle.main.privateFrameworksURL, to: setPdfiumLibraryPath)
     }()
     #endif
 

@@ -61,13 +61,15 @@ enum PDFiumLocator {
     /// The environment variable the core also looks at. The app never uses it: see `dropOutsideValue`.
     static let environmentKey = "INKSTEAD_PDFIUM"
 
-    /// The library inside the embedded framework, when the build has one.
-    static var libraryURL: URL? { library(in: Bundle.main.privateFrameworksURL) }
-
     /// The library inside `frameworks`, when it is there. Pure, for the tests.
     static func library(in frameworks: URL?) -> URL? {
         guard let url = frameworks?.appendingPathComponent("PDFium.framework/PDFium") else { return nil }
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
+    }
+
+    /// Passes a filesystem path to the core, or nil when the framework is absent.
+    static func handOffLibraryPath(in frameworks: URL?, to setLibraryPath: (String?) -> Void) {
+        setLibraryPath(library(in: frameworks)?.path(percentEncoded: false))
     }
 
     /// Takes away a value set from outside the app. The core tries it after the app's own path, so without this it
