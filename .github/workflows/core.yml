@@ -24,7 +24,7 @@ jobs:
   check:
     name: fmt, clippy, test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: core
@@ -54,7 +54,9 @@ jobs:
         env:
           CARGO_BUILD_JOBS: "2"
           CARGO_INCREMENTAL: "0"
+          # Sync tests start their own servers and have short deadlines.
+          RUST_TEST_THREADS: "1"
         run: |
           df -h .
           trap 'df -h .' EXIT
-          cargo test --workspace
+          cargo test --workspace --no-fail-fast
