@@ -512,7 +512,11 @@ impl Library {
                 else {
                     return (Arc::new(Vec::new()), Some(UnreadReason::Partial));
                 };
-                let mut pages = notebook::page_days(book);
+                let mut pages: HashMap<_, _> = book
+                    .pages
+                    .into_iter()
+                    .map(|page| (page.id.to_string(), page))
+                    .collect();
                 let mut entries = Vec::new();
                 match std::fs::read_dir(&abs) {
                     Ok(list) => {
@@ -527,15 +531,24 @@ impl Library {
                 }
                 for entry in entries {
                     let name = entry.file_name().to_string_lossy().into_owned();
-                    if name.ends_with(".inkj.age") {
+                    if let Some(page) = name.strip_suffix(".inkj.age") {
                         // A sealed page next to a plain book file (part way through encrypting or decrypting, or a
                         // partial sync): its tasks aren't known.
-                        unread = worse(unread, UnreadReason::Protected);
+                        if !pages.get(page).is_some_and(|entry| entry.deleted_at.is_some()) {
+                            unread = worse(unread, UnreadReason::Protected);
+                        }
                         continue;
                     }
                     let Some(page) = name.strip_suffix(".inkj") else {
                         continue;
                     };
+                    let Some(page_entry) = pages.get(page) else {
+                        unread = worse(unread, UnreadReason::Partial);
+                        continue;
+                    };
+                    if page_entry.deleted_at.is_some() {
+                        continue;
+                    }
                     let path = entry.path();
                     let Ok(bytes) = std::fs::read(&path) else {
                         unread = worse(unread, UnreadReason::Partial);
@@ -545,7 +558,6 @@ impl Library {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
-                    let day = pages.remove(page).flatten();
                     let boxes: Vec<_> = objects
                         .iter()
                         .filter(|o| o.get("type").and_then(|v| v.as_str()) == Some("checkbox"))
@@ -565,12 +577,13 @@ impl Library {
                             page,
                             boxes,
                             &objects.iter().collect::<Vec<_>>(),
-                            day.as_deref(),
+                            notebook::page_day(page_entry),
                             recognized.as_deref(),
                         ));
                     }
+                    pages.remove(page);
                 }
-                if !pages.is_empty() {
+                if pages.values().any(|entry| entry.deleted_at.is_none()) {
                     unread = worse(unread, UnreadReason::Partial);
                 }
                 out

@@ -1047,6 +1047,40 @@ fn a_reminder_in_a_registered_todo_file_with_invalid_utf8_is_unknown() {
 }
 
 #[test]
+fn a_reminder_on_a_deleted_notebook_page_is_gone() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let item = lib.item(&reminder.path).unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap())
+        .unwrap();
+    book.delete_page(&book.page_ids()[0]).unwrap();
+    assert!(page.is_file());
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Gone), "{result:?}");
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let list = lib.reminders_checked(from, 10).unwrap();
+    assert!(list.reminders.is_empty() && list.unread.is_empty());
+}
+
+#[test]
+fn a_reminder_on_an_unlisted_notebook_page_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let book = page.with_file_name(crate::doc::notebook::BOOK_FILE);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&book).unwrap()).unwrap();
+    json["pages"] = serde_json::json!([]);
+    std::fs::write(book, json.to_string()).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
 fn a_reminder_on_a_missing_notebook_page_is_unknown() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);
