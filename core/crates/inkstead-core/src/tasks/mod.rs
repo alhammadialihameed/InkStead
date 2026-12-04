@@ -603,6 +603,14 @@ impl Library {
         kind: ItemKind,
         use_cache: bool,
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
+        let name = paths::name(rel);
+        // The walk has already resolved any stand-in to its logical path.
+        let protected = crate::vault::plain_name_of_sealed(name, false).is_some();
+        let task_source = matches!(kind, ItemKind::Note | ItemKind::Notebook)
+            || (kind == ItemKind::Text && is_todo_file(name));
+        if !protected && !task_source {
+            return (Arc::new(Vec::new()), None);
+        }
         let abs = paths::fs_path(self.root(), rel);
         let key = (self.id().to_owned(), rel.to_owned());
         let evict = || {
@@ -616,12 +624,10 @@ impl Library {
             (Arc::new(Vec::new()), Some(reason))
         };
         let cloud_folder = self.is_cloud_folder();
-        // The walk has already resolved any stand-in to its logical path.
-        let protected = crate::vault::plain_name_of_sealed(paths::name(rel), false).is_some();
         if protected {
             return unread_file(UnreadReason::Protected);
         }
-        let Some(meta) = std::fs::metadata(&abs).ok() else {
+        let Ok(meta) = std::fs::metadata(&abs) else {
             return unread_file(UnreadReason::Unreadable);
         };
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
@@ -641,9 +647,7 @@ impl Library {
         }
         let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
-            ItemKind::Note | ItemKind::Text
-                if kind == ItemKind::Note || is_todo_file(paths::name(rel)) =>
-            {
+            ItemKind::Note | ItemKind::Text => {
                 let source = read_task_source(&abs, cloud_folder, UnreadReason::Unreadable, || {
                     std::fs::read(&abs)
                 })

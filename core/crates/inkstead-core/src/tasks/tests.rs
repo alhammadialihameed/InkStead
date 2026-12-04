@@ -1793,6 +1793,102 @@ fn early_task_read_failures_evict_cached_notes() {
 }
 
 #[test]
+fn attachments_are_ignored_even_when_they_are_offloaded() {
+    let (dir, _data, lib) = test_library(true);
+    let attachments = ["photo.png", "drawing.inkj", "notes.txt"];
+    for path in attachments {
+        std::fs::write(dir.path().join(path), b"attachment").unwrap();
+    }
+    let local = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert_eq!(local, TaskList::default());
+    {
+        let cached = cache().lock().unwrap();
+        for path in attachments {
+            assert!(!cached.contains_key(&(lib.id().to_owned(), path.to_owned())));
+        }
+    }
+
+    for path in attachments {
+        let stand_in = crate::cloudfolder::placeholder_name(path);
+        std::fs::rename(dir.path().join(path), dir.path().join(stand_in)).unwrap();
+    }
+    let note = crate::cloudfolder::placeholder_name("Plan.md");
+    std::fs::write(dir.path().join(note), b"provider stand-in").unwrap();
+    let sealed_file = "other-photo.png.AGE";
+    std::fs::write(dir.path().join(sealed_file), b"sealed bytes").unwrap();
+
+    let offloaded = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(offloaded.tasks.is_empty());
+    let mut unread = offloaded.unread;
+    unread.sort_by(|a, b| a.path.cmp(&b.path));
+    assert_eq!(
+        unread,
+        vec![
+            Unread {
+                path: "Plan.md".into(),
+                reason: UnreadReason::Unreadable,
+            },
+            Unread {
+                path: sealed_file.into(),
+                reason: UnreadReason::Protected,
+            },
+        ]
+    );
+}
+
+#[test]
+fn malformed_todos_are_reported_without_caching_an_empty_read() {
+    let (dir, _data, lib) = lib();
+    for (name, bytes) in [
+        ("todo.txt", &b"\xff"[..]),
+        ("work.todo.txt", &b"\0entry"[..]),
+    ] {
+        std::fs::write(dir.path().join(name), bytes).unwrap();
+        assert_eq!(lib.item(name).unwrap().kind, ItemKind::File);
+        let report = lib.tasks_checked(&TaskFilter {
+            folders: vec![name.into()],
+            ..TaskFilter::default()
+        });
+        assert_eq!(
+            report.unwrap(),
+            TaskList {
+                tasks: Vec::new(),
+                unread: vec![Unread {
+                    path: name.into(),
+                    reason: UnreadReason::Unreadable,
+                }],
+            }
+        );
+        assert!(
+            !cache()
+                .lock()
+                .unwrap()
+                .contains_key(&(lib.id().into(), name.into()))
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unreadable_todo_is_reported() {
+    let (dir, _data, lib) = lib();
+    let path = dir.path().join("todo.txt");
+    std::fs::write(&path, "Water plants rem:2030-01-01T09:00\n").unwrap();
+    require_permission_denied(make_unreadable(&path));
+    let report = lib.reminders_checked(0, 10);
+    make_readable(&path, 0o644);
+    let report = report.unwrap();
+    assert!(report.reminders.is_empty());
+    assert_eq!(
+        report.unread,
+        vec![Unread {
+            path: "todo.txt".into(),
+            reason: UnreadReason::Unreadable,
+        }]
+    );
+}
+
+#[test]
 fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("Diary.md");
