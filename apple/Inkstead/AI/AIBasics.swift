@@ -112,7 +112,7 @@ enum AIManaged {
         switch value {
         case nil: false
         case let flag as Bool: flag
-        case let number as NSNumber: number.intValue != 0
+        case let number as NSNumber: number.doubleValue != 0
         case let text as String:
             text.lowercased() != "false" && text != "0"
         default: true

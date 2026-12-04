@@ -55,6 +55,22 @@ final class ManagedAndSharedSettingsTests: XCTestCase {
         }
     }
 
+    func testOnlyNumericZeroLeavesExternalEnginesOn() {
+        start(arguments: [:])
+        let cases: [(number: NSNumber, expected: AIManaged.Restriction)] = [
+            (NSNumber(value: 0.0), .none),
+            (NSNumber(value: -0.0), .none),
+            (NSNumber(value: 0.5), .organization),
+            (NSNumber(value: Int64(1) << 32), .organization),
+            (NSNumber(value: Int64.max), .organization),
+            (NSNumber(value: Double.nan), .organization),
+        ]
+        for (number, expected) in cases {
+            defaults.set(["disableExternalAI": number], forKey: AIManaged.key)
+            XCTAssertEqual(AIManaged.restriction(in: defaults), expected, number.stringValue)
+        }
+    }
+
     /// With it, external engines are off whatever it says and whatever is managed; the next normal start reads the
     /// managed settings again, and nothing was saved.
     func testTheArgumentTurnsExternalEnginesOffForThatStartOnly() {
