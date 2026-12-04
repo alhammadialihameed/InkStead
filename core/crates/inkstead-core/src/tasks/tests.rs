@@ -1202,6 +1202,32 @@ fn a_folder_replacing_a_todo_file_keeps_its_child_reminders() {
 }
 
 #[test]
+fn a_reminder_on_a_page_with_both_plain_and_sealed_copies_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let plain = std::fs::read(&page).unwrap();
+    let sealed = lib.log().vault().encrypt_file(&plain).unwrap();
+    std::fs::write(crate::vault::files::age_path(&page), sealed).unwrap();
+    assert!(page.is_file());
+
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty(), "{list:?}");
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: reminder.path,
+            reason: UnreadReason::Protected,
+        }]
+    );
+}
+
+#[test]
 fn a_reminder_on_a_deleted_notebook_page_is_gone() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);

@@ -12,7 +12,7 @@ mod notebook;
 pub mod recurrence;
 pub mod todotxt;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -476,8 +476,7 @@ impl Library {
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
         // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
-        let protected = (kind == ItemKind::Notebook && crate::vault::files::folder_is_sealed(&abs))
-            || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
+        let protected = rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
         if protected {
             return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
         }
@@ -528,55 +527,74 @@ impl Library {
             ItemKind::Notebook => {
                 let mut out = Vec::new();
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
-                let Ok(book) = std::fs::read(&book_path)
-                    .at(&book_path)
-                    .and_then(|bytes| crate::book::BookFile::parse(&bytes, &book_path))
-                else {
-                    return (Arc::new(Vec::new()), Some(UnreadReason::Partial));
+                let book = read_task_source(&book_path, UnreadReason::Partial, || {
+                    std::fs::read(&book_path)
+                })
+                .and_then(|bytes| {
+                    crate::book::BookFile::parse(&bytes, &book_path)
+                        .map_err(|_| UnreadReason::Partial)
+                });
+                let book = match book {
+                    Ok(book) => book,
+                    Err(reason) => return (Arc::new(Vec::new()), Some(reason)),
                 };
-                let mut pages: HashMap<_, _> = book
+                let pages: HashMap<_, _> = book
                     .pages
                     .into_iter()
                     .map(|page| (page.id.to_string(), page))
                     .collect();
                 let mut entries = Vec::new();
+                let mut sealed_pages = HashSet::new();
                 match std::fs::read_dir(&abs) {
                     Ok(list) => {
                         for entry in list {
                             match entry {
-                                Ok(entry) => entries.push(entry),
+                                Ok(entry) => {
+                                    let name = entry.file_name();
+                                    let name = name.to_string_lossy();
+                                    if let Some(page) = name.strip_suffix(".inkj.age") {
+                                        match entry.file_type() {
+                                            Ok(kind) if kind.is_file() => {
+                                                sealed_pages.insert(page.to_owned());
+                                            }
+                                            Ok(_) => {}
+                                            Err(_) => unread = worse(unread, UnreadReason::Partial),
+                                        }
+                                    } else if let Some(page) = name.strip_suffix(".inkj") {
+                                        entries.push((page.to_owned(), entry.path()));
+                                    }
+                                }
                                 Err(_) => unread = worse(unread, UnreadReason::Partial),
                             }
                         }
                     }
                     Err(_) => unread = worse(unread, UnreadReason::Unreadable),
                 }
-                for entry in entries {
-                    let name = entry.file_name().to_string_lossy().into_owned();
-                    if let Some(page) = name.strip_suffix(".inkj.age") {
-                        // A sealed page next to a plain book file (part way through encrypting or decrypting, or a
-                        // partial sync): its tasks aren't known.
-                        if !pages.get(page).is_some_and(|entry| entry.deleted_at.is_some()) {
-                            unread = worse(unread, UnreadReason::Protected);
-                        }
-                        continue;
-                    }
-                    let Some(page) = name.strip_suffix(".inkj") else {
-                        continue;
-                    };
+                if sealed_pages
+                    .iter()
+                    .any(|page| !pages.get(page).is_some_and(|entry| entry.deleted_at.is_some()))
+                {
+                    unread = worse(unread, UnreadReason::Protected);
+                }
+                let mut read_pages = HashSet::new();
+                for (page, path) in &entries {
                     let Some(page_entry) = pages.get(page) else {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
-                    if page_entry.deleted_at.is_some() {
+                    if page_entry.deleted_at.is_some() || sealed_pages.contains(page) {
                         continue;
                     }
-                    let path = entry.path();
-                    let Ok(bytes) = std::fs::read(&path) else {
-                        unread = worse(unread, UnreadReason::Partial);
-                        continue;
+                    let bytes = match read_task_source(path, UnreadReason::Partial, || {
+                        std::fs::read(path)
+                    }) {
+                        Ok(bytes) => bytes,
+                        Err(reason) => {
+                            unread = worse(unread, reason);
+                            continue;
+                        }
                     };
-                    let Ok(objects) = InkjFile::read_objects(&bytes, &path, page) else {
+                    let Ok(objects) = InkjFile::read_objects(&bytes, path, page) else {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
@@ -603,9 +621,11 @@ impl Library {
                             recognized.as_deref(),
                         ));
                     }
-                    pages.remove(page);
+                    read_pages.insert(page.as_str());
                 }
-                if pages.values().any(|entry| entry.deleted_at.is_none()) {
+                if pages.iter().any(|(page, entry)| {
+                    entry.deleted_at.is_none() && !read_pages.contains(page.as_str())
+                }) {
                     unread = worse(unread, UnreadReason::Partial);
                 }
                 out
