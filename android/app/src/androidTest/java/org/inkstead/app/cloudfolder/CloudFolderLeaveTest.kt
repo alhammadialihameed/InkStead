@@ -99,6 +99,64 @@ class CloudFolderLeaveTest {
         }
     }
 
+    @Test
+    fun givingUpAccessAfterAKeptWriteFailureLeavesTheEntryAndDoesNotThrow() = runBlocking {
+        withContext(Dispatchers.Main) {
+            locations.keep(location)
+            CloudFolderSync.refreshKept()
+            preferences.rejectCommit = true
+            val result = runCatching { CloudFolderSync.giveUpAccess(CloudFolderSync.kept.single()) }
+
+            assertNull("the screen must be able to report the write failure", result.exceptionOrNull())
+            assertTrue(locations.kept.single().permissionKept)
+            assertTrue(CloudFolderSync.kept.single().permissionKept)
+        }
+    }
+
+    @Test
+    fun unreadableKeptTextIsReportedAndRetainedBeforeTheNextWrite() {
+        val badText = "{broken"
+        preferences.edit().putString("cloudFolderKept", badText).commit()
+
+        assertFalse(locations.keptReadable)
+        locations.keep(location)
+
+        assertTrue(preferences.all.any { (key, value) -> key.startsWith("cloudFolderKeptUnread.") && value == badText })
+        assertEquals(listOf(location), locations.kept.map { it.location })
+    }
+
+    @Test
+    fun leavingAProvenCopyClearsTheLocationWithoutListingIt() {
+        locations.leave(proven = true)
+
+        assertNull(locations.current)
+        assertTrue(locations.kept.isEmpty())
+        assertTrue(File(location.workingCopy).isDirectory)
+    }
+
+    @Test
+    fun aTreeIsReleasedOnlyAfterTheLastKeptCopyAndCurrentLocationStopUsingIt() {
+        val other = location.copy(workingCopy = File(directory, "other-copy").path)
+        locations.keep(location)
+        locations.keep(other)
+        val released = mutableListOf<String>()
+        fun tryRelease() = locations.releaseUnusedTree(location.treeUri) { released += location.treeUri }
+
+        locations.current = null
+        locations.updateKept { KeptCopies.withoutAccess(it, location.workingCopy) }
+        tryRelease()
+        assertTrue(released.isEmpty())
+
+        locations.current = location
+        locations.updateKept { KeptCopies.withoutAccess(it, other.workingCopy) }
+        tryRelease()
+        assertTrue(released.isEmpty())
+
+        locations.current = null
+        tryRelease()
+        assertEquals(listOf(location.treeUri), released)
+    }
+
     private class TestPreferences(private val stored: SharedPreferences) : SharedPreferences by stored {
         var rejectCommit = false
 

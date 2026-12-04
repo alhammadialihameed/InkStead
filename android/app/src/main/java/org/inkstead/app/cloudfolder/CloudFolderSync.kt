@@ -65,10 +65,10 @@ internal object KeptCopies {
     /** The list stored as [text]; empty when nothing is stored, and null when the text can't be read. */
     fun read(text: String?): List<KeptCopy>? {
         val list = runCatching { Json.parse(text ?: return emptyList()) }.getOrNull() as? List<*> ?: return null
-        return list.mapNotNull { e ->
-            val m = e as? Map<*, *> ?: return@mapNotNull null
-            val tree = m["tree"] as? String ?: return@mapNotNull null
-            val copy = m["copy"] as? String ?: return@mapNotNull null
+        return list.map { e ->
+            val m = e as? Map<*, *> ?: return null
+            val tree = m["tree"] as? String ?: return null
+            val copy = m["copy"] as? String ?: return null
             KeptCopy(
                 LibraryLocation(
                     treeUri = tree,
@@ -148,17 +148,26 @@ class LibraryLocations(private val prefs: SharedPreferences) {
     val kept: List<KeptCopy>
         get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)).orEmpty()
 
-    /** False when a stored kept list can't be read; the screen says so instead of showing it as empty. */
+    /** False when any stored kept list could not be read, including lists kept aside. */
     val keptReadable: Boolean
-        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)) != null
+        get() = KeptCopies.read(prefs.getString(KEY_KEPT, null)) != null &&
+            prefs.all.keys.none { it.startsWith(KEY_KEPT_UNREAD) }
 
     /** Changes the kept list, one change at a time. A stored list that can't be read is kept aside, not written over. */
     @Synchronized
     fun updateKept(change: (List<KeptCopy>) -> List<KeptCopy>): List<KeptCopy> {
-        val (text, aside) = KeptCopies.update(prefs.getString(KEY_KEPT, null), change)
+        val previous = prefs.getString(KEY_KEPT, null)
+        val (text, aside) = KeptCopies.update(previous, change)
         val edit = prefs.edit()
-        if (aside != null) edit.putString(KEY_KEPT_UNREAD + System.currentTimeMillis(), aside)
-        if (!edit.putString(KEY_KEPT, text).commit()) throw java.io.IOException("can't store the kept copies")
+        val asideKey = aside?.let { KEY_KEPT_UNREAD + java.util.UUID.randomUUID() }
+        if (asideKey != null) edit.putString(asideKey, aside)
+        if (!edit.putString(KEY_KEPT, text).commit()) {
+            // A failed commit can still update the in-memory preferences.
+            val rollback = prefs.edit().putString(KEY_KEPT, previous)
+            if (asideKey != null) rollback.remove(asideKey)
+            rollback.apply()
+            throw java.io.IOException("can't store the kept copies")
+        }
         return KeptCopies.read(text).orEmpty()
     }
 
@@ -176,6 +185,14 @@ class LibraryLocations(private val prefs: SharedPreferences) {
         val loc = current ?: return
         if (!proven) keep(loc)
         current = null
+    }
+
+    /** A tree grant belongs to the whole tree and may still be needed by another copy. */
+    @Synchronized
+    internal fun releaseUnusedTree(treeUri: String, release: () -> Unit) {
+        if (!keptReadable || current?.treeUri == treeUri) return
+        if (kept.any { it.permissionKept && it.location.treeUri == treeUri }) return
+        release()
     }
 
     private companion object {
@@ -331,12 +348,19 @@ object CloudFolderSync {
         private set
 
     /** Gives up Inkstead's access to a kept copy's folder. The copy and its entry in the list stay. */
-    fun giveUpAccess(copy: KeptCopy) {
-        val app = app ?: return
-        val stillOpen = location?.treeUri == copy.location.treeUri
-        if (!stillOpen) releasePermission(app, Uri.parse(copy.location.treeUri))
-        locations?.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) } ?: return
+    suspend fun giveUpAccess(copy: KeptCopy): Boolean = whileNoRun {
+        val app = app ?: return@whileNoRun false
+        val records = locations ?: return@whileNoRun false
+        try {
+            withContext(Dispatchers.IO) {
+                records.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) }
+            }
+        } catch (_: java.io.IOException) {
+            return@whileNoRun false
+        }
+        releaseIfUnused(app, copy.location.treeUri)
         refreshKept()
+        true
     }
 
     val state: FolderState get() = CloudFolderText.state(status, reachable)
@@ -513,7 +537,7 @@ object CloudFolderSync {
             provider = providerName(app, treeUri),
         )
         locations?.current = loc
-        if (!keep) previous?.let { if (it.treeUri != loc.treeUri) releasePermission(app, Uri.parse(it.treeUri)) }
+        if (!keep) previous?.let { releaseIfUnused(app, it.treeUri) }
         location = loc
         reachable = true
         status = CloudFolderStatus.EMPTY
@@ -528,7 +552,7 @@ object CloudFolderSync {
         takePermission(app, treeUri)
         val loc = old.copy(treeUri = treeUri.toString(), subfolder = "", provider = providerName(app, treeUri))
         locations?.current = loc
-        if (old.treeUri != loc.treeUri) releasePermission(app, Uri.parse(old.treeUri))
+        releaseIfUnused(app, old.treeUri)
         location = loc
         reachable = true
         run()
@@ -557,7 +581,7 @@ object CloudFolderSync {
         }
         locations?.leave(proven = !keep)
         refreshKept()
-        if (!keep) old?.let { releasePermission(app, Uri.parse(it.treeUri)) }
+        if (!keep) old?.let { releaseIfUnused(app, it.treeUri) }
         location = null
         status = CloudFolderStatus.EMPTY
         reachable = true
@@ -569,6 +593,10 @@ object CloudFolderSync {
             uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
         )
+    }
+
+    private fun releaseIfUnused(context: Context, treeUri: String) {
+        locations?.releaseUnusedTree(treeUri) { releasePermission(context, Uri.parse(treeUri)) }
     }
 
     private fun releasePermission(context: Context, uri: Uri) {

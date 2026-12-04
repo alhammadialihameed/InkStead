@@ -105,6 +105,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     // The person chose to leave without a copy, but something changed after the check: the copy was kept.
     var keptAfterCheck by remember { mutableStateOf(false) }
     var giveUp by remember { mutableStateOf<KeptCopy?>(null) }
+    var giveUpFailed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { CloudFolderSync.refreshKept() }
 
     BackHandler(enabled = !busy) { onBack() }
@@ -289,6 +290,14 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationFailed"),
                     )
                 }
+                if (giveUpFailed) {
+                    Text(
+                        stringResource(R.string.location_give_up_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.danger,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2),
+                    )
+                }
                 Footer(stringResource(R.string.location_footer))
                 Footer(stringResource(R.string.location_footer_android))
             }
@@ -354,7 +363,14 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
             confirmButton = {
                 InkButton(stringResource(R.string.location_give_up), {
                         giveUp = null
-                        CloudFolderSync.giveUpAccess(copy)
+                        giveUpFailed = false
+                        scope.launch {
+                            giveUpFailed = try {
+                                !CloudFolderSync.giveUpAccess(copy)
+                            } catch (_: MirrorBusy) {
+                                true
+                            }
+                        }
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("locationGiveUpConfirm"))
             },
             dismissButton = { InkButton(stringResource(R.string.cancel), { giveUp = null }, style = InkButtonStyle.Quiet) },
