@@ -2686,3 +2686,137 @@ fn a_page_without_membership_waits_encrypted_until_the_book_arrives() {
     assert_eq!(a.lib.log().sealed_records(&page_doc).unwrap().len(), 1);
     assert!(!readable_anywhere(a.root(), canary));
 }
+
+#[test]
+fn a_peer_sealing_after_migration_selection_does_not_get_an_opening() {
+    use crate::crdt::log::RecordKind;
+    let (d, id, doc) = decrypted_and_edited_before_e5();
+    let log = d.lib.log();
+    let canary = "CANARY-PEER-SEALING-DURING-MIGRATION";
+    let sealed = log
+        .vault()
+        .seal(&doc, RecordKind::Update as u8, &update_with(canary))
+        .unwrap();
+    marks::MIGRATION_DELIVERIES
+        .lock()
+        .unwrap()
+        .push(marks::MigrationDelivery {
+            root: log.root().to_owned(),
+            doc: doc.clone(),
+            sealed,
+        });
+    d.lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(log.stays_sealed(&doc).unwrap());
+    assert!(!marks::has_any_mark(log, id.as_str()));
+    assert!(!readable_anywhere(d.root(), canary));
+}
+
+fn fail_migration_once(lib: &Library) {
+    lib.cache.remove(super::library::MARKS_MIGRATED).unwrap();
+    marks::FAIL_MIGRATION
+        .lock()
+        .unwrap()
+        .push(lib.root().to_owned());
+    lib.lock_encryption().unwrap();
+    lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(lib.cache.get(super::library::MARKS_MIGRATED).is_none());
+}
+
+#[test]
+fn a_migration_retry_keeps_the_legacy_frames_in_their_original_segment() {
+    use std::fs;
+
+    use crate::crdt::log::RecordKind;
+    let (d, id, doc) = decrypted_before_e5();
+    let log = d.lib.log();
+    let canary = "CANARY-ORIGINAL-MIGRATION-EDIT";
+    log.append_plain_for_test(&doc, &update_with(canary))
+        .unwrap();
+    let folder = log.root().join(log.device().as_str());
+    let original = fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.extension().is_some_and(|ext| ext == "log")
+                && fs::read(p).is_ok_and(|bytes| contains(&bytes, canary.as_bytes()))
+        })
+        .unwrap();
+    let original_bytes = fs::read(&original).unwrap();
+
+    fail_migration_once(&d.lib);
+    let unrelated = crate::crdt::new_doc();
+    let map = unrelated.get_or_insert_map("test");
+    let mut txn = yrs::Transact::transact_mut(&unrelated);
+    yrs::Map::insert(&map, &mut txn, "value", "ordinary compaction");
+    log.append(
+        RecordKind::Update,
+        "test:compaction",
+        &txn.encode_update_v1(),
+    )
+    .unwrap();
+    log.compact(&std::collections::HashSet::new()).unwrap();
+    assert!(fs::read(&original).unwrap().starts_with(&original_bytes));
+    for path in fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+    {
+        if path != original && path.is_file() {
+            assert!(!contains(&fs::read(path).unwrap(), canary.as_bytes()));
+        }
+    }
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        marks::seal_state(log, id.as_str()),
+        marks::SealState::Opened
+    );
+}
+
+#[test]
+fn a_content_only_shared_batch_invalidates_the_migration_retry() {
+    use crate::crdt::log::{CrdtLog, RecordKind};
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = open_cloud(root.path(), data.path(), "d-a");
+    a.set_up_encryption(PASSWORD, false).unwrap();
+    let ready = a.create_note("", "Diary").unwrap();
+    let id = a.item_id(&ready.path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    marks::OLDER_APP_ITEMS
+        .lock()
+        .unwrap()
+        .push(id.as_str().to_owned());
+    let sealed = a.encrypt_item(&ready.path).unwrap();
+    a.decrypt_item(&sealed.path).unwrap();
+    marks::OLDER_APP_ITEMS
+        .lock()
+        .unwrap()
+        .retain(|old| old != id.as_str());
+    let log = a.log();
+    let canary = "CANARY-INVALIDATED-MIGRATION-EDIT";
+    log.append_plain_for_test(&doc, &update_with(canary))
+        .unwrap();
+    fail_migration_once(&a);
+    let own = log.root().join(log.device().as_str());
+    assert!(readable_anywhere(&own, canary));
+    let peer = CrdtLog::new(
+        log.root().to_owned(),
+        crate::DeviceId::parse("d-b").unwrap(),
+    );
+    let later = log
+        .vault()
+        .seal(
+            &doc,
+            RecordKind::Update as u8,
+            &update_with("new peer sealing"),
+        )
+        .unwrap();
+    peer.append_sealed(&doc, &later).unwrap();
+
+    a.rescan().unwrap();
+    assert!(log.stays_sealed(&doc).unwrap());
+    assert!(!marks::has_any_mark(log, id.as_str()));
+    assert!(!readable_anywhere(&own, canary));
+}

@@ -14,6 +14,7 @@ use super::{
     RECOVERY_FILE, SEALED_PREFIX, SETTING, Setting, is_encrypted_path, new_recovery_code,
     normalize_recovery_code, parse_identity, password_strength, unwrap, wrap,
 };
+use crate::crdt::log::MigrationCandidate;
 use crate::crdt::origin;
 use crate::doc::note::note_doc_id;
 use crate::doc::notebook::BOOK_FILE;
@@ -53,6 +54,9 @@ pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
 
 /// E5: the documents whose plain snapshots a migration pass still has to write (should 4).
 pub(super) const MIGRATION_SNAPSHOTS: &str = "e5.migration_snapshots";
+
+/// The validated legacy files this library still needs for the next migration pass.
+const MIGRATION_PENDING: &str = "e5.migration_pending";
 
 /// E5: what the person reads when a note was just encrypted on another device and that hasn't fully arrived yet.
 const TRY_LATER: &str = "This note was just encrypted on another device. Try again later.";
@@ -120,6 +124,11 @@ impl Library {
     pub(crate) fn load_encryption(&self) -> Result<()> {
         let setting = self.encryption_setting()?;
         let vault = self.log().vault();
+        if let Some(bytes) = self.cache.get(MIGRATION_PENDING)
+            && let Ok(pending) = serde_json::from_slice(&bytes)
+        {
+            self.log().set_migration_pending(pending);
+        }
         let recipient = setting
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
@@ -289,18 +298,14 @@ impl Library {
         }
         // E5: before anything reseals, items decrypted before E5 get their marks once. Best effort: it never fails the
         // unlock, and a pass that didn't finish runs again at the next unlock (its flag is set only after a full pass).
-        let deferred = if self.migrate_decryption_marks().is_err() {
+        let pending = if self.migrate_decryption_marks().is_err() {
             crate::crash::log_event("marks_migration.failed", None);
-            self.deferred_migration_docs().unwrap_or_default()
+            self.legacy_decryption_candidates().unwrap_or_default()
         } else {
-            HashSet::new()
+            Vec::new()
         };
-        if self.log().needs_reseal()? {
-            let drop = crate::history::pruned_docs(self.log())?;
-            self.log().reseal_preserving(&drop, &deferred)?;
-            self.index_scrub();
-            self.cache.scrub()?;
-        }
+        self.set_migration_pending(pending);
+        self.reprotect_migration_records()?;
         self.flush_classified_incoming()?;
         self.seal_strays_locked()?;
         self.write_dirty()?;
@@ -980,79 +985,104 @@ impl Library {
                 return Err(Error::InvalidArgument("test: the migration fails".into()));
             }
         }
-        let (items, docs) = self.legacy_decryption_candidates()?;
-        if !items.is_empty() {
-            // The snapshots are noted as pending before the marks, so a pass that stops between the two writes them at
-            // the next unlock.
+        let candidates = self.legacy_decryption_candidates()?;
+        #[cfg(test)]
+        super::marks::deliver_during_migration(self.log())?;
+        for candidate in candidates {
+            // Remember the snapshots before marking so an interrupted migration can retry them.
             self.cache
-                .set(MIGRATION_SNAPSHOTS, docs.join("\n").as_bytes())?;
-            let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-            super::marks::mark_opened(self.log(), &refs)?;
-            self.append_plain_snapshots(&docs)?;
+                .set(MIGRATION_SNAPSHOTS, candidate.docs.join("\n").as_bytes())?;
+            if super::marks::mark_migration_opened(self.log(), &candidate)? {
+                self.append_plain_snapshots(&candidate.docs)?;
+            }
             let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
         }
         self.cache.set(MARKS_MIGRATED, b"1")
     }
 
-    fn deferred_migration_docs(&self) -> Result<HashSet<String>> {
-        self.legacy_decryption_candidates()
-            .map(|(_, docs)| docs.into_iter().collect())
+    fn set_migration_pending(&self, pending: Vec<MigrationCandidate>) {
+        let saved = if pending.is_empty() {
+            self.cache.remove(MIGRATION_PENDING)
+        } else {
+            serde_json::to_vec(&pending)
+                .map_err(|error| Error::InvalidArgument(error.to_string()))
+                .and_then(|bytes| self.cache.set(MIGRATION_PENDING, &bytes))
+        };
+        if saved.is_err() {
+            crate::crash::log_event("migration_pending.unrecorded", None);
+        }
+        self.log().set_migration_pending(pending);
     }
 
-    fn legacy_decryption_candidates(&self) -> Result<(Vec<String>, Vec<String>)> {
+    /// Each shared batch may bring a sealing that invalidates a deferred migration even if its tree is unchanged.
+    pub(crate) fn reprotect_migration_records(&self) -> Result<()> {
+        let log = self.log();
+        let mut pending = log.migration_pending();
+        let count = pending.len();
+        let mut keep = Vec::new();
+        for candidate in pending.drain(..) {
+            if log.migration_still_pending(&candidate)? {
+                keep.push(candidate);
+            }
+        }
+        if keep.len() != count {
+            self.set_migration_pending(keep.clone());
+        }
+        if log.vault().is_unlocked() && log.needs_reseal_except(&keep)? {
+            self.reseal_log()?;
+            self.index_scrub();
+            self.cache.scrub()?;
+        }
+        Ok(())
+    }
+
+    fn legacy_decryption_candidates(&self) -> Result<Vec<MigrationCandidate>> {
         let vault = self.log().vault();
         let tree = self.tree();
         let notebooks = vault.notebooks();
-        // Never inside a folder the setting lists as encrypted, and never when a sealing arrived after the last plain
-        // state here: a stale or merged sealed set (EN-3) mustn't turn into a mark that unseals the item everywhere.
         let encrypted_folders = self.encrypted_folder_paths();
-        let in_encrypted_folder =
-            |path: &str| encrypted_folders.iter().any(|f| paths::is_within(path, f));
-        let mut items: Vec<String> = Vec::new();
-        let mut docs: Vec<String> = Vec::new();
+        let mut candidates = Vec::new();
         for (id, path) in &tree.paths {
+            if encrypted_folders.iter().any(|f| paths::is_within(path, f)) {
+                continue;
+            }
             let Some(entry) = tree.entry(id) else {
                 continue;
             };
-            match entry.kind {
-                ItemKind::Note if !is_encrypted_path(path) && !in_encrypted_folder(path) => {
-                    let doc = crate::doc::note::note_doc_id(id);
-                    if !vault.is_sealed(&doc)
-                        && !super::marks::has_any_mark(self.log(), id.as_str())
-                        && self.log().stays_sealed(&doc)?
-                        && !self.log().newest_is_sealed_anywhere(&doc)?
-                    {
-                        items.push(id.as_str().to_owned());
-                        docs.extend(self.note_docs(id)?);
-                    }
+            let (primary, items) = match entry.kind {
+                ItemKind::Note if !is_encrypted_path(path) => {
+                    (note_doc_id(id), vec![id.to_string()])
                 }
-                ItemKind::Notebook if !in_encrypted_folder(path) => {
-                    let Some(nb) = entry.notebook.clone() else {
+                ItemKind::Notebook => {
+                    let Some(nb) = entry.notebook.as_deref() else {
                         continue;
                     };
                     let dir = paths::fs_path(self.root(), path);
-                    let Ok(nb_id) = crate::ids::NotebookId::parse(&nb) else {
+                    if notebooks.contains(nb) || super::files::folder_is_sealed(&dir) {
+                        continue;
+                    }
+                    let Ok(nb_id) = crate::ids::NotebookId::parse(nb) else {
                         continue;
                     };
-                    let book = crate::doc::notebook::book_doc_id(&nb_id);
-                    if !notebooks.contains(&nb)
-                        && !super::marks::has_any_mark(self.log(), &nb)
-                        && !super::files::folder_is_sealed(&dir)
-                        && self.log().stays_sealed(&book)?
-                        && !self.log().newest_is_sealed_anywhere(&book)?
-                    {
-                        items.push(nb.clone());
-                        docs.push(book);
-                        for page in page_ids_on_disk(&dir) {
-                            docs.push(format!("page:{page}"));
-                            items.push(page);
-                        }
-                    }
+                    let mut items = page_ids_on_disk(&dir);
+                    items.push(nb.to_owned());
+                    (crate::doc::notebook::book_doc_id(&nb_id), items)
                 }
-                _ => {}
+                _ => continue,
+            };
+            if vault.is_sealed(&primary)
+                || items
+                    .iter()
+                    .any(|item| super::marks::has_any_mark(self.log(), item))
+            {
+                continue;
+            }
+            let items = items.iter().map(String::as_str).collect();
+            if let Some(candidate) = self.log().migration_candidate(&primary, &items)? {
+                candidates.push(candidate);
             }
         }
-        Ok((items, docs))
+        Ok(candidates)
     }
 
     /// E5: a note that's plain here but whose decryption mark wasn't saved (its records are still sealed and nothing

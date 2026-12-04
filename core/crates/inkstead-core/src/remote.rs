@@ -73,9 +73,12 @@ impl Library {
         seen: &HashMap<String, FileCursor>,
     ) -> Result<()> {
         if updates.is_empty() {
-            return self.log().refresh();
+            self.log().refresh()?;
+        } else {
+            self.apply_batch(updates, Some(seen))?;
         }
-        self.apply_batch(updates, Some(seen))
+        let _guard = self.lock_tree();
+        self.reprotect_migration_records()
     }
 
     fn apply_batch(

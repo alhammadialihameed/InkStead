@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 
 use yrs::{Any, Map, MapRef, Transact};
 
-use crate::crdt::log::CrdtLog;
+use crate::crdt::log::{CrdtLog, MigrationCandidate};
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::Result;
 
@@ -104,6 +104,16 @@ impl Marks {
     }
 
     fn add(&self, log: &CrdtLog, items: &[&str], kind: &str) -> Result<()> {
+        self.add_with_digests(log, items, kind, None)
+    }
+
+    fn add_with_digests(
+        &self,
+        log: &CrdtLog,
+        items: &[&str],
+        kind: &str,
+        captured: Option<&HashMap<String, HashSet<u64>>>,
+    ) -> Result<()> {
         let mut planned: Vec<(String, Any)> = Vec::new();
         for item in items {
             let (sealings, _, top) = self.entries(item);
@@ -112,11 +122,11 @@ impl Marks {
                 // What this opening saw: every sealing known here now, and every sealed record of the item's
                 // documents, on any device. A sealed record it didn't see always wins (`crdt::log::proven`).
                 let mut lines: Vec<String> = sealings.into_iter().collect();
-                lines.extend(
-                    log.sealed_digests_for_item(item)?
-                        .into_iter()
-                        .map(|d| format!("#{d:016x}")),
-                );
+                let digests = match captured {
+                    Some(captured) => captured[*item].clone(),
+                    None => log.sealed_digests_for_item(item)?,
+                };
+                lines.extend(digests.into_iter().map(|d| format!("#{d:016x}")));
                 lines.sort();
                 Any::from(lines.join("\n"))
             } else {
@@ -186,6 +196,37 @@ pub(crate) static FAIL_NEXT_OPENED: std::sync::Mutex<Vec<String>> =
 pub(crate) static FAIL_MIGRATION: std::sync::Mutex<Vec<std::path::PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
+/// Tests only: a peer's sealing arrives after selection and before the migration opening.
+#[cfg(test)]
+pub(super) struct MigrationDelivery {
+    pub root: std::path::PathBuf,
+    pub doc: String,
+    pub sealed: Vec<u8>,
+}
+
+#[cfg(test)]
+pub(super) static MIGRATION_DELIVERIES: std::sync::Mutex<Vec<MigrationDelivery>> =
+    std::sync::Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub(super) fn deliver_during_migration(log: &CrdtLog) -> Result<()> {
+    let mut deliveries = MIGRATION_DELIVERIES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = deliveries
+        .iter()
+        .position(|delivery| delivery.root == log.root())
+    {
+        let delivery = deliveries.remove(i);
+        let peer = CrdtLog::new(
+            delivery.root,
+            crate::DeviceId::parse("d-late-migration").unwrap(),
+        );
+        peer.append_sealed(&delivery.doc, &delivery.sealed)?;
+    }
+    Ok(())
+}
+
 /// Tests only: these items act as an app before E5 would: no marks are written for them.
 #[cfg(test)]
 pub(crate) static OLDER_APP_ITEMS: std::sync::Mutex<Vec<String>> =
@@ -221,6 +262,22 @@ pub(crate) fn mark_opened(log: &CrdtLog, items: &[&str]) -> Result<()> {
     // Loading the marks refreshes the shared index before capturing the sealings. The digest collection
     // refreshes again to include records that arrived while the opening was being prepared.
     Marks::load(log)?.add(log, items, "opened")
+}
+
+/// Writes only the digests that made the item eligible. An unseen sealing invalidates the opening even if it
+/// arrives immediately after the final check.
+pub(crate) fn mark_migration_opened(log: &CrdtLog, candidate: &MigrationCandidate) -> Result<bool> {
+    let marks = Marks::load(log)?;
+    let items: Vec<_> = candidate.digests.keys().map(String::as_str).collect();
+    if items.iter().any(|item| {
+        let (sealings, openings, _) = marks.entries(item);
+        !sealings.is_empty() || !openings.is_empty()
+    }) || !log.matches_migration_candidate(candidate)?
+    {
+        return Ok(false);
+    }
+    marks.add_with_digests(log, &items, "opened", Some(&candidate.digests))?;
+    Ok(true)
 }
 
 /// Records that `items` were sealed: an earlier decryption no longer allows plain.

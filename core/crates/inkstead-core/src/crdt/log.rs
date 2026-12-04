@@ -36,6 +36,7 @@ pub const MAGIC: &[u8; 8] = b"INKSTLOG";
 pub const PACK_MAGIC: &[u8; 8] = b"INKSTPAK";
 pub const LOG_VERSION: u32 = 1;
 const HEADER_LEN: u64 = 12;
+const FRAME_OVERHEAD: usize = 4 + 3 + 4;
 /// A new segment is started once the current one reaches this size.
 pub const MAX_SEGMENT_BYTES: u64 = 8 * 1024 * 1024;
 
@@ -628,12 +629,21 @@ pub struct LogStats {
     pub total_bytes: u64,
 }
 
+/// The records and sealing proof a legacy migration selected, kept locally while it awaits a retry.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct MigrationCandidate {
+    pub primary: String,
+    pub docs: Vec<String>,
+    pub digests: HashMap<String, HashSet<u64>>,
+}
+
 /// Reads all device logs of a library and appends to this device's log.
 pub struct CrdtLog {
     root: PathBuf,
     device: DeviceId,
     writer: Mutex<Option<Writer>>,
     index: Mutex<Index>,
+    migration_pending: Mutex<Vec<MigrationCandidate>>,
     hooks: OnceLock<Arc<dyn LogHooks>>,
     vault: Arc<Vault>,
 }
@@ -646,6 +656,7 @@ impl CrdtLog {
             device,
             writer: Mutex::new(None),
             index: Mutex::new(Index::default()),
+            migration_pending: Mutex::default(),
             hooks: OnceLock::new(),
             vault: Arc::default(),
         }
@@ -1094,6 +1105,11 @@ impl CrdtLog {
     /// True when this device's own log still has records of an encrypted
     /// note that are not sealed, or records of a plain note that are.
     pub fn needs_reseal(&self) -> Result<bool> {
+        self.needs_reseal_except(&[])
+    }
+
+    pub(crate) fn needs_reseal_except(&self, pending: &[MigrationCandidate]) -> Result<bool> {
+        let pending: HashSet<_> = pending.iter().flat_map(|item| item.docs.iter()).collect();
         self.refresh()?;
         let own = self.device_dir();
         // E5: per document, as compaction decides: sealed when in the sealed set, or when it has sealed records (on any
@@ -1103,6 +1119,9 @@ impl CrdtLog {
         self.with_index(|i| {
             let sources = with_synced_packs(&i.sources, &packs);
             i.docs.iter().any(|(doc, locs)| {
+                if pending.contains(doc) {
+                    return false;
+                }
                 let any_sealed = locs.iter().any(|l| l.kind == RecordKind::Sealed as u8);
                 let should = self.vault.is_sealed(doc)
                     || (any_sealed && !proven(doc, &opened, locs, &sources));
@@ -1119,18 +1138,98 @@ impl CrdtLog {
         self.append_raw(RecordKind::Update, doc_id, data)
     }
 
-    /// E5: true when any device's newest record of `doc_id` is sealed (each device's log keeps its own order, also
-    /// after the index is built again). Only the migration uses it, as its proof for writing the first opening of an
-    /// item decrypted before E5: a sealing by an app before E5 on another device, whose rename hasn't arrived, makes
-    /// it skip. After that, `proven` decides.
+    #[cfg(test)]
     pub(crate) fn newest_is_sealed_anywhere(&self, doc_id: &str) -> Result<bool> {
-        self.with_index(|i| {
-            let mut newest: HashMap<&Path, &Loc> = HashMap::new();
-            for loc in i.docs.get(doc_id).map(Vec::as_slice).unwrap_or_default() {
-                newest.insert(loc.file.parent().unwrap_or(Path::new("")), loc);
+        self.refresh()?;
+        self.with_index(|index| newest_is_sealed(index.docs.get(doc_id).into_iter().flatten()))
+    }
+
+    /// Selects the legacy eligibility and the opening's digests from the same validated file snapshot.
+    pub(crate) fn migration_candidate(
+        &self,
+        primary: &str,
+        items: &HashSet<&str>,
+    ) -> Result<Option<MigrationCandidate>> {
+        let packs = crate::vault::marks::pack_sources(self);
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        self.refresh_locked(&mut index)?;
+        let locs: Vec<_> = index
+            .docs
+            .iter()
+            .filter(|(doc, _)| crate::vault::item_of(doc).is_some_and(|item| items.contains(item)))
+            .flat_map(|(_, locs)| locs)
+            .collect();
+        let primary_locs = || {
+            locs.iter()
+                .copied()
+                .filter(|loc| loc.doc.as_ref() == primary)
+        };
+        if !primary_locs().any(|loc| loc.kind == RecordKind::Sealed as u8)
+            || newest_is_sealed(primary_locs())
+            || locs.iter().any(|loc| self.vault.is_sealed(&loc.doc))
+        {
+            return Ok(None);
+        }
+        let sources = with_synced_packs(&index.sources, &packs);
+        let mut digests: HashMap<String, HashSet<u64>> = items
+            .iter()
+            .map(|item| ((*item).to_owned(), HashSet::new()))
+            .collect();
+        let mut docs: Vec<String> = locs.iter().map(|loc| loc.doc.to_string()).collect();
+        docs.sort_unstable();
+        docs.dedup();
+        for loc in locs
+            .iter()
+            .filter(|loc| loc.kind == RecordKind::Sealed as u8)
+        {
+            if let Some(all) =
+                crate::vault::item_of(&loc.doc).and_then(|item| digests.get_mut(item))
+            {
+                all.insert(loc.digest);
+                all.extend(originals_of(loc.digest, &sources));
             }
-            newest.values().any(|l| l.kind == RecordKind::Sealed as u8)
-        })
+        }
+        Ok(Some(MigrationCandidate {
+            primary: primary.to_owned(),
+            docs,
+            digests,
+        }))
+    }
+
+    pub(crate) fn matches_migration_candidate(
+        &self,
+        candidate: &MigrationCandidate,
+    ) -> Result<bool> {
+        let items: HashSet<_> = candidate.digests.keys().map(String::as_str).collect();
+        Ok(self
+            .migration_candidate(&candidate.primary, &items)?
+            .as_ref()
+            == Some(candidate))
+    }
+
+    pub(crate) fn migration_pending(&self) -> Vec<MigrationCandidate> {
+        self.migration_pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn set_migration_pending(&self, candidates: Vec<MigrationCandidate>) {
+        *self
+            .migration_pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = candidates;
+    }
+
+    pub(crate) fn migration_still_pending(&self, candidate: &MigrationCandidate) -> Result<bool> {
+        if candidate
+            .digests
+            .keys()
+            .any(|item| crate::vault::marks::has_any_mark(self, item))
+        {
+            return Ok(false);
+        }
+        self.matches_migration_candidate(candidate)
     }
 
     /// Tests only: the folder that holds every device's log.
@@ -1396,36 +1495,21 @@ impl CrdtLog {
     /// `drop` (permanently deleted items) are left out. Other devices'
     /// folders are never touched. Returns the number of documents packed.
     pub fn compact(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.compact_and_record(drop, false, &HashSet::new())
+        self.compact_and_record(drop, false)
     }
 
     /// Compacts even a log that is one pack already, so the records of
     /// notes encrypted or decrypted since are sealed or opened.
     pub fn reseal(&self, drop: &HashSet<String>) -> Result<usize> {
-        self.reseal_preserving(drop, &HashSet::new())
+        self.compact_and_record(drop, true)
     }
 
-    /// Reseals the log while preserving the original frames that a migration retry still needs.
-    pub(crate) fn reseal_preserving(
-        &self,
-        drop: &HashSet<String>,
-        preserve: &HashSet<String>,
-    ) -> Result<usize> {
-        self.compact_and_record(drop, true, preserve)
-    }
-
-    /// E5: compacts, then puts what each new sealed pack covers into the synced marks (after the writer is let go),
-    /// so other devices learn it with no new wire name.
-    fn compact_and_record(
-        &self,
-        drop: &HashSet<String>,
-        force: bool,
-        preserve: &HashSet<String>,
-    ) -> Result<usize> {
+    /// Records what each new sealed pack covers in the marks after releasing the log writer.
+    fn compact_and_record(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
         // Best effort, before and after: a pack whose sources didn't make it into the marks yet is recorded before a
         // compaction replaces it, and the new ones after. A failure is tried again at the next compaction or unlock.
         let _ = crate::vault::marks::reconcile_packs(self);
-        let (packed, _new_packs) = self.compact_with(drop, force, preserve)?;
+        let (packed, _new_packs) = self.compact_with(drop, force)?;
         let _ = crate::vault::marks::reconcile_packs(self);
         Ok(packed)
     }
@@ -1452,7 +1536,6 @@ impl CrdtLog {
         &self,
         drop: &HashSet<String>,
         force: bool,
-        preserve: &HashSet<String>,
     ) -> Result<(usize, Vec<(String, u64, Vec<u64>)>)> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
@@ -1471,16 +1554,9 @@ impl CrdtLog {
         let unlocked = self.vault.is_unlocked();
         self.refresh()?;
         let mut deferred = HashSet::new();
-        for doc in preserve {
-            // Recheck each document with the writer held. A peer may have sealed it since migration ran.
-            if unlocked
-                && !self.vault.is_sealed(doc)
-                && crate::vault::item_of(doc)
-                    .is_some_and(|item| !crate::vault::marks::has_any_mark(self, item))
-                && self.stays_sealed(doc)?
-                && !self.newest_is_sealed_anywhere(doc)?
-            {
-                deferred.insert(doc.as_str());
+        for candidate in self.migration_pending() {
+            if self.migration_still_pending(&candidate)? {
+                deferred.extend(candidate.docs);
             }
         }
         // E5: a document with a sealed record stays sealed unless the marks prove someone decrypted it. An id missing
@@ -1497,7 +1573,7 @@ impl CrdtLog {
         );
         let mut originals: HashMap<String, HashSet<u64>> = HashMap::new();
         // Which documents the marks prove decrypted, as `stays_sealed` decides.
-        let unproven: HashSet<String> = self.with_index(|i| {
+        let mut unproven: HashSet<String> = self.with_index(|i| {
             i.docs
                 .iter()
                 .filter(|(doc, locs)| !proven(doc, &opened, locs, &pack_sources))
@@ -1512,24 +1588,68 @@ impl CrdtLog {
                 .map(|(doc, _)| doc.clone())
                 .collect()
         })?;
+        if !unlocked {
+            // Compaction has no key to protect any leftover plain records. Keep them at their
+            // original locations until an unlock can seal them.
+            let own = self.device_dir();
+            deferred.extend(self.with_index(|index| {
+                index
+                    .docs
+                    .iter()
+                    .filter(|(doc, locs)| {
+                        (self.vault.is_sealed(doc)
+                            || (had_sealed.contains(*doc) && unproven.contains(*doc)))
+                            && locs.iter().any(|loc| {
+                                loc.kind != RecordKind::Sealed as u8 && loc.file.starts_with(&own)
+                            })
+                    })
+                    .map(|(doc, _)| doc.clone())
+                    .collect::<Vec<_>>()
+            })?);
+        }
         let mut kept: Vec<(String, Vec<u8>)> = Vec::new();
-        let mut preserved = Vec::new();
+        let mut retained_files = HashMap::new();
         for (_, path) in old_packs.iter().chain(&old_segments) {
-            let bytes = fs::read(path).at(path)?;
+            let mut bytes = fs::read(path).at(path)?;
             let (records, _) = parse_located(&bytes, path, HEADER_LEN)?;
+            let keep = |record: &Record| {
+                deferred.contains(&record.doc_id) && !drop.contains(&record.doc_id)
+            };
+            let retain_to = if deferred.is_empty() {
+                0
+            } else {
+                records
+                    .iter()
+                    .rfind(|(_, record)| keep(record))
+                    .map_or(0, |(offset, record)| {
+                        *offset as usize + FRAME_OVERHEAD + record.doc_id.len() + record.data.len()
+                    })
+            };
             for (offset, r) in records {
-                if drop.contains(&r.doc_id) {
+                if keep(&r) {
                     continue;
                 }
-                if deferred.contains(r.doc_id.as_str()) {
-                    // Keep the original frames in order so the newest plain record remains evidence. In particular,
-                    // never open or merge the protected records of a deferred document into a new plain frame.
-                    let start = offset as usize;
-                    let len = 8 + 3 + r.doc_id.len() + r.data.len();
-                    preserved.extend_from_slice(&bytes[start..start + len]);
-                    continue;
+                let offset = offset as usize;
+                let frame_end = offset + FRAME_OVERHEAD + r.doc_id.len() + r.data.len();
+                if frame_end < retain_to {
+                    let should_seal = self.vault.is_sealed(&r.doc_id)
+                        || (had_sealed.contains(&r.doc_id) && unproven.contains(&r.doc_id));
+                    if !drop.contains(&r.doc_id)
+                        && (!is_content(r.kind)
+                            || (r.kind == RecordKind::Sealed as u8) == should_seal)
+                    {
+                        // A record already in the right form can stay in the retained prefix.
+                        continue;
+                    }
+                    // Retained frames stay at their original offsets. Checkpoints replace older
+                    // frames that moved to the new pack or were dropped.
+                    let payload = &mut bytes[offset + 4..frame_end - 4];
+                    payload.fill(0);
+                    payload[0] = RecordKind::Checkpoint as u8;
+                    let crc = crc32c(payload).to_le_bytes();
+                    bytes[frame_end - 4..frame_end].copy_from_slice(&crc);
                 }
-                if !is_content(r.kind) {
+                if drop.contains(&r.doc_id) || !is_content(r.kind) {
                     continue;
                 }
                 let (kind, data) = if r.kind == RecordKind::Sealed as u8 {
@@ -1539,11 +1659,19 @@ impl CrdtLog {
                         continue;
                     }
                     had_sealed.insert(r.doc_id.clone());
-                    // E5: the original sealed records this one stands for, for the new pack's `Sources`.
+                    let digest = record_digest(r.kind, &r.data);
+                    // The file may have been replaced since the index was validated. An opening must
+                    // also cover the actual sealed bytes being compacted.
+                    if !crate::vault::item_of(&r.doc_id)
+                        .and_then(|item| opened.get(item))
+                        .is_some_and(|seen| proves_digest(seen, digest, &pack_sources))
+                    {
+                        unproven.insert(r.doc_id.clone());
+                    }
                     originals
                         .entry(r.doc_id.clone())
                         .or_default()
-                        .extend(originals_of(record_digest(r.kind, &r.data), &pack_sources));
+                        .extend(originals_of(digest, &pack_sources));
                     self.vault.open(&r.doc_id, &r.data)?
                 } else {
                     (r.kind, r.data)
@@ -1557,6 +1685,10 @@ impl CrdtLog {
                     data
                 };
                 docs.entry(r.doc_id).or_default().push(data);
+            }
+            if retain_to != 0 {
+                bytes.truncate(retain_to);
+                retained_files.insert(path.clone(), bytes);
             }
         }
         let next = old_packs.last().map_or(1, |(n, _)| n + 1);
@@ -1602,9 +1734,14 @@ impl CrdtLog {
         for (id, sealed) in &kept {
             out.extend_from_slice(&encode_record(RecordKind::Sealed, id, sealed)?);
         }
-        out.extend_from_slice(&preserved);
-        crate::util::write_atomic(&path, &out)?;
+        if out.len() as u64 > HEADER_LEN {
+            crate::util::write_atomic(&path, &out)?;
+        }
         for (_, p) in old_segments.iter().chain(&old_packs) {
+            if let Some(bytes) = retained_files.remove(p) {
+                crate::util::write_atomic(p, &bytes)?;
+                continue;
+            }
             match fs::remove_file(p) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -1614,6 +1751,20 @@ impl CrdtLog {
         drop_index(&self.index);
         Ok((ids.len(), new_packs))
     }
+}
+
+/// Newest follows file and frame order within each device, regardless of delivery order.
+fn newest_is_sealed<'a>(locs: impl Iterator<Item = &'a Loc>) -> bool {
+    let mut newest: HashMap<Option<&Path>, &Loc> = HashMap::new();
+    for loc in locs {
+        let newest = newest.entry(loc.file.parent()).or_insert(loc);
+        if loc.file_order() > newest.file_order() {
+            *newest = loc;
+        }
+    }
+    newest
+        .values()
+        .any(|loc| loc.kind == RecordKind::Sealed as u8)
 }
 
 /// E5: whether the marks prove that `doc_id`'s item was deliberately decrypted since its last sealing. One place
@@ -1635,11 +1786,13 @@ fn proven(
     };
     locs.iter()
         .filter(|l| l.kind == RecordKind::Sealed as u8)
-        .all(|l| {
-            seen.contains(&l.digest)
-                || sources
-                    .get(&l.digest)
-                    .is_some_and(|o| !o.is_empty() && o.iter().all(|d| seen.contains(d)))
+        .all(|l| proves_digest(seen, l.digest, sources))
+}
+
+fn proves_digest(seen: &HashSet<u64>, digest: u64, sources: &HashMap<u64, Vec<u64>>) -> bool {
+    seen.contains(&digest)
+        || sources.get(&digest).is_some_and(|originals| {
+            !originals.is_empty() && originals.iter().all(|original| seen.contains(original))
         })
 }
 
@@ -1922,6 +2075,30 @@ mod tests {
             bytes.extend_from_slice(&encode_record(RecordKind::Update, doc, data).unwrap());
         }
         bytes
+    }
+
+    #[test]
+    fn a_late_older_pack_does_not_override_a_newer_segment() {
+        let root = tempfile::tempdir().unwrap();
+        let peer = CrdtLog::new(root.path().to_owned(), DeviceId::parse("d-peer").unwrap());
+        let reader = CrdtLog::new(root.path().to_owned(), DeviceId::parse("d-reader").unwrap());
+        let doc = "md:legacy";
+        peer.append_raw(RecordKind::Update, doc, b"newer plain edit")
+            .unwrap();
+        reader.refresh().unwrap();
+        assert!(!reader.newest_is_sealed_anywhere(doc).unwrap());
+        let mut pack = PACK_MAGIC.to_vec();
+        pack.extend_from_slice(&LOG_VERSION.to_le_bytes());
+        pack.extend_from_slice(
+            &encode_record(RecordKind::Sealed, doc, b"older sealed edit").unwrap(),
+        );
+        fs::write(peer.device_dir().join(pack_name(1)), pack).unwrap();
+        reader.refresh().unwrap();
+        assert!(reader.stays_sealed(doc).unwrap());
+        let fresh = CrdtLog::new(root.path().to_owned(), reader.device().clone());
+        fresh.refresh().unwrap();
+        assert!(!fresh.newest_is_sealed_anywhere(doc).unwrap());
+        assert!(!reader.newest_is_sealed_anywhere(doc).unwrap());
     }
 
     #[test]
