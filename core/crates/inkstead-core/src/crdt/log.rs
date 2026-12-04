@@ -723,6 +723,7 @@ impl ProtectionView {
 
     fn has_protection_evidence(&self, vault: &Vault, index: &Index) -> bool {
         vault.is_set_up()
+            || vault.has_sealed()
             || !self.marks.sealed.is_empty()
             || !self.marks.opened.is_empty()
             || !index.sealings_by_item.is_empty()

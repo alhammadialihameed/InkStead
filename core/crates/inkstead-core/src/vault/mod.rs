@@ -477,6 +477,12 @@ impl Vault {
         self.write().sealed.remove(item);
     }
 
+    /// Whether any known item is protected.
+    pub(crate) fn has_sealed(&self) -> bool {
+        let state = self.read();
+        !state.sealed.is_empty() || !state.sealed_books.is_empty() || !state.notebooks.is_empty()
+    }
+
     /// True when `doc_id`'s records are sealed.
     pub fn is_sealed(&self, doc_id: &str) -> bool {
         item_of(doc_id).is_some_and(|key| {
