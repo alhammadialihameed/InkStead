@@ -21,7 +21,7 @@ import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
 import {
-  appLibrary, errorText, libraryFolderUnreachable, libraryOpenFailed, openTabletLibraryForNow, refreshIndex,
+  appLibrary, errorText, libraryOpenFailed, openTabletLibraryForNow, refreshIndex,
   reopenAppLibrary, repairRecordings
 } from '../core/CoreBridge';
 import { InkButton, InkButtonVariant } from 'inkdesign';
@@ -233,10 +233,6 @@ struct Index {
     StartupGate.later('launch: recording questions', () => {
       PendingQuestionsCenter.catchUp(launchContext, appLibrary(launchContext));
     });
-    // M8: the picked folder could not be opened; the library on this tablet stands in.
-    if (libraryFolderUnreachable()) {
-      this.toast($r('app.string.loc_lost'));
-    }
     // M9: the tabs come back, on the tab that was in front; not in safe mode (PLT-14).
     if (!SafeMode.active) {
       // Flow 8: Open at startup and Resume where you left off.
@@ -655,7 +651,7 @@ struct Index {
       StudyTimerOverlay()
       LeaveFocusButton()
 
-      if (this.showSwitcher) {
+      if (!this.libraryClosed && this.showSwitcher) {
         QuickSwitcher({
           onOpenItem: (item: LibraryItem) => {
             this.showSwitcher = false;
@@ -720,7 +716,9 @@ struct Index {
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
     .backgroundColor(inkColors(this.colorMode).surface)
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
-      this.showSwitcher = true;
+      if (!this.libraryClosed) {
+        this.showSwitcher = true;
+      }
     })
     .bindSheet($$this.encSheet, this.encryptionSheetContent(), inkSheet({
       height: SheetSize.LARGE,

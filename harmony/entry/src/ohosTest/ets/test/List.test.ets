@@ -4,6 +4,7 @@
 // (-s class <Name>); this list runs them all.
 
 import appLockTest from './AppLock.test';
+import closedCloudLibraryStartTest from './ClosedCloudLibraryStart.test';
 import closedLibraryStartTest from './ClosedLibraryStart.test';
 import designGalleryTest from './DesignGallery.test';
 import editorFlowTest from './EditorFlow.test';
@@ -30,6 +31,7 @@ import windowLayoutTest from './WindowLayout.test';
 export default function testsuite() {
   // First, in a fresh process: the library is opened once per process (STUB-1).
   closedLibraryStartTest();
+  closedCloudLibraryStartTest();
   penWritingTest();
   scrollGlideTest();
   pinchTest();

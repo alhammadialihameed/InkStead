@@ -6,8 +6,9 @@
 // Debug builds only: `library.failOpen` makes the next open fail.
 
 import { describe, expect, it } from '@ohos/hypium';
+import { KeyCode } from '@kit.InputKit';
 import { Driver } from '@kit.TestKit';
-import { find, sendToApp, shows } from './GateSupport';
+import { find, gone, sendToApp, shows } from './GateSupport';
 
 export default function closedLibraryStartTest() {
   describe('ClosedLibraryStart', () => {
@@ -18,12 +19,19 @@ export default function closedLibraryStartTest() {
       await find(driver, 'libraryClosed');
       expect(await shows(driver, 'librarySearch')).assertFalse();
       expect(await shows(driver, 'newButton')).assertFalse();
+      await driver.triggerCombineKeys(KeyCode.KEYCODE_CTRL_LEFT, KeyCode.KEYCODE_O);
+      await find(driver, 'libraryTryAgain');
+      expect(await shows(driver, 'switcherField')).assertFalse();
       // Try again: the next open works, and the library shows.
       const again = await find(driver, 'libraryTryAgain');
       await again.click();
       await driver.delayMs(1500);
       expect(await shows(driver, 'libraryClosed')).assertFalse();
       await find(driver, 'librarySearch');
+      await driver.triggerCombineKeys(KeyCode.KEYCODE_CTRL_LEFT, KeyCode.KEYCODE_O);
+      await find(driver, 'switcherField');
+      await driver.pressBack();
+      await gone(driver, 'switcherField');
     });
   });
 }
