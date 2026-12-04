@@ -12,7 +12,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use inkstead_core::sync::SyncState;
 use inkstead_core::{Library, OpenOptions};
@@ -505,18 +505,8 @@ fn files_travel_as_blobs() {
 /// blobs too, and one picture in two notebooks is fetched once.
 #[test]
 fn notebook_assets_travel_as_blobs() {
-    let diagnostics = std::env::var_os("INKSTEAD_SYNC_LOG").is_some_and(|v| v != "0");
-    let trace = |fields: std::fmt::Arguments<'_>| {
-        if diagnostics {
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default();
-            eprintln!("InksteadSync asset_test t={} {fields}", now.as_millis());
-        }
-    };
     let server = start_server();
     let a = first_device(&server);
-    trace(format_args!("role=A device={}", a.lib.device_id()));
     let summary = a.lib.create_notebook("Pictures").unwrap();
     let book = a
         .lib
@@ -530,14 +520,11 @@ fn notebook_assets_travel_as_blobs() {
         None,
         "Phone",
     );
-    trace(format_args!("role=B device={}", b.lib.device_id()));
     wait_until("the asset from before pairing on B", 20_000, || {
-        let picture = fs::read(b.root().join("Pictures.ink").join(&before));
-        let matches = picture
+        fs::read(b.root().join("Pictures.ink").join(&before))
+            .ok()
             .as_deref()
-            .is_ok_and(|bytes| bytes == photo.as_slice());
-        trace(format_args!("poll phase=initial photo={matches}"));
-        matches
+            == Some(photo.as_slice())
     });
 
     // One added later arrives too, and the same bytes in a second notebook
@@ -550,21 +537,16 @@ fn notebook_assets_travel_as_blobs() {
         .open_notebook(&inkstead_core::NotebookId::parse(&other.id).unwrap())
         .unwrap();
     assert_eq!(copies.add_asset(&photo, "jpg").unwrap(), before);
-    let started = Instant::now();
-    trace(format_args!("wake role=A phase=later"));
     a.lib.sync_now();
-    wait_until("the later asset and the copy on B", 75_000, || {
-        let svg = fs::read(b.root().join("Pictures.ink").join(&later));
-        let copy = fs::read(b.root().join("Copies.ink").join(&before));
-        let svg_matches = svg.as_deref().is_ok_and(|bytes| bytes == art.as_slice());
-        let copy_matches = copy.as_deref().is_ok_and(|bytes| bytes == photo.as_slice());
-        trace(format_args!(
-            "poll phase=later elapsed_ms={} svg={svg_matches} svg_read={:?} copy={copy_matches} copy_read={:?}",
-            started.elapsed().as_millis(),
-            svg.as_ref().map(Vec::len).map_err(std::io::Error::kind),
-            copy.as_ref().map(Vec::len).map_err(std::io::Error::kind),
-        ));
-        svg_matches && copy_matches
+    wait_until("the later asset and the copy on B", 20_000, || {
+        fs::read(b.root().join("Pictures.ink").join(&later))
+            .ok()
+            .as_deref()
+            == Some(art.as_slice())
+            && fs::read(b.root().join("Copies.ink").join(&before))
+                .ok()
+                .as_deref()
+                == Some(photo.as_slice())
     });
     let (server_fetches, _, _, _) = b.lib.blob_stats_for_test();
     assert_eq!(server_fetches, 2, "the photo is fetched once");

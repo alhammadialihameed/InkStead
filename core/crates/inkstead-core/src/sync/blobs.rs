@@ -580,10 +580,7 @@ fn place(lib: &Library, wanted: impl Fn(&str) -> bool) {
             }
         }
         if placed {
-            trace::event(
-                "asset_placed",
-                format_args!("device={} notebook={}", lib.device_id(), book.path),
-            );
+            trace::event("asset_placed", format_args!("notebook={}", book.path));
             lib.notify(
                 crate::library::ChangeKind::Document,
                 Some(book.path.clone()),
@@ -668,15 +665,6 @@ async fn server_pass(
             .filter(|b| misses.get(&b.id).is_none_or(|(t, _)| now >= *t))
             .collect()
     };
-    trace::event(
-        "blob_pass_transfers",
-        format_args!(
-            "device={} uploads={} downloads={}",
-            lib.device_id(),
-            uploads.len(),
-            downloads.len()
-        ),
-    );
     if uploads.is_empty() && downloads.is_empty() {
         return Ok(());
     }
