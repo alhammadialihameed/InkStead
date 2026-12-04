@@ -27,7 +27,9 @@ export default function closedLibraryStartTest() {
       await again.click();
       await driver.delayMs(1500);
       expect(await shows(driver, 'libraryClosed')).assertFalse();
-      await find(driver, 'librarySearch');
+      // The New button is in both layouts. The library search control is only in the tablet title bar.
+      expect(await shows(driver, 'libraryTryAgain')).assertFalse();
+      await find(driver, 'newButton');
       await driver.triggerCombineKeys(KeyCode.KEYCODE_CTRL_LEFT, KeyCode.KEYCODE_O);
       await find(driver, 'switcherField');
       await driver.pressBack();
