@@ -1478,12 +1478,16 @@ fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
     let path = dir.path().join("Diary.md");
     let plain = b"- [ ] Private (@2030-01-01 09:00 UTC)\n";
     std::fs::write(&path, plain).unwrap();
-    let result = read_task_source(&path, UnreadReason::Unreadable, || {
+    let result = read_task_source(&path, false, UnreadReason::Unreadable, || {
         let bytes = std::fs::read(&path)?;
         std::fs::write(crate::vault::files::age_path(&path), b"sealed bytes")?;
         Ok(bytes)
     });
     assert_eq!(result, Err(UnreadReason::Protected));
+    let already_sealed = read_task_source(&path, false, UnreadReason::Unreadable, || {
+        panic!("a known sealed sibling must prevent reading the plain file")
+    });
+    assert_eq!(already_sealed, Err(UnreadReason::Protected));
 }
 
 #[test]
@@ -1547,6 +1551,61 @@ fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
     // The sealed file is already there when removal of the plain file fails.
     std::fs::write(&abs, plain).unwrap();
     assert!(dir.path().join(sealed.path).is_file());
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
+fn a_sealed_sibling_with_a_different_extension_case_suppresses_the_plain_note() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let counterpart = "Diary.MD.AGE";
+    std::fs::write(dir.path().join(counterpart), b"sealed bytes").unwrap();
+
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty(), "{list:?}");
+    for path in [path, counterpart.into()] {
+        assert!(list.unread.contains(&Unread {
+            path,
+            reason: UnreadReason::Protected,
+        }));
+    }
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
+fn a_sealed_cloud_stand_in_suppresses_the_plain_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            cloud_folder: true,
+            ..OpenOptions::default()
+        },
+    )
+    .unwrap();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let counterpart = "Diary.md.age";
+    let stand_in = crate::cloudfolder::placeholder_name(counterpart);
+    std::fs::write(dir.path().join(stand_in), b"provider stand-in").unwrap();
+
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty(), "{list:?}");
+    for path in [path, counterpart.into()] {
+        assert!(list.unread.contains(&Unread {
+            path,
+            reason: UnreadReason::Protected,
+        }));
+    }
     let result = lib
         .reminder_task(&reminder.library_id, &reminder.task_id)
         .unwrap();

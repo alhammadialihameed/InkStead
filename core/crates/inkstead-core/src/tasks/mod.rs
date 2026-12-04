@@ -437,25 +437,46 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
     true
 }
 
-fn check_sealed_sibling(path: &Path, unread: UnreadReason) -> std::result::Result<(), UnreadReason> {
-    let sibling = crate::vault::files::age_path(path);
-    match std::fs::metadata(sibling) {
-        Ok(meta) if meta.is_file() => Err(UnreadReason::Protected),
-        Ok(_) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(_) => Err(unread),
+fn check_sealed_sibling(
+    path: &Path,
+    cloud_folder: bool,
+    unread: UnreadReason,
+) -> std::result::Result<(), UnreadReason> {
+    let parent = path.parent().ok_or(unread)?;
+    let name = path.file_name().and_then(|name| name.to_str()).ok_or(unread)?;
+    let name = crate::text::nfc(name);
+    let (stem, extension) = name.rsplit_once('.').unwrap_or((&name, ""));
+    for entry in std::fs::read_dir(parent).map_err(|_| unread)? {
+        let entry = entry.map_err(|_| unread)?;
+        let sibling = entry.file_name();
+        let Some(plain) = sibling
+            .to_str()
+            .and_then(|name| crate::vault::plain_name_of_sealed(name, cloud_folder))
+        else {
+            continue;
+        };
+        let plain = crate::text::nfc(plain);
+        let (plain_stem, plain_extension) = plain.rsplit_once('.').unwrap_or((&plain, ""));
+        if plain_stem == stem
+            && plain_extension.eq_ignore_ascii_case(extension)
+            && entry.file_type().map_err(|_| unread)?.is_file()
+        {
+            return Err(UnreadReason::Protected);
+        }
     }
+    Ok(())
 }
 
 fn read_task_source(
     path: &Path,
+    cloud_folder: bool,
     unread: UnreadReason,
     read: impl FnOnce() -> std::io::Result<Vec<u8>>,
 ) -> std::result::Result<Vec<u8>, UnreadReason> {
-    check_sealed_sibling(path, unread)?;
+    check_sealed_sibling(path, cloud_folder, unread)?;
     let bytes = read();
     // Another device or process can publish the replacement while the plain file is open.
-    check_sealed_sibling(path, unread)?;
+    check_sealed_sibling(path, cloud_folder, unread)?;
     let bytes = bytes.map_err(|_| unread)?;
     if crate::vault::has_age_header(&bytes) {
         return Err(UnreadReason::Protected);
@@ -487,8 +508,9 @@ impl Library {
             evict();
             (Arc::new(Vec::new()), Some(reason))
         };
-        // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
-        let protected = rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
+        let cloud_folder = self.is_cloud_folder();
+        // The walk has already resolved any stand-in to its logical path.
+        let protected = crate::vault::plain_name_of_sealed(paths::name(rel), false).is_some();
         if protected {
             return unread_file(UnreadReason::Protected);
         }
@@ -498,7 +520,7 @@ impl Library {
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
         if use_cache
             && matches!(kind, ItemKind::Note | ItemKind::Text)
-            && let Err(reason) = check_sealed_sibling(&abs, UnreadReason::Unreadable)
+            && let Err(reason) = check_sealed_sibling(&abs, cloud_folder, UnreadReason::Unreadable)
         {
             return unread_file(reason);
         }
@@ -514,7 +536,10 @@ impl Library {
             ItemKind::Note | ItemKind::Text
                 if kind == ItemKind::Note || is_todo_file(paths::name(rel)) =>
             {
-                let source = read_task_source(&abs, UnreadReason::Unreadable, || std::fs::read(&abs))
+                let source =
+                    read_task_source(&abs, cloud_folder, UnreadReason::Unreadable, || {
+                        std::fs::read(&abs)
+                    })
                     .and_then(|bytes| {
                         String::from_utf8(bytes)
                             .ok()
@@ -533,7 +558,7 @@ impl Library {
             ItemKind::Notebook => {
                 let mut out = Vec::new();
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
-                let book = read_task_source(&book_path, UnreadReason::Partial, || {
+                let book = read_task_source(&book_path, cloud_folder, UnreadReason::Partial, || {
                     std::fs::read(&book_path)
                 })
                 .and_then(|bytes| {
@@ -558,7 +583,10 @@ impl Library {
                                 Ok(entry) => {
                                     let name = entry.file_name();
                                     let name = name.to_string_lossy();
-                                    if let Some(page) = name.strip_suffix(".inkj.age") {
+                                    if let Some(page) =
+                                        crate::vault::plain_name_of_sealed(&name, cloud_folder)
+                                            .and_then(|plain| plain.strip_suffix(".inkj"))
+                                    {
                                         match entry.file_type() {
                                             Ok(kind) if kind.is_file() => {
                                                 sealed_pages.insert(page.to_owned());
@@ -591,7 +619,7 @@ impl Library {
                     if page_entry.deleted_at.is_some() || sealed_pages.contains(page) {
                         continue;
                     }
-                    let bytes = match read_task_source(path, UnreadReason::Partial, || {
+                    let bytes = match read_task_source(path, cloud_folder, UnreadReason::Partial, || {
                         std::fs::read(path)
                     }) {
                         Ok(bytes) => bytes,

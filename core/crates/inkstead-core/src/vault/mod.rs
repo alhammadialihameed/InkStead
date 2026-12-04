@@ -207,7 +207,19 @@ pub(crate) fn item_of(doc_id: &str) -> Option<&str> {
 
 /// True for the item path of an encrypted note.
 pub fn is_encrypted_path(path: &str) -> bool {
-    path.to_lowercase().ends_with(".md.age")
+    plain_name_of_sealed(path, false).is_some_and(|plain| plain.to_lowercase().ends_with(".md"))
+}
+
+/// The plain file named by a sealed entry or its cloud stand-in.
+pub(crate) fn plain_name_of_sealed(name: &str, cloud_folder: bool) -> Option<&str> {
+    let name = if cloud_folder {
+        crate::cloudfolder::placeholder_target(name).unwrap_or(name)
+    } else {
+        name
+    };
+    let suffix = name.len().checked_sub(ENCRYPTED_EXT.len())?;
+    let (plain, extension) = name.split_at_checked(suffix)?;
+    extension.eq_ignore_ascii_case(ENCRYPTED_EXT).then_some(plain)
 }
 
 fn is_encrypted_file(path: &Path) -> bool {
