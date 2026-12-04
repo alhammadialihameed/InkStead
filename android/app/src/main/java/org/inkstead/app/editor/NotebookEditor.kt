@@ -988,7 +988,9 @@ fun NotebookEditorScreen(
                 },
                 onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
                 onNotebookSettings = { notebookSettings = true },
-                canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
+                canvasActions = cv?.let { screen ->
+                    { CanvasTitleActions(screen, compact) { show(uiResources.getString(R.string.toast_edit_failed)) } }
+                },
                 cardsButton = cards?.let { c ->
                     {
                         org.inkstead.app.study.LassoPicksButton(c.picking) { pickCards(!c.picking) }

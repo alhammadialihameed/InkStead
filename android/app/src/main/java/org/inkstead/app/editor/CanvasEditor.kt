@@ -75,6 +75,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.inkstead.app.capture.LocalCaptureLocked
 import org.inkstead.app.capture.PendingPhotos
 import java.time.LocalDate
 import java.time.ZoneId
@@ -533,14 +534,14 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         cameraPhoto = null
         scope.launch {
             val kept = withContext(Dispatchers.IO) {
-                runCatching { PendingPhotos.cameraDone(context, PendingPhotos.find(context, started.id) ?: started) }.getOrNull()
+                runCatching { PendingPhotos.cameraDone(context, started) }.getOrNull()
             }
             if (kept == null) {
                 // Cancelled: the long press spot no longer counts.
                 screen.insertAt = null
                 return@launch
             }
-            addPendingPhoto(context, screen, library, kept)
+            PendingPhotos.addOnce(kept) { addPendingPhoto(context, screen, library, kept) }
         }
     }
     val camera = org.inkstead.app.capture.rememberTakePicture(
@@ -562,11 +563,15 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     return CanvasPickers(
         photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         camera = {
-            val f = CanvasImages.cameraFile(context)
             scope.launch {
+                if (library.isNullOrEmpty()) {
+                    onError()
+                    return@launch
+                }
+                val f = CanvasImages.cameraFile(context)
                 // The record is written before the camera starts.
                 val photo = withContext(Dispatchers.IO) {
-                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, library.orEmpty(), canvas.editor.notebookId) }.getOrNull()
+                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, library, canvas.editor.notebookId) }.getOrNull()
                 }
                 if (photo == null) {
                     onError()
@@ -597,8 +602,10 @@ private val photosNotSaved = HashMap<String, Pair<String, String>>()
 suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScreenState, library: String?, photo: PendingPhotos.Photo): Boolean {
     val canvas = screen.canvas
     val editor = canvas.editor
-    // A photo is only added to the library it was taken for.
-    if (library == null || photo.library != library) return false
+    // An activity result can return to a different notebook after the app was recreated.
+    if (library.isNullOrEmpty() || photo.library != library || photo.target != PendingPhotos.NOTEBOOK ||
+        (photo.into != null && photo.into != editor.notebookId)
+    ) return false
     val ready = if (photo.moved) photo else withContext(Dispatchers.IO) { runCatching { PendingPhotos.retryMove(context, photo) }.getOrDefault(photo) }
     val already = photosNotSaved[ready.id]?.takeIf { (page, obj) -> page == editor.state.currentPage.id && editor.scene.objectOf(obj) != null }
     val pageId: String
@@ -630,11 +637,15 @@ fun NotebookWaitingPhotos(screen: CanvasScreenState, modifier: Modifier = Modifi
     val library = LocalInkRepository.current?.libraryRoot
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val notebookId = screen.canvas.editor.notebookId
+    val locked = LocalCaptureLocked.current
     val photos = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.NOTEBOOK)
-        .filter { it.into == notebookId || it.target == PendingPhotos.FOUND }
+        .filter { it.into == notebookId || (!locked && it.target == PendingPhotos.FOUND) }
     org.inkstead.app.capture.WaitingPhotosLines(
         photos,
-        onTryAgain = { photo -> scope.launch { addPendingPhoto(context, screen, library, photo) } },
+        onTryAgain = { photo ->
+            val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) }
+            if (latest != null) addPendingPhoto(context, screen, library, latest)
+        },
         onRemove = { photo ->
             photosNotSaved.remove(photo.id)
             scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } } }
@@ -817,7 +828,7 @@ fun goToToday(canvas: CanvasController): Boolean = canvas.goToToday(LocalDate.no
 
 /** The canvas buttons in the title bar (flow 2 toolbar): read mode, guides, insert, today. */
 @Composable
-fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
+fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, onInsertError: () -> Unit) {
     val canvas = screen.canvas
     val context = LocalContext.current
     var menu by remember { mutableStateOf<String?>(null) }
@@ -837,7 +848,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     // where the insert group folds into it (`e2-narrow`).
     if (compact) Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
-        val pickers = rememberCanvasPickers(screen) {}
+        val pickers = rememberCanvasPickers(screen, onInsertError)
         InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null })
     }
 }

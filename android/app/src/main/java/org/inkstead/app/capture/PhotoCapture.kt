@@ -11,7 +11,6 @@ import org.inkstead.app.canvas.ImageLayout
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
-import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.LibraryItem
 import java.io.File
 
@@ -26,16 +25,23 @@ object PhotoCapture {
      * deleted only after the notebook's page was saved (CAP-1); any failure throws and leaves the photo waiting.
      * Touches the library, so not on the main thread.
      */
-    fun addWaitingPhoto(context: Context, repository: InkRepository, photo: PendingPhotos.Photo, via: String): LibraryItem {
+    fun addWaitingPhoto(
+        context: Context,
+        repository: InkRepository,
+        photo: PendingPhotos.Photo,
+        makeNotebook: () -> LibraryItem,
+    ): LibraryItem {
         // A photo is only added to the library it was taken for.
         if (photo.library != repository.libraryRoot) throw IllegalStateException("The photo is for another library")
-        val ready = if (photo.moved) photo else PendingPhotos.retryMove(context, photo)
+        var ready = if (photo.moved) photo else PendingPhotos.retryMove(context, photo)
         val prefs = CanvasPrefsStore(context).load()
         val image = CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
             ?: throw IllegalArgumentException("The photo could not be read")
         // Quick Capture's own item, made before; a notebook photo added here gets a new Quick Capture notebook.
         val item = ready.into?.takeIf { ready.target == PendingPhotos.CAPTURE }?.let { path -> runCatching { repository.library.item(path) }.getOrNull() }
-            ?: repository.knowledge.quickCapture("notebook", via).also { PendingPhotos.setInto(context, ready, it.path) }
+            ?: makeNotebook().also {
+                ready = PendingPhotos.setInto(context, ready, it.path, target = PendingPhotos.CAPTURE)
+            }
         val notebook = repository.library.openNotebook(item.notebookId ?: throw IllegalStateException("No notebook was made"))
         val page = notebook.pages().first()
         val handle = notebook.openPage(page.id)

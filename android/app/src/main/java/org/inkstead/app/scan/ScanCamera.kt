@@ -107,8 +107,17 @@ private val Rail = CameraControlsTokens.bar(Cam)
  * crop is fixed in the review.
  */
 @Composable
-internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () -> Unit, onDenied: () -> Unit, onToast: (String) -> Unit) {
+internal fun ScanCameraScreen(
+    flow: ScanFlow,
+    library: String,
+    isCameraOpen: () -> Boolean,
+    onClose: () -> Unit,
+    onReview: () -> Unit,
+    onDenied: () -> Unit,
+    onToast: (String) -> Unit,
+) {
     val context = LocalContext.current
+    val app = context.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val providerFuture = remember { ProcessCameraProvider.getInstance(context) }
@@ -137,24 +146,28 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
 
     // Each shot gets a record before the camera writes it (PendingPhotos), and is deleted only once a page with a
     // written picture was made from it (CAP-8). Otherwise it waits, with Try again and Remove.
-    val library = org.inkstead.app.editor.LocalInkRepository.current?.libraryRoot.orEmpty()
-    // Shots of this scan already have pages; the others still wait.
-    val waitingShots = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.SCAN).filter { it.into != flow.dir.name }
+    // Hide shots already added to this scan, including while their record update is queued.
+    val addedShots = remember(flow) { androidx.compose.runtime.mutableStateMapOf<String, Unit>() }
+    val waitingShots = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.SCAN)
+        .filter { it.into != flow.dir.name && it.id !in addedShots }
 
     /**
      * Makes pages from a kept shot. The pages are only in this scan until it is saved, so the shot stays, marked as part
      * of this scan, and goes when the scan is saved or the person discards it (ScanHost).
      */
     suspend fun pagesFrom(shot: PendingPhotos.Photo): Boolean {
+        if (shot.id in addedShots || shot.into == flow.dir.name) return true
+        if (!isCameraOpen()) return false
         val pages = withContext(Dispatchers.IO) {
-            val ready = if (shot.moved) shot else runCatching { PendingPhotos.retryMove(context, shot) }.getOrDefault(shot)
-            flow.importPhotos(context, listOf(Uri.fromFile(File(ready.file)))).also { pages ->
-                if (pages.isNotEmpty()) runCatching { PendingPhotos.setInto(context, ready, flow.dir.name) }
-            }
+            val ready = if (shot.moved) shot else runCatching { PendingPhotos.retryMove(app, shot) }.getOrDefault(shot)
+            flow.importPhotos(app, listOf(Uri.fromFile(File(ready.file))))
         }
-        if (pages.isEmpty()) return false
+        if (pages.isEmpty() || !isCameraOpen()) return false
         val wasRetake = flow.retake >= 0
         flow.add(pages)
+        addedShots[shot.id] = Unit
+        // Saving or discarding this scan queues cleanup on the same executor, after this association.
+        PendingPhotos.cameraIo.execute { runCatching { PendingPhotos.setInto(app, shot, flow.dir.name) } }
         if (wasRetake) {
             retakenText?.let(onToast)
             onReview()
@@ -166,37 +179,36 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
         if (busy) return
         busy = true
         flashing = true
-        val file = File(flow.dir, "shot-${System.nanoTime()}.jpg").apply { parentFile?.mkdirs() }
+        val file = scanShotFile(app.cacheDir)
         scope.launch {
             val record = withContext(Dispatchers.IO) {
-                runCatching { PendingPhotos.begin(context, file, PendingPhotos.SCAN, library) }.getOrNull()
+                runCatching { PendingPhotos.begin(app, file, PendingPhotos.SCAN, library) }.getOrNull()
             }
             if (record == null) {
                 busy = false
                 onToast(failed)
                 return@launch
             }
+            fun finish(saved: Boolean) {
+                // Both callbacks settle any bytes the camera wrote. Only page import belongs to this screen.
+                PendingPhotos.finishCamera(app, record) { kept ->
+                    scope.launch {
+                        if (!isCameraOpen()) return@launch
+                        var made = false
+                        if (saved && kept != null) PendingPhotos.addOnce(kept) { made = pagesFrom(kept) }
+                        busy = false
+                        if (!made) onToast(failed)
+                    }
+                }
+            }
+
             capture.takePicture(
                 ImageCapture.OutputFileOptions.Builder(file).build(),
                 ContextCompat.getMainExecutor(context),
                 object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        scope.launch {
-                            val kept = withContext(Dispatchers.IO) { runCatching { PendingPhotos.cameraDone(context, record) }.getOrNull() }
-                            val made = kept != null && pagesFrom(kept)
-                            busy = false
-                            if (!made) onToast(failed)
-                        }
-                    }
+                    override fun onImageSaved(output: ImageCapture.OutputFileResults) = finish(saved = true)
 
-                    override fun onError(exception: ImageCaptureException) {
-                        // Only a missing or empty shot goes; anything with bytes waits.
-                        scope.launch {
-                            withContext(Dispatchers.IO) { runCatching { PendingPhotos.cameraDone(context, record) } }
-                            busy = false
-                            onToast(failed)
-                        }
-                    }
+                    override fun onError(exception: ImageCaptureException) = finish(saved = false)
                 },
             )
         }
@@ -246,7 +258,10 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
                 )
                 org.inkstead.app.capture.WaitingPhotosLines(
                     waitingShots,
-                    onTryAgain = { shot -> scope.launch { if (!pagesFrom(shot)) onToast(failed) } },
+                    onTryAgain = { shot ->
+                        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(app, shot.id) }
+                        if (latest != null && !pagesFrom(latest) && isCameraOpen()) onToast(failed)
+                    },
                     onRemove = { shot -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, shot) } } } },
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).widthIn(max = 420.dp),
                 )

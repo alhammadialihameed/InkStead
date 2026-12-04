@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -24,12 +25,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.encryption.LocalCovered
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonRow
 import org.inkstead.inkdesign.InkButtonStyle
@@ -54,12 +57,14 @@ fun rememberWaitingPhotos(library: String?, target: String): List<PendingPhotos.
 @Composable
 fun WaitingPhotosLines(
     photos: List<PendingPhotos.Photo>,
-    onTryAgain: (PendingPhotos.Photo) -> Unit,
+    onTryAgain: suspend (PendingPhotos.Photo) -> Unit,
     onRemove: (PendingPhotos.Photo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (photos.isEmpty()) return
+    // The dialog lives in a separate window. Leaving composition on cover also forgets the confirmation.
+    if (LocalCovered.current || photos.isEmpty()) return
     val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<PendingPhotos.Photo?>(null) }
     Column(modifier.fillMaxWidth().testTag("waitingPhotos"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         photos.forEach { photo ->
@@ -109,7 +114,7 @@ fun WaitingPhotosLines(
                     if (!found) {
                         InkButton(
                             stringResource(R.string.photo_waiting_try_again),
-                            { onTryAgain(photo) },
+                            { scope.launch { PendingPhotos.addOnce(photo) { onTryAgain(photo) } } },
                             style = InkButtonStyle.Secondary,
                             modifier = Modifier.testTag("waitingPhotoTryAgain"),
                         )

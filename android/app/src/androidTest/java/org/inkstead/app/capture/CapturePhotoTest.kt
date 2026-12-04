@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.capture
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.canvas.CanvasController
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.CanvasScreenState
+import org.inkstead.app.editor.CanvasTitleActions
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.addPendingPhoto
+import org.inkstead.app.ink.InkCore
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.ink.StubCanvas
+import org.inkstead.app.ink.StubCore
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.ui.LockCover
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicReference
+
+@RunWith(AndroidJUnit4::class)
+class CapturePhotoTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var scratch: File
+    private lateinit var storage: Context
+
+    @Before
+    fun setUp() {
+        scratch = File(app.cacheDir, "capture-test-${System.nanoTime()}").apply { mkdirs() }
+        storage = isolatedStorage(app)
+    }
+
+    @After
+    fun tearDown() {
+        scratch.deleteRecursively()
+    }
+
+    private fun isolatedStorage(base: Context): Context = object : ContextWrapper(base) {
+        override fun getNoBackupFilesDir(): File = scratch
+    }
+
+    private fun repository(core: InkCore = StubCore()): InkRepository {
+        val main = Handler(Looper.getMainLooper())
+        return InkRepository(core, File(scratch, "library").path, null, { null }, { main.post(it) })
+    }
+
+    private fun writePhoto(out: OutputStream) {
+        val bitmap = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.BLUE)
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun keptPhoto(repo: InkRepository, notebookId: String): PendingPhotos.Photo {
+        val file = File(scratch, "camera.jpg")
+        val photo = PendingPhotos.begin(storage, file, PendingPhotos.NOTEBOOK, repo.libraryRoot, notebookId)
+        file.outputStream().use(::writePhoto)
+        return PendingPhotos.cameraDone(storage, photo)!!
+    }
+
+    private fun imageCount(notebook: InkNotebookHandle): Int {
+        val page = notebook.openPage(notebook.pages().first().id)
+        return StubCanvas.page(page)!!.objects().count { it.kind == ObjectKind.Image }
+    }
+
+    private fun cameraRegistry(take: (Uri) -> Unit): ActivityResultRegistryOwner {
+        val main = Handler(Looper.getMainLooper())
+        return object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    when (contract) {
+                        is ActivityResultContracts.RequestPermission -> main.post { dispatchResult(requestCode, true) }
+                        is ActivityResultContracts.TakePicture -> main.post {
+                            take(input as Uri)
+                            dispatchResult(requestCode, true)
+                        }
+                        else -> error("Unexpected activity result contract")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openCamera() {
+        compose.onNodeWithTag("insert").performClick()
+        compose.onNodeWithText(app.getString(R.string.cv_insert_camera)).performClick()
+    }
+
+    @Test
+    fun aCameraPhotoInAQuickCaptureNotebookIsRecordedForItsLibraryAndSaved() {
+        val repo = repository()
+        val notebook = repo.library.createNotebook("Quick Capture")
+        val started = AtomicReference<PendingPhotos.Photo?>()
+        val registry = cameraRegistry { uri ->
+            started.set(PendingPhotos.all(storage).single())
+            app.contentResolver.openOutputStream(uri)!!.use(::writePhoto)
+        }
+
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalContext provides isolatedStorage(LocalContext.current),
+                LocalActivityResultRegistryOwner provides registry,
+            ) {
+                InksteadTheme {
+                    // Exercise the same compact Insert menu on phone and tablet.
+                    Box {
+                        Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked = false, onClose = {}) }
+                    }
+                }
+            }
+        }
+
+        openCamera()
+        compose.waitUntil(10_000) {
+            started.get() != null && PendingPhotos.all(storage).isEmpty()
+        }
+        val record = started.get()!!
+        assertEquals(repo.libraryRoot, record.library)
+        assertEquals(notebook.id, record.into)
+        assertEquals(PendingPhotos.NOTEBOOK, record.target)
+        assertFalse(record.taken)
+        compose.runOnIdle { assertEquals(1, imageCount(repo.library.openNotebook(notebook.id))) }
+    }
+
+    @Test
+    fun theNotebookCameraWithoutALibraryReportsAnErrorBeforeLaunching() {
+        val repo = repository()
+        val editor = repo.openEditor(repo.library.createNotebook("No repository provided").id)
+        val screen = CanvasScreenState(CanvasController(editor))
+        var errors = 0
+        val registry = cameraRegistry { error("the camera opened without a library") }
+        try {
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalContext provides isolatedStorage(LocalContext.current),
+                    LocalActivityResultRegistryOwner provides registry,
+                ) {
+                    InksteadTheme { CanvasTitleActions(screen, compact = true, onInsertError = { errors++ }) }
+                }
+            }
+            openCamera()
+            compose.runOnIdle { assertEquals(1, errors) }
+            assertTrue(PendingPhotos.all(storage).isEmpty())
+        } finally {
+            compose.runOnIdle { editor.close() }
+        }
+    }
+
+    @Test
+    fun aLockedQuickCaptureNotebookShowsItsOwnPhotoAndHidesFoundFiles() {
+        val repo = repository()
+        val notebook = repo.library.createNotebook("Locked Quick Capture")
+        keptPhoto(repo, notebook.id)
+        File(PendingPhotos.folder(storage), "unmatched.jpg").writeBytes(byteArrayOf(1))
+        val locked = mutableStateOf(false)
+
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
+                InksteadTheme { CaptureNotebook(repo, notebook.id, locked.value, onClose = {}) }
+            }
+        }
+
+        val found = app.getString(R.string.photo_found_title)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(found).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { locked.value = true }
+        compose.onNodeWithText(found).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.photo_waiting_title)).assertExists()
+    }
+
+    @Test
+    fun aFailedQuickCaptureImportClaimsThePhotoAndRetriesInTheSameNotebook() {
+        val stub = StubCore()
+        val lib = stub.openLibrary("capture", null)
+        var failOpen = true
+        val failingLibrary = object : InkLibraryHandle by lib {
+            override fun openNotebook(id: String): InkNotebookHandle {
+                check(!failOpen) { "Notebook is temporarily unavailable" }
+                return lib.openNotebook(id)
+            }
+        }
+        val core = object : InkCore by stub {
+            override fun openLibrary(path: String, deviceId: String?): InkLibraryHandle = failingLibrary
+        }
+        val repo = repository(core)
+        val original = repo.library.createNotebook("Origin")
+        val photo = keptPhoto(repo, original.id)
+        val inbox = repo.library.createFolder("", "Inbox").path
+        val makeNotebook = { repo.library.createNotebookIn(inbox, "Captured photo") }
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            PhotoCapture.addWaitingPhoto(storage, repo, photo, makeNotebook)
+        }
+        assertEquals("Notebook is temporarily unavailable", error.message)
+        val claimed = PendingPhotos.find(storage, photo.id)!!
+        val created = repo.library.listFolder(inbox, SortOrder.Default).single()
+        assertEquals(PendingPhotos.CAPTURE, claimed.target)
+        assertEquals(created.path, claimed.into)
+        assertTrue(File(claimed.file).exists())
+
+        failOpen = false
+        val saved = PhotoCapture.addWaitingPhoto(storage, repo, claimed, makeNotebook)
+        assertEquals(created.path, saved.path)
+        assertEquals(listOf(created.path), repo.library.listFolder(inbox, SortOrder.Default).map { it.path })
+        assertEquals(1, imageCount(repo.library.openNotebook(saved.notebookId!!)))
+        assertNull(PendingPhotos.find(storage, claimed.id))
+        assertFalse(File(claimed.file).exists())
+    }
+
+    @Test
+    fun aRestoredResultCannotAddThePhotoToADifferentNotebook() = runBlocking {
+        val repo = repository()
+        val original = repo.library.createNotebook("Camera origin")
+        val different = repo.library.createNotebook("Startup notebook")
+        val kept = keptPhoto(repo, original.id)
+        withContext(Dispatchers.Main) {
+            suspend fun addTo(notebookId: String): Boolean {
+                val editor = repo.openEditor(notebookId)
+                try {
+                    val screen = CanvasScreenState(CanvasController(editor)).apply { viewW = 400f; viewH = 500f }
+                    return addPendingPhoto(storage, screen, repo.libraryRoot, kept)
+                } finally {
+                    editor.close()
+                }
+            }
+            assertFalse(addTo(different.id))
+            assertEquals(0, imageCount(repo.library.openNotebook(different.id)))
+            assertNotNull(PendingPhotos.find(storage, kept.id))
+            assertTrue(addTo(original.id))
+            assertEquals(1, imageCount(repo.library.openNotebook(original.id)))
+            assertNull(PendingPhotos.find(storage, kept.id))
+        }
+    }
+
+    @Test
+    fun aCoverDismissesTheRemoveDialogAndUnlockingDoesNotReopenIt() {
+        val covered = mutableStateOf(false)
+        val repo = repository()
+        val photo = keptPhoto(repo, repo.library.createNotebook("Covered").id)
+        compose.setContent {
+            InksteadTheme {
+                LockCover(covered.value, onRetry = {}) {
+                    WaitingPhotosLines(listOf(photo), onTryAgain = {}, onRemove = { error("the photo was not removed") })
+                }
+            }
+        }
+        compose.onNodeWithTag("waitingPhotoRemove").performClick()
+        compose.onNodeWithTag("waitingPhotoRemoveConfirm").assertExists()
+        compose.runOnIdle { covered.value = true }
+        compose.onNodeWithTag("notebookLockCover").assertExists()
+        compose.onNodeWithTag("waitingPhotoRemoveConfirm").assertDoesNotExist()
+        compose.runOnIdle { covered.value = false }
+        compose.onNodeWithTag("waitingPhotoRemove").assertExists()
+        compose.onNodeWithTag("waitingPhotoRemoveConfirm").assertDoesNotExist()
+    }
+}

@@ -2,17 +2,31 @@
 
 package org.inkstead.app.capture
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.inkstead.app.scan.ScanFlow
+import org.inkstead.app.scan.ScanOrigin
+import org.inkstead.app.scan.scanShotFile
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A camera photo waits until it is safely in a note: its record is there before the camera writes, it is moved by
@@ -170,19 +184,22 @@ class PendingPhotosTest {
         dir.mkdirs()
         File(dir, "records.json").writeText("{garbled")
         File(dir, "p5-1.jpg").writeBytes(byteArrayOf(1, 2))
+        File(dir, "empty.jpg").createNewFile()
         val found = PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 2_000L)
         assertEquals(listOf("p5-1"), found.map { it.id })
         assertEquals(PendingPhotos.FOUND, found.single().target)
         // The next save keeps the unreadable file aside, whole, and the found photo gets a record.
-        begin()
+        val started = begin()
         val aside = dir.listFiles()!!.filter { it.name.startsWith("records.unread-") }
         assertEquals(1, aside.size)
         assertEquals("{garbled", aside.single().readText())
         assertTrue(PendingPhotos.all(dir).any { it.id == "p5-1" })
+        assertEquals(setOf("p5-1", started.id), PendingPhotos.all(dir).map { it.id }.toSet())
         // Remove deletes the record first, then the file.
         PendingPhotos.done(dir, found.single())
         assertFalse(File(dir, "p5-1.jpg").exists())
         assertTrue(PendingPhotos.all(dir).none { it.id == "p5-1" })
+        assertEquals(listOf(started), PendingPhotos.all(dir))
     }
 
     /** A camera that comes back after its record was settled away still keeps its picture, with a record again. */
@@ -210,6 +227,8 @@ class PendingPhotosTest {
         val found = PendingPhotos.find(dir, photo.id)!!
         assertEquals(File(dir, photo.id + ".jpg").absolutePath, found.file)
         assertTrue(found.moved)
+        assertTrue(found.taken)
+        assertEquals(listOf(found), PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 1_001L))
         assertEquals(1, PendingPhotos.all(dir).size)
     }
 
@@ -220,9 +239,138 @@ class PendingPhotosTest {
         val a = PendingPhotos.setInto(dir, PendingPhotos.cameraDone(dir, begin(target = PendingPhotos.SCAN))!!, "scan-a")
         camera.writeBytes(byteArrayOf(2))
         val b = PendingPhotos.setInto(dir, PendingPhotos.cameraDone(dir, begin(target = PendingPhotos.SCAN))!!, "scan-b")
+        camera.writeBytes(byteArrayOf(3))
+        val notebook = PendingPhotos.setInto(dir, PendingPhotos.cameraDone(dir, begin())!!, "scan-a")
         PendingPhotos.doneFor(dir, PendingPhotos.SCAN, "scan-a")
         assertNull(PendingPhotos.find(dir, a.id))
         assertFalse(File(a.file).exists())
         assertEquals(b, PendingPhotos.find(dir, b.id))
+        assertEquals(notebook, PendingPhotos.find(dir, notebook.id))
+        assertArrayEquals(byteArrayOf(3), File(notebook.file).readBytes())
+    }
+
+    @Test
+    fun aNotebookPhotoClaimedFromQuickCaptureKeepsTheNewTargetAndPathTogether() {
+        camera.writeBytes(byteArrayOf(7))
+        val photo = PendingPhotos.cameraDone(dir, begin())!!
+        val claimed = PendingPhotos.setInto(dir, photo, "Inbox/Capture 1", target = PendingPhotos.CAPTURE)
+        assertEquals(PendingPhotos.CAPTURE, claimed.target)
+        assertEquals("Inbox/Capture 1", claimed.into)
+        assertEquals(listOf(claimed), PendingPhotos.read(File(dir, "records.json")))
+        assertEquals(listOf(claimed), PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.CAPTURE, 1_001L))
+        assertTrue(PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 1_001L).isEmpty())
+    }
+
+    @Test
+    fun aForegroundRestartSettlesOnlyPicturesFromEarlierProcesses() {
+        fun start(name: String, session: String?, bytes: ByteArray): PendingPhotos.Photo {
+            val file = File(camera.parentFile, name).apply { writeBytes(bytes) }
+            return PendingPhotos.begin(dir, file, PendingPhotos.NOTEBOOK, "/lib/a", "nb-1", 1_000L, session)
+        }
+        val previous = start("previous.jpg", "old", byteArrayOf(1))
+        val legacy = start("legacy.jpg", null, byteArrayOf(2))
+        val current = start("current.jpg", "current", byteArrayOf(3))
+        val empty = start("empty.jpg", "old", ByteArray(0))
+
+        PendingPhotos.settleAfterRestart(dir, "current")
+
+        val waiting = PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 1_001L).associateBy { it.id }
+        assertEquals(setOf(previous.id, legacy.id), waiting.keys)
+        for ((photo, value) in listOf(previous to 1, legacy to 2)) {
+            val kept = waiting.getValue(photo.id)
+            assertTrue(kept.moved)
+            assertTrue(kept.taken)
+            assertEquals(photo.session, kept.session)
+            assertFalse(File(photo.file).exists())
+            assertArrayEquals(byteArrayOf(value.toByte()), File(kept.file).readBytes())
+        }
+        assertEquals(current, PendingPhotos.find(dir, current.id))
+        assertEquals(empty, PendingPhotos.find(dir, empty.id))
+        // The restored result may still arrive with the original file path.
+        PendingPhotos.rename = { _, _ -> error("an already-moved picture needs no rename") }
+        val recovered = waiting.getValue(previous.id)
+        assertEquals(recovered, PendingPhotos.cameraDone(dir, previous))
+        assertEquals(recovered, PendingPhotos.find(dir, previous.id))
+    }
+
+    @Test
+    fun aRecoveredEmptyFileIsNotTaken() {
+        val pending = begin()
+        File(dir, "${pending.id}.jpg").createNewFile()
+        assertEquals(pending, PendingPhotos.find(dir, pending.id))
+        assertTrue(PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.NOTEBOOK, 1_001L).isEmpty())
+    }
+
+    @Test
+    fun failingToSaveTheRecordLeavesItsPhotoOnDisk() {
+        camera.writeBytes(byteArrayOf(5))
+        val kept = PendingPhotos.cameraDone(dir, begin())!!
+        File(dir, "records.json.tmp").mkdir()
+        assertThrows(IOException::class.java) { PendingPhotos.done(dir, kept) }
+        assertEquals(listOf(kept), PendingPhotos.read(File(dir, "records.json")))
+        assertArrayEquals(byteArrayOf(5), File(kept.file).readBytes())
+    }
+
+    @Test
+    fun anUnreadableRecordIsNeverOverwrittenWhenMovingItAsideFails() {
+        dir.mkdirs()
+        val records = File(dir, "records.json").apply { writeText("{garbled") }
+        PendingPhotos.rename = { from, _ ->
+            assertEquals(records, from)
+            false
+        }
+        assertThrows(IOException::class.java) { begin() }
+        assertEquals("{garbled", records.readText())
+        assertEquals(listOf("records.json"), dir.listFiles()!!.map { it.name })
+    }
+
+    @Test
+    fun aScanShotIsKeptWhenItsScreenAndScanFolderAreGone() = runBlocking {
+        val cache = File(temp.root, "cache")
+        val flow = ScanFlow(ScanOrigin.Library(""), File(cache, "scan/one").apply { mkdirs() }, system = false)
+        val file = scanShotFile(cache)
+        val shot = PendingPhotos.begin(dir, file, PendingPhotos.SCAN, "/lib/a", null, 1_000L)
+        file.writeBytes(byteArrayOf(6, 8))
+        val screenScope = CoroutineScope(Dispatchers.Unconfined)
+        screenScope.cancel()
+        flow.clear()
+        assertFalse(flow.dir.exists())
+
+        val settled = CompletableDeferred<PendingPhotos.Photo?>()
+        val imported = AtomicBoolean(false)
+        PendingPhotos.finishCamera(dir, shot) { kept ->
+            screenScope.launch { imported.set(true) }
+            settled.complete(kept)
+        }
+        val kept = withTimeout(5_000) { settled.await() }!!
+        assertEquals(listOf(kept), PendingPhotos.waiting(dir, "/lib/a", PendingPhotos.SCAN, 1_001L))
+        assertTrue(kept.moved)
+        assertNull(kept.into)
+        assertArrayEquals(byteArrayOf(6, 8), File(kept.file).readBytes())
+        assertFalse(imported.get())
+        assertTrue(flow.pages.isEmpty())
+    }
+
+    @Test
+    fun twoRetriesOfTheSamePhotoRunOnlyOneImportAtATime() = runBlocking {
+        val photo = begin()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val first = launch {
+            PendingPhotos.addOnce(photo) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        try {
+            PendingPhotos.addOnce(photo) { error("a second import started while the first was running") }
+        } finally {
+            release.complete(Unit)
+            first.join()
+        }
+        var retried = false
+        PendingPhotos.addOnce(photo) { retried = true }
+        assertTrue(retried)
     }
 }

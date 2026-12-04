@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.capture.PendingPhotos
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.LocalInkColors
@@ -110,9 +111,8 @@ fun ScanHost(
     /** The scan was saved, or the person discarded it: the camera shots its pages came from go too. */
     fun forgetShots(f: ScanFlow) {
         val session = f.dir.name
-        scope.launch(Dispatchers.IO) {
-            runCatching { org.inkstead.app.capture.PendingPhotos.doneFor(context, org.inkstead.app.capture.PendingPhotos.SCAN, session) }
-        }
+        val app = context.applicationContext
+        PendingPhotos.cameraIo.execute { runCatching { PendingPhotos.doneFor(app, PendingPhotos.SCAN, session) } }
     }
 
     val failedText = stringResource(R.string.scan_save_failed)
@@ -337,6 +337,8 @@ fun ScanHost(
                 }
                 ScanScreen.Camera -> ScanCameraScreen(
                     flow = f,
+                    library = repository.libraryRoot,
+                    isCameraOpen = { flow === f && f.screen == ScanScreen.Camera },
                     onClose = {
                         if (f.retake >= 0) {
                             f.retake = -1

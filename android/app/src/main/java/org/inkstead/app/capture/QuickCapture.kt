@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -66,6 +67,7 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
@@ -76,6 +78,7 @@ import org.inkstead.app.knowledge.KnowledgeLinkActivity
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.know
+import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
@@ -331,24 +334,26 @@ private fun QuickCaptureScreen(
         cameraBack = cameraPhoto
         cameraPhoto = null
     }
-    fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo) {
-        scope.launch {
-            val item = withContext(Dispatchers.IO) { runCatching { PhotoCapture.addWaitingPhoto(context, repo, photo, via) }.getOrNull() }
-                ?: return@launch
-            repo.changed()
-            if (stillLocked() && LockedCaptures.items.none { it.path == item.path }) LockedCaptures.items.add(item)
-            current = item
-        }
+    suspend fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo) {
+        val item = withContext(Dispatchers.IO) {
+            val latest = PendingPhotos.find(context, photo.id) ?: return@withContext null
+            runCatching {
+                PhotoCapture.addWaitingPhoto(context, repo, latest) { repo.knowledge.quickCapture("notebook", via) }
+            }.getOrNull()
+        } ?: return
+        repo.changed()
+        if (stillLocked() && LockedCaptures.items.none { it.path == item.path }) LockedCaptures.items.add(item)
+        current = item
     }
     LaunchedEffect(repository, cameraBack) {
         val repo = repository ?: return@LaunchedEffect
         // The photo as it was when the camera started: its record may have gone meanwhile (a camera that came back late).
         val started = PendingPhotos.decode(cameraBack) ?: return@LaunchedEffect
         val kept = withContext(Dispatchers.IO) {
-            runCatching { PendingPhotos.cameraDone(context, PendingPhotos.find(context, started.id) ?: started) }.getOrNull()
+            runCatching { PendingPhotos.cameraDone(context, started) }.getOrNull()
         }
+        if (kept != null) PendingPhotos.addOnce(kept) { addPhoto(repo, kept) }
         cameraBack = null
-        if (kept != null) addPhoto(repo, kept)
     }
 
     LaunchedEffect(Unit) {
@@ -433,15 +438,17 @@ private fun QuickCaptureScreen(
             when {
                 failed -> KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body), Modifier.align(Alignment.Center))
                 item == null || repo == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                item.notebookId != null -> CaptureNotebook(repo, item.notebookId, onClose)
+                item.notebookId != null -> CaptureNotebook(repo, item.notebookId, locked, onClose)
                 else -> CaptureText(repo, item.path)
             }
         }
     }
 }
 
+internal val LocalCaptureLocked = compositionLocalOf { false }
+
 @Composable
-private fun CaptureNotebook(repository: InkRepository, notebookId: String, onClose: () -> Unit) {
+internal fun CaptureNotebook(repository: InkRepository, notebookId: String, locked: Boolean, onClose: () -> Unit) {
     val controller = remember(notebookId) { runCatching { repository.openEditor(notebookId) }.getOrNull() }
     DisposableEffect(controller) {
         onDispose {
@@ -453,7 +460,9 @@ private fun CaptureNotebook(repository: InkRepository, notebookId: String, onClo
         KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body))
         return
     }
-    NotebookEditorScreen(controller = controller, onBack = onClose)
+    CompositionLocalProvider(LocalInkRepository provides repository, LocalCaptureLocked provides locked) {
+        NotebookEditorScreen(controller = controller, onBack = onClose)
+    }
 }
 
 /** A plain text page for a typed capture, in the reading font, saved as it is typed. */

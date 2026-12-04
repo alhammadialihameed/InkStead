@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import org.inkstead.app.ink.Json
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Photos and scan shots from the camera that aren't safely in a note yet. A record is written before the camera
@@ -40,6 +43,8 @@ object PendingPhotos {
         val taken: Boolean,
         /** Where it goes: the notebook's id, or Quick Capture's item path once that item was made. */
         val into: String? = null,
+        /** The app process that launched the camera. Older records have no token. */
+        val session: String? = null,
     )
 
     /** Bumped on every change, for screens that show the waiting photos. Main thread reads only. */
@@ -51,11 +56,19 @@ object PendingPhotos {
         android.os.Handler(android.os.Looper.getMainLooper()).post { revision++ }
     }
 
-    /** Tests set it to make a rename fail. */
+    /** Moves a photo or keeps unreadable records aside. Tests can make either rename fail. */
     internal var rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) }
 
     /** How long a camera may stay open before its photo is settled without it. */
     internal const val SETTLE_MS = 30 * 60 * 1000L
+
+    private val processSession = UUID.randomUUID().toString()
+    private val adding = ConcurrentHashMap.newKeySet<String>()
+
+    /** Camera files and scan record changes outlive the screen that started them. */
+    internal val cameraIo = Executors.newSingleThreadExecutor {
+        Thread(it, "inkstead-camera-files").apply { isDaemon = true }
+    }
 
     private const val FOLDER = "pending-photos"
     private const val RECORDS_PREFIX = "records"
@@ -81,11 +94,36 @@ object PendingPhotos {
     /** See the internal [cameraDone]. */
     fun cameraDone(context: Context, photo: Photo): Photo? = cameraDone(folder(context), photo)
 
+    /** Finishes a capture on the app's executor, even after the launching screen has closed. */
+    internal fun finishCamera(context: Context, photo: Photo, onFinished: (Photo?) -> Unit) =
+        finishCamera(folder(context.applicationContext), photo, onFinished)
+
+    internal fun finishCamera(dir: File, photo: Photo, onFinished: (Photo?) -> Unit) {
+        cameraIo.execute { onFinished(runCatching { cameraDone(dir, photo) }.getOrNull()) }
+    }
+
+    /** At foreground startup and resume, keep pictures left behind by a previous process's camera. */
+    internal fun settleAfterRestart(context: Context) {
+        val dir = folder(context.applicationContext)
+        cameraIo.execute { settleAfterRestart(dir, processSession) }
+    }
+
+    /** Multiple surfaces can show the same waiting photo. Only one can add it at a time. */
+    internal suspend fun addOnce(photo: Photo, add: suspend () -> Unit) {
+        if (!adding.add(photo.id)) return
+        try {
+            add()
+        } finally {
+            adding.remove(photo.id)
+        }
+    }
+
     /** Tries to move a photo that is still in the camera's temporary place again. */
     fun retryMove(context: Context, photo: Photo): Photo = retryMove(folder(context), photo)
 
-    /** Records where the photo goes (Quick Capture's item, once made), so a retry never makes another. */
-    fun setInto(context: Context, photo: Photo, into: String): Photo = setInto(folder(context), photo, into)
+    /** Records a destination and, when claiming a notebook photo for Quick Capture, its new target together. */
+    fun setInto(context: Context, photo: Photo, into: String, target: String? = null): Photo =
+        setInto(folder(context), photo, into, target)
 
     /** The photo is in its note and the note's save has finished: its record and file go. */
     fun done(context: Context, photo: Photo) = done(folder(context), photo)
@@ -124,8 +162,10 @@ object PendingPhotos {
 
     private fun located(dir: File, photo: Photo): Photo {
         if (File(photo.file).exists()) return photo
-        val moved = dir.listFiles().orEmpty().firstOrNull { it.isFile && it.name.substringBefore('.') == photo.id }
-        return if (moved != null) photo.copy(file = moved.absolutePath, moved = true) else photo
+        val moved = dir.listFiles().orEmpty().firstOrNull {
+            it.isFile && it.name.substringBefore('.') == photo.id && it.length() > 0
+        }
+        return if (moved != null) photo.copy(file = moved.absolutePath, moved = true, taken = true) else photo
     }
 
     @Synchronized
@@ -137,7 +177,16 @@ object PendingPhotos {
     internal fun find(dir: File, id: String?): Photo? = id?.let { i -> all(dir).firstOrNull { it.id == i } }
 
     @Synchronized
-    internal fun begin(dir: File, cameraFile: File, target: String, library: String, into: String?, now: Long): Photo {
+    internal fun settleAfterRestart(dir: File, session: String) {
+        all(dir).filter { !it.taken && it.session != session && File(it.file).length() > 0 }
+            .forEach { runCatching { cameraDone(dir, it) } }
+    }
+
+    @Synchronized
+    internal fun begin(
+        dir: File, cameraFile: File, target: String, library: String, into: String?, now: Long,
+        session: String? = processSession,
+    ): Photo {
         val photo = Photo(
             id = "p" + now + "-" + (Math.random() * 1_000_000).toLong(),
             file = cameraFile.absolutePath,
@@ -147,6 +196,7 @@ object PendingPhotos {
             moved = false,
             taken = false,
             into = into,
+            session = session,
         )
         save(dir, all(dir) + photo)
         return photo
@@ -160,15 +210,17 @@ object PendingPhotos {
      */
     @Synchronized
     internal fun cameraDone(dir: File, photo: Photo): Photo? {
-        val file = File(photo.file)
+        // Startup recovery and the activity result can race. Prefer the current record under the same lock.
+        val current = find(dir, photo.id)?.takeUnless { it.target == FOUND } ?: located(dir, photo)
+        val file = File(current.file)
         if (!file.exists() || file.length() == 0L) {
             save(dir, all(dir).filter { it.id != photo.id })
             file.delete()
             return null
         }
-        val target = place(dir, photo, file)
+        val target = place(dir, current, file)
         val moved = file.absolutePath == target.absolutePath || rename(file, target)
-        val kept = photo.copy(file = if (moved) target.absolutePath else file.absolutePath, moved = moved, taken = true)
+        val kept = current.copy(file = if (moved) target.absolutePath else file.absolutePath, moved = moved, taken = true)
         save(dir, replaced(all(dir), kept))
         return kept
     }
@@ -185,8 +237,9 @@ object PendingPhotos {
     }
 
     @Synchronized
-    internal fun setInto(dir: File, photo: Photo, into: String): Photo {
-        val next = (all(dir).firstOrNull { it.id == photo.id } ?: photo).copy(into = into)
+    internal fun setInto(dir: File, photo: Photo, into: String, target: String? = null): Photo {
+        val current = find(dir, photo.id) ?: photo
+        val next = current.copy(into = into, target = target ?: current.target)
         save(dir, replaced(all(dir), next))
         return next
     }
@@ -216,7 +269,7 @@ object PendingPhotos {
         val records = File(dir, RECORDS)
         if (records.exists() && read(records) == null) {
             val aside = File(dir, RECORDS_PREFIX + ".unread-" + System.currentTimeMillis() + ".json")
-            if (!records.renameTo(aside)) throw java.io.IOException("can't keep the unreadable records aside")
+            if (!rename(records, aside)) throw java.io.IOException("can't keep the unreadable records aside")
         }
         val tmp = File(dir, "$RECORDS.tmp")
         tmp.writeText(write(list))
@@ -229,6 +282,7 @@ object PendingPhotos {
             linkedMapOf(
                 "id" to it.id, "file" to it.file, "target" to it.target, "library" to it.library,
                 "at" to it.atMs, "moved" to it.moved, "taken" to it.taken, "into" to it.into,
+                "session" to it.session,
             )
         },
     )
@@ -254,6 +308,7 @@ object PendingPhotos {
                 moved = m["moved"] as? Boolean ?: false,
                 taken = m["taken"] as? Boolean ?: true,
                 into = m["into"] as? String,
+                session = m["session"] as? String,
             )
         }
     }
