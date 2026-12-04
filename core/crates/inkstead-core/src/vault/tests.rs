@@ -2820,3 +2820,26 @@ fn a_content_only_shared_batch_invalidates_the_migration_retry() {
     assert!(!marks::has_any_mark(log, id.as_str()));
     assert!(!readable_anywhere(&own, canary));
 }
+
+#[test]
+fn a_restored_encrypted_file_arriving_before_its_manifest_is_never_logged_plain() {
+    let a = Device::new();
+    a.lib.create_folder("", "Private").unwrap();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    let canary = "CANARY-RESTORED-ENCRYPTED-FILE";
+    let rel = "Private/Diary.md.age";
+    let bytes = a.lib.log().vault().encrypt_file(canary.as_bytes()).unwrap();
+    assert!(a.lib.item_id(rel).is_none());
+    // The provider can deliver the restored file in a batch before the manifest that names it.
+    std::fs::write(a.root().join(rel), bytes).unwrap();
+    {
+        let _guard = a.lib.lock_tree();
+        a.lib.scan_external_locked().unwrap();
+    }
+    let id = a.lib.item_id(rel).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    assert!(!readable_anywhere(a.root(), canary));
+    assert!(!a.lib.log().sealed_records(&doc).unwrap().is_empty());
+    assert!(a.lib.open_note(rel).unwrap().text().contains(canary));
+}

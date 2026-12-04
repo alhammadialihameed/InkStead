@@ -299,9 +299,14 @@ impl Library {
     /// file.
     pub(crate) fn adopt_note_file(&self, id: &ItemId, rel: &str, file_wins: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        let Ok(Some(text)) = crate::vault::read_note_file(self.log().vault(), &abs) else {
+        let vault = self.log().vault();
+        let Ok(Some(text)) = crate::vault::read_note_file(vault, &abs) else {
             return Ok(());
         };
+        // A restored file can arrive before the manifest that identifies it as protected.
+        if crate::vault::is_encrypted_path(rel) {
+            vault.add_sealed(id.as_str());
+        }
         let note = match self.open_note_if_live(rel) {
             Some(n) => n,
             None => Arc::new(Note::open(
