@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -70,6 +70,10 @@ const WINDOW: usize = 512;
 /// Bytes of envelopes in one `PushBundle`, at most.
 const BUNDLE_BYTES: usize = 1 << 20;
 
+const BLOB_IDLE: u8 = 0;
+const BLOB_RUNNING: u8 = 1;
+const BLOB_PENDING: u8 = 2;
+
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
@@ -96,6 +100,12 @@ struct StatusInner {
     last_synced_ms: i64,
 }
 
+#[cfg(test)]
+struct BeforeBlobIdle {
+    reached: tokio::sync::oneshot::Sender<()>,
+    resume: tokio::sync::oneshot::Receiver<()>,
+}
+
 pub(crate) struct Engine {
     lib: Weak<Library>,
     pub(crate) data_dir: PathBuf,
@@ -112,11 +122,12 @@ pub(crate) struct Engine {
     status: Mutex<StatusInner>,
     devices: Mutex<Option<DeviceList>>,
     live: watch::Sender<bool>,
-    blobs_busy: AtomicBool,
+    /// Worker ownership and pending work change together.
+    blob_worker: AtomicU8,
     /// A `write_tree` is on its way (see [`Engine::write_tree_soon`]).
     tree_pending: AtomicBool,
-    /// A blob pass was asked for while one was running.
-    blobs_again: AtomicBool,
+    #[cfg(test)]
+    before_blob_idle: Mutex<Option<BeforeBlobIdle>>,
     /// A new device waiting for this device's user (SYN-06).
     pub(crate) pairing: Mutex<Option<super::pairing::Pending>>,
     /// What every transport shares: sealed envelopes, the roster, the LAN
@@ -134,6 +145,16 @@ impl Engine {
         data_dir: PathBuf,
         cfg: SyncConfig,
     ) -> Result<Arc<Engine>> {
+        let engine = Arc::new(Self::new(lib, data_dir, cfg)?);
+        let run = Arc::clone(&engine);
+        super::runtime().spawn(async move { run.run().await });
+        super::mesh::start(&engine);
+        // Without a server it keeps the presence of LAN peers fresh.
+        super::collab::start(&engine);
+        Ok(engine)
+    }
+
+    fn new(lib: &Arc<Library>, data_dir: PathBuf, cfg: SyncConfig) -> Result<Self> {
         let api = if cfg.shared.server_url.is_empty() {
             // No server: the address is never used.
             Api::new("http://127.0.0.1")?
@@ -146,7 +167,7 @@ impl Engine {
             .cache
             .get(DEVICES_KEY)
             .and_then(|b| decode_device_cache(&b));
-        let engine = Arc::new(Engine {
+        Ok(Self {
             lib: Arc::downgrade(lib),
             data_dir,
             cfg: RwLock::new(cfg),
@@ -165,20 +186,15 @@ impl Engine {
             }),
             devices: Mutex::new(devices),
             live,
-            blobs_busy: AtomicBool::new(false),
+            blob_worker: AtomicU8::new(BLOB_IDLE),
             tree_pending: AtomicBool::new(false),
-            blobs_again: AtomicBool::new(false),
+            #[cfg(test)]
+            before_blob_idle: Mutex::new(None),
             pairing: Mutex::new(None),
             mesh,
             outbox: Arc::clone(&lib.hub.outbox_wake),
             collab: super::collab::Collab::new(&lib.cache),
-        });
-        let run = Arc::clone(&engine);
-        super::runtime().spawn(async move { run.run().await });
-        super::mesh::start(&engine);
-        // Without a server it keeps the presence of LAN peers fresh.
-        super::collab::start(&engine);
-        Ok(engine)
+        })
     }
 
     fn lib(&self) -> Option<Arc<Library>> {
@@ -1244,43 +1260,38 @@ impl Engine {
     /// Uploads and downloads files in the background (SYN-18).
     pub(crate) fn run_blobs(&self) {
         let Some(lib) = self.lib() else { return };
-        if self.blobs_busy.swap(true, Ordering::SeqCst) {
-            self.blobs_again.store(true, Ordering::SeqCst);
-            trace::event(
-                "blob_pass_again",
-                format_args!("device={}", lib.device_id()),
-            );
+        if self.blob_worker.swap(BLOB_PENDING, Ordering::SeqCst) != BLOB_IDLE {
             return;
         }
         let Some(engine) = lib.sync_engine() else {
-            self.blobs_busy.store(false, Ordering::SeqCst);
+            self.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
             return;
         };
-        let device = trace::enabled().then(|| lib.device_id().clone());
         super::runtime().spawn(async move {
             loop {
-                engine.blobs_again.store(false, Ordering::SeqCst);
-                if let Some(device) = &device {
-                    trace::event("blob_pass_start", format_args!("device={device}"));
-                }
-                let result = super::blobs::pass(&engine).await;
-                if let Some(device) = &device {
-                    trace::event(
-                        "blob_pass_end",
-                        format_args!("device={device} ok={}", result.is_ok()),
-                    );
-                }
-                if let Err(e) = result {
+                engine.blob_worker.store(BLOB_RUNNING, Ordering::SeqCst);
+                if let Err(e) = super::blobs::pass(&engine).await {
                     engine.set_state(engine.status().state, Some(short(&e.to_string())));
-                    break;
+                    engine.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+                    return;
                 }
-                if !engine.blobs_again.load(Ordering::SeqCst) {
-                    break;
+                #[cfg(test)]
+                if engine.blob_worker.load(Ordering::SeqCst) == BLOB_RUNNING {
+                    let hook = engine.before_blob_idle.lock().unwrap().take();
+                    if let Some(hook) = hook {
+                        let _ = hook.reached.send(());
+                        let _ = hook.resume.await;
+                    }
                 }
-            }
-            engine.blobs_busy.store(false, Ordering::SeqCst);
-            if let Some(device) = &device {
-                trace::event("blob_pass_idle", format_args!("device={device}"));
+                // A request either leaves pending work for this worker or
+                // sees idle and starts a worker of its own.
+                if engine
+                    .blob_worker
+                    .compare_exchange(BLOB_RUNNING, BLOB_IDLE, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+                {
+                    return;
+                }
             }
         });
     }
@@ -1503,4 +1514,71 @@ fn decode_device_cache(bytes: &[u8]) -> Option<DeviceList> {
         next_idx: v["next"].as_u64().unwrap_or(0),
         head_hash: b64_decode(v["head"].as_str().unwrap_or("")).unwrap_or_default(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::OpenOptions;
+    use crate::sync::config::Shared;
+    use tokio::sync::oneshot;
+
+    #[test]
+    fn a_blob_pass_requested_as_the_worker_goes_idle_runs_promptly() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open_shared(
+            dir.path().join("library"),
+            OpenOptions {
+                app_data_dir: Some(dir.path().join("app")),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut shared = Shared {
+            server_url: String::new(),
+            identity_seed: vec![1; 32],
+            space_id: vec![2; 16],
+            library_id: lib.id().to_owned(),
+            library_name: lib.name().to_owned(),
+            keys: Default::default(),
+            recovery_secret: vec![3; 28],
+        };
+        shared.set_key(1, &[4; 32]);
+        let cfg = SyncConfig {
+            shared,
+            device_seed: vec![5; 32],
+            box_seed: vec![6; 32],
+            device_name: "Test device".into(),
+            platform: "ipados".into(),
+            registered: true,
+            invite: None,
+            created_ms: 0,
+        };
+        // Start only the blob worker so the periodic pass cannot rescue a lost request.
+        let engine = Arc::new(Engine::new(&lib, lib.data_dir().unwrap(), cfg).unwrap());
+        *lib.sync.inner.lock().unwrap() = Some(Arc::clone(&engine));
+
+        let (reached, idle_window) = oneshot::channel();
+        let (release, resume) = oneshot::channel();
+        *engine.before_blob_idle.lock().unwrap() = Some(BeforeBlobIdle { reached, resume });
+        let mut passes = engine.mesh.blobs.changed.subscribe();
+        let timeout = Duration::from_secs(3);
+
+        crate::sync::runtime().block_on(async {
+            engine.run_blobs();
+            tokio::time::timeout(timeout, idle_window)
+                .await
+                .expect("the first pass should reach the idle window")
+                .unwrap();
+            drop(passes.borrow_and_update());
+
+            engine.run_blobs();
+            release.send(()).unwrap();
+
+            tokio::time::timeout(timeout, passes.changed())
+                .await
+                .expect("the request made while the worker was going idle should run promptly")
+                .unwrap();
+        });
+    }
 }
