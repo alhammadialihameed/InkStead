@@ -1448,11 +1448,13 @@ export interface NaturalDate {
 
 /** A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing. */
 export interface UnreadPart {
+  /** An empty path denotes the library root and matches every reminder path in the library. */
   path: string;
   /** 'folder', 'unreadable', 'partial' or 'protected'. */
   reason: string;
 }
 
+/** Keep every planned reminder in or under an unread path. An empty unread path covers the whole library. */
 export interface ReminderList {
   reminders: Reminder[];
   unread: UnreadPart[];

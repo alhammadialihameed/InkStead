@@ -789,19 +789,70 @@ fn a_folder_that_cannot_be_read_is_reported() {
         "- [ ] Hand in (@2030-01-01 09:00 UTC)\n",
     );
     let abs = dir.path().join("School");
-    if !make_unreadable(&abs) {
-        return;
-    }
+    require_permission_denied(make_unreadable(&abs));
     let list = lib.tasks_checked(&TaskFilter::default());
     make_readable(&abs, 0o755);
     let list = list.unwrap();
-    assert!(
-        list.unread
-            .iter()
-            .any(|u| u.path == "School" && u.reason == UnreadReason::Folder),
-        "{:?}",
-        list.unread
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: "School".into(),
+            reason: UnreadReason::Folder,
+        }]
     );
+}
+
+#[test]
+fn a_missing_filter_root_is_reported_by_the_checked_walk() {
+    let (_dir, _data, lib) = lib();
+    let (scanned, unread) = lib.walk_checked("Missing").unwrap();
+    assert!(scanned.is_empty());
+    assert_eq!(unread, vec!["Missing"]);
+    assert!(lib.walk("Missing").unwrap().is_empty());
+
+    let list = lib
+        .tasks_checked(&TaskFilter {
+            folders: vec!["Missing".into()],
+            ..TaskFilter::default()
+        })
+        .unwrap();
+    assert!(list.tasks.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: "Missing".into(),
+            reason: UnreadReason::Folder,
+        }]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unreadable_library_root_covers_every_reminder() {
+    let (dir, _data, lib) = lib();
+    lib.create_folder("", "School").unwrap();
+    let path = write(
+        &lib,
+        "School",
+        "Week",
+        "- [ ] Hand in (@2030-01-01 09:00 UTC)\n",
+    );
+    let reminder = lib.reminders_checked(0, 10).unwrap().reminders.remove(0);
+    assert_eq!(reminder.path, path);
+
+    require_permission_denied(make_unreadable(dir.path()));
+    let list = lib.reminders_checked(0, 10);
+    make_readable(dir.path(), 0o755);
+    let list = list.unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: String::new(),
+            reason: UnreadReason::Folder,
+        }]
+    );
+    assert!(paths::is_within(&reminder.path, &list.unread[0].path));
 }
 
 /// R-14 (REM-12): an encrypted note isn't read here, and counts as protected, not as "no tasks".
@@ -929,6 +980,7 @@ fn a_listing_counts_entries_it_cannot_read() {
     assert_eq!(none, 0);
     // The walk reports a folder with entries it couldn't read, and still reads the rest of it.
     std::fs::create_dir(dir.path().join("Lab")).unwrap();
+    std::fs::write(dir.path().join("Lab/Results.md"), "- [ ] Record results").unwrap();
     let mut out = Vec::new();
     let mut unread = Vec::new();
     lib.walk_into_with("", &mut out, &mut unread, &|folder| {
@@ -945,6 +997,7 @@ fn a_listing_counts_entries_it_cannot_read() {
     .unwrap();
     assert_eq!(unread, vec!["Lab".to_owned()]);
     assert!(out.iter().any(|s| s.path == "Plan.md"));
+    assert!(out.iter().any(|s| s.path == "Lab/Results.md"));
 }
 
 /// #1039: a todo file that a cloud provider hasn't brought to this device yet is never written over with an empty

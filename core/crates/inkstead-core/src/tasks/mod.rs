@@ -49,6 +49,7 @@ pub enum UnreadReason {
 /// A part of the library whose tasks couldn't be read. Its path is for matching only, never for showing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread {
+    /// An empty path denotes the library root and matches every reminder path in the library.
     pub path: String,
     pub reason: UnreadReason,
 }
@@ -61,7 +62,7 @@ pub struct TaskList {
 }
 
 /// Reminders, with what couldn't be read. An app keeps every planned reminder whose task is in or under an unread
-/// path, and changes nothing when the call fails (R-14).
+/// path, and changes nothing when the call fails (R-14). An empty unread path covers the whole library.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReminderList {
     pub reminders: Vec<Reminder>,
@@ -830,14 +831,6 @@ impl Library {
         let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for root in roots {
-            // A filter folder that can't be found or read isn't left out quietly.
-            if !root.is_empty() && self.item(&root).is_err() {
-                unread.push(Unread {
-                    path: root.clone(),
-                    reason: UnreadReason::Folder,
-                });
-                continue;
-            }
             let (scanned, folders) = self.walk_checked(&root)?;
             unread.extend(folders.into_iter().map(|path| Unread {
                 path,

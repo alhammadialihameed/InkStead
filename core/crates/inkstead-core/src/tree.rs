@@ -536,6 +536,7 @@ impl Library {
             if task_source
                 && !seen.contains(&path.to_lowercase())
                 && !self.ignore().is_ignored(path, kind == ItemKind::Notebook)
+                && !unread.iter().any(|folder| paths::is_within(path, folder))
             {
                 let abs = paths::fs_path(self.root(), path);
                 // A live manifest entry whose file is unavailable is still a task source.
@@ -574,7 +575,7 @@ impl Library {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));
             }
-            None => {}
+            None => unread.push(rel.to_owned()),
         }
         Ok((out, unread))
     }

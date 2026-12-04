@@ -188,12 +188,14 @@ pub struct ReminderTask {
 /// A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct UnreadPart {
+    /// An empty path denotes the library root and matches every reminder path in the library.
     pub path: String,
     /// `folder`, `unreadable`, `partial` or `protected`.
     pub reason: String,
 }
 
 /// Reminders, with what couldn't be read: keep every planned reminder in or under an unread path (R-14).
+/// An empty unread path covers the whole library.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ReminderList {
     pub reminders: Vec<Reminder>,
@@ -455,6 +457,49 @@ impl InkLibrary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checked_reminders_expose_unread_paths_and_reasons() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Library");
+        std::fs::create_dir(&root).unwrap();
+        let lib = crate::open_library(root.to_string_lossy().into_owned()).unwrap();
+        std::fs::create_dir(root.join("Lab.ink")).unwrap();
+        std::fs::write(root.join("Broken.md"), [0xff]).unwrap();
+        std::fs::write(root.join("Private.md.AGE"), b"sealed bytes").unwrap();
+
+        let mut list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty());
+        list.unread.sort_by(|a, b| a.path.cmp(&b.path));
+        assert_eq!(
+            list.unread,
+            vec![
+                UnreadPart {
+                    path: "Broken.md".into(),
+                    reason: "unreadable".into()
+                },
+                UnreadPart {
+                    path: "Lab.ink".into(),
+                    reason: "partial".into()
+                },
+                UnreadPart {
+                    path: "Private.md.AGE".into(),
+                    reason: "protected".into()
+                },
+            ]
+        );
+
+        std::fs::rename(root, dir.path().join("Unavailable")).unwrap();
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty());
+        assert_eq!(
+            list.unread,
+            vec![UnreadPart {
+                path: String::new(),
+                reason: "folder".into()
+            }]
+        );
+    }
 
     #[test]
     fn reminder_action_exposes_the_library_and_all_lookup_states() {

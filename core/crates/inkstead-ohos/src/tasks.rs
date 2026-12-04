@@ -187,12 +187,14 @@ pub struct ReminderTask {
 /// A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing.
 #[napi(object)]
 pub struct UnreadPart {
+    /// An empty path denotes the library root and matches every reminder path in the library.
     pub path: String,
     /// `folder`, `unreadable`, `partial` or `protected`.
     pub reason: String,
 }
 
 /// Reminders, with what couldn't be read: keep every planned reminder in or under an unread path (R-14).
+/// An empty unread path covers the whole library.
 #[napi(object)]
 pub struct ReminderList {
     pub reminders: Vec<Reminder>,

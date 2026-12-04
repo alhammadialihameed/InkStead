@@ -60,6 +60,38 @@ export default function reminderBindingsTest() {
         const unknown = library.reminderTask?.(library.id(), reminder.taskId);
         expect(unknown?.state).assertEqual('unknown');
         expect(unknown?.task === undefined || unknown?.task === null).assertTrue();
+
+        fs.mkdirSync(`${root}/Lab.ink`);
+        const sealed = fs.openSync(`${root}/Private.md.AGE`, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY);
+        try {
+          fs.writeSync(sealed.fd, 'sealed bytes');
+        } finally {
+          fs.closeSync(sealed);
+        }
+        const unread = library.remindersChecked?.(0, 10);
+        if (unread === undefined) {
+          throw new Error('Expected a checked reminder list');
+        }
+        expect(unread.reminders.length).assertEqual(0);
+        expect(unread.unread.length).assertEqual(3);
+        expect(unread.unread.find((part) => part.path === item.path)?.reason).assertEqual('unreadable');
+        expect(unread.unread.find((part) => part.path === 'Lab.ink')?.reason).assertEqual('partial');
+        expect(unread.unread.find((part) => part.path === 'Private.md.AGE')?.reason).assertEqual('protected');
+
+        const unavailable = `${root}-unavailable`;
+        fs.renameSync(root, unavailable);
+        try {
+          const wholeLibrary = library.remindersChecked?.(0, 10);
+          if (wholeLibrary === undefined) {
+            throw new Error('Expected the unavailable library to be reported');
+          }
+          expect(wholeLibrary.reminders.length).assertEqual(0);
+          expect(wholeLibrary.unread.length).assertEqual(1);
+          expect(wholeLibrary.unread[0].path).assertEqual('');
+          expect(wholeLibrary.unread[0].reason).assertEqual('folder');
+        } finally {
+          fs.renameSync(unavailable, root);
+        }
       } finally {
         fs.rmdirSync(root);
       }
