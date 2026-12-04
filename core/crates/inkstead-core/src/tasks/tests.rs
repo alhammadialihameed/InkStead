@@ -170,6 +170,7 @@ fn reminders_are_stable_and_limited() {
         reminder_time("2030-03-01 08:00 UTC", "").unwrap()
     );
     assert_eq!(baghdad.body, "Many");
+    assert!(baghdad.id.starts_with("r2-"));
     assert_eq!(
         baghdad.id,
         reminder_id(lib.id(), &baghdad.task_id, baghdad.fire_at_ms)

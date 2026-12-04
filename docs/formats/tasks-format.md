@@ -74,7 +74,7 @@ Checkboxes drawn in a notebook page are read from the page file (`.inkj`, see [i
 
 A task id is `t-` and 24 hex digits of a BLAKE3 hash. For Markdown and todo.txt, it hashes the file path, the source, the task's text and how many tasks with the same text come before it in the file. For a notebook checkbox, it hashes the notebook path, the source (`notebook`), the page and object ids, and a fixed occurrence of zero.
 
-A reminder id is `r2-` and hashes the library id, the task id and the fire time. Editing a notebook checkbox's label with the same fire time keeps that id. Update the scheduled request's content under the same id. Before R-15 the id hashed the path, the task's text and the fire time. The core returns that older `r-` id as `legacy_id` for migration.
+A reminder id is `r2-` and hashes the library id, the task id and the fire time. Editing a notebook checkbox's label with the same fire time keeps that id. Update the scheduled request's content under the same id. Before R-15 the id hashed the path, the task's text and the fire time. The core returns that older `r-` id as `legacy_id` for migration. The native bindings expose the R-15 id separately as `scopedId` while current clients continue to schedule with the older `id`.
 
 ## Settings
 
