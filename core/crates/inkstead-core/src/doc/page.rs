@@ -28,7 +28,7 @@ use crate::error::{Error, IoContext, Result};
 use crate::ids::{LayerId, PageId, StrokeId};
 use crate::ink::inkj::{InkjFile, PageHeader};
 use crate::ink::{NewStroke, Stroke, StrokeStyle, points};
-use crate::util::{any_to_json, json_to_any, now_ms, write_if_changed};
+use crate::util::{any_to_json, json_to_any, now_ms};
 
 /// Document id of a page.
 pub fn page_doc_id(id: &PageId) -> String {
@@ -491,9 +491,15 @@ impl Page {
         self.state.flush(&self.log)?;
         let json = self.to_inkj().to_json();
         let path = self.path();
-        write_if_changed(&path, json.as_bytes())?;
+        self.write_file(&path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
         Ok(json)
+    }
+
+    pub(crate) fn write_file(&self, path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+        self.log
+            .write_document_file(&self.state.doc_id, path, bytes)
+            .map(drop)
     }
 
     /// Sets the paper size if it differs (a restored version).

@@ -3326,3 +3326,48 @@ fn a_whiteboard_page_is_sealed_from_its_first_record_under_a_notebook_mark() {
             .exists()
     );
 }
+
+#[test]
+fn notebook_saves_keep_book_and_page_files_clear_of_new_protected_content() {
+    let (a, id, _) = with_notebook();
+    let marker = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let book = a.lib.open_notebook(&id).unwrap();
+    let page = book.pages()[0].id.clone();
+    let editor = book.open_editor(&page).unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let book_state = crate::crdt::stored_state(a.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    marks::mark_sealed(marker.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(marker.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib
+        .apply_remote_batch(&[(marks::MARKS_DOC.to_owned(), mark), (book_doc, book_state)])
+        .unwrap();
+    assert!(!a.lib.log().vault().notebooks().contains(id.as_str()));
+    let dir = a.root().join("Private/Lab.ink");
+
+    let title = "CANARY-UNLOCKED-PROTECTED-BOOK-SAVE";
+    book.set_title(title);
+    book.save().unwrap();
+    assert!(!readable_anywhere(&dir, title));
+    let path = dir.join("book.json.age");
+    let encrypted = std::fs::read(&path).unwrap();
+    let decoded = a.lib.log().vault().decrypt_file(&encrypted, &path).unwrap();
+    assert!(contains(&decoded, title.as_bytes()));
+
+    let ed = editor.lock().unwrap();
+    ed.page().set_size(Some(987.125), Some(123.75));
+    ed.page().save().unwrap();
+    assert!(!readable_anywhere(&dir, "987.125"));
+    ed.page().set_size(Some(654.125), Some(123.75));
+    ed.begin_save().write().unwrap();
+    assert!(!readable_anywhere(&dir, "654.125"));
+    assert!(dir.join(format!("{page}.inkj.age")).is_file());
+    ed.page().set_size(Some(456.125), Some(123.75));
+    ed.write_svg().unwrap();
+    assert!(!readable_anywhere(&dir, "456.125"));
+    assert!(dir.join(format!("{page}.svg.age")).is_file());
+}

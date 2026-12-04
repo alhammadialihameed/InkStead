@@ -46,7 +46,7 @@ use crate::error::{Error, IoContext, Result};
 use crate::ids::{LayerId, NotebookId, PageId};
 use crate::ink::{Orientation, PaperSize};
 use crate::template;
-use crate::util::{any_to_json, mtime_ms, now_ms, write_if_changed};
+use crate::util::{any_to_json, mtime_ms, now_ms};
 
 /// File name of the notebook structure file.
 pub const BOOK_FILE: &str = "book.json";
@@ -1149,7 +1149,12 @@ impl Notebook {
         self.state.flush(&self.log)?;
         let path = self.dir().join(BOOK_FILE);
         let json = self.to_book().to_json();
-        write_if_changed(&path, json.as_bytes())?;
+        let protection =
+            self.log
+                .write_document_file(&self.state.doc_id, &path, json.as_bytes())?;
+        if protection == Protection::Sealed {
+            self.log.vault().add_sealed_dir(&self.dir());
+        }
         self.log.wrote_file(&path, json.as_bytes());
         self.write_recordings()
     }
@@ -1241,7 +1246,15 @@ impl Notebook {
         id: NotebookId,
         dir: PathBuf,
     ) -> Result<Option<Self>> {
-        if !log.has_doc(&book_doc_id(&id))? {
+        let doc = book_doc_id(&id);
+        if !log.has_doc(&doc)? {
+            return Ok(None);
+        }
+        let protection = log.protection(&doc, true)?;
+        if protection == Protection::Pending
+            || (protection == Protection::Sealed && !log.vault().is_unlocked())
+        {
+            log.vault().mark_pending(&doc);
             return Ok(None);
         }
         fs::create_dir_all(&dir).at(&dir)?;

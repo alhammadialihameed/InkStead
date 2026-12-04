@@ -579,11 +579,14 @@ impl Library {
         let mut done: Vec<String> = Vec::new();
         let vault = Arc::clone(self.log().vault());
         for doc in docs {
+            let protection = self.log().protection(&doc, true)?;
+            if protection == Protection::Pending
+                || (!vault.is_unlocked() && protection != Protection::Plain)
+            {
+                continue;
+            }
             if let Some(item) = doc.strip_prefix("md:") {
-                if open_notes.contains(&doc)
-                    || (!vault.is_unlocked()
-                        && self.log().protection(&doc, true)? != Protection::Plain)
-                {
+                if open_notes.contains(&doc) {
                     continue;
                 }
                 if let Ok(id) = ItemId::parse(item)
@@ -604,6 +607,23 @@ impl Library {
                         self.save_hook(),
                     )?;
                     note.save()?;
+                }
+                done.push(doc);
+            } else if let Some(book) = doc.strip_prefix("book:") {
+                if let Ok(nb) = NotebookId::parse(book)
+                    && let Some(path) = self.book_path(&tree, &nb)
+                {
+                    let wrote = self.with_book(&nb, &path, |book, _| book.save())?;
+                    if wrote.is_none()
+                        && Notebook::materialize(
+                            Arc::clone(self.log()),
+                            nb,
+                            paths::fs_path(self.root(), &path),
+                        )?
+                        .is_none()
+                    {
+                        continue;
+                    }
                 }
                 done.push(doc);
             } else if let Some(page) = doc.strip_prefix("page:") {

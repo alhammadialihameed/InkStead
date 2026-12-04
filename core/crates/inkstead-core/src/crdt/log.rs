@@ -1179,6 +1179,24 @@ impl CrdtLog {
             .decide(&self.vault, &index, doc, classified))
     }
 
+    /// Writes a notebook or page file in the form allowed by the same decision as its log records.
+    pub(crate) fn write_document_file(
+        &self,
+        doc: &str,
+        path: &Path,
+        bytes: &[u8],
+    ) -> Result<Protection> {
+        let protection = self.protection(doc, true)?;
+        match protection {
+            Protection::Plain => crate::util::write_if_changed_raw(path, bytes)?,
+            Protection::Sealed if self.vault.is_unlocked() => {
+                crate::vault::files::write_sealed_if_changed(&self.vault, path, bytes)?
+            }
+            _ => return Err(Error::Locked),
+        };
+        Ok(protection)
+    }
+
     /// Prepares an update for publication under the same protection used for log writes.
     pub(crate) fn prepare_update(
         &self,
