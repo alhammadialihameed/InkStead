@@ -1326,6 +1326,67 @@ fn checked_reminders_report_unreadable_notes_even_with_a_warm_cache() {
 }
 
 #[test]
+fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Diary.md");
+    let plain = b"- [ ] Private (@2030-01-01 09:00 UTC)\n";
+    std::fs::write(&path, plain).unwrap();
+    let result = read_task_source(&path, UnreadReason::Unreadable, || {
+        let bytes = std::fs::read(&path)?;
+        std::fs::write(crate::vault::files::age_path(&path), b"sealed bytes")?;
+        Ok(bytes)
+    });
+    assert_eq!(result, Err(UnreadReason::Protected));
+}
+
+#[test]
+fn a_reminder_lookup_waits_for_a_note_protection_change() {
+    use std::sync::mpsc::{self, RecvTimeoutError};
+    use std::time::Duration;
+
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let library = &lib;
+    std::thread::scope(|scope| {
+        let guard = lib.lock_tree();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let reader = scope.spawn(move || {
+            started_tx.send(()).unwrap();
+            let result = library.reminder_task(&reminder.library_id, &reminder.task_id);
+            done_tx.send(()).unwrap();
+            result.unwrap()
+        });
+        started_rx.recv().unwrap();
+        let before_publication = done_rx.recv_timeout(Duration::from_millis(500));
+        std::fs::write(
+            crate::vault::files::age_path(&dir.path().join(path)),
+            b"sealed bytes",
+        )
+        .unwrap();
+        drop(guard);
+        assert_eq!(before_publication, Err(RecvTimeoutError::Timeout));
+        assert!(matches!(reader.join().unwrap(), ReminderTask::Unknown));
+    });
+}
+
+#[test]
+fn a_directory_named_like_a_sealed_note_does_not_hide_the_reminder() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    std::fs::create_dir(crate::vault::files::age_path(&dir.path().join(path))).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Found(task) if task.id == reminder.task_id));
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert_eq!(list.reminders, vec![reminder]);
+    assert!(list.unread.is_empty());
+}
+
+#[test]
 fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
     let (dir, _a, lib) = lib();
     let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");

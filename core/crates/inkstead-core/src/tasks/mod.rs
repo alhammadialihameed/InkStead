@@ -13,6 +13,7 @@ pub mod recurrence;
 pub mod todotxt;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use chrono::{Duration, NaiveDate};
@@ -436,9 +437,32 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
     true
 }
 
+fn check_sealed_sibling(path: &Path, unread: UnreadReason) -> std::result::Result<(), UnreadReason> {
+    let sibling = crate::vault::files::age_path(path);
+    match std::fs::metadata(sibling) {
+        Ok(meta) if meta.is_file() => Err(UnreadReason::Protected),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => Err(unread),
+    }
+}
+
+fn read_task_source(
+    path: &Path,
+    unread: UnreadReason,
+    read: impl FnOnce() -> std::io::Result<Vec<u8>>,
+) -> std::result::Result<Vec<u8>, UnreadReason> {
+    check_sealed_sibling(path, unread)?;
+    let bytes = read();
+    // Another device or process can publish the replacement while the plain file is open.
+    check_sealed_sibling(path, unread)?;
+    bytes.map_err(|_| unread)
+}
+
 impl Library {
     /// Tasks of one file (cached while the file stays the same).
     fn file_tasks(&self, rel: &str, kind: ItemKind) -> Arc<Vec<TaskItem>> {
+        let _guard = self.lock_tree();
         self.file_tasks_checked(rel, kind, true).0
     }
 
@@ -452,17 +476,8 @@ impl Library {
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
         // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
-        let protected = match kind {
-            ItemKind::Note => {
-                crate::vault::is_encrypted_path(rel)
-                    || !matches!(
-                        std::fs::symlink_metadata(crate::vault::files::age_path(&abs)),
-                        Err(e) if e.kind() == std::io::ErrorKind::NotFound
-                    )
-            }
-            ItemKind::Notebook => crate::vault::files::folder_is_sealed(&abs),
-            _ => false,
-        } || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
+        let protected = (kind == ItemKind::Notebook && crate::vault::files::folder_is_sealed(&abs))
+            || rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
         if protected {
             return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
         }
@@ -471,6 +486,11 @@ impl Library {
         };
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
         let key = (self.id().to_owned(), rel.to_owned());
+        if use_cache && kind == ItemKind::Note
+            && let Err(reason) = check_sealed_sibling(&abs, UnreadReason::Unreadable)
+        {
+            return (Arc::new(Vec::new()), Some(reason));
+        }
         if use_cache
             && kind != ItemKind::Notebook
             && let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
@@ -481,18 +501,20 @@ impl Library {
         let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
             ItemKind::Note => {
-                let bytes = std::fs::read(&abs).ok();
-                if bytes.as_deref().is_some_and(crate::vault::looks_like_age) {
-                    unread = Some(UnreadReason::Protected);
-                    Vec::new()
-                } else if let Some(text) = bytes
-                    .as_deref()
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                {
-                    markdown_tasks(rel, text)
-                } else {
-                    unread = Some(UnreadReason::Unreadable);
-                    Vec::new()
+                let source = read_task_source(&abs, UnreadReason::Unreadable, || std::fs::read(&abs))
+                    .and_then(|bytes| {
+                        if crate::vault::looks_like_age(&bytes) {
+                            Err(UnreadReason::Protected)
+                        } else {
+                            String::from_utf8(bytes).map_err(|_| UnreadReason::Unreadable)
+                        }
+                    });
+                match source {
+                    Ok(text) => markdown_tasks(rel, &text),
+                    Err(reason) => {
+                        unread = Some(reason);
+                        Vec::new()
+                    }
                 }
             }
             ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
@@ -623,6 +645,8 @@ impl Library {
                 .map(|f| paths::normalize(f))
                 .collect::<Result<_>>()?
         };
+        // Encryption changes the visible names and their protection together under the tree lock.
+        let guard = self.lock_tree();
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
@@ -654,6 +678,7 @@ impl Library {
                 out.extend(tasks.iter().filter(|t| matches(t, filter)).cloned());
             }
         }
+        drop(guard);
         out.sort_by(|a, b| {
             let due = |t: &TaskItem| t.due.clone().unwrap_or_else(|| "9999".to_owned());
             due(a)
