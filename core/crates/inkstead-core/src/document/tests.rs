@@ -1579,7 +1579,7 @@ fn an_older_note_never_replaces_a_newer_one() {
         eprintln!("SKIPPED (doesn't count): no PDFium for the pdfium feature.");
         return;
     }
-    let (_a_dir, a, _b_dir, _b_data, b) = two_devices("text.pdf");
+    let (a_dir, a, _b_dir, _b_data, b) = two_devices("text.pdf");
     let docs = ann_docs(&a, "text.pdf");
     let a_doc = a.open_document("text.pdf").unwrap();
     let h = a_doc
@@ -1614,7 +1614,8 @@ fn an_older_note_never_replaces_a_newer_one() {
             .unwrap()
             .note
     };
-    assert_eq!(note(&*a_doc), "CANARY-TEXT newer");
+    assert_eq!(note(&a_doc), "CANARY-TEXT newer");
+    let before = md_of(a_dir.path(), "text.pdf");
 
     // A's editor saves from "First": refused, and nothing changes.
     assert!(
@@ -1622,20 +1623,46 @@ fn an_older_note_never_replaces_a_newer_one() {
             .update_highlight_if(&h.id, "green", "Typed on A", "First")
             .unwrap()
     );
-    assert_eq!(note(&*a_doc), "CANARY-TEXT newer");
+    assert_eq!(note(&a_doc), "CANARY-TEXT newer");
     assert_eq!(a_doc.highlights()[0].color, color);
+    assert_eq!(md_of(a_dir.path(), "text.pdf"), before);
 
-    // From the current note it saves.
+    // From the current note it saves before an explicit save or close.
     assert!(
         a_doc
             .update_highlight_if(&h.id, "", "Typed on A", "CANARY-TEXT newer")
             .unwrap()
     );
-    assert_eq!(note(&*a_doc), "Typed on A");
+    assert_eq!(note(&a_doc), "Typed on A");
+    assert_eq!(a_doc.highlights()[0].color, color);
+    assert!(md_of(a_dir.path(), "text.pdf").contains("Typed on A"));
 
-    // A color change keeps the note as it is.
+    // A color change persists the new color and keeps the note as it is.
     a_doc.update_highlight_color(&h.id, "green").unwrap();
-    assert_eq!(note(&*a_doc), "Typed on A");
+    assert_eq!(note(&a_doc), "Typed on A");
+    assert_eq!(a_doc.highlights()[0].color, "#A5D6A7FF");
+    let saved = md_of(a_dir.path(), "text.pdf");
+    assert!(saved.contains("Typed on A"));
+    assert!(saved.contains(r##""color":"#A5D6A7FF""##));
+
+    // A successful conditional edit can persist both a note and a color change.
+    assert!(
+        a_doc
+            .update_highlight_if(&h.id, "pink", "Edited on A", "Typed on A")
+            .unwrap()
+    );
+    assert_eq!(note(&a_doc), "Edited on A");
+    assert_eq!(a_doc.highlights()[0].color, "#F48FB1FF");
+    let saved = md_of(a_dir.path(), "text.pdf");
+    assert!(saved.contains("Edited on A"));
+    assert!(saved.contains(r##""color":"#F48FB1FF""##));
+
+    assert!(a_doc.update_highlight_color("no-such-id", "green").is_err());
+    assert!(
+        a_doc
+            .update_highlight_color(&h.id, "invalid color")
+            .is_err()
+    );
     assert!(
         a_doc
             .update_highlight_if("no-such-id", "", "x", "")
