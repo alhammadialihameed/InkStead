@@ -2774,6 +2774,83 @@ fn a_new_page_inherits_its_notebooks_sealing_mark_before_the_setting() {
 }
 
 #[test]
+fn history_inherits_an_unopened_sealed_record_of_its_note() {
+    use crate::crdt::log::RecordKind;
+
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let id = d.lib.item_id("Private/Diary.md").unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let log = d.lib.log();
+    let sealed = log
+        .vault()
+        .seal(
+            &doc,
+            RecordKind::Update as u8,
+            &update_with("sealed on a peer"),
+        )
+        .unwrap();
+    log.append_sealed(&doc, &sealed).unwrap();
+    d.lib.lock_encryption().unwrap();
+    assert!(!log.vault().is_sealed(&doc));
+    assert!(!marks::has_any_mark(log, id.as_str()));
+
+    let canary = "CANARY-HISTORY-OF-AN-UNPROVEN-NOTE";
+    let list = crate::history::list_doc_id(&doc).unwrap();
+    for history in [&list, &format!("{list}:v-test")] {
+        assert!(matches!(
+            log.append(RecordKind::Update, history, &update_with(canary)),
+            Err(Error::Locked)
+        ));
+        log.append_remote(history, &update_with(canary)).unwrap();
+    }
+    assert!(!readable_anywhere(log.root(), canary));
+}
+
+#[test]
+fn page_history_inherits_its_notebooks_sealing_mark() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    let marker = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    marks::mark_sealed(marker.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(marker.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    let book = b.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let book_state = crate::crdt::stored_state(b.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    let list = crate::history::list_doc_id(&crate::doc::page::page_doc_id(&page)).unwrap();
+    let version = format!("{list}:v-test");
+    let canary = "CANARY-HISTORY-OF-A-PROTECTED-PAGE";
+    a.lib
+        .apply_remote_batch(&[
+            (marks::MARKS_DOC.to_owned(), mark),
+            (book_doc, book_state),
+            (list.clone(), update_with(canary)),
+            (version.clone(), update_with(canary)),
+        ])
+        .unwrap();
+    let log = a.lib.log();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(matches!(log.read_doc(&version), Err(Error::Locked)));
+
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(log.sealed_records(&list).unwrap().len(), 1);
+    assert_eq!(log.sealed_records(&version).unwrap().len(), 1);
+    assert!(!readable_anywhere(log.root(), canary));
+}
+
+#[test]
 fn a_page_without_membership_waits_encrypted_until_the_book_arrives() {
     let (a, id, _) = with_notebook();
     let b = Device::new();

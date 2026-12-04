@@ -448,7 +448,7 @@ impl Vault {
     }
 
     pub(crate) fn notebook_of_page(&self, doc: &str) -> Option<String> {
-        let page = doc.strip_prefix("page:")?;
+        let page = item_of(doc)?;
         self.read().page_notebooks.get(page).cloned()
     }
 

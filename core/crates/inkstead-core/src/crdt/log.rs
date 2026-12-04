@@ -529,6 +529,7 @@ pub(crate) static COMPACTION_DELIVERIES: Mutex<Vec<CompactionDelivery>> = Mutex:
 struct Index {
     files: HashMap<PathBuf, IndexedFile>,
     docs: HashMap<String, Vec<Loc>>,
+    sealings_by_item: HashMap<String, Vec<Loc>>,
     /// E5: for each sealed pack record's digest, the original sealed records it covers (from `Sources` records).
     sources: HashMap<u64, Vec<u64>>,
     built: bool,
@@ -538,6 +539,13 @@ struct Index {
 impl Index {
     fn locs(&self, doc: &str) -> &[Loc] {
         self.docs.get(doc).map(Vec::as_slice).unwrap_or_default()
+    }
+
+    fn item_sealings(&self, doc: &str) -> &[Loc] {
+        crate::vault::item_of(doc)
+            .and_then(|item| self.sealings_by_item.get(item))
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
     fn revision(&self, doc: &str) -> u64 {
@@ -581,6 +589,10 @@ impl Index {
                 locs.retain(|loc| loc.file.as_path() != path);
                 !locs.is_empty()
             });
+            self.sealings_by_item.retain(|_, locs| {
+                locs.retain(|loc| loc.file.as_path() != path);
+                !locs.is_empty()
+            });
         }
     }
 
@@ -614,7 +626,7 @@ impl Index {
         if !is_content(kind) {
             return;
         }
-        self.docs.entry(doc.to_owned()).or_default().push(Loc {
+        let loc = Loc {
             file: Arc::clone(&file.path),
             offset,
             len: (3 + doc.len() + data.len()) as u32,
@@ -622,7 +634,16 @@ impl Index {
             doc: Arc::from(doc),
             data_hash: blake3::hash(data),
             digest: record_digest(kind, data),
-        });
+        };
+        if kind == RecordKind::Sealed as u8
+            && let Some(item) = crate::vault::item_of(doc)
+        {
+            self.sealings_by_item
+                .entry(item.to_owned())
+                .or_default()
+                .push(loc.clone());
+        }
+        self.docs.entry(doc.to_owned()).or_default().push(loc);
     }
 
     fn update_file(&mut self, path: &Path) -> Result<bool> {
@@ -703,12 +724,13 @@ impl ProtectionView {
     }
 
     /// A protected set entry (including encrypted ancestors), an outstanding sealing mark, or any
-    /// sealed record without a covering opening requires encryption. So does a newer sealing outside
+    /// sealed record for any document of the item without a covering opening requires encryption.
+    /// So does a newer sealing outside
     /// a pending migration's proof. Notebook protection applies to its pages. Incomplete evidence
     /// or unknown ownership defers the write.
     fn decide(&self, vault: &Vault, index: &Index, doc: &str, classified: bool) -> Protection {
         let requires_sealing = |doc: &str| {
-            let locs = index.locs(doc);
+            let locs = index.item_sealings(doc);
             vault.is_sealed(doc)
                 || self.sealing_unopened(doc, locs)
                 || self.has_new_sealing(doc, locs)
@@ -1293,7 +1315,7 @@ impl CrdtLog {
         self.refresh_locked(&mut index)?;
         Ok(self
             .protection_view(&index)?
-            .sealing_unopened(doc_id, index.locs(doc_id)))
+            .sealing_unopened(doc_id, index.item_sealings(doc_id)))
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
