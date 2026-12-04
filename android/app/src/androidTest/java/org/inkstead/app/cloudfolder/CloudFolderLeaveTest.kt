@@ -202,6 +202,34 @@ class CloudFolderLeaveTest {
     }
 
     @Test
+    fun restoringWhileWaitingDoesNotRestoreTheBusyState() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Main) {
+            CloudFolderSync.whileNoRun {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        try {
+            val restoration = StateRestorationTester(compose)
+            restoration.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+            compose.onNodeWithTag("locationUseDevice").performScrollTo().performClick()
+            compose.onNodeWithTag("locationUseDevice").assertIsNotEnabled()
+
+            restoration.emulateSavedInstanceStateRestore()
+
+            compose.onNodeWithTag("locationUseDevice").assertIsEnabled()
+            compose.onNodeWithTag("locationLeave").assertDoesNotExist()
+            assertEquals(location, locations.current)
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
+    }
+
+    @Test
     fun unreadableKeptTextIsReportedAndRetainedBeforeTheNextWrite() {
         val badText = "{broken"
         preferences.edit().putString("cloudFolderKept", badText).commit()

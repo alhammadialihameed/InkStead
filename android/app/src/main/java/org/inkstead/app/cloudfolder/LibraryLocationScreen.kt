@@ -98,7 +98,8 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var pickedFor by rememberSaveable { mutableStateOf<Pick?>(null) }
     var name by rememberSaveable { mutableStateOf(CloudFolderText.DEFAULT_NAME) }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    // The operation belongs to this composition, so its progress does too.
+    var busy by remember { mutableStateOf(false) }
     var failureMessage by rememberSaveable { mutableStateOf<Int?>(null) }
     // Leaving a working copy whose changes aren't proven to be in the cloud folder asks first.
     var leaveAsk by remember { mutableStateOf<Leave?>(null) }
