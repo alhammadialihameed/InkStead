@@ -236,6 +236,23 @@ pub(crate) fn has_age_header(bytes: &[u8]) -> bool {
     looks_like_age(bytes) && age::Decryptor::new(age::armor::ArmoredReader::new(bytes)).is_ok()
 }
 
+/// Evidence of sealed framing even when the rest of the header is unavailable.
+pub(crate) fn has_age_framing(bytes: &[u8]) -> bool {
+    let mut lines = bytes.splitn(2, |&byte| byte == b'\n');
+    let line = lines.next().unwrap_or_default();
+    let rest = lines.next().unwrap_or_default();
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    let prefixes: &[&[u8]] = match line {
+        b"age-encryption.org/v1" => &[b"-> ", b"--- "],
+        // Base64 of the binary version line, up to its newline.
+        b"-----BEGIN AGE ENCRYPTED FILE-----" => &[b"YWdlLWVuY3J5cHRpb24ub3JnL3Yx"],
+        _ => return false,
+    };
+    prefixes
+        .iter()
+        .any(|prefix| rest.starts_with(prefix) || prefix.starts_with(rest))
+}
+
 fn damaged(what: &str, path: &Path, e: impl std::fmt::Display) -> Error {
     Error::Format {
         path: path.to_owned(),

@@ -1621,18 +1621,25 @@ fn a_reminder_in_a_sealed_note_is_unknown_after_listing() {
         .unwrap();
     let sealed = lib.encrypt_item(&path).unwrap();
     assert!(!dir.path().join(path).exists());
-    assert!(dir.path().join(sealed.path).is_file());
+    assert!(dir.path().join(&sealed.path).is_file());
     let result = lib
         .reminder_task(&reminder.library_id, &reminder.task_id)
         .unwrap();
     assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: sealed.path,
+            reason: UnreadReason::Protected,
+        }]
+    );
 }
 
-#[test]
-fn a_sealed_note_replacing_the_plain_file_is_reported_as_protected() {
+fn armored_note(lib: &Library) -> Vec<u8> {
     use std::io::Write;
 
-    let (dir, _a, lib) = lib();
     lib.set_up_encryption("correct horse battery staple", false)
         .unwrap();
     let cipher = lib.log().vault().encrypt_file(b"Private").unwrap();
@@ -1641,6 +1648,13 @@ fn a_sealed_note_replacing_the_plain_file_is_reported_as_protected() {
     armor.write_all(&cipher).unwrap();
     let sealed = armor.finish().unwrap();
     assert!(std::str::from_utf8(&sealed).is_ok());
+    sealed
+}
+
+#[test]
+fn a_sealed_note_replacing_the_plain_file_is_reported_as_protected() {
+    let (dir, _a, lib) = lib();
+    let sealed = armored_note(&lib);
     let line = "- [ ] Private (@2030-01-01 09:00 UTC)\n";
     let plain = format!("{line:<width$}", width = sealed.len());
     let path = write(&lib, "", "Diary", &plain);
@@ -1661,6 +1675,35 @@ fn a_sealed_note_replacing_the_plain_file_is_reported_as_protected() {
             reason: UnreadReason::Protected,
         }]
     );
+}
+
+#[test]
+fn a_truncated_sealed_replacement_keeps_the_reminder_unknown() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let sealed = armored_note(&lib);
+    let first_line = sealed.iter().position(|&byte| byte == b'\n').unwrap();
+    let abs = dir.path().join(&path);
+    for truncated in [
+        &sealed[..first_line + 13],
+        b"age-encryption.org/v1\n-> X25519".as_slice(),
+    ] {
+        std::fs::write(&abs, truncated).unwrap();
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty());
+        assert_eq!(
+            list.unread,
+            vec![Unread {
+                path: path.clone(),
+                reason: UnreadReason::Unreadable,
+            }]
+        );
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    }
 }
 
 #[test]

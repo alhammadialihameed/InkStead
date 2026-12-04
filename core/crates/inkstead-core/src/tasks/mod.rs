@@ -481,6 +481,9 @@ fn read_task_source(
     if crate::vault::has_age_header(&bytes) {
         return Err(UnreadReason::Protected);
     }
+    if crate::vault::has_age_framing(&bytes) {
+        return Err(unread);
+    }
     Ok(bytes)
 }
 
