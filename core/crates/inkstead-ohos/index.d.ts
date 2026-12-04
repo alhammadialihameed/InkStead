@@ -720,6 +720,10 @@ export class InkDocument {
     quote: string, color: string, note: string): Highlight;
   /** An empty color keeps it. */
   updateHighlight(id: string, color: string, note: string): void;
+  /** Changes the note only while it is still `expected`, and the color (empty keeps it). False when the note changed. */
+  updateHighlightIf(id: string, color: string, note: string, expected: string): boolean;
+  /** Changes only the color; the note stays as it is. */
+  updateHighlightColor(id: string, color: string): void;
   /** Turns a highlight into `underline` or `strikethrough`, or back to `highlight`. Notes keep their kind. */
   setHighlightKind(id: string, kind: string): void;
   deleteHighlight(id: string): void;

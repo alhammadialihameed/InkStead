@@ -3005,6 +3005,30 @@
       "value": "«ابحث عن» يعمل مع كلمة أو عبارة قصيرة"
     },
     {
+      "name": "comment_not_saved",
+      "value": "لم يُحفظ تعليقك بعد. حاول مرة أخرى، أو انسخه."
+    },
+    {
+      "name": "comment_kept",
+      "value": "لم يُحفظ تعليقك. يبقى محفوظًا حتى تفتحه مرة أخرى، ما دام Inkstead مفتوحًا."
+    },
+    {
+      "name": "comment_changed_title",
+      "value": "تغيّر هذا التعليق في مكان آخر."
+    },
+    {
+      "name": "comment_show_other",
+      "value": "عرض النص الآخر"
+    },
+    {
+      "name": "comment_replace",
+      "value": "استبداله بنصي"
+    },
+    {
+      "name": "comment_copy_mine",
+      "value": "نسخ نصي"
+    },
+    {
       "name": "library_closed_title",
       "value": "تعذّر على Inkstead فتح مكتبتك"
     },
