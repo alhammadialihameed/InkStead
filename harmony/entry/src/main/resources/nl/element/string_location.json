@@ -69,6 +69,10 @@
       "value": "Terug naar de map"
     },
     {
+      "name": "loc_reopen_failed",
+      "value": "De bibliotheek in deze map kon niet worden geopend."
+    },
+    {
       "name": "loc_pick_again",
       "value": "Kies de map opnieuw"
     },

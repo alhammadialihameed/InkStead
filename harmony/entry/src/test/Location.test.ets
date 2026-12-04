@@ -4,6 +4,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import { CloudFolderStatus } from 'libinkstead_ohos.so';
 import {
   DEFAULT_LIBRARY_NAME,
+  FolderPermission,
   folderName,
   indexDirName,
   libraryFolderName,
@@ -52,6 +53,27 @@ export default function locationTest() {
   });
 
   describe('LocationModel', () => {
+    it('goingBackKeepsActivatedPermissionOnlyAfterOpeningTheFolder', 0, async () => {
+      const permission = new FolderPermission();
+      permission.kept = false;
+      const library = new StubLibrary();
+      let activated = false;
+      const activate = async (): Promise<boolean> => {
+        activated = true;
+        return true;
+      };
+      const missing = await permission.restore(activate, () => undefined);
+      expect(missing === undefined).assertTrue();
+      expect(permission.kept).assertFalse();
+      activated = false;
+      const opened = await permission.restore(activate, () => activated ? library : undefined);
+      expect(opened === library).assertTrue();
+      expect(permission.kept).assertTrue();
+      const temporary = await permission.restore(async () => false, () => library);
+      expect(temporary === library).assertTrue();
+      expect(permission.kept).assertFalse();
+    });
+
     it('readsThePathOfAPickerUri', 0, () => {
       expect(pathFromFileUri('file://docs/storage/Users/currentUser/Documents/Inkstead'))
         .assertEqual('/storage/Users/currentUser/Documents/Inkstead');

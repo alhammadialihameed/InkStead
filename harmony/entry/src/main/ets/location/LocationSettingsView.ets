@@ -317,15 +317,20 @@ export struct LocationSettingsView {
     }
     const context = getContext(this);
     this.busy = true;
-    LibraryLocation.goBackToFolder(context).then(() => {
+    LibraryLocation.goBackToFolder(context).then((opened: boolean) => {
       this.busy = false;
+      if (!opened) {
+        this.toast($r('app.string.loc_lost'));
+        this.reload();
+        return;
+      }
       SyncCenter.restart(context);
       this.reload();
       this.onLibraryChanged();
     }).catch((e: Error) => {
       this.busy = false;
-      hilog.error(0x0000, 'Inkstead', 'location: going back failed: %{public}s', e.message);
-      this.toast($r('app.string.loc_failed', e.message));
+      hilog.error(0x0000, 'Inkstead', 'location: going back failed: %{public}s', errorText(e));
+      this.toast($r('app.string.loc_reopen_failed'));
       this.reload();
     });
   }
