@@ -43,22 +43,22 @@ class LibrarySwitchTest {
     }
 
     @Test
-    fun openingASharedLibraryKeepsTheCloudWorkingCopy() = runBlocking {
+    fun openingASharedLibraryReportsAVisitToTheCloudFolder() = runBlocking {
         val original = folder.newFolder("cloud")
         val shared = folder.newFolder("shared")
         val destination = shared.resolve("other").apply { mkdir() }
-        var kept = 0
+        val sharedVisits = mutableListOf<Boolean>()
         val repository = InkRepository(
             StubCore(), original.path, null, { null }, { it.run() },
             sharedLibrariesDir = shared,
             cloudFolderOpen = true,
-            leftCloudFolder = { kept++ },
+            leftCloudFolder = { sharedVisits += it },
         )
 
         repository.openExisting(destination.path)
 
         assertEquals(destination.path, repository.libraryRoot)
-        assertEquals(1, kept)
+        assertEquals(listOf(true), sharedVisits)
     }
 
 }

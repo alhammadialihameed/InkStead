@@ -358,9 +358,11 @@ object CloudFolderSync {
 
     /** Reads the kept copies again: another library switch may have added one. Main thread. */
     fun refreshKept() {
-        if (locations?.current == null && location != null) clearLocation()
-        kept = locations?.kept.orEmpty()
-        keptUnreadable = locations?.keptReadable == false
+        val records = locations
+        val current = records?.current
+        if (current == null && location != null) clearLocation()
+        kept = records?.kept.orEmpty().filterNot { it.location.workingCopy == current?.workingCopy }
+        keptUnreadable = records?.keptReadable == false
     }
 
     private fun clearLocation() {
@@ -377,6 +379,8 @@ object CloudFolderSync {
     suspend fun giveUpAccess(copy: KeptCopy): Boolean = whileNoRun {
         val app = app ?: return@whileNoRun false
         val records = locations ?: return@whileNoRun false
+        // My library still uses the grant while a shared library is open.
+        if (records.current?.workingCopy == copy.location.workingCopy) return@whileNoRun false
         try {
             withContext(Dispatchers.IO) {
                 records.updateKept { KeptCopies.withoutAccess(it, copy.location.workingCopy) }
@@ -394,12 +398,8 @@ object CloudFolderSync {
     /** A shared library leaves the cloud folder available as this device's own library. */
     internal suspend fun leaveForOtherLibrary(records: LibraryLocations, forSharedLibrary: Boolean) {
         if (leavingItself) return
-        withContext(Dispatchers.IO) {
-            if (forSharedLibrary) {
-                records.current?.let { records.keep(it) }
-            } else {
-                records.leave(proven = false)
-            }
+        if (!forSharedLibrary) {
+            withContext(Dispatchers.IO) { records.leave(proven = false) }
         }
         withContext(Dispatchers.Main.immediate) {
             clearLocation()
@@ -618,13 +618,16 @@ object CloudFolderSync {
     }
 
     /** Goes back to the library on this device. The old copy stays on disk. */
-    suspend fun useDeviceLibrary(keepCopy: Boolean): Boolean {
+    suspend fun useDeviceLibrary(keepCopy: Boolean): Boolean = useDeviceLibrary(keepCopy, ::provenNow)
+
+    /** Rechecks [proofNow] under the switch lock before leaving the working copy. */
+    internal suspend fun useDeviceLibrary(keepCopy: Boolean, proofNow: suspend () -> Boolean): Boolean {
         val app = app ?: return keepCopy
         val repository = repository ?: return keepCopy
         return whileNoRun {
             savedEverything(repository)
             val old = locations?.current
-            val keep = KeptCopies.keepsCopy(keepCopy) { provenNow() }
+            val keep = KeptCopies.keepsCopy(keepCopy, proofNow)
             leavingItself = true
             try {
                 repository.openDeviceLibrary {

@@ -96,10 +96,7 @@ class InkRepository(
     cloudFolderOpen: Boolean = false,
     /** The library on this device, for going back from a cloud folder. */
     private val deviceLibraryDir: () -> File = { File(libraryPath) },
-    /**
-     * Forgets the cloud folder once another library (this device's, a joined one) is opened. Its working copy isn't
-     * proven to be copied then, so the app keeps it on the list of kept copies; it is never deleted.
-     */
+    /** Pauses the cloud folder during a shared visit or saves its working copy to the kept list before replacing My library. */
     private val leftCloudFolder: suspend (forSharedLibrary: Boolean) -> Unit = {},
     private val resumedCloudFolder: suspend () -> Unit = {},
     /**
@@ -738,7 +735,7 @@ class InkRepository(
 
     private suspend fun install(dir: File, handle: InkLibraryHandle, remember: Boolean = true, cloud: Boolean = false) {
         val shared = isSharedLibrary(dir.absolutePath)
-        // Keep the old copy before replacing the repository's library. A failed write aborts the switch.
+        // Update the cloud-folder state before replacing the open library. A failed write aborts the switch.
         if (!cloud) leftCloudFolder(shared)
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {

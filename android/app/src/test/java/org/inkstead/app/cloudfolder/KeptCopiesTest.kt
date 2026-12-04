@@ -3,6 +3,7 @@
 package org.inkstead.app.cloudfolder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,6 +47,15 @@ class KeptCopiesTest {
         // A list that reads keeps nothing aside.
         val (_, none) = KeptCopies.update(text) { KeptCopies.add(it, second, 20L) }
         assertEquals(null, none)
+    }
+
+    @Test
+    fun oneMalformedEntryMakesTheWholeKeptListUnreadable() {
+        val valid = """{"tree":"content://tree/a","copy":"/data/libraries/Inkstead"}"""
+        val badElements = listOf("null", """{"copy":"/data/libraries/Notes"}""", """{"tree":"content://tree/b"}""")
+        for (bad in badElements) {
+            assertNull(KeptCopies.read("[$valid,$bad]"))
+        }
     }
 
     /** Leaving without a copy needs the proof again in the same hold as the switch; anything else keeps the copy. */

@@ -2,9 +2,12 @@
 
 package org.inkstead.app.cloudfolder
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,6 +58,7 @@ class CloudFolderLeaveTest {
     private lateinit var repository: InkRepository
     private lateinit var location: LibraryLocation
     private lateinit var live: InkRepository
+    private val permissionReleases = mutableListOf<Pair<Uri, Int>>()
 
     @Before
     fun openFixture() = runBlocking {
@@ -64,14 +68,27 @@ class CloudFolderLeaveTest {
         val workingCopy = File(directory, "copy").apply { mkdir() }
         location = LibraryLocation("content://inkstead.test/tree/fixture", "", workingCopy.path, "Fixture", null)
         locations.current = location
+        val core = StubCore()
         repository = InkRepository(
-            StubCore(), workingCopy.path, null, { null }, { it.run() },
+            core, workingCopy.path, null, { null }, { it.run() },
+            sharedLibrariesDir = File(directory, "shared"),
+            cloudFolderWorkingCopy = { locations.current?.workingCopy?.let(::File) },
+            cloudFolder = { StubCloudFolder { path -> core.openLibrary(path, null) } },
             cloudFolderOpen = true,
             deviceLibraryDir = { File(directory, "device") },
+            leftCloudFolder = { shared -> CloudFolderSync.leaveForOtherLibrary(locations, shared) },
+            resumedCloudFolder = { CloudFolderSync.resumeOwnCloudFolder() },
+            switchGate = { switch -> CloudFolderSync.whileNoRun(switch) },
         )
+        val resolver = object : ContentResolver(target) {
+            override fun releasePersistableUriPermission(uri: Uri, modeFlags: Int) {
+                permissionReleases += uri to modeFlags
+            }
+        }
         val context = object : ContextWrapper(target) {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = preferences
+            override fun getContentResolver(): ContentResolver = resolver
         }
         live = InkRepository.shared(target)
         withContext(Dispatchers.Main) {
@@ -158,14 +175,79 @@ class CloudFolderLeaveTest {
     @Test
     fun givingUpAccessAfterAKeptWriteFailureLeavesTheEntryAndDoesNotThrow() = runBlocking {
         withContext(Dispatchers.Main) {
-            locations.keep(location)
+            locations.keep(location.copy(treeUri = "content://inkstead.test/tree/older", workingCopy = File(directory, "older").path))
             CloudFolderSync.refreshKept()
             preferences.rejectCommit = true
             val result = runCatching { CloudFolderSync.giveUpAccess(CloudFolderSync.kept.single()) }
 
             assertNull("the screen must be able to report the write failure", result.exceptionOrNull())
+            assertEquals(false, result.getOrThrow())
             assertTrue(locations.kept.single().permissionKept)
             assertTrue(CloudFolderSync.kept.single().permissionKept)
+            assertTrue(permissionReleases.isEmpty())
+        }
+    }
+
+    @Test
+    fun openingASharedLibraryShowsNoKeptDuplicateOrGiveUpAction() = runBlocking {
+        withContext(Dispatchers.Main) {
+            openSharedLibrary()
+            assertNull(CloudFolderSync.location)
+            assertEquals(location, locations.current)
+            assertEquals(location.workingCopy, repository.ownLibraryPath)
+        }
+        compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+        compose.onNodeWithTag("locationKept").assertDoesNotExist()
+        compose.onNodeWithTag("locationGiveUp").assertDoesNotExist()
+        assertTrue("visiting a shared library must not store the own copy as kept", locations.kept.isEmpty())
+    }
+
+    @Test
+    fun currentWorkingCopyCannotGiveUpAccessEvenIfAStaleRowExists() = runBlocking {
+        withContext(Dispatchers.Main) {
+            openSharedLibrary()
+            locations.keep(location)
+            CloudFolderSync.refreshKept()
+        }
+        compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+        compose.onNodeWithTag("locationGiveUp").assertDoesNotExist()
+        withContext(Dispatchers.Main) {
+            assertFalse(CloudFolderSync.giveUpAccess(locations.kept.single()))
+            assertTrue(locations.kept.single().permissionKept)
+            assertEquals(location, locations.current)
+            assertTrue(permissionReleases.isEmpty())
+        }
+    }
+
+    @Test
+    fun returningFromASharedLibraryAndLeavingCleanlyReleasesItsGrant() = runBlocking {
+        withContext(Dispatchers.Main) {
+            openSharedLibrary()
+            repository.openOwnLibrary()
+            assertEquals(location.workingCopy, repository.libraryRoot)
+            assertTrue(repository.inCloudFolder)
+            assertEquals(location, CloudFolderSync.location)
+
+            assertFalse(CloudFolderSync.useDeviceLibrary(keepCopy = false) { true })
+
+            assertEquals(listOf(Uri.parse(location.treeUri) to READ_WRITE), permissionReleases)
+            assertNull(locations.current)
+            assertNull(CloudFolderSync.location)
+            assertTrue(locations.kept.isEmpty())
+            assertTrue(File(location.workingCopy).isDirectory)
+        }
+    }
+
+    @Test
+    fun givingUpAccessToAnAbandonedCopyReleasesItsGrantAfterUpdatingKeptState() = runBlocking {
+        withContext(Dispatchers.Main) {
+            locations.leave(proven = false)
+            CloudFolderSync.refreshKept()
+
+            assertTrue(CloudFolderSync.giveUpAccess(CloudFolderSync.kept.single()))
+
+            assertFalse(locations.kept.single().permissionKept)
+            assertEquals(listOf(Uri.parse(location.treeUri) to READ_WRITE), permissionReleases)
         }
     }
 
@@ -237,8 +319,38 @@ class CloudFolderLeaveTest {
         assertFalse(locations.keptReadable)
         locations.keep(location)
 
+        assertFalse(locations.keptReadable)
         assertTrue(preferences.all.any { (key, value) -> key.startsWith("cloudFolderKeptUnread.") && value == badText })
         assertEquals(listOf(location), locations.kept.map { it.location })
+    }
+
+    @Test
+    fun anUnreadableKeptListPreventsReleasingAnOtherwiseUnusedGrant() {
+        locations.current = null
+        preferences.edit().putString("cloudFolderKept", "{broken").commit()
+        val tree = "content://inkstead.test/tree/unlisted"
+        val released = mutableListOf<String>()
+
+        locations.releaseUnusedTree(tree) { released += tree }
+        locations.keep(location)
+        locations.releaseUnusedTree(tree) { released += tree }
+
+        assertTrue(released.isEmpty())
+    }
+
+    @Test
+    fun aFailedKeptWriteRollsBackTheListAndItsUnreadableBackup() {
+        val badText = "{broken"
+        preferences.edit().putString("cloudFolderKept", badText).commit()
+        preferences.rejectCommit = true
+
+        val failure = runCatching { locations.keep(location) }.exceptionOrNull()
+
+        assertTrue(failure is IOException)
+        assertEquals(badText, preferences.getString("cloudFolderKept", null))
+        assertTrue(preferences.all.keys.none { it.startsWith("cloudFolderKeptUnread.") })
+        assertFalse(locations.keptReadable)
+        assertEquals(location, locations.current)
     }
 
     @Test
@@ -273,6 +385,13 @@ class CloudFolderLeaveTest {
         assertEquals(listOf(location.treeUri), released)
     }
 
+    private suspend fun openSharedLibrary() {
+        val shared = File(repository.sharedLibrariesDir, "visit").apply { mkdirs() }
+        repository.openExisting(shared.path)
+        assertEquals(shared.path, repository.libraryRoot)
+        assertFalse(repository.inCloudFolder)
+    }
+
     private class TestPreferences(private val stored: SharedPreferences) : SharedPreferences by stored {
         var rejectCommit = false
 
@@ -283,8 +402,17 @@ class CloudFolderLeaveTest {
                     editor.putString(key, value)
                 }
 
-                override fun commit(): Boolean = !rejectCommit && editor.commit()
+                override fun commit(): Boolean {
+                    if (!rejectCommit) return editor.commit()
+                    // A disk failure can still publish the edit to in-memory readers.
+                    editor.apply()
+                    return false
+                }
             }
         }
+    }
+
+    private companion object {
+        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }
