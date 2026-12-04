@@ -3,6 +3,7 @@ import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { Hypium } from '@ohos/hypium';
+import closedCloudLibraryStartTest from '../test/ClosedCloudLibraryStart.test';
 import testsuite from '../test/List.test';
 
 const ON_DESTROY_ERROR = -2;
@@ -22,7 +23,11 @@ export default class TestAbility extends UIAbility {
     let abilityDelegatorArguments: abilityDelegatorRegistry.AbilityDelegatorArgs;
     abilityDelegatorArguments = abilityDelegatorRegistry.getArguments();
     hilog.info(0x0000, 'testTag', '%{public}s', 'start run testcase!!!');
-    Hypium.hypiumTest(this.abilityDelegator, abilityDelegatorArguments, testsuite);
+    // This class starts with an unavailable picked folder in a dedicated device profile.
+    const selected = abilityDelegatorArguments.parameters['-s class'];
+    const suite = typeof selected === 'string' && selected.split('#')[0] === 'ClosedCloudLibraryStart' ?
+      closedCloudLibraryStartTest : testsuite;
+    Hypium.hypiumTest(this.abilityDelegator, abilityDelegatorArguments, suite);
   }
 
   onDestroy() {
