@@ -6,8 +6,12 @@
 //! outside Inkstead, SYN-02), where each manifest item is on disk, the sync
 //! outbox (SYN-05) and small values such as the server position.
 //!
-//! Everything here can be rebuilt: deleting the file loses no notes. A
-//! library opened without an app data folder keeps the cache in memory.
+//! The outbox holds changes not sent yet and the file records hold merge
+//! bases, so a cache is never removed. A cache that SQLite shows is damaged
+//! is moved aside and kept (`<name>.unreadable-<time>`) and a new one is
+//! started, which [`Cache::moved_aside`] reports. Any other open error
+//! (busy, locked, no permission) fails and keeps every file. A library
+//! opened without an app data folder keeps the cache in memory.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,7 +21,12 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Error, IoContext, Result};
 
-/// Version of the cache tables. A file with another version is rebuilt.
+/// Version of the cache tables. A file with another version is kept and
+/// refused, never rebuilt.
+///
+/// When this is raised, a cache of an older version must be migrated, or
+/// moved aside and kept, and never refused: otherwise everyone who updates
+/// can't open their library any more.
 const SCHEMA: i64 = 1;
 
 /// The file name inside `<app-data>/libraries/<library-id>/`.
@@ -58,30 +67,172 @@ pub struct OutboxEntry {
 pub struct Cache {
     conn: Mutex<Connection>,
     path: Option<PathBuf>,
+    /// Where a damaged cache was moved when this one was started.
+    moved_aside: Option<PathBuf>,
 }
 
 fn sql(e: rusqlite::Error) -> Error {
     Error::Index(format!("cache: {e}"))
 }
 
+/// Why opening a local SQLite file failed.
+pub(crate) enum OpenFail {
+    /// SQLite showed the file is damaged or isn't a database.
+    Damaged(String),
+    /// Busy or locked by another connection: it may work in a moment.
+    Busy(String),
+    /// Anything else, or a file this version refuses: returned as it is.
+    Refused(Error),
+}
+
+/// How long one open attempt waits for a busy file, and how many attempts.
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+const OPEN_ATTEMPTS: u32 = 3;
+
+impl OpenFail {
+    /// Sorts a SQLite error: damage and busy apart, the rest refused as
+    /// "couldn't open this library's local data".
+    pub(crate) fn from_sql(path: &Path, e: rusqlite::Error) -> OpenFail {
+        use rusqlite::ErrorCode as C;
+        match e.sqlite_error_code() {
+            Some(C::NotADatabase | C::DatabaseCorrupt) => OpenFail::Damaged(e.to_string()),
+            Some(C::DatabaseBusy | C::DatabaseLocked) => OpenFail::Busy(e.to_string()),
+            _ => OpenFail::Refused(local_data_error(path, &e.to_string())),
+        }
+    }
+}
+
+fn local_data_error(path: &Path, why: &str) -> Error {
+    Error::Io {
+        path: path.to_path_buf(),
+        source: std::io::Error::other(format!("couldn't open this library's local data: {why}")),
+    }
+}
+
+/// Opens the SQLite file at `path` with `open`. Busy or locked: tried again
+/// a few times, then "try again later", with every file kept. Damaged: the
+/// file and its `-wal` and `-shm` are moved aside and kept as
+/// `<name>.unreadable-<time>`, and a new file is opened; the second value
+/// says where they went. Nothing is ever removed.
+pub(crate) fn open_keeping<T>(
+    path: &Path,
+    open: impl Fn(&Path) -> std::result::Result<T, OpenFail>,
+) -> Result<(T, Option<PathBuf>)> {
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        match open(path) {
+            Ok(c) => return Ok((c, None)),
+            Err(OpenFail::Refused(e)) => return Err(e),
+            Err(OpenFail::Busy(why)) => {
+                if attempt >= OPEN_ATTEMPTS {
+                    return Err(local_data_error(
+                        path,
+                        &format!("it's in use, try again in a moment ({why})"),
+                    ));
+                }
+                std::thread::sleep(BUSY_WAIT);
+            }
+            Err(OpenFail::Damaged(why)) => {
+                let aside =
+                    move_aside(path).map_err(|e| local_data_error(path, &format!("{why}; {e}")))?;
+                return match open(path) {
+                    Ok(c) => Ok((c, Some(aside))),
+                    Err(OpenFail::Refused(e)) => Err(e),
+                    Err(OpenFail::Busy(why) | OpenFail::Damaged(why)) => {
+                        Err(local_data_error(path, &why))
+                    }
+                };
+            }
+        }
+    }
+}
+
+/// Moves a damaged SQLite file, with its `-wal` and `-shm` first, to
+/// `<name>.unreadable-<time>`, all or nothing: when a rename fails, the
+/// ones done are put back, so a file and its log are never split, and no
+/// new file is started.
+fn move_aside(path: &Path) -> std::io::Result<PathBuf> {
+    let aside = PathBuf::from(format!(
+        "{}.unreadable-{}",
+        path.display(),
+        crate::util::now_ms()
+    ));
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for suffix in ["-wal", "-shm", ""] {
+        let from = PathBuf::from(format!("{}{suffix}", path.display()));
+        if !from.exists() {
+            continue;
+        }
+        let to = PathBuf::from(format!("{}{suffix}", aside.display()));
+        if let Err(e) = rename_for_move(&from, &to) {
+            for (from, to) in moved.iter().rev() {
+                let _ = move_to_new_name(to, from);
+            }
+            return Err(e);
+        }
+        moved.push((from, to));
+    }
+    // Only that it happened, never where: the log holds no paths.
+    crate::crash::log_event("local_data.moved_aside", None);
+    Ok(aside)
+}
+
+/// Gives `from` the new name `to`, never over a file that has that name:
+/// a hard link makes the new name (refused when it's taken), then the old
+/// name goes. Where a folder takes no hard links, it's renamed only when
+/// nothing has the new name.
+fn move_to_new_name(from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(from, to) {
+        Ok(()) => std::fs::remove_file(from).inspect_err(|_| {
+            // The old name stays, so the new one goes again: one name, as before.
+            let _ = std::fs::remove_file(to);
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        Err(_) if std::fs::symlink_metadata(to).is_ok() => Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "the name is taken",
+        )),
+        Err(_) => std::fs::rename(from, to),
+    }
+}
+
+#[cfg(not(test))]
+fn rename_for_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    move_to_new_name(from, to)
+}
+
+/// In tests, renaming the one path a test names fails.
+#[cfg(test)]
+fn rename_for_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    if tests::RENAME_FAILS.with(|f| f.borrow().as_deref() == Some(from)) {
+        return Err(std::io::Error::other("this rename fails in the test"));
+    }
+    move_to_new_name(from, to)
+}
+
 impl Cache {
-    /// Opens `<dir>/crdt-cache.sqlite`, creating or rebuilding it.
+    /// Opens `<dir>/crdt-cache.sqlite`, creating it when there is none.
+    /// Another version of Inkstead's cache is refused and kept. A damaged
+    /// one is moved aside and kept, and a new one started
+    /// ([`Cache::moved_aside`]). Any other error fails, with every file
+    /// kept.
     pub fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(CACHE_FILE);
-        let conn = match Self::open_file(&path) {
-            Ok(c) => c,
-            Err(_) => {
-                for suffix in ["", "-wal", "-shm"] {
-                    let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
-                }
-                Self::open_file(&path)?
-            }
-        };
+        let (conn, moved_aside) = open_keeping(&path, Self::open_file)?;
         Ok(Cache {
             conn: Mutex::new(conn),
             path: Some(path),
+            moved_aside,
         })
+    }
+
+    /// Where a damaged cache was moved and kept when this one was started;
+    /// `None` when the cache opened as it was. The app says so: changes
+    /// that weren't sent yet may be in it.
+    pub fn moved_aside(&self) -> Option<&Path> {
+        self.moved_aside.as_deref()
     }
 
     /// A cache that lives only as long as the library is open.
@@ -91,30 +242,60 @@ impl Cache {
         Ok(Cache {
             conn: Mutex::new(conn),
             path: None,
+            moved_aside: None,
         })
     }
 
-    fn open_file(path: &Path) -> Result<Connection> {
-        let conn = Connection::open(path).map_err(sql)?;
+    fn open_file(path: &Path) -> std::result::Result<Connection, OpenFail> {
+        let fail = |e| OpenFail::from_sql(path, e);
+        let conn = Connection::open(path).map_err(fail)?;
+        conn.busy_timeout(BUSY_WAIT).map_err(fail)?;
+        // Nothing is written before the version is known, not even a
+        // checkpoint when a refused cache is closed: it keeps every byte.
+        conn.set_db_config(
+            rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+            true,
+        )
+        .map_err(fail)?;
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(fail)?;
+        if version > SCHEMA {
+            return Err(OpenFail::Refused(Error::NewerVersion {
+                path: path.to_path_buf(),
+                version: version as u64,
+            }));
+        }
+        if version != 0 && version != SCHEMA {
+            return Err(OpenFail::Refused(Error::Format {
+                path: path.to_path_buf(),
+                message: "made by another version of Inkstead".into(),
+            }));
+        }
+        conn.set_db_config(
+            rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+            false,
+        )
+        .map_err(fail)?;
         conn.pragma_update(None, "journal_mode", "WAL")
-            .map_err(sql)?;
+            .map_err(fail)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
-            .map_err(sql)?;
+            .map_err(fail)?;
         // The base text of a note that gets encrypted must not stay behind
         // in freed pages (SYN-23).
         conn.pragma_update(None, "secure_delete", "ON")
-            .map_err(sql)?;
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(sql)?;
-        if version != 0 && version != SCHEMA {
-            return Err(Error::Index("cache: other version".into()));
-        }
-        Self::init(&conn)?;
+            .map_err(fail)?;
+        Self::init_sql(&conn).map_err(fail)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(fail)?;
         Ok(conn)
     }
 
     fn init(conn: &Connection) -> Result<()> {
+        Self::init_sql(conn).map_err(sql)
+    }
+
+    fn init_sql(conn: &Connection) -> rusqlite::Result<()> {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
              CREATE TABLE IF NOT EXISTS mat_items (
@@ -129,10 +310,8 @@ impl Cache {
                  created INTEGER NOT NULL, msg INTEGER NOT NULL DEFAULT 0);
              CREATE TABLE IF NOT EXISTS authors (
                  client INTEGER PRIMARY KEY, device BLOB NOT NULL);",
-        )
-        .map_err(sql)?;
-        conn.pragma_update(None, "user_version", SCHEMA)
-            .map_err(sql)?;
+        )?;
+        conn.pragma_update(None, "user_version", SCHEMA)?;
         Ok(())
     }
 
@@ -538,6 +717,11 @@ impl Cache {
 mod tests {
     use super::*;
 
+    thread_local! {
+        pub(super) static RENAME_FAILS: std::cell::RefCell<Option<PathBuf>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
     #[test]
     fn files_items_and_outbox() {
         let dir = tempfile::tempdir().unwrap();
@@ -583,5 +767,191 @@ mod tests {
         let cache = Cache::open(dir.path()).unwrap();
         assert_eq!(cache.get_i64("last_seq"), Some(42));
         assert_eq!(cache.outbox_len(), 2);
+    }
+
+    /// Makes `path` unreadable. False when it stays readable (as root, say),
+    /// so the caller skips its test.
+    #[cfg(unix)]
+    fn make_unreadable(path: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::File::open(path).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return false;
+        }
+        true
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_error_keeps_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let cache = Cache::open(dir.path()).unwrap();
+            cache.push_outbox("md:1", b"unsent", 1).unwrap();
+        }
+        let path = dir.path().join(CACHE_FILE);
+        let wal = dir.path().join(format!("{CACHE_FILE}-wal"));
+        let shm = dir.path().join(format!("{CACHE_FILE}-shm"));
+        std::fs::write(&wal, b"").unwrap();
+        std::fs::write(&shm, b"").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        if !make_unreadable(&path) {
+            return;
+        }
+        assert!(Cache::open(dir.path()).is_err());
+        assert!(unreadable_in(dir.path()).is_empty(), "nothing moved aside");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"");
+        assert_eq!(std::fs::read(&shm).unwrap(), b"");
+        let cache = Cache::open(dir.path()).unwrap();
+        assert_eq!(cache.outbox_len(), 1);
+    }
+
+    #[test]
+    fn other_version_is_refused_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE marker (x INTEGER); PRAGMA user_version = 2;")
+                .unwrap();
+        }
+        let before = std::fs::read(&path).unwrap();
+        match Cache::open(dir.path()) {
+            Err(Error::NewerVersion { version, .. }) => assert_eq!(version, 2),
+            Err(e) => panic!("wrong error: {e}"),
+            Ok(_) => panic!("a cache of another version was opened"),
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let conn = Connection::open(&path).unwrap();
+        let marker: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'marker'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(marker, 1);
+    }
+
+    /// Files moved aside as `….unreadable-<time>` in `dir`.
+    fn unreadable_in(dir: &Path) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.contains(".unreadable-"))
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn a_damaged_cache_is_moved_aside_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        let junk = vec![b'x'; 4096];
+        std::fs::write(&path, &junk).unwrap();
+        let cache = Cache::open(dir.path()).unwrap();
+        let aside = cache.moved_aside().expect("moved aside").to_path_buf();
+        assert_eq!(std::fs::read(&aside).unwrap(), junk);
+        assert_eq!(unreadable_in(dir.path()).len(), 1);
+        // The new cache works.
+        cache.push_outbox("md:1", b"after", 1).unwrap();
+        assert_eq!(cache.outbox_len(), 1);
+    }
+
+    #[test]
+    fn a_busy_cache_is_never_moved_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let cache = Cache::open(dir.path()).unwrap();
+            cache.push_outbox("md:1", b"unsent", 1).unwrap();
+        }
+        let path = dir.path().join(CACHE_FILE);
+        let holder = Connection::open(&path).unwrap();
+        holder
+            .execute_batch(
+                "PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;
+                 INSERT INTO meta (key, value) VALUES ('held', x'00');",
+            )
+            .unwrap();
+        let err = match Cache::open(dir.path()) {
+            Err(e) => e,
+            Ok(_) => panic!("a busy cache was opened"),
+        };
+        assert!(err.to_string().contains("try again"), "{err}");
+        assert!(unreadable_in(dir.path()).is_empty(), "nothing moved aside");
+        drop(holder);
+        let cache = Cache::open(dir.path()).unwrap();
+        assert!(cache.moved_aside().is_none());
+        assert_eq!(cache.outbox_len(), 1);
+    }
+
+    #[test]
+    fn a_refused_cache_keeps_its_unsaved_log() {
+        use rusqlite::config::DbConfig;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        let wal = dir.path().join(format!("{CACHE_FILE}-wal"));
+        {
+            // A newer version's cache whose last changes are still only in its log.
+            let w = Connection::open(&path).unwrap();
+            w.pragma_update(None, "journal_mode", "WAL").unwrap();
+            w.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+                .unwrap();
+            w.execute_batch("CREATE TABLE marker (x INTEGER); PRAGMA user_version = 2;")
+                .unwrap();
+        }
+        let before = std::fs::read(&path).unwrap();
+        let before_wal = std::fs::read(&wal).unwrap();
+        assert!(!before_wal.is_empty());
+        match Cache::open(dir.path()) {
+            Err(Error::NewerVersion { version, .. }) => assert_eq!(version, 2),
+            Err(e) => panic!("wrong error: {e}"),
+            Ok(_) => panic!("a cache of another version was opened"),
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read(&wal).unwrap(), before_wal);
+    }
+
+    #[test]
+    fn a_move_aside_that_fails_half_way_puts_everything_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CACHE_FILE);
+        let wal = dir.path().join(format!("{CACHE_FILE}-wal"));
+        let shm = dir.path().join(format!("{CACHE_FILE}-shm"));
+        std::fs::write(&path, vec![b'x'; 4096]).unwrap();
+        std::fs::write(&wal, b"CANARY-TEXT only in the log").unwrap();
+        std::fs::write(&shm, b"index").unwrap();
+        // The cache itself can't be renamed, after its log and index were.
+        RENAME_FAILS.with(|f| *f.borrow_mut() = Some(path.clone()));
+        let result = Cache::open(dir.path());
+        RENAME_FAILS.with(|f| *f.borrow_mut() = None);
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), vec![b'x'; 4096]);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"CANARY-TEXT only in the log");
+        // SQLite rebuilds its shared-memory index while it tries the open: it's back under its name, not kept byte for byte.
+        assert!(shm.exists());
+        assert!(unreadable_in(dir.path()).is_empty(), "nothing left aside");
+    }
+
+    #[test]
+    fn moving_aside_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("a");
+        let to = dir.path().join("b");
+        std::fs::write(&from, b"damaged").unwrap();
+        std::fs::write(&to, b"CANARY-TEXT kept before").unwrap();
+        assert!(move_to_new_name(&from, &to).is_err());
+        assert_eq!(std::fs::read(&to).unwrap(), b"CANARY-TEXT kept before");
+        assert_eq!(std::fs::read(&from).unwrap(), b"damaged");
+        let free = dir.path().join("c");
+        move_to_new_name(&from, &free).unwrap();
+        assert!(!from.exists());
+        assert_eq!(std::fs::read(&free).unwrap(), b"damaged");
     }
 }

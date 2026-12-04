@@ -81,7 +81,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import org.inkstead.app.encryption.CoverableAndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -247,7 +247,7 @@ private suspend fun renderCached(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun HtmlBox(html: String, modifier: Modifier = Modifier) {
-    AndroidView(
+    CoverableAndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
                 settings.javaScriptEnabled = false

@@ -3027,6 +3027,42 @@
     {
       "name": "comment_copy_mine",
       "value": "Copy mine"
+    },
+    {
+      "name": "library_closed_title",
+      "value": "Inkstead couldn't open your library"
+    },
+    {
+      "name": "library_closed_text",
+      "value": "Nothing was changed, and nothing new is saved until it opens. Try again, or restart Inkstead."
+    },
+    {
+      "name": "library_try_again",
+      "value": "Try again"
+    },
+    {
+      "name": "library_still_closed",
+      "value": "The library still can't be opened."
+    },
+    {
+      "name": "library_closed_folder_text",
+      "value": "Your library is in a folder Inkstead can't reach right now. You can choose the folder again, or use the library on this tablet. That's a different library: it doesn't have the notes in the folder."
+    },
+    {
+      "name": "library_choose_folder_again",
+      "value": "Choose the folder again"
+    },
+    {
+      "name": "library_use_tablet",
+      "value": "Use the library on this tablet"
+    },
+    {
+      "name": "library_not_switched",
+      "value": "The library couldn't be switched: %s"
+    },
+    {
+      "name": "library_tablet_open",
+      "value": "The library on this tablet is open. The folder's library isn't: Inkstead tries it again at the next start."
     }
   ]
 }

@@ -321,7 +321,7 @@ fn back_up_to_nextcloud_and_restore() {
     assert_eq!(listed[0].name, entry.name);
     assert_eq!(listed[0].size, entry.size);
 
-    // Old backups of this library are pruned, other libraries' stay.
+    // Old backups stay: this library's and other libraries'.
     {
         let mut items = dav.items.lock().unwrap();
         let folder = format!("remote.php/dav/files/{USER}/Inkstead/");
@@ -343,9 +343,12 @@ fn back_up_to_nextcloud_and_restore() {
         );
         items.insert(format!("{folder}notes.txt"), vec![1]);
     }
-    lib.back_up_now(PASSWORD).unwrap();
+    // A second backup in the same minute is refused; nothing is replaced.
+    if let Err(e) = lib.back_up_now(PASSWORD) {
+        assert!(e.to_string().contains("already there"), "{e}");
+    }
     let left = backups(&dav);
-    assert!(left.len() < 30, "{left:?}");
+    assert!(left.len() >= 43, "{left:?}");
     assert!(left.contains(&"Inkstead-Other-2020-01-01T0000.zip".to_owned()));
     assert!(left.contains(&"notes.txt".to_owned()));
 
@@ -658,14 +661,16 @@ fn encrypted_backup() {
     let (r, _) = restore(&entry.name, Some(SECRET), "j");
     assert!(r.is_ok());
 
-    // Pruning removes an old encrypted backup's key files with it.
+    // Old encrypted backups and their key files all stay.
     for day in 1..=9 {
         let old_stem = format!("Inkstead-{}-2025-03-{day:02}T0300", entry.library);
         set_item(&dav, &format!("{old_stem}.zip.age"), vec![1]);
         set_item(&dav, &format!("{old_stem}.identity.age"), vec![1]);
         set_item(&dav, &format!("{old_stem}.recovery.age"), vec![1]);
     }
-    lib.back_up_now(PASSWORD).unwrap();
+    if let Err(e) = lib.back_up_now(PASSWORD) {
+        assert!(e.to_string().contains("already there"), "{e}");
+    }
     let left = backups(&dav);
     for name in &left {
         if let Some(stem) = name
@@ -675,17 +680,18 @@ fn encrypted_backup() {
             assert!(left.contains(&format!("{stem}.zip.age")), "{left:?}");
         }
     }
-    // 1 and 3 March fall outside the last 7 days and share their ISO week
-    // with a newer backup: gone, key files and all.
-    for day in ["2025-03-01", "2025-03-03"] {
-        assert!(!left.iter().any(|n| n.contains(day)), "{left:?}");
+    for day in 1..=9 {
+        let old_stem = format!("Inkstead-{}-2025-03-{day:02}T0300", entry.library);
+        for suffix in [".zip.age", ".identity.age", ".recovery.age"] {
+            assert!(left.contains(&format!("{old_stem}{suffix}")), "{left:?}");
+        }
     }
-    assert!(
-        left.iter()
-            .any(|n| n.contains("2025-03-02T0300.identity.age"))
-    );
 
     // Turned off, the next backup is a plain zip again.
+    // (In the same minute as the first plain backup it is refused.)
     lib.set_backup_encryption(false).unwrap();
-    assert!(!lib.back_up_now(PASSWORD).unwrap().encrypted);
+    match lib.back_up_now(PASSWORD) {
+        Ok(plain) => assert!(!plain.encrypted),
+        Err(e) => assert!(e.to_string().contains("already there"), "{e}"),
+    }
 }

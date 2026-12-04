@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import org.inkstead.app.encryption.CoverableAndroidView
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -111,7 +111,7 @@ fun ZoomWindowPane(
             InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
         }
         Box(Modifier.fillMaxWidth().height(220.dp)) {
-            AndroidView(
+            CoverableAndroidView(
                 factory = { ctx ->
                     InkSurfaceView(ctx, settings).apply {
                         bind(canvas.editor)

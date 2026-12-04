@@ -3027,6 +3027,42 @@
     {
       "name": "comment_copy_mine",
       "value": "نسخ نصي"
+    },
+    {
+      "name": "library_closed_title",
+      "value": "تعذّر على Inkstead فتح مكتبتك"
+    },
+    {
+      "name": "library_closed_text",
+      "value": "لم يتغيّر شيء، ولن يُحفظ شيء جديد حتى تُفتح. حاول مرة أخرى، أو أعد تشغيل Inkstead."
+    },
+    {
+      "name": "library_try_again",
+      "value": "حاول مرة أخرى"
+    },
+    {
+      "name": "library_still_closed",
+      "value": "لا يزال تعذّر فتح المكتبة."
+    },
+    {
+      "name": "library_closed_folder_text",
+      "value": "مكتبتك في مجلد لا يستطيع Inkstead الوصول إليه الآن. يمكنك اختيار المجلد مرة أخرى، أو استخدام المكتبة الموجودة على هذا الجهاز اللوحي. هذه مكتبة مختلفة: لا تحتوي على الملاحظات الموجودة في المجلد."
+    },
+    {
+      "name": "library_choose_folder_again",
+      "value": "اختيار المجلد مرة أخرى"
+    },
+    {
+      "name": "library_use_tablet",
+      "value": "استخدام المكتبة على هذا الجهاز اللوحي"
+    },
+    {
+      "name": "library_not_switched",
+      "value": "تعذّر تبديل المكتبة: %s"
+    },
+    {
+      "name": "library_tablet_open",
+      "value": "المكتبة الموجودة على هذا الجهاز اللوحي مفتوحة. أما مكتبة المجلد فلا: سيحاول Inkstead فتحها مرة أخرى عند التشغيل التالي."
     }
   ]
 }
