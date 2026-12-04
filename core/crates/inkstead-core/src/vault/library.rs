@@ -445,7 +445,10 @@ impl Library {
             result = Err(e);
         }
         for (path, note) in self.open_notes() {
-            if vault.is_sealed(&note.doc_id()) {
+            if !matches!(
+                self.log().protection(&note.doc_id(), true),
+                Ok(Protection::Plain)
+            ) {
                 if let Err(e) = note.save() {
                     result = Err(e);
                 }
@@ -454,7 +457,8 @@ impl Library {
         }
         for book in self.open_notebooks() {
             let book = book.lock().unwrap_or_else(|e| e.into_inner());
-            if vault.is_sealed(&crate::doc::notebook::book_doc_id(book.id())) {
+            let doc = crate::doc::notebook::book_doc_id(book.id());
+            if !matches!(self.log().protection(&doc, true), Ok(Protection::Plain)) {
                 if let Err(e) = book.save_open_editors().and_then(|_| book.save()) {
                     result = Err(e);
                 }
@@ -1314,12 +1318,23 @@ impl Library {
                 .unwrap_or_default()
         };
         vault.refresh_sealed_book_keys(keys, &opened);
+        if dirs.is_empty() {
+            vault.set_sealed_dirs(HashSet::new());
+            return;
+        }
+        let docs: Vec<_> = dirs
+            .iter()
+            .map(|(nb, _)| crate::doc::notebook::book_doc_id(nb))
+            .collect();
+        let protections = self
+            .log()
+            .classified_protections(docs.iter().map(String::as_str))
+            .unwrap_or_else(|_| vec![Protection::Pending; dirs.len()]);
         vault.set_sealed_dirs(
             dirs.into_iter()
-                .filter_map(|(nb, dir)| {
-                    vault
-                        .is_sealed(&crate::doc::notebook::book_doc_id(&nb))
-                        .then_some(dir)
+                .zip(protections)
+                .filter_map(|((_, dir), protection)| {
+                    (protection != Protection::Plain).then_some(dir)
                 })
                 .collect(),
         );

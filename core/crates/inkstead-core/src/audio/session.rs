@@ -22,10 +22,13 @@ use sha2::{Digest, Sha256};
 
 use super::adts::{self, Config};
 use super::{BITRATES, CHUNK_MS, DIR, Event, Recording, Segment, Stamp, wall_time};
+use crate::crdt::log::{CrdtLog, Protection};
+use crate::doc::notebook::book_doc_id;
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{NotebookId, PageId};
 use crate::library::{ChangeKind, Library};
-use crate::util::{mtime_ms, now_ms, write_atomic};
+use crate::util::{mtime_ms, now_ms, write_atomic_raw};
+use crate::vault::{ENCRYPTED_EXT, files};
 
 /// Milliseconds on a monotonic clock, for everything the recording clock
 /// measures. Wall-clock changes (time zone, NTP) do not move it.
@@ -100,6 +103,7 @@ struct Session {
     notebook: NotebookId,
     dir: PathBuf,
     recording: Recording,
+    log: Option<Arc<CrdtLog>>,
     /// Time recorded before the current stretch.
     done_ms: u64,
     /// Clock at the start of the current stretch; `None` while paused.
@@ -126,7 +130,13 @@ impl Session {
 
     fn save_journal(&self) -> Result<()> {
         let json = serde_json::to_vec(&self.journal()).unwrap_or_default();
-        write_atomic(&journal_path(&self.dir, &self.recording.id), &json)
+        let path = journal_path(&self.dir, &self.recording.id);
+        match &self.log {
+            Some(log) => log
+                .write_document_file(&book_doc_id(&self.notebook), &path, &json)
+                .map(drop),
+            None => write_atomic_raw(&path, &json),
+        }
     }
 
     fn chunk_path(&self) -> PathBuf {
@@ -239,7 +249,7 @@ impl Recorder {
     fn start(
         &self,
         notebook: NotebookId,
-        dir: PathBuf,
+        (dir, log): (PathBuf, Option<Arc<CrdtLog>>),
         title: &str,
         bitrate: u32,
         page: Option<&PageId>,
@@ -256,6 +266,11 @@ impl Recorder {
                 "a recording is running; stop it first".into(),
             ));
         }
+        if let Some(log) = &log
+            && log.require_document_write(&book_doc_id(&notebook))? != Protection::Plain
+        {
+            return Err(Error::Locked);
+        }
         fs::create_dir_all(&dir).at(&dir)?;
         let mut recording = Recording::new(super::new_id(), title, bitrate, wall_ms);
         if let Some(page) = page {
@@ -266,6 +281,7 @@ impl Recorder {
             dir,
             open_wall: recording.started.clone(),
             recording,
+            log,
             done_ms: 0,
             since: Some(now),
             chunk: 0,
@@ -349,7 +365,10 @@ fn chunks(dir: &Path, id: &str) -> Result<Vec<PathBuf>> {
     };
     for entry in entries.filter_map(|e| e.ok()) {
         let name = entry.file_name();
-        let Some(name) = name.to_str() else { continue };
+        let Some(original) = name.to_str() else {
+            continue;
+        };
+        let name = original.strip_suffix(ENCRYPTED_EXT).unwrap_or(original);
         let Some(rest) = name
             .strip_prefix(id)
             .and_then(|r| r.strip_suffix(".aac.part"))
@@ -363,9 +382,10 @@ fn chunks(dir: &Path, id: &str) -> Result<Vec<PathBuf>> {
             }
             _ => continue,
         };
-        found.push((index, entry.path()));
+        found.push((index, dir.join(name)));
     }
     found.sort();
+    found.dedup();
     Ok(found.into_iter().map(|(_, p)| p).collect())
 }
 
@@ -377,7 +397,11 @@ fn ids_with_chunks(dir: &Path) -> Vec<String> {
     let mut ids: Vec<String> = entries
         .filter_map(|e| e.ok())
         .filter_map(|e| e.file_name().to_str().map(str::to_owned))
-        .filter(|n| n.ends_with(".aac.part"))
+        .filter(|n| {
+            n.strip_suffix(ENCRYPTED_EXT)
+                .unwrap_or(n)
+                .ends_with(".aac.part")
+        })
         .filter_map(|n| n.get(..28).map(str::to_owned))
         .filter(|id| super::is_recording_id(id))
         .collect();
@@ -391,8 +415,15 @@ fn ids_with_chunks(dir: &Path) -> Vec<String> {
 /// chunk is read up to its last whole frame (crash repair); otherwise a
 /// cut-off frame at the end of a chunk is dropped too, since the app may
 /// have been stopped mid-write, but anything else that is not ADTS is an
-/// error. Returns the recording and the bytes dropped.
-fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Recording, u64)> {
+/// error. The publisher saves the finished recording before the chunks
+/// are discarded. Returns the recording and the bytes dropped.
+fn finalize(
+    dir: &Path,
+    work_dir: &Path,
+    mut recording: Recording,
+    lenient: bool,
+    publish: impl FnOnce(&Path, &Recording) -> Result<()>,
+) -> Result<(Recording, u64)> {
     let parts = chunks(dir, &recording.id)?;
     let mut config: Option<Config> = None;
     let mut sizes: Vec<u32> = Vec::new();
@@ -400,7 +431,7 @@ fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Reco
     // Per chunk: how many frames to take.
     let mut takes: Vec<usize> = Vec::new();
     for part in &parts {
-        let bytes = fs::read(part).at(part)?;
+        let bytes = files::read_file(part)?;
         let stream = adts::parse(&bytes, false)?;
         let rest = bytes.len() - stream.whole;
         // Without `lenient`, only a frame cut off at the end may follow.
@@ -429,14 +460,14 @@ fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Reco
     };
     let header = super::mp4::header(&config, recording.bitrate.max(1), &sizes)?;
     let file = format!("{}.m4a", recording.id);
-    let tmp = dir.join(format!(".{file}.inkstead-tmp"));
+    let tmp = work_dir.join(format!(".{file}.inkstead-tmp"));
     let mut hash = Sha256::new();
     {
         let mut out = std::io::BufWriter::new(fs::File::create(&tmp).at(&tmp)?);
         out.write_all(&header).at(&tmp)?;
         hash.update(&header);
         for (part, take) in parts.iter().zip(&takes) {
-            let bytes = fs::read(part).at(part)?;
+            let bytes = files::read_file(part)?;
             let stream = adts::parse(&bytes, false)?;
             for f in &stream.frames[..*take] {
                 let data = &bytes[f.start..f.start + f.len];
@@ -447,8 +478,6 @@ fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Reco
         let file = out.into_inner().map_err(|e| e.into_error()).at(&tmp)?;
         file.sync_all().at(&tmp)?;
     }
-    let target = dir.join(&file);
-    fs::rename(&tmp, &target).at(&target)?;
     let duration = sizes.len() as u64 * adts::FRAME_SAMPLES * 1000 / u64::from(config.rate);
     let payload: u64 = sizes.iter().map(|s| u64::from(*s)).sum();
     recording.file = file;
@@ -467,6 +496,12 @@ fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Reco
     if let Some(last) = recording.segments.last_mut() {
         last.to_ms = duration;
     }
+    if lenient {
+        recording.events.push(Event::interrupted(duration, "crash"));
+    }
+    let published = publish(&tmp, &recording);
+    let _ = fs::remove_file(&tmp);
+    published?;
     discard(dir, &recording.id)?;
     Ok((recording, dropped))
 }
@@ -474,19 +509,20 @@ fn finalize(dir: &Path, mut recording: Recording, lenient: bool) -> Result<(Reco
 /// Removes the chunks and the journal of a recording.
 fn discard(dir: &Path, id: &str) -> Result<()> {
     for part in chunks(dir, id)? {
-        fs::remove_file(&part).at(&part)?;
+        files::remove_file(&part)?;
     }
-    let journal = journal_path(dir, id);
-    match fs::remove_file(&journal) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e).at(&journal),
-    }
+    files::remove_file(&journal_path(dir, id))
 }
 
 /// Rebuilds a recording that a crash interrupted.
-fn repair(dir: &Path, notebook: &NotebookId, id: &str) -> Result<(Recording, u64)> {
-    let journal: Option<Journal> = fs::read(journal_path(dir, id))
+fn repair(
+    dir: &Path,
+    work_dir: &Path,
+    notebook: &NotebookId,
+    id: &str,
+    publish: impl FnOnce(&Path, &Recording) -> Result<()>,
+) -> Result<(Recording, u64)> {
+    let journal: Option<Journal> = files::read_file(&journal_path(dir, id))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .filter(|j: &Journal| j.recording.id == id && &j.notebook == notebook);
@@ -495,7 +531,11 @@ fn repair(dir: &Path, notebook: &NotebookId, id: &str) -> Result<(Recording, u64
         None => {
             let started = chunks(dir, id)?
                 .first()
-                .and_then(|p| fs::metadata(p).ok())
+                .and_then(|p| {
+                    fs::metadata(p)
+                        .or_else(|_| fs::metadata(files::age_path(p)))
+                        .ok()
+                })
                 .map_or_else(now_ms, |m| mtime_ms(&m));
             let r = Recording::new(id.to_owned(), "", 0, started);
             let open = Open {
@@ -512,10 +552,7 @@ fn repair(dir: &Path, notebook: &NotebookId, id: &str) -> Result<(Recording, u64
             to_ms: u64::MAX,
         });
     }
-    let (mut recording, dropped) = finalize(dir, recording, true)?;
-    let end = recording.duration_ms;
-    recording.events.push(Event::interrupted(end, "crash"));
-    Ok((recording, dropped))
+    finalize(dir, work_dir, recording, true, publish)
 }
 
 impl Library {
@@ -534,15 +571,17 @@ impl Library {
                 "a voice note is being recorded; finish it first".into(),
             ));
         }
-        let mut dir = self.notebook_dir(notebook)?.join(DIR);
-        // An encrypted notebook records into the app's private storage; the
-        // finished recording is encrypted into the notebook (SYN-23).
-        if let Some(vault) = crate::vault::files::sealed_for(&dir.join("x")) {
-            dir = vault.mirror_dir(&dir)?;
-        }
+        let audio = self.notebook_dir(notebook)?.join(DIR);
+        let doc = book_doc_id(notebook);
+        // An encrypted notebook records into the app's private storage.
+        let (dir, journal_log) = if self.log().require_document_write(&doc)? == Protection::Plain {
+            (audio, Some(Arc::clone(self.log())))
+        } else {
+            (self.recording_mirror(&audio)?, None)
+        };
         self.recorder.start(
             notebook.clone(),
-            dir,
+            (dir, journal_log),
             title,
             bitrate,
             page,
@@ -554,10 +593,10 @@ impl Library {
     /// the app's private storage until it stops, and locking would clear it.
     pub(crate) fn recording_sealed(&self) -> bool {
         self.recorder.recording_notebook().is_some_and(|nb| {
-            self.notebook_dir(&nb)
-                .ok()
-                .and_then(|d| crate::vault::files::sealed_for(&d.join(DIR).join("x")))
-                .is_some()
+            !matches!(
+                self.log().protection(&book_doc_id(&nb), true),
+                Ok(Protection::Plain)
+            )
         })
     }
 
@@ -628,6 +667,13 @@ impl Library {
     /// and returns its path.
     pub fn next_recording_chunk(&self) -> Result<PathBuf> {
         self.recorder.with_session(|s| {
+            // An encoder already given a shared path can close that chunk, but
+            // it can't start another once the notebook becomes protected.
+            if let Some(log) = &s.log
+                && log.require_document_write(&book_doc_id(&s.notebook))? != Protection::Plain
+            {
+                return Err(Error::Locked);
+            }
             s.chunk += 1;
             Ok(s.chunk_path())
         })
@@ -645,15 +691,18 @@ impl Library {
     /// notebook. The app closes its chunk file before calling this.
     pub fn stop_recording(&self) -> Result<StopResult> {
         let session = self.recorder.take(clock_ms())?;
-        let (recording, _) = finalize(&session.dir, session.recording, false)?;
-        let book_audio = self.notebook_dir(&session.notebook)?.join(DIR);
-        if session.dir != book_audio {
-            let from = session.dir.join(&recording.file);
-            let bytes = fs::read(&from).at(&from)?;
-            fs::create_dir_all(&book_audio).at(&book_audio)?;
-            write_atomic(&book_audio.join(&recording.file), &bytes)?;
-        }
-        self.save_recording(&session.notebook, &recording)?;
+        let audio = self.notebook_dir(&session.notebook)?.join(DIR);
+        let doc = book_doc_id(&session.notebook);
+        let work = self.recording_work_dir(&doc, &audio)?;
+        let (recording, _) = finalize(
+            &session.dir,
+            &work,
+            session.recording,
+            false,
+            |tmp, recording| {
+                self.publish_recording(&session.notebook, &doc, &audio, tmp, recording)
+            },
+        )?;
         Ok(StopResult {
             notebook: session.notebook,
             recording,
@@ -692,56 +741,77 @@ impl Library {
         let mut out = Vec::new();
         for (notebook, path, dir) in self.notebook_dirs() {
             let audio = dir.join(DIR);
-            // An encrypted notebook records into the app's private storage;
-            // a recording cut off there (a crash) is saved into the
-            // notebook, encrypted, once the library is unlocked.
-            if let Some(vault) = crate::vault::files::sealed_for(&audio.join("x"))
-                && vault.is_unlocked()
-                && let Some(mirror) = vault.mirror_path(&audio)
-            {
-                for id in ids_with_chunks(&mirror) {
+            let doc = book_doc_id(&notebook);
+            let sources = self
+                .log()
+                .vault()
+                .mirror_path(&audio)
+                .into_iter()
+                .chain([audio.clone()]);
+            for source in sources {
+                for id in ids_with_chunks(&source) {
                     if active.as_deref() == Some(id.as_str()) {
                         continue;
                     }
-                    let (recording, dropped) = match repair(&mirror, &notebook, &id) {
-                        Ok(r) => r,
-                        Err(Error::InvalidArgument(_)) => continue,
+                    let work = match self.recording_work_dir(&doc, &audio) {
+                        Ok(work) => work,
+                        Err(Error::Locked) => break,
                         Err(e) => return Err(e),
                     };
-                    let from = mirror.join(&recording.file);
-                    let bytes = fs::read(&from).at(&from)?;
-                    fs::create_dir_all(&audio).at(&audio)?;
-                    write_atomic(&audio.join(&recording.file), &bytes)?;
-                    let _ = fs::remove_file(&from);
-                    self.save_recording(&notebook, &recording)?;
+                    let (recording, dropped_bytes) =
+                        match repair(&source, &work, &notebook, &id, |tmp, recording| {
+                            self.publish_recording(&notebook, &doc, &audio, tmp, recording)
+                        }) {
+                            Ok(repaired) => repaired,
+                            // No whole frame at all: the chunks were removed.
+                            Err(Error::InvalidArgument(_)) => continue,
+                            Err(e) => return Err(e),
+                        };
                     out.push(RepairedRecording {
                         notebook: notebook.clone(),
                         notebook_path: path.clone(),
                         recording,
-                        dropped_bytes: dropped,
+                        dropped_bytes,
                     });
                 }
             }
-            for id in ids_with_chunks(&audio) {
-                if active.as_deref() == Some(id.as_str()) {
-                    continue;
-                }
-                let (recording, dropped) = match repair(&audio, &notebook, &id) {
-                    Ok(r) => r,
-                    // No whole frame at all: the chunks were removed.
-                    Err(Error::InvalidArgument(_)) => continue,
-                    Err(e) => return Err(e),
-                };
-                self.save_recording(&notebook, &recording)?;
-                out.push(RepairedRecording {
-                    notebook: notebook.clone(),
-                    notebook_path: path.clone(),
-                    recording,
-                    dropped_bytes: dropped,
-                });
-            }
         }
         Ok(out)
+    }
+
+    fn recording_work_dir(&self, doc: &str, audio: &Path) -> Result<PathBuf> {
+        if self.log().require_document_write(doc)? == Protection::Plain {
+            fs::create_dir_all(audio).at(audio)?;
+            Ok(audio.to_owned())
+        } else {
+            let mirror = self.recording_mirror(audio)?;
+            fs::create_dir_all(&mirror).at(&mirror)?;
+            Ok(mirror)
+        }
+    }
+
+    fn recording_mirror(&self, audio: &Path) -> Result<PathBuf> {
+        self.log().vault().mirror_path(audio).ok_or(Error::Locked)
+    }
+
+    fn publish_recording(
+        &self,
+        notebook: &NotebookId,
+        doc: &str,
+        audio: &Path,
+        tmp: &Path,
+        recording: &Recording,
+    ) -> Result<()> {
+        let target = audio.join(&recording.file);
+        let protection = self.log().require_document_write(doc)?;
+        fs::create_dir_all(audio).at(audio)?;
+        if protection == Protection::Plain && tmp.parent() == Some(audio) {
+            fs::rename(tmp, &target).at(&target)?;
+        } else {
+            let bytes = fs::read(tmp).at(tmp)?;
+            self.log().write_document_file(doc, &target, &bytes)?;
+        }
+        self.save_recording(notebook, recording)
     }
 
     /// Starts "Write along with import" (AUD-06): while it runs, new items
@@ -808,13 +878,20 @@ mod tests {
     fn start(r: &Recorder, dir: &Path, nb: &NotebookId, now: u64) -> RecordingStart {
         r.start(
             nb.clone(),
-            dir.to_owned(),
+            (dir.to_owned(), None),
             "Lecture",
             64_000,
             None,
             (now, 1_761_382_812_004),
         )
         .unwrap()
+    }
+
+    fn publish_to(dir: &Path) -> impl FnOnce(&Path, &Recording) -> Result<()> {
+        move |tmp, recording| {
+            let target = dir.join(&recording.file);
+            fs::rename(tmp, &target).at(&target)
+        }
     }
 
     #[test]
@@ -864,12 +941,12 @@ mod tests {
         let nb = book();
         start(&r, dir.path(), &nb, 0);
         assert!(
-            r.start(nb, dir.path().into(), "", 64_000, None, (0, 0))
+            r.start(nb, (dir.path().into(), None), "", 64_000, None, (0, 0))
                 .is_err()
         );
         assert!(
             Recorder::default()
-                .start(book(), dir.path().into(), "", 96_000, None, (0, 0))
+                .start(book(), (dir.path().into(), None), "", 96_000, None, (0, 0))
                 .is_err()
         );
     }
@@ -891,7 +968,14 @@ mod tests {
             .unwrap();
         fs::write(&next, &TONE[cut..]).unwrap();
         let session = r.take(2_000).unwrap();
-        let (rec, dropped) = finalize(&session.dir, session.recording, false).unwrap();
+        let (rec, dropped) = finalize(
+            &session.dir,
+            dir.path(),
+            session.recording,
+            false,
+            publish_to(dir.path()),
+        )
+        .unwrap();
         assert_eq!(dropped, 0);
         let m4a = fs::read(dir.path().join(&rec.file)).unwrap();
         assert_eq!(m4a, super::super::mp4::mux(TONE, 64_000).unwrap());
@@ -918,7 +1002,8 @@ mod tests {
         // The app is killed: the session is gone, the files stay.
         drop(r);
         assert_eq!(ids_with_chunks(dir.path()), vec![s.id.clone()]);
-        let (rec, dropped) = repair(dir.path(), &nb, &s.id).unwrap();
+        let (rec, dropped) =
+            repair(dir.path(), dir.path(), &nb, &s.id, publish_to(dir.path())).unwrap();
         assert_eq!(dropped, 50);
         assert_eq!(rec.title, "Lecture");
         assert_eq!(rec.duration_ms, 3 * 1024 * 1000 / 48_000);
@@ -940,13 +1025,13 @@ mod tests {
         let id = super::super::new_id();
         fs::write(chunk_path(dir.path(), &id, 0), frame(40)).unwrap();
         fs::write(dir.path().join(format!("{id}.aac.part")), frame(40)).unwrap();
-        let (rec, _) = repair(dir.path(), &nb, &id).unwrap();
+        let (rec, _) = repair(dir.path(), dir.path(), &nb, &id, publish_to(dir.path())).unwrap();
         assert_eq!(rec.duration_ms, 2 * 1024 * 1000 / 48_000);
         assert!(rec.bitrate > 0);
         let empty = super::super::new_id();
         fs::write(chunk_path(dir.path(), &empty, 0), b"\xFF\xF1").unwrap();
         assert!(matches!(
-            repair(dir.path(), &nb, &empty),
+            repair(dir.path(), dir.path(), &nb, &empty, publish_to(dir.path())),
             Err(Error::InvalidArgument(_))
         ));
         assert!(ids_with_chunks(dir.path()).is_empty());
@@ -964,7 +1049,16 @@ mod tests {
         )
         .unwrap();
         let session = r.take(1).unwrap();
-        assert!(finalize(&session.dir, session.recording, false).is_err());
+        assert!(
+            finalize(
+                &session.dir,
+                dir.path(),
+                session.recording,
+                false,
+                publish_to(dir.path())
+            )
+            .is_err()
+        );
     }
 
     #[test]

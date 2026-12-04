@@ -369,15 +369,14 @@ impl Notebook {
     }
 
     fn prepare_document_write(&self, doc: &str) -> Result<()> {
-        let vault = self.log.vault();
-        match self.log.protection(doc, true)? {
-            Protection::Plain => Ok(()),
-            Protection::Sealed if vault.is_unlocked() => {
-                vault.add_sealed_dir(&self.dir());
-                Ok(())
-            }
-            _ => Err(crate::error::Error::Locked),
+        if self.log.require_document_write(doc)? == Protection::Sealed {
+            self.log.vault().add_sealed_dir(&self.dir());
         }
+        Ok(())
+    }
+
+    pub(crate) fn prepare_book_write(&self) -> Result<()> {
+        self.prepare_document_write(&self.state.doc_id)
     }
 
     fn prepare_page_creation(&self, id: &PageId) -> Result<()> {
@@ -805,6 +804,9 @@ impl Notebook {
                 "the pages are in this notebook already".into(),
             ));
         }
+        if !ids.is_empty() {
+            target.prepare_book_write()?;
+        }
         let have: std::collections::HashSet<LayerId> =
             target.layers().into_iter().map(|l| l.id).collect();
         let mut copies = Vec::with_capacity(ids.len());
@@ -1149,7 +1151,7 @@ impl Notebook {
         self.state.flush(&self.log)?;
         let path = self.dir().join(BOOK_FILE);
         let json = self.to_book().to_json();
-        let protection =
+        let (protection, _) =
             self.log
                 .write_document_file(&self.state.doc_id, &path, json.as_bytes())?;
         if protection == Protection::Sealed {

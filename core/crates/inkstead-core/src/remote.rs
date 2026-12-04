@@ -142,7 +142,7 @@ impl Library {
                 self.log().append_sealed(doc, data)?;
             }
         }
-        self.apply_batch_metadata(&updates)?;
+        self.apply_batch_metadata(&updates, !sealed.is_empty())?;
         let known_items = self.refresh_incoming_protection(&updates)?;
         let mut deferred = HashSet::new();
         for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
@@ -255,16 +255,28 @@ impl Library {
         Ok(())
     }
 
-    fn apply_batch_metadata(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
-        if let Some((_, data)) = updates.iter().find(|(doc, _)| doc == MANIFEST_DOC) {
+    fn apply_batch_metadata(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        received_sealed: bool,
+    ) -> Result<()> {
+        let manifest = updates.iter().find(|(doc, _)| doc == MANIFEST_DOC);
+        let settings = updates.iter().find(|(doc, _)| doc == SETTINGS_DOC);
+        if let Some((_, data)) = manifest {
             self.manifest.apply_logged(data)?;
             self.forget_tree();
         }
-        if let Some((_, data)) = updates.iter().find(|(doc, _)| doc == SETTINGS_DOC) {
+        if let Some((_, data)) = settings {
             self.apply_settings_update(data)?;
         }
-        // Rebuild the protected set from the batch's tree and settings before routing content.
-        self.tree();
+        // Marks and ciphertext can change protection while the manifest and settings stay cached.
+        let tree = self.tree();
+        if manifest.is_none()
+            && settings.is_none()
+            && (received_sealed || updates.iter().any(|(doc, _)| doc == MARKS_DOC))
+        {
+            self.refresh_sealed_notebooks(&tree);
+        }
         Ok(())
     }
 

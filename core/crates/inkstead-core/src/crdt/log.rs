@@ -99,8 +99,6 @@ fn is_content(kind: u8) -> bool {
 pub trait LogHooks: Send + Sync {
     /// A local transaction changed `doc_id` (Yrs v1 update). Called inside
     /// the transaction's commit; it must not touch the document.
-    /// `keep_sealed` (E5): the document has sealed records and no decryption mark, so it goes out only sealed, also
-    /// when its id is missing from the sealed set.
     fn local_update(&self, doc_id: &str, update: &[u8]);
     /// The core wrote `bytes` to `path` (an absolute path in the library).
     fn file_written(&self, path: &Path, bytes: &[u8]);
@@ -1194,22 +1192,33 @@ impl CrdtLog {
         Ok(f(&view, &index))
     }
 
+    /// Checks whether a document can be written before a caller creates its files or directories.
+    pub(crate) fn require_document_write(&self, doc: &str) -> Result<Protection> {
+        let protection = self.protection(doc, true)?;
+        match protection {
+            Protection::Plain => Ok(protection),
+            Protection::Sealed if self.vault.is_unlocked() => Ok(protection),
+            _ => Err(Error::Locked),
+        }
+    }
+
     /// Writes a notebook or page file in the form allowed by the same decision as its log records.
+    /// Returns the protection and whether the file changed.
     pub(crate) fn write_document_file(
         &self,
         doc: &str,
         path: &Path,
         bytes: &[u8],
-    ) -> Result<Protection> {
-        let protection = self.protection(doc, true)?;
-        match protection {
+    ) -> Result<(Protection, bool)> {
+        let protection = self.require_document_write(doc)?;
+        let changed = match protection {
             Protection::Plain => crate::util::write_if_changed_raw(path, bytes)?,
-            Protection::Sealed if self.vault.is_unlocked() => {
+            Protection::Sealed => {
                 crate::vault::files::write_sealed_if_changed(&self.vault, path, bytes)?
             }
-            _ => return Err(Error::Locked),
+            Protection::Pending => return Err(Error::Locked),
         };
-        Ok(protection)
+        Ok((protection, changed))
     }
 
     /// Prepares an update for publication under the same protection used for log writes.

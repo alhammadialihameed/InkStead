@@ -399,7 +399,7 @@ impl Library {
             history,
             cloud,
         };
-        crate::vault::files::register(&lib.root, lib.log.vault());
+        crate::vault::files::register(&lib.root, &lib.log);
         lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
             Some(dir) => dir.join("unlocked"),
             None => std::env::temp_dir().join(format!("inkstead-unlocked-{}", lib.info.id)),

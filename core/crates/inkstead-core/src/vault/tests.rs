@@ -3525,3 +3525,6 @@ fn notebook_strays_are_sealed_when_the_book_file_is_already_encrypted() {
     assert!(d.lib.seal_strays_locked().unwrap());
     assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
 }
+
+#[path = "notebook_writes.rs"]
+mod notebook_writes;

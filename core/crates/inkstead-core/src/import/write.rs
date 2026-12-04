@@ -400,6 +400,7 @@ fn add_picture(
     };
     let src = match nb.add_asset(&pic.bytes, ext) {
         Ok(src) => src,
+        Err(Error::Locked) => return Err(Error::Locked),
         Err(_) => {
             issues.add("image-format", number);
             return Ok(());
@@ -499,5 +500,42 @@ mod tests {
             Some((PaperSize::Letter, Orientation::Portrait))
         );
         assert_eq!(paper_size(700.0, 900.0), None);
+    }
+
+    #[test]
+    fn an_import_picture_waits_for_a_mark_protected_notebook() {
+        let root = tempfile::tempdir().unwrap();
+        let lib = Library::open(root.path()).unwrap();
+        let item = lib.create_notebook_in("", "Import").unwrap();
+        let id = NotebookId::parse(&item.notebook_id.unwrap()).unwrap();
+        let book = lib.open_notebook(&id).unwrap();
+        let page = book.pages()[0].id.clone();
+        let editor = book.open_editor(&page).unwrap();
+        let mut editor = editor.lock().unwrap();
+        let picture = Picture {
+            bytes: b"\x89PNG\r\n\x1a\nprivate imported picture".to_vec(),
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+            rot: 0.0,
+        };
+
+        crate::vault::marks::mark_sealed(lib.log(), &[id.as_str()]).unwrap();
+        let mut counts = Counts::default();
+        let mut issues = Issues::default();
+        assert!(matches!(
+            add_picture(
+                &book,
+                &mut editor,
+                &picture,
+                false,
+                1,
+                &mut counts,
+                &mut issues
+            ),
+            Err(Error::Locked)
+        ));
+        assert!(!book.dir().join("assets").exists());
     }
 }

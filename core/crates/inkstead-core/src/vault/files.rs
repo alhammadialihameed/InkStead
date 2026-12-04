@@ -19,23 +19,28 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock, Weak};
 
 use super::{ENCRYPTED_EXT, Vault};
+use crate::crdt::log::CrdtLog;
 use crate::error::{Error, IoContext, Result};
 
-static VAULTS: RwLock<Vec<(PathBuf, Weak<Vault>)>> = RwLock::new(Vec::new());
+static LIBRARY_LOGS: RwLock<Vec<(PathBuf, Weak<CrdtLog>)>> = RwLock::new(Vec::new());
 
-/// Lets the file helpers find `vault` for paths under `root`.
-pub(crate) fn register(root: &Path, vault: &Arc<Vault>) {
-    let mut list = VAULTS.write().unwrap_or_else(|e| e.into_inner());
-    list.retain(|(r, v)| v.strong_count() > 0 && r != root);
-    list.push((root.to_owned(), Arc::downgrade(vault)));
+/// Lets the file helpers find the owning library's log and vault from a path.
+pub(crate) fn register(root: &Path, log: &Arc<CrdtLog>) {
+    let mut list = LIBRARY_LOGS.write().unwrap_or_else(|e| e.into_inner());
+    list.retain(|(r, log)| log.strong_count() > 0 && r != root);
+    list.push((root.to_owned(), Arc::downgrade(log)));
 }
 
-fn vault_for(path: &Path) -> Option<Arc<Vault>> {
-    let list = VAULTS.read().unwrap_or_else(|e| e.into_inner());
+pub(crate) fn log_for(path: &Path) -> Option<Arc<CrdtLog>> {
+    let list = LIBRARY_LOGS.read().unwrap_or_else(|e| e.into_inner());
     list.iter()
         .filter(|(root, _)| path.starts_with(root))
         .max_by_key(|(root, _)| root.as_os_str().len())
-        .and_then(|(_, v)| v.upgrade())
+        .and_then(|(_, log)| log.upgrade())
+}
+
+fn vault_for(path: &Path) -> Option<Arc<Vault>> {
+    log_for(path).map(|log| Arc::clone(log.vault()))
 }
 
 /// The vault of the library `path` is in, when `path` lies inside an

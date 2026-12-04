@@ -226,6 +226,7 @@ impl Notebook {
         if entries.is_empty() {
             return Ok(());
         }
+        self.log.require_document_write(&self.state.doc_id)?;
         let dir = self.audio_dir_on_disk();
         for (r, deleted) in entries {
             let json = dir.join(format!("{}.json", r.id));
@@ -237,7 +238,8 @@ impl Notebook {
             }
             fs::create_dir_all(&dir).at(&dir)?;
             let text = r.to_json();
-            write_if_changed(&json, text.as_bytes())?;
+            self.log
+                .write_document_file(&self.state.doc_id, &json, text.as_bytes())?;
             self.log.wrote_file(&json, text.as_bytes());
         }
         Ok(())
