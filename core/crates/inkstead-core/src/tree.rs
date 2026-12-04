@@ -291,21 +291,17 @@ pub(crate) struct Scanned {
     pub mtime: i64,
 }
 
+type FolderEntries = Vec<(String, std::path::PathBuf, ItemKind)>;
+
 impl Library {
     /// Lists the visible entries of a folder (one level), unsorted.
-    pub(crate) fn read_folder(
-        &self,
-        rel: &str,
-    ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
+    pub(crate) fn read_folder(&self, rel: &str) -> Result<FolderEntries> {
         self.read_folder_checked(rel).map(|(out, _)| out)
     }
 
     /// Like [`Self::read_folder`], with how many entries couldn't be read (R-14): an entry that errors, a name that
     /// isn't UTF-8, or a type that can't be read. They're left out, and counted.
-    pub(crate) fn read_folder_checked(
-        &self,
-        rel: &str,
-    ) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)> {
+    pub(crate) fn read_folder_checked(&self, rel: &str) -> Result<(FolderEntries, usize)> {
         let dir = paths::fs_path(self.root(), rel);
         let entries = fs::read_dir(&dir).at(&dir)?.map(|entry| {
             let entry = entry?;
@@ -323,7 +319,7 @@ impl Library {
         entries: impl Iterator<
             Item = std::io::Result<(std::ffi::OsString, std::path::PathBuf, fs::FileType)>,
         >,
-    ) -> (Vec<(String, std::path::PathBuf, ItemKind)>, usize) {
+    ) -> (FolderEntries, usize) {
         let mut out = Vec::new();
         let mut stand_ins = Vec::new();
         let mut skipped = 0;
@@ -589,7 +585,7 @@ impl Library {
         rel: &str,
         out: &mut Vec<Scanned>,
         unread: &mut Vec<String>,
-        list: &dyn Fn(&str) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)>,
+        list: &dyn Fn(&str) -> Result<(FolderEntries, usize)>,
     ) -> Result<()> {
         let Ok((children, skipped)) = list(rel) else {
             unread.push(rel.to_owned());
