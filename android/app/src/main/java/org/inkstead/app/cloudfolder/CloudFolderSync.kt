@@ -8,9 +8,11 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +48,13 @@ internal object KeptCopies {
      * keeps it too.
      */
     suspend fun keepsCopy(chosenKeep: Boolean, proofNow: suspend () -> Boolean): Boolean =
-        chosenKeep || !runCatching { proofNow() }.getOrDefault(false)
+        chosenKeep || try {
+            !proofNow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            true
+        }
 
     fun write(list: List<KeptCopy>): String = Json.write(
         list.map {
@@ -267,13 +275,7 @@ object CloudFolderSync {
 
     /** [whileNoRun] with its own limit, for tests. */
     internal suspend fun <T> whileNoRun(waitMs: Long, block: suspend () -> T): T {
-        waitingForRun = true
-        val got = try {
-            withTimeoutOrNull(waitMs) { mutex.lock() }
-        } finally {
-            waitingForRun = false
-        }
-        if (got == null) throw MirrorBusy()
+        waitForRun(waitMs)
         try {
             // Once it holds the library, a switch finishes: Cancel only works while it waits.
             return withContext(NonCancellable) { block() }
@@ -282,20 +284,42 @@ object CloudFolderSync {
         }
     }
 
-    /** True while a library switch waits for a mirror run, for the screen's Cancel. */
-    var waitingForRun by mutableStateOf(false)
-        private set
+    private val waiters = mutableIntStateOf(0)
 
-    /**
-     * True only when the open working copy is proven to be in the cloud folder: a new plan from the core, for this same
-     * library, has no step at all. It only reads: no mirror step runs. Any step, error or unknown answer is false.
-     * True when no cloud folder is open.
-     */
-    suspend fun leaveCheck(): Boolean {
+    /** True while at least one operation waits for a mirror run or another switch. */
+    val waitingForRun: Boolean get() = waiters.intValue > 0
+
+    private suspend fun waitForRun(waitMs: Long) {
+        synchronized(waiters) { waiters.intValue++ }
+        var acquired = false
+        var ready = false
+        try {
+            val result = withTimeoutOrNull(waitMs) {
+                mutex.lock()
+                acquired = true
+            }
+            if (result == null) throw MirrorBusy()
+            ready = true
+        } finally {
+            // The timeout can race with the return from a successful acquire.
+            if (acquired && !ready) mutex.unlock()
+            synchronized(waiters) { waiters.intValue-- }
+        }
+    }
+
+    /** Reads proof that the current copy is in its cloud folder, without mirroring or switching. */
+    suspend fun leaveCheck(): Boolean = leaveCheck(SWITCH_WAIT_MS)
+
+    internal suspend fun leaveCheck(waitMs: Long): Boolean {
         val repository = repository ?: return false
         if (location == null) return true
         if (!savedEverything(repository)) return false
-        return mutex.withLock { provenNow() }
+        waitForRun(waitMs)
+        try {
+            return provenNow()
+        } finally {
+            mutex.unlock()
+        }
     }
 
     /** How long leaving waits for the open editors' and notes' saves before it counts them as not saved. */
@@ -318,14 +342,18 @@ object CloudFolderSync {
         val repository = repository ?: return false
         val loc = location ?: return true
         if (repository.hasUnsavedWork()) return false
-        return runCatching {
+        return try {
             withContext(Dispatchers.IO) {
                 if (!repository.inCloudFolder || repository.libraryRoot != loc.workingCopy) return@withContext false
                 val lib = library() ?: return@withContext false
                 val tree = SafFolderTree(app, Uri.parse(loc.treeUri), loc.subfolder)
                 FolderMirror(tree, lib, File(loc.workingCopy), repository.defaultDeviceName).plan().isEmpty()
             }
-        }.getOrDefault(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Reads the kept copies again: another library switch may have added one. Main thread. */

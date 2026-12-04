@@ -57,6 +57,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
@@ -95,13 +98,11 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     var pickedFor by rememberSaveable { mutableStateOf<Pick?>(null) }
     var name by rememberSaveable { mutableStateOf(CloudFolderText.DEFAULT_NAME) }
     var busy by rememberSaveable { mutableStateOf(false) }
-    var failed by rememberSaveable { mutableStateOf(false) }
-    // Flow 11 (Library A4): the folder was picked, but access to it wasn't given.
-    var denied by rememberSaveable { mutableStateOf(false) }
+    var failureMessage by rememberSaveable { mutableStateOf<Int?>(null) }
     // Leaving a working copy whose changes aren't proven to be in the cloud folder asks first.
     var leaveAsk by remember { mutableStateOf<Leave?>(null) }
     // The switch that runs now, for Cancel while it waits for a check of the folder.
-    var switching by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var switching by remember { mutableStateOf<Job?>(null) }
     // The person chose to leave without a copy, but something changed after the check: the copy was kept.
     var keptAfterCheck by remember { mutableStateOf(false) }
     var giveUp by remember { mutableStateOf<KeptCopy?>(null) }
@@ -117,7 +118,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
         if (reason == Pick.Again) {
             scope.launch { runCatching { CloudFolderSync.pickAgain(uri) }.onFailure { Log.w("Inkstead", "Pick again failed", it) } }
         } else {
-            failed = false
+            failureMessage = null
             name = CloudFolderText.DEFAULT_NAME
             picked = uri.toString()
             pickedFor = reason
@@ -129,58 +130,53 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
         runCatching { picker.launch(null) }.onFailure { pick = null }
     }
 
-    fun open(uri: String, reason: Pick, keepPrevious: Boolean = false) {
+    fun startSwitch(action: Leave, block: suspend () -> Unit) {
+        if (switching != null) return
         busy = true
-        failed = false
-        denied = false
+        failureMessage = null
         keptAfterCheck = false
-        switching = scope.launch {
-            runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null, keepPrevious) }
-                .onSuccess { kept ->
-                    keptAfterCheck = kept && !keepPrevious
-                    onLibraryChanged()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Inkstead", "Changing library location failed", e)
+                failureMessage = when {
+                    e is MirrorBusy -> R.string.location_check_busy
+                    action == Leave.Device -> R.string.location_use_device_failed
+                    generateSequence(e as Throwable) { it.cause }.any { it is SecurityException } -> R.string.location_denied
+                    else -> R.string.location_open_failed
                 }
-                .onFailure {
-                    Log.w("Inkstead", "Opening a library in a folder failed", it)
-                    failed = it !is kotlinx.coroutines.CancellationException
-                    denied = generateSequence(it) { e -> e.cause }.any { e -> e is SecurityException }
-                }
-            busy = false
-        }
-    }
-
-    /** Leaves the open cloud folder; with [keep], its working copy is kept and listed (Ali's choice). */
-    fun leave(action: Leave, keep: Boolean) {
-        when (action) {
-            Leave.Device -> {
-                busy = true
-                failed = false
-                keptAfterCheck = false
-                switching = scope.launch {
-                    runCatching { CloudFolderSync.useDeviceLibrary(keepCopy = keep) }
-                        .onSuccess { kept ->
-                            keptAfterCheck = kept && !keep
-                            onLibraryChanged()
-                        }
-                        .onFailure {
-                            Log.w("Inkstead", "Going back to the library on this device failed", it)
-                            if (it !is kotlinx.coroutines.CancellationException) failed = true
-                        }
+            } finally {
+                if (switching === coroutineContext[Job]) {
+                    switching = null
                     busy = false
                 }
             }
-            is Leave.Open -> open(action.uri, action.reason, keepPrevious = keep)
         }
+        switching = job
+        job.start()
     }
 
-    /** Leaves at once only when the working copy is proven to be in the cloud folder; otherwise asks first. */
-    fun tryLeave(action: Leave) {
-        busy = true
-        scope.launch {
-            val proven = runCatching { CloudFolderSync.leaveCheck() }.getOrDefault(false)
-            busy = false
-            if (proven) leave(action, keep = false) else leaveAsk = action
+    suspend fun performSwitch(action: Leave, keep: Boolean) {
+        val kept = when (action) {
+            Leave.Device -> CloudFolderSync.useDeviceLibrary(keepCopy = keep)
+            is Leave.Open -> CloudFolderSync.open(
+                Uri.parse(action.uri),
+                if (action.reason == Pick.New) name else null,
+                keepPrevious = keep,
+            )
         }
+        keptAfterCheck = kept && !keep
+        onLibraryChanged()
+    }
+
+    fun leave(action: Leave, keep: Boolean) = startSwitch(action) { performSwitch(action, keep) }
+
+    /** Leaves at once only when the working copy is proven to be in the cloud folder; otherwise asks first. */
+    fun tryLeave(action: Leave) = startSwitch(action) {
+        if (CloudFolderSync.leaveCheck()) performSwitch(action, keep = false) else leaveAsk = action
     }
 
     Scaffold(
@@ -279,9 +275,9 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationKeptAfterCheck"),
                     )
                 }
-                if (failed) {
+                failureMessage?.let { message ->
                     Text(
-                        stringResource(if (denied) R.string.location_denied else R.string.location_open_failed),
+                        stringResource(message),
                         style = MaterialTheme.typography.bodySmall,
                         color = ink.danger,
                         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationFailed"),
@@ -320,7 +316,8 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                 InkButton(stringResource(R.string.location_open), {
                         picked = null
                         // Another folder replaces the open one: that one is checked first, like leaving.
-                        if (location != null) tryLeave(Leave.Open(uri, reason)) else open(uri, reason)
+                        val action = Leave.Open(uri, reason)
+                        if (location != null) tryLeave(action) else leave(action, keep = false)
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
             dismissButton = { InkButton(stringResource(R.string.cancel), { picked = null }, style = InkButtonStyle.Quiet) },

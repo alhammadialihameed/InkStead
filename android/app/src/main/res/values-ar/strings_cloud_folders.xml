@@ -55,4 +55,6 @@
     <string name="location_kept_after_check">تغيّر شيء بعد الفحص، لذلك احتُفظ بالنسخة. تجدها ضمن النسخ المحفوظة.</string>
     <string name="location_kept_unreadable">تعذّرت قراءة قائمة النسخ المحفوظة. لم يُحذف شيء: النسخ والقائمة ما زالت على هذا الجهاز.</string>
     <string name="location_give_up_failed">تعذّر على Inkstead التخلي عن الوصول. تم الاحتفاظ بنسخة العمل.</string>
+    <string name="location_check_busy">لا يزال فحص المجلد جاريًا. يمكنك المحاولة مرة أخرى.</string>
+    <string name="location_use_device_failed">تعذّر على Inkstead التبديل إلى المكتبة على هذا الجهاز.</string>
 </resources>

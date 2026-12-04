@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StubCore
@@ -84,6 +85,58 @@ class CloudFolderLeaveTest {
         target.deleteSharedPreferences(directory.name)
         directory.deleteRecursively()
         Unit
+    }
+
+    @Test
+    fun cancelDuringTheLeaveCheckLeavesTheCopyOpenWithoutAConfirmation() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Main) {
+            CloudFolderSync.whileNoRun {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        try {
+            compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+            compose.onNodeWithTag("locationUseDevice").performScrollTo().performClick()
+            compose.waitUntil(3_000) { CloudFolderSync.waitingForRun }
+            compose.onNodeWithTag("locationCancelWait").performScrollTo().performClick()
+            compose.waitUntil(3_000) { !CloudFolderSync.waitingForRun }
+            compose.onNodeWithTag("locationUseDevice").assertIsEnabled()
+            compose.onNodeWithTag("locationLeave").assertDoesNotExist()
+            assertEquals(location, locations.current)
+            assertEquals(location.workingCopy, repository.libraryRoot)
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
+    }
+
+    @Test
+    fun aLeaveCheckTimesOutWithoutChangingTheLibrary() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Main) {
+            CloudFolderSync.whileNoRun {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        try {
+            val failure = withTimeout(3_000) {
+                runCatching { CloudFolderSync.leaveCheck(100) }.exceptionOrNull()
+            }
+            assertTrue(failure is MirrorBusy)
+            assertFalse(CloudFolderSync.waitingForRun)
+            assertEquals(location, locations.current)
+            assertEquals(location.workingCopy, repository.libraryRoot)
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
     }
 
     @Test

@@ -48,4 +48,6 @@
     <string name="location_kept_after_check">Something changed after the check, so the copy was kept. It\'s under Kept copies.</string>
     <string name="location_kept_unreadable">The list of kept copies couldn\'t be read. Nothing was deleted: the copies and the list are still on this device.</string>
     <string name="location_give_up_failed">Inkstead couldn’t give up access. The working copy was kept.</string>
+    <string name="location_check_busy">The folder check is still running. You can try again.</string>
+    <string name="location_use_device_failed">Inkstead couldn’t switch to the library on this device.</string>
 </resources>
