@@ -538,6 +538,7 @@ fn read_notebook_page(
 struct NotebookSources {
     pages: Vec<(String, PathBuf)>,
     sealed_pages: HashSet<String>,
+    offloaded_pages: HashSet<String>,
     unread: Option<UnreadReason>,
 }
 
@@ -574,6 +575,12 @@ fn notebook_sources(
             }
         } else if let Some(page) = name.strip_suffix(".inkj") {
             sources.pages.push((page.to_owned(), path));
+        } else if cloud_folder
+            && kind.is_file()
+            && let Some(page) = crate::cloudfolder::placeholder_target(name)
+                .and_then(|target| target.strip_suffix(".inkj"))
+        {
+            sources.offloaded_pages.insert(page.to_owned());
         }
     }
     sources
@@ -678,6 +685,7 @@ impl Library {
                 let NotebookSources {
                     pages: entries,
                     sealed_pages,
+                    offloaded_pages,
                     unread: source_unread,
                 } = notebook_sources(entries, cloud_folder);
                 unread = source_unread;
@@ -713,7 +721,10 @@ impl Library {
                 }) {
                     unread = worse(unread, UnreadReason::Protected);
                 }
-                let mut read_pages = HashSet::new();
+                if offloaded_pages.iter().any(|page| !pages.contains_key(page)) {
+                    unread = worse(unread, UnreadReason::Partial);
+                }
+                let mut present_pages = HashSet::new();
                 for (page, path) in &entries {
                     let Some(page_entry) = pages.get(page) else {
                         unread = worse(unread, UnreadReason::Partial);
@@ -722,6 +733,7 @@ impl Library {
                     if page_entry.deleted_at.is_some() {
                         continue;
                     }
+                    present_pages.insert(page.as_str());
                     let bytes =
                         match read_notebook_page(path, cloud_folder, sealed_pages.contains(page)) {
                             Ok(bytes) => bytes,
@@ -769,10 +781,9 @@ impl Library {
                             recognized.as_ref(),
                         ));
                     }
-                    read_pages.insert(page.as_str());
                 }
                 if pages.iter().any(|(page, entry)| {
-                    entry.deleted_at.is_none() && !read_pages.contains(page.as_str())
+                    entry.deleted_at.is_none() && !present_pages.contains(page.as_str())
                 }) {
                     unread = worse(unread, UnreadReason::Partial);
                 }

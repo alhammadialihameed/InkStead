@@ -1267,6 +1267,19 @@ fn offloaded_book_and_pages_are_reported_at_the_notebook_path() {
         std::fs::remove_file(stand_in).unwrap();
         std::fs::rename(&staged, path).unwrap();
     }
+
+    // The local book snapshot can predate a page that is already visible as a stand-in.
+    let stand_in = crate::cloudfolder::placeholder_name("p-offloaded.inkj");
+    std::fs::write(page.with_file_name(stand_in), b"provider stand-in").unwrap();
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path: reminder.path.clone(),
+            reason: UnreadReason::Partial,
+        }]
+    );
+    assert_eq!(list.reminders, vec![reminder]);
 }
 
 #[test]
