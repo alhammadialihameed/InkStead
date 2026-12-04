@@ -4,6 +4,8 @@ import { describe, expect, it } from '@ohos/hypium';
 import { InkLibrary, SortOrder } from 'libinkstead_ohos.so';
 import { ClosedLibrary, LibraryNotOpen } from '../main/ets/core/ClosedLibrary';
 import { StubLibrary } from '../main/ets/core/StubCore';
+import { isLibraryOpen, libraryOpenFailed } from '../main/ets/core/CoreBridge';
+import { syncRemindersWhenOpen } from '../main/ets/tasks/ReminderScheduler';
 import {
   ClosedScreen, ClosedScreenActions, LibraryPlace, libraryPlace, openInPlace, openOrClosed, placeToSave
 } from '../main/ets/core/LibraryChoice';
@@ -23,6 +25,17 @@ function notOpen(call: () => void): boolean {
 /** A library that couldn't be opened (STUB-1): no call looks like an empty library, and nothing is kept in memory. */
 export default function closedLibraryTest() {
   describe('ClosedLibrary', () => {
+    it('foregroundReminderSyncCannotOpenTheLibraryBeforeFolderActivation', 0, async () => {
+      // On the first foreground callback the folder permission can still be activating.
+      expect(isLibraryOpen()).assertFalse();
+      expect(libraryOpenFailed()).assertFalse();
+      let started = false;
+      await syncRemindersWhenOpen(async (): Promise<void> => {
+        started = true;
+      });
+      expect(started).assertFalse();
+    });
+
     it('everyReadThrowsSoNothingLooksLikeAnEmptyLibrary', 0, () => {
       const lib: InkLibrary = new ClosedLibrary();
       // A reminder sync that got an empty list would cancel every reminder.

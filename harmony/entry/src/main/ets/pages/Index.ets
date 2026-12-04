@@ -47,6 +47,7 @@ import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
@@ -216,6 +217,7 @@ struct Index {
     StudyTimer.onFocusRequest = (on: boolean) => FocusMode.request(on);
     FocusMode.attach(ability);
     StudyTimer.attach(ability);
+    ReminderScheduler.sync(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));

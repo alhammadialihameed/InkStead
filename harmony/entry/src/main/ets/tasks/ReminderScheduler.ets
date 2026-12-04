@@ -5,7 +5,7 @@ import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { errorText, libraryOpenFailed } from '../core/CoreBridge';
+import { errorText, isLibraryOpen } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { Reminder } from 'libinkstead_ohos.so';
@@ -33,6 +33,13 @@ const SNOOZE_SECONDS = 10 * 60;
 /** Parameters the notification passes back to EntryAbility (see capture/IntentRouter.ets). */
 export const REMINDER_ACTION = 'inksteadReminderAction';
 export const REMINDER_TASK = 'inksteadReminderTask';
+
+/** A foreground notification can arrive before the first library open. Leave that open to the main window. */
+export async function syncRemindersWhenOpen(sync: () => Promise<void>): Promise<void> {
+  if (isLibraryOpen()) {
+    await sync();
+  }
+}
 
 /**
  * Task reminders through reminderAgentManager (LRN-02, reminders table in 06): the next 25 are
@@ -89,12 +96,12 @@ export class ReminderScheduler {
 
   /** Brings the system's reminders in step with the library. Safe to call often. */
   static async sync(context: common.UIAbilityContext): Promise<void> {
+    await syncRemindersWhenOpen(() => ReminderScheduler.syncOpenLibrary(context));
+  }
+
+  private static async syncOpenLibrary(context: common.UIAbilityContext): Promise<void> {
     if (ReminderScheduler.busy) {
       ReminderScheduler.again = true;
-      return;
-    }
-    if (libraryOpenFailed()) {
-      // STUB-1: nothing is planned, cancelled or saved while the library can't be opened.
       return;
     }
     ReminderScheduler.busy = true;
