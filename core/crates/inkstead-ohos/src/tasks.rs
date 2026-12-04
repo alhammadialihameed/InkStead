@@ -136,7 +136,14 @@ pub fn parse_natural_date(text: String, lang: String, now_ms: i64) -> Option<Nat
 
 #[napi(object)]
 pub struct Reminder {
+    /// The scheduling id used by current clients.
     pub id: String,
+    /// The id to cancel after a replacement using `scoped_id` is published.
+    pub legacy_id: String,
+    /// The R-15 id, scoped to the library, task and fire time.
+    pub scoped_id: String,
+    /// The lasting id of the library the task is in.
+    pub library_id: String,
     pub task_id: String,
     pub title: String,
     pub body: String,
@@ -145,15 +152,49 @@ pub struct Reminder {
     pub fire_at_ms: i64,
 }
 
+impl From<t::Reminder> for Reminder {
+    fn from(r: t::Reminder) -> Self {
+        Self {
+            id: r.legacy_id.clone(),
+            legacy_id: r.legacy_id,
+            scoped_id: r.id,
+            library_id: r.library_id,
+            task_id: r.task_id,
+            title: r.title,
+            body: r.body,
+            path: r.path,
+            line: r.line,
+            fire_at_ms: r.fire_at_ms,
+        }
+    }
+}
+
+#[napi(string_enum = "camelCase")]
+pub enum ReminderTaskState {
+    Found,
+    WrongLibrary,
+    Gone,
+    Unknown,
+}
+
+#[napi(object)]
+pub struct ReminderTask {
+    pub state: ReminderTaskState,
+    /// Present only when the task was found in the open library.
+    pub task: Option<TaskItem>,
+}
+
 /// A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing.
 #[napi(object)]
 pub struct UnreadPart {
+    /// An empty path denotes the library root and matches every reminder path in the library.
     pub path: String,
     /// `folder`, `unreadable`, `partial` or `protected`.
     pub reason: String,
 }
 
 /// Reminders, with what couldn't be read: keep every planned reminder in or under an unread path (R-14).
+/// An empty unread path covers the whole library.
 #[napi(object)]
 pub struct ReminderList {
     pub reminders: Vec<Reminder>,
@@ -267,19 +308,7 @@ impl InkLibrary {
     pub fn reminders(&self, from_ms: i64, limit: u32) -> Result<Vec<Reminder>> {
         self.with(|lib| {
             lib.reminders(from_ms, limit)
-                .map(|l| {
-                    l.into_iter()
-                        .map(|r| Reminder {
-                            id: r.id,
-                            task_id: r.task_id,
-                            title: r.title,
-                            body: r.body,
-                            path: r.path,
-                            line: r.line,
-                            fire_at_ms: r.fire_at_ms,
-                        })
-                        .collect()
-                })
+                .map(|l| l.into_iter().map(Into::into).collect())
                 .map_err(to_js_error)
         })
     }
@@ -290,19 +319,7 @@ impl InkLibrary {
         self.with(|lib| {
             let l = lib.reminders_checked(from_ms, limit).map_err(to_js_error)?;
             Ok(ReminderList {
-                reminders: l
-                    .reminders
-                    .into_iter()
-                    .map(|r| Reminder {
-                        id: r.id,
-                        task_id: r.task_id,
-                        title: r.title,
-                        body: r.body,
-                        path: r.path,
-                        line: r.line,
-                        fire_at_ms: r.fire_at_ms,
-                    })
-                    .collect(),
+                reminders: l.reminders.into_iter().map(Into::into).collect(),
                 unread: l
                     .unread
                     .into_iter()
@@ -312,6 +329,23 @@ impl InkLibrary {
                     })
                     .collect(),
             })
+        })
+    }
+
+    /// Resolves a reminder action in its owning library. Keep the reminder when its state is unknown.
+    #[napi]
+    pub fn reminder_task(&self, library_id: String, task_id: String) -> Result<ReminderTask> {
+        self.with(|lib| {
+            let outcome = lib
+                .reminder_task(&library_id, &task_id)
+                .map_err(to_js_error)?;
+            let (state, task) = match outcome {
+                t::ReminderTask::Found(task) => (ReminderTaskState::Found, Some((*task).into())),
+                t::ReminderTask::WrongLibrary => (ReminderTaskState::WrongLibrary, None),
+                t::ReminderTask::Gone => (ReminderTaskState::Gone, None),
+                t::ReminderTask::Unknown => (ReminderTaskState::Unknown, None),
+            };
+            Ok(ReminderTask { state, task })
         })
     }
 

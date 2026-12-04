@@ -357,6 +357,61 @@ mod tests {
     use super::*;
 
     #[test]
+    fn existing_clients_keep_the_pre_r15_scheduling_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let item = lib.create_note(String::new(), "Home".into()).unwrap();
+        let note = lib.open_note(item.path).unwrap();
+        note.set_text("- [ ] Water plants (@2030-01-01 09:00 UTC)\n".into());
+        note.save().unwrap();
+
+        let plain = lib.reminders(0, 10).unwrap().remove(0);
+        let checked = lib.reminders_checked(0, 10).unwrap().reminders.remove(0);
+        assert_eq!(plain.id, "r-7b5146f18b31526968a120b3");
+        assert_eq!(checked.id, "r-7b5146f18b31526968a120b3");
+    }
+
+    #[test]
+    fn tied_reminders_keep_the_legacy_order_at_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let metadata = dir.path().join(".inkstead");
+        std::fs::create_dir(&metadata).unwrap();
+        std::fs::write(
+            metadata.join("library.json"),
+            r#"{"id":"r15-tie-fixture","name":"Reminders","format":1,"created":"2026-01-01T00:00:00Z"}"#,
+        )
+        .unwrap();
+        let lib = InkLibrary::open(
+            dir.path().to_string_lossy().into_owned(),
+            core::OpenOptions {
+                app_data_dir: Some(data.path().to_owned()),
+                ..core::OpenOptions::default()
+            },
+        )
+        .unwrap();
+        let item = lib.create_note(String::new(), "Home".into()).unwrap();
+        let note = lib.open_note(item.path).unwrap();
+        note.set_text(
+            "- [ ] Water plants (@2030-01-01 09:00 UTC)\n- [ ] Buy milk (@2030-01-01 09:00 UTC)\n"
+                .into(),
+        );
+        note.save().unwrap();
+
+        // Buy milk sorts first by legacy id. Water plants sorts first by scoped id.
+        let reminders = lib.reminders(0, 2).unwrap();
+        assert_eq!(reminders.len(), 2);
+        assert_eq!(reminders[0].fire_at_ms, reminders[1].fire_at_ms);
+        assert_eq!(reminders[0].id, "r-7008a37314d565877c6e29e7");
+        assert_eq!(reminders[0].scoped_id, "r2-5467135347c87beb3dd01603");
+        assert_eq!(reminders[1].id, "r-7b5146f18b31526968a120b3");
+        assert_eq!(reminders[1].scoped_id, "r2-14f64b82e58c54120f304ef1");
+        let expected = vec![reminders[0].clone()];
+        assert_eq!(lib.reminders(0, 1).unwrap(), expected);
+        assert_eq!(lib.reminders_checked(0, 1).unwrap().reminders, expected);
+    }
+
+    #[test]
     fn api_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();

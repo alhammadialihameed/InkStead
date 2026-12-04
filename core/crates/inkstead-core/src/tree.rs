@@ -4,7 +4,7 @@
 //! folders, creating folders, notes and notebooks, renaming, moving and
 //! importing. Items are addressed by item path (see [`crate::paths`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -291,21 +291,17 @@ pub(crate) struct Scanned {
     pub mtime: i64,
 }
 
+type FolderEntries = Vec<(String, std::path::PathBuf, ItemKind)>;
+
 impl Library {
     /// Lists the visible entries of a folder (one level), unsorted.
-    pub(crate) fn read_folder(
-        &self,
-        rel: &str,
-    ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
+    pub(crate) fn read_folder(&self, rel: &str) -> Result<FolderEntries> {
         self.read_folder_checked(rel).map(|(out, _)| out)
     }
 
     /// Like [`Self::read_folder`], with how many entries couldn't be read (R-14): an entry that errors, a name that
     /// isn't UTF-8, or a type that can't be read. They're left out, and counted.
-    pub(crate) fn read_folder_checked(
-        &self,
-        rel: &str,
-    ) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)> {
+    pub(crate) fn read_folder_checked(&self, rel: &str) -> Result<(FolderEntries, usize)> {
         let dir = paths::fs_path(self.root(), rel);
         let entries = fs::read_dir(&dir).at(&dir)?.map(|entry| {
             let entry = entry?;
@@ -323,7 +319,7 @@ impl Library {
         entries: impl Iterator<
             Item = std::io::Result<(std::ffi::OsString, std::path::PathBuf, fs::FileType)>,
         >,
-    ) -> (Vec<(String, std::path::PathBuf, ItemKind)>, usize) {
+    ) -> (FolderEntries, usize) {
         let mut out = Vec::new();
         let mut stand_ins = Vec::new();
         let mut skipped = 0;
@@ -513,40 +509,84 @@ impl Library {
     /// Every visible note, notebook and file in the subtree `rel` (all of
     /// the library for `""`), without descending into notebooks.
     pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
-        self.walk_checked(rel).map(|(out, _)| out)
+        self.walk_with(rel, |_, _, kind| kind).map(|(out, _)| out)
     }
 
-    /// Like [`Self::walk`], with the folders that couldn't be read (R-14): they're never left out quietly.
+    /// Like [`Self::walk`], with the folders that couldn't be read. Recognize incomplete
+    /// task sources even after reconciliation has classified them as a folder or file.
     pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
+        let (mut out, unread) = self.walk_with(rel, |path, _, observed| {
+            let name = paths::name(path);
+            match observed {
+                ItemKind::File if crate::tasks::is_todo_file(name) => ItemKind::Text,
+                // A provider can bring the directory before any of the notebook's files.
+                ItemKind::Folder if name.ends_with(".ink") => ItemKind::Notebook,
+                _ => observed,
+            }
+        })?;
+        let tree = self.tree();
+        let seen: HashSet<_> = out.iter().map(|entry| entry.path.to_lowercase()).collect();
+        for (id, path) in tree.within(rel) {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let kind = entry.kind;
+            let task_source = matches!(kind, ItemKind::Note | ItemKind::Notebook)
+                || (kind == ItemKind::Text && crate::tasks::is_todo_file(paths::name(path)));
+            if task_source
+                && !seen.contains(&path.to_lowercase())
+                && !self.ignore().is_ignored(path, kind == ItemKind::Notebook)
+                && !unread.iter().any(|folder| paths::is_within(path, folder))
+            {
+                let abs = paths::fs_path(self.root(), path);
+                // A live manifest entry whose file is unavailable is still a task source.
+                if fs::symlink_metadata(&abs).is_err() {
+                    out.push(scanned(path, &abs, kind));
+                }
+            }
+        }
+        Ok((out, unread))
+    }
+
+    fn walk_with(
+        &self,
+        rel: &str,
+        kind_for: impl Fn(&str, &Path, ItemKind) -> ItemKind,
+    ) -> Result<(Vec<Scanned>, Vec<String>)> {
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let start = if rel.is_empty() {
             Some(ItemKind::Folder)
         } else {
-            self.item(rel).ok().map(|i| i.kind)
+            let abs = paths::fs_path(self.root(), rel);
+            self.item(rel).ok().map(|i| kind_for(rel, &abs, i.kind))
         };
         match start {
-            Some(ItemKind::Folder) => self.walk_into(rel, &mut out, &mut unread)?,
+            Some(ItemKind::Folder) => {
+                self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
+                    let (mut entries, skipped) = self.read_folder_checked(folder)?;
+                    for (path, abs, kind) in &mut entries {
+                        *kind = kind_for(path, abs, *kind);
+                    }
+                    Ok((entries, skipped))
+                })?
+            }
             Some(kind) => {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));
             }
-            None => {}
+            None => unread.push(rel.to_owned()),
         }
         Ok((out, unread))
     }
 
-    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>, unread: &mut Vec<String>) -> Result<()> {
-        self.walk_into_with(rel, out, unread, &|folder| self.read_folder_checked(folder))
-    }
-
-    /// [`Self::walk_into`] with the listing of each folder from `list` (a test gives one with unreadable entries).
+    /// Walks the listings from `list` (a test gives one with unreadable entries).
     pub(crate) fn walk_into_with(
         &self,
         rel: &str,
         out: &mut Vec<Scanned>,
         unread: &mut Vec<String>,
-        list: &dyn Fn(&str) -> Result<(Vec<(String, std::path::PathBuf, ItemKind)>, usize)>,
+        list: &dyn Fn(&str) -> Result<(FolderEntries, usize)>,
     ) -> Result<()> {
         let Ok((children, skipped)) = list(rel) else {
             unread.push(rel.to_owned());
