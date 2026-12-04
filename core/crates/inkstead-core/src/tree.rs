@@ -378,7 +378,7 @@ impl Library {
                         .id_at(rel)
                         .and_then(|id| self.tree().entry(id).and_then(|e| e.notebook.clone()));
                 }
-                item.encrypted = crate::vault::files::folder_is_sealed(abs);
+                item.encrypted = crate::vault::files::has_sealed_book_file(abs);
                 item.locked = item
                     .notebook_id
                     .as_deref()

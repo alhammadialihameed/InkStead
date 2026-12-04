@@ -1172,11 +1172,26 @@ impl CrdtLog {
         if crate::vault::item_of(doc).is_none() {
             return Ok(Protection::Plain);
         }
+        self.with_protection(|view, index| view.decide(&self.vault, index, doc, classified))
+    }
+
+    /// Makes decisions for known documents against the same refreshed view.
+    pub(crate) fn classified_protections<'a>(
+        &self,
+        docs: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Vec<Protection>> {
+        self.with_protection(|view, index| {
+            docs.into_iter()
+                .map(|doc| view.decide(&self.vault, index, doc, true))
+                .collect()
+        })
+    }
+
+    fn with_protection<T>(&self, f: impl FnOnce(&ProtectionView, &Index) -> T) -> Result<T> {
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_locked(&mut index)?;
-        Ok(self
-            .protection_view(&index)?
-            .decide(&self.vault, &index, doc, classified))
+        let view = self.protection_view(&index)?;
+        Ok(f(&view, &index))
     }
 
     /// Writes a notebook or page file in the form allowed by the same decision as its log records.

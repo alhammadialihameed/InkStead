@@ -659,7 +659,16 @@ impl Library {
             ItemKind::Note if is_encrypted_path(&rel) => rel,
             ItemKind::Note => self.encrypt_note_locked(&rel)?,
             ItemKind::Notebook => {
-                if !item.encrypted {
+                let registered = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|id| self.log().vault().notebooks().contains(id));
+                if !registered
+                    || !item.encrypted
+                    || super::files::plain_files_below(&paths::fs_path(self.root(), &rel))
+                        .next()
+                        .is_some()
+                {
                     self.switch_notebook(&rel, true)?;
                 }
                 rel
@@ -1083,7 +1092,7 @@ impl Library {
                         continue;
                     };
                     let dir = paths::fs_path(self.root(), path);
-                    if notebooks.contains(nb) || super::files::folder_is_sealed(&dir) {
+                    if notebooks.contains(nb) || super::files::has_sealed_book_file(&dir) {
                         continue;
                     }
                     let Ok(nb_id) = crate::ids::NotebookId::parse(nb) else {
@@ -1316,41 +1325,51 @@ impl Library {
         );
     }
 
-    /// Brings notebook folders in line with the setting after another
-    /// device encrypted or decrypted a notebook: an encrypted one's files
-    /// are encrypted at once (that needs only the recipient), a decrypted
-    /// one's when this device is unlocked.
+    /// Seals every remaining plain file in a protected notebook when the
+    /// recipient is available. Applies a proven opening once unlocked.
     pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
+        self.reconcile_notebook_folders(true).map(drop)
+    }
+
+    fn reconcile_notebook_folders(&self, open_proven: bool) -> Result<bool> {
         let vault = self.log().vault();
+        if !vault.is_set_up() {
+            return Ok(false);
+        }
         let tree = self.tree();
-        for (item, path) in &tree.paths {
-            let Some(nb) = tree
-                .entry(item)
-                .filter(|e| e.kind == ItemKind::Notebook)
-                .and_then(|e| e.notebook.clone())
-            else {
-                continue;
-            };
-            let dir = paths::fs_path(self.root(), path);
-            let sealed_files = super::files::folder_is_sealed(&dir);
-            let protection = self.log().protection(&format!("book:{nb}"), true)?;
-            if protection == Protection::Sealed
-                && !sealed_files
-                && dir.join(BOOK_FILE).is_file()
-                && vault.is_set_up()
-            {
-                super::files::seal_folder(vault, &dir)?;
-            } else if protection == Protection::Plain
-                && sealed_files
+        let dirs: Vec<_> = tree
+            .entries
+            .iter()
+            .filter_map(|(item, entry)| {
+                let nb = entry
+                    .notebook
+                    .as_deref()
+                    .filter(|_| entry.kind == ItemKind::Notebook)?;
+                let dir = self.notebook_membership_dir(&tree, item, entry)?;
+                Some((format!("book:{nb}"), nb, dir, tree.path(item).is_some()))
+            })
+            .collect();
+        if dirs.is_empty() {
+            return Ok(false);
+        }
+        let protections = self
+            .log()
+            .classified_protections(dirs.iter().map(|(doc, _, _, _)| doc.as_str()))?;
+        let mut sealed_strays = false;
+        for ((_, nb, dir, live), protection) in dirs.into_iter().zip(protections) {
+            if protection == Protection::Sealed {
+                sealed_strays |= super::files::seal_folder(vault, &dir)?;
+            } else if open_proven
+                && live
+                && protection == Protection::Plain
                 && vault.is_unlocked()
-                && super::marks::seal_state(self.log(), &nb) == super::marks::SealState::Opened
+                && super::files::has_sealed_book_file(&dir)
+                && super::marks::seal_state(self.log(), nb) == super::marks::SealState::Opened
             {
-                // E5: a notebook missing from the list is opened only with proof that someone decrypted it since its
-                // last sealing. A missing id alone keeps it sealed.
                 super::files::open_folder(vault, &dir)?;
             }
         }
-        Ok(())
+        Ok(sealed_strays)
     }
 
     /// Encrypts or decrypts one notebook; the tree lock is held.
@@ -1421,18 +1440,32 @@ impl Library {
         Ok(())
     }
 
-    /// Paths of the notebooks at and below `rel` that are encrypted (or,
-    /// with `encrypted` false, that are not).
+    /// Notebooks at or below `rel` with an encrypted book file, or,
+    /// with `encrypted` false, those still needing sealing or registration.
     fn notebooks_within(&self, rel: &str, encrypted: bool) -> Vec<String> {
         let tree = self.tree();
+        let registered = self.log().vault().notebooks();
         let mut out: Vec<String> = tree
             .within(rel)
             .into_iter()
-            .filter(|(id, p)| {
-                tree.entry(id).is_some_and(|e| e.kind == ItemKind::Notebook)
-                    && super::files::folder_is_sealed(&paths::fs_path(self.root(), p)) == encrypted
+            .filter_map(|(id, path)| {
+                let entry = tree.entry(id)?;
+                let book = entry
+                    .notebook
+                    .as_deref()
+                    .filter(|_| entry.kind == ItemKind::Notebook)?;
+                let dir = paths::fs_path(self.root(), path);
+                let registered = registered.contains(book);
+                let has_sealed_book = super::files::has_sealed_book_file(&dir);
+                let matches = if encrypted {
+                    has_sealed_book
+                } else {
+                    !registered
+                        || !has_sealed_book
+                        || super::files::plain_files_below(&dir).next().is_some()
+                };
+                matches.then(|| path.to_owned())
             })
-            .map(|(_, p)| p.to_owned())
             .collect();
         out.sort();
         out
@@ -1455,6 +1488,9 @@ impl Library {
             ItemKind::Note if rel.ends_with(".md") => self.encrypt_note_locked(rel)?,
             ItemKind::Notebook
                 if !item.encrypted
+                    || super::files::plain_files_below(&paths::fs_path(self.root(), rel))
+                        .next()
+                        .is_some()
                     || item
                         .notebook_id
                         .as_deref()
@@ -1490,16 +1526,13 @@ impl Library {
 
     /// Encrypts what sits plain in an encrypted folder however it got there
     /// (dropped in by another app, imported, written by sync): its Markdown
-    /// notes and notebooks. Only while unlocked; called with the tree lock
-    /// held. Returns whether anything was encrypted.
+    /// notes and notebooks. Known protected notebook files can be sealed
+    /// while locked, when the recipient is available. The tree lock is held.
     pub(crate) fn seal_strays_locked(&self) -> Result<bool> {
         if !self.log().vault().is_unlocked() {
-            return Ok(false);
+            return self.reconcile_notebook_folders(false);
         }
         let folders = self.encrypted_folder_paths();
-        if folders.is_empty() {
-            return Ok(false);
-        }
         let tree = self.tree();
         let mut notes = Vec::new();
         let mut books = Vec::new();
@@ -1512,7 +1545,7 @@ impl Library {
             books.extend(self.notebooks_within(folder, false));
         }
         if notes.is_empty() && books.is_empty() {
-            return Ok(false);
+            return self.reconcile_notebook_folders(false);
         }
         for note in notes {
             self.encrypt_note_locked(&note)?;
@@ -1520,6 +1553,7 @@ impl Library {
         for book in books {
             self.switch_notebook(&book, true)?;
         }
+        self.reconcile_notebook_folders(false)?;
         self.reseal_log()?;
         Ok(true)
     }

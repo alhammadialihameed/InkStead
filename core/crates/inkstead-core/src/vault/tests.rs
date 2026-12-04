@@ -3418,3 +3418,110 @@ fn incomplete_log_evidence_blocks_a_locked_read() {
         .unwrap();
     assert!(matches!(log.read_doc(&doc), Err(Error::Locked)));
 }
+
+#[test]
+fn notebook_settings_finish_sealing_a_folder_with_an_encrypted_book_file() {
+    use crate::penbox::SETTINGS_DOC;
+
+    let (a, id, asset) = with_notebook();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let book = a.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    b.lib.encrypt_item("Private/Lab.ink").unwrap();
+
+    let dir = book.dir();
+    let text = crate::recognize::files::text_path(&dir, &page);
+    std::fs::write(&text, b"handwriting from before protection").unwrap();
+    let audio = dir.join("audio");
+    std::fs::create_dir(&audio).unwrap();
+    std::fs::write(
+        audio.join("r_existing.m4a"),
+        b"audio from before protection",
+    )
+    .unwrap();
+    std::fs::write(audio.join("r_existing.json"), b"recording metadata").unwrap();
+    let files = [
+        dir.join(format!("{page}.inkj")),
+        dir.join(format!("{page}.svg")),
+        text,
+        dir.join(asset),
+        audio.join("r_existing.m4a"),
+        audio.join("r_existing.json"),
+    ];
+    let original = files
+        .iter()
+        .map(|path| std::fs::read(path).unwrap())
+        .collect::<Vec<_>>();
+
+    // The mark reaches the log before the notebook's settings. A save sees it before folder sync runs.
+    let mark = crate::crdt::stored_state(b.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib.log().append_remote(marks::MARKS_DOC, &mark).unwrap();
+    assert!(!a.lib.log().vault().notebooks().contains(id.as_str()));
+    book.set_title("Protected title");
+    book.save().unwrap();
+    assert!(dir.join("book.json.age").is_file());
+    assert!(!dir.join("book.json").exists());
+    assert!(files.iter().all(|path| path.is_file()));
+
+    // The recipient is enough to finish sealing, even on a locked device.
+    a.lib.log().vault().lock();
+    let settings = crate::crdt::stored_state(b.lib.log(), SETTINGS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib.log().append_remote(SETTINGS_DOC, &settings).unwrap();
+    a.lib.apply_settings_update(&settings).unwrap();
+    assert!(a.lib.log().vault().notebooks().contains(id.as_str()));
+    assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
+
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    for (path, expected) in files.into_iter().zip(original) {
+        assert!(super::files::age_path(&path).is_file(), "{path:?}");
+        assert_eq!(
+            super::files::read_file(&path).unwrap(),
+            expected,
+            "{path:?}"
+        );
+    }
+}
+
+#[test]
+fn explicit_encryption_finishes_partial_notebooks_and_registers_them() {
+    for target in ["Private/Lab.ink", "Private"] {
+        let (d, id, src) = with_notebook();
+        d.lib.set_up_encryption(PASSWORD, false).unwrap();
+        let book = d.lib.open_notebook(&id).unwrap();
+        marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+        book.save().unwrap();
+        let dir = book.dir();
+        assert!(dir.join("book.json.age").is_file());
+        assert!(dir.join(src).is_file());
+
+        d.lib.encrypt_item(target).unwrap();
+        assert!(d.lib.log().vault().notebooks().contains(id.as_str()));
+        assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
+    }
+}
+
+#[test]
+fn notebook_strays_are_sealed_when_the_book_file_is_already_encrypted() {
+    let (d, id, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let book = d.lib.open_notebook(&id).unwrap();
+    let dir = book.dir();
+    marks::mark_sealed(d.lib.log(), &[id.as_str()]).unwrap();
+    book.save().unwrap();
+    assert!(dir.join("book.json.age").is_file());
+    assert!(!plain_files(&dir).is_empty());
+
+    d.lib.log().vault().lock();
+    assert!(d.lib.seal_strays_locked().unwrap());
+    assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
+}

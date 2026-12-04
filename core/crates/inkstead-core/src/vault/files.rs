@@ -157,15 +157,20 @@ pub(crate) fn files_below(dir: &Path) -> Vec<PathBuf> {
 
 /// Encrypts every plain file in a notebook folder. Needs only the
 /// recipient.
-pub(crate) fn seal_folder(vault: &Vault, dir: &Path) -> Result<()> {
-    for path in files_below(dir) {
-        if path.to_string_lossy().ends_with(ENCRYPTED_EXT) {
-            continue;
-        }
+pub(crate) fn seal_folder(vault: &Vault, dir: &Path) -> Result<bool> {
+    let mut changed = false;
+    for path in plain_files_below(dir) {
         let bytes = fs::read(&path).at(&path)?;
         write_sealed(vault, &path, &bytes)?;
+        changed = true;
     }
-    Ok(())
+    Ok(changed)
+}
+
+pub(crate) fn plain_files_below(dir: &Path) -> impl Iterator<Item = PathBuf> {
+    files_below(dir)
+        .into_iter()
+        .filter(|path| !path.to_string_lossy().ends_with(ENCRYPTED_EXT))
 }
 
 /// Decrypts every `.age` file in a notebook folder. Needs the keys.
@@ -183,8 +188,8 @@ pub(crate) fn open_folder(vault: &Vault, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// True when the folder holds encrypted files.
-pub(crate) fn folder_is_sealed(dir: &Path) -> bool {
+/// Whether the book file is encrypted. Other files may still need sealing.
+pub(crate) fn has_sealed_book_file(dir: &Path) -> bool {
     age_path(&dir.join(crate::doc::notebook::BOOK_FILE)).is_file()
 }
 
