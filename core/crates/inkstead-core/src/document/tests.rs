@@ -1628,11 +1628,21 @@ fn an_older_note_never_replaces_a_newer_one() {
     assert_eq!(md_of(a_dir.path(), "text.pdf"), before);
 
     // From the current note it saves before an explicit save or close.
+    // Bound the wait because flushing a successful edit needs the annotation lock again.
+    let editor = a_doc.clone();
+    let id = h.id.clone();
+    let (finished, saved) = std::sync::mpsc::channel();
+    let save = std::thread::spawn(move || {
+        let result = editor.update_highlight_if(&id, "", "Typed on A", "CANARY-TEXT newer");
+        finished.send(result).unwrap();
+    });
     assert!(
-        a_doc
-            .update_highlight_if(&h.id, "", "Typed on A", "CANARY-TEXT newer")
+        saved
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("saving the accepted highlight edit took too long")
             .unwrap()
     );
+    save.join().unwrap();
     assert_eq!(note(&a_doc), "Typed on A");
     assert_eq!(a_doc.highlights()[0].color, color);
     assert!(md_of(a_dir.path(), "text.pdf").contains("Typed on A"));

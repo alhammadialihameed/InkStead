@@ -1207,7 +1207,10 @@ impl Document {
         } else {
             Some(normalize_color(color)?)
         };
-        match lock(&self.ann).update_annotation_if(id, color.as_deref(), note, expected, now_ms()) {
+        // Release the annotation lock before changed() takes it again to flush.
+        let updated =
+            lock(&self.ann).update_annotation_if(id, color.as_deref(), note, expected, now_ms());
+        match updated {
             None => Err(Error::NotFound(format!("highlight {id}"))),
             Some(false) => Ok(false),
             Some(true) => self.changed().map(|()| true),
