@@ -14,8 +14,10 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,12 +43,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasController
+import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.CanvasTitleActions
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.addPendingPhoto
 import org.inkstead.app.editor.rememberCanvasPickers
+import org.inkstead.app.encryption.AppLockController
+import org.inkstead.app.encryption.AppLockSettings
+import org.inkstead.app.encryption.PlainAppLockRules
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
@@ -143,6 +149,17 @@ class CapturePhotoTest {
         }
     }
 
+    @Composable
+    private fun CameraFixture(registry: ActivityResultRegistryOwner, content: @Composable () -> Unit) {
+        CompositionLocalProvider(
+            LocalContext provides isolatedStorage(LocalContext.current),
+            LocalActivityResultRegistryOwner provides registry,
+        ) {
+            val camera = rememberActivityPhotoCapture()
+            CompositionLocalProvider(LocalActivityPhotoCapture provides camera) { InksteadTheme { content() } }
+        }
+    }
+
     private fun openCamera() {
         compose.onNodeWithTag("insert").performClick()
         compose.onNodeWithText(app.getString(R.string.cv_insert_camera)).performClick()
@@ -169,15 +186,10 @@ class CapturePhotoTest {
         }
 
         compose.setContent {
-            CompositionLocalProvider(
-                LocalContext provides isolatedStorage(LocalContext.current),
-                LocalActivityResultRegistryOwner provides registry,
-            ) {
-                InksteadTheme {
-                    // Exercise the same compact Insert menu on phone and tablet.
-                    Box {
-                        Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked = locked, onClose = {}) }
-                    }
+            CameraFixture(registry) {
+                // Exercise the same compact Insert menu on phone and tablet.
+                Box {
+                    Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked = locked, onClose = {}) }
                 }
             }
         }
@@ -209,16 +221,11 @@ class CapturePhotoTest {
         }
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            CompositionLocalProvider(
-                LocalContext provides isolatedStorage(LocalContext.current),
-                LocalActivityResultRegistryOwner provides registry,
-            ) {
-                InksteadTheme {
-                    Box {
-                        Box(Modifier.requiredWidth(width.value)) {
-                            key(workspacePage.value) {
-                                CaptureNotebook(repo, notebook.id, locked = false, onClose = {})
-                            }
+            CameraFixture(registry) {
+                Box {
+                    Box(Modifier.requiredWidth(width.value)) {
+                        key(workspacePage.value) {
+                            CaptureNotebook(repo, notebook.id, locked = false, onClose = {})
                         }
                     }
                 }
@@ -245,6 +252,60 @@ class CapturePhotoTest {
     }
 
     @Test
+    fun aCameraResultFromADroppedNotebookMovesOutOfCacheAndAppearsInQuickCapture() {
+        val repo = repository()
+        val trailing = repo.library.createNotebook("Trailing notebook")
+        val leading = repo.library.createNotebook("Leading notebook")
+        val dropped = mutableStateOf(false)
+        val deliver = AtomicReference<(() -> Unit)?>()
+        val registry = cameraRegistry { uri, finish ->
+            deliver.set {
+                app.contentResolver.openOutputStream(uri)!!.use(::writePhoto)
+                finish()
+            }
+        }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            CameraFixture(registry) {
+                Column {
+                    if (dropped.value) {
+                        QuickCaptureWaitingPhotos(repo.libraryRoot, onTryAgain = {}, onRemove = {})
+                    }
+                    Box(Modifier.width(360.dp).weight(1f)) {
+                        val id = if (dropped.value) leading.id else trailing.id
+                        key(id) { CaptureNotebook(repo, id, locked = false, onClose = {}) }
+                    }
+                }
+            }
+        }
+
+        openCamera()
+        compose.waitUntil(10_000) { deliver.get() != null }
+        val started = PendingPhotos.all(storage).single()
+        assertEquals(trailing.id, started.into)
+        assertFalse(started.taken)
+
+        compose.runOnIdle { dropped.value = true }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
+        compose.runOnIdle { deliver.get()!!.invoke() }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhotos").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("waitingPhotoTryAgain").assertExists()
+        val kept = PendingPhotos.find(storage, started.id)!!
+        assertEquals(trailing.id, kept.into)
+        assertTrue(kept.taken)
+        assertTrue(kept.moved)
+        assertFalse(File(started.file).exists())
+        assertEquals(PendingPhotos.folder(storage), File(kept.file).parentFile)
+        assertTrue(File(kept.file).length() > 0L)
+        compose.runOnIdle {
+            assertEquals(0, imageCount(repo.library.openNotebook(leading.id)))
+            assertEquals(0, imageCount(repo.library.openNotebook(trailing.id)))
+        }
+    }
+
+    @Test
     fun theNotebookCameraWithoutALibraryReportsAnErrorBeforeLaunching() {
         val repo = repository()
         val editor = repo.openEditor(repo.library.createNotebook("No repository provided").id)
@@ -253,14 +314,9 @@ class CapturePhotoTest {
         val registry = cameraRegistry { _, _ -> error("the camera opened without a library") }
         try {
             compose.setContent {
-                CompositionLocalProvider(
-                    LocalContext provides isolatedStorage(LocalContext.current),
-                    LocalActivityResultRegistryOwner provides registry,
-                ) {
-                    InksteadTheme {
-                        val pickers = rememberCanvasPickers(screen, photoLibraryRoot = null) { errors++ }
-                        CanvasTitleActions(screen, compact = true, pickers = pickers)
-                    }
+                CameraFixture(registry) {
+                    val pickers = rememberCanvasPickers(screen, photoLibraryRoot = null) { errors++ }
+                    CanvasTitleActions(screen, compact = true, pickers = pickers)
                 }
             }
             openCamera()
@@ -272,7 +328,7 @@ class CapturePhotoTest {
     }
 
     @Test
-    fun aLockedQuickCaptureNotebookShowsItsOwnPhotoAndHidesFoundFiles() {
+    fun aLockedQuickCaptureNotebookHidesItsWaitingPhotoAndFoundFiles() {
         val repo = repository()
         val notebook = repo.library.createNotebook("Locked Quick Capture")
         keptPhoto(repo, notebook.id)
@@ -287,9 +343,14 @@ class CapturePhotoTest {
 
         val found = app.getString(R.string.photo_found_title)
         compose.waitUntil(10_000) { compose.onAllNodesWithText(found).fetchSemanticsNodes().isNotEmpty() }
+        val waiting = app.getString(R.string.photo_waiting_title)
+        compose.onNodeWithText(waiting).assertExists()
         compose.runOnIdle { locked.value = true }
         compose.onNodeWithText(found).assertDoesNotExist()
-        compose.onNodeWithText(app.getString(R.string.photo_waiting_title)).assertExists()
+        compose.onNodeWithText(waiting).assertDoesNotExist()
+        compose.runOnIdle { locked.value = false }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(waiting).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(found).assertExists()
     }
 
     @Test
@@ -332,6 +393,80 @@ class CapturePhotoTest {
         compose.onNodeWithText(otherNotebook.title).assertExists()
         assertEquals(1, repo.library.openNotebook(otherNotebook.id).pages().size)
         assertEquals(card, deck.text())
+    }
+
+    @Test
+    fun appLockAloneKeepsQuickCapturePrivateUntilTheAppUnlocks() {
+        val repo = repository(CoreBridge.core)
+        val otherNotebook = repo.library.createNotebook("Private notebook")
+        val deckFolder = repo.library.createFolder("", "Flashcards")
+        val deck = repo.library.openNote(repo.library.createNote(deckFolder.path, "Private deck").path)
+        val contents = "A private question::A private answer"
+        deck.setText(contents)
+        deck.save()
+        val deckBeforeCapture = deck.text()
+        assertTrue(deckBeforeCapture.contains(contents))
+        val photo = keptPhoto(repo, otherNotebook.id)
+        val prefsName = scratch.name + "-lock"
+        val prefs = app.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val appLock = AppLockController(prefs, PlainAppLockRules)
+        appLock.save(AppLockSettings(on = true, afterMinutes = 0, quickCapture = true))
+        appLock.left(nowMs = 1L)
+        appLock.returned(nowMs = 2L)
+        val deviceLocked = mutableStateOf(false)
+        val access = QuickCaptureAccess(appLock) { deviceLocked.value }
+        assertTrue(appLock.locked)
+        assertTrue(appLock.capturesWhileLocked)
+
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
+                    InksteadTheme {
+                        Box {
+                            Box(Modifier.width(360.dp)) {
+                                QuickCaptureScreen(
+                                    kind = "notebook",
+                                    via = "shortcut",
+                                    access = access,
+                                    overKeyguard = { false },
+                                    openRepository = { repo },
+                                    firstTime = true,
+                                    onOpenInApp = { error("the locked capture opened the library") },
+                                    onClose = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("inkSurface").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
+            compose.onNodeWithTag("captureOpen").assertDoesNotExist()
+            compose.onNodeWithTag("more").performClick()
+            compose.onNodeWithTag("lassoPicksCards").assertDoesNotExist()
+            val overview = compose.onNodeWithTag("pageOverview")
+            if (compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isNotEmpty()) overview.performScrollTo()
+            overview.performClick()
+            compose.onNodeWithTag("overviewSelect").performClick()
+            compose.onNodeWithTag("overviewPage-0").performClick()
+            compose.onNodeWithTag("overviewMoveTo").assertDoesNotExist()
+            assertEquals(deckBeforeCapture, deck.text())
+            assertEquals(photo, PendingPhotos.find(storage, photo.id))
+
+            runBlocking { withContext(Dispatchers.Main) { appLock.unlock { true } } }
+            compose.onNodeWithTag("overviewMoveTo").assertExists()
+            compose.onNodeWithTag("overviewDone").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhotos").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("captureOpen").assertExists()
+
+            // The same restrictions still apply when only the device lock is active.
+            compose.runOnIdle { deviceLocked.value = true }
+            compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
+            compose.onNodeWithTag("captureOpen").assertDoesNotExist()
+        } finally {
+            app.deleteSharedPreferences(prefsName)
+        }
     }
 
     @Test

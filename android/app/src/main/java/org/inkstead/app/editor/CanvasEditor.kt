@@ -75,6 +75,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.inkstead.app.capture.LocalActivityPhotoCapture
 import org.inkstead.app.capture.LocalCaptureLocked
 import org.inkstead.app.capture.PendingPhotos
 import java.time.LocalDate
@@ -496,9 +497,6 @@ class CanvasPickers(
     val video: () -> Unit = {},
 )
 
-/** Main-thread records for results whose workspace page key changes during activity recreation. */
-private val notebookCameraPhotos = HashMap<String, PendingPhotos.Photo>()
-
 @Composable
 fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, onError: () -> Unit): CanvasPickers {
     val context = LocalContext.current
@@ -525,39 +523,17 @@ fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, 
         val (x, y) = screen.viewCentre()
         canvas.addVideo(picked.bytes, picked.ext, picked.poster, org.inkstead.app.ink.PageVideo.frameSize(picked.width, picked.height), picked.seconds, picked.title, x, y)
     }
-    // The camera's photo is found by its record (PendingPhotos), not by a path kept in memory, so a screen or a
-    // process made again while the camera is open still adds it. It is deleted only once it is on the page and that
-    // page's save worked; otherwise it waits, with Try again.
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val cameraKey = "inkstead:camera:${context.findActivity()?.taskId}:$photoLibraryRoot:${canvas.editor.notebookId}"
-    var cameraPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    fun outputUri(file: File): Uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-    fun cameraBack() {
-        // The photo as it was when the camera started: its record may have gone meanwhile (a camera that came back late).
-        val inFlight = notebookCameraPhotos.remove(cameraKey)
-        val started = inFlight ?: PendingPhotos.decode(cameraPhoto) ?: return
-        cameraPhoto = null
-        scope.launch {
-            val kept = withContext(Dispatchers.IO) {
-                runCatching { PendingPhotos.cameraDone(context, started) }.getOrNull()
-            }
-            if (kept == null) {
-                // Cancelled: the long press spot no longer counts.
-                screen.insertAt = null
-                return@launch
-            }
-            PendingPhotos.addOnce(kept) { addPendingPhoto(context, screen, photoLibraryRoot, kept) }
-        }
+    val camera = LocalActivityPhotoCapture.current
+    val result = camera?.result?.value?.takeIf {
+        it.target == PendingPhotos.NOTEBOOK && it.library == photoLibraryRoot && it.into == canvas.editor.notebookId
     }
-    val camera = org.inkstead.app.capture.rememberTakePicture(
-        notebookKey = cameraKey,
-        pendingOutput = { notebookCameraPhotos[cameraKey]?.let { outputUri(File(it.file)) } },
-        onResult = { cameraBack() },
-        onDenied = {
-            cameraBack()
-            onError()
-        },
-    )
+    val covered = org.inkstead.app.encryption.LocalCovered.current
+    LaunchedEffect(result, covered) {
+        if (result == null || covered) return@LaunchedEffect
+        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, result.id) }
+        if (latest != null) PendingPhotos.addOnce(latest) { addPendingPhoto(context, screen, photoLibraryRoot, latest) }
+        camera?.consume?.invoke(result)
+    }
     val pack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val tmp = File.createTempFile("pack", ".zip", context.cacheDir)
@@ -570,23 +546,11 @@ fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, 
     return CanvasPickers(
         photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         camera = {
-            scope.launch {
-                if (photoLibraryRoot.isNullOrEmpty()) {
-                    onError()
-                    return@launch
-                }
-                val f = CanvasImages.cameraFile(context)
-                // The record is written before the camera starts.
-                val photo = withContext(Dispatchers.IO) {
-                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, photoLibraryRoot, canvas.editor.notebookId) }.getOrNull()
-                }
-                if (photo == null) {
-                    onError()
-                    return@launch
-                }
-                notebookCameraPhotos[cameraKey] = photo
-                cameraPhoto = PendingPhotos.encode(photo)
-                camera(outputUri(f))
+            if (photoLibraryRoot.isNullOrEmpty() || camera == null) {
+                screen.insertAt = null
+                onError()
+            } else {
+                camera.take(photoLibraryRoot, PendingPhotos.NOTEBOOK, canvas.editor.notebookId, onError)
             }
         },
         files = { files.launch(arrayOf("image/*")) },
@@ -641,12 +605,12 @@ suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScre
 /** The notebook's waiting camera photos, one line each, with Try again (on the page on screen) and Remove. */
 @Composable
 fun NotebookWaitingPhotos(screen: CanvasScreenState, photoLibraryRoot: String?, modifier: Modifier = Modifier) {
+    if (LocalCaptureLocked.current) return
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val notebookId = screen.canvas.editor.notebookId
-    val locked = LocalCaptureLocked.current
     val photos = org.inkstead.app.capture.rememberWaitingPhotos(photoLibraryRoot, PendingPhotos.NOTEBOOK)
-        .filter { it.into == notebookId || (!locked && it.target == PendingPhotos.FOUND) }
+        .filter { it.into == notebookId || it.target == PendingPhotos.FOUND }
     org.inkstead.app.capture.WaitingPhotosLines(
         photos,
         onTryAgain = { photo ->

@@ -96,7 +96,7 @@ object PendingPhotos {
 
     /** Finishes a capture on the app's executor, even after the launching screen has closed. */
     internal fun finishCamera(context: Context, photo: Photo, onFinished: (Photo?) -> Unit) =
-        finishCamera(folder(context.applicationContext), photo, onFinished)
+        finishCamera(folder(context), photo, onFinished)
 
     internal fun finishCamera(dir: File, photo: Photo, onFinished: (Photo?) -> Unit) {
         cameraIo.execute { onFinished(runCatching { cameraDone(dir, photo) }.getOrNull()) }
