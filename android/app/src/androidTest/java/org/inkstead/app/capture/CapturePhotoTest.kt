@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -198,6 +199,7 @@ class CapturePhotoTest {
         val repo = repository()
         val notebook = repo.library.createNotebook("Rotating Quick Capture")
         val width = mutableStateOf(360.dp)
+        val workspacePage = mutableStateOf<String?>(null)
         val deliver = AtomicReference<(() -> Unit)?>()
         val registry = cameraRegistry { uri, finish ->
             deliver.set {
@@ -214,7 +216,9 @@ class CapturePhotoTest {
                 InksteadTheme {
                     Box {
                         Box(Modifier.requiredWidth(width.value)) {
-                            CaptureNotebook(repo, notebook.id, locked = false, onClose = {})
+                            key(workspacePage.value) {
+                                CaptureNotebook(repo, notebook.id, locked = false, onClose = {})
+                            }
                         }
                     }
                 }
@@ -226,7 +230,11 @@ class CapturePhotoTest {
         val started = PendingPhotos.all(storage).single()
         assertFalse(started.taken)
 
-        compose.runOnIdle { width.value = 720.dp }
+        compose.runOnIdle {
+            width.value = 720.dp
+            // The workspace can restore the tab with a page ID that the original open did not have.
+            workspacePage.value = repo.library.openNotebook(notebook.id).pages().first().id
+        }
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("insert").assertDoesNotExist()
         compose.runOnIdle { deliver.get()!!.invoke() }

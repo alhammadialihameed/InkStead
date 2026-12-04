@@ -496,6 +496,9 @@ class CanvasPickers(
     val video: () -> Unit = {},
 )
 
+/** Main-thread records for results whose workspace page key changes during activity recreation. */
+private val notebookCameraPhotos = HashMap<String, PendingPhotos.Photo>()
+
 @Composable
 fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, onError: () -> Unit): CanvasPickers {
     val context = LocalContext.current
@@ -526,10 +529,13 @@ fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, 
     // process made again while the camera is open still adds it. It is deleted only once it is on the page and that
     // page's save worked; otherwise it waits, with Try again.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val cameraKey = "inkstead:camera:${context.findActivity()?.taskId}:$photoLibraryRoot:${canvas.editor.notebookId}"
     var cameraPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    fun outputUri(file: File): Uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
     fun cameraBack() {
         // The photo as it was when the camera started: its record may have gone meanwhile (a camera that came back late).
-        val started = PendingPhotos.decode(cameraPhoto) ?: return
+        val inFlight = notebookCameraPhotos.remove(cameraKey)
+        val started = inFlight ?: PendingPhotos.decode(cameraPhoto) ?: return
         cameraPhoto = null
         scope.launch {
             val kept = withContext(Dispatchers.IO) {
@@ -544,6 +550,8 @@ fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, 
         }
     }
     val camera = org.inkstead.app.capture.rememberTakePicture(
+        notebookKey = cameraKey,
+        pendingOutput = { notebookCameraPhotos[cameraKey]?.let { outputUri(File(it.file)) } },
         onResult = { cameraBack() },
         onDenied = {
             cameraBack()
@@ -576,8 +584,9 @@ fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, 
                     onError()
                     return@launch
                 }
+                notebookCameraPhotos[cameraKey] = photo
                 cameraPhoto = PendingPhotos.encode(photo)
-                camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+                camera(outputUri(f))
             }
         },
         files = { files.launch(arrayOf("image/*")) },
