@@ -196,12 +196,14 @@ fn reminder_ids_are_per_library_and_task() {
     let in_a = a.reminders(from, 10).unwrap();
     let in_b = b.reminders(from, 10).unwrap();
     assert_eq!(in_a.len(), 2);
+    assert_eq!(in_b.len(), 1);
     // Two identical tasks in one note: two ids (they had one before).
     assert_ne!(in_a[0].id, in_a[1].id);
     assert_eq!(in_a[0].legacy_id, in_a[1].legacy_id);
     // The same task in another library: another id.
-    assert_ne!(in_a[0].id, in_b[0].id);
-    assert_eq!(in_a[0].legacy_id, in_b[0].legacy_id);
+    let same_task = in_a.iter().find(|r| r.task_id == in_b[0].task_id).unwrap();
+    assert_ne!(same_task.id, in_b[0].id);
+    assert_eq!(same_task.legacy_id, in_b[0].legacy_id);
     // A reopen keeps them.
     drop(a);
     let again = Library::open_with(
