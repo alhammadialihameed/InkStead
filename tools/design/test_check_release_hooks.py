@@ -93,6 +93,28 @@ class ReleaseHooksTest(unittest.TestCase):
         self.assertEqual(len(found("defaults.data(forKey: bookmarkKey)", "apple/Inkstead/Settings/BackupFolder.swift")), 1)
         self.assertEqual(found("defaults.data(forKey: bookmarkKey)"), [])
 
+    def test_managed_and_shared_keys_cannot_be_read_directly(self):
+        for path, key in [
+            ("apple/Inkstead/X.swift", '"com.apple.configuration.managed"'),
+            ("apple/Inkstead/X.swift", "AIManaged.key"),
+            ("apple/InksteadWidgets/X.swift", '"share.webPages"'),
+            ("apple/InksteadShare/X.swift", '"capture.request"'),
+            ("apple/Inkstead/X.swift", '"today.snapshot"'),
+        ]:
+            with self.subTest(path=path, key=key):
+                read = f"UserDefaults.standard.object(forKey: {key})"
+                self.assertEqual(found(read, path), [
+                    f"{path}:1: {key} is read without ProtectedSettings or GroupSettings, so a launch argument can change it"
+                ])
+                self.assertEqual(found(f"defaults.set(value, forKey: {key})", path), [])
+
+    def test_only_the_guarded_managed_defaults_read_is_allowed(self):
+        path = "apple/Inkstead/AI/AIBasics.swift"
+        read = "guard let raw = defaults.object(forKey: key) else { return .none }"
+        guard = "if ProtectedSettings.ignoresArgument(for: key) { return .argument }"
+        self.assertEqual(found(f"{guard}\n{read}", path), [])
+        self.assertEqual(len(found(read, path)), 1)
+
     def test_the_list_is_the_apps_own(self):
         swift = (check.ROOT / "apple/Inkstead/App/ProtectedSettings.swift").read_text(encoding="utf-8")
         block = swift[swift.index("static let keys"):]

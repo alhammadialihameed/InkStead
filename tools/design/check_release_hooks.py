@@ -10,7 +10,7 @@ It fails on, outside code that only a debug build compiles:
 - `ProcessInfo.processInfo.arguments` and `.environment`, `CommandLine.arguments`, `getenv` and the arguments' own
   UserDefaults domain, unless ALLOWED lists that file and name;
 - `ProcessInfo.processInfo` kept in a variable or passed on, which would hide such a read;
-- a read of a setting in PROTECTED that doesn't go through `ProtectedSettings`, so a launch argument could change it;
+- a direct read of a setting in PROTECTED or MANAGED_AND_SHARED, which a launch argument could change;
 - a saved setting whose name starts with test., demo., perf., debug., stub. or fake., or contains "fake" (UserDefaults
   also answers from launch arguments, and a saved value stays).
 
@@ -56,11 +56,18 @@ PROTECTED = {
     "lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
     "Self.lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
 }
+# These settings have their own readers and are outside ProtectedSettings.keys.
+MANAGED_AND_SHARED = {
+    '"com.apple.configuration.managed"', "AIManaged.key",
+    '"share.webPages"', '"capture.request"', '"today.snapshot"',
+}
+MANAGED_SETTINGS_FILE = "apple/Inkstead/AI/AIBasics.swift"
 # Files where plain `key` is the name of a protected setting.
 PROTECTED_KEY_FILES = {
     "apple/Inkstead/Core/AppLockTypes.swift", "apple/Inkstead/Core/CrashTypes.swift",
     "apple/Inkstead/Core/CloudFolderTypes.swift", "apple/Inkstead/Core/SyncTransports.swift",
     "apple/Inkstead/Encryption/WaitingRequests.swift", "apple/InksteadShare/Shared/SharedWebPages.swift",
+    MANAGED_SETTINGS_FILE,
 }
 
 SETTING = re.compile(
@@ -68,6 +75,11 @@ SETTING = re.compile(
     r"([\w.]+|\"[^\"]*\")"
     r"|(?:\bdefaults|\bstandard)\s*\.\s*flag\(\s*([\w.]+|\"[^\"]*\")"
     r"|@AppStorage\(\s*([\w.]+|\"[^\"]*\")"
+)
+# The system may keep the managed settings outside the saved domain. Allow the full lookup after the argument check.
+MANAGED_READ = re.compile(
+    r"\bif\s+ProtectedSettings\.ignoresArgument\(\s*for:\s*key\s*\)\s*\{\s*return\s+\.argument\s*\}\s*"
+    r"guard\s+let\s+\w+\s*=\s*defaults\s*(?P<read>\.\s*object\(\s*forKey:\s*key\s*\))"
 )
 READ = re.compile(
     r"ProcessInfo\s*\.\s*processInfo\s*\.\s*(?:arguments|environment)\b|\bCommandLine\s*\.\s*(?:arguments|unsafeArgv|argc)\b"
@@ -201,9 +213,13 @@ def findings(path: str, text: str) -> tuple[list[str], set[tuple[str, str]]]:
             add(match, f"Release reads {key[1] or 'the arguments or environment'}; use TestSwitches")
     for match in ALIAS.finditer(code):
         add(match, "processInfo is kept or passed on, which hides what is read")
+    managed_read = MANAGED_READ.search(code) if path == MANAGED_SETTINGS_FILE else None
     for match in SETTING.finditer(code):
+        if managed_read and match.start() == managed_read.start("read"):
+            continue
         name = next(g for g in match.groups() if g)
-        if PROTECTED.get(name, path + " not listed") in ("", path) or (name == "key" and path in PROTECTED_KEY_FILES):
+        if (name in MANAGED_AND_SHARED or PROTECTED.get(name, path + " not listed") in ("", path)
+                or (name == "key" and path in PROTECTED_KEY_FILES)):
             add(match, f"{name} is read without ProtectedSettings or GroupSettings, so a launch argument can change it")
     for match in SAVED.finditer(code):
         add(match, f'Release reads the test setting "{match.group(1)}"; put it in #if DEBUG')
