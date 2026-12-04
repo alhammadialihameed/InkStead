@@ -443,7 +443,10 @@ fn check_sealed_sibling(
     unread: UnreadReason,
 ) -> std::result::Result<(), UnreadReason> {
     let parent = path.parent().ok_or(unread)?;
-    let name = path.file_name().and_then(|name| name.to_str()).ok_or(unread)?;
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(unread)?;
     let name = crate::text::nfc(name);
     let (stem, extension) = name.rsplit_once('.').unwrap_or((&name, ""));
     for entry in std::fs::read_dir(parent).map_err(|_| unread)? {
@@ -495,7 +498,9 @@ fn read_notebook_page(
     if sealed_during_walk {
         return Err(UnreadReason::Protected);
     }
-    read_task_source(path, cloud_folder, UnreadReason::Partial, || std::fs::read(path))
+    read_task_source(path, cloud_folder, UnreadReason::Partial, || {
+        std::fs::read(path)
+    })
 }
 
 impl Library {
@@ -526,7 +531,10 @@ impl Library {
         let abs = paths::fs_path(self.root(), rel);
         let key = (self.id().to_owned(), rel.to_owned());
         let evict = || {
-            cache().lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+            cache()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key);
         };
         let unread_file = |reason| {
             evict();
@@ -560,16 +568,15 @@ impl Library {
             ItemKind::Note | ItemKind::Text
                 if kind == ItemKind::Note || is_todo_file(paths::name(rel)) =>
             {
-                let source =
-                    read_task_source(&abs, cloud_folder, UnreadReason::Unreadable, || {
-                        std::fs::read(&abs)
-                    })
-                    .and_then(|bytes| {
-                        String::from_utf8(bytes)
-                            .ok()
-                            .filter(|text| kind == ItemKind::Note || !text.contains('\0'))
-                            .ok_or(UnreadReason::Unreadable)
-                    });
+                let source = read_task_source(&abs, cloud_folder, UnreadReason::Unreadable, || {
+                    std::fs::read(&abs)
+                })
+                .and_then(|bytes| {
+                    String::from_utf8(bytes)
+                        .ok()
+                        .filter(|text| kind == ItemKind::Note || !text.contains('\0'))
+                        .ok_or(UnreadReason::Unreadable)
+                });
                 match source {
                     Ok(text) if kind == ItemKind::Note => markdown_tasks(rel, &text),
                     Ok(text) => todo_tasks(rel, &text),
@@ -582,13 +589,14 @@ impl Library {
             ItemKind::Notebook => {
                 let mut out = Vec::new();
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
-                let book = read_task_source(&book_path, cloud_folder, UnreadReason::Partial, || {
-                    std::fs::read(&book_path)
-                })
-                .and_then(|bytes| {
-                    crate::book::BookFile::parse(&bytes, &book_path)
-                        .map_err(|_| UnreadReason::Partial)
-                });
+                let book =
+                    read_task_source(&book_path, cloud_folder, UnreadReason::Partial, || {
+                        std::fs::read(&book_path)
+                    })
+                    .and_then(|bytes| {
+                        crate::book::BookFile::parse(&bytes, &book_path)
+                            .map_err(|_| UnreadReason::Partial)
+                    });
                 let book = match book {
                     Ok(book) => book,
                     Err(reason) => return unread_file(reason),
@@ -628,10 +636,11 @@ impl Library {
                     }
                     Err(_) => unread = worse(unread, UnreadReason::Unreadable),
                 }
-                if sealed_pages
-                    .iter()
-                    .any(|page| !pages.get(page).is_some_and(|entry| entry.deleted_at.is_some()))
-                {
+                if sealed_pages.iter().any(|page| {
+                    !pages
+                        .get(page)
+                        .is_some_and(|entry| entry.deleted_at.is_some())
+                }) {
                     unread = worse(unread, UnreadReason::Protected);
                 }
                 let mut read_pages = HashSet::new();

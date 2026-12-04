@@ -334,7 +334,9 @@ impl InkLibrary {
     #[napi]
     pub fn reminder_task(&self, library_id: String, task_id: String) -> Result<ReminderTask> {
         self.with(|lib| {
-            let outcome = lib.reminder_task(&library_id, &task_id).map_err(to_js_error)?;
+            let outcome = lib
+                .reminder_task(&library_id, &task_id)
+                .map_err(to_js_error)?;
             let (state, task) = match outcome {
                 t::ReminderTask::Found(task) => (ReminderTaskState::Found, Some((*task).into())),
                 t::ReminderTask::WrongLibrary => (ReminderTaskState::WrongLibrary, None),

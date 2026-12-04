@@ -219,7 +219,9 @@ pub(crate) fn plain_name_of_sealed(name: &str, cloud_folder: bool) -> Option<&st
     };
     let suffix = name.len().checked_sub(ENCRYPTED_EXT.len())?;
     let (plain, extension) = name.split_at_checked(suffix)?;
-    extension.eq_ignore_ascii_case(ENCRYPTED_EXT).then_some(plain)
+    extension
+        .eq_ignore_ascii_case(ENCRYPTED_EXT)
+        .then_some(plain)
 }
 
 fn is_encrypted_file(path: &Path) -> bool {

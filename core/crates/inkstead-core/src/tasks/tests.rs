@@ -307,7 +307,8 @@ fn a_notebook_label_edit_keeps_the_reminder_id() {
     let before = lib.reminders(from, 10).unwrap().remove(0);
     {
         let mut ed = editor.lock().unwrap();
-        ed.update_object(&label.id, r#"{"md":"Email Sam"}"#).unwrap();
+        ed.update_object(&label.id, r#"{"md":"Email Sam"}"#)
+            .unwrap();
         ed.save().unwrap();
     }
     let after = lib.reminders(from, 10).unwrap().remove(0);
@@ -1018,7 +1019,10 @@ fn a_reminder_on_a_structurally_invalid_notebook_page_is_unknown() {
         let result = lib
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
-        assert!(matches!(result, ReminderTask::Unknown), "{field}: {result:?}");
+        assert!(
+            matches!(result, ReminderTask::Unknown),
+            "{field}: {result:?}"
+        );
     }
 }
 
@@ -1047,7 +1051,10 @@ fn a_reminder_on_a_page_with_invalid_strokes_is_unknown() {
         let result = lib
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
-        assert!(matches!(result, ReminderTask::Unknown), "{field}: {result:?}");
+        assert!(
+            matches!(result, ReminderTask::Unknown),
+            "{field}: {result:?}"
+        );
     }
 }
 
@@ -1057,7 +1064,11 @@ fn a_reminder_with_a_damaged_checkbox_id_is_unknown() {
     let (page, reminder) = notebook_reminder(&lib);
     let original: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&page).unwrap()).unwrap();
-    for invalid_id in [None, Some(serde_json::json!(15)), Some(serde_json::json!("p-other"))] {
+    for invalid_id in [
+        None,
+        Some(serde_json::json!(15)),
+        Some(serde_json::json!("p-other")),
+    ] {
         let mut invalid = original.clone();
         let checkbox = invalid["objects"][0].as_object_mut().unwrap();
         match invalid_id {
@@ -1093,7 +1104,10 @@ fn a_reminder_with_a_duplicate_checkbox_id_is_unknown() {
         let result = lib
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
-        assert!(matches!(result, ReminderTask::Unknown), "{kind}: {result:?}");
+        assert!(
+            matches!(result, ReminderTask::Unknown),
+            "{kind}: {result:?}"
+        );
         let list = lib.reminders_checked(0, 10).unwrap();
         assert!(list.reminders.is_empty(), "{list:?}");
     }
@@ -1261,7 +1275,12 @@ fn a_notebook_with_its_book_and_pages_away_is_unknown() {
 #[test]
 fn a_missing_registered_source_is_unknown_until_it_is_trashed() {
     let (dir, _a, lib) = lib();
-    let path = write(&lib, "", "Home", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+    let path = write(
+        &lib,
+        "",
+        "Home",
+        "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+    );
     let reminder = lib.reminders(0, 10).unwrap().remove(0);
     let staged = tempfile::tempdir().unwrap();
     let abs = dir.path().join(&path);
@@ -1296,7 +1315,11 @@ fn a_folder_replacing_a_todo_file_keeps_its_child_reminders() {
     let path = dir.path().join("todo.txt");
     std::fs::remove_file(&path).unwrap();
     std::fs::create_dir(&path).unwrap();
-    std::fs::write(path.join("Home.md"), "- [ ] Call Sara (@2030-01-01 09:00 UTC)\n").unwrap();
+    std::fs::write(
+        path.join("Home.md"),
+        "- [ ] Call Sara (@2030-01-01 09:00 UTC)\n",
+    )
+    .unwrap();
     let list = lib.reminders_checked(0, 10).unwrap();
     assert!(list.unread.is_empty(), "{list:?}");
     assert_eq!(list.reminders.len(), 1);
@@ -1384,7 +1407,10 @@ fn overwrite_with_same_task_cache_stamp(path: &std::path::Path, bytes: &[u8]) {
         .set_modified(before.modified().unwrap())
         .unwrap();
     let after = std::fs::metadata(path).unwrap();
-    assert_eq!(crate::util::mtime_ms(&before), crate::util::mtime_ms(&after));
+    assert_eq!(
+        crate::util::mtime_ms(&before),
+        crate::util::mtime_ms(&after)
+    );
     assert_eq!(before.len(), after.len());
 }
 
@@ -1477,7 +1503,12 @@ fn checked_reminders_report_unreadable_notes_even_with_a_warm_cache() {
 #[test]
 fn a_failed_fresh_read_discards_the_cached_tasks() {
     let (dir, _a, lib) = lib();
-    let path = write(&lib, "", "Diary", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+    let path = write(
+        &lib,
+        "",
+        "Diary",
+        "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+    );
     let reminder = lib.reminders(0, 10).unwrap().remove(0);
     let abs = dir.path().join(path);
     let mut invalid_utf8 = std::fs::read(&abs).unwrap();
@@ -1499,7 +1530,12 @@ fn a_failed_fresh_read_discards_the_cached_tasks() {
 fn early_task_read_failures_evict_cached_notes() {
     for protected in [false, true] {
         let (dir, _a, lib) = lib();
-        let path = write(&lib, "", "Diary", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+        let path = write(
+            &lib,
+            "",
+            "Diary",
+            "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+        );
         let reminder = lib.reminders(0, 10).unwrap().remove(0);
         assert_eq!(reminder.title, "Water plants");
         let abs = dir.path().join(&path);
@@ -1580,7 +1616,10 @@ fn the_task_walk_and_cached_file_read_share_the_tree_lock() {
         .unwrap();
     assert_eq!(list.tasks.len(), 1);
     let cached = lib.file_tasks_with(&path, ItemKind::Note, || {
-        assert!(lib.tree_is_locked(), "cached read ran outside the tree lock");
+        assert!(
+            lib.tree_is_locked(),
+            "cached read ran outside the tree lock"
+        );
     });
     assert_eq!(cached.as_slice(), list.tasks.as_slice());
 }

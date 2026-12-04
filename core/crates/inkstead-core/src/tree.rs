@@ -531,7 +531,9 @@ impl Library {
         let tree = self.tree();
         let seen: HashSet<_> = out.iter().map(|entry| entry.path.to_lowercase()).collect();
         for (id, path) in tree.within(rel) {
-            let Some(entry) = tree.entry(id) else { continue };
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
             let kind = entry.kind;
             let task_source = matches!(kind, ItemKind::Note | ItemKind::Notebook)
                 || (kind == ItemKind::Text && crate::tasks::is_todo_file(paths::name(path)));
@@ -563,13 +565,15 @@ impl Library {
             self.item(rel).ok().map(|i| kind_for(rel, &abs, i.kind))
         };
         match start {
-            Some(ItemKind::Folder) => self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
-                let (mut entries, skipped) = self.read_folder_checked(folder)?;
-                for (path, abs, kind) in &mut entries {
-                    *kind = kind_for(path, abs, *kind);
-                }
-                Ok((entries, skipped))
-            })?,
+            Some(ItemKind::Folder) => {
+                self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
+                    let (mut entries, skipped) = self.read_folder_checked(folder)?;
+                    for (path, abs, kind) in &mut entries {
+                        *kind = kind_for(path, abs, *kind);
+                    }
+                    Ok((entries, skipped))
+                })?
+            }
             Some(kind) => {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));

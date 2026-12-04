@@ -527,7 +527,10 @@ impl Library {
 
     #[cfg(test)]
     pub(crate) fn tree_is_locked(&self) -> bool {
-        matches!(self.tree.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+        matches!(
+            self.tree.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        )
     }
 
     /// Every open note with its path.
