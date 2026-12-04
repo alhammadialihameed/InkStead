@@ -219,6 +219,11 @@ pub(crate) fn looks_like_age(bytes: &[u8]) -> bool {
     bytes.starts_with(b"age-encryption.org/v1") || bytes.starts_with(b"-----BEGIN AGE ENCRYPTED")
 }
 
+/// True for a readable sealed header, without opening the encrypted payload.
+pub(crate) fn has_age_header(bytes: &[u8]) -> bool {
+    looks_like_age(bytes) && age::Decryptor::new(age::armor::ArmoredReader::new(bytes)).is_ok()
+}
+
 fn damaged(what: &str, path: &Path, e: impl std::fmt::Display) -> Error {
     Error::Format {
         path: path.to_owned(),

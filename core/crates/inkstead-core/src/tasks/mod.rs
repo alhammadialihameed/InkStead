@@ -456,7 +456,11 @@ fn read_task_source(
     let bytes = read();
     // Another device or process can publish the replacement while the plain file is open.
     check_sealed_sibling(path, unread)?;
-    bytes.map_err(|_| unread)
+    let bytes = bytes.map_err(|_| unread)?;
+    if crate::vault::has_age_header(&bytes) {
+        return Err(UnreadReason::Protected);
+    }
+    Ok(bytes)
 }
 
 impl Library {
@@ -485,7 +489,8 @@ impl Library {
         };
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
         let key = (self.id().to_owned(), rel.to_owned());
-        if use_cache && kind == ItemKind::Note
+        if use_cache
+            && matches!(kind, ItemKind::Note | ItemKind::Text)
             && let Err(reason) = check_sealed_sibling(&abs, UnreadReason::Unreadable)
         {
             return (Arc::new(Vec::new()), Some(reason));
@@ -499,31 +504,25 @@ impl Library {
         }
         let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
-            ItemKind::Note => {
+            ItemKind::Note | ItemKind::Text
+                if kind == ItemKind::Note || is_todo_file(paths::name(rel)) =>
+            {
                 let source = read_task_source(&abs, UnreadReason::Unreadable, || std::fs::read(&abs))
                     .and_then(|bytes| {
-                        if crate::vault::looks_like_age(&bytes) {
-                            Err(UnreadReason::Protected)
-                        } else {
-                            String::from_utf8(bytes).map_err(|_| UnreadReason::Unreadable)
-                        }
+                        String::from_utf8(bytes)
+                            .ok()
+                            .filter(|text| kind == ItemKind::Note || !text.contains('\0'))
+                            .ok_or(UnreadReason::Unreadable)
                     });
                 match source {
-                    Ok(text) => markdown_tasks(rel, &text),
+                    Ok(text) if kind == ItemKind::Note => markdown_tasks(rel, &text),
+                    Ok(text) => todo_tasks(rel, &text),
                     Err(reason) => {
                         unread = Some(reason);
                         Vec::new()
                     }
                 }
             }
-            ItemKind::Text if is_todo_file(paths::name(rel)) => match std::fs::read_to_string(&abs)
-            {
-                Ok(text) if !text.contains('\0') => todo_tasks(rel, &text),
-                _ => {
-                    unread = Some(UnreadReason::Unreadable);
-                    Vec::new()
-                }
-            },
             ItemKind::Notebook => {
                 let mut out = Vec::new();
                 let book_path = abs.join(crate::doc::notebook::BOOK_FILE);

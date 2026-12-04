@@ -1435,18 +1435,69 @@ fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
 #[test]
 fn a_reminder_in_a_sealed_note_is_unknown_after_listing() {
     let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
     lib.set_up_encryption("correct horse battery staple", false)
         .unwrap();
-    let sealed = lib.log().vault().encrypt_file(b"Private").unwrap();
+    let sealed = lib.encrypt_item(&path).unwrap();
+    assert!(!dir.path().join(path).exists());
+    assert!(dir.path().join(sealed.path).is_file());
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
+fn a_sealed_note_replacing_the_plain_file_is_reported_as_protected() {
+    use std::io::Write;
+
+    let (dir, _a, lib) = lib();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let cipher = lib.log().vault().encrypt_file(b"Private").unwrap();
+    let mut armor =
+        age::armor::ArmoredWriter::wrap_output(Vec::new(), age::armor::Format::AsciiArmor).unwrap();
+    armor.write_all(&cipher).unwrap();
+    let sealed = armor.finish().unwrap();
+    assert!(std::str::from_utf8(&sealed).is_ok());
     let line = "- [ ] Private (@2030-01-01 09:00 UTC)\n";
     let plain = format!("{line:<width$}", width = sealed.len());
     let path = write(&lib, "", "Diary", &plain);
     let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
     let reminder = lib.reminders(from, 10).unwrap().remove(0);
     // A replacement can arrive before the .age rename is visible.
-    overwrite_with_same_task_cache_stamp(&dir.path().join(path), &sealed);
+    overwrite_with_same_task_cache_stamp(&dir.path().join(&path), &sealed);
     let result = lib
         .reminder_task(&reminder.library_id, &reminder.task_id)
         .unwrap();
     assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    let list = lib.reminders_checked(from, 10).unwrap();
+    assert!(list.reminders.is_empty());
+    assert_eq!(
+        list.unread,
+        vec![Unread {
+            path,
+            reason: UnreadReason::Protected,
+        }]
+    );
+}
+
+#[test]
+fn a_note_that_starts_with_a_sealed_file_marker_can_have_plain_tasks() {
+    let (_d, _a, lib) = lib();
+    for (title, marker) in [
+        ("Diary", "age-encryption.org/v1"),
+        ("Plans", "-----BEGIN AGE ENCRYPTED FILE-----"),
+    ] {
+        write(
+            &lib,
+            "",
+            title,
+            &format!("{marker}\n\n- [ ] Water plants (@2030-01-01 09:00 UTC)\n"),
+        );
+    }
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.unread.is_empty(), "{list:?}");
+    assert_eq!(list.reminders.len(), 2);
 }
