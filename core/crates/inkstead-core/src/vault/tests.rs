@@ -1914,6 +1914,72 @@ fn a_locked_batch_never_uses_an_unknown_note_plain() {
     assert!(d.lib.log().vault().take_pending().contains(&doc));
 }
 
+#[test]
+fn a_sealing_mark_protects_a_note_before_its_rename_and_ciphertext() {
+    let a = with_note();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let id = a.lib.item_id("Private/Diary.md").unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    marks::mark_sealed(b.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(b.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib.lock_encryption().unwrap();
+    a.lib
+        .apply_remote_batch(&[(marks::MARKS_DOC.to_owned(), mark)])
+        .unwrap();
+    let log = a.lib.log();
+    assert_eq!(a.lib.item_id("Private/Diary.md"), Some(id));
+    assert!(!log.vault().is_sealed(&doc));
+    assert!(log.sealed_records(&doc).unwrap().is_empty());
+
+    let canary = "CANARY-AFTER-MARK-BEFORE-RENAME";
+    a.lib
+        .apply_remote_batch(&[(doc.clone(), update_with(canary))])
+        .unwrap();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(matches!(
+        log.append(
+            crate::crdt::log::RecordKind::Update,
+            &doc,
+            &update_with("local edit before the rename")
+        ),
+        Err(Error::Locked)
+    ));
+    assert!(log.vault().take_pending().contains(&doc));
+}
+
+#[test]
+fn an_unproven_note_defers_plain_edits_before_its_manifest_rename() {
+    use crate::crdt::log::RecordKind;
+
+    let a = with_note();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let id = a.lib.item_id("Private/Diary.md").unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let log = a.lib.log();
+    let sealed = log
+        .vault()
+        .seal(
+            &doc,
+            RecordKind::Update as u8,
+            &update_with("sealed elsewhere"),
+        )
+        .unwrap();
+    log.append_sealed(&doc, &sealed).unwrap();
+    a.lib.lock_encryption().unwrap();
+    assert_eq!(a.lib.item_id("Private/Diary.md"), Some(id));
+    assert!(!log.vault().is_sealed(&doc));
+    assert!(!a.lib.in_encrypted_folder("Private/Diary.md"));
+    let canary = "CANARY-AFTER-CIPHERTEXT-BEFORE-RENAME";
+    a.lib
+        .apply_remote_batch(&[(doc.clone(), update_with(canary))])
+        .unwrap();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(log.vault().take_pending().contains(&doc));
+}
+
 /// E5 (independent should 4): a sealing that an opening didn't see always wins, also one made on another device at
 /// the same time; an opening that saw every sealing opens.
 #[test]
@@ -2819,6 +2885,86 @@ fn a_content_only_shared_batch_invalidates_the_migration_retry() {
     assert!(log.stays_sealed(&doc).unwrap());
     assert!(!marks::has_any_mark(log, id.as_str()));
     assert!(!readable_anywhere(&own, canary));
+}
+
+#[test]
+fn compaction_reprotects_migration_records_when_a_peer_sealing_arrives() {
+    use crate::crdt::log::{COMPACTION_DELIVERIES, CompactionDelivery, RecordKind};
+
+    let (a, _, doc) = decrypted_before_e5();
+    let log = a.lib.log();
+    let canary = "CANARY-MIGRATION-EDIT-WITH-LATE-SEAL";
+    log.append_plain_for_test(&doc, &update_with(canary))
+        .unwrap();
+    fail_migration_once(&a.lib);
+    let own = log.root().join(log.device().as_str());
+    assert!(readable_anywhere(&own, canary));
+    assert!(
+        log.migration_pending()
+            .iter()
+            .any(|candidate| candidate.docs.contains(&doc))
+    );
+    log.append(
+        RecordKind::Update,
+        "test:compaction",
+        &update_with("appended after the retained migration frame"),
+    )
+    .unwrap();
+    let sealed = log
+        .vault()
+        .seal(
+            &doc,
+            RecordKind::Update as u8,
+            &update_with("peer sealing during compaction"),
+        )
+        .unwrap();
+    COMPACTION_DELIVERIES
+        .lock()
+        .unwrap()
+        .push(CompactionDelivery {
+            root: log.root().to_owned(),
+            doc: doc.clone(),
+            sealed,
+        });
+    log.compact(&HashSet::new()).unwrap();
+
+    assert!(log.stays_sealed(&doc).unwrap());
+    assert!(!readable_anywhere(&own, canary));
+    let records = log.read_doc(&doc).unwrap();
+    assert!(records.iter().any(|r| contains(r, canary.as_bytes())));
+}
+
+#[test]
+fn a_plain_file_arriving_first_in_a_protected_folder_is_queued_encrypted() {
+    let a = Device::new();
+    a.lib.create_folder("", "Private").unwrap();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    let rel = "Private/Late.md";
+    let canary = "CANARY-PLAINTEXT-ARRIVED-BEFORE-MANIFEST";
+    assert!(a.lib.item_id(rel).is_none());
+    std::fs::write(a.root().join(rel), canary).unwrap();
+    {
+        let _guard = a.lib.lock_tree();
+        a.lib.scan_external_locked().unwrap();
+    }
+    let id = a.lib.item_id(rel).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let log = a.lib.log();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(matches!(log.read_doc(&doc), Err(Error::Locked)));
+
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(
+        a.lib
+            .open_note("Private/Late.md.age")
+            .unwrap()
+            .text()
+            .contains(canary)
+    );
 }
 
 #[test]

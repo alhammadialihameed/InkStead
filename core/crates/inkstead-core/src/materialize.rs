@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use crate::book::BookFile;
 use crate::cache::ItemRecord;
+use crate::crdt::log::Protection;
 use crate::crdt::{is_ahead, origin, stored_state, stored_state_vector};
 use crate::doc::note::{Note, note_doc_id};
 use crate::doc::notebook::{BOOK_FILE, Notebook, book_doc_id};
@@ -195,8 +196,11 @@ impl Library {
         }
         for (rel, abs) in files {
             if let Some(bytes) = read_bytes(&abs)
-                && let Some(record) = file_record(&abs, &bytes)
+                && let Some(mut record) = file_record(&abs, &bytes)
             {
+                if kind == ItemKind::Note && self.in_encrypted_folder(&rel) {
+                    record.base = None;
+                }
                 let _ = self.cache.set_file(&rel, &record);
             }
         }
@@ -299,13 +303,26 @@ impl Library {
     /// file.
     pub(crate) fn adopt_note_file(&self, id: &ItemId, rel: &str, file_wins: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        let vault = self.log().vault();
+        let log = self.log();
+        let vault = log.vault();
         let Ok(Some(text)) = crate::vault::read_note_file(vault, &abs) else {
             return Ok(());
         };
-        // A restored file can arrive before the manifest that identifies it as protected.
-        if crate::vault::is_encrypted_path(rel) {
+        // A file can arrive before the manifest, so classify its destination before importing it.
+        if crate::vault::is_encrypted_path(rel)
+            || (rel.ends_with(".md") && self.in_encrypted_folder(rel))
+        {
             vault.add_sealed(id.as_str());
+        }
+        let doc = note_doc_id(id);
+        let protection = log.protection(&doc, true).unwrap_or(Protection::Pending);
+        if protection == Protection::Pending
+            || (!vault.is_unlocked() && protection == Protection::Sealed)
+        {
+            if file_wins && !log.has_doc(&doc)? {
+                log.append_incoming(&doc, &Note::initial_update(&text), true)?;
+            }
+            return Ok(());
         }
         let note = match self.open_note_if_live(rel) {
             Some(n) => n,
@@ -776,6 +793,11 @@ impl Library {
             let plain = self.log().vault().decrypt_file(&sealed, abs).ok()?;
             String::from_utf8(plain).ok()
         });
+        if !self.log().vault().is_unlocked()
+            && self.log().protection(&note_doc_id(id), true)? != Protection::Plain
+        {
+            return Ok(());
+        }
         let fresh = Note::open(
             Arc::clone(self.log()),
             note_doc_id(id),
@@ -1253,8 +1275,8 @@ impl Library {
             match entry.kind {
                 ItemKind::Note | ItemKind::Text
                     if abs.is_file()
-                        && self.log().vault().is_sealed(&note_doc_id(id))
-                        && !self.log().vault().is_unlocked() => {}
+                        && !self.log().vault().is_unlocked()
+                        && self.log().protection(&note_doc_id(id), true)? != Protection::Plain => {}
                 ItemKind::Note | ItemKind::Text if abs.is_file() => {
                     let note = Note::open(
                         Arc::clone(self.log()),
@@ -1440,7 +1462,7 @@ impl Library {
                     return Ok(false);
                 }
                 let vault = self.log().vault();
-                if vault.is_sealed(&doc) && !vault.is_unlocked() {
+                if !vault.is_unlocked() && self.log().protection(&doc, true)? != Protection::Plain {
                     // Written at the next unlock.
                     vault.mark_pending(&doc);
                     return Ok(false);

@@ -162,6 +162,8 @@ struct State {
     sealed_books: HashSet<String>,
     /// Ids of encrypted notebooks, from the synced setting.
     notebooks: HashSet<String>,
+    /// Absolute paths of the folders whose descendants require encryption.
+    encrypted_folders: HashSet<std::path::PathBuf>,
     /// Folders of encrypted notebooks (absolute).
     sealed_dirs: HashSet<std::path::PathBuf>,
     /// Where decrypted copies for the apps go (app-private storage).
@@ -382,6 +384,17 @@ impl Vault {
     /// Ids of the encrypted notebooks.
     pub(crate) fn notebooks(&self) -> HashSet<String> {
         self.read().notebooks.clone()
+    }
+
+    pub(crate) fn set_encrypted_folders(&self, dirs: HashSet<std::path::PathBuf>) {
+        self.write().encrypted_folders = dirs;
+    }
+
+    pub(crate) fn in_encrypted_folder(&self, dir: &Path) -> bool {
+        self.read()
+            .encrypted_folders
+            .iter()
+            .any(|folder| dir.starts_with(folder))
     }
 
     pub(crate) fn set_sealed_dirs(&self, dirs: HashSet<std::path::PathBuf>) {

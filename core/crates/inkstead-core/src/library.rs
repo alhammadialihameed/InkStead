@@ -169,8 +169,8 @@ pub(crate) struct Hub {
     /// Wakes the sync engine when the outbox grows.
     pub(crate) outbox_wake: Arc<tokio::sync::Notify>,
     observer: RwLock<Option<Observer>>,
-    /// Seals the updates of encrypted notes before they go out.
-    vault: Arc<crate::vault::Vault>,
+    /// Uses the current protection when preparing an outgoing edit.
+    log: Weak<CrdtLog>,
     /// Cloud folder mode: files changed outside settle before they are read.
     cloud: Option<Arc<crate::cloudfolder::CloudFolder>>,
 }
@@ -221,20 +221,13 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 }
 
 impl LogHooks for Hub {
-    fn local_update(&self, doc_id: &str, update: &[u8], keep_sealed: bool) {
-        if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
-            if self.vault.is_sealed(doc_id) || keep_sealed {
-                // Local edits to an encrypted note happen only unlocked.
-                if let Ok(sealed) =
-                    self.vault
-                        .seal(doc_id, crate::crdt::log::RecordKind::Update as u8, update)
-                {
-                    let doc = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
-                    let _ = self.cache.push_outbox(&doc, &sealed, now_ms());
-                }
-            } else {
-                let _ = self.cache.push_outbox(doc_id, update, now_ms());
-            }
+    fn local_update(&self, doc_id: &str, update: &[u8], _keep_sealed: bool) {
+        if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst)
+            && let Some(log) = self.log.upgrade()
+            && let Ok((wire, body)) =
+                log.prepare_update(doc_id, crate::crdt::log::RecordKind::Update, update)
+        {
+            let _ = self.cache.push_outbox(&wire, &body, now_ms());
             self.outbox_wake.notify_one();
         }
     }
@@ -362,7 +355,7 @@ impl Library {
             outbox_on: std::sync::atomic::AtomicBool::new(false),
             outbox_wake: Arc::new(tokio::sync::Notify::new()),
             observer: RwLock::new(None),
-            vault: Arc::clone(log.vault()),
+            log: Arc::downgrade(&log),
             cloud: cloud.clone(),
         });
         // Updates made while the library opens must reach the outbox too.
@@ -454,7 +447,17 @@ impl Library {
         }
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
-        self.log.vault().set_sealed(Self::sealed_items(&tree));
+        if let Ok(folders) = self.encrypted_folder_ids() {
+            let paths = folders
+                .iter()
+                .filter_map(|id| ItemId::parse(id).ok())
+                .filter_map(|id| tree.path(&id).map(|path| paths::fs_path(&self.root, path)))
+                .collect();
+            let protected = Self::protected_folder_items(&tree, &folders);
+            let vault = self.log.vault();
+            vault.set_encrypted_folders(paths);
+            vault.set_sealed(Self::sealed_items(&tree, &protected));
+        }
         self.refresh_sealed_notebooks(&tree);
         tree
     }

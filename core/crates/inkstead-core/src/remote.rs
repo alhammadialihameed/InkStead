@@ -22,6 +22,7 @@ use yrs::updates::decoder::Decode;
 use yrs::{Map, Transact, Update};
 
 use crate::crdt::log::FileCursor;
+use crate::crdt::log::Protection;
 use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
 use crate::error::Result;
@@ -143,27 +144,33 @@ impl Library {
             }
         }
         self.apply_batch_metadata(&updates)?;
-        if vault.is_set_up() {
-            let known = self.refresh_incoming_protection(&updates)?;
-            let mut deferred = HashSet::new();
-            for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
-                if !self.incoming_doc_known(doc, &known) {
-                    if !shared {
-                        self.log().store_locked_update(doc, data)?;
-                    }
-                    deferred.insert(doc.clone());
-                } else if !shared {
-                    self.log().append_remote(doc, data)?;
+        let known_items = if vault.is_set_up() {
+            Some(self.refresh_incoming_protection(&updates)?)
+        } else {
+            None
+        };
+        let mut deferred = HashSet::new();
+        for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
+            let classified = known_items
+                .as_ref()
+                .is_none_or(|known| Self::incoming_doc_known(doc, known));
+            let applied = if shared {
+                match self.log().protection(doc, classified)? {
+                    Protection::Plain => true,
+                    Protection::Sealed => vault.is_unlocked(),
+                    Protection::Pending => false,
                 }
+            } else {
+                self.log().append_incoming(doc, data, classified)?
+            };
+            if !applied {
+                vault.mark_pending(doc);
+                deferred.insert(doc.clone());
             }
-            updates.retain(|(doc, _)| !deferred.contains(doc));
-            if vault.is_unlocked() {
-                self.flush_classified_incoming()?;
-            }
-        } else if !shared {
-            for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
-                self.log().append_remote(doc, data)?;
-            }
+        }
+        updates.retain(|(doc, _)| !deferred.contains(doc));
+        if known_items.is_some() && vault.is_unlocked() {
+            self.flush_classified_incoming()?;
         }
         for (wire, data) in &sealed {
             let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
@@ -173,20 +180,6 @@ impl Library {
                 // A record that doesn't open is skipped; the log keeps it.
                 Err(_) => {}
             }
-        }
-        // An encrypted note can't be written while locked: it waits for
-        // the next unlock. E5: so does a document with sealed records and no decryption mark, or one whose state can't
-        // be told, also when its id is missing from the sealed set.
-        if !vault.is_unlocked() {
-            let log = self.log();
-            updates.retain(|(doc, _)| {
-                if vault.is_sealed(doc) || log.stays_sealed(doc).unwrap_or(true) {
-                    vault.mark_pending(doc);
-                    false
-                } else {
-                    true
-                }
-            });
         }
         // Files left behind by notes and pages closed since.
         self.write_dirty()?;
@@ -287,27 +280,15 @@ impl Library {
         updates: &[(String, Vec<u8>)],
     ) -> Result<HashSet<String>> {
         let tree = self.tree();
-        let mut protected_items = HashSet::new();
-        for folder in self.encrypted_folder_ids()? {
-            if let Ok(folder) = ItemId::parse(&folder) {
-                protected_items.extend(tree.subtree(&folder));
-            }
-        }
+        let protected_items = Self::protected_folder_items(&tree, &self.encrypted_folder_ids()?);
         let vault = self.log().vault();
         let protected_books = vault.notebooks();
-        let mut protected_notes = Self::sealed_items(&tree);
+        let protected_notes = Self::sealed_items(&tree, &protected_items);
         let mut known = HashSet::new();
         for (id, entry) in &tree.entries {
-            let protected_parent = protected_items.contains(id)
-                || entry
-                    .original_parent
-                    .as_ref()
-                    .is_some_and(|parent| protected_items.contains(parent));
+            let protected_parent = Self::in_protected_folder(id, entry, &protected_items);
             if matches!(entry.kind, ItemKind::Note | ItemKind::Text) {
                 known.insert(id.to_string());
-                if entry.kind == ItemKind::Note && protected_parent {
-                    protected_notes.insert(id.to_string());
-                }
             }
             if entry.kind == ItemKind::InkBlock {
                 if let Some(page) = entry
@@ -389,20 +370,18 @@ impl Library {
             .collect())
     }
 
-    fn incoming_doc_known(&self, doc: &str, known: &HashSet<String>) -> bool {
+    fn incoming_doc_known(doc: &str, known: &HashSet<String>) -> bool {
         crate::vault::item_of(doc).is_none_or(|item| known.contains(item))
-            || self.log().vault().is_sealed(doc)
-            || self.log().stays_sealed(doc).unwrap_or(false)
     }
 
     pub(crate) fn flush_classified_incoming(&self) -> Result<()> {
         let known = self.refresh_incoming_protection(&[])?;
         let log = self.log();
-        let first = log.seal_locked_updates_when(|doc| self.incoming_doc_known(doc, &known));
+        let first = log.seal_locked_updates_when(|doc| Self::incoming_doc_known(doc, &known));
         // A kept book update can establish the membership of a kept page.
         let stats = if first.sealed > 0 && first.kept > 0 {
             let known = self.refresh_incoming_protection(&[])?;
-            log.seal_locked_updates_when(|doc| self.incoming_doc_known(doc, &known))
+            log.seal_locked_updates_when(|doc| Self::incoming_doc_known(doc, &known))
         } else {
             first
         };
@@ -613,7 +592,10 @@ impl Library {
         let vault = Arc::clone(self.log().vault());
         for doc in docs {
             if let Some(item) = doc.strip_prefix("md:") {
-                if open_notes.contains(&doc) || (vault.is_sealed(&doc) && !vault.is_unlocked()) {
+                if open_notes.contains(&doc)
+                    || (!vault.is_unlocked()
+                        && self.log().protection(&doc, true)? != Protection::Plain)
+                {
                     continue;
                 }
                 if let Ok(id) = ItemId::parse(item)

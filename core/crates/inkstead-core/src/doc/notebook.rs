@@ -39,7 +39,7 @@ use yrs::{Any, In, Map, MapPrelim, MapRef, Out, Transact, TransactionMut};
 use super::page::Page;
 use super::{any_string, extra_any, get_any, get_bool, get_extra, get_f64, get_i64, get_str};
 use crate::book::{BookFile, Direction, Layer, PageEntry};
-use crate::crdt::log::CrdtLog;
+use crate::crdt::log::{CrdtLog, Protection};
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::edit::{PageEditor, svg_path};
 use crate::error::{Error, IoContext, Result};
@@ -127,6 +127,9 @@ pub struct Notebook {
 
 impl Notebook {
     fn load(log: Arc<CrdtLog>, id: NotebookId, dir: PathBuf) -> Result<Self> {
+        if log.vault().in_encrypted_folder(&dir) {
+            log.vault().add_sealed_book_key(id.as_str());
+        }
         let mut roots = None;
         let state = DocState::load(&log, book_doc_id(&id), |doc| {
             roots = Some((
@@ -506,7 +509,7 @@ impl Notebook {
         let id = PageId::generate();
         // A page of an encrypted notebook is sealed from its first record.
         let vault = self.log.vault();
-        if vault.is_sealed(&book_doc_id(&self.id)) {
+        if self.log.protection(&book_doc_id(&self.id), true)? != Protection::Plain {
             vault.add_sealed_book_key(id.as_str());
         }
         let (width, height) = crate::paper::dimensions(paper);
@@ -629,7 +632,7 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, index + 1)?;
         let new_id = PageId::generate();
-        if self.log.vault().is_sealed(&book_doc_id(&self.id)) {
+        if self.log.protection(&book_doc_id(&self.id), true)? != Protection::Plain {
             self.log.vault().add_sealed_book_key(new_id.as_str());
         }
         let page = Page::create(
@@ -806,7 +809,7 @@ impl Notebook {
                 }
             }
             let new_id = PageId::generate();
-            if target.log.vault().is_sealed(&book_doc_id(&target.id)) {
+            if target.log.protection(&book_doc_id(&target.id), true)? != Protection::Plain {
                 target.log.vault().add_sealed_book_key(new_id.as_str());
             }
             let page = Page::create(

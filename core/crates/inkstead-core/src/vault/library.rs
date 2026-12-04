@@ -15,6 +15,7 @@ use super::{
     normalize_recovery_code, parse_identity, password_strength, unwrap, wrap,
 };
 use crate::crdt::log::MigrationCandidate;
+use crate::crdt::log::Protection;
 use crate::crdt::origin;
 use crate::doc::note::note_doc_id;
 use crate::doc::notebook::BOOK_FILE;
@@ -96,6 +97,8 @@ impl Library {
 
     pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
+        self.forget_tree();
+        self.tree();
         self.write_key_files(setting)
     }
 
@@ -146,7 +149,8 @@ impl Library {
                 .unwrap_or_default(),
         );
         vault.set_show_locked_titles(setting.as_ref().is_some_and(|s| s.show_locked_titles));
-        self.refresh_sealed_notebooks(&self.tree());
+        self.forget_tree();
+        self.tree();
         if let Some(setting) = &setting {
             // Best effort: a read-only library folder still works.
             let _ = self.write_key_files(setting);
@@ -155,23 +159,43 @@ impl Library {
         Ok(())
     }
 
-    /// Item ids of the encrypted notes in `tree`, for the vault's sealed
-    /// set.
-    pub(crate) fn sealed_items(tree: &crate::manifest::Tree) -> HashSet<String> {
-        let live = tree
-            .paths
+    pub(crate) fn protected_folder_items(
+        tree: &crate::manifest::Tree,
+        folders: &[String],
+    ) -> HashSet<ItemId> {
+        folders
             .iter()
-            .filter(|(_, p)| is_encrypted_path(p))
-            .map(|(id, _)| id.to_string());
-        // An encrypted note in the trash (or in a trashed folder) has no
-        // path, but stays sealed: compacting or resealing the log must not
-        // open its records.
-        let trashed = tree
-            .entries
+            .filter_map(|folder| ItemId::parse(folder).ok())
+            .flat_map(|folder| tree.subtree(&folder))
+            .collect()
+    }
+
+    pub(crate) fn in_protected_folder(
+        id: &ItemId,
+        entry: &crate::manifest::Entry,
+        protected: &HashSet<ItemId>,
+    ) -> bool {
+        protected.contains(id)
+            || entry
+                .original_parent
+                .as_ref()
+                .is_some_and(|parent| protected.contains(parent))
+    }
+
+    /// Notes with an encrypted file or ancestor, including notes in the trash.
+    pub(crate) fn sealed_items(
+        tree: &crate::manifest::Tree,
+        protected: &HashSet<ItemId>,
+    ) -> HashSet<String> {
+        tree.entries
             .iter()
-            .filter(|(id, e)| !tree.paths.contains_key(*id) && is_encrypted_path(&e.name))
-            .map(|(id, _)| id.to_string());
-        live.chain(trashed).collect()
+            .filter(|(id, entry)| {
+                entry.kind == ItemKind::Note
+                    && (is_encrypted_path(tree.path(id).unwrap_or(&entry.name))
+                        || Self::in_protected_folder(id, entry, protected))
+            })
+            .map(|(id, _)| id.to_string())
+            .collect()
     }
 
     pub fn encryption_status(&self) -> Result<EncryptionStatus> {
@@ -586,17 +610,10 @@ impl Library {
 
     /// True when `rel` is inside an encrypted folder (or is one).
     pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
-        let Ok(ids) = self.encrypted_folder_ids() else {
-            return false;
-        };
-        if ids.is_empty() {
-            return false;
-        }
-        let tree = self.tree();
-        ids.iter()
-            .filter_map(|id| ItemId::parse(id).ok())
-            .filter_map(|id| tree.path(&id))
-            .any(|folder| paths::is_within(rel, folder))
+        self.tree();
+        self.log()
+            .vault()
+            .in_encrypted_folder(&paths::fs_path(self.root(), rel))
     }
 
     /// Encrypts a Markdown note, or every Markdown note in a folder (and
@@ -754,7 +771,11 @@ impl Library {
                     .filter(|(_, p)| is_encrypted_path(p) && !kept(p))
                     .map(|(_, p)| p.to_owned())
                     .collect();
+                let mut opened_docs = Vec::new();
                 for note in notes {
+                    if let Some(id) = self.id_locked(&note) {
+                        opened_docs.extend(self.note_docs(&id)?);
+                    }
                     self.decrypt_note_locked(&note)?;
                 }
                 // A locked notebook keeps its own lock (and so its
@@ -764,6 +785,9 @@ impl Library {
                         .notebook_id_at(&book)
                         .is_some_and(|nb| self.log().vault().is_locked_book(&nb));
                     if !locked && !kept(&book) {
+                        if let Some(id) = self.id_locked(&book) {
+                            opened_docs.extend(self.docs_of(&self.tree(), &id)?);
+                        }
                         self.switch_notebook(&book, false)?;
                     }
                 }
@@ -775,6 +799,9 @@ impl Library {
                         self.save_encryption_setting(&setting)?;
                     }
                 }
+                // The ancestor kept these records sealed while its children opened.
+                self.append_plain_snapshots(&opened_docs)?;
+                self.requeue(opened_docs)?;
                 rel
             }
             _ => {
@@ -896,7 +923,7 @@ impl Library {
         }
         // What waits to be sent goes in its new form: sealed records under
         // `sealed:<doc>`, or the whole state in the clear.
-        self.requeue(self.note_docs(&id)?, encrypt)?;
+        self.requeue(self.note_docs(&id)?)?;
         Ok(())
     }
 
@@ -909,9 +936,13 @@ impl Library {
             if super::item_of(doc).is_some_and(super::marks::is_older_app) {
                 continue;
             }
+            match self.log().protection(doc, true)? {
+                Protection::Sealed => continue,
+                Protection::Pending => return Err(Error::Locked),
+                Protection::Plain => {}
+            }
             if let Some(state) = crate::crdt::stored_state(self.log(), doc)? {
-                self.log()
-                    .append(crate::crdt::log::RecordKind::Update, doc, &state)?;
+                self.log().append_plain_snapshot(doc, &state)?;
             }
         }
         Ok(())
@@ -961,17 +992,11 @@ impl Library {
         }
         // Snapshots a pass that stopped after its marks didn't write yet.
         if let Some(pending) = self.cache.get(MIGRATION_SNAPSHOTS) {
-            // Only what's still proven and not in the sealed set: a sealing that arrived since keeps its document out
-            // (`proven`, through `stays_sealed`), as the other plain-write guards do.
-            let mut docs: Vec<String> = Vec::new();
-            for doc in String::from_utf8_lossy(&pending)
-                .split('\n')
-                .filter(|d| !d.is_empty())
-            {
-                if !self.log().vault().is_sealed(doc) && !self.log().stays_sealed(doc)? {
-                    docs.push(doc.to_owned());
-                }
-            }
+            let docs: Vec<String> = String::from_utf8_lossy(&pending)
+                .lines()
+                .filter(|doc| !doc.is_empty())
+                .map(str::to_owned)
+                .collect();
             self.append_plain_snapshots(&docs)?;
             let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
         }
@@ -1121,36 +1146,36 @@ impl Library {
             let _ = self.cache.remove(&half_key(&id));
             self.append_plain_snapshots(&self.note_docs(&id)?)?;
             // Only now does the plain state go out.
-            self.requeue(self.note_docs(&id)?, false)?;
+            self.requeue(self.note_docs(&id)?)?;
         }
         Ok(())
     }
 
     /// What waits to be sent for `docs` goes in its new form: sealed
     /// records under `sealed:<doc>`, or the whole state in the clear.
-    fn requeue(&self, docs: Vec<String>, encrypt: bool) -> Result<()> {
-        let vault = self.log().vault();
+    fn requeue(&self, docs: Vec<String>) -> Result<()> {
         let now = now_ms();
         for doc in docs {
             let sealed_doc = format!("{SEALED_PREFIX}{doc}");
-            let (from, to) = if encrypt {
-                (doc.as_str(), sealed_doc.as_str())
-            } else {
-                (sealed_doc.as_str(), doc.as_str())
+            let enabled = self.hub.outbox_on.load(std::sync::atomic::Ordering::SeqCst);
+            let protection = self.log().protection(&doc, true)?;
+            match protection {
+                Protection::Plain => self.cache.remove_unsent_outbox(&sealed_doc)?,
+                Protection::Sealed | Protection::Pending => {
+                    self.cache.remove_unsent_outbox(&doc)?
+                }
             };
-            self.cache.remove_unsent_outbox(from)?;
-            if !self.hub.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
+            if !enabled || protection == Protection::Pending {
                 continue;
             }
-            let Some(state) = crate::crdt::stored_state(self.log(), &doc)? else {
-                continue;
-            };
-            let data = if encrypt {
-                vault.seal(&doc, crate::crdt::log::RecordKind::Snapshot as u8, &state)?
-            } else {
-                state
-            };
-            self.cache.push_outbox(to, &data, now)?;
+            if let Some(state) = crate::crdt::stored_state(self.log(), &doc)? {
+                let (wire, body) = self.log().prepare_update(
+                    &doc,
+                    crate::crdt::log::RecordKind::Snapshot,
+                    &state,
+                )?;
+                self.cache.push_outbox(&wire, &body, now)?;
+            }
         }
         self.hub.outbox_wake.notify_one();
         Ok(())
@@ -1195,23 +1220,21 @@ impl Library {
         let ids = vault.notebooks();
         let mut keys: HashSet<String> = HashSet::new();
         let mut dirs: HashSet<std::path::PathBuf> = HashSet::new();
-        if !ids.is_empty() {
-            for (item, path) in &tree.paths {
-                let Some(nb) = tree
-                    .entry(item)
-                    .filter(|e| e.kind == ItemKind::Notebook)
-                    .and_then(|e| e.notebook.clone())
-                else {
-                    continue;
-                };
-                if !ids.contains(&nb) {
-                    continue;
-                }
-                let dir = paths::fs_path(self.root(), path);
-                keys.extend(page_ids_on_disk(&dir));
-                keys.insert(nb);
-                dirs.insert(dir);
+        for (item, path) in &tree.paths {
+            let Some(nb) = tree
+                .entry(item)
+                .filter(|e| e.kind == ItemKind::Notebook)
+                .and_then(|e| e.notebook.clone())
+            else {
+                continue;
+            };
+            let dir = paths::fs_path(self.root(), path);
+            if !ids.contains(&nb) && !vault.in_encrypted_folder(&dir) {
+                continue;
             }
+            keys.extend(page_ids_on_disk(&dir));
+            keys.insert(nb);
+            dirs.insert(dir);
         }
         vault.set_sealed_dirs(dirs);
         vault.set_sealed_books(keys);
@@ -1317,7 +1340,7 @@ impl Library {
         self.save_encryption_setting(&setting)?;
         let mut docs = vec![crate::doc::notebook::book_doc_id(&nb_id)];
         docs.extend(pages.iter().map(crate::doc::page::page_doc_id));
-        self.requeue(docs, encrypt)?;
+        self.requeue(docs)?;
         self.index_refresh(&[rel]);
         Ok(())
     }

@@ -658,6 +658,9 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
         g.0.push(row.id);
         g.1.push(row.data.clone());
     }
+    let Some(lib) = engine.lib_arc() else {
+        return Ok(0);
+    };
     let mut ids = Vec::new();
     let mut merged: Vec<(String, Vec<u8>, i64)> = Vec::new();
     for doc in order {
@@ -679,8 +682,17 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
             yrs::merge_updates_v1(&refs)
                 .map_err(|e| Error::Sync(format!("cannot merge updates: {e}")))?
         };
+        let (wire, data) =
+            match lib
+                .log()
+                .prepare_update(&doc, crate::crdt::log::RecordKind::Update, &data)
+            {
+                Ok(update) => update,
+                Err(Error::Locked) => continue,
+                Err(error) => return Err(error),
+            };
         ids.extend(group_ids);
-        merged.push((doc, data, created));
+        merged.push((wire, data, created));
     }
     let cfg = engine.config();
     let me = cfg.device().public;

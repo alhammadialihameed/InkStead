@@ -27,7 +27,7 @@ use yrs::{
     Text, TextRef, Transact,
 };
 
-use crate::crdt::log::CrdtLog;
+use crate::crdt::log::{CrdtLog, Protection};
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::ItemId;
@@ -87,6 +87,14 @@ fn load_state(log: &CrdtLog, doc_id: String) -> Result<(DocState, TextRef, yrs::
         unreachable!("roots are created by DocState::load");
     };
     Ok((state, body, meta))
+}
+
+fn write_initial_text(doc: &yrs::Doc, body: &TextRef, meta: &yrs::MapRef, text: &str) {
+    let mut txn = doc.transact_mut_with(origin::IMPORT);
+    meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+    if !text.is_empty() {
+        body.insert(&mut txn, 0, text);
+    }
 }
 
 fn undo_manager(state: &DocState, body: &TextRef) -> UndoManager<()> {
@@ -167,11 +175,7 @@ impl Note {
             } else {
                 read_file(&path)?
             };
-            let mut txn = state.doc.transact_mut_with(origin::IMPORT);
-            meta.insert(&mut txn, "schema", Any::from(SCHEMA));
-            if !text.is_empty() {
-                body.insert(&mut txn, 0, &text);
-            }
+            write_initial_text(&state.doc, &body, &meta, &text);
         }
         let undo = undo_manager(&state, &body);
         Ok(Note {
@@ -187,6 +191,15 @@ impl Note {
                 queued: Vec::new(),
             }),
         })
+    }
+
+    pub(crate) fn initial_update(text: &str) -> Vec<u8> {
+        let doc = crate::crdt::new_doc();
+        let body = doc.get_or_insert_text("body");
+        let meta = doc.get_or_insert_map("meta");
+        write_initial_text(&doc, &body, &meta, text);
+        doc.transact()
+            .encode_state_as_update_v1(&yrs::StateVector::default())
     }
 
     /// The document id (`md:<item id>`).
@@ -411,8 +424,8 @@ impl Note {
             let inner = self.lock();
             inner.state.flush(&self.log)?;
             // A note delivered under an encrypted ancestor can still have a plain name until the rename lands.
-            if self.log.vault().is_sealed(&inner.state.doc_id)
-                && !crate::vault::is_encrypted_path(&inner.path.to_string_lossy())
+            if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy())
+                && self.log.protection(&inner.state.doc_id, true)? != Protection::Plain
             {
                 return Ok(());
             }

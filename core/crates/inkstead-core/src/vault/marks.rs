@@ -10,6 +10,7 @@
 //! opening never saw, always wins (E5g-2).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use yrs::{Any, Map, MapRef, Transact};
 
@@ -56,11 +57,20 @@ impl Marks {
     /// records it saw; and the highest generation.
     #[allow(clippy::type_complexity)]
     fn entries(&self, item: &str) -> (HashSet<String>, Vec<(HashSet<String>, HashSet<u64>)>, u64) {
-        let txn = self.state.doc.transact();
+        Self::entries_in(&self.state.doc, &self.marks, item)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn entries_in(
+        doc: &yrs::Doc,
+        marks: &MapRef,
+        item: &str,
+    ) -> (HashSet<String>, Vec<(HashSet<String>, HashSet<u64>)>, u64) {
+        let txn = doc.transact();
         let mut sealings = HashSet::new();
         let mut openings = Vec::new();
         let mut top = 0;
-        for (key, value) in self.marks.iter(&txn) {
+        for (key, value) in marks.iter(&txn) {
             let Some(rest) = key.strip_prefix(item).and_then(|r| r.strip_prefix('/')) else {
                 continue;
             };
@@ -143,32 +153,83 @@ impl Marks {
         }
         self.state.flush(log)
     }
+}
 
-    /// Every item that's opened now, with the digests of the sealed records its openings saw: only openings that saw
-    /// every sealing count.
-    fn opened(&self) -> HashMap<String, HashSet<u64>> {
-        let txn = self.state.doc.transact();
-        let items: HashSet<String> = self
-            .marks
-            .iter(&txn)
-            .filter_map(|(key, _)| key.split_once('/').map(|(item, _)| item.to_owned()))
-            .collect();
-        drop(txn);
-        let mut out = HashMap::new();
-        for item in items {
-            let (sealings, openings, _) = self.entries(&item);
-            let mut digests: Option<HashSet<u64>> = None;
-            for (seen, saw) in openings {
-                if sealings.is_subset(&seen) {
-                    digests.get_or_insert_with(HashSet::new).extend(saw);
+#[derive(Default)]
+pub(crate) struct ProtectionMarks {
+    pub(crate) opened: HashMap<String, HashSet<u64>>,
+    pub(crate) sealed: HashSet<String>,
+    pub(crate) packs: HashMap<u64, Vec<u64>>,
+}
+
+impl ProtectionMarks {
+    fn read(doc: yrs::Doc) -> Self {
+        let marks = doc.get_or_insert_map("marks");
+        let txn = doc.transact();
+        let mut items = HashSet::new();
+        let mut proof = Self::default();
+        for (key, value) in marks.iter(&txn) {
+            if let Some((_, pack)) = key.split_once("/pack/") {
+                if let (Ok(pack), yrs::Out::Any(Any::String(list))) =
+                    (u64::from_str_radix(pack, 16), value)
+                {
+                    let originals: Option<Vec<_>> = list
+                        .split('\n')
+                        .filter(|line| !line.is_empty())
+                        .map(|line| u64::from_str_radix(line, 16).ok())
+                        .collect();
+                    if let Some(originals) = originals {
+                        proof.packs.insert(pack, originals);
+                    }
                 }
-            }
-            if let Some(digests) = digests {
-                out.insert(item, digests);
+            } else if let Some((item, _)) = key.split_once('/') {
+                items.insert(item.to_owned());
             }
         }
-        out
+        drop(txn);
+        for item in items {
+            let (sealings, openings, _) = Marks::entries_in(&doc, &marks, &item);
+            for (seen, digests) in openings {
+                if sealings.is_subset(&seen) {
+                    proof
+                        .opened
+                        .entry(item.clone())
+                        .or_default()
+                        .extend(digests);
+                }
+            }
+            if !sealings.is_empty() && !proof.opened.contains_key(&item) {
+                proof.sealed.insert(item);
+            }
+        }
+        proof
     }
+}
+
+/// Read marks and pack proofs from one validated revision.
+pub(crate) fn protection_marks(
+    revision: u64,
+    updates: impl FnOnce() -> Result<Vec<Vec<u8>>>,
+) -> Result<Arc<ProtectionMarks>> {
+    static CACHE: Mutex<Vec<(u64, Arc<ProtectionMarks>)>> = Mutex::new(Vec::new());
+    {
+        let cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, marks)) = cache.iter().find(|(r, _)| *r == revision) {
+            return Ok(Arc::clone(marks));
+        }
+    }
+    let marks = Arc::new(
+        crate::crdt::decode_stored_doc(MARKS_DOC, updates()?)?
+            .map(ProtectionMarks::read)
+            .unwrap_or_default(),
+    );
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|(r, _)| *r != revision);
+    cache.push((revision, Arc::clone(&marks)));
+    if cache.len() > 8 {
+        cache.remove(0);
+    }
+    Ok(marks)
 }
 
 /// A token that keeps two devices' marks of the same generation apart.
@@ -328,32 +389,6 @@ pub(crate) fn has_any_mark(log: &CrdtLog, item: &str) -> bool {
     }
 }
 
-/// The items the marks allow to be plain. When the marks can't be read, none: everything stays sealed.
-pub(crate) fn opened_items(log: &CrdtLog) -> HashMap<String, HashSet<u64>> {
-    // Read again only when the marks' records changed (should 7). The revision covers the log's own paths, so two
-    // libraries never share an entry.
-    let Ok(revision) = log.doc_revision(MARKS_DOC) else {
-        return HashMap::new();
-    };
-    {
-        let cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, opened)) = cache.iter().find(|(r, _)| *r == revision) {
-            return opened.clone();
-        }
-    }
-    let Ok(marks) = Marks::load(log) else {
-        return HashMap::new();
-    };
-    let opened = marks.opened();
-    let mut cache = OPENED_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    cache.retain(|(r, _)| *r != revision);
-    cache.push((revision, opened.clone()));
-    if cache.len() > OPENED_CACHE_SIZE {
-        cache.remove(0);
-    }
-    opened
-}
-
 /// E5: records in the synced marks what each new sealed pack covers: `<item>/pack/<pack digest>`, with the original
 /// digests as the value. Older versions keep and send the marks as an ordinary document, so no new wire name is needed.
 pub(crate) fn record_packs(log: &CrdtLog, packs: &[(String, u64, Vec<u64>)]) -> Result<()> {
@@ -406,67 +441,20 @@ pub(crate) fn reconcile_packs(log: &CrdtLog) -> Result<()> {
 pub(crate) static FAIL_RECORD_PACKS: std::sync::Mutex<Vec<std::path::PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
-/// E5: every pack the synced marks know of, with the original sealed records it covers. Read again only when the
-/// marks' records changed. Unreadable marks give none, so those packs stay unseen.
+/// Pack proofs that have reached the synced marks.
 pub(crate) fn pack_sources(log: &CrdtLog) -> HashMap<u64, Vec<u64>> {
-    let Ok(revision) = log.doc_revision(MARKS_DOC) else {
-        return HashMap::new();
-    };
-    {
-        let cache = PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, packs)) = cache.iter().find(|(r, _)| *r == revision) {
-            return packs.clone();
-        }
-    }
-    let Ok(marks) = Marks::load(log) else {
-        return HashMap::new();
-    };
-    let mut packs = HashMap::new();
-    {
-        let txn = marks.state.doc.transact();
-        for (key, value) in marks.marks.iter(&txn) {
-            let Some((_, pack)) = key.split_once("/pack/") else {
-                continue;
-            };
-            let (Ok(pack), yrs::Out::Any(Any::String(list))) =
-                (u64::from_str_radix(pack, 16), value)
-            else {
-                continue;
-            };
-            let originals: Option<Vec<u64>> = list
-                .split('\n')
-                .filter(|l| !l.is_empty())
-                .map(|l| u64::from_str_radix(l, 16).ok())
-                .collect();
-            if let Some(originals) = originals {
-                packs.insert(pack, originals);
-            }
-        }
-    }
-    let mut cache = PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    cache.retain(|(r, _)| *r != revision);
-    cache.push((revision, packs.clone()));
-    if cache.len() > OPENED_CACHE_SIZE {
-        cache.remove(0);
-    }
-    packs
+    log.protection_marks()
+        .map(|marks| marks.packs.clone())
+        .unwrap_or_default()
 }
-
-/// The packs of the last few marks revisions read.
-#[allow(clippy::type_complexity)]
-static PACKS_CACHE: std::sync::Mutex<Vec<(u64, HashMap<u64, Vec<u64>>)>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// The opened items of the last few marks revisions read.
-#[allow(clippy::type_complexity)]
-static OPENED_CACHE: std::sync::Mutex<Vec<(u64, HashMap<String, HashSet<u64>>)>> =
-    std::sync::Mutex::new(Vec::new());
-const OPENED_CACHE_SIZE: usize = 8;
 
 /// What the marks allow for `item`, read from the log as it is now, with every device's marks that arrived. Anything
 /// that can't be read counts as sealed.
 pub(crate) fn seal_state(log: &CrdtLog, item: &str) -> SealState {
-    if opened_items(log).contains_key(item) {
+    if log
+        .protection_marks()
+        .is_ok_and(|marks| marks.opened.contains_key(item))
+    {
         SealState::Opened
     } else {
         SealState::Sealed

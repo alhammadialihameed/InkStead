@@ -16,7 +16,7 @@ use yrs::updates::encoder::Encode;
 use yrs::{Doc, OffsetKind, Options, Origin, ReadTxn, StateVector, Transact, Update};
 
 use crate::error::{Error, Result};
-use log::{CrdtLog, RecordKind};
+use log::{CrdtLog, Protection, RecordKind};
 
 /// Transaction origins (SYN-01). They let the core tell its own edits from
 /// remote ones, for undo and to avoid echoing updates back.
@@ -48,7 +48,7 @@ pub(crate) fn load_plain(log: &CrdtLog, doc_id: &str) -> Result<Option<Doc>> {
     decode_stored_doc(doc_id, log.read_doc(doc_id)?)
 }
 
-fn decode_stored_doc(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<Option<Doc>> {
+pub(crate) fn decode_stored_doc(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<Option<Doc>> {
     if updates.is_empty() {
         return Ok(None);
     }
@@ -102,20 +102,22 @@ pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>
 /// records one by one under `sealed:<doc>`. Works while locked; plain
 /// records of an encrypted note not sealed yet are not sent.
 pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
-    // E5: a document with sealed records and no decryption mark is sent only sealed, also when its id is missing from
-    // the sealed set.
-    if log.vault().is_sealed(doc_id) || log.stays_sealed(doc_id)? {
-        let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
-        // E5: what a sealed pack covers goes with the synced marks, never under a wire name of its own.
-        return Ok(log
-            .sealed_records(doc_id)?
-            .into_iter()
-            .map(|r| (wire.clone(), r))
-            .collect());
+    if log.protection(doc_id, true)? == Protection::Plain {
+        let state = stored_state(log, doc_id)?;
+        if log.protection(doc_id, true)? == Protection::Plain {
+            return Ok(state
+                .into_iter()
+                .map(|data| (doc_id.to_owned(), data))
+                .collect());
+        }
     }
-    Ok(stored_state(log, doc_id)?
-        .map(|s| vec![(doc_id.to_owned(), s)])
-        .unwrap_or_default())
+    let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+    // Pack proofs are published in the synced marks.
+    Ok(log
+        .sealed_records(doc_id)?
+        .into_iter()
+        .map(|data| (wire.clone(), data))
+        .collect())
 }
 
 /// A Yrs document together with the updates not yet written to the log.
@@ -160,7 +162,7 @@ impl DocState {
         let hooks = log.hooks().cloned();
         let id = doc_id.clone();
         // E5: read once at load; a document whose state can't be told goes out sealed.
-        let keep_sealed = log.stays_sealed(&doc_id).unwrap_or(true);
+        let keep_sealed = hooks.is_some() && log.stays_sealed(&doc_id).unwrap_or(true);
         doc.observe_update_v1(LOG_OBSERVER, move |txn, event| {
             let logged = txn
                 .origin()
