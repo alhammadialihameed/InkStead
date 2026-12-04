@@ -1147,6 +1147,30 @@ fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
 }
 
 #[test]
+fn checked_reminders_report_unreadable_notes_even_with_a_warm_cache() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let before = lib.reminders_checked(from, 10).unwrap();
+    assert_eq!(before.reminders.len(), 1);
+    assert!(before.unread.is_empty());
+
+    let abs = dir.path().join(&path);
+    let mut invalid_utf8 = std::fs::read(&abs).unwrap();
+    invalid_utf8[0] = 0xff;
+    overwrite_with_same_task_cache_stamp(&abs, &invalid_utf8);
+    let after = lib.reminders_checked(from, 10).unwrap();
+    assert!(after.reminders.is_empty());
+    assert_eq!(
+        after.unread,
+        vec![Unread {
+            path,
+            reason: UnreadReason::Unreadable,
+        }]
+    );
+}
+
+#[test]
 fn a_reminder_in_a_plain_note_with_a_sealed_counterpart_is_unknown() {
     let (dir, _a, lib) = lib();
     let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");

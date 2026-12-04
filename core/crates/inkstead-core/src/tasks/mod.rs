@@ -1493,7 +1493,7 @@ impl Library {
     pub fn reminders_checked(&self, from_ms: i64, limit: u32) -> Result<ReminderList> {
         let due_time = setting_str(self, "tasks.dueReminder").filter(|t| !t.is_empty());
         let mut out = Vec::new();
-        let list = self.tasks_checked(&TaskFilter::default())?;
+        let list = self.scan_tasks(&TaskFilter::default(), false)?;
         for t in list.tasks {
             let value = match (&t.reminder, &t.due, &due_time) {
                 (Some(r), _, _) => r.clone(),
