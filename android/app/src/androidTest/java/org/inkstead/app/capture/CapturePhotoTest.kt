@@ -60,6 +60,7 @@ import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.math.SearchMathBridge
 import org.inkstead.app.ui.LockCover
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,6 +69,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -163,6 +165,48 @@ class CapturePhotoTest {
     private fun openCamera() {
         compose.onNodeWithTag("insert").performClick()
         compose.onNodeWithText(app.getString(R.string.cv_insert_camera)).performClick()
+    }
+
+    private fun chooseFromMore(tag: String) {
+        val item = compose.onNodeWithTag(tag)
+        if (compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isNotEmpty()) item.performScrollTo()
+        item.performClick()
+    }
+
+    private fun selectFirstPageInOverview() {
+        chooseFromMore("pageOverview")
+        compose.onNodeWithTag("overviewSelect").performClick()
+        compose.onNodeWithTag("overviewPage-0").performClick()
+    }
+
+    @Composable
+    private fun QuickCaptureFixture(
+        repo: InkRepository,
+        access: QuickCaptureAccess,
+        onOpenInApp: (org.inkstead.app.library.LibraryItem) -> Unit = { error("Unexpected library navigation") },
+    ) {
+        CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
+            InksteadTheme {
+                Box {
+                    Box(Modifier.width(360.dp)) {
+                        QuickCaptureScreen(
+                            kind = "notebook",
+                            via = "shortcut",
+                            access = access,
+                            overKeyguard = { false },
+                            openRepository = { repo },
+                            firstTime = true,
+                            onOpenInApp = onOpenInApp,
+                            onClose = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun awaitCaptureNotebook() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("inkSurface").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -379,18 +423,23 @@ class CapturePhotoTest {
         compose.onNodeWithTag("lassoPicksCards").assertDoesNotExist()
         compose.onNodeWithText(deck.title()).assertDoesNotExist()
 
-        val overview = compose.onNodeWithTag("pageOverview")
-        if (compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isNotEmpty()) overview.performScrollTo()
-        overview.performClick()
-        compose.onNodeWithTag("overviewSelect").performClick()
-        compose.onNodeWithTag("overviewPage-0").performClick()
+        compose.onNodeWithTag("more").performClick()
+        compose.onNodeWithTag("lassoPicksCards").assertDoesNotExist()
+        selectFirstPageInOverview()
         compose.onNodeWithTag("overviewMoveTo").assertDoesNotExist()
         compose.onNodeWithText(otherNotebook.title).assertDoesNotExist()
 
         // Unlocking restores the regular actions and shows the fixture's existing notebook.
         compose.runOnIdle { locked.value = false }
+        compose.onNodeWithTag("overview").assertDoesNotExist()
+        compose.onNodeWithTag("more").performClick()
+        selectFirstPageInOverview()
         compose.onNodeWithTag("overviewMoveTo").performClick()
         compose.onNodeWithText(otherNotebook.title).assertExists()
+        compose.runOnIdle { locked.value = true }
+        compose.onNodeWithText(otherNotebook.title).assertDoesNotExist()
+        compose.runOnIdle { locked.value = false }
+        compose.onNodeWithText(otherNotebook.title).assertDoesNotExist()
         assertEquals(1, repo.library.openNotebook(otherNotebook.id).pages().size)
         assertEquals(card, deck.text())
     }
@@ -419,42 +468,22 @@ class CapturePhotoTest {
         assertTrue(appLock.capturesWhileLocked)
 
         try {
-            compose.setContent {
-                CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
-                    InksteadTheme {
-                        Box {
-                            Box(Modifier.width(360.dp)) {
-                                QuickCaptureScreen(
-                                    kind = "notebook",
-                                    via = "shortcut",
-                                    access = access,
-                                    overKeyguard = { false },
-                                    openRepository = { repo },
-                                    firstTime = true,
-                                    onOpenInApp = { error("the locked capture opened the library") },
-                                    onClose = {},
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            compose.setContent { QuickCaptureFixture(repo, access) }
 
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("inkSurface").fetchSemanticsNodes().isNotEmpty() }
+            awaitCaptureNotebook()
             compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
             compose.onNodeWithTag("captureOpen").assertDoesNotExist()
             compose.onNodeWithTag("more").performClick()
             compose.onNodeWithTag("lassoPicksCards").assertDoesNotExist()
-            val overview = compose.onNodeWithTag("pageOverview")
-            if (compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isNotEmpty()) overview.performScrollTo()
-            overview.performClick()
-            compose.onNodeWithTag("overviewSelect").performClick()
-            compose.onNodeWithTag("overviewPage-0").performClick()
+            selectFirstPageInOverview()
             compose.onNodeWithTag("overviewMoveTo").assertDoesNotExist()
             assertEquals(deckBeforeCapture, deck.text())
             assertEquals(photo, PendingPhotos.find(storage, photo.id))
 
             runBlocking { withContext(Dispatchers.Main) { appLock.unlock { true } } }
+            compose.onNodeWithTag("overview").assertDoesNotExist()
+            compose.onNodeWithTag("more").performClick()
+            selectFirstPageInOverview()
             compose.onNodeWithTag("overviewMoveTo").assertExists()
             compose.onNodeWithTag("overviewDone").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhotos").fetchSemanticsNodes().isNotEmpty() }
@@ -464,6 +493,52 @@ class CapturePhotoTest {
             compose.runOnIdle { deviceLocked.value = true }
             compose.onNodeWithTag("waitingPhotos").assertDoesNotExist()
             compose.onNodeWithTag("captureOpen").assertDoesNotExist()
+        } finally {
+            app.deleteSharedPreferences(prefsName)
+        }
+    }
+
+    @Test
+    fun eitherLockClosesAnOpenQuickCaptureSearchAndUnlockDoesNotRestoreIt() {
+        assumeTrue("Requires notebook search bindings", SearchMathBridge.search != null)
+        val repo = repository(CoreBridge.core)
+        val prefsName = scratch.name + "-relock"
+        val appLock = AppLockController(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE), PlainAppLockRules)
+        appLock.save(AppLockSettings(on = true, afterMinutes = 0, quickCapture = true))
+        val deviceLocked = mutableStateOf(false)
+        val access = QuickCaptureAccess(appLock) { deviceLocked.value }
+
+        fun openFind() {
+            compose.onNodeWithTag("more").performClick()
+            chooseFromMore("findInNotebook")
+            compose.onNodeWithTag("findField").assertExists()
+        }
+
+        fun assertFindIsLocked() {
+            compose.onNodeWithTag("findBar").assertDoesNotExist()
+            compose.onNodeWithTag("findField").assertDoesNotExist()
+            compose.onNodeWithTag("captureOpen").assertDoesNotExist()
+            compose.onNodeWithTag("more").performClick()
+            compose.onNodeWithTag("findInNotebook").assertDoesNotExist()
+        }
+
+        try {
+            compose.setContent { QuickCaptureFixture(repo, access) }
+            awaitCaptureNotebook()
+            openFind()
+            compose.runOnIdle {
+                appLock.left(nowMs = 1L)
+                appLock.returned(nowMs = 2L)
+            }
+            assertFindIsLocked()
+            runBlocking { withContext(Dispatchers.Main) { appLock.unlock { true } } }
+            compose.onNodeWithTag("findBar").assertDoesNotExist()
+            openFind()
+            compose.runOnIdle { deviceLocked.value = true }
+            assertFindIsLocked()
+            compose.runOnIdle { deviceLocked.value = false }
+            compose.onNodeWithTag("findBar").assertDoesNotExist()
+            openFind()
         } finally {
             app.deleteSharedPreferences(prefsName)
         }

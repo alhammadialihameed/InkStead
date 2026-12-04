@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +159,12 @@ class QuickCaptureActivity : ComponentActivity() {
     private val appLock by lazy { AppLockController.of(this) }
     private val captureAccess by lazy { QuickCaptureAccess(appLock) { keyguardActive } }
     private val onUnlock: (LibraryItem?) -> Unit = ::deviceUnlocked
+    private var observingKeyguard = false
+    private val keyguardEvents = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            updateKeyguard()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,6 +191,17 @@ class QuickCaptureActivity : ComponentActivity() {
             return
         }
         if (!keyguardActive) LockedCaptures.items.clear()
+        ContextCompat.registerReceiver(
+            this,
+            keyguardEvents,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        observingKeyguard = true
         overLock = over.shows
         if (overLock) {
             // Whatever "Open after unlocking" says: after the unlock this is an ordinary screen.
@@ -263,6 +282,11 @@ class QuickCaptureActivity : ComponentActivity() {
         updateKeyguard()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (observingKeyguard) updateKeyguard()
+    }
+
     override fun onStop() {
         appLock.left()
         super.onStop()
@@ -279,6 +303,7 @@ class QuickCaptureActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (observingKeyguard) unregisterReceiver(keyguardEvents)
         LockedCaptures.onUnlock -= onUnlock
         super.onDestroy()
     }
@@ -462,11 +487,15 @@ internal fun CaptureNotebook(repository: InkRepository, notebookId: String, lock
         KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body))
         return
     }
-    CompositionLocalProvider(
-        LocalInkRepository provides repository.takeUnless { locked },
-        LocalCaptureLocked provides locked,
-    ) {
-        NotebookEditorScreen(controller = controller, onBack = onClose, photoLibraryRoot = repository.libraryRoot)
+    // Keep the capture open, but drop the editor's transient UI and its jobs on either lock transition.
+    // A search, deck picker, or dialog from the previous access state must never stay open or reappear.
+    key(locked) {
+        CompositionLocalProvider(
+            LocalInkRepository provides repository.takeUnless { locked },
+            LocalCaptureLocked provides locked,
+        ) {
+            NotebookEditorScreen(controller = controller, onBack = onClose, photoLibraryRoot = repository.libraryRoot)
+        }
     }
 }
 

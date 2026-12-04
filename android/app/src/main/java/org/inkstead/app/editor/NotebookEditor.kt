@@ -362,6 +362,10 @@ fun NotebookEditorScreen(
     // #873: the note's side panel (Listen, Make cards from this note): beside the page on a tablet, a sheet on a phone.
     // One panel at a time: it and the views close each other.
     var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
+    val noteCardDrafts = (noteSide as? org.inkstead.app.study.NoteSide.Cards)?.model
+    if (noteCardDrafts != null) {
+        DisposableEffect(noteCardDrafts) { onDispose { noteCardDrafts.stop() } }
+    }
     fun openSide(side: org.inkstead.app.study.NoteSide) {
         viewsOpen = false
         noteSide = side
