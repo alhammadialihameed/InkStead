@@ -487,10 +487,31 @@ fn read_task_source(
     Ok(bytes)
 }
 
+fn read_notebook_page(
+    path: &Path,
+    cloud_folder: bool,
+    sealed_during_walk: bool,
+) -> std::result::Result<Vec<u8>, UnreadReason> {
+    if sealed_during_walk {
+        return Err(UnreadReason::Protected);
+    }
+    read_task_source(path, cloud_folder, UnreadReason::Partial, || std::fs::read(path))
+}
+
 impl Library {
     /// Tasks of one file (cached while the file stays the same).
     fn file_tasks(&self, rel: &str, kind: ItemKind) -> Arc<Vec<TaskItem>> {
+        self.file_tasks_with(rel, kind, || {})
+    }
+
+    fn file_tasks_with(
+        &self,
+        rel: &str,
+        kind: ItemKind,
+        before_read: impl FnOnce(),
+    ) -> Arc<Vec<TaskItem>> {
         let _guard = self.lock_tree();
+        before_read();
         self.file_tasks_checked(rel, kind, true).0
     }
 
@@ -619,18 +640,17 @@ impl Library {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
-                    if page_entry.deleted_at.is_some() || sealed_pages.contains(page) {
+                    if page_entry.deleted_at.is_some() {
                         continue;
                     }
-                    let bytes = match read_task_source(path, cloud_folder, UnreadReason::Partial, || {
-                        std::fs::read(path)
-                    }) {
-                        Ok(bytes) => bytes,
-                        Err(reason) => {
-                            unread = worse(unread, reason);
-                            continue;
-                        }
-                    };
+                    let bytes =
+                        match read_notebook_page(path, cloud_folder, sealed_pages.contains(page)) {
+                            Ok(bytes) => bytes,
+                            Err(reason) => {
+                                unread = worse(unread, reason);
+                                continue;
+                            }
+                        };
                     let Ok(objects) = InkjFile::read_objects(&bytes, path, page) else {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
@@ -695,6 +715,15 @@ impl Library {
     }
 
     fn scan_tasks(&self, filter: &TaskFilter, use_cache: bool) -> Result<TaskList> {
+        self.scan_tasks_with(filter, use_cache, || {})
+    }
+
+    fn scan_tasks_with(
+        &self,
+        filter: &TaskFilter,
+        use_cache: bool,
+        before_walk: impl FnOnce(),
+    ) -> Result<TaskList> {
         let roots: Vec<String> = if filter.folders.is_empty() {
             vec![String::new()]
         } else {
@@ -706,6 +735,7 @@ impl Library {
         };
         // Encryption changes the visible names and their protection together under the tree lock.
         let guard = self.lock_tree();
+        before_walk();
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();

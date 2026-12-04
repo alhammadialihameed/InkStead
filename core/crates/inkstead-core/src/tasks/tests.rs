@@ -1514,6 +1514,37 @@ fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
 }
 
 #[test]
+fn a_sealed_page_observed_in_the_walk_stays_protected_during_the_read() {
+    let (_d, _a, lib) = lib();
+    let (page, _) = notebook_reminder(&lib);
+    let sealed = crate::vault::files::age_path(&page);
+    std::fs::write(&sealed, b"sealed bytes").unwrap();
+    let sealed_during_walk = sealed.is_file();
+    std::fs::remove_file(sealed).unwrap();
+    assert!(page.is_file());
+    assert_eq!(
+        read_notebook_page(&page, false, sealed_during_walk),
+        Err(UnreadReason::Protected)
+    );
+}
+
+#[test]
+fn the_task_walk_and_cached_file_read_share_the_tree_lock() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let list = lib
+        .scan_tasks_with(&TaskFilter::default(), false, || {
+            assert!(lib.tree_is_locked(), "task walk ran outside the tree lock");
+        })
+        .unwrap();
+    assert_eq!(list.tasks.len(), 1);
+    let cached = lib.file_tasks_with(&path, ItemKind::Note, || {
+        assert!(lib.tree_is_locked(), "cached read ran outside the tree lock");
+    });
+    assert_eq!(cached.as_slice(), list.tasks.as_slice());
+}
+
+#[test]
 fn a_reminder_lookup_waits_for_a_note_protection_change() {
     use std::sync::mpsc::{self, RecvTimeoutError};
     use std::time::Duration;
