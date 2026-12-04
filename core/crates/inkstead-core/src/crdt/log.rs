@@ -101,7 +101,7 @@ pub trait LogHooks: Send + Sync {
     /// the transaction's commit; it must not touch the document.
     /// `keep_sealed` (E5): the document has sealed records and no decryption mark, so it goes out only sealed, also
     /// when its id is missing from the sealed set.
-    fn local_update(&self, doc_id: &str, update: &[u8], keep_sealed: bool);
+    fn local_update(&self, doc_id: &str, update: &[u8]);
     /// The core wrote `bytes` to `path` (an absolute path in the library).
     fn file_written(&self, path: &Path, bytes: &[u8]);
     /// Whether the core may write `path` now: not while a change made to
@@ -1309,12 +1309,17 @@ impl CrdtLog {
 
     fn read_doc_with_refresh(&self, doc_id: &str, refresh: bool) -> Result<Vec<Vec<u8>>> {
         let unlocked = self.vault.is_unlocked();
-        if !unlocked && self.vault.is_sealed(doc_id) {
-            return Err(Error::Locked);
-        }
         let records = self.checked_doc(doc_id, refresh)?;
-        if !unlocked && self.protection(doc_id, true)? == Protection::Sealed {
-            return Err(Error::Locked);
+        if !unlocked {
+            let protection = self.protection(doc_id, true)?;
+            // A standalone log without a vault can read the validated prefix of a damaged file.
+            if protection != Protection::Plain
+                && (protection == Protection::Sealed
+                    || self.hooks().is_some()
+                    || self.vault.is_set_up())
+            {
+                return Err(Error::Locked);
+            }
         }
         self.decode_records(doc_id, records, unlocked)
     }

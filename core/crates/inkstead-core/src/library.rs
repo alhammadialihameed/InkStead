@@ -221,7 +221,7 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 }
 
 impl LogHooks for Hub {
-    fn local_update(&self, doc_id: &str, update: &[u8], _keep_sealed: bool) {
+    fn local_update(&self, doc_id: &str, update: &[u8]) {
         if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst)
             && let Some(log) = self.log.upgrade()
             && let Ok((wire, body)) =

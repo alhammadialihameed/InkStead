@@ -3371,3 +3371,29 @@ fn notebook_saves_keep_book_and_page_files_clear_of_new_protected_content() {
     assert!(!readable_anywhere(&dir, "456.125"));
     assert!(dir.join(format!("{page}.svg.age")).is_file());
 }
+
+#[test]
+fn incomplete_log_evidence_blocks_a_locked_read() {
+    use crate::crdt::log::{CrdtLog, RecordKind};
+    use std::io::Write;
+
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_encryption().unwrap();
+    let log = d.lib.log();
+    let doc = crate::doc::note::note_doc_id(&d.lib.item_id("Private/Diary.md").unwrap());
+    assert!(!log.read_doc(&doc).unwrap().is_empty());
+
+    let dev = crate::DeviceId::parse("d-torn-tail").unwrap();
+    let peer = CrdtLog::new(log.root().to_owned(), dev.clone());
+    peer.append(RecordKind::Update, "test:torn-tail", b"valid frame")
+        .unwrap();
+    let segment = log.root().join(dev.as_str()).join("seg-000001.log");
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(segment)
+        .unwrap()
+        .write_all(b"torn")
+        .unwrap();
+    assert!(matches!(log.read_doc(&doc), Err(Error::Locked)));
+}
