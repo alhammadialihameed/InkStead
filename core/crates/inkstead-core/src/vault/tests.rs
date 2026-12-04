@@ -3265,3 +3265,64 @@ fn rebuilding_the_tree_keeps_a_trashed_notebooks_protected_ancestor() {
         ])
         .unwrap();
 }
+
+#[test]
+fn a_voice_inbox_in_a_protected_folder_waits_while_locked() {
+    let d = Device::new();
+    d.lib.create_folder("", "Voice notes").unwrap();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Voice notes").unwrap();
+    d.lib.lock_encryption().unwrap();
+    d.lib
+        .hub
+        .outbox_on
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(matches!(d.lib.voice_inbox(), Err(Error::Locked)));
+    assert!(!d.root().join("Voice notes/Inbox.md").exists());
+
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    let path = d.lib.voice_inbox().unwrap();
+    assert_eq!(path, "Voice notes/Inbox.md.age");
+    let id = d.lib.item_id(&path).unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    assert!(!d.lib.log().sealed_records(&doc).unwrap().is_empty());
+    let queued = d.lib.cache.outbox(100).unwrap();
+    let wire = format!("{SEALED_PREFIX}{doc}");
+    assert!(queued.iter().all(|edit| edit.doc != doc));
+    assert!(queued.iter().any(|edit| edit.doc == wire));
+    assert!(!d.root().join("Voice notes/Inbox.md").exists());
+    assert_eq!(d.lib.voice_inbox().unwrap(), path);
+}
+
+#[test]
+fn a_whiteboard_page_is_sealed_from_its_first_record_under_a_notebook_mark() {
+    let (a, id, _) = with_notebook();
+    let marker = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let book = a.lib.open_notebook(&id).unwrap();
+    marks::mark_sealed(marker.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(marker.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib
+        .apply_remote_batch(&[(marks::MARKS_DOC.to_owned(), mark)])
+        .unwrap();
+    assert!(!a.lib.log().vault().notebooks().contains(id.as_str()));
+    a.lib
+        .hub
+        .outbox_on
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let page = book.add_whiteboard_page(1).unwrap();
+    let doc = crate::doc::page::page_doc_id(&page.id);
+    assert!(!a.lib.log().sealed_records(&doc).unwrap().is_empty());
+    let queued = a.lib.cache.outbox(100).unwrap();
+    let wire = format!("{SEALED_PREFIX}{doc}");
+    assert!(queued.iter().all(|edit| edit.doc != doc));
+    assert!(queued.iter().any(|edit| edit.doc == wire));
+    assert!(
+        !a.root()
+            .join("Private/Lab.ink")
+            .join(format!("{}.inkj", page.id))
+            .exists()
+    );
+}

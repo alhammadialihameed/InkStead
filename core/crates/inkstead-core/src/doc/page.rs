@@ -103,11 +103,6 @@ impl Page {
         width: Option<f64>,
         height: Option<f64>,
     ) -> Result<Self> {
-        // A page made in an encrypted notebook is sealed from its first
-        // record (SYN-23).
-        if crate::vault::files::sealed_for(&path).is_some() {
-            log.vault().add_sealed_book_key(id.as_str());
-        }
         let page = Self::load(log, id, path)?;
         page.import(&InkjFile::new(page.id.clone(), width, height));
         Ok(page)

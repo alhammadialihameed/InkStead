@@ -16,15 +16,11 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Local, Utc};
 use serde::{Deserialize, Serialize};
-use yrs::Transact;
-use yrs::updates::decoder::Decode;
 
 use super::jobs::{Job, JobState};
 use super::sidecar::{self, Stored};
 use super::voicefile::{self, Block};
 use crate::audio::{adts, mp4};
-use crate::crdt::{DocState, origin};
-use crate::doc::note::{Note, note_doc_id};
 use crate::error::{Error, IoContext, Result};
 use crate::library::{ChangeKind, Library};
 use crate::paths;
@@ -198,87 +194,15 @@ fn inbox_path() -> String {
 }
 
 fn is_conversation(path: &str) -> bool {
-    paths::parent(path) == VOICE_DIR && path.ends_with(".md")
+    paths::parent(path) == VOICE_DIR
+        && (path.ends_with(".md") || crate::vault::is_encrypted_path(path))
 }
 
 impl Library {
-    /// Makes the folders on the way to `folder` with ids derived from
-    /// their path, so two devices that make them offline make the same
-    /// ones. The tree lock is held.
-    fn make_voice_folders(&self, folder: &str) -> Result<()> {
-        let mut path = String::new();
-        for part in folder.split('/') {
-            path = paths::join(&path, part);
-            let abs = paths::fs_path(self.root(), &path);
-            if abs.is_dir() {
-                if self.tree().id_at(&path).is_none() {
-                    let _ = self.id_locked(&path);
-                }
-                continue;
-            }
-            fs::create_dir_all(&abs).at(&abs)?;
-            let id = match self.tree().id_at(&path) {
-                Some(id) => id.clone(),
-                None => crate::daily::derived_id(self.id(), &path),
-            };
-            self.register_new_with_id(&path, ItemKind::Folder, &id)?;
-        }
-        Ok(())
-    }
-
-    /// The Inbox conversation, made the first time (with a derived id and
-    /// a fixed first update, like a daily note, so two devices that make
-    /// it offline end up with one).
+    /// The Inbox conversation, made with a derived id and a fixed first update.
     pub fn voice_inbox(&self) -> Result<String> {
-        let rel = inbox_path();
-        if self.item(&rel).is_ok() {
-            return Ok(rel);
-        }
-        let _guard = self.lock_tree();
-        if self.tree().id_at(&rel).is_some() {
-            let _ = self.apply_tree(&Default::default());
-            if self.item(&rel).is_ok() {
-                return Ok(rel);
-            }
-        }
-        self.make_voice_folders(VOICE_DIR)?;
-        let id = crate::daily::derived_id(self.id(), &rel);
-        let doc_id = note_doc_id(&id);
-        {
-            let state = DocState::load(self.log(), doc_id.clone(), |doc| {
-                doc.get_or_insert_text("body");
-                doc.get_or_insert_map("meta");
-            })?;
-            let first = crate::daily::initial_update(&format!("# {INBOX}\n"));
-            let update = yrs::Update::decode_v1(&first).map_err(|e| Error::Crdt {
-                doc: doc_id.clone(),
-                message: format!("cannot decode the first update: {e}"),
-            })?;
-            state
-                .doc
-                .transact_mut_with(origin::IMPORT)
-                .apply_update(update)
-                .map_err(|e| Error::Crdt {
-                    doc: doc_id.clone(),
-                    message: format!("cannot apply the first update: {e}"),
-                })?;
-            state.flush(self.log())?;
-        }
-        let abs = paths::fs_path(self.root(), &rel);
-        let note = Note::open(
-            std::sync::Arc::clone(self.log()),
-            doc_id,
-            rel.clone(),
-            abs,
-            self.save_hook(),
-        )?;
-        note.save()?;
-        drop(note);
-        self.register_new_with_id(&rel, ItemKind::Note, &id)?;
-        drop(_guard);
-        self.index_refresh(&[rel.as_str()]);
-        self.notify(ChangeKind::Tree, None);
-        Ok(rel)
+        self.open_or_create_derived_note(&inbox_path(), || format!("# {INBOX}\n"))
+            .map(|item| item.path)
     }
 
     /// The conversations, Inbox first, then the most recent.
@@ -286,7 +210,7 @@ impl Library {
         let inbox = self.voice_inbox()?;
         let mut out = Vec::new();
         for item in self.list_folder(VOICE_DIR, SortOrder::default())? {
-            if item.kind != ItemKind::Note || !item.path.ends_with(".md") {
+            if item.kind != ItemKind::Note || !is_conversation(&item.path) {
                 continue;
             }
             let text = self.current_text(&item.path).unwrap_or_default();
@@ -474,7 +398,7 @@ impl Library {
         let audio_rel = paths::join(VOICE_DIR, AUDIO_DIR);
         {
             let _guard = self.lock_tree();
-            self.make_voice_folders(&audio_rel)?;
+            self.make_derived_folders(&audio_rel)?;
         }
         let dir = paths::fs_path(self.root(), &audio_rel);
         let id = new_id();
@@ -564,7 +488,7 @@ impl Library {
         let name = {
             let _guard = self.lock_tree();
             let audio_rel = paths::join(VOICE_DIR, AUDIO_DIR);
-            self.make_voice_folders(&audio_rel)?;
+            self.make_derived_folders(&audio_rel)?;
             let name = unique_name(&dir, &file_stem(session.started_ms), ".m4a")?;
             let abs = dir.join(&name);
             let tmp = dir.join(format!(".{name}.inkstead-tmp"));
@@ -676,7 +600,7 @@ impl Library {
         let photos = paths::join(VOICE_DIR, PHOTO_DIR);
         {
             let _guard = self.lock_tree();
-            self.make_voice_folders(&photos)?;
+            self.make_derived_folders(&photos)?;
         }
         let at = now_ms();
         let ext = source

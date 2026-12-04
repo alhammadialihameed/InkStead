@@ -15,7 +15,6 @@ mod layout;
 pub mod names;
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use icu_calendar::Date;
 use icu_calendar::cal::Hijri;
@@ -26,7 +25,6 @@ use crate::assets::art::TemplateArt;
 use crate::book::PageEntry;
 use crate::crdt::origin;
 use crate::doc::notebook::{Notebook, insert_page};
-use crate::doc::page::Page;
 use crate::edit::PageEditor;
 use crate::error::{Error, Result};
 use crate::ids::PageId;
@@ -498,13 +496,7 @@ impl Notebook {
         let mut last = first.order.clone();
         for date in dates.iter().skip(1) {
             let id = PageId::generate();
-            let page = Page::create(
-                Arc::clone(&self.log),
-                id.clone(),
-                self.page_file(&id),
-                Some(width),
-                Some(height),
-            )?;
+            let page = self.create_owned_page(&id, Some(width), Some(height))?;
             PageEditor::new(page, "blank", rtl).save()?;
             let order = crate::order::key_after(Some(&last))
                 .map_err(|e| Error::InvalidArgument(e.to_string()))?;

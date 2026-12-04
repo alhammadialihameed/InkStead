@@ -1453,7 +1453,13 @@ impl Library {
         let item = self.item(rel)?;
         let target = match item.kind {
             ItemKind::Note if rel.ends_with(".md") => self.encrypt_note_locked(rel)?,
-            ItemKind::Notebook if !item.encrypted => {
+            ItemKind::Notebook
+                if !item.encrypted
+                    || item
+                        .notebook_id
+                        .as_deref()
+                        .is_some_and(|id| !self.log().vault().notebooks().contains(id)) =>
+            {
                 self.switch_notebook(rel, true)?;
                 rel.to_owned()
             }

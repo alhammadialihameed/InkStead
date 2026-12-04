@@ -14,7 +14,6 @@ use super::{ImportIssue, NotebookFormat, NotebookImport};
 use crate::book::PageEntry;
 use crate::crdt::origin;
 use crate::doc::notebook::{Notebook, insert_page};
-use crate::doc::page::Page;
 use crate::document::{companion, ink_notebook_id, ink_page_id, page_order};
 use crate::edit::PageEditor;
 use crate::error::{Error, Result};
@@ -225,13 +224,7 @@ fn write_notebook(
             ed.set_template(template);
             ed.save()?;
         } else {
-            let page = Page::create(
-                Arc::clone(&nb.log),
-                id.clone(),
-                nb.page_file(&id),
-                Some(sheet.width),
-                Some(sheet.height),
-            )?;
+            let page = nb.create_owned_page(&id, Some(sheet.width), Some(sheet.height))?;
             PageEditor::new(page, template, false).save()?;
         }
         entries.push(page_entry(id.clone(), order, sheet, template));
