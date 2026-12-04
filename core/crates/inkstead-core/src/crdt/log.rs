@@ -21,7 +21,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -302,6 +304,7 @@ struct Writer {
     file: File,
     number: u32,
     len: u64,
+    stamp: FileStamp,
 }
 
 /// Where a record frame is: file, byte offset and payload length.
@@ -311,12 +314,26 @@ struct Loc {
     offset: u64,
     len: u32,
     kind: u8,
+    doc: Arc<str>,
+    data_hash: blake3::Hash,
     /// E5: for a sealed record, a short digest of its stored bytes (the same on every device that holds it); 0
     /// otherwise.
     digest: u64,
 }
 
 impl Loc {
+    fn file_order(&self) -> (bool, u32, u64) {
+        let name = self
+            .file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        match segment_number(name) {
+            Some(number) => (true, number, self.offset),
+            None => (false, pack_number(name).unwrap_or_default(), self.offset),
+        }
+    }
+
     fn read(&self, file: &mut File) -> Result<Option<Vec<u8>>> {
         let mut frame = vec![0; self.len as usize + 8];
         match file
@@ -336,7 +353,11 @@ impl Loc {
         let Some(record) = parse_payload(payload) else {
             return Ok(None);
         };
-        Ok((record.kind == self.kind).then_some(record.data))
+        let hash = blake3::hash(&record.data);
+        Ok(
+            (record.kind == self.kind && record.doc_id == *self.doc && hash == self.data_hash)
+                .then_some(record.data),
+        )
     }
 }
 
@@ -351,34 +372,149 @@ fn record_digest(kind: u8, data: &[u8]) -> u64 {
 
 type CheckedRecords = (Vec<Loc>, Vec<Vec<u8>>, HashMap<u64, Vec<u64>>);
 
-struct IndexedFile {
-    path: Arc<PathBuf>,
-    done: u64,
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct FileStamp {
     len: u64,
     modified: Option<SystemTime>,
+    #[cfg(unix)]
+    identity: (u64, u64),
+    #[cfg(unix)]
+    changed: (i64, i64),
 }
 
-impl IndexedFile {
-    fn new(path: Arc<PathBuf>, done: u64, metadata: &fs::Metadata) -> Self {
+impl FileStamp {
+    fn from_metadata(metadata: &fs::Metadata) -> Self {
         Self {
-            path,
-            done,
             len: metadata.len(),
             modified: metadata.modified().ok(),
+            #[cfg(unix)]
+            identity: (metadata.dev(), metadata.ino()),
+            #[cfg(unix)]
+            changed: (metadata.ctime(), metadata.ctime_nsec()),
         }
     }
 
-    fn was_rewritten(&self, metadata: &fs::Metadata) -> bool {
-        metadata.len() < self.len
-            || (metadata.len() == self.len && metadata.modified().ok() != self.modified)
+    fn unchanged(&self, current: &Self) -> bool {
+        cfg!(unix) && self == current
     }
+
+    fn same_file(&self, current: &Self) -> bool {
+        #[cfg(unix)]
+        {
+            self.identity == current.identity
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = current;
+            false
+        }
+    }
+}
+
+/// The validated generation of a file at the last frame boundary. Persisted for shared ingestion.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FileCursor {
+    stamp: FileStamp,
+    done: u64,
+    hash: [u8; 32],
+    last_crc: Option<u32>,
+}
+
+impl FileCursor {
+    // A provider can overwrite an earlier frame and grow the same file. The last CRC is a quick check,
+    // and hashing the prefix also checks frames before it without parsing them again.
+    fn append_prefix(
+        &self,
+        file: &mut File,
+        stamp: &FileStamp,
+    ) -> io::Result<Option<blake3::Hasher>> {
+        if !self.stamp.same_file(stamp) || stamp.len <= self.stamp.len || self.done < HEADER_LEN {
+            return Ok(None);
+        }
+        if let Some(expected) = self.last_crc {
+            file.seek(SeekFrom::Start(self.done - 4))?;
+            let mut crc = [0; 4];
+            if file.read(&mut crc)? != crc.len() || u32::from_le_bytes(crc) != expected {
+                return Ok(None);
+            }
+        }
+        file.seek(SeekFrom::Start(0))?;
+        let mut prefix = blake3::Hasher::new();
+        let read = io::copy(&mut (&mut *file).take(self.done), &mut prefix)?;
+        Ok((read == self.done && *prefix.finalize().as_bytes() == self.hash).then_some(prefix))
+    }
+}
+
+struct FileScan {
+    from: u64,
+    cursor: FileCursor,
+    prefix: blake3::Hasher,
+    records: Vec<(u64, Record)>,
+}
+
+fn scan_file(file: &mut File, path: &Path, known: Option<&FileCursor>) -> Result<Option<FileScan>> {
+    loop {
+        let stamp = FileStamp::from_metadata(&file.metadata().at(path)?);
+        if known.is_some_and(|known| known.stamp.unchanged(&stamp)) {
+            return Ok(None);
+        }
+        let (from, mut prefix) = match known {
+            Some(known) => match known.append_prefix(file, &stamp).at(path)? {
+                Some(prefix) => (known.done, prefix),
+                None => (0, blake3::Hasher::new()),
+            },
+            None => (0, blake3::Hasher::new()),
+        };
+        let mut bytes = Vec::new();
+        file.seek(SeekFrom::Start(from)).at(path)?;
+        (&mut *file)
+            .take(stamp.len - from)
+            .read_to_end(&mut bytes)
+            .at(path)?;
+        if stamp != FileStamp::from_metadata(&file.metadata().at(path)?) {
+            continue;
+        }
+        let (records, done) = if from == 0 {
+            parse_located(&bytes, path, HEADER_LEN)?
+        } else {
+            parse_frames(&bytes, from)
+        };
+        let valid = &bytes[..(done - from) as usize];
+        prefix.update(valid);
+        let last_crc = if !records.is_empty() {
+            Some(u32::from_le_bytes(
+                valid[valid.len() - 4..].try_into().unwrap_or_default(),
+            ))
+        } else if from != 0 {
+            known.and_then(|known| known.last_crc)
+        } else {
+            None
+        };
+        let cursor = FileCursor {
+            stamp,
+            done,
+            hash: *prefix.finalize().as_bytes(),
+            last_crc,
+        };
+        return Ok(Some(FileScan {
+            from,
+            cursor,
+            prefix,
+            records,
+        }));
+    }
+}
+
+struct IndexedFile {
+    path: Arc<PathBuf>,
+    cursor: FileCursor,
+    prefix: blake3::Hasher,
+    sources: HashMap<u64, Vec<u64>>,
 }
 
 /// Which records of which files are known.
 #[derive(Default)]
 struct Index {
-    /// Files read so far, with a shared copy of the path and how many
-    /// bytes of each.
     files: HashMap<PathBuf, IndexedFile>,
     docs: HashMap<String, Vec<Loc>>,
     /// E5: for each sealed pack record's digest, the original sealed records it covers (from `Sources` records).
@@ -387,62 +523,95 @@ struct Index {
 }
 
 impl Index {
-    fn add_file(&mut self, path: &Path) -> Result<()> {
-        let metadata = match fs::metadata(path) {
-            Ok(metadata) => metadata,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) => return Err(e).at(path),
-        };
-        self.add_file_tail(path, &metadata)
-    }
-
-    fn add_file_tail(&mut self, path: &Path, metadata: &fs::Metadata) -> Result<()> {
-        let (key, done) = match self.files.get(path) {
-            Some(known) => {
-                if metadata.len() <= known.done || metadata.len() == known.len {
-                    return Ok(());
-                }
-                (Arc::clone(&known.path), known.done)
-            }
-            None => (Arc::new(path.to_owned()), 0),
-        };
-        let mut file = match File::open(path) {
-            Ok(file) => file,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) => return Err(e).at(path),
-        };
-        let mut bytes = Vec::new();
-        file.seek(SeekFrom::Start(done)).at(path)?;
-        file.take(metadata.len().saturating_sub(done))
-            .read_to_end(&mut bytes)
-            .at(path)?;
-        let (records, valid) = if done == 0 {
-            parse_located(&bytes, path, HEADER_LEN)?
-        } else {
-            parse_frames(&bytes, done)
-        };
-        for (offset, r) in records {
-            if r.kind == RecordKind::Sources as u8 {
-                if let Some((pack, originals)) = decode_sources(&r.data) {
-                    self.sources.insert(pack, originals);
-                }
-                continue;
-            }
-            if !is_content(r.kind) {
-                continue;
-            }
-            let len = (3 + r.doc_id.len() + r.data.len()) as u32;
-            self.docs.entry(r.doc_id).or_default().push(Loc {
-                file: Arc::clone(&key),
-                offset,
-                len,
-                kind: r.kind,
-                digest: record_digest(r.kind, &r.data),
+    fn forget_file(&mut self, path: &Path) {
+        if self.files.remove(path).is_some() {
+            self.docs.retain(|_, locs| {
+                locs.retain(|loc| loc.file.as_path() != path);
+                !locs.is_empty()
             });
         }
-        self.files
-            .insert(path.to_owned(), IndexedFile::new(key, valid, metadata));
-        Ok(())
+    }
+
+    fn rebuild_sources(&mut self, files: &[PathBuf]) {
+        self.sources.clear();
+        for path in files {
+            if let Some(file) = self.files.get(path) {
+                self.sources.extend(
+                    file.sources
+                        .iter()
+                        .map(|(pack, originals)| (*pack, originals.clone())),
+                );
+            }
+        }
+    }
+
+    fn add_record(
+        &mut self,
+        file: &mut IndexedFile,
+        offset: u64,
+        kind: u8,
+        doc: &str,
+        data: &[u8],
+    ) {
+        if kind == RecordKind::Sources as u8 {
+            if let Some((pack, originals)) = decode_sources(data) {
+                file.sources.insert(pack, originals);
+            }
+            return;
+        }
+        if !is_content(kind) {
+            return;
+        }
+        self.docs.entry(doc.to_owned()).or_default().push(Loc {
+            file: Arc::clone(&file.path),
+            offset,
+            len: (3 + doc.len() + data.len()) as u32,
+            kind,
+            doc: Arc::from(doc),
+            data_hash: blake3::hash(data),
+            digest: record_digest(kind, data),
+        });
+    }
+
+    fn update_file(&mut self, path: &Path) -> Result<bool> {
+        let mut file = match File::open(path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let known = self.files.contains_key(path);
+                self.forget_file(path);
+                return Ok(known);
+            }
+            Err(e) => return Err(e).at(path),
+        };
+        let known = self.files.get(path).map(|known| &known.cursor);
+        let Some(scan) = scan_file(&mut file, path, known)? else {
+            return Ok(false);
+        };
+        if scan.from == 0 {
+            self.forget_file(path);
+        }
+        let old = self.files.remove(path);
+        let (key, sources) = old.map_or_else(
+            || (Arc::new(path.to_owned()), HashMap::new()),
+            |old| (old.path, old.sources),
+        );
+        let mut indexed = IndexedFile {
+            path: key,
+            cursor: scan.cursor,
+            prefix: scan.prefix,
+            sources,
+        };
+        for (offset, record) in scan.records {
+            self.add_record(
+                &mut indexed,
+                offset,
+                record.kind,
+                &record.doc_id,
+                &record.data,
+            );
+        }
+        self.files.insert(path.to_owned(), indexed);
+        Ok(true)
     }
 }
 
@@ -536,10 +705,12 @@ impl CrdtLog {
                 if valid < bytes.len() as u64 {
                     file.set_len(valid).at(&path)?;
                 }
+                let stamp = FileStamp::from_metadata(&file.metadata().at(&path)?);
                 let mut writer = Writer {
                     file,
                     number,
                     len: valid,
+                    stamp,
                 };
                 writer.file.seek(SeekFrom::Start(valid)).at(&path)?;
                 return Ok(writer);
@@ -559,10 +730,12 @@ impl CrdtLog {
         header.extend_from_slice(&LOG_VERSION.to_le_bytes());
         file.write_all(&header).at(&path)?;
         file.sync_data().at(&path)?;
+        let stamp = FileStamp::from_metadata(&file.metadata().at(&path)?);
         Ok(Writer {
             file,
             number,
             len: HEADER_LEN,
+            stamp,
         })
     }
 
@@ -665,7 +838,12 @@ impl CrdtLog {
     fn append_raw(&self, kind: RecordKind, doc_id: &str, data: &[u8]) -> Result<()> {
         let record = encode_record(kind, doc_id, data)?;
         let mut guard = self.writer.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.is_none() {
+        let current = guard.as_ref().is_some_and(|writer| {
+            let path = self.device_dir().join(segment_name(writer.number));
+            fs::metadata(path)
+                .is_ok_and(|metadata| writer.stamp == FileStamp::from_metadata(&metadata))
+        });
+        if !current {
             *guard = Some(self.open_writer()?);
         }
         if let Some(w) = guard.as_ref()
@@ -680,48 +858,40 @@ impl CrdtLog {
             unreachable!("writer was opened above");
         };
         let path = path.join(segment_name(w.number));
+        // A refresh cannot index the frame while the append updates its generation.
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
         if let Err(e) = w.file.write_all(&record).and_then(|_| w.file.sync_data()) {
-            // The file may now end in a partial record; reopen on the next append.
             *guard = None;
             return Err(e).at(path);
         }
         let start = w.len;
         w.len += record.len() as u64;
-        let end = w.len;
-        // The index is updated while the writer is still held (writer, then index: the order
-        // compaction takes them in too). Let go of the writer first, and a second append could
-        // read this record from the file into the index before this one adds it as well: the
-        // record indexed twice.
-        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
-        if index.built
-            && kind == RecordKind::Sources
-            && let Some((pack, originals)) = decode_sources(data)
-        {
-            index.sources.insert(pack, originals);
-        }
-        if index.built && is_content(kind as u8) {
-            let (key, known) = match index.files.get(&path) {
-                Some(known) => (Arc::clone(&known.path), known.done),
-                None => (Arc::new(path.clone()), 0),
-            };
-            // Records before this one that the index has not read yet (a
-            // segment started by this append) are read first.
-            if known < start.max(HEADER_LEN) {
-                index.add_file(&path)?;
-            } else if known == start {
-                index.docs.entry(doc_id.to_owned()).or_default().push(Loc {
-                    file: Arc::clone(&key),
-                    offset: start,
-                    len: (record.len() - 8) as u32,
-                    kind: kind as u8,
-                    digest: record_digest(kind as u8, data),
-                });
-                let metadata = w.file.metadata().at(&path)?;
-                index
-                    .files
-                    .insert(path, IndexedFile::new(key, end, &metadata));
+        let stamp = FileStamp::from_metadata(&w.file.metadata().at(&path)?);
+        if index.built {
+            let can_add = index.files.get(&path).is_some_and(|known| {
+                known.cursor.done == start && known.cursor.stamp.unchanged(&w.stamp)
+            });
+            if can_add {
+                let mut known = index.files.remove(&path).expect("checked above");
+                known.prefix.update(&record);
+                known.cursor = FileCursor {
+                    stamp: stamp.clone(),
+                    done: w.len,
+                    hash: *known.prefix.finalize().as_bytes(),
+                    last_crc: Some(u32::from_le_bytes(
+                        record[record.len() - 4..].try_into().unwrap_or_default(),
+                    )),
+                };
+                index.add_record(&mut known, start, kind as u8, doc_id, data);
+                index.files.insert(path.clone(), known);
+                if kind == RecordKind::Sources {
+                    index.rebuild_sources(&self.all_files()?);
+                }
+            } else if index.update_file(&path)? {
+                index.rebuild_sources(&self.all_files()?);
             }
         }
+        w.stamp = stamp;
         drop(index);
         drop(guard);
         Ok(())
@@ -735,27 +905,23 @@ impl CrdtLog {
     }
 
     fn refresh_locked(&self, index: &mut Index) -> Result<()> {
-        let mut files = Vec::new();
-        for path in self.all_files()? {
-            match fs::metadata(&path) {
-                Ok(metadata) => files.push((path, metadata)),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e).at(path),
-            }
+        let files = self.all_files()?;
+        let present: HashSet<_> = files.iter().collect();
+        let missing: Vec<_> = index
+            .files
+            .keys()
+            .filter(|path| !present.contains(path))
+            .cloned()
+            .collect();
+        let mut changed = !missing.is_empty();
+        for path in missing {
+            index.forget_file(&path);
         }
-        // A replacement or a file compacted away can invalidate the indexed prefix.
-        let present: HashSet<_> = files.iter().map(|(path, _)| path).collect();
-        let rewritten = files.iter().any(|(path, metadata)| {
-            index
-                .files
-                .get(path)
-                .is_some_and(|known| known.was_rewritten(metadata))
-        });
-        if rewritten || index.files.keys().any(|k| !present.contains(k)) {
-            *index = Index::default();
+        for path in &files {
+            changed |= index.update_file(path)?;
         }
-        for (path, metadata) in &files {
-            index.add_file_tail(path, metadata)?;
+        if changed {
+            index.rebuild_sources(&files);
         }
         index.built = true;
         Ok(())
@@ -780,33 +946,46 @@ impl CrdtLog {
             self.refresh_locked(&mut index)?;
         }
         loop {
-            let locs = select(&index);
+            let mut locs = select(&index);
+            locs.sort_by(|a, b| {
+                a.file
+                    .parent()
+                    .cmp(&b.file.parent())
+                    .then_with(|| a.file_order().cmp(&b.file_order()))
+            });
             let mut out = Vec::with_capacity(locs.len());
-            let mut open: Option<(&Arc<PathBuf>, File)> = None;
+            let mut open: Option<(&Arc<PathBuf>, File, FileStamp)> = None;
             for loc in &locs {
                 if open
                     .as_ref()
-                    .is_none_or(|(path, _)| !Arc::ptr_eq(path, &loc.file))
+                    .is_none_or(|(path, _, _)| !Arc::ptr_eq(path, &loc.file))
                 {
                     match File::open(loc.file.as_ref()) {
                         Ok(file) => {
-                            // A rewrite may damage an earlier frame of a different document.
                             let path = loc.file.as_ref();
-                            if index.files[path].was_rewritten(&file.metadata().at(path)?) {
+                            let stamp = FileStamp::from_metadata(&file.metadata().at(path)?);
+                            let known = &index.files[path].cursor;
+                            let mut file = file;
+                            if known.stamp != stamp
+                                && known.append_prefix(&mut file, &stamp).at(path)?.is_none()
+                            {
                                 break;
                             }
-                            open = Some((&loc.file, file));
+                            open = Some((&loc.file, file, stamp));
                         }
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
                         Err(e) => return Err(e).at(loc.file.as_ref()),
                     }
                 }
-                let Some((_, file)) = open.as_mut() else {
+                let Some((_, file, stamp)) = open.as_mut() else {
                     break;
                 };
                 let Some(data) = loc.read(file)? else {
                     break;
                 };
+                if *stamp != FileStamp::from_metadata(&file.metadata().at(loc.file.as_ref())?) {
+                    break;
+                }
                 out.push(data);
             }
             if out.len() == locs.len() {
@@ -814,8 +993,11 @@ impl CrdtLog {
             }
             // A damaged frame ends its file, including for other documents. A fresh scan
             // also drops any pack sources beyond that frame and finds replacement files.
-            *index = Index::default();
+            if let Some(loc) = locs.get(out.len()) {
+                index.forget_file(&loc.file);
+            }
             self.refresh_locked(&mut index)?;
+            index.rebuild_sources(&self.all_files()?);
         }
     }
 
@@ -898,7 +1080,7 @@ impl CrdtLog {
     }
 
     pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
-        let (locs, records, _) = self.checked_doc(doc_id, false)?;
+        let (locs, records, _) = self.checked_doc(doc_id, true)?;
         Ok(locs
             .into_iter()
             .zip(records)
@@ -909,6 +1091,7 @@ impl CrdtLog {
     /// True when this device's own log still has records of an encrypted
     /// note that are not sealed, or records of a plain note that are.
     pub fn needs_reseal(&self) -> Result<bool> {
+        self.refresh()?;
         let own = self.device_dir();
         // E5: per document, as compaction decides: sealed when in the sealed set, or when it has sealed records (on any
         // device) and the marks don't prove a decryption.
@@ -979,12 +1162,14 @@ impl CrdtLog {
     /// E5: a value that changes whenever the records of `doc_id` change (a record added, packed or removed), for
     /// caches of what was read from it.
     pub(crate) fn doc_revision(&self, doc_id: &str) -> Result<u64> {
+        self.refresh()?;
         self.with_index(|i| {
             let mut h = blake3::Hasher::new();
             for loc in i.docs.get(doc_id).map(Vec::as_slice).unwrap_or_default() {
                 h.update(loc.file.as_os_str().as_encoded_bytes());
                 h.update(&loc.offset.to_le_bytes());
                 h.update(&loc.len.to_le_bytes());
+                h.update(&i.files[loc.file.as_ref()].cursor.hash);
             }
             let bytes = h.finalize();
             u64::from_le_bytes(bytes.as_bytes()[..8].try_into().unwrap_or_default())
@@ -993,7 +1178,7 @@ impl CrdtLog {
 
     /// True when the log has at least one record for `doc_id`.
     pub fn has_doc(&self, doc_id: &str) -> Result<bool> {
-        Ok(!self.checked_doc(doc_id, false)?.0.is_empty())
+        Ok(!self.checked_doc(doc_id, true)?.0.is_empty())
     }
 
     /// The ids of all documents that have at least one record.
@@ -1033,13 +1218,9 @@ impl CrdtLog {
 
     /// Records that other devices wrote to their folders since the last
     /// call, for a library in a cloud folder whose provider brings them.
-    /// `seen` holds how many bytes of each file were read before, by the
-    /// path relative to the log folder, and is updated. A file that got
-    /// shorter (replaced) is read from the start; files that went away are
-    /// forgotten. Packed and sealed records come as stored; see
-    /// [`SharedRecord`]. The index is not refreshed: call
-    /// [`CrdtLog::refresh`] once the records were looked at.
-    pub fn read_others(&self, seen: &mut HashMap<String, u64>) -> Result<Vec<SharedRecord>> {
+    /// `seen` holds the validated generation and last frame boundary of each peer file. A new generation is
+    /// read from its header. Packed and sealed records come as stored. The read index is refreshed separately.
+    pub fn read_others(&self, seen: &mut HashMap<String, FileCursor>) -> Result<Vec<SharedRecord>> {
         let own = self.device_dir();
         let mut out = Vec::new();
         let mut present = HashSet::new();
@@ -1052,34 +1233,22 @@ impl CrdtLog {
             };
             let rel = rel.to_string_lossy().replace('\\', "/");
             present.insert(rel.clone());
-            let bytes = match fs::read(&path) {
-                Ok(b) => b,
-                // Not downloaded or being replaced: next time.
-                Err(_) => continue,
-            };
-            let mut from = seen.get(&rel).copied().unwrap_or(0);
-            if (bytes.len() as u64) < from {
-                from = 0;
-            }
-            if from > 0 && bytes.len() as u64 == from {
+            let Ok(mut file) = File::open(&path) else {
                 continue;
-            }
-            let (records, valid) = match parse_located(&bytes, &path, from.max(HEADER_LEN)) {
-                Ok(r) => r,
-                // A file that is not a log (yet): skipped, kept for later.
-                Err(_) => continue,
             };
-            for (_, r) in records {
-                if !is_content(r.kind) {
-                    continue;
+            let Ok(Some(scan)) = scan_file(&mut file, &path, seen.get(&rel)) else {
+                continue;
+            };
+            for (_, r) in scan.records {
+                if is_content(r.kind) {
+                    out.push(SharedRecord {
+                        kind: r.kind,
+                        doc_id: r.doc_id,
+                        data: r.data,
+                    });
                 }
-                out.push(SharedRecord {
-                    kind: r.kind,
-                    doc_id: r.doc_id,
-                    data: r.data,
-                });
             }
-            seen.insert(rel, valid.max(from));
+            seen.insert(rel, scan.cursor);
         }
         seen.retain(|k, _| present.contains(k));
         Ok(out)
@@ -1190,6 +1359,7 @@ impl CrdtLog {
     /// E5: every sealed pack in the index with a `Sources` record here, as (document, pack digest, originals).
     #[allow(clippy::type_complexity)]
     pub(crate) fn local_pack_sources(&self) -> Result<Vec<(String, u64, Vec<u64>)>> {
+        self.refresh()?;
         self.with_index(|i| {
             let mut out = Vec::new();
             for (doc, locs) in &i.docs {
@@ -1225,6 +1395,7 @@ impl CrdtLog {
         // records of an encrypted note end up sealed and those of a plain
         // note in the clear. Locked, they stay as they are.
         let unlocked = self.vault.is_unlocked();
+        self.refresh()?;
         let mut deferred = HashSet::new();
         for doc in preserve {
             // Recheck each document with the writer held. A peer may have sealed it since migration ran.
@@ -1469,6 +1640,8 @@ mod tests {
             offset: 0,
             len: 1,
             kind: RecordKind::Sealed as u8,
+            doc: Arc::from("md:i-x"),
+            data_hash: blake3::hash(b""),
             digest: 99,
         };
         let locs = vec![pack];
@@ -1666,6 +1839,117 @@ mod tests {
         );
         assert_eq!(log.read_doc(doc).unwrap(), fresh.read_doc(doc).unwrap());
         assert!(!log.has_doc("md:i-y").unwrap());
+    }
+
+    fn segment_bytes(records: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut bytes = MAGIC.to_vec();
+        bytes.extend_from_slice(&LOG_VERSION.to_le_bytes());
+        for (doc, data) in records {
+            bytes.extend_from_slice(&encode_record(RecordKind::Update, doc, data).unwrap());
+        }
+        bytes
+    }
+
+    #[test]
+    fn a_larger_replacement_is_read_from_its_header() {
+        let dir = tempfile::tempdir().unwrap();
+        let peer = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-peer").unwrap());
+        let reader = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-reader").unwrap());
+        peer.append(RecordKind::Update, "old", b"one").unwrap();
+        let path = dir.path().join("d-peer").join(segment_name(1));
+        let mut seen = Default::default();
+        assert_eq!(reader.read_others(&mut seen).unwrap().len(), 1);
+        assert_eq!(reader.read_doc("old").unwrap(), vec![b"one".to_vec()]);
+
+        crate::util::write_atomic(
+            &path,
+            &segment_bytes(&[("new", b"two"), ("tail", b"three")]),
+        )
+        .unwrap();
+        assert_eq!(reader.read_doc("new").unwrap(), vec![b"two".to_vec()]);
+        assert!(reader.read_doc("old").unwrap().is_empty());
+        let records = reader.read_others(&mut seen).unwrap();
+        assert_eq!(
+            records
+                .iter()
+                .map(|record| record.doc_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["new", "tail"]
+        );
+        assert!(reader.read_others(&mut seen).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_equal_length_replacement_cannot_be_read_as_the_old_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let peer = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-peer").unwrap());
+        let reader = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-reader").unwrap());
+        peer.append(RecordKind::Update, "old", b"one").unwrap();
+        let path = dir.path().join("d-peer").join(segment_name(1));
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+        let mut seen = Default::default();
+        assert_eq!(reader.read_others(&mut seen).unwrap().len(), 1);
+        assert_eq!(reader.read_doc("old").unwrap(), vec![b"one".to_vec()]);
+
+        crate::util::write_atomic(&path, &segment_bytes(&[("new", b"two")])).unwrap();
+        OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        assert!(reader.read_doc("old").unwrap().is_empty());
+        assert!(reader.has_doc("new").unwrap());
+        assert_eq!(reader.read_doc("new").unwrap(), vec![b"two".to_vec()]);
+        assert_eq!(reader.read_others(&mut seen).unwrap()[0].doc_id, "new");
+    }
+
+    #[test]
+    fn an_equal_size_marks_replacement_revokes_a_cached_opening() {
+        use crate::vault::marks::{MARKS_DOC, SealState, mark_opened, seal_state};
+        let dir = tempfile::tempdir().unwrap();
+        let log = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        log.append_sealed("md:i-x", b"sealed").unwrap();
+        mark_opened(&log, &["i-x"]).unwrap();
+        assert_eq!(seal_state(&log, "i-x"), SealState::Opened);
+        assert!(!log.stays_sealed("md:i-x").unwrap());
+        let path = dir.path().join("d-a").join(segment_name(1));
+        let mut bytes = fs::read(&path).unwrap();
+        let (records, _) = parse_located(&bytes, &path, HEADER_LEN).unwrap();
+        let (offset, mut mark) = records
+            .into_iter()
+            .find(|(_, r)| r.doc_id == MARKS_DOC)
+            .unwrap();
+        let verb = mark
+            .data
+            .windows(8)
+            .position(|bytes| bytes == b"/opened/")
+            .unwrap();
+        mark.data[verb..verb + 8].copy_from_slice(b"/sealed/");
+        let frame = encode_record(RecordKind::Update, MARKS_DOC, &mark.data).unwrap();
+        let start = offset as usize;
+        bytes[start..start + frame.len()].copy_from_slice(&frame);
+        crate::util::write_atomic(&path, &bytes).unwrap();
+        assert_eq!(seal_state(&log, "i-x"), SealState::Sealed);
+        assert!(log.stays_sealed("md:i-x").unwrap());
+    }
+
+    #[test]
+    fn a_read_of_a_later_document_detects_damage_before_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        log.append(RecordKind::Update, "first", b"corrupt me")
+            .unwrap();
+        log.append(RecordKind::Update, "second", b"later").unwrap();
+        assert_eq!(log.read_doc("second").unwrap(), vec![b"later".to_vec()]);
+        let path = dir.path().join("d-a").join(segment_name(1));
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[HEADER_LEN as usize + 4 + 3 + "first".len()] ^= 1;
+        bytes.extend_from_slice(&encode_record(RecordKind::Update, "third", b"tail").unwrap());
+        fs::write(&path, bytes).unwrap();
+        assert!(log.read_doc("second").unwrap().is_empty());
+        assert!(!log.has_doc("third").unwrap());
+        assert!(!log.has_doc("first").unwrap());
     }
 
     #[test]
