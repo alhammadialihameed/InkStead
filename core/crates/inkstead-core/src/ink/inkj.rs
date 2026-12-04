@@ -123,30 +123,8 @@ fn format_error(path: &Path, message: impl Into<String>) -> Error {
     }
 }
 
-impl InkjFile {
-    /// An empty page.
-    pub fn new(id: PageId, width: Option<f64>, height: Option<f64>) -> Self {
-        InkjFile {
-            generator: crate::generator(),
-            page: PageHeader {
-                id,
-                width,
-                height,
-                extra: Map::new(),
-            },
-            strokes: Vec::new(),
-            objects: Vec::new(),
-            extra: Map::new(),
-        }
-    }
-
-    /// Parses an `.inkj` file. `path` is only used in error messages.
-    ///
-    /// Strokes without an `id` get a new one, and strokes without a valid `z`
-    /// get a key after the highest `z` seen before them in the file, as SYN-02 asks for files
-    /// written by other apps. A file with a `version` above [`VERSION`] is
-    /// refused with [`Error::NewerVersion`].
-    pub fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
+impl FileJson {
+    fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
         let raw: Value = serde_json::from_slice(bytes).map_err(|source| Error::Json {
             path: path.to_owned(),
             source,
@@ -165,13 +143,55 @@ impl InkjFile {
             Some(_) => {}
             None => return Err(format_error(path, "\"version\" is missing")),
         }
-        let file: FileJson = serde_json::from_value(raw).map_err(|source| Error::Json {
+        let file: Self = serde_json::from_value(raw).map_err(|source| Error::Json {
             path: path.to_owned(),
             source,
         })?;
         if file.page.unit != "pt" {
             return Err(format_error(path, "page \"unit\" must be \"pt\""));
         }
+        Ok(file)
+    }
+}
+
+impl InkjFile {
+    /// An empty page.
+    pub fn new(id: PageId, width: Option<f64>, height: Option<f64>) -> Self {
+        InkjFile {
+            generator: crate::generator(),
+            page: PageHeader {
+                id,
+                width,
+                height,
+                extra: Map::new(),
+            },
+            strokes: Vec::new(),
+            objects: Vec::new(),
+            extra: Map::new(),
+        }
+    }
+
+    /// Reads the objects and verifies the page header against the file name.
+    pub(crate) fn read_objects(
+        bytes: &[u8],
+        path: &Path,
+        page_id: &str,
+    ) -> Result<Vec<Map<String, Value>>> {
+        let file = FileJson::parse(bytes, path)?;
+        if file.page.id.as_str() != page_id {
+            return Err(format_error(path, "page id does not match the file name"));
+        }
+        Ok(file.objects)
+    }
+
+    /// Parses an `.inkj` file. `path` is only used in error messages.
+    ///
+    /// Strokes without an `id` get a new one, and strokes without a valid `z`
+    /// get a key after the highest `z` seen before them in the file, as SYN-02 asks for files
+    /// written by other apps. A file with a `version` above [`VERSION`] is
+    /// refused with [`Error::NewerVersion`].
+    pub fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
+        let file = FileJson::parse(bytes, path)?;
         let mut strokes = Vec::with_capacity(file.strokes.len());
         let mut max_z: Option<String> = None;
         for (i, s) in file.strokes.into_iter().enumerate() {

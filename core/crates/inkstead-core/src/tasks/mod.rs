@@ -20,6 +20,7 @@ use chrono::{Duration, NaiveDate};
 use crate::crdt::origin;
 use crate::doc::note::{Note, note_doc_id};
 use crate::error::{Error, IoContext, Result};
+use crate::ink::inkj::InkjFile;
 use crate::library::{ChangeKind, Library};
 use crate::paths;
 use crate::templates::{local_time, setting_bool, setting_str};
@@ -284,25 +285,28 @@ pub fn notebook_page_tasks(
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
         return Vec::new();
     };
-    notebook_page_tasks_from_value(path, page_id, &value, page_day, recognized)
-}
-
-fn notebook_page_tasks_from_value(
-    path: &str,
-    page_id: &str,
-    value: &serde_json::Value,
-    page_day: Option<&str>,
-    recognized: Option<&[u8]>,
-) -> Vec<TaskItem> {
     let mut boxes = Vec::new();
-    collect_checkboxes(value, &mut boxes);
-    let objects: Vec<&serde_json::Map<String, serde_json::Value>> = value
+    collect_checkboxes(&value, &mut boxes);
+    let objects: Vec<_> = value
         .get("objects")
         .and_then(|o| o.as_array())
         .into_iter()
         .flatten()
         .filter_map(|o| o.as_object())
         .collect();
+    notebook_checkbox_tasks(path, page_id, boxes, &objects, page_day, recognized)
+}
+
+type PageObject = serde_json::Map<String, serde_json::Value>;
+
+fn notebook_checkbox_tasks(
+    path: &str,
+    page_id: &str,
+    boxes: Vec<&PageObject>,
+    objects: &[&PageObject],
+    page_day: Option<&str>,
+    recognized: Option<&[u8]>,
+) -> Vec<TaskItem> {
     boxes
         .into_iter()
         .map(|b| {
@@ -320,10 +324,7 @@ fn notebook_page_tasks_from_value(
                 .and_then(|t| t.get("priority"))
                 .and_then(|v| v.as_u64())
                 .map_or(0, |p| p.min(5) as u8);
-            let text = b
-                .as_object()
-                .map(|cb| notebook::label_of(cb, &objects, recognized))
-                .unwrap_or_default();
+            let text = notebook::label_of(b, objects, recognized);
             TaskItem {
                 id: task_id(path, "notebook", &format!("{page_id}/{id}"), 0),
                 path: path.to_owned(),
@@ -346,11 +347,11 @@ fn notebook_page_tasks_from_value(
         .collect()
 }
 
-fn collect_checkboxes<'a>(v: &'a serde_json::Value, out: &mut Vec<&'a serde_json::Value>) {
+fn collect_checkboxes<'a>(v: &'a serde_json::Value, out: &mut Vec<&'a PageObject>) {
     match v {
         serde_json::Value::Object(map) => {
             if map.get("type").and_then(|t| t.as_str()) == Some("checkbox") {
-                out.push(v);
+                out.push(map);
                 return;
             }
             for child in map.values() {
@@ -524,17 +525,21 @@ impl Library {
                     let Some(page) = name.strip_suffix(".inkj") else {
                         continue;
                     };
-                    let Ok(bytes) = std::fs::read(entry.path()) else {
+                    let path = entry.path();
+                    let Ok(bytes) = std::fs::read(&path) else {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
-                    // Even a page without the checkbox marker could be truncated.
-                    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+                    let Ok(objects) = InkjFile::read_objects(&bytes, &path, page) else {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
                     let day = pages.remove(page).flatten();
                     if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
+                        let boxes = objects
+                            .iter()
+                            .filter(|o| o.get("type").and_then(|v| v.as_str()) == Some("checkbox"))
+                            .collect();
                         let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
                         {
                             Ok(b) => Some(b),
@@ -544,10 +549,11 @@ impl Library {
                                 None
                             }
                         };
-                        out.extend(notebook_page_tasks_from_value(
+                        out.extend(notebook_checkbox_tasks(
                             rel,
                             page,
-                            &value,
+                            boxes,
+                            &objects.iter().collect::<Vec<_>>(),
                             day.as_deref(),
                             recognized.as_deref(),
                         ));

@@ -978,6 +978,30 @@ fn a_reminder_on_a_damaged_notebook_page_is_unknown() {
 }
 
 #[test]
+fn a_reminder_on_a_structurally_invalid_notebook_page_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let original: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&page).unwrap()).unwrap();
+    let mut wrong_header = original["page"].clone();
+    wrong_header["id"] = crate::PageId::generate().to_string().into();
+    for (field, invalid) in [
+        ("format", serde_json::json!("another-format")),
+        ("version", serde_json::json!(u64::MAX)),
+        ("objects", serde_json::json!([false])),
+        ("page", wrong_header),
+    ] {
+        let mut damaged = original.clone();
+        damaged[field] = invalid;
+        std::fs::write(&page, damaged.to_string()).unwrap();
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{field}: {result:?}");
+    }
+}
+
+#[test]
 fn a_reminder_on_a_missing_notebook_page_is_unknown() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);
