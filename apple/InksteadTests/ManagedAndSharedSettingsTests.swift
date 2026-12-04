@@ -225,12 +225,33 @@ final class ManagedAndSharedSettingsTests: XCTestCase {
     /// The real app group: what is saved there must be readable behind an argument. If this fails, pages and captures
     /// stay unread on every start with such an argument.
     func testTheRealGroupCanBeReadBehindAnArgument() throws {
-        let name = CaptureShared.appGroup, key = "group.settingstest"
+        let name = CaptureShared.appGroup, key = "group.settingstest.\(UUID().uuidString)"
         let shared = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { shared.removeObject(forKey: key) }
+        let domain = UserDefaults.argumentDomain
+        let stores = [UserDefaults.standard, shared].map { ($0, $0.volatileDomain(forName: domain)) }
+        defer {
+            for (store, arguments) in stores {
+                store.removeVolatileDomain(forName: domain)
+                store.setVolatileDomain(arguments, forName: domain)
+            }
+            shared.removeObject(forKey: key)
+        }
         shared.set("saved", forKey: key)
-        let saved = try XCTUnwrap(GroupSettings.Source.group(name).saved(), "nothing saved in the group can be read")
-        XCTAssertEqual(saved[key] as? String, "saved")
-        XCTAssertTrue(GroupSettings.Source.group(name).takesArguments, "a debug build takes arguments")
+        for (store, original) in stores {
+            var arguments = original
+            arguments[key] = "argument"
+            store.removeVolatileDomain(forName: domain)
+            store.setVolatileDomain(arguments, forName: domain)
+        }
+        XCTAssertEqual(shared.string(forKey: key), "argument", "the argument must hide the saved value in a normal read")
+
+        var source = GroupSettings.Source.group(name)
+        XCTAssertTrue(source.takesArguments, "a debug build takes arguments")
+        source.takesArguments = false
+        guard case .value(let value) = GroupSettings.read(key, from: shared, source: source) else {
+            XCTFail("the saved group value can't be read behind the argument")
+            return
+        }
+        XCTAssertEqual(value as? String, "saved")
     }
 }
