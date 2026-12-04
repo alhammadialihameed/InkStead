@@ -262,6 +262,78 @@ fn a_reminder_from_another_library_is_not_acted_on() {
 }
 
 #[test]
+fn a_notebook_label_edit_keeps_the_reminder_id() {
+    let (_d, _a, lib) = lib();
+    let item = lib.create_notebook_in("", "Lab").unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap())
+        .unwrap();
+    let page = book.page_ids()[0].clone();
+    let editor = book.open_editor(&page).unwrap();
+    let label = {
+        let mut ed = editor.lock().unwrap();
+        ed.add_object(
+            r#"{"type":"checkbox","x":40,"y":120,"w":14,"h":14,"task":{"reminder":"2030-01-01 09:00 UTC"}}"#,
+        )
+        .unwrap();
+        let label = ed
+            .add_object(r#"{"type":"text","x":60,"y":116,"w":150,"md":"Email Sara"}"#)
+            .unwrap();
+        ed.save().unwrap();
+        label
+    };
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let before = lib.reminders(from, 10).unwrap().remove(0);
+    {
+        let mut ed = editor.lock().unwrap();
+        ed.update_object(&label.id, r#"{"md":"Email Sam"}"#).unwrap();
+        ed.save().unwrap();
+    }
+    let after = lib.reminders(from, 10).unwrap().remove(0);
+    assert_eq!(before.title, "Email Sara");
+    assert_eq!(after.title, "Email Sam");
+    assert_eq!(before.task_id, after.task_id);
+    assert_eq!(before.fire_at_ms, after.fire_at_ms);
+    assert_eq!(before.id, after.id);
+    assert_ne!(before.legacy_id, after.legacy_id);
+}
+
+#[test]
+fn changing_the_fire_time_changes_the_reminder_id() {
+    let (_d, _a, lib) = lib();
+    let (_, before) = notebook_reminder(&lib);
+    let new_time = "2030-01-01 10:00 UTC";
+    lib.set_task_fields(
+        &before.task_id,
+        &TaskFields {
+            reminder: Some(new_time.into()),
+            ..TaskFields::default()
+        },
+    )
+    .unwrap();
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let after = lib.reminders(from, 10).unwrap().remove(0);
+    assert_eq!(before.task_id, after.task_id);
+    assert_eq!(after.fire_at_ms, reminder_time(new_time, "").unwrap());
+    assert_ne!(before.fire_at_ms, after.fire_at_ms);
+    assert_ne!(before.id, after.id);
+}
+
+#[test]
+fn a_reminder_keeps_its_pre_r15_id_for_migration() {
+    let (_d, _a, lib) = lib();
+    write(
+        &lib,
+        "",
+        "Home",
+        "- [ ] Water plants (@2030-01-01 09:00 UTC)\n",
+    );
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    assert_eq!(reminder.legacy_id, "r-7b5146f18b31526968a120b3");
+}
+
+#[test]
 fn todo_txt_through_the_library() {
     let (dir, _a, lib) = lib();
     std::fs::write(

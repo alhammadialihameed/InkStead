@@ -1363,6 +1363,8 @@ pub fn checklist_toggle_text(text: &str, line: usize, done_date: Option<&str>) -
 pub struct Reminder {
     /// Stable (R-15): `r2-` and a hash of the library's lasting id, the task id and the time. Two libraries, or two
     /// identical tasks in one note, never share one. Apple uses it as its request identifier.
+    /// Editing a notebook checkbox's label keeps this id when the fire time stays the same. Replace the scheduled
+    /// request's content under the same id.
     pub id: String,
     /// The id this reminder had before R-15 (`r-`), only for an app's move to `id`: publish the new one first, then
     /// cancel the old one, saving the state after each step.
