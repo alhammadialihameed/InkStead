@@ -780,14 +780,10 @@ impl Library {
     }
 
     fn recording_work_dir(&self, doc: &str, audio: &Path) -> Result<PathBuf> {
-        if self.log().require_document_write(doc)? == Protection::Plain {
-            fs::create_dir_all(audio).at(audio)?;
-            Ok(audio.to_owned())
-        } else {
-            let mirror = self.recording_mirror(audio)?;
-            fs::create_dir_all(&mirror).at(&mirror)?;
-            Ok(mirror)
-        }
+        self.log().require_document_write(doc)?;
+        let mirror = self.recording_mirror(audio)?;
+        fs::create_dir_all(&mirror).at(&mirror)?;
+        Ok(mirror)
     }
 
     fn recording_mirror(&self, audio: &Path) -> Result<PathBuf> {
@@ -803,14 +799,9 @@ impl Library {
         recording: &Recording,
     ) -> Result<()> {
         let target = audio.join(&recording.file);
-        let protection = self.log().require_document_write(doc)?;
+        self.log().require_document_write(doc)?;
         fs::create_dir_all(audio).at(audio)?;
-        if protection == Protection::Plain && tmp.parent() == Some(audio) {
-            fs::rename(tmp, &target).at(&target)?;
-        } else {
-            let bytes = fs::read(tmp).at(tmp)?;
-            self.log().write_document_file(doc, &target, &bytes)?;
-        }
+        files::move_document_file(self.log(), doc, tmp, &target)?;
         self.save_recording(notebook, recording)
     }
 

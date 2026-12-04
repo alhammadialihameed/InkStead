@@ -158,6 +158,9 @@ impl Notebook {
             history: None,
             replaced_last: Mutex::new(None),
         };
+        book.log
+            .vault()
+            .remember_file_owner(&book.dir(), &book.state.doc_id);
         book.remember_pages(&book.page_ids());
         Ok(book)
     }
@@ -248,6 +251,9 @@ impl Notebook {
     /// Points the notebook and its open pages at a new folder after it was
     /// renamed or moved.
     pub(crate) fn relocate(&self, dir: PathBuf) {
+        self.log
+            .vault()
+            .remember_file_owner(&dir, &self.state.doc_id);
         *self.dir.write().unwrap_or_else(|e| e.into_inner()) = dir;
         let editors: Vec<_> = self
             .editors
@@ -1151,12 +1157,8 @@ impl Notebook {
         self.state.flush(&self.log)?;
         let path = self.dir().join(BOOK_FILE);
         let json = self.to_book().to_json();
-        let (protection, _) =
-            self.log
-                .write_document_file(&self.state.doc_id, &path, json.as_bytes())?;
-        if protection == Protection::Sealed {
-            self.log.vault().add_sealed_dir(&self.dir());
-        }
+        self.log
+            .write_document_file(&self.state.doc_id, &path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
         self.write_recordings()
     }

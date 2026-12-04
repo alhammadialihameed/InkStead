@@ -27,12 +27,11 @@ use yrs::{
     Text, TextRef, Transact,
 };
 
-use crate::crdt::log::{CrdtLog, Protection};
+use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::ItemId;
 use crate::text::utf16_to_byte;
-use crate::util::write_if_changed;
 
 /// Document id of a note.
 pub fn note_doc_id(item: &ItemId) -> String {
@@ -423,26 +422,28 @@ impl Note {
         let (rel, text, doc_id) = {
             let inner = self.lock();
             inner.state.flush(&self.log)?;
-            // A note delivered under an encrypted ancestor can still have a plain name until the rename lands.
-            if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy())
-                && self.log.protection(&inner.state.doc_id, true)? != Protection::Plain
-            {
-                return Ok(());
-            }
             let text = inner.body.get_string(&inner.state.doc.transact());
             if let Some(parent) = inner.path.parent() {
                 fs::create_dir_all(parent).at(parent)?;
             }
-            if !self.log.may_write(&inner.path) {
-                // A change made outside waits to be read in; the text is in
-                // the log and the file is written once that change merged.
-            } else if crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) {
-                if let Some(bytes) = self.log.vault().write_note(&inner.path, &text)? {
-                    self.log.wrote_file(&inner.path, &bytes);
+            // A change made outside waits to be read in. The new text is
+            // already in the log and will be written once that change merges.
+            if self.log.may_write(&inner.path) {
+                match crate::vault::files::write_note(
+                    &self.log,
+                    &inner.state.doc_id,
+                    &inner.path,
+                    text.as_bytes(),
+                ) {
+                    Ok(Some(bytes)) => self.log.wrote_file(&inner.path, &bytes),
+                    Ok(None) => {}
+                    Err(Error::Locked)
+                        if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) =>
+                    {
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
                 }
-            } else {
-                write_if_changed(&inner.path, text.as_bytes())?;
-                self.log.wrote_file(&inner.path, text.as_bytes());
             }
             (
                 inner.relative_path.clone(),

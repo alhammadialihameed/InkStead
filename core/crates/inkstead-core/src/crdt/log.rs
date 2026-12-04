@@ -1203,23 +1203,34 @@ impl CrdtLog {
         }
     }
 
-    /// Writes a notebook or page file in the form allowed by the same decision as its log records.
-    /// Returns the protection and whether the file changed.
+    /// Refreshes the decision and keeps it stable against this log's writers
+    /// until the destination has been committed.
+    pub(crate) fn with_file_protection<T>(
+        &self,
+        docs: &[&str],
+        write: impl FnOnce(Protection) -> Result<T>,
+    ) -> Result<T> {
+        self.with_protection(|view, index| {
+            let mut protection = Protection::Plain;
+            for doc in docs {
+                match view.decide(&self.vault, index, doc, true) {
+                    Protection::Sealed => return write(Protection::Sealed),
+                    Protection::Pending => protection = Protection::Pending,
+                    Protection::Plain => {}
+                }
+            }
+            write(protection)
+        })?
+    }
+
+    /// Writes a local document file using the same decision as its log records.
     pub(crate) fn write_document_file(
         &self,
         doc: &str,
         path: &Path,
         bytes: &[u8],
     ) -> Result<(Protection, bool)> {
-        let protection = self.require_document_write(doc)?;
-        let changed = match protection {
-            Protection::Plain => crate::util::write_if_changed_raw(path, bytes)?,
-            Protection::Sealed => {
-                crate::vault::files::write_sealed_if_changed(&self.vault, path, bytes)?
-            }
-            Protection::Pending => return Err(Error::Locked),
-        };
-        Ok((protection, changed))
+        crate::vault::files::write_document(self, doc, path, bytes)
     }
 
     /// Prepares an update for publication under the same protection used for log writes.

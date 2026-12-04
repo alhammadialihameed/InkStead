@@ -225,3 +225,327 @@ fn locking_closes_editors_protected_by_marks_alone() {
     assert!(d.lib.open_notes().is_empty());
     drop((book, note));
 }
+
+fn mark_before_settings(d: &Device, book: &Notebook) {
+    // A shared log can expose the mark while both the settings and tree refresh lag.
+    drop(d.lib.tree());
+    marks::mark_sealed(d.lib.log(), &[book.id().as_str()]).unwrap();
+    assert!(!d.lib.log().vault().is_set_up());
+    assert!(super::super::files::sealed_for(&book.dir().join("audio")).is_none());
+}
+
+fn recording_source() -> (tempfile::TempDir, std::path::PathBuf) {
+    let source = tempfile::tempdir().unwrap();
+    let path = source.path().join("clip.aac");
+    std::fs::write(&path, crate::audio::adts::tests::frame(100)).unwrap();
+    (source, path)
+}
+
+#[test]
+fn recording_import_waits_for_settings_after_a_mark() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let (_source, path) = recording_source();
+    mark_before_settings(&d, &book);
+
+    let result = d
+        .lib
+        .import_recording(book.id(), &path, "Private recording");
+    assert!(!book.audio_dir_on_disk().exists());
+    assert!(matches!(result, Err(Error::Locked)));
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let recording = d
+        .lib
+        .import_recording(book.id(), &path, "Private recording")
+        .unwrap();
+    let audio = book.audio_dir_on_disk().join(recording.file);
+    assert!(!audio.exists());
+    assert_eq!(
+        super::super::files::read_file(&audio).unwrap(),
+        std::fs::read(path).unwrap()
+    );
+}
+
+#[test]
+fn recording_deletion_waits_for_settings_and_keeps_the_title_private() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let (_source, path) = recording_source();
+    let recording = d
+        .lib
+        .import_recording(book.id(), &path, "Private recording")
+        .unwrap();
+    let audio = book.audio_dir_on_disk();
+    // This device knows the recording from its document, but lacks both files.
+    std::fs::remove_file(audio.join(&recording.file)).unwrap();
+    std::fs::remove_file(audio.join(format!("{}.json", recording.id))).unwrap();
+    let _open_book = d.lib.open_notebook_shared(book.id()).unwrap();
+    mark_before_settings(&d, &book);
+    let id = format!("a-{}", &recording.id[2..]);
+    let trash = d.lib.trash_dir().join(&id);
+
+    assert!(matches!(
+        d.lib.delete_recording(book.id(), &recording.id, false),
+        Err(Error::Locked)
+    ));
+    assert!(!trash.exists());
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib
+        .delete_recording(book.id(), &recording.id, false)
+        .unwrap();
+    assert!(!d.lib.trash_extra(&id).unwrap().contains_key("title"));
+    let meta = trash.join(format!("{}.json", recording.id));
+    assert!(!meta.exists());
+    let json = super::super::files::read_to_string(&meta).unwrap();
+    assert!(json.contains("Private recording"));
+}
+
+#[test]
+fn recording_restore_waits_for_settings_then_seals_the_trashed_files() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let (_source, path) = recording_source();
+    let recording = d
+        .lib
+        .import_recording(book.id(), &path, "Private recording")
+        .unwrap();
+    let audio = book.audio_dir_on_disk().join(&recording.file);
+    let (vtt, _) = crate::speech::sidecar::paths_for(&audio);
+    let transcript = b"WEBVTT\n\nPrivate transcript\n";
+    std::fs::write(&vtt, transcript).unwrap();
+    let trash = d
+        .lib
+        .delete_recording(book.id(), &recording.id, false)
+        .unwrap();
+    let _open_book = d.lib.open_notebook_shared(book.id()).unwrap();
+    mark_before_settings(&d, &book);
+
+    assert!(matches!(d.lib.restore_trash(&trash.id), Err(Error::Locked)));
+    assert!(!audio.exists() && !vtt.exists());
+    assert!(
+        d.lib
+            .trash_dir()
+            .join(&trash.id)
+            .join(&recording.file)
+            .is_file()
+    );
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.restore_trash(&trash.id).unwrap();
+    assert!(!audio.exists() && !vtt.exists());
+    assert_eq!(
+        super::super::files::read_file(&audio).unwrap(),
+        std::fs::read(path).unwrap()
+    );
+    assert_eq!(super::super::files::read_file(&vtt).unwrap(), transcript);
+}
+
+#[test]
+fn speech_sidecars_wait_for_settings_after_a_mark() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let dir = book.audio_dir_on_disk();
+    std::fs::create_dir(&dir).unwrap();
+    let audio = dir.join(format!("{}.m4a", crate::audio::new_id()));
+    let (vtt, json) = crate::speech::sidecar::paths_for(&audio);
+    let stored = crate::speech::sidecar::Stored {
+        duration_ms: 1000,
+        done_ms: 1000,
+        complete: true,
+        ..Default::default()
+    };
+    mark_before_settings(&d, &book);
+
+    assert!(matches!(
+        crate::speech::sidecar::write(&audio, &stored),
+        Err(Error::Locked)
+    ));
+    assert!(!vtt.exists() && !json.exists());
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(crate::speech::sidecar::write(&audio, &stored).unwrap());
+    for path in [vtt, json] {
+        assert!(!path.exists());
+        assert!(super::super::files::age_path(&path).is_file());
+    }
+}
+
+#[test]
+fn recording_questions_wait_for_settings_and_survive_a_sealed_transcript_update() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let dir = book.audio_dir_on_disk();
+    std::fs::create_dir(&dir).unwrap();
+    let id = crate::audio::new_id();
+    let name = format!("Lab.ink/audio/{id}.vtt");
+    let vtt = dir.join(format!("{id}.vtt"));
+    let original = "WEBVTT\n\n";
+    std::fs::write(&vtt, original).unwrap();
+    mark_before_settings(&d, &book);
+    let Device { _dir, _data, lib } = d;
+    let client = crate::ai::Assistant::new(std::sync::Arc::new(lib));
+    let questions = [crate::ai::live::RecordingQuestion {
+        question: "Private question".into(),
+        answer: "Private answer".into(),
+        at_ms: Some(12_000),
+    }];
+
+    assert!(client.save_recording_questions(&name, &questions).is_err());
+    assert_eq!(std::fs::read_to_string(&vtt).unwrap(), original);
+
+    client.library().set_up_encryption(PASSWORD, false).unwrap();
+    let stored = crate::speech::sidecar::Stored::default();
+    let audio = dir.join(format!("{id}.m4a"));
+    crate::speech::sidecar::write(&audio, &stored).unwrap();
+    client.save_recording_questions(&name, &questions).unwrap();
+    crate::speech::sidecar::write(&audio, &stored).unwrap();
+    assert!(!vtt.exists());
+    assert_eq!(client.recording_questions(&name), questions);
+}
+
+#[test]
+fn notebook_ocr_waits_for_settings_after_a_mark() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let src = book.add_asset(b"fixture image", "png").unwrap();
+    let path = book.dir().join(format!("{src}{}", recognition::OCR_SUFFIX));
+    let file = recognition::OcrFile::new(
+        &EngineInfo {
+            id: "fixture".into(),
+            version: "1".into(),
+            input: InputKind::Image,
+        },
+        &[],
+    );
+    mark_before_settings(&d, &book);
+
+    assert!(matches!(
+        recognition::write_ocr(&path, &file),
+        Err(Error::Locked)
+    ));
+    assert!(!path.exists());
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(recognition::write_ocr(&path, &file).unwrap());
+    assert!(!path.exists());
+    assert_eq!(
+        super::super::files::read_file(&path).unwrap(),
+        file.to_json().as_bytes()
+    );
+}
+
+#[test]
+fn synced_notebook_blob_waits_for_settings_after_a_mark() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let bytes = b"private synced image";
+    let name = format!(
+        "assets/{}",
+        crate::assets::asset_name(bytes, "png").unwrap()
+    );
+    let dest = book.dir().join(&name);
+    let item = d.lib.tree().id_at("Lab.ink").unwrap().clone();
+    let blob = crate::manifest::BlobRef {
+        id: "ab".repeat(32),
+        size: bytes.len() as u64,
+    };
+    crate::sync::blobs::keep(&d.lib, &blob.id, bytes).unwrap();
+    d.lib.set_asset_refs(&item, &[(name, blob)]).unwrap();
+    mark_before_settings(&d, &book);
+
+    crate::sync::blobs::place_assets(&d.lib);
+    assert!(!super::super::files::file_exists(&dest));
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.log().vault().lock();
+    crate::sync::blobs::place_assets(&d.lib);
+    assert!(!dest.exists());
+    assert!(super::super::files::age_path(&dest).is_file());
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(super::super::files::read_file(&dest).unwrap(), bytes);
+}
+
+#[test]
+fn synced_notebook_derived_file_waits_for_settings_after_a_mark() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    let bytes = b"private synced handwriting";
+    let name = format!("{}{}", book.pages()[0].id, recognition::TEXT_SUFFIX);
+    let dest = book.dir().join(&name);
+    let item = d.lib.tree().id_at("Lab.ink").unwrap().clone();
+    let blob = crate::manifest::BlobRef {
+        id: "cd".repeat(32),
+        size: bytes.len() as u64,
+    };
+    crate::sync::blobs::keep(&d.lib, &blob.id, bytes).unwrap();
+    assert!(
+        d.lib
+            .manifest
+            .set_derived(&item, &[(name, blob)], crate::crdt::origin::LOCAL_UI)
+    );
+    d.lib.commit_manifest().unwrap();
+    mark_before_settings(&d, &book);
+
+    crate::sync::derived::place(&d.lib);
+    assert!(!super::super::files::file_exists(&dest));
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.log().vault().lock();
+    crate::sync::derived::place(&d.lib);
+    assert!(!dest.exists());
+    assert!(super::super::files::age_path(&dest).is_file());
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(super::super::files::read_file(&dest).unwrap(), bytes);
+}
+
+#[test]
+fn a_raw_notebook_write_cannot_bypass_protection() {
+    let d = Device::new();
+    let book = empty_notebook(&d, "Lab");
+    mark_before_settings(&d, &book);
+    let path = book.dir().join("example.json");
+
+    assert!(matches!(
+        crate::util::write_atomic_raw(&path, b"private"),
+        Err(Error::Locked)
+    ));
+    assert!(!path.exists());
+}
+
+#[test]
+fn rescan_leaves_a_protected_notebooks_evicted_page_in_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            cloud_folder: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let item = lib.create_notebook_in("", "Lab").unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(&item.notebook_id.unwrap()).unwrap())
+        .unwrap();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item(&item.path).unwrap();
+    let page = book.dir().join(format!("{}.inkj.age", book.pages()[0].id));
+    std::fs::remove_file(&page).unwrap();
+    let stand_in = page.with_file_name(format!(
+        ".{}.icloud",
+        page.file_name().unwrap().to_string_lossy()
+    ));
+    let stub = b"evicted page stand-in";
+    std::fs::write(&stand_in, stub).unwrap();
+    lib.log().vault().lock();
+
+    lib.rescan().unwrap();
+
+    assert_eq!(std::fs::read(&stand_in).unwrap(), stub);
+    assert!(!super::super::files::age_path(&stand_in).exists());
+    assert!(!page.exists());
+}

@@ -202,18 +202,6 @@ pub fn write_text(path: &Path, file: &TextFile) -> Result<bool> {
     }
     file.apply_fixes();
     let json = file.to_json();
-    if let Some(log) = crate::vault::files::log_for(path)
-        && let Some(page) = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_suffix(TEXT_SUFFIX))
-            .and_then(|id| PageId::parse(id).ok())
-    {
-        let doc = crate::doc::page::page_doc_id(&page);
-        return log
-            .write_document_file(&doc, path, json.as_bytes())
-            .map(|(_, changed)| changed);
-    }
     write_if_changed(path, json.as_bytes())
 }
 

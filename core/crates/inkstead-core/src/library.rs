@@ -25,6 +25,7 @@ use crate::index::api::IndexSlot;
 use crate::manifest::{Manifest, Tree, compute_tree};
 use crate::paths;
 use crate::penbox::{PenPreset, SettingsSlot};
+use crate::tree::ItemKind;
 use crate::util::{
     mtime_ms, now_ms, rfc3339_utc, safe_file_stem, to_pretty_json, unique_name, write_atomic,
 };
@@ -458,6 +459,25 @@ impl Library {
             vault.set_encrypted_folders(paths);
             vault.set_sealed(Self::sealed_items(&tree, &protected));
         }
+        self.log.vault().set_file_owners(
+            tree.entries
+                .iter()
+                .filter_map(|(id, entry)| {
+                    let (path, doc) = match entry.kind {
+                        ItemKind::Notebook => (
+                            self.notebook_membership_dir(&tree, id, entry)?,
+                            format!("book:{}", entry.notebook.as_deref()?),
+                        ),
+                        ItemKind::Note | ItemKind::Text => (
+                            paths::fs_path(&self.root, tree.path(id)?),
+                            crate::doc::note::note_doc_id(id),
+                        ),
+                        _ => return None,
+                    };
+                    Some((path, doc))
+                })
+                .collect(),
+        );
         self.refresh_sealed_notebooks(&tree);
         tree
     }

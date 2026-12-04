@@ -362,8 +362,12 @@ impl Recorder {
             .dir
             .join(format!("touches-{stamp}-{:03}.json", self.saved));
         std::fs::create_dir_all(&self.dir).ok()?;
-        std::fs::write(&path, recording.to_json()).ok()?;
-        Some(path)
+        crate::util::write_atomic(&path, recording.to_json().as_bytes()).ok()?;
+        Some(if path.is_file() {
+            path
+        } else {
+            crate::vault::files::age_path(&path)
+        })
     }
 }
 

@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -54,84 +53,24 @@ pub(crate) fn rfc3339_utc(ms: i64) -> String {
     )
 }
 
-/// Writes a file atomically: a temporary file `.<name>.<n>.inkstead-tmp` in the
-/// same folder, `fsync`, then a rename over the target. Inside an encrypted
-/// notebook the file is written as `<path>.age` (see `vault::files`).
+/// Writes atomically in the form allowed for the destination.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(vault) = crate::vault::files::sealed_for(path) {
-        return crate::vault::files::write_sealed(&vault, path, bytes);
-    }
-    write_atomic_raw(path, bytes)
+    write_if_changed(path, bytes).map(drop)
 }
 
-/// [`write_atomic`] without the encryption of notebook files.
-///
-/// A file that already holds `bytes` is left alone, so a cloud provider
-/// sees no change when two devices write the same content (M8).
+/// Writes internal state or data outside the library. Content paths must use the checked writer.
 pub(crate) fn write_atomic_raw(path: &Path, bytes: &[u8]) -> Result<()> {
-    write_atomic_with(path, bytes, false)
+    crate::vault::files::write_unmanaged(path, bytes)
 }
 
-/// [`write_atomic_raw`] for a file only this user may read (keys): the
-/// file is never readable by others, not even before it is renamed.
+/// Atomically writes a private file with mode 0600.
 pub(crate) fn write_atomic_private(path: &Path, bytes: &[u8]) -> Result<()> {
-    write_atomic_with(path, bytes, true)
+    crate::vault::files::write(path, bytes, true).map(drop)
 }
 
-fn write_atomic_with(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
-    if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
-        && fs::read(path).is_ok_and(|existing| existing == bytes)
-    {
-        return Ok(());
-    }
-    let dir = path.parent().unwrap_or(Path::new("."));
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    // A name of its own for each write: two writers of one file at once
-    // (two threads, two processes) never share, and so never mix or lose,
-    // a temporary file.
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = dir.join(format!(".{name}.{}-{n}.inkstead-tmp", std::process::id()));
-    let written = (|| {
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        if private {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        #[cfg(not(unix))]
-        let _ = private;
-        let mut file = options.open(&tmp).at(&tmp)?;
-        file.write_all(bytes).at(&tmp)?;
-        file.sync_all().at(&tmp)?;
-        drop(file);
-        fs::rename(&tmp, path).at(path)
-    })();
-    if written.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    written
-}
-
-/// Writes the file only when its content differs from `bytes`.
-/// Returns whether it wrote.
+/// Writes atomically if the logical file differs. Returns whether it wrote.
 pub(crate) fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<bool> {
-    if let Some(vault) = crate::vault::files::sealed_for(path) {
-        return crate::vault::files::write_sealed_if_changed(&vault, path, bytes);
-    }
-    write_if_changed_raw(path, bytes)
-}
-
-/// [`write_if_changed`] without the encryption of notebook files.
-pub(crate) fn write_if_changed_raw(path: &Path, bytes: &[u8]) -> Result<bool> {
-    match fs::read(path) {
-        Ok(existing) if existing == bytes => Ok(false),
-        _ => write_atomic_raw(path, bytes).map(|_| true),
-    }
+    crate::vault::files::write(path, bytes, false)
 }
 
 /// Turns a title into a name that is safe on every platform's file system.

@@ -522,7 +522,8 @@ impl Assistant {
     ) -> Result<(), AiError> {
         let rel = paths::normalize(transcript_path)?;
         let abs = paths::fs_path(self.lib.root(), &rel);
-        let old = std::fs::read_to_string(&abs).map_err(|e| AiError::Library(e.to_string()))?;
+        let old = crate::vault::files::read_to_string(&abs)
+            .map_err(|e| AiError::Library(e.to_string()))?;
         let new = with_questions(&old, questions);
         crate::util::write_if_changed(&abs, new.as_bytes())?;
         Ok(())
@@ -532,7 +533,9 @@ impl Assistant {
     pub fn recording_questions(&self, transcript_path: &str) -> Vec<RecordingQuestion> {
         paths::normalize(transcript_path)
             .ok()
-            .and_then(|rel| std::fs::read_to_string(paths::fs_path(self.lib.root(), &rel)).ok())
+            .and_then(|rel| {
+                crate::vault::files::read_to_string(&paths::fs_path(self.lib.root(), &rel)).ok()
+            })
             .map(|t| questions_in(&t))
             .unwrap_or_default()
     }

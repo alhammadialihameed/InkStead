@@ -11,7 +11,7 @@
 //! it into an M4A without re-encoding and adds the message.
 
 use std::fs;
-use std::io::{ErrorKind, Write as _};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use chrono::{DateTime, Local, Utc};
@@ -491,13 +491,7 @@ impl Library {
             self.make_derived_folders(&audio_rel)?;
             let name = unique_name(&dir, &file_stem(session.started_ms), ".m4a")?;
             let abs = dir.join(&name);
-            let tmp = dir.join(format!(".{name}.inkstead-tmp"));
-            {
-                let mut file = fs::File::create(&tmp).at(&tmp)?;
-                file.write_all(&out).at(&tmp)?;
-                file.sync_all().at(&tmp)?;
-            }
-            fs::rename(&tmp, &abs).at(&abs)?;
+            write_atomic(&abs, &out)?;
             let rel = paths::join(&audio_rel, &name);
             self.register_new(&rel, ItemKind::File, None)?;
             self.log().wrote_file(&abs, &out);

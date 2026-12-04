@@ -18,14 +18,15 @@ use sha2::{Digest, Sha256};
 use yrs::{Any, In, Map as _, MapPrelim, Out, Transact};
 
 use super::{DIR, Event, Recording, ReplaySettings, Stamp, adts, mp4};
-use crate::crdt::origin;
-use crate::doc::notebook::Notebook;
+use crate::crdt::{log::Protection, origin};
+use crate::doc::notebook::{Notebook, book_doc_id};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{NotebookId, PageId};
 use crate::library::{ChangeKind, INKSTEAD_DIR, Library};
 use crate::trash::TrashEntry;
 use crate::tree::{ItemKind, LibraryItem};
-use crate::util::{any_to_json, json_to_any, now_ms, write_atomic, write_if_changed};
+use crate::util::{any_to_json, json_to_any, now_ms, write_if_changed};
+use crate::vault::{ENCRYPTED_EXT, files};
 
 const DELETED: &str = "deletedAt";
 /// Key of the replay setting in the notebook's `meta` and in `book.json`.
@@ -428,6 +429,8 @@ impl Library {
         remove_stamps: bool,
     ) -> Result<TrashEntry> {
         super::check_id(rec)?;
+        let doc = book_doc_id(notebook);
+        self.log().require_document_write(&doc)?;
         let book = self.open_notebook_shared(notebook)?;
         let book = book.lock().unwrap_or_else(|e| e.into_inner());
         let r = book.found(rec)?;
@@ -438,7 +441,6 @@ impl Library {
         let into = self.trash_dir().join(&trash_id);
         fs::create_dir_all(&into).at(&into)?;
         let dir = book.audio_dir_on_disk();
-        let mut kept = Vec::new();
         let names = [
             r.file.clone(),
             format!("{rec}.json"),
@@ -447,48 +449,57 @@ impl Library {
             format!("{rec}.{}", crate::speech::sidecar::VTT_EXT),
             format!("{rec}{}", crate::speech::sidecar::JSON_SUFFIX),
         ];
-        // In an encrypted notebook the files are `<name>.age`; they go to
-        // the trash as they are, still encrypted.
-        let sealed = crate::vault::files::sealed_for(&dir);
+        let mut first = None;
         for name in names.iter().filter(|n| !n.is_empty()) {
-            for name in [
-                name.clone(),
-                format!("{name}{}", crate::vault::ENCRYPTED_EXT),
-            ] {
-                let from = dir.join(&name);
-                if from.is_file() {
-                    let to = into.join(&name);
-                    fs::rename(&from, &to).at(&to)?;
-                    kept.push(name);
-                }
+            let from = dir.join(name);
+            let sealed = files::age_path(&from);
+            let source = if sealed.is_file() { sealed } else { from };
+            if source.is_file() {
+                let to = files::copy_document_file(self.log(), &doc, &source, &into.join(name))?;
+                first.get_or_insert(to);
             }
         }
-        if kept.is_empty() {
-            // The audio never reached this device: keep the metadata,
-            // encrypted when the notebook is.
-            let to = into.join(format!("{rec}.json"));
-            match &sealed {
-                Some(vault) => {
-                    crate::vault::files::write_sealed(vault, &to, r.to_json().as_bytes())?;
-                    kept.push(format!("{rec}.json{}", crate::vault::ENCRYPTED_EXT));
-                }
-                None => {
-                    write_atomic(&to, r.to_json().as_bytes())?;
-                    kept.push(format!("{rec}.json"));
+        let first = match first {
+            Some(path) => path,
+            None => {
+                // The recording is known from its document, but its files never arrived.
+                let path = into.join(format!("{rec}.json"));
+                let (protection, _) =
+                    self.log()
+                        .write_document_file(&doc, &path, r.to_json().as_bytes())?;
+                if protection == Protection::Sealed {
+                    files::age_path(&path)
+                } else {
+                    path
                 }
             }
-        }
+        };
+        let path = self.notebook_path(notebook).unwrap_or_default();
+        let now = now_ms();
         let mut extra = Map::new();
         extra.insert("notebook".into(), Value::String(notebook.to_string()));
         extra.insert("recording".into(), Value::String(rec.to_owned()));
-        // The trash lists it by title, which stays inside the encryption.
-        if sealed.is_none() {
-            extra.insert("title".into(), Value::String(r.title.clone()));
-        }
-        let path = self.notebook_path(notebook).unwrap_or_default();
-        let now = now_ms();
-        self.write_trash_meta(&trash_id, &kept[0], ItemKind::File, &path, now, extra)?;
+        self.log().with_file_protection(&[&doc], |protection| {
+            match protection {
+                Protection::Plain => {
+                    extra.insert("title".into(), Value::String(r.title.clone()));
+                }
+                Protection::Sealed if self.log().vault().is_unlocked() => {}
+                _ => return Err(Error::Locked),
+            }
+            self.write_trash_meta(
+                &trash_id,
+                &first.file_name().unwrap_or_default().to_string_lossy(),
+                ItemKind::File,
+                &path,
+                now,
+                extra,
+            )
+        })?;
         book.set_recording_deleted(rec, Some(now))?;
+        for name in names.iter().filter(|name| !name.is_empty()) {
+            files::remove_file(&dir.join(name))?;
+        }
         drop(book);
         if let Some(item) = self.notebook_item(notebook) {
             let _guard = self.lock_tree();
@@ -520,6 +531,8 @@ impl Library {
         let path = self
             .notebook_path(&notebook)
             .ok_or_else(|| Error::NotFound("the recording's notebook is gone".into()))?;
+        let doc = book_doc_id(&notebook);
+        self.log().require_document_write(&doc)?;
         let book = self.open_notebook_shared(&notebook)?;
         let book = book.lock().unwrap_or_else(|e| e.into_inner());
         let from = self.trash_dir().join(trash_id);
@@ -531,14 +544,16 @@ impl Library {
             if !name.starts_with(&rec) {
                 continue;
             }
-            let plain = name
-                .strip_suffix(crate::vault::ENCRYPTED_EXT)
-                .unwrap_or(&name);
+            let plain = name.strip_suffix(ENCRYPTED_EXT).unwrap_or(&name);
             if super::id_of_file(plain).is_some() {
                 file = Some(plain.to_owned());
             }
-            let to = dir.join(&name);
-            fs::rename(entry.path(), &to).at(&to)?;
+            let source = entry.path();
+            // The encrypted version takes precedence if a prior attempt left both.
+            if name == plain && files::age_path(&source).is_file() {
+                continue;
+            }
+            files::copy_document_file(self.log(), &doc, &source, &dir.join(plain))?;
         }
         book.set_recording_deleted(&rec, None)?;
         drop(book);
@@ -620,9 +635,12 @@ impl Library {
         }];
         r.source = Some("import".into());
         r.original_name = Some(original);
+        let doc = book_doc_id(notebook);
+        self.log().require_document_write(&doc)?;
         let dir = self.notebook_dir(notebook)?.join(DIR);
         fs::create_dir_all(&dir).at(&dir)?;
-        write_atomic(&dir.join(&r.file), &bytes)?;
+        self.log()
+            .write_document_file(&doc, &dir.join(&r.file), &bytes)?;
         self.save_recording(notebook, &r)?;
         Ok(r)
     }

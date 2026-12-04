@@ -534,26 +534,39 @@ impl Library {
         let _guard = self.lock_tree();
         let (parent, dir) = self.folder_dir(parent)?;
         let title = nfc(title.trim());
-        let name = unique_name(&dir, &safe_file_stem(&title), ".md")?;
-        let rel = paths::join(&parent, &name);
-        // A note in an encrypted folder is encrypted right away, which
-        // needs the key.
-        let encrypt = self.in_encrypted_folder(&rel);
-        if encrypt && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
         let content = format!("# {title}\n");
-        crate::util::write_atomic(&dir.join(&name), content.as_bytes())?;
-        let id = self.register_new(&rel, ItemKind::Note, None)?;
-        self.adopt_note_file(&id, &rel, true)?;
-        let rel = if encrypt {
-            self.encrypt_if_in_folder(&rel)?
-        } else {
-            rel
-        };
+        let rel = self.write_new_note(&parent, &dir, &title, content.as_bytes())?;
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
+    }
+
+    /// The new note gets its id before any content is written, including
+    /// when its folder already requires encryption.
+    fn write_new_note(
+        &self,
+        parent: &str,
+        dir: &Path,
+        stem: &str,
+        content: &[u8],
+    ) -> Result<String> {
+        let id = ItemId::generate();
+        let log = self.log();
+        let doc = crate::doc::note::note_doc_id(&id);
+        let suffix = if self.in_encrypted_folder(parent) {
+            log.vault().add_sealed(id.as_str());
+            log.require_document_write(&doc)?;
+            crate::vault::marks::mark_sealed(log, &[id.as_str()])?;
+            ".md.age"
+        } else {
+            ".md"
+        };
+        let name = unique_name(dir, &safe_file_stem(stem), suffix)?;
+        let rel = paths::join(parent, &name);
+        crate::vault::files::write_note(log, &doc, &dir.join(name), content)?;
+        self.register_new_with_id(&rel, ItemKind::Note, &id)?;
+        self.adopt_note_file(&id, &rel, true)?;
+        Ok(rel)
     }
 
     /// Creates a notebook (one lined A4 page) in `parent`.
@@ -802,6 +815,17 @@ impl Library {
             .map(|b| DIGITS[usize::from(*b) % DIGITS.len()] as char)
             .collect();
         let name = crate::util::unique_name(&dir, stem, ".ink")?;
+        let target = dir.join(&name);
+        let rel = paths::join(&parent_path, &name);
+        let book_text = sample.files[BOOK_FILE].replace(PLACEHOLDER, &id);
+        let book = BookFile::parse(book_text.as_bytes(), &target.join(BOOK_FILE))?;
+        let doc = crate::doc::notebook::book_doc_id(&book.id);
+        let log = self.log();
+        if self.in_encrypted_folder(&parent_path) {
+            log.vault().add_sealed_book_key(book.id.as_str());
+            log.require_document_write(&doc)?;
+            crate::vault::marks::mark_sealed(log, &[book.id.as_str()])?;
+        }
         let tmp = dir.join(format!(".sample.{id}.inkstead-tmp"));
         let write = || -> Result<()> {
             fs::create_dir_all(&tmp).at(&tmp)?;
@@ -810,23 +834,16 @@ impl Library {
                     return Err(Error::InvalidArgument(format!("bad file name {file}")));
                 }
                 let path = tmp.join(file.replace(PLACEHOLDER, &id));
-                fs::write(&path, text.replace(PLACEHOLDER, &id)).at(&path)?;
+                let text = text.replace(PLACEHOLDER, &id);
+                log.write_document_file(&doc, &path, text.as_bytes())?;
             }
-            let target = dir.join(&name);
             fs::rename(&tmp, &target).at(&target)
         };
         if let Err(e) = write() {
             let _ = fs::remove_dir_all(&tmp);
             return Err(e);
         }
-        let rel = if parent_path.is_empty() {
-            name
-        } else {
-            format!("{parent_path}/{name}")
-        };
-        // Reading the folder adopts the new notebook like one made outside.
-        self.item_id(&rel)
-            .ok_or_else(|| Error::NotFound(format!("sample notebook {rel}")))?;
+        self.register_new(&rel, ItemKind::Notebook, Some(book.id.as_str()))?;
         self.item(&rel)
     }
 
@@ -914,31 +931,16 @@ impl Library {
             return self.item(&rel);
         }
         let bytes = fs::read(source).at(source)?;
-        let as_note = text_like && std::str::from_utf8(&bytes).is_ok();
-        // A note imported into an encrypted folder is encrypted right away.
-        let seal = as_note && self.in_encrypted_folder(&parent);
-        if seal && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
-        let suffix = match (as_note, ext) {
-            (true, _) => ".md".to_owned(),
-            (false, Some(ext)) => format!(".{ext}"),
-            (false, None) => String::new(),
-        };
-        let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
-        let abs = dir.join(&name);
-        crate::util::write_atomic(&abs, &bytes)?;
-        let rel = paths::join(&parent, &name);
-        if as_note {
-            let id = self.register_new(&rel, ItemKind::Note, None)?;
-            self.adopt_note_file(&id, &rel, true)?;
+        let rel = if text_like && std::str::from_utf8(&bytes).is_ok() {
+            self.write_new_note(&parent, &dir, stem, &bytes)?
         } else {
+            let suffix = ext.map(|ext| format!(".{ext}")).unwrap_or_default();
+            let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
+            let abs = dir.join(&name);
+            crate::util::write_atomic(&abs, &bytes)?;
+            let rel = paths::join(&parent, &name);
             self.register_new(&rel, ItemKind::File, None)?;
             self.log().wrote_file(&abs, &bytes);
-        }
-        let rel = if seal {
-            self.seal_arrival_locked(&rel)?
-        } else {
             rel
         };
         self.index_refresh(&[rel.as_str()]);

@@ -162,6 +162,8 @@ struct State {
     sealed_books: HashSet<String>,
     /// Notebook documents that own pages seen in records, files or live notebooks.
     page_notebooks: HashMap<String, String>,
+    /// Live paths from the manifest, with notebook paths also learned on open.
+    file_owners: HashMap<std::path::PathBuf, String>,
     /// Ids of encrypted notebooks, from the synced setting.
     notebooks: HashSet<String>,
     /// Absolute paths of the folders whose descendants require encryption.
@@ -419,6 +421,20 @@ impl Vault {
             .any(|d| path != d && path.starts_with(d))
     }
 
+    pub(crate) fn set_file_owners(&self, owners: HashMap<std::path::PathBuf, String>) {
+        self.write().file_owners = owners;
+    }
+
+    pub(crate) fn remember_file_owner(&self, path: &Path, doc: &str) {
+        self.write()
+            .file_owners
+            .insert(path.to_owned(), doc.to_owned());
+    }
+
+    pub(crate) fn file_owner(&self, path: &Path) -> Option<String> {
+        self.read().file_owners.get(path).cloned()
+    }
+
     pub(crate) fn set_mirror_root(&self, root: Option<std::path::PathBuf>) {
         self.write().mirror_root = root;
     }
@@ -569,22 +585,6 @@ impl Vault {
         drop(state);
         self.touch();
         Ok(out)
-    }
-
-    /// Writes an encrypted note's text to `path`, unless the file already
-    /// holds that text (age output is random, so equal bytes can't be
-    /// compared). Returns the bytes written.
-    pub(crate) fn write_note(&self, path: &Path, text: &str) -> Result<Option<Vec<u8>>> {
-        if let Ok(existing) = std::fs::read(path)
-            && self
-                .decrypt_file(&existing, path)
-                .is_ok_and(|plain| plain == text.as_bytes())
-        {
-            return Ok(None);
-        }
-        let bytes = self.encrypt_file(text.as_bytes())?;
-        crate::util::write_atomic(path, &bytes)?;
-        Ok(Some(bytes))
     }
 
     /// Reads an encrypted note's file as text. A missing file reads as

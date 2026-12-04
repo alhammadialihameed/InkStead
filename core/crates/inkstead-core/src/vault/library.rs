@@ -1581,15 +1581,6 @@ impl Library {
         }
         Ok(())
     }
-
-    pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
-        if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
-            return Ok(rel.to_owned());
-        }
-        let target = self.encrypt_note_locked(rel)?;
-        self.reseal_log()?;
-        Ok(target)
-    }
 }
 
 /// Page ids from the file names in a notebook folder, `p-<id>.inkj` or
