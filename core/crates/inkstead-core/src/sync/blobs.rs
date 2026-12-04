@@ -428,6 +428,17 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
         }
         if !new_refs.is_empty() {
             lib.set_asset_refs(&book.item, &new_refs)?;
+            for (src, blob) in &new_refs {
+                trace::captured_event(
+                    "blob_asset_ref",
+                    format_args!(
+                        "device={} notebook={} src={src} id={}",
+                        lib.device_id(),
+                        book.path,
+                        &blob.id[..8]
+                    ),
+                );
+            }
             changed = true;
         }
     }
@@ -569,6 +580,14 @@ fn place(lib: &Library, wanted: impl Fn(&str) -> bool) {
                 continue;
             }
             let Some(from) = lib.blob_file(&blob.id) else {
+                trace::captured_event(
+                    "blob_asset_cache_miss",
+                    format_args!(
+                        "device={} notebook={} src={src}",
+                        lib.device_id(),
+                        book.path
+                    ),
+                );
                 continue;
             };
             let Ok(bytes) = fs::read(&from) else { continue };
@@ -577,6 +596,14 @@ fn place(lib: &Library, wanted: impl Fn(&str) -> bool) {
                 && write_atomic(&dest, &bytes).is_ok()
             {
                 placed = true;
+                trace::captured_event(
+                    "blob_asset_placed",
+                    format_args!(
+                        "device={} notebook={} src={src}",
+                        lib.device_id(),
+                        book.path
+                    ),
+                );
             }
         }
         if placed {
@@ -665,6 +692,15 @@ async fn server_pass(
             .filter(|b| misses.get(&b.id).is_none_or(|(t, _)| now >= *t))
             .collect()
     };
+    trace::captured_event(
+        "blob_pass_transfers",
+        format_args!(
+            "device={} uploads={} downloads={}",
+            lib.device_id(),
+            uploads.len(),
+            downloads.len()
+        ),
+    );
     if uploads.is_empty() && downloads.is_empty() {
         return Ok(());
     }
@@ -788,7 +824,7 @@ async fn server_pass(
         super::runtime().spawn(async move {
             tokio::time::sleep(wait).await;
             if let Some(engine) = engine.upgrade() {
-                engine.run_blobs();
+                engine.run_blobs("server_blob_miss_retry");
             }
         });
     }

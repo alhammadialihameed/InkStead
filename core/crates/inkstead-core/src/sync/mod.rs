@@ -42,6 +42,8 @@ pub use collab::{
 pub use follow::FollowTarget;
 pub use mount::{Mount, MountKind, resolve_mount};
 pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
+#[doc(hidden)]
+pub use trace::{SyncTraceCapture, capture_trace_for_test};
 pub use words::is_pairing_word;
 
 use std::path::{Path, PathBuf};
@@ -434,7 +436,7 @@ impl Library {
         // The engine's own first look for files without a reference ran
         // before the library knew the engine, so it did nothing; the next
         // one is 20 seconds away.
-        engine.run_blobs();
+        engine.run_blobs("engine_attached");
         self.notify(ChangeKind::Status, None);
         Ok(())
     }
@@ -709,7 +711,7 @@ impl Library {
     pub fn sync_now(&self) {
         if let Some(engine) = self.sync_engine() {
             engine.sync_now();
-            engine.run_blobs();
+            engine.run_blobs("explicit_sync");
         }
     }
 

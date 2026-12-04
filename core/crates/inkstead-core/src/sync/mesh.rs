@@ -851,7 +851,7 @@ pub(crate) async fn ingest_opened(
     mesh.changed.send_modify(|v| *v += 1);
     engine.mark_synced();
     // The manifest may name files this device does not have yet.
-    engine.run_blobs();
+    engine.run_blobs("remote_apply");
     Ok(fresh.len())
 }
 
@@ -881,7 +881,7 @@ pub(crate) fn start(engine: &Arc<Engine>) {
                     task.mesh.wake_links();
                     task.notify_status_change();
                     // New files get their blob references.
-                    task.run_blobs();
+                    task.run_blobs("local_update_sealed");
                 }
                 Ok(_) => {}
                 Err(e) => task.set_state_message(task.status().state, Some(e.to_string())),
@@ -907,7 +907,7 @@ pub(crate) fn start(engine: &Arc<Engine>) {
             if task.mesh.stopped() {
                 break;
             }
-            task.run_blobs();
+            task.run_blobs("periodic_retry");
             tokio::time::sleep(std::time::Duration::from_secs(20)).await;
         }
     });

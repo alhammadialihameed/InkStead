@@ -1008,7 +1008,7 @@ impl Engine {
                     if let Err(e) = self.refresh_devices().await {
                         self.set_state(SyncState::Online, Some(short(&e.to_string())));
                     }
-                    self.run_blobs();
+                    self.run_blobs("server_live");
                 }
             }
             server_msg::M::Ack(ack) => {
@@ -1027,7 +1027,7 @@ impl Engine {
                 if session.inflight.is_empty() {
                     self.synced();
                     if std::mem::take(&mut session.manifest_sent) {
-                        self.run_blobs();
+                        self.run_blobs("server_manifest_ack");
                     }
                     self.flush(ws, session).await?;
                 } else if session.inflight.len() < WINDOW / 2 {
@@ -1229,7 +1229,7 @@ impl Engine {
                     other => other.to_string(),
                 }));
             }
-            self.run_blobs();
+            self.run_blobs("server_entries");
         }
         if entries.through_seq > 0 {
             self.cache
@@ -1258,21 +1258,44 @@ impl Engine {
     }
 
     /// Uploads and downloads files in the background (SYN-18).
-    pub(crate) fn run_blobs(&self) {
+    pub(crate) fn run_blobs(&self, trigger: &'static str) {
         let Some(lib) = self.lib() else { return };
-        if self.blob_worker.swap(BLOB_PENDING, Ordering::SeqCst) != BLOB_IDLE {
+        let prior = trace::blob_request(lib.device_id(), trigger, || {
+            self.blob_worker.swap(BLOB_PENDING, Ordering::SeqCst)
+        });
+        if prior != BLOB_IDLE {
             return;
         }
         let Some(engine) = lib.sync_engine() else {
-            self.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+            trace::blob_pass_reset(lib.device_id(), "engine_unavailable", || {
+                self.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+            });
             return;
         };
+        let trace_device = trace::capturing().then(|| lib.device_id().clone());
         super::runtime().spawn(async move {
             loop {
-                engine.blob_worker.store(BLOB_RUNNING, Ordering::SeqCst);
-                if let Err(e) = super::blobs::pass(&engine).await {
+                let start = || engine.blob_worker.store(BLOB_RUNNING, Ordering::SeqCst);
+                if let Some(device) = &trace_device {
+                    trace::blob_pass_start(device, start);
+                } else {
+                    start();
+                }
+                let result = super::blobs::pass(&engine).await;
+                if let Some(device) = &trace_device {
+                    trace::captured_event(
+                        "blob_pass_end",
+                        format_args!("device={device} ok={}", result.is_ok()),
+                    );
+                }
+                if let Err(e) = result {
                     engine.set_state(engine.status().state, Some(short(&e.to_string())));
-                    engine.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+                    let reset = || engine.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+                    if let Some(device) = &trace_device {
+                        trace::blob_pass_reset(device, "pass_error", reset);
+                    } else {
+                        reset();
+                    }
                     return;
                 }
                 #[cfg(test)]
@@ -1565,14 +1588,14 @@ mod tests {
         let timeout = Duration::from_secs(3);
 
         crate::sync::runtime().block_on(async {
-            engine.run_blobs();
+            engine.run_blobs("test_start");
             tokio::time::timeout(timeout, idle_window)
                 .await
                 .expect("the first pass should reach the idle window")
                 .unwrap();
             drop(passes.borrow_and_update());
 
-            engine.run_blobs();
+            engine.run_blobs("test_idle_request");
             release.send(()).unwrap();
 
             tokio::time::timeout(timeout, passes.changed())

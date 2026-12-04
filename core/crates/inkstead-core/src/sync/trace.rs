@@ -16,12 +16,130 @@
 //! sending device's first key bytes and its `client_msg_id`, the same on
 //! both devices) and Unix times in ms.
 
+use std::collections::BTreeMap;
 use std::fmt::Display;
+use std::io::Write as _;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::ids::DeviceId;
 use crate::util::now_ms;
 
 /// The tag (Android, HarmonyOS) and line prefix (iOS, stderr).
 pub(crate) const TAG: &str = "InksteadSync";
+
+#[derive(Default)]
+struct Capture {
+    lines: Vec<String>,
+    triggers: BTreeMap<DeviceId, Vec<&'static str>>,
+}
+
+static CAPTURE: Mutex<Option<Capture>> = Mutex::new(None);
+static CAPTURING: AtomicBool = AtomicBool::new(false);
+
+/// A buffered sync trace. Flush to stderr on the integration test's thread.
+#[doc(hidden)]
+pub struct SyncTraceCapture {
+    _private: (),
+}
+
+#[doc(hidden)]
+pub fn capture_trace_for_test() -> Option<SyncTraceCapture> {
+    if std::env::var_os("INKSTEAD_SYNC_LOG").is_none_or(|v| v == "0") {
+        return None;
+    }
+    let mut slot = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+    assert!(slot.is_none(), "only one test can capture sync at a time");
+    *slot = Some(Capture::default());
+    CAPTURING.store(true, Ordering::Relaxed);
+    Some(SyncTraceCapture { _private: () })
+}
+
+impl SyncTraceCapture {
+    pub fn event(&self, name: &str, fields: impl Display) {
+        captured_event(name, fields);
+    }
+}
+
+impl Drop for SyncTraceCapture {
+    fn drop(&mut self) {
+        let capture = {
+            let mut slot = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+            CAPTURING.store(false, Ordering::Relaxed);
+            slot.take()
+        };
+        if let Some(capture) = capture {
+            // Write directly so libtest shows the trace even when the test succeeds.
+            let mut stderr = std::io::stderr().lock();
+            for line in capture.lines {
+                let _ = writeln!(stderr, "{TAG} {line}");
+            }
+        }
+    }
+}
+
+pub(crate) fn capturing() -> bool {
+    CAPTURING.load(Ordering::Relaxed)
+}
+
+pub(crate) fn captured_event(name: &str, fields: impl Display) {
+    record_transition(
+        || {},
+        |trace, _| trace.lines.push(format!("{name} t={} {fields}", now_ms())),
+    );
+}
+
+/// Record each scheduling transition in the same order as the atomic change.
+/// The lock is used only while the notebook asset test is capturing a trace.
+fn record_transition<T>(change: impl FnOnce() -> T, record: impl FnOnce(&mut Capture, &T)) -> T {
+    if !capturing() {
+        return change();
+    }
+    let mut slot = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+    let result = change();
+    if let Some(trace) = slot.as_mut() {
+        record(trace, &result);
+    }
+    result
+}
+
+pub(crate) fn blob_request(
+    device: &DeviceId,
+    trigger: &'static str,
+    request: impl FnOnce() -> u8,
+) -> u8 {
+    record_transition(request, |trace, state| {
+        trace
+            .triggers
+            .entry(device.clone())
+            .or_default()
+            .push(trigger);
+        trace.lines.push(format!(
+            "blob_request t={} device={device} trigger={trigger} prior={state}",
+            now_ms()
+        ));
+    })
+}
+
+pub(crate) fn blob_pass_start(device: &DeviceId, start: impl FnOnce()) {
+    record_transition(start, |trace, _| {
+        let triggers = trace.triggers.remove(device).unwrap_or_default();
+        trace.lines.push(format!(
+            "blob_pass_start t={} device={device} triggers={triggers:?}",
+            now_ms()
+        ));
+    });
+}
+
+pub(crate) fn blob_pass_reset(device: &DeviceId, reason: &str, reset: impl FnOnce()) {
+    record_transition(reset, |trace, _| {
+        trace.triggers.remove(device);
+        trace.lines.push(format!(
+            "blob_pass_reset t={} device={device} reason={reason}",
+            now_ms()
+        ));
+    });
+}
 
 /// A message id as both devices print it: `<sender>:<client_msg_id>`.
 pub(crate) fn msg_id(sender: &[u8], msg: u64) -> String {
@@ -38,7 +156,14 @@ pub(crate) fn event(event: &str, fields: impl Display) {
     if !enabled() {
         return;
     }
-    write(&format!("{event} t={} {fields}", now_ms()));
+    let line = format!("{event} t={} {fields}", now_ms());
+    if capturing()
+        && let Some(trace) = CAPTURE.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+    {
+        trace.lines.push(line);
+        return;
+    }
+    write(&line);
 }
 
 #[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos"))]
