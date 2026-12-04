@@ -1468,16 +1468,17 @@ export struct PdfReader {
         Text(this.commentConflictNote ?? '')
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-          .width(280)
+          .width('100%')
           .id('cmtOtherText')
       }
-      Row({ space: Spacing.s1 }) {
+      Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s1), cross: LengthMetrics.vp(Spacing.s1) } }) {
         this.menuButton($r('app.string.comment_show_other'), 'cmtShowOther', () => {
           this.showOtherComment = !this.showOtherComment;
         })
         this.menuButton($r('app.string.comment_replace'), 'cmtReplace', () => this.replaceComment())
         this.menuButton($r('app.string.comment_copy_mine'), 'cmtCopyMine', () => this.copyText(this.noteText))
       }
+      .width('100%')
     }
     .alignItems(HorizontalAlign.Start)
     .width(280)

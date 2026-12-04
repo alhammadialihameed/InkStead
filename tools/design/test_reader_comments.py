@@ -39,3 +39,20 @@ class ReaderCommentsTest(unittest.TestCase):
                 clear = reader_method(reader, "clearCommentConflict")
                 self.assertIn("this.commentConflictNote = undefined;", clear)
                 self.assertIn("this.showOtherComment = false;", clear)
+
+    def test_conflict_actions_wrap_to_the_popup_width_in_both_readers(self):
+        labels = ("comment_show_other", "comment_replace", "comment_copy_mine")
+        for reader in ("Pdf", "Epub"):
+            with self.subTest(reader=reader):
+                choices = reader_method(reader, "conflictChoices")
+                wrapping_actions = re.search(
+                    r"Flex\(\{ wrap: FlexWrap\.Wrap, .*\}\) \{\n(.*?)^      \}"
+                    r"\n      \.width\('100%'\)",
+                    choices,
+                    flags=re.MULTILINE | re.DOTALL,
+                )
+                self.assertIsNotNone(wrapping_actions)
+                for label in labels:
+                    self.assertIn(f"app.string.{label}", wrapping_actions.group(1))
+                other_text = choices.split("Text(this.commentConflictNote", 1)[1]
+                self.assertIn(".width('100%')", other_text.split("Flex(", 1)[0])
