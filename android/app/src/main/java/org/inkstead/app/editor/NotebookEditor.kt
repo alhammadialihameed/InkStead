@@ -85,6 +85,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.capture.LocalCaptureLocked
+import org.inkstead.app.capture.LocalQuickCapturePhotoCanvas
 import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.canvas.CanvasSelectionBar
 import org.inkstead.app.canvas.EraserFilterBar
@@ -237,6 +238,13 @@ fun NotebookEditorScreen(
     val cv = rememberCanvasScreen(controller)
     // The canvas's state changes with the page too: this function reads only the parts it needs.
     val reading by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.readMode == true } }
+    val capturePhotoCanvas = LocalQuickCapturePhotoCanvas.current
+    if (capturePhotoCanvas != null && cv != null && !reading && !captureOnly) {
+        DisposableEffect(capturePhotoCanvas, cv) {
+            capturePhotoCanvas.value = cv
+            onDispose { if (capturePhotoCanvas.value === cv) capturePhotoCanvas.value = null }
+        }
+    }
     val canvasNotice by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.notice } }
     val canvasEditing by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.editing != null } }
     // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
@@ -1432,15 +1440,17 @@ fun NotebookEditorScreen(
                             // The long press menu at the finger (#194), over the page.
                             pickers?.let { LongPressMenu(cv, it) }
                             PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
-                            // Camera photos that wait to be added to this notebook (CAP-7), with Try again and Remove.
-                            NotebookWaitingPhotos(
-                                cv,
-                                photoLibrary,
-                                Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-                                    .widthIn(max = 480.dp),
-                            )
+                            // Quick Capture shows all waiting photos together and retries here through the canvas above.
+                            if (capturePhotoCanvas == null) {
+                                NotebookWaitingPhotos(
+                                    cv,
+                                    photoLibrary,
+                                    Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                        .widthIn(max = 480.dp),
+                                )
+                            }
                             val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
                             ObjectMenu(
                                 cv,

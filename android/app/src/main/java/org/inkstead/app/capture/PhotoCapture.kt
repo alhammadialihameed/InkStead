@@ -38,7 +38,7 @@ object PhotoCapture {
         val image = CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
             ?: throw IllegalArgumentException("The photo could not be read")
         // Quick Capture's own item, made before; a notebook photo added here gets a new Quick Capture notebook.
-        val item = ready.into?.takeIf { ready.target == PendingPhotos.CAPTURE }?.let { path -> runCatching { repository.library.item(path) }.getOrNull() }
+        val item = ready.into?.takeIf { ready.target == PendingPhotos.CAPTURE }?.let { path -> repository.library.item(path) }
             ?: makeNotebook().also {
                 ready = PendingPhotos.setInto(context, ready, it.path, target = PendingPhotos.CAPTURE)
             }

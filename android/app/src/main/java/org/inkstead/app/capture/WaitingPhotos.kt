@@ -40,11 +40,16 @@ import org.inkstead.inkdesign.InkButtonStyle
 /** The waiting photos of [library] for [target], read again after every change. Empty while loading. */
 @Composable
 fun rememberWaitingPhotos(library: String?, target: String): List<PendingPhotos.Photo> {
+    return rememberWaitingPhotos(library, setOf(target))
+}
+
+@Composable
+internal fun rememberWaitingPhotos(library: String?, targets: Set<String>): List<PendingPhotos.Photo> {
     val context = LocalContext.current
     val revision = PendingPhotos.revision
-    val photos by produceState(emptyList<PendingPhotos.Photo>(), library, target, revision) {
+    val photos by produceState(emptyList<PendingPhotos.Photo>(), library, targets, revision) {
         value = if (library == null) emptyList() else withContext(Dispatchers.IO) {
-            runCatching { PendingPhotos.waiting(context, library, target) }.getOrDefault(emptyList())
+            runCatching { PendingPhotos.waiting(context, library, targets) }.getOrDefault(emptyList())
         }
     }
     return photos
@@ -60,6 +65,7 @@ fun WaitingPhotosLines(
     onTryAgain: suspend (PendingPhotos.Photo) -> Unit,
     onRemove: (PendingPhotos.Photo) -> Unit,
     modifier: Modifier = Modifier,
+    retryLabel: (PendingPhotos.Photo) -> Int? = { R.string.photo_waiting_try_again },
 ) {
     // The dialog lives in a separate window. Leaving composition on cover also forgets the confirmation.
     if (LocalCovered.current || photos.isEmpty()) return
@@ -113,9 +119,10 @@ fun WaitingPhotosLines(
                         enabled = !adding,
                         modifier = Modifier.testTag("waitingPhotoRemove"),
                     )
-                    if (!found) {
+                    val retry = if (found) null else retryLabel(photo)
+                    if (retry != null) {
                         InkButton(
-                            stringResource(R.string.photo_waiting_try_again),
+                            stringResource(retry),
                             { scope.launch { PendingPhotos.addOnce(photo) { onTryAgain(photo) } } },
                             style = InkButtonStyle.Secondary,
                             enabled = !adding,

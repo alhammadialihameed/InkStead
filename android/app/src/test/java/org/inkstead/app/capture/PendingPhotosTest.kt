@@ -96,6 +96,25 @@ class PendingPhotosTest {
     }
 
     @Test
+    fun aCaptureSnapshotListsBothTargetsAndKeepsOneRowWhenATargetChanges() {
+        fun keep(target: String, at: Long, library: String = "/lib/a"): PendingPhotos.Photo {
+            val photo = begin(target = target, library = library, at = at)
+            camera.writeBytes(byteArrayOf(1))
+            return requireNotNull(PendingPhotos.cameraDone(dir, photo))
+        }
+
+        val notebook = keep(PendingPhotos.NOTEBOOK, 1_000L)
+        val capture = keep(PendingPhotos.CAPTURE, 1_001L)
+        keep(PendingPhotos.SCAN, 1_002L)
+        keep(PendingPhotos.NOTEBOOK, 1_003L, library = "/lib/b")
+        val targets = setOf(PendingPhotos.CAPTURE, PendingPhotos.NOTEBOOK)
+        assertEquals(listOf(notebook, capture), PendingPhotos.waiting(dir, "/lib/a", targets, 2_000L))
+
+        val claimed = PendingPhotos.setInto(dir, notebook, "Inbox/Capture", target = PendingPhotos.CAPTURE)
+        assertEquals(listOf(claimed, capture), PendingPhotos.waiting(dir, "/lib/a", targets, 2_000L))
+    }
+
+    @Test
     fun aFailedRenameLeavesThePhotoWhereTheCameraWroteIt() {
         camera.writeBytes(byteArrayOf(9))
         PendingPhotos.rename = { _, _ -> false }

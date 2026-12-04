@@ -83,7 +83,10 @@ object PendingPhotos {
      * came back (its screen was gone by then) is settled here after [SETTLE_MS]: an empty file goes, a picture waits.
      */
     fun waiting(context: Context, library: String, target: String): List<Photo> =
-        waiting(folder(context), library, target, System.currentTimeMillis())
+        waiting(context, library, setOf(target))
+
+    internal fun waiting(context: Context, library: String, targets: Set<String>): List<Photo> =
+        waiting(folder(context), library, targets, System.currentTimeMillis())
 
     fun find(context: Context, id: String?): Photo? = find(folder(context), id)
 
@@ -174,10 +177,13 @@ object PendingPhotos {
         return if (moved != null) photo.copy(file = moved.absolutePath, moved = true, taken = true) else photo
     }
 
+    internal fun waiting(dir: File, library: String, target: String, now: Long): List<Photo> =
+        waiting(dir, library, setOf(target), now)
+
     @Synchronized
-    internal fun waiting(dir: File, library: String, target: String, now: Long): List<Photo> {
+    internal fun waiting(dir: File, library: String, targets: Set<String>, now: Long): List<Photo> {
         all(dir).filter { !it.taken && now - it.atMs > SETTLE_MS }.forEach { cameraDone(dir, it) }
-        return all(dir).filter { it.taken && (it.target == FOUND || (it.library == library && it.target == target)) }.sortedBy { it.atMs }
+        return all(dir).filter { it.taken && (it.target == FOUND || (it.library == library && it.target in targets)) }.sortedBy { it.atMs }
     }
 
     internal fun find(dir: File, id: String?): Photo? = id?.let { i -> all(dir).firstOrNull { it.id == i } }

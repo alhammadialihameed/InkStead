@@ -602,6 +602,11 @@ suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScre
     return true
 }
 
+internal suspend fun removePendingPhoto(context: Context, photo: PendingPhotos.Photo) {
+    photosNotSaved.remove(photo.id)
+    withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } }
+}
+
 /** The notebook's waiting camera photos, one line each, with Try again (on the page on screen) and Remove. */
 @Composable
 fun NotebookWaitingPhotos(screen: CanvasScreenState, photoLibraryRoot: String?, modifier: Modifier = Modifier) {
@@ -617,10 +622,7 @@ fun NotebookWaitingPhotos(screen: CanvasScreenState, photoLibraryRoot: String?, 
             val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) }
             if (latest != null) addPendingPhoto(context, screen, photoLibraryRoot, latest)
         },
-        onRemove = { photo ->
-            photosNotSaved.remove(photo.id)
-            scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } } }
-        },
+        onRemove = { photo -> scope.launch { removePendingPhoto(context, photo) } },
         modifier = modifier,
     )
 }

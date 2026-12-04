@@ -23,16 +23,19 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
@@ -57,8 +61,8 @@ import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
 import org.inkstead.app.ink.ObjectKind
-import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.math.SearchMathBridge
 import org.inkstead.app.ui.LockCover
@@ -126,7 +130,7 @@ class CapturePhotoTest {
 
     private fun imageCount(notebook: InkNotebookHandle): Int {
         val page = notebook.openPage(notebook.pages().first().id)
-        return StubCanvas.page(page)!!.objects().count { it.kind == ObjectKind.Image }
+        return CanvasBridge.support.page(page)!!.objects().count { it.kind == ObjectKind.Image }
     }
 
     private fun cameraRegistry(take: (Uri, () -> Unit) -> Unit): ActivityResultRegistryOwner {
@@ -183,7 +187,7 @@ class CapturePhotoTest {
     private fun QuickCaptureFixture(
         repo: InkRepository,
         access: QuickCaptureAccess,
-        onOpenInApp: (org.inkstead.app.library.LibraryItem) -> Unit = { error("Unexpected library navigation") },
+        onOpenInApp: (LibraryItem) -> Unit = { error("Unexpected library navigation") },
     ) {
         CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
             InksteadTheme {
@@ -545,11 +549,95 @@ class CapturePhotoTest {
     }
 
     @Test
+    fun quickCaptureShowsOneWaitingRowAndRetriesOnItsOriginalNotebookPage() {
+        val repo = repository(CoreBridge.core)
+        val prefsName = scratch.name + "-waiting"
+        val appLock = AppLockController(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE), PlainAppLockRules)
+        val registry = cameraRegistry { uri, finish ->
+            app.contentResolver.openOutputStream(uri)!!.use(::writePhoto)
+            finish()
+        }
+
+        fun togglePageLock() {
+            val thumb = compose.onNodeWithTag("pageThumb-0")
+            if (compose.onAllNodesWithTag("pageThumb-0").fetchSemanticsNodes().isEmpty()) {
+                compose.onNodeWithTag("togglePanel").performClick()
+            }
+            thumb.performTouchInput { longClick() }
+            compose.onNodeWithTag("pageMenuLock").performScrollTo().performClick()
+        }
+
+        try {
+            compose.setContent {
+                CameraFixture(registry) { QuickCaptureFixture(repo, QuickCaptureAccess(appLock) { false }) }
+            }
+            awaitCaptureNotebook()
+            val notebookId = repo.library.listNotebooks().single().id
+            togglePageLock()
+            openCamera()
+            compose.waitUntil(10_000) {
+                val waiting = PendingPhotos.all(storage).singleOrNull()
+                waiting?.taken == true && !PendingPhotos.isAdding(waiting) &&
+                    compose.onAllNodesWithTag("waitingPhoto").fetchSemanticsNodes().isNotEmpty()
+            }
+            val photo = PendingPhotos.all(storage).single()
+            assertEquals(PendingPhotos.NOTEBOOK, photo.target)
+            assertEquals(notebookId, photo.into)
+            assertEquals(0, imageCount(repo.library.openNotebook(notebookId)))
+            compose.onAllNodesWithTag("waitingPhoto").assertCountEquals(1)
+            compose.onAllNodesWithTag("waitingPhotoTryAgain").assertCountEquals(1)
+            compose.onAllNodesWithTag("waitingPhotoRemove").assertCountEquals(1)
+
+            togglePageLock()
+            compose.onNodeWithTag("waitingPhotoTryAgain").assertIsEnabled().performClick()
+            compose.waitUntil(10_000) { PendingPhotos.find(storage, photo.id) == null }
+            assertEquals(notebookId, repo.library.listNotebooks().single().id)
+            assertEquals(1, imageCount(repo.library.openNotebook(notebookId)))
+            assertFalse(File(photo.file).exists())
+        } finally {
+            app.deleteSharedPreferences(prefsName)
+        }
+    }
+
+    @Test
+    fun aDetachedWaitingPhotoOpensOnlyItsOriginalNotebookForRetry() {
+        val repo = repository(CoreBridge.core)
+        val folder = repo.library.createFolder("", "Photo notebooks")
+        val destination = repo.library.createNotebookIn(folder.path, "Camera origin")
+        val photo = keptPhoto(repo, requireNotNull(destination.notebookId))
+        val prefsName = scratch.name + "-detached"
+        val appLock = AppLockController(app.getSharedPreferences(prefsName, Context.MODE_PRIVATE), PlainAppLockRules)
+        val opened = AtomicReference<LibraryItem?>()
+        try {
+            compose.setContent {
+                QuickCaptureFixture(repo, QuickCaptureAccess(appLock) { false }, onOpenInApp = { opened.set(it) })
+            }
+            awaitCaptureNotebook()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingPhoto").fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithTag("waitingPhoto").assertCountEquals(1)
+            compose.onNodeWithTag("waitingPhotoTryAgain").performClick()
+            compose.waitUntil(10_000) { opened.get() != null }
+            assertEquals(destination.path, opened.get()?.path)
+            assertEquals(destination.notebookId, opened.get()?.notebookId)
+            assertEquals(photo, PendingPhotos.find(storage, photo.id))
+            assertEquals(2, repo.library.listNotebooks().size)
+        } finally {
+            app.deleteSharedPreferences(prefsName)
+        }
+    }
+
+    @Test
     fun aFailedQuickCaptureImportClaimsThePhotoAndRetriesInTheSameNotebook() {
         val stub = StubCore()
         val lib = stub.openLibrary("capture", null)
         var failOpen = true
+        var failLookup = false
         val failingLibrary = object : InkLibraryHandle by lib {
+            override fun item(path: String): LibraryItem {
+                check(!failLookup) { "The capture path is temporarily unavailable" }
+                return lib.item(path)
+            }
+
             override fun openNotebook(id: String): InkNotebookHandle {
                 check(!failOpen) { "Notebook is temporarily unavailable" }
                 return lib.openNotebook(id)
@@ -575,6 +663,13 @@ class CapturePhotoTest {
         assertTrue(File(claimed.file).exists())
 
         failOpen = false
+        failLookup = true
+        assertThrows(IllegalStateException::class.java) {
+            PhotoCapture.addWaitingPhoto(storage, repo, claimed, makeNotebook)
+        }
+        assertEquals(claimed, PendingPhotos.find(storage, photo.id))
+        assertEquals(listOf(created.path), repo.library.listFolder(inbox, SortOrder.Default).map { it.path })
+        failLookup = false
         val saved = PhotoCapture.addWaitingPhoto(storage, repo, claimed, makeNotebook)
         assertEquals(created.path, saved.path)
         assertEquals(listOf(created.path), repo.library.listFolder(inbox, SortOrder.Default).map { it.path })
