@@ -3,9 +3,12 @@
 package org.inkstead.app.ink
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** A save thread can tell whether anything may not be on disk yet: a save waiting or running, or one that failed. */
@@ -95,4 +98,38 @@ class SaveTrackingTest {
             saves.shutdown()
         }
     }
+
+    @Test
+    fun aRejectedFlushKeepsThePageUnsavedWithoutLeakingARunningSave() {
+        val thread = object : ScheduledThreadPoolExecutor(1) {
+            override fun execute(command: Runnable) {
+                throw RejectedExecutionException("save thread stopped")
+            }
+        }
+        val saves = ExecutorSaveScheduler(thread)
+        try {
+            saves.schedule("page", 60_000) { error("the rejected task must not run") }
+            val failure = runCatching { saves.flush() }.exceptionOrNull()
+            assertNull("the next scheduler must still be able to flush", failure)
+            assertTrue("the rejected page did not save", saves.unsaved())
+            saves.saved("page", true)
+            assertFalse("a rejected task no longer counts as running", saves.unsaved())
+        } finally {
+            saves.shutdown()
+        }
+    }
+
+    @Test
+    fun shutdownKeepsTheSchedulerLockedWhileTheExecutorStops() {
+        lateinit var saves: ExecutorSaveScheduler
+        val thread = object : ScheduledThreadPoolExecutor(1) {
+            override fun shutdown() {
+                super.shutdown()
+                assertTrue("scheduling must stay locked through shutdown", Thread.holdsLock(saves))
+            }
+        }
+        saves = ExecutorSaveScheduler(thread)
+        saves.shutdown()
+    }
+
 }

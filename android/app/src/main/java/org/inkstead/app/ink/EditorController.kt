@@ -6,6 +6,7 @@ import org.inkstead.app.editor.FlowDirection
 import org.inkstead.app.editor.PageFlows
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -220,7 +221,12 @@ class ExecutorSaveScheduler(
             if (future.cancel(false)) {
                 pending.remove(key)
                 running++
-                executor.execute { finishing(key, task) }
+                try {
+                    executor.execute { finishing(key, task) }
+                } catch (_: RejectedExecutionException) {
+                    failed.add(key)
+                    running--
+                }
             }
         }
     }
@@ -247,6 +253,7 @@ class ExecutorSaveScheduler(
         fun anyUnsaved(): Boolean = all().any { it.unsaved() }
     }
 
+    @Synchronized
     override fun shutdown() {
         flush()
         executor.shutdown()
