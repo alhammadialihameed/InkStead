@@ -9,8 +9,8 @@ import { appString, BUNDLE, find, gone, openSettings, sendToApp, settingsRow } f
 async function clickAndReadFirstToast(driver: Driver, button: Component): Promise<string> {
   const observer = driver.createUIEventObserver();
   let toast = '';
-  observer.once('toastShow', (error, info: UIElementInfo) => {
-    if (!error && info.bundleName === BUNDLE) {
+  observer.once('toastShow', (info: UIElementInfo) => {
+    if (info.bundleName === BUNDLE) {
       toast = info.text;
     }
   });
