@@ -264,10 +264,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                         if (CloudFolderSync.waitingForRun) {
                             InkButton(
                                 stringResource(R.string.cancel),
-                                {
-                                    switching?.cancel()
-                                    busy = false
-                                },
+                                { switching?.cancel() },
                                 style = InkButtonStyle.Quiet,
                                 modifier = Modifier.testTag("locationCancelWait"),
                             )

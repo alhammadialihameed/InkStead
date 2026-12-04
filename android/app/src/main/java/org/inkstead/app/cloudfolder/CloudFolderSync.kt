@@ -437,7 +437,7 @@ object CloudFolderSync {
         val loc = location ?: return
         if (!repository.inCloudFolder) {
             // Another library (a joined or restored one) was opened since.
-            location = null
+            clearLocation()
             return
         }
         val result = mutex.withLock {
@@ -484,8 +484,34 @@ object CloudFolderSync {
         val app = app ?: return keepPrevious
         val repository = repository ?: return keepPrevious
         val support = CloudFolderBridge.support ?: return keepPrevious
-        if (!keepPrevious) savedEverything(repository)
-        takePermission(app, treeUri)
+        val keep = whileNoRun {
+            savedEverything(repository)
+            val previous = locations?.current
+            // Check the proof again while holding the same library as the switch.
+            val keep = KeptCopies.keepsCopy(keepPrevious) { provenNow() }
+            takePermission(app, treeUri)
+            try {
+                openPickedFolder(app, repository, support, treeUri, newName, if (keep) previous else null)
+            } catch (e: Throwable) {
+                releaseIfUnused(app, treeUri.toString())
+                throw e
+            }
+            if (!keep) previous?.let { releaseIfUnused(app, it.treeUri) }
+            keep
+        }
+        scope.launch { run() }
+        return keep
+    }
+
+    /** Opens and publishes the selected folder while the caller still holds the switch lock. */
+    private suspend fun openPickedFolder(
+        app: Context,
+        repository: InkRepository,
+        support: CloudFolderSupport,
+        treeUri: Uri,
+        newName: String?,
+        keepPrevious: LibraryLocation?,
+    ) {
         val picked = SafFolderTree(app, treeUri)
         val (subfolder, name) = withContext(Dispatchers.IO) {
             if (newName == null) {
@@ -498,94 +524,73 @@ object CloudFolderSync {
             }
         }
         val tree = SafFolderTree(app, treeUri, subfolder)
+        // Each attempt owns exactly the folder it creates.
+        val made = withContext(Dispatchers.IO) {
+            val root = File(app.filesDir, "libraries").apply { mkdirs() }
+            CloudFolderText.makeFreeFolder(root, CloudFolderText.safeName(name))
+        }
+        val loc = LibraryLocation(treeUri.toString(), subfolder, made.absolutePath, name, providerName(app, treeUri))
         var copied = emptyList<RemoteFile>()
-        var keep = keepPrevious
-        val dir = whileNoRun {
-            // The proof is read again here, in the same hold as the switch: a change since the check keeps the copy.
-            keep = KeptCopies.keepsCopy(keep) { provenNow() }
-            // Chosen and made in one step, under the lock: only a name whose folder this call made is used, so two
-            // opens never share a folder.
-            val made = withContext(Dispatchers.IO) {
-                val root = File(app.filesDir, "libraries").apply { mkdirs() }
-                CloudFolderText.makeFreeFolder(root, CloudFolderText.safeName(name))
+        try {
+            repository.openCloudFolder(
+                made,
+                prepare = { copied = FolderMirror.clone(tree, made) },
+                opened = { handle ->
+                    support.library(handle)?.let { FolderMirror.recordClone(it, copied) }
+                    keepPrevious?.let { locations?.keep(it) }
+                },
+            )
+        } catch (e: Throwable) {
+            // A failed attempt can remove only the copy it made, and only before installation.
+            withContext(Dispatchers.IO) {
+                if (!repository.inCloudFolder || repository.libraryRoot != made.absolutePath) made.deleteRecursively()
             }
-            try {
-                repository.openCloudFolder(
-                    made,
-                    prepare = { copied = FolderMirror.clone(tree, made) },
-                    opened = { handle -> support.library(handle)?.let { FolderMirror.recordClone(it, copied) } },
-                )
-            } catch (e: Throwable) {
-                // Only the folder this call made, empty when it started, goes, and only when no library was installed
-                // there. Nothing else can be in it. The picked folder is not touched.
-                withContext(Dispatchers.IO) { if (!repository.inCloudFolder || repository.libraryRoot != made.absolutePath) made.deleteRecursively() }
-                throw e
-            }
-            made
+            throw e
         }
-        val previous = locations?.current
-        // A working copy that isn't proven to be copied is kept and listed, with access to its folder (Ali's choice).
-        if (keep && previous != null) {
-            locations?.keep(previous)
-            refreshKept()
-        }
-        val loc = LibraryLocation(
-            treeUri = treeUri.toString(),
-            subfolder = subfolder,
-            workingCopy = dir.absolutePath,
-            name = name,
-            provider = providerName(app, treeUri),
-        )
         locations?.current = loc
-        if (!keep) previous?.let { releaseIfUnused(app, it.treeUri) }
         location = loc
         reachable = true
         status = CloudFolderStatus.EMPTY
-        run()
-        return keep
+        refreshKept()
     }
 
     /** "Pick it again": the same library, reached through the folder picked now. */
     suspend fun pickAgain(treeUri: Uri) {
-        val app = app ?: return
-        val old = location ?: return
-        takePermission(app, treeUri)
-        val loc = old.copy(treeUri = treeUri.toString(), subfolder = "", provider = providerName(app, treeUri))
-        locations?.current = loc
-        releaseIfUnused(app, old.treeUri)
-        location = loc
-        reachable = true
-        run()
+        whileNoRun {
+            val app = app ?: return@whileNoRun
+            val old = location ?: return@whileNoRun
+            takePermission(app, treeUri)
+            val loc = old.copy(treeUri = treeUri.toString(), subfolder = "", provider = providerName(app, treeUri))
+            locations?.current = loc
+            location = loc
+            releaseIfUnused(app, old.treeUri)
+            reachable = true
+        }
+        scope.launch { run() }
     }
 
-    /**
-     * "Use the library on this tablet": opens it again. Nothing is copied or deleted. With [keepCopy], the working
-     * copy isn't proven to be in the cloud folder: it is kept and listed, with access to its folder (Ali's choice).
-     */
+    /** Goes back to the library on this device. The old copy stays on disk. */
     suspend fun useDeviceLibrary(keepCopy: Boolean): Boolean {
         val app = app ?: return keepCopy
         val repository = repository ?: return keepCopy
-        val old = location
-        if (!keepCopy) savedEverything(repository)
-        var keep = keepCopy
-        // Waits for a run that is going on, so it does not copy into a closed library.
-        leavingItself = true
-        try {
-            whileNoRun {
-                // The proof is read again here, in the same hold as the switch: a change since the check keeps the copy.
-                keep = KeptCopies.keepsCopy(keep) { provenNow() }
-                repository.openDeviceLibrary()
+        return whileNoRun {
+            savedEverything(repository)
+            val old = locations?.current
+            val keep = KeptCopies.keepsCopy(keepCopy) { provenNow() }
+            leavingItself = true
+            try {
+                repository.openDeviceLibrary {
+                    if (keep && old != null) locations?.keep(old)
+                }
+            } finally {
+                leavingItself = false
             }
-        } finally {
-            leavingItself = false
+            locations?.current = null
+            clearLocation()
+            refreshKept()
+            if (!keep) old?.let { releaseIfUnused(app, it.treeUri) }
+            keep
         }
-        locations?.leave(proven = !keep)
-        refreshKept()
-        if (!keep) old?.let { releaseIfUnused(app, it.treeUri) }
-        location = null
-        status = CloudFolderStatus.EMPTY
-        reachable = true
-        return keep
     }
 
     private fun takePermission(context: Context, uri: Uri) {

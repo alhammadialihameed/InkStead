@@ -654,12 +654,13 @@ class InkRepository(
     }
 
     /** Goes back to the library on this device after a library in a folder. Nothing is copied or deleted. */
-    suspend fun openDeviceLibrary() {
+    suspend fun openDeviceLibrary(beforeInstall: () -> Unit = {}) {
         val dir = deviceLibraryDir()
         val handle = withContext(Dispatchers.IO) {
             if (core.isNative) dir.mkdirs()
             if (appDataDir != null) core.openLibraryWith(dir.absolutePath, appDataDir, deviceId()) else core.openLibrary(dir.absolutePath, deviceId())
         }
+        withContext(Dispatchers.IO) { beforeInstall() }
         install(dir, handle, remember = false, cloud = false)
     }
 

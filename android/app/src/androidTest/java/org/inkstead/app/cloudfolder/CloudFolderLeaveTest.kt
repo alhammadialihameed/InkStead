@@ -114,6 +114,20 @@ class CloudFolderLeaveTest {
     }
 
     @Test
+    fun aKeptWriteFailurePreventsSwitchingToTheDeviceLibrary() = runBlocking {
+        withContext(Dispatchers.Main) {
+            preferences.rejectCommit = true
+            val failure = runCatching { CloudFolderSync.useDeviceLibrary(keepCopy = true) }.exceptionOrNull()
+
+            assertTrue("the failed write must be reported", failure is IOException)
+            assertEquals(location.workingCopy, repository.libraryRoot)
+            assertEquals(location, locations.current)
+            assertEquals(location, CloudFolderSync.location)
+            assertTrue(repository.inCloudFolder)
+        }
+    }
+
+    @Test
     fun unreadableKeptTextIsReportedAndRetainedBeforeTheNextWrite() {
         val badText = "{broken"
         preferences.edit().putString("cloudFolderKept", badText).commit()
