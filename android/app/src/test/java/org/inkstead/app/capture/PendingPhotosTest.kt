@@ -12,6 +12,7 @@ import kotlinx.coroutines.withTimeout
 import org.inkstead.app.scan.ScanFlow
 import org.inkstead.app.scan.ScanOrigin
 import org.inkstead.app.scan.scanShotFile
+import org.inkstead.app.scan.writeScanPagePhoto
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -349,6 +350,19 @@ class PendingPhotosTest {
         assertArrayEquals(byteArrayOf(6, 8), File(kept.file).readBytes())
         assertFalse(imported.get())
         assertTrue(flow.pages.isEmpty())
+    }
+
+    @Test
+    fun aScanEncoderThatReportsSuccessWithNoBytesHasNotWrittenAPage() {
+        val page = File(temp.root, "page.jpg")
+        assertFalse(writeScanPagePhoto(page) { true })
+        assertTrue(page.isFile)
+        assertEquals(0L, page.length())
+        assertTrue(writeScanPagePhoto(page) { out ->
+            out.write(byteArrayOf(1))
+            true
+        })
+        assertEquals(1L, page.length())
     }
 
     @Test

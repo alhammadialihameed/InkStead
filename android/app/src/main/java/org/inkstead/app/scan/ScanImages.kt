@@ -15,6 +15,7 @@ import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * The pictures of a scan: photos come in upright and not too large, and each page is straightened
@@ -51,8 +52,8 @@ object ScanImages {
         dir.mkdirs()
         val file = File(dir, "p$id.jpg")
         // A picture that wasn't written is never a page, so it never replaces one in a retake.
-        val written = runCatching { FileOutputStream(file).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.getOrDefault(false)
-        if (!written || file.length() == 0L) {
+        val written = writeScanPagePhoto(file) { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        if (!written) {
             upright.recycle()
             return null
         }
@@ -205,3 +206,7 @@ object ScanThreshold {
         return out
     }
 }
+
+/** A successful encoder must also leave bytes before its output can be used as a page. */
+internal fun writeScanPagePhoto(file: File, encode: (OutputStream) -> Boolean): Boolean =
+    runCatching { FileOutputStream(file).use(encode) }.getOrDefault(false) && file.length() > 0L

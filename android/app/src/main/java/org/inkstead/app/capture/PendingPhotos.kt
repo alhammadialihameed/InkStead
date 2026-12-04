@@ -5,11 +5,11 @@ package org.inkstead.app.capture
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import org.inkstead.app.ink.Json
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
@@ -63,7 +63,7 @@ object PendingPhotos {
     internal const val SETTLE_MS = 30 * 60 * 1000L
 
     private val processSession = UUID.randomUUID().toString()
-    private val adding = ConcurrentHashMap.newKeySet<String>()
+    private val adding = mutableStateMapOf<String, Unit>()
 
     /** Camera files and scan record changes outlive the screen that started them. */
     internal val cameraIo = Executors.newSingleThreadExecutor {
@@ -108,9 +108,15 @@ object PendingPhotos {
         cameraIo.execute { settleAfterRestart(dir, processSession) }
     }
 
+    /** Waiting-photo controls observe the same in-flight state that guards the import. */
+    internal fun isAdding(photo: Photo): Boolean = photo.id in adding
+
     /** Multiple surfaces can show the same waiting photo. Only one can add it at a time. */
     internal suspend fun addOnce(photo: Photo, add: suspend () -> Unit) {
-        if (!adding.add(photo.id)) return
+        synchronized(adding) {
+            if (isAdding(photo)) return
+            adding[photo.id] = Unit
+        }
         try {
             add()
         } finally {

@@ -20,6 +20,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -64,6 +67,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
@@ -368,11 +372,11 @@ class CapturePhotoTest {
         val different = repo.library.createNotebook("Startup notebook")
         val kept = keptPhoto(repo, original.id)
         withContext(Dispatchers.Main) {
-            suspend fun addTo(notebookId: String): Boolean {
+            suspend fun addTo(notebookId: String, photo: PendingPhotos.Photo = kept): Boolean {
                 val editor = repo.openEditor(notebookId)
                 try {
                     val screen = CanvasScreenState(CanvasController(editor)).apply { viewW = 400f; viewH = 500f }
-                    return addPendingPhoto(storage, screen, repo.libraryRoot, kept)
+                    return addPendingPhoto(storage, screen, repo.libraryRoot, photo)
                 } finally {
                     editor.close()
                 }
@@ -380,10 +384,43 @@ class CapturePhotoTest {
             assertFalse(addTo(different.id))
             assertEquals(0, imageCount(repo.library.openNotebook(different.id)))
             assertNotNull(PendingPhotos.find(storage, kept.id))
+            assertFalse(addTo(original.id, kept.copy(target = PendingPhotos.CAPTURE)))
+            assertEquals(0, imageCount(repo.library.openNotebook(original.id)))
+            assertNotNull(PendingPhotos.find(storage, kept.id))
             assertTrue(addTo(original.id))
             assertEquals(1, imageCount(repo.library.openNotebook(original.id)))
             assertNull(PendingPhotos.find(storage, kept.id))
         }
+    }
+
+    @Test
+    fun tryingAgainDisablesRetryAndRemoveUntilTheImportFinishes() {
+        val repo = repository()
+        val photo = keptPhoto(repo, repo.library.createNotebook("Import in progress").id)
+        val entered = AtomicInteger()
+        val release = CompletableDeferred<Unit>()
+        compose.setContent {
+            InksteadTheme {
+                WaitingPhotosLines(listOf(photo), onTryAgain = {
+                    entered.incrementAndGet()
+                    release.await()
+                }, onRemove = { error("the photo was not removed") })
+            }
+        }
+
+        val retry = compose.onNodeWithTag("waitingPhotoTryAgain")
+        val remove = compose.onNodeWithTag("waitingPhotoRemove")
+        try {
+            retry.assertIsEnabled().performClick()
+            compose.waitUntil(10_000) { entered.get() == 1 }
+            retry.assertIsNotEnabled()
+            remove.assertIsNotEnabled()
+            assertEquals(1, entered.get())
+        } finally {
+            release.complete(Unit)
+        }
+        retry.assertIsEnabled()
+        remove.assertIsEnabled()
     }
 
     @Test

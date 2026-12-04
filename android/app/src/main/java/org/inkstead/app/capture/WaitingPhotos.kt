@@ -68,6 +68,7 @@ fun WaitingPhotosLines(
     var asking by remember { mutableStateOf<PendingPhotos.Photo?>(null) }
     Column(modifier.fillMaxWidth().testTag("waitingPhotos"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         photos.forEach { photo ->
+            val adding = PendingPhotos.isAdding(photo)
             val scan = photo.target == PendingPhotos.SCAN
             // A file without a record can't be matched to a note: it can only be removed.
             val found = photo.target == PendingPhotos.FOUND
@@ -109,6 +110,7 @@ fun WaitingPhotosLines(
                         stringResource(R.string.photo_waiting_remove),
                         { asking = photo },
                         style = InkButtonStyle.QuietDanger,
+                        enabled = !adding,
                         modifier = Modifier.testTag("waitingPhotoRemove"),
                     )
                     if (!found) {
@@ -116,6 +118,7 @@ fun WaitingPhotosLines(
                             stringResource(R.string.photo_waiting_try_again),
                             { scope.launch { PendingPhotos.addOnce(photo) { onTryAgain(photo) } } },
                             style = InkButtonStyle.Secondary,
+                            enabled = !adding,
                             modifier = Modifier.testTag("waitingPhotoTryAgain"),
                         )
                     }
@@ -133,9 +136,10 @@ fun WaitingPhotosLines(
                     stringResource(R.string.photo_waiting_remove),
                     {
                         asking = null
-                        onRemove(photo)
+                        if (!PendingPhotos.isAdding(photo)) onRemove(photo)
                     },
                     style = InkButtonStyle.QuietDanger,
+                    enabled = !PendingPhotos.isAdding(photo),
                     modifier = Modifier.testTag("waitingPhotoRemoveConfirm"),
                 )
             },
