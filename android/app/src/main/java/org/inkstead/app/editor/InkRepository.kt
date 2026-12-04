@@ -528,7 +528,7 @@ class InkRepository(
     suspend fun finishJoin(joining: Joining, onAdded: () -> Unit = {}) {
         val handle = withContext(Dispatchers.IO) { joining.pending.finish() }
         onAdded()
-        install(joining.dir, handle)
+        switchGate { install(joining.dir, handle) }
     }
 
     /** Gives up on a join; the other device sees this one leave. Safe to call more than once. */
