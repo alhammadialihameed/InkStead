@@ -22,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -143,6 +145,15 @@ class CapturePhotoTest {
 
     @Test
     fun aCameraPhotoInAQuickCaptureNotebookIsRecordedForItsLibraryAndSaved() {
+        captureNotebookPhoto(locked = false)
+    }
+
+    @Test
+    fun aCameraPhotoInALockedQuickCaptureNotebookStillSaves() {
+        captureNotebookPhoto(locked = true)
+    }
+
+    private fun captureNotebookPhoto(locked: Boolean) {
         val repo = repository()
         val notebook = repo.library.createNotebook("Quick Capture")
         val started = AtomicReference<PendingPhotos.Photo?>()
@@ -160,7 +171,7 @@ class CapturePhotoTest {
                 InksteadTheme {
                     // Exercise the same compact Insert menu on phone and tablet.
                     Box {
-                        Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked = false, onClose = {}) }
+                        Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked = locked, onClose = {}) }
                     }
                 }
             }
@@ -235,7 +246,7 @@ class CapturePhotoTest {
                     LocalActivityResultRegistryOwner provides registry,
                 ) {
                     InksteadTheme {
-                        val pickers = rememberCanvasPickers(screen) { errors++ }
+                        val pickers = rememberCanvasPickers(screen, photoLibraryRoot = null) { errors++ }
                         CanvasTitleActions(screen, compact = true, pickers = pickers)
                     }
                 }
@@ -267,6 +278,48 @@ class CapturePhotoTest {
         compose.runOnIdle { locked.value = true }
         compose.onNodeWithText(found).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.photo_waiting_title)).assertExists()
+    }
+
+    @Test
+    fun lockedQuickCaptureCannotOpenLibraryStudyOrMovePagesToAnExistingNotebook() {
+        val repo = repository()
+        val notebook = repo.library.createNotebook("New capture")
+        val otherNotebook = repo.library.createNotebook("Existing private notebook")
+        val deckFolder = repo.library.createFolder("", "Flashcards")
+        val deck = repo.library.openNote(repo.library.createNote(deckFolder.path, "Existing private deck").path)
+        val card = "A private question::A private answer"
+        deck.setText(card)
+        val locked = mutableStateOf(false)
+
+        compose.setContent {
+            InksteadTheme {
+                Box {
+                    Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked.value, onClose = {}) }
+                }
+            }
+        }
+
+        // The study entry is available in this same editor with the device unlocked.
+        compose.onNodeWithTag("more").performClick()
+        compose.onNodeWithTag("lassoPicksCards").assertExists()
+        compose.runOnIdle { locked.value = true }
+        compose.onNodeWithTag("lassoPicksCards").assertDoesNotExist()
+        compose.onNodeWithText(deck.title()).assertDoesNotExist()
+
+        val overview = compose.onNodeWithTag("pageOverview")
+        if (compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isNotEmpty()) overview.performScrollTo()
+        overview.performClick()
+        compose.onNodeWithTag("overviewSelect").performClick()
+        compose.onNodeWithTag("overviewPage-0").performClick()
+        compose.onNodeWithTag("overviewMoveTo").assertDoesNotExist()
+        compose.onNodeWithText(otherNotebook.title).assertDoesNotExist()
+
+        // Unlocking restores the regular actions and shows the fixture's existing notebook.
+        compose.runOnIdle { locked.value = false }
+        compose.onNodeWithTag("overviewMoveTo").performClick()
+        compose.onNodeWithText(otherNotebook.title).assertExists()
+        assertEquals(1, repo.library.openNotebook(otherNotebook.id).pages().size)
+        assertEquals(card, deck.text())
     }
 
     @Test

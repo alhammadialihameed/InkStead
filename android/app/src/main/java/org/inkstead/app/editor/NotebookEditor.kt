@@ -84,6 +84,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.capture.LocalCaptureLocked
 import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.canvas.CanvasSelectionBar
 import org.inkstead.app.canvas.EraserFilterBar
@@ -150,11 +151,16 @@ fun NotebookEditorScreen(
     controller: EditorController,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Quick Capture can route a camera photo without giving the editor a library repository. */
+    photoLibraryRoot: String? = null,
     onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
+    val captureOnly = LocalCaptureLocked.current
+    val repository = LocalInkRepository.current
+    val photoLibrary = photoLibraryRoot ?: repository?.libraryRoot
     androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
     // An autosave only bumps savedVersions. They live apart from [state], so a save does not
     // recompose the whole editor; read them from [saved], never from state.savedVersions.
@@ -183,11 +189,10 @@ fun NotebookEditorScreen(
         spokenTool[0] = state.tool
     }
     // ...and "New content from …" when another device's ink lands on the page on screen (UI-20).
-    val newsRepository = LocalInkRepository.current
     LaunchedEffect(state.remoteArrivals) {
         if (state.remoteArrivals == 0 || announceSettings?.announceRemoteChanges == false) return@LaunchedEffect
         org.inkstead.app.a11y.Announcer.newContent(view, {
-            newsRepository?.let { repo -> org.inkstead.app.library.SyncWays.lastChangeFrom(repo.syncStatus, repo.io { devices() })?.name }
+            repository?.let { repo -> org.inkstead.app.library.SyncWays.lastChangeFrom(repo.syncStatus, repo.io { devices() })?.name }
         })
     }
     // Phase 5 (M3 sizes, 3.1): open panels survive a fold, a split or a rotation (each recreates the activity).
@@ -199,13 +204,12 @@ fun NotebookEditorScreen(
     // Flow 5: what the find bar found; its matches are boxed on the page and counted in the strip.
     val find = remember(controller) { NotebookFind() }
     // A page recognized from More goes into search at once, so find sees it without a restart.
-    val findRepository = LocalInkRepository.current
     val findScope = rememberCoroutineScope()
-    androidx.compose.runtime.DisposableEffect(controller, findRepository) {
+    androidx.compose.runtime.DisposableEffect(controller, repository) {
         val l: (org.inkstead.app.ink.PageRecognition) -> Unit = { e ->
-            if (e is org.inkstead.app.ink.PageRecognition.Finished && findRepository != null) {
+            if (e is org.inkstead.app.ink.PageRecognition.Finished && repository != null) {
                 val path = controller.notebookPath.let { if (it.isEmpty()) "" else "$it/" } + e.pageId + ".text.json"
-                findScope.launch { runCatching { findRepository.io { org.inkstead.app.math.SearchMathBridge.search?.search(this)?.refreshSearchSources(path) } } }
+                findScope.launch { runCatching { repository.io { org.inkstead.app.math.SearchMathBridge.search?.search(this)?.refreshSearchSources(path) } } }
             }
         }
         controller.addRecognitionListener(l)
@@ -248,14 +252,13 @@ fun NotebookEditorScreen(
         toastSerial++
     }
     // The camera result belongs to this editor even when rotation replaces the toolbar that launched it.
-    val pickers = cv?.let { rememberCanvasPickers(it) { show(uiResources.getString(R.string.toast_edit_failed)) } }
+    val pickers = cv?.let { rememberCanvasPickers(it, photoLibrary) { show(uiResources.getString(R.string.toast_edit_failed)) } }
     // Messages for this notebook from elsewhere, such as the pages a scan added (flow 10, Result A1).
     val notice = EditorNotices.pending.value
     LaunchedEffect(notice, controller.notebookPath) {
         EditorNotices.takeFor(controller.notebookPath)?.let { show(it) }
     }
     // M7: cards from handwriting, occlusion cards and their marks (LRN-06, LRN-07).
-    val repository = LocalInkRepository.current
     val cards = remember(controller, repository) { repository?.let { org.inkstead.app.study.NotebookCards(it, controller) } }
     val cardScope = rememberCoroutineScope()
     // Flow 6, Tape A3: "Study them now" runs a session of just the cards the tape made.
@@ -263,7 +266,9 @@ fun NotebookEditorScreen(
     // The tool the Tape pill goes back to when the tape is put away.
     var beforeTape by remember { mutableStateOf(EditorTool.Ballpoint) }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
-    val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { text, action -> show(text, action) }
+    val audio = if (captureOnly) null else {
+        org.inkstead.app.audio.rememberNotebookAudio(controller) { text, action -> show(text, action) }
+    }
     // Phase 5 (late frames): the editor needs which recording is loaded, not its position 30 times a second.
     val audioPlayer by org.inkstead.app.audio.PlayerReaders.state(0)
     // Flow 5: "Make flashcard" in the long-press menu on recorded ink makes a card from that ink.
@@ -277,9 +282,10 @@ fun NotebookEditorScreen(
         }
     }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
-    val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
+    val libraryForFeatures = controller.libraryHandle.takeUnless { captureOnly }
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(libraryForFeatures)
     // Flow 14 (S1): "Turn on AI features" in More while AI is off, also after the library card's Not now.
-    val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(controller.libraryHandle)
+    val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(libraryForFeatures)
     // Flow 14: Ask about the selection, and where its answer goes on the page (right of the selection).
     var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -341,7 +347,7 @@ fun NotebookEditorScreen(
     }
     // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
     val liveWanted = org.inkstead.app.audio.NotebookLiveTranscript.wanted(
-        recording = recordingHere != null,
+        recording = !captureOnly && recordingHere != null,
         askShown = askRecordingShown,
         liveSetting = remember(recordingHere?.id, askRecording?.liveTurnedOn) { org.inkstead.app.speech.SpeechPrefs(context).load().liveTranscript },
         voiceNoteRecording = org.inkstead.app.speech.VoiceNoteRecorder.live.collectAsState().value != null,
@@ -591,9 +597,10 @@ fun NotebookEditorScreen(
 
     // Links on the page (PAG-12): web addresses open in the browser, a missing target says so,
     // and pages, notes and documents elsewhere in the library go to the app.
-    DisposableEffect(cv?.canvas) {
+    DisposableEffect(cv?.canvas, captureOnly) {
         val canvas = cv?.canvas
-        canvas?.onOpenLink = { target ->
+        canvas?.onOpenLink = open@{ target ->
+            if (captureOnly) return@open
             when (target.kind) {
                 "web" -> target.url?.let { url ->
                     runCatching {
@@ -1013,7 +1020,7 @@ fun NotebookEditorScreen(
                     }
                 },
                 onReadMode = cv?.let { screen -> { screen.canvas.setReadMode(true) } },
-                onOpenSideBySide = LocalOpenBeside.current?.let { open -> { open(controller.notebookPath) } },
+                onOpenSideBySide = LocalOpenBeside.current?.takeUnless { captureOnly }?.let { open -> { open(controller.notebookPath) } },
                 onReplay = {
                     val strokes = controller.scene.strokes()
                     if (strokes.isEmpty()) show(uiResources.getString(R.string.replay_nothing))
@@ -1424,6 +1431,7 @@ fun NotebookEditorScreen(
                             // Camera photos that wait to be added to this notebook (CAP-7), with Try again and Remove.
                             NotebookWaitingPhotos(
                                 cv,
+                                photoLibrary,
                                 Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
@@ -1459,7 +1467,7 @@ fun NotebookEditorScreen(
                         CanvasExitCover(exit, ink.surfaceSunken)
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
-                            FollowPage({ page.summary.plannerDate }) { date -> PlannerCalendarLayer(cv, date) }
+                            if (!captureOnly) FollowPage({ page.summary.plannerDate }) { date -> PlannerCalendarLayer(cv, date) }
                             if (reading) ReadModeBar(onEdit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.BottomCenter).padding(Spacing.s4))
                             FollowPage({ page.summary.isWhiteboard }) { whiteboard ->
                                 if (whiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
@@ -1574,7 +1582,7 @@ fun NotebookEditorScreen(
                             if (cv != null && !reading) {
                                 cv.state.restyle?.let { RestyleBar(cv.canvas, it) }
                                 cv.state.editing?.let { target -> TextBoxEditor(cv.canvas, target, onClose = { cv.canvas.stopEditing() }) }
-                                if (cv.dialog == CanvasDialog.Stickers && pickers != null) {
+                                if (!captureOnly && cv.dialog == CanvasDialog.Stickers && pickers != null) {
                                     StickersSheet(
                                         cv.canvas,
                                         lang = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language,
@@ -1668,14 +1676,16 @@ fun NotebookEditorScreen(
                                                     onCopyMermaid = { guarded { cv.canvas.mermaid()?.let { copyToClipboard(context, it, "mermaid") } } },
                                                     onLink = { cv.dialog = CanvasDialog.Link },
                                                     onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
-                                                    onMakeSticker = {
-                                                        guarded {
-                                                            val lib = controller.canvasLibrary
-                                                            val packs = lib?.stickerPacks().orEmpty()
-                                                            val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
-                                                            if (lib != null && mine != null) {
-                                                                lib.stickerFromSelection(controller.notebookId, controller.state.currentPage.id, sel.canvas, uiResources.getString(R.string.cv_sticker_default_name), mine)
-                                                                show(uiResources.getString(R.string.cv_notice_sticker_made))
+                                                    onMakeSticker = if (captureOnly) null else {
+                                                        {
+                                                            guarded {
+                                                                val lib = controller.canvasLibrary
+                                                                val packs = lib?.stickerPacks().orEmpty()
+                                                                val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
+                                                                if (lib != null && mine != null) {
+                                                                    lib.stickerFromSelection(controller.notebookId, controller.state.currentPage.id, sel.canvas, uiResources.getString(R.string.cv_sticker_default_name), mine)
+                                                                    show(uiResources.getString(R.string.cv_notice_sticker_made))
+                                                                }
                                                             }
                                                         }
                                                     },
@@ -1714,6 +1724,7 @@ fun NotebookEditorScreen(
                             if (penBoxOpen && !reading) AwayFromHand(popover) {
                                 PenBox(
                                     extraPens = cv != null,
+                                    showPresets = !captureOnly,
                                     state = state,
                                     actions = PenBoxActions(
                                         onPreset = { controller.applyPreset(it) },
@@ -1906,7 +1917,7 @@ fun NotebookEditorScreen(
         cv?.let { screen ->
             CanvasDialogs(screen) { show(it) }
             org.inkstead.app.math.MathSheets(screen) { show(it) }
-            if (screen.dialog == CanvasDialog.InkBlockScratch) {
+            if (!captureOnly && screen.dialog == CanvasDialog.InkBlockScratch) {
                 org.inkstead.app.inkblock.InkBlockScratch(controller.libraryHandle, onBack = { screen.dialog = CanvasDialog.None })
             }
         }
@@ -1967,12 +1978,14 @@ fun NotebookEditorScreen(
                             if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, ids)) show(uiResources.getString(R.string.toast_edit_failed))
                         }
                     },
-                    notebooks = { controller.otherNotebooks() },
-                    onMoveTo = { ids, to, title -> moveTo(ids, to, title) },
-                    onMoveToNew = { ids, name ->
-                        guarded {
-                            val made = controller.library.createNotebook(name.trim().ifEmpty { uiResources.getString(R.string.untitled_notebook) })
-                            moveTo(ids, made.id, made.title)
+                    notebooks = { if (captureOnly) emptyList() else controller.otherNotebooks() },
+                    onMoveTo = if (captureOnly) null else ::moveTo,
+                    onMoveToNew = if (captureOnly) null else {
+                        { ids, name ->
+                            guarded {
+                                val made = controller.library.createNotebook(name.trim().ifEmpty { uiResources.getString(R.string.untitled_notebook) })
+                                moveTo(ids, made.id, made.title)
+                            }
                         }
                     },
                     onDelete = { ids ->

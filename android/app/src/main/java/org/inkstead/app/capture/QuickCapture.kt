@@ -460,8 +460,11 @@ internal fun CaptureNotebook(repository: InkRepository, notebookId: String, lock
         KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body))
         return
     }
-    CompositionLocalProvider(LocalInkRepository provides repository, LocalCaptureLocked provides locked) {
-        NotebookEditorScreen(controller = controller, onBack = onClose)
+    CompositionLocalProvider(
+        LocalInkRepository provides repository.takeUnless { locked },
+        LocalCaptureLocked provides locked,
+    ) {
+        NotebookEditorScreen(controller = controller, onBack = onClose, photoLibraryRoot = repository.libraryRoot)
     }
 }
 

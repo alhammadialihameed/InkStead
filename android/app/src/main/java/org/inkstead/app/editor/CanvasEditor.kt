@@ -497,7 +497,7 @@ class CanvasPickers(
 )
 
 @Composable
-fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): CanvasPickers {
+fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, onError: () -> Unit): CanvasPickers {
     val context = LocalContext.current
     val canvas = screen.canvas
     fun insert(uris: List<Uri>) {
@@ -525,7 +525,6 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     // The camera's photo is found by its record (PendingPhotos), not by a path kept in memory, so a screen or a
     // process made again while the camera is open still adds it. It is deleted only once it is on the page and that
     // page's save worked; otherwise it waits, with Try again.
-    val library = LocalInkRepository.current?.libraryRoot
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var cameraPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     fun cameraBack() {
@@ -541,7 +540,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
                 screen.insertAt = null
                 return@launch
             }
-            PendingPhotos.addOnce(kept) { addPendingPhoto(context, screen, library, kept) }
+            PendingPhotos.addOnce(kept) { addPendingPhoto(context, screen, photoLibraryRoot, kept) }
         }
     }
     val camera = org.inkstead.app.capture.rememberTakePicture(
@@ -564,14 +563,14 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         camera = {
             scope.launch {
-                if (library.isNullOrEmpty()) {
+                if (photoLibraryRoot.isNullOrEmpty()) {
                     onError()
                     return@launch
                 }
                 val f = CanvasImages.cameraFile(context)
                 // The record is written before the camera starts.
                 val photo = withContext(Dispatchers.IO) {
-                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, library, canvas.editor.notebookId) }.getOrNull()
+                    runCatching { PendingPhotos.begin(context, f, PendingPhotos.NOTEBOOK, photoLibraryRoot, canvas.editor.notebookId) }.getOrNull()
                 }
                 if (photo == null) {
                     onError()
@@ -632,19 +631,18 @@ suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScre
 
 /** The notebook's waiting camera photos, one line each, with Try again (on the page on screen) and Remove. */
 @Composable
-fun NotebookWaitingPhotos(screen: CanvasScreenState, modifier: Modifier = Modifier) {
+fun NotebookWaitingPhotos(screen: CanvasScreenState, photoLibraryRoot: String?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val library = LocalInkRepository.current?.libraryRoot
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val notebookId = screen.canvas.editor.notebookId
     val locked = LocalCaptureLocked.current
-    val photos = org.inkstead.app.capture.rememberWaitingPhotos(library, PendingPhotos.NOTEBOOK)
+    val photos = org.inkstead.app.capture.rememberWaitingPhotos(photoLibraryRoot, PendingPhotos.NOTEBOOK)
         .filter { it.into == notebookId || (!locked && it.target == PendingPhotos.FOUND) }
     org.inkstead.app.capture.WaitingPhotosLines(
         photos,
         onTryAgain = { photo ->
             val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) }
-            if (latest != null) addPendingPhoto(context, screen, library, latest)
+            if (latest != null) addPendingPhoto(context, screen, photoLibraryRoot, latest)
         },
         onRemove = { photo ->
             photosNotSaved.remove(photo.id)
@@ -678,7 +676,9 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }
         item(R.string.cv_insert_files) { pickers.files() }
-        item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
+        if (!LocalCaptureLocked.current) {
+            item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
+        }
         item(R.string.cv_insert_checkbox) { screen.viewCentre().let { (x, y) -> canvas.addCheckbox(x, y) } }
         item(R.string.cv_insert_link) { screen.dialog = CanvasDialog.Link }
         if (org.inkstead.app.math.SearchMathBridge.math != null) {
@@ -833,7 +833,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, pickers: Can
     val context = LocalContext.current
     var menu by remember { mutableStateOf<String?>(null) }
     val page = canvas.editor.state.currentPage
-    if (screen.state.backlinks.isNotEmpty() && !compact) {
+    if (!LocalCaptureLocked.current && screen.state.backlinks.isNotEmpty() && !compact) {
         Box {
             InkButton(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size), { menu = "backlinks" }, style = InkButtonStyle.Quiet)
             InkDropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
@@ -859,14 +859,14 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
     // Insert (#174, flow 2); More keeps a planner's calendar.
     val canvas = screen.canvas
     val editor = canvas.editor
-    if (editor.state.currentPage.plannerDate != null) {
+    if (!LocalCaptureLocked.current && editor.state.currentPage.plannerDate != null) {
         MoreItem(
             R.drawable.ic_kb_calendar,
             stringResource(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar),
             "plannerCalendar", close,
         ) { screen.showCalendar = !screen.showCalendar }
     }
-    if (org.inkstead.app.BuildConfig.DEBUG) {
+    if (org.inkstead.app.BuildConfig.DEBUG && !LocalCaptureLocked.current) {
         MoreItem(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_scratch), "inkBlockScratch", close) { screen.dialog = CanvasDialog.InkBlockScratch }
     }
 }
