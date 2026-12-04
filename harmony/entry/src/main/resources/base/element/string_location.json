@@ -65,6 +65,14 @@
       "value": "Inkstead can't reach this folder any more."
     },
     {
+      "name": "loc_go_back_folder",
+      "value": "Go back to the folder"
+    },
+    {
+      "name": "loc_reopen_failed",
+      "value": "Couldn't open the library in this folder."
+    },
+    {
       "name": "loc_pick_again",
       "value": "Choose the folder again"
     },
