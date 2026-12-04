@@ -937,4 +937,30 @@ fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
     let result = lib.reminder_task(lib.id(), "t-in-the-unread-file").unwrap();
     make_readable(&abs, 0o644);
     assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+
+    // Listing the reminder caches its task. Taking away read access leaves the file's time and size alone.
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    if !make_unreadable(&abs) {
+        return;
+    }
+    let result = lib.reminder_task(&reminder.library_id, &reminder.task_id);
+    make_readable(&abs, 0o644);
+    let result = result.unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
+#[test]
+fn a_reminder_in_a_sealed_note_is_unknown_after_listing() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Private (@2030-01-01 09:00 UTC)\n");
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item(&path).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
 }

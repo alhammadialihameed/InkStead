@@ -438,7 +438,7 @@ fn matches(t: &TaskItem, f: &TaskFilter) -> bool {
 impl Library {
     /// Tasks of one file (cached while the file stays the same).
     fn file_tasks(&self, rel: &str, kind: ItemKind) -> Arc<Vec<TaskItem>> {
-        self.file_tasks_checked(rel, kind).0
+        self.file_tasks_checked(rel, kind, true).0
     }
 
     /// Tasks of one file, and why they may be incomplete (R-14). Only a complete read is cached: a read error is
@@ -447,6 +447,7 @@ impl Library {
         &self,
         rel: &str,
         kind: ItemKind,
+        use_cache: bool,
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
         // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
@@ -463,9 +464,10 @@ impl Library {
         };
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
         let key = (self.id().to_owned(), rel.to_owned());
-        if let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
-            && (*t, *s) == stamp
+        if use_cache
             && kind != ItemKind::Notebook
+            && let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
+            && (*t, *s) == stamp
         {
             return (Arc::clone(tasks), None);
         }
@@ -578,6 +580,10 @@ impl Library {
 
     /// Like [`Self::tasks`], with what couldn't be read (R-14).
     pub fn tasks_checked(&self, filter: &TaskFilter) -> Result<TaskList> {
+        self.scan_tasks(filter, true)
+    }
+
+    fn scan_tasks(&self, filter: &TaskFilter, use_cache: bool) -> Result<TaskList> {
         let roots: Vec<String> = if filter.folders.is_empty() {
             vec![String::new()]
         } else {
@@ -608,7 +614,7 @@ impl Library {
                 if !seen.insert(s.path.clone()) {
                     continue;
                 }
-                let (tasks, why) = self.file_tasks_checked(&s.path, s.kind);
+                let (tasks, why) = self.file_tasks_checked(&s.path, s.kind, use_cache);
                 if let Some(reason) = why {
                     unread.push(Unread {
                         path: s.path.clone(),
@@ -1516,11 +1522,12 @@ impl Library {
         if library_id != self.id() {
             return Ok(ReminderTask::WrongLibrary);
         }
-        // The checked read, so a task in a file that can't be read is never taken as gone.
-        let list = self.tasks_checked(&TaskFilter {
+        let filter = TaskFilter {
             include_done: true,
             ..TaskFilter::default()
-        })?;
+        };
+        // Permissions can change without changing the file's cached time or size.
+        let list = self.scan_tasks(&filter, false)?;
         if let Some(task) = list.tasks.into_iter().find(|t| t.id == task_id) {
             return Ok(ReminderTask::Found(Box::new(task)));
         }
