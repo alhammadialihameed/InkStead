@@ -42,5 +42,23 @@ class LibrarySwitchTest {
         assertEquals(joined.path, repository.libraryRoot)
     }
 
+    @Test
+    fun openingASharedLibraryKeepsTheCloudWorkingCopy() = runBlocking {
+        val original = folder.newFolder("cloud")
+        val shared = folder.newFolder("shared")
+        val destination = shared.resolve("other").apply { mkdir() }
+        var kept = 0
+        val repository = InkRepository(
+            StubCore(), original.path, null, { null }, { it.run() },
+            sharedLibrariesDir = shared,
+            cloudFolderOpen = true,
+            leftCloudFolder = { kept++ },
+        )
+
+        repository.openExisting(destination.path)
+
+        assertEquals(destination.path, repository.libraryRoot)
+        assertEquals(1, kept)
+    }
 
 }

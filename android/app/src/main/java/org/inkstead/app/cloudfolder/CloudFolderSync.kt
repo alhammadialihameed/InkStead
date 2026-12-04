@@ -253,9 +253,7 @@ object CloudFolderSync {
         private set
 
     /** True while this object leaves or replaces the cloud folder itself, so the repository doesn't keep it twice. */
-    @Volatile
-    var leavingItself = false
-        private set
+    private var leavingItself = false
 
     /** How long a library switch waits for a mirror run that holds the library, before it gives up and changes nothing. */
     const val SWITCH_WAIT_MS = 30_000L
@@ -364,6 +362,28 @@ object CloudFolderSync {
     }
 
     val state: FolderState get() = CloudFolderText.state(status, reachable)
+
+    /** A shared library leaves the cloud folder available as this device's own library. */
+    internal suspend fun leaveForOtherLibrary(records: LibraryLocations, forSharedLibrary: Boolean) {
+        if (leavingItself) return
+        withContext(Dispatchers.IO) {
+            if (forSharedLibrary) {
+                records.current?.let { records.keep(it) }
+            } else {
+                records.leave(proven = false)
+            }
+        }
+        withContext(Dispatchers.Main.immediate) {
+            clearLocation()
+            refreshKept()
+        }
+    }
+
+    internal suspend fun resumeOwnCloudFolder() = withContext(Dispatchers.Main.immediate) {
+        refreshLocation()
+        scope.launch { run() }
+        Unit
+    }
 
     /** True when this build can open libraries in folders. */
     val available: Boolean get() = CloudFolderBridge.support != null
