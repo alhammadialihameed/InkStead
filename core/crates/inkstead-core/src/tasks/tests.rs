@@ -1286,7 +1286,47 @@ fn overwrite_with_same_task_cache_stamp(path: &std::path::Path, bytes: &[u8]) {
     assert_eq!(before.len(), after.len());
 }
 
-/// R-15: a reminder whose task is in a file that can't be read is unknown, never gone, so its reminder is kept.
+#[cfg(unix)]
+fn require_permission_denied(denied: bool) {
+    assert!(
+        denied,
+        "SKIPPED (doesn't count): mode-000 permission assertions require an unprivileged user"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[should_panic(expected = "SKIPPED (doesn't count)")]
+fn an_unavailable_permission_fixture_is_reported_as_skipped() {
+    require_permission_denied(false);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_reminder_without_read_permission_is_unknown() {
+    let (dir, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Plans",
+        "- [ ] Call the dentist (@2030-01-01 09:00 UTC)\n",
+    );
+    let abs = dir.path().join(&path);
+    require_permission_denied(make_unreadable(&abs));
+    let result = lib.reminder_task(lib.id(), "t-in-the-unread-file");
+    make_readable(&abs, 0o644);
+    let result = result.unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    // Listing the reminder caches its task. Taking away read access leaves the file's time and size alone.
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    require_permission_denied(make_unreadable(&abs));
+    let result = lib.reminder_task(&reminder.library_id, &reminder.task_id);
+    make_readable(&abs, 0o644);
+    let result = result.unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
 #[test]
 fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
     let (dir, _a, lib) = lib();
@@ -1296,28 +1336,9 @@ fn a_reminder_in_an_unreadable_file_is_unknown_not_gone() {
         "Plans",
         "- [ ] Call the dentist (@2030-01-01 09:00 UTC)\n",
     );
-    // Unreadable before anything reads it, so no earlier read is cached.
-    let abs = dir.path().join(&path);
-    #[cfg(unix)]
-    if make_unreadable(&abs) {
-        let result = lib.reminder_task(lib.id(), "t-in-the-unread-file");
-        make_readable(&abs, 0o644);
-        let result = result.unwrap();
-        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
-    }
+    let abs = dir.path().join(path);
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
 
-    // Listing the reminder caches its task. Taking away read access leaves the file's time and size alone.
-    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
-    let reminder = lib.reminders(from, 10).unwrap().remove(0);
-    #[cfg(unix)]
-    if make_unreadable(&abs) {
-        let result = lib.reminder_task(&reminder.library_id, &reminder.task_id);
-        make_readable(&abs, 0o644);
-        let result = result.unwrap();
-        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
-    }
-
-    // The cache hit must also fail when the test user can read a mode-000 file.
     let mut invalid_utf8 = std::fs::read(&abs).unwrap();
     invalid_utf8[0] = 0xff;
     overwrite_with_same_task_cache_stamp(&abs, &invalid_utf8);
