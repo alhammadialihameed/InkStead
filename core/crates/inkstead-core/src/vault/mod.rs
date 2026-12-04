@@ -20,7 +20,7 @@ pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -160,6 +160,8 @@ struct State {
     sealed: HashSet<String>,
     /// Ids of encrypted notebooks and of their pages.
     sealed_books: HashSet<String>,
+    /// Notebook documents that own the pages seen in synced book updates.
+    page_notebooks: HashMap<String, String>,
     /// Ids of encrypted notebooks, from the synced setting.
     notebooks: HashSet<String>,
     /// Absolute paths of the folders whose descendants require encryption.
@@ -431,6 +433,23 @@ impl Vault {
 
     pub(crate) fn add_sealed_book_key(&self, key: &str) {
         self.write().sealed_books.insert(key.to_owned());
+    }
+
+    pub(crate) fn remember_notebook_pages(&self, book_doc: &str, pages: &[crate::PageId]) {
+        if pages.is_empty() {
+            return;
+        }
+        let mut state = self.write();
+        for page in pages {
+            state
+                .page_notebooks
+                .insert(page.to_string(), book_doc.to_owned());
+        }
+    }
+
+    pub(crate) fn notebook_of_page(&self, doc: &str) -> Option<String> {
+        let page = doc.strip_prefix("page:")?;
+        self.read().page_notebooks.get(page).cloned()
     }
 
     pub(crate) fn add_sealed(&self, item: &str) {

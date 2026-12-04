@@ -704,11 +704,19 @@ impl ProtectionView {
 
     /// A protected set entry (including encrypted ancestors), an outstanding sealing mark, or any
     /// sealed record without a covering opening requires encryption. So does a newer sealing outside
-    /// a pending migration's proof. Incomplete evidence or unknown ownership defers the write.
-    fn decide(&self, vault: &Vault, doc: &str, locs: &[Loc], classified: bool) -> Protection {
-        if vault.is_sealed(doc)
-            || self.sealing_unopened(doc, locs)
-            || self.has_new_sealing(doc, locs)
+    /// a pending migration's proof. Notebook protection applies to its pages. Incomplete evidence
+    /// or unknown ownership defers the write.
+    fn decide(&self, vault: &Vault, index: &Index, doc: &str, classified: bool) -> Protection {
+        let requires_sealing = |doc: &str| {
+            let locs = index.locs(doc);
+            vault.is_sealed(doc)
+                || self.sealing_unopened(doc, locs)
+                || self.has_new_sealing(doc, locs)
+        };
+        if requires_sealing(doc)
+            || vault
+                .notebook_of_page(doc)
+                .is_some_and(|book| requires_sealing(&book))
         {
             Protection::Sealed
         } else if crate::vault::item_of(doc).is_some() && (!self.complete || !classified) {
@@ -1137,7 +1145,7 @@ impl CrdtLog {
         self.refresh_locked(&mut index)?;
         Ok(self
             .protection_view(&index)?
-            .decide(&self.vault, doc, index.locs(doc), classified))
+            .decide(&self.vault, &index, doc, classified))
     }
 
     /// Prepares an update for publication under the same protection used for log writes.
@@ -1256,7 +1264,7 @@ impl CrdtLog {
             return Err(Error::Locked);
         }
         let (locs, records, _) = self.checked_doc(doc_id, refresh)?;
-        if !unlocked && crate::vault::item_of(doc_id).is_some() && self.stays_sealed(doc_id)? {
+        if !unlocked && self.protection(doc_id, true)? == Protection::Sealed {
             return Err(Error::Locked);
         }
         let mut out = Vec::with_capacity(locs.len());
@@ -1313,7 +1321,7 @@ impl CrdtLog {
             if deferred.contains(doc) {
                 return false;
             }
-            let should_seal = match view.decide(&self.vault, doc, locs, true) {
+            let should_seal = match view.decide(&self.vault, &index, doc, true) {
                 Protection::Sealed => true,
                 Protection::Plain => false,
                 Protection::Pending => return false,
@@ -1791,7 +1799,7 @@ impl CrdtLog {
             let mut decisions = HashMap::new();
             let mut frozen_files = HashSet::new();
             for (doc, locs) in &index.docs {
-                let protection = view.decide(&self.vault, doc, locs, true);
+                let protection = view.decide(&self.vault, &index, doc, true);
                 decisions.insert(doc.clone(), protection);
                 if protection == Protection::Pending
                     || (!unlocked && protection == Protection::Sealed)
@@ -1940,7 +1948,7 @@ impl CrdtLog {
             return Ok((0, Vec::new()));
         }
         for (doc, protection) in &decisions {
-            if view.decide(&self.vault, doc, index.locs(doc), true) != *protection {
+            if view.decide(&self.vault, &index, doc, true) != *protection {
                 return Ok((0, Vec::new()));
             }
         }

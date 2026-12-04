@@ -312,6 +312,7 @@ impl Library {
             if updates.iter().any(|(doc, _)| doc == &book_doc) {
                 pages.extend(self.incoming_book_pages(&book_doc, updates)?);
             }
+            vault.remember_notebook_pages(&book_doc, &pages);
             known.insert(nb.to_string());
             let protected = protected_parent || protected_books.contains(nb.as_str());
             if protected {

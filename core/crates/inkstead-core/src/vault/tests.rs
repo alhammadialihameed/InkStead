@@ -2722,6 +2722,58 @@ fn protected_page_membership_is_classified_before_its_files_arrive() {
 }
 
 #[test]
+fn a_new_page_inherits_its_notebooks_sealing_mark_before_the_setting() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    let marker = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    marks::mark_sealed(marker.lib.log(), &[id.as_str()]).unwrap();
+    let mark = crate::crdt::stored_state(marker.lib.log(), marks::MARKS_DOC)
+        .unwrap()
+        .unwrap();
+    a.lib
+        .apply_remote_batch(&[(marks::MARKS_DOC.to_owned(), mark)])
+        .unwrap();
+    let log = a.lib.log();
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    assert!(!log.vault().notebooks().contains(id.as_str()));
+    assert!(log.sealed_records(&book_doc).unwrap().is_empty());
+    assert!(matches!(log.read_doc(&book_doc), Err(Error::Locked)));
+
+    let book = b.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let book_state = crate::crdt::stored_state(b.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    let canary = "CANARY-NEW-PAGE-AFTER-NOTEBOOK-SEALING-MARK";
+    a.lib
+        .apply_remote_batch(&[
+            (book_doc, book_state),
+            (page_doc.clone(), update_with(canary)),
+        ])
+        .unwrap();
+    assert!(!readable_anywhere(log.root(), canary));
+    assert!(matches!(log.read_doc(&page_doc), Err(Error::Locked)));
+
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!log.sealed_records(&page_doc).unwrap().is_empty());
+    assert!(
+        log.read_doc(&page_doc)
+            .unwrap()
+            .iter()
+            .any(|r| contains(r, canary.as_bytes()))
+    );
+    assert!(!readable_anywhere(log.root(), canary));
+}
+
+#[test]
 fn a_page_without_membership_waits_encrypted_until_the_book_arrives() {
     let (a, id, _) = with_notebook();
     let b = Device::new();
