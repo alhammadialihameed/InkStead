@@ -1487,6 +1487,27 @@ fn a_notebook_missing_from_the_list_stays_sealed_without_a_mark() {
     );
 }
 
+#[test]
+fn notebook_files_that_arrive_without_an_opening_mark_stay_encrypted() {
+    let (d, id, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let log = d.lib.log();
+    let dir = d.root().join("Private/Lab.ink");
+    let sealed_book = dir.join("book.json.age");
+    // Only the files arrived. The settings and log carry no notebook protection yet.
+    super::files::seal_folder(log.vault(), &dir).unwrap();
+    assert!(sealed_book.is_file());
+    assert!(plain_files(&dir).is_empty());
+    let marks = log.protection_marks().unwrap();
+    assert!(!marks.sealed.contains(id.as_str()));
+    assert!(!marks.opened.contains_key(id.as_str()));
+
+    d.lib.sync_notebook_folders().unwrap();
+
+    assert!(sealed_book.is_file());
+    assert!(plain_files(&dir).is_empty());
+}
+
 /// E5: a decryption writes its mark, which allows plain; a later sealing needs a new decryption (E5g-2).
 #[test]
 fn a_decryption_mark_allows_plain_until_the_next_sealing() {
