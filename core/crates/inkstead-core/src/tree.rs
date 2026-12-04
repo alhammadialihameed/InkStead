@@ -513,19 +513,27 @@ impl Library {
     /// Every visible note, notebook and file in the subtree `rel` (all of
     /// the library for `""`), without descending into notebooks.
     pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
-        self.walk_with(rel, |_, kind| kind).map(|(out, _)| out)
+        self.walk_with(rel, |_, _, kind| kind).map(|(out, _)| out)
     }
 
-    /// Like [`Self::walk`], with the folders that couldn't be read. Keep the registered kinds of task sources
-    /// when incomplete files would be classified differently.
+    /// Like [`Self::walk`], with the folders that couldn't be read. Recognize incomplete
+    /// task sources even after reconciliation has classified them as a folder or file.
     pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
         let tree = self.tree();
-        self.walk_with(rel, |path, observed| {
-            let known = tree.id_at(path).and_then(|id| tree.entry(id));
-            match known.map(|entry| entry.kind) {
-                Some(kind @ (ItemKind::Note | ItemKind::Notebook)) => kind,
-                Some(ItemKind::Text) if crate::tasks::is_todo_file(paths::name(path)) => {
-                    ItemKind::Text
+        self.walk_with(rel, |path, abs, observed| {
+            let name = paths::name(path);
+            match observed {
+                ItemKind::File if crate::tasks::is_todo_file(name) => ItemKind::Text,
+                ItemKind::Folder if name.ends_with(".ink") => {
+                    let registered = tree
+                        .id_at(path)
+                        .and_then(|id| tree.entry(id))
+                        .is_some_and(|entry| entry.kind == ItemKind::Notebook);
+                    if registered || has_notebook_pages(abs) {
+                        ItemKind::Notebook
+                    } else {
+                        observed
+                    }
                 }
                 _ => observed,
             }
@@ -535,20 +543,21 @@ impl Library {
     fn walk_with(
         &self,
         rel: &str,
-        kind_for: impl Fn(&str, ItemKind) -> ItemKind,
+        kind_for: impl Fn(&str, &Path, ItemKind) -> ItemKind,
     ) -> Result<(Vec<Scanned>, Vec<String>)> {
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let start = if rel.is_empty() {
             Some(ItemKind::Folder)
         } else {
-            self.item(rel).ok().map(|i| kind_for(rel, i.kind))
+            let abs = paths::fs_path(self.root(), rel);
+            self.item(rel).ok().map(|i| kind_for(rel, &abs, i.kind))
         };
         match start {
             Some(ItemKind::Folder) => self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
                 let (mut entries, skipped) = self.read_folder_checked(folder)?;
-                for (path, _, kind) in &mut entries {
-                    *kind = kind_for(path, *kind);
+                for (path, abs, kind) in &mut entries {
+                    *kind = kind_for(path, abs, *kind);
                 }
                 Ok((entries, skipped))
             })?,
@@ -1017,6 +1026,19 @@ impl Library {
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
     }
+}
+
+/// A notebook missing its book file can still be identified by its page files.
+fn has_notebook_pages(dir: &Path) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|entry| {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let page = name
+            .strip_suffix(".inkj")
+            .or_else(|| name.strip_suffix(".inkj.age"));
+        page.is_some_and(|id| crate::PageId::parse(id).is_ok())
+            && entry.file_type().is_ok_and(|kind| kind.is_file())
+    })
 }
 
 /// M6: file names kept as text documents (see [`ItemKind::Text`]).

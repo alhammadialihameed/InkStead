@@ -1122,6 +1122,86 @@ fn a_reminder_in_a_registered_todo_file_with_invalid_utf8_is_unknown() {
 }
 
 #[test]
+fn incomplete_notebook_and_todo_sources_survive_reopening() {
+    let (dir, data, lib) = lib();
+    let (page, notebook) = notebook_reminder(&lib);
+    lib.todo_add("todo.txt", "Water plants").unwrap();
+    let todo_path = dir.path().join("todo.txt");
+    std::fs::write(&todo_path, "Water plants rem:2030-01-01T09:00\n").unwrap();
+    let todo = lib
+        .reminders(0, 10)
+        .unwrap()
+        .into_iter()
+        .find(|r| r.path == "todo.txt")
+        .unwrap();
+    std::fs::remove_file(page.with_file_name(crate::doc::notebook::BOOK_FILE)).unwrap();
+    std::fs::write(todo_path, [0xff]).unwrap();
+    drop(lib);
+
+    let reopened = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            ..OpenOptions::default()
+        },
+    )
+    .unwrap();
+    let list = reopened.reminders_checked(0, 10).unwrap();
+    assert!(list.reminders.is_empty(), "{list:?}");
+    for (reminder, reason) in [
+        (notebook, UnreadReason::Partial),
+        (todo, UnreadReason::Unreadable),
+    ] {
+        assert!(list.unread.contains(&Unread {
+            path: reminder.path,
+            reason,
+        }));
+        let result = reopened
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    }
+}
+
+#[test]
+fn incomplete_notebook_and_todo_sources_are_seen_before_registration() {
+    let (dir, _a, lib) = lib();
+    let (page, notebook) = notebook_reminder(&lib);
+    let external = dir.path().join("External.ink");
+    std::fs::rename(dir.path().join(notebook.path), &external).unwrap();
+    let todo = dir.path().join("todo.txt");
+    std::fs::write(&todo, "Water plants rem:2030-01-01T09:00\n").unwrap();
+    let listed = lib.reminders(0, 10).unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(lib.tree().id_at("External.ink").is_none());
+    assert!(lib.tree().id_at("todo.txt").is_none());
+
+    std::fs::remove_file(external.join(crate::doc::notebook::BOOK_FILE)).unwrap();
+    assert!(external.join(page.file_name().unwrap()).is_file());
+    std::fs::write(todo, [0xff]).unwrap();
+    for reminder in listed {
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    }
+}
+
+#[test]
+fn a_folder_replacing_a_todo_file_keeps_its_child_reminders() {
+    let (dir, _a, lib) = lib();
+    lib.todo_add("todo.txt", "Water plants").unwrap();
+    let path = dir.path().join("todo.txt");
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    std::fs::write(path.join("Home.md"), "- [ ] Call Sara (@2030-01-01 09:00 UTC)\n").unwrap();
+    let list = lib.reminders_checked(0, 10).unwrap();
+    assert!(list.unread.is_empty(), "{list:?}");
+    assert_eq!(list.reminders.len(), 1);
+    assert_eq!(list.reminders[0].path, "todo.txt/Home.md");
+}
+
+#[test]
 fn a_reminder_on_a_deleted_notebook_page_is_gone() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);
