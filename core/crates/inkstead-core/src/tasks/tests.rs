@@ -1373,6 +1373,27 @@ fn checked_reminders_report_unreadable_notes_even_with_a_warm_cache() {
 }
 
 #[test]
+fn a_failed_fresh_read_discards_the_cached_tasks() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Diary", "- [ ] Water plants (@2030-01-01 09:00 UTC)\n");
+    let reminder = lib.reminders(0, 10).unwrap().remove(0);
+    let abs = dir.path().join(path);
+    let mut invalid_utf8 = std::fs::read(&abs).unwrap();
+    invalid_utf8[0] = 0xff;
+    overwrite_with_same_task_cache_stamp(&abs, &invalid_utf8);
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+
+    overwrite_with_same_task_cache_stamp(&abs, b"- [ ] Water garden (@2030-01-01 09:00 UTC)\n");
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert!(list.unread.is_empty());
+    assert_eq!(list.tasks.len(), 1);
+    assert_eq!(list.tasks[0].text, "Water garden");
+}
+
+#[test]
 fn a_sealed_note_published_during_the_read_rejects_the_plain_bytes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("Diary.md");

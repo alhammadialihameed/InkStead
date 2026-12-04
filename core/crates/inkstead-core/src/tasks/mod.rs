@@ -479,21 +479,28 @@ impl Library {
         use_cache: bool,
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let abs = paths::fs_path(self.root(), rel);
+        let key = (self.id().to_owned(), rel.to_owned());
+        let evict = || {
+            cache().lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        };
+        let unread_file = |reason| {
+            evict();
+            (Arc::new(Vec::new()), Some(reason))
+        };
         // Anything sealed on disk is protected, whatever its kind: an encrypted note, or any other `.age` item.
         let protected = rel.to_lowercase().ends_with(crate::vault::ENCRYPTED_EXT);
         if protected {
-            return (Arc::new(Vec::new()), Some(UnreadReason::Protected));
+            return unread_file(UnreadReason::Protected);
         }
         let Some(meta) = std::fs::metadata(&abs).ok() else {
-            return (Arc::new(Vec::new()), Some(UnreadReason::Unreadable));
+            return unread_file(UnreadReason::Unreadable);
         };
         let stamp = (crate::util::mtime_ms(&meta), meta.len());
-        let key = (self.id().to_owned(), rel.to_owned());
         if use_cache
             && matches!(kind, ItemKind::Note | ItemKind::Text)
             && let Err(reason) = check_sealed_sibling(&abs, UnreadReason::Unreadable)
         {
-            return (Arc::new(Vec::new()), Some(reason));
+            return unread_file(reason);
         }
         if use_cache
             && kind != ItemKind::Notebook
@@ -535,7 +542,7 @@ impl Library {
                 });
                 let book = match book {
                     Ok(book) => book,
-                    Err(reason) => return (Arc::new(Vec::new()), Some(reason)),
+                    Err(reason) => return unread_file(reason),
                 };
                 let pages: HashMap<_, _> = book
                     .pages
@@ -637,6 +644,8 @@ impl Library {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
+        } else {
+            evict();
         }
         (tasks, unread)
     }
