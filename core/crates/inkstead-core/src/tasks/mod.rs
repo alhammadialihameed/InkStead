@@ -897,13 +897,14 @@ impl Library {
     /// recorded before M6 is converted), creating an empty file when
     /// `create` is set and there is none.
     pub(crate) fn ensure_text_item(&self, rel: &str, create: bool) -> Result<()> {
+        let guard = self.lock_tree();
         let abs = paths::fs_path(self.root(), rel);
         // Only a path that's really not there is made (#1039): one whose metadata can't be read, a folder, a link or a
         // provider's stand-in is never written over.
         let missing = match std::fs::symlink_metadata(&abs) {
             Ok(meta) if meta.is_file() => false,
             Ok(_) => return Err(Error::InvalidArgument(format!("not a file: {rel}"))),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+            Err(e) if e.kind() == ErrorKind::NotFound => true,
             Err(e) => return Err(e).at(&abs),
         };
         if missing {
@@ -912,12 +913,15 @@ impl Library {
             }
             let stand_in =
                 abs.with_file_name(crate::cloudfolder::placeholder_name(paths::name(rel)));
-            if std::fs::symlink_metadata(&stand_in).is_ok() {
-                return Err(Error::InvalidArgument(format!(
-                    "{rel} isn't on this device yet"
-                )));
+            match std::fs::symlink_metadata(&stand_in) {
+                Ok(_) => {
+                    return Err(Error::InvalidArgument(format!(
+                        "{rel} isn't on this device yet"
+                    )));
+                }
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => return Err(e).at(&stand_in),
             }
-            let _guard = self.lock_tree();
             let parent = paths::parent(rel);
             if !parent.is_empty() && self.id_locked(parent).is_none() {
                 return Err(Error::NotFound(format!("folder {parent}")));
@@ -937,12 +941,12 @@ impl Library {
             };
             let id = self.register_new(rel, kind, None)?;
             self.adopt_note_file(&id, rel, true)?;
-            drop(_guard);
+            drop(guard);
             self.notify(ChangeKind::Tree, None);
             return Ok(());
         }
         let id = self
-            .item_id(rel)
+            .id_locked(rel)
             .ok_or_else(|| Error::NotFound(format!("file {rel}")))?;
         if !rel.ends_with(".md")
             && self
@@ -950,7 +954,6 @@ impl Library {
                 .entry(&id)
                 .is_some_and(|e| e.kind == ItemKind::File)
         {
-            let _guard = self.lock_tree();
             self.convert_to_text(&id, rel)?;
         }
         Ok(())

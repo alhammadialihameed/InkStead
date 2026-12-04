@@ -1023,6 +1023,91 @@ fn a_todo_file_still_in_the_cloud_is_never_made_again() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn todo_creation_rejects_symlinks_and_reports_unreadable_parents() {
+    use std::os::unix::fs::symlink;
+
+    let (dir, _data, lib) = lib();
+    let abs = dir.path().join("todo.txt");
+    let target = dir.path().join("missing.txt");
+    symlink(&target, &abs).unwrap();
+    assert!(matches!(
+        lib.todo_add("todo.txt", "Call Mom"),
+        Err(Error::InvalidArgument(message)) if message == "not a file: todo.txt"
+    ));
+    assert_eq!(std::fs::read_link(abs).unwrap(), target);
+    assert!(!target.exists());
+
+    lib.create_folder("", "Private").unwrap();
+    let parent = dir.path().join("Private");
+    require_permission_denied(make_unreadable(&parent));
+    let result = lib.todo_add("Private/todo.txt", "Call Mom");
+    make_readable(&parent, 0o755);
+    assert!(
+        matches!(&result,
+            Err(Error::Io { path, source }) if *path == parent.join("todo.txt")
+                && source.kind() == ErrorKind::PermissionDenied
+        ),
+        "{result:?}"
+    );
+    assert!(!parent.join("todo.txt").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn todo_creation_propagates_stand_in_metadata_errors() {
+    let (dir, _data, lib) = lib();
+    let name = format!("{}.todo.txt", "x".repeat(246));
+    let abs = dir.path().join(&name);
+    let stand_in = dir.path().join(crate::cloudfolder::placeholder_name(&name));
+    assert_eq!(
+        std::fs::symlink_metadata(&abs).unwrap_err().kind(),
+        ErrorKind::NotFound
+    );
+    let error = std::fs::symlink_metadata(&stand_in).unwrap_err();
+    assert_ne!(error.kind(), ErrorKind::NotFound);
+    let result = lib.ensure_text_item(&name, true);
+    assert!(
+        matches!(&result,
+            Err(Error::Io { path, source }) if *path == stand_in
+                && source.raw_os_error() == error.raw_os_error()
+        ),
+        "{result:?}"
+    );
+    assert!(!abs.exists());
+}
+
+#[test]
+fn todo_creation_checks_the_stand_in_under_the_tree_lock() {
+    use std::sync::mpsc::{self, RecvTimeoutError};
+    use std::time::Duration;
+
+    let (dir, _data, lib) = lib();
+    let stand_in = dir.path().join(".todo.txt.icloud");
+    std::fs::write(&stand_in, b"provider stand-in").unwrap();
+    let guard = lib.lock_tree();
+    std::thread::scope(|scope| {
+        let (ready, start) = mpsc::channel();
+        let (send, receive) = mpsc::channel();
+        let lib = &lib;
+        scope.spawn(move || {
+            ready.send(()).unwrap();
+            send.send(lib.ensure_text_item("todo.txt", true)).unwrap();
+        });
+        start.recv().unwrap();
+        let before_unlock = receive.recv_timeout(Duration::from_millis(250));
+        drop(guard);
+        assert!(matches!(before_unlock, Err(RecvTimeoutError::Timeout)));
+        assert!(matches!(
+            receive.recv().unwrap(),
+            Err(Error::InvalidArgument(message)) if message == "todo.txt isn't on this device yet"
+        ));
+    });
+    assert!(!dir.path().join("todo.txt").exists());
+    assert_eq!(std::fs::read(stand_in).unwrap(), b"provider stand-in");
+}
+
 fn notebook_reminder(lib: &Library) -> (std::path::PathBuf, Reminder) {
     let item = lib.create_notebook_in("", "Lab").unwrap();
     let book = lib
