@@ -40,6 +40,8 @@ export default function closedLibraryTest() {
       const lib: InkLibrary = new ClosedLibrary();
       // A reminder sync that got an empty list would cancel every reminder.
       expect(notOpen(() => lib.reminders(0, 200))).assertTrue();
+      expect(notOpen(() => lib.remindersChecked?.(0, 200))).assertTrue();
+      expect(notOpen(() => lib.reminderTask?.('library-id', 'task-id'))).assertTrue();
       expect(notOpen(() => lib.listFolder('', BY_NAME))).assertTrue();
       expect(notOpen(() => lib.id())).assertTrue();
     });

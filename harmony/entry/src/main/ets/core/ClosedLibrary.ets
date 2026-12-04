@@ -93,6 +93,8 @@ import {
   RecordingStart,
   RecordingStatus,
   Reminder,
+  ReminderList,
+  ReminderTask,
   RepairedRecording,
   SearchHit,
   SearchResults,
@@ -876,6 +878,14 @@ export class ClosedLibrary implements InkLibrary {
   }
 
   reminders(fromMs: number, limit: number): Reminder[] {
+    throw new LibraryNotOpen();
+  }
+
+  remindersChecked(fromMs: number, limit: number): ReminderList {
+    throw new LibraryNotOpen();
+  }
+
+  reminderTask(libraryId: string, taskId: string): ReminderTask {
     throw new LibraryNotOpen();
   }
 
