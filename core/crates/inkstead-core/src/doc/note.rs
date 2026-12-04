@@ -410,6 +410,12 @@ impl Note {
         let (rel, text, doc_id) = {
             let inner = self.lock();
             inner.state.flush(&self.log)?;
+            // A note delivered under an encrypted ancestor can still have a plain name until the rename lands.
+            if self.log.vault().is_sealed(&inner.state.doc_id)
+                && !crate::vault::is_encrypted_path(&inner.path.to_string_lossy())
+            {
+                return Ok(());
+            }
             let text = inner.body.get_string(&inner.state.doc.transact());
             if let Some(parent) = inner.path.parent() {
                 fs::create_dir_all(parent).at(parent)?;

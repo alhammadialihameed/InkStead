@@ -18,6 +18,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use yrs::updates::decoder::Decode;
+use yrs::{Map, Transact, Update};
+
 use crate::crdt::log::FileCursor;
 use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
@@ -137,7 +140,24 @@ impl Library {
             }
         }
         self.apply_batch_metadata(&updates)?;
-        if !shared {
+        if vault.is_set_up() {
+            let known = self.refresh_incoming_protection(&updates)?;
+            let mut deferred = HashSet::new();
+            for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
+                if !self.incoming_doc_known(doc, &known) {
+                    if !shared {
+                        self.log().store_locked_update(doc, data)?;
+                    }
+                    deferred.insert(doc.clone());
+                } else if !shared {
+                    self.log().append_remote(doc, data)?;
+                }
+            }
+            updates.retain(|(doc, _)| !deferred.contains(doc));
+            if vault.is_unlocked() {
+                self.flush_classified_incoming()?;
+            }
+        } else if !shared {
             for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
                 self.log().append_remote(doc, data)?;
             }
@@ -256,6 +276,140 @@ impl Library {
         }
         // Rebuild the protected set from the batch's tree and settings before routing content.
         self.tree();
+        Ok(())
+    }
+
+    pub(crate) fn refresh_incoming_protection(
+        &self,
+        updates: &[(String, Vec<u8>)],
+    ) -> Result<HashSet<String>> {
+        let tree = self.tree();
+        let mut protected_items = HashSet::new();
+        for folder in self.encrypted_folder_ids()? {
+            if let Ok(folder) = ItemId::parse(&folder) {
+                protected_items.extend(tree.subtree(&folder));
+            }
+        }
+        let vault = self.log().vault();
+        let protected_books = vault.notebooks();
+        let mut protected_notes = Self::sealed_items(&tree);
+        let mut known = HashSet::new();
+        for (id, entry) in &tree.entries {
+            let protected_parent = protected_items.contains(id)
+                || entry
+                    .original_parent
+                    .as_ref()
+                    .is_some_and(|parent| protected_items.contains(parent));
+            if matches!(entry.kind, ItemKind::Note | ItemKind::Text) {
+                known.insert(id.to_string());
+                if entry.kind == ItemKind::Note && protected_parent {
+                    protected_notes.insert(id.to_string());
+                }
+            }
+            if entry.kind == ItemKind::InkBlock {
+                if let Some(page) = entry
+                    .notebook
+                    .as_deref()
+                    .and_then(|doc| doc.strip_prefix("page:"))
+                {
+                    known.insert(page.to_owned());
+                }
+                continue;
+            }
+            let Some(nb) = entry
+                .notebook
+                .as_deref()
+                .and_then(|id| NotebookId::parse(id).ok())
+            else {
+                continue;
+            };
+            let book_doc = crate::doc::notebook::book_doc_id(&nb);
+            let mut pages = self.notebook_page_ids(&nb).unwrap_or_default();
+            if updates.iter().any(|(doc, _)| doc == &book_doc) {
+                pages.extend(self.incoming_book_pages(&book_doc, updates)?);
+            }
+            known.insert(nb.to_string());
+            let protected = protected_parent || protected_books.contains(nb.as_str());
+            if protected {
+                vault.add_sealed_book_key(nb.as_str());
+                if let Some(path) = tree.path(id) {
+                    vault.add_sealed_dir(&paths::fs_path(self.root(), path));
+                }
+            }
+            for page in pages {
+                if protected {
+                    vault.add_sealed_book_key(page.as_str());
+                }
+                known.insert(page.to_string());
+            }
+        }
+        vault.set_sealed(protected_notes);
+        Ok(known)
+    }
+
+    fn incoming_book_pages(
+        &self,
+        doc_id: &str,
+        updates: &[(String, Vec<u8>)],
+    ) -> Result<Vec<PageId>> {
+        let doc = crate::crdt::new_doc();
+        let pages = doc.get_or_insert_map("pages");
+        let prior = match self.log().read_doc(doc_id) {
+            Ok(records) => records,
+            Err(crate::error::Error::Locked) => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        {
+            let mut txn = doc.transact_mut();
+            for update in prior.iter().chain(
+                updates
+                    .iter()
+                    .filter(|(id, _)| id == doc_id)
+                    .map(|(_, data)| data),
+            ) {
+                let update =
+                    Update::decode_v1(update).map_err(|error| crate::error::Error::Crdt {
+                        doc: doc_id.to_owned(),
+                        message: error.to_string(),
+                    })?;
+                txn.apply_update(update)
+                    .map_err(|error| crate::error::Error::Crdt {
+                        doc: doc_id.to_owned(),
+                        message: error.to_string(),
+                    })?;
+            }
+        }
+        let txn = doc.transact();
+        Ok(pages
+            .keys(&txn)
+            .filter_map(|id| PageId::parse(id).ok())
+            .collect())
+    }
+
+    fn incoming_doc_known(&self, doc: &str, known: &HashSet<String>) -> bool {
+        crate::vault::item_of(doc).is_none_or(|item| known.contains(item))
+            || self.log().vault().is_sealed(doc)
+            || self.log().stays_sealed(doc).unwrap_or(false)
+    }
+
+    pub(crate) fn flush_classified_incoming(&self) -> Result<()> {
+        let known = self.refresh_incoming_protection(&[])?;
+        let log = self.log();
+        let first = log.seal_locked_updates_when(|doc| self.incoming_doc_known(doc, &known));
+        // A kept book update can establish the membership of a kept page.
+        let stats = if first.sealed > 0 && first.kept > 0 {
+            let known = self.refresh_incoming_protection(&[])?;
+            log.seal_locked_updates_when(|doc| self.incoming_doc_known(doc, &known))
+        } else {
+            first
+        };
+        if stats.kept > 0 {
+            crate::crash::log_event("locked_updates.kept", None);
+        }
+        self.dirty
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(log.vault().take_pending());
         Ok(())
     }
 

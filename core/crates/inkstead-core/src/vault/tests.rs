@@ -2589,3 +2589,100 @@ fn a_shared_note_can_be_decrypted_after_a_peer_appends_without_a_rescan() {
             .contains("the peer's new text")
     );
 }
+
+#[test]
+fn a_locked_receiver_seals_content_from_a_peer_that_missed_folder_encryption() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Private").unwrap();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    let canary = "CANARY-FROM-PEER-WITH-OLD-FOLDER-SETTING";
+    let note = b.lib.create_note("Private", "Late note").unwrap();
+    let id = b.lib.item_id(&note.path).unwrap();
+    let writer = b.lib.open_note(&note.path).unwrap();
+    writer.set_text(canary);
+    writer.save().unwrap();
+    sync(&b.lib, &a.lib);
+    let log = a.lib.log();
+    assert!(!readable_anywhere(a.root(), canary));
+    assert!(matches!(
+        log.read_doc(&crate::doc::note::note_doc_id(&id)),
+        Err(Error::Locked)
+    ));
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(
+        a.lib
+            .open_note("Private/Late note.md.age")
+            .unwrap()
+            .text()
+            .contains(canary)
+    );
+}
+
+#[test]
+fn protected_page_membership_is_classified_before_its_files_arrive() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Lab.ink").unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    let book = b.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let body = crate::crdt::stored_state(b.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    let canary = "CANARY-PAGE-WITHOUT-FILES";
+    a.lib
+        .apply_remote_batch(&[(book_doc, body), (page_doc.clone(), update_with(canary))])
+        .unwrap();
+    assert!(!readable_anywhere(a.root(), canary));
+    assert!(matches!(
+        a.lib.log().read_doc(&page_doc),
+        Err(Error::Locked)
+    ));
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(a.lib.log().sealed_records(&page_doc).unwrap().len() == 1);
+}
+
+#[test]
+fn a_page_without_membership_waits_encrypted_until_the_book_arrives() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Lab.ink").unwrap();
+    a.lib.lock_encryption().unwrap();
+
+    let book = b.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    let canary = "CANARY-PAGE-WAITING-FOR-MEMBERSHIP";
+    a.lib
+        .apply_remote_batch(&[(page_doc.clone(), update_with(canary))])
+        .unwrap();
+    a.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!a.lib.log().has_doc(&page_doc).unwrap());
+    assert!(!readable_anywhere(a.root(), canary));
+
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let body = crate::crdt::stored_state(b.lib.log(), &book_doc)
+        .unwrap()
+        .unwrap();
+    a.lib.apply_remote_batch(&[(book_doc, body)]).unwrap();
+    assert_eq!(a.lib.log().sealed_records(&page_doc).unwrap().len(), 1);
+    assert!(!readable_anywhere(a.root(), canary));
+}

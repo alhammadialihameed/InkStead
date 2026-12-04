@@ -771,7 +771,7 @@ impl CrdtLog {
     }
 
     /// Keeps an update that arrived while locked, encrypted to the library's public key (no unlock needed).
-    fn store_locked_update(&self, doc_id: &str, data: &[u8]) -> Result<()> {
+    pub(crate) fn store_locked_update(&self, doc_id: &str, data: &[u8]) -> Result<()> {
         let mut plain = Vec::with_capacity(4 + doc_id.len() + data.len());
         plain.extend_from_slice(&(doc_id.len() as u32).to_le_bytes());
         plain.extend_from_slice(doc_id.as_bytes());
@@ -790,6 +790,10 @@ impl CrdtLog {
     /// that fails after a good append appends the update again next time, which is harmless (Yrs updates are
     /// idempotent). Returns how many went in and how many stay.
     pub fn seal_locked_updates(&self) -> LockedUpdates {
+        self.seal_locked_updates_when(|_| true)
+    }
+
+    pub(crate) fn seal_locked_updates_when(&self, known: impl Fn(&str) -> bool) -> LockedUpdates {
         let dir = self.locked_dir();
         let mut files: Vec<PathBuf> = match fs::read_dir(&dir) {
             Ok(entries) => entries
@@ -802,7 +806,7 @@ impl CrdtLog {
         files.sort();
         let mut out = LockedUpdates::default();
         for path in files {
-            if self.seal_locked_update(&path).is_ok() {
+            if self.seal_locked_update(&path, &known).is_ok() {
                 out.sealed += 1;
             } else {
                 out.kept += 1;
@@ -812,7 +816,7 @@ impl CrdtLog {
     }
 
     /// One kept update: read, decrypted, appended sealed, then its file removed.
-    fn seal_locked_update(&self, path: &Path) -> Result<()> {
+    fn seal_locked_update(&self, path: &Path, known: &impl Fn(&str) -> bool) -> Result<()> {
         let bytes = fs::read(path).at(path)?;
         let plain = self.vault.decrypt_file(&bytes, path)?;
         let damaged = || Error::Format {
@@ -826,7 +830,11 @@ impl CrdtLog {
         let doc = plain.get(4..4 + len).ok_or_else(damaged)?;
         let data = plain.get(4 + len..).ok_or_else(damaged)?;
         let doc_id = std::str::from_utf8(doc).map_err(|_| damaged())?;
+        if !known(doc_id) {
+            return Err(Error::Locked);
+        }
         self.append(RecordKind::Update, doc_id, data)?;
+        self.vault.mark_pending(doc_id);
         fs::remove_file(path).at(path)
     }
 

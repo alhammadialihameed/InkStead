@@ -282,7 +282,7 @@ impl Library {
     fn after_unlock(&self) -> Result<()> {
         let _guard = self.lock_tree();
         let vault = self.log().vault();
-        vault.set_sealed(Self::sealed_items(&self.tree()));
+        self.refresh_incoming_protection(&[])?;
         // E5: packs whose sources didn't reach the synced marks yet are recorded now (best effort).
         if super::marks::reconcile_packs(self.log()).is_err() {
             crate::crash::log_event("pack_sources.unrecorded", None);
@@ -301,18 +301,8 @@ impl Library {
             self.index_scrub();
             self.cache.scrub()?;
         }
-        // E5: updates that arrived while locked go into the log, sealed, before anything reads it.
-        // Never fails: a kept file that can't go in stays for the next unlock, and the run's log says so (no paths).
-        if self.log().seal_locked_updates().kept > 0 {
-            crate::crash::log_event("locked_updates.kept", None);
-        }
-        let pending = vault.take_pending();
-        if !pending.is_empty() {
-            self.dirty
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .extend(pending);
-        }
+        self.flush_classified_incoming()?;
+        self.seal_strays_locked()?;
         self.write_dirty()?;
         self.sync_notebook_folders()?;
         // A note moved to `.md.age` by another device before this one had
@@ -553,7 +543,7 @@ impl Library {
         }))
     }
 
-    fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
+    pub(crate) fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
         Ok(self
             .encryption_setting()?
             .map(|s| s.folders)
@@ -866,7 +856,11 @@ impl Library {
         let old_abs = paths::fs_path(self.root(), rel);
         let switch = || -> Result<()> {
             write_atomic(&new_abs, &bytes)?;
-            fs::remove_file(&old_abs).at(&old_abs)
+            match fs::remove_file(&old_abs) {
+                Ok(()) => Ok(()),
+                Err(error) if encrypt && error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error).at(&old_abs),
+            }
         };
         switch()?;
         self.manifest
