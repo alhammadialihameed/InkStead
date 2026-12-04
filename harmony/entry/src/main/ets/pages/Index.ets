@@ -27,7 +27,7 @@ import {
 import { InkButton, InkButtonVariant } from 'inkdesign';
 import { ClosedScreen, ClosedScreenActions } from '../core/LibraryChoice';
 import { ClosedLibraryRecovery } from '../location/ClosedLibraryRecovery';
-import { LibraryLocation, PickedFolder } from '../location/LibraryLocation';
+import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from '../location/LibraryLocation';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
@@ -272,7 +272,7 @@ struct Index {
         .fontWeight(FontWeights.title)
         .fontColor(inkColors(this.colorMode).onSurface)
         .textAlign(TextAlign.Center)
-      Text(this.closedScreen().offersOtherPlaces ? $r('app.string.library_closed_folder_text') :
+      Text(DeviceSettings.libraryInCloudFolder() ? $r('app.string.library_closed_folder_text') :
         $r('app.string.library_closed_text'))
         .fontSize(TypeSize.body)
         .fontColor(inkColors(this.colorMode).onSurfaceMuted)
@@ -284,7 +284,7 @@ struct Index {
         onTap: () => this.tryLibraryAgain()
       })
       // STUB-2: a picked cloud folder that can't be opened. The tablet's library opens only on this tap.
-      if (this.closedScreen().offersOtherPlaces) {
+      if (DeviceSettings.libraryInCloudFolder()) {
         InkButton({
           label: $r('app.string.library_choose_folder_again'),
           variant: InkButtonVariant.SECONDARY,
@@ -353,7 +353,9 @@ struct Index {
         this.libraryOpened();
       }
     }).catch((e: Error) => {
-      this.toast($r('app.string.library_not_switched', errorText(e)));
+      const reason = errorText(e);
+      this.toast(reason === NOT_A_FOLDER ? $r('app.string.loc_not_a_folder') :
+        $r('app.string.library_not_switched', reason));
     });
   }
 
@@ -456,10 +458,13 @@ struct Index {
   }
 
   onForeground(): void {
-    this.scheduleReindex();
-    this.scheduleBackup();
     // M9: the time may have passed an edge of the eye comfort schedule.
     DisplaySettings.refreshTint();
+    if (this.libraryClosed) {
+      return;
+    }
+    this.scheduleReindex();
+    this.scheduleBackup();
     // A phase may have ended while the app was away, or another device changed the timer.
     StudyTimer.refresh();
   }
