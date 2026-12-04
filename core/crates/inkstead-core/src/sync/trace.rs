@@ -42,12 +42,12 @@ pub(crate) fn event(event: &str, fields: impl Display) {
 }
 
 #[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos"))]
-fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     true
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
-fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     use std::sync::OnceLock;
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("INKSTEAD_SYNC_LOG").is_some_and(|v| v != "0"))

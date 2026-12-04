@@ -56,8 +56,9 @@ jobs:
           CARGO_INCREMENTAL: "0"
           # Sync tests start their own servers and have short deadlines.
           RUST_TEST_THREADS: "1"
-          # Include sync progress in captured test failures.
+          # Keep output from the shared sync worker visible across tests.
           INKSTEAD_SYNC_LOG: "1"
+          RUST_TEST_NOCAPTURE: "1"
         run: |
           df -h .
           trap 'df -h .' EXIT

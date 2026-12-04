@@ -1246,16 +1246,30 @@ impl Engine {
         let Some(lib) = self.lib() else { return };
         if self.blobs_busy.swap(true, Ordering::SeqCst) {
             self.blobs_again.store(true, Ordering::SeqCst);
+            trace::event(
+                "blob_pass_again",
+                format_args!("device={}", lib.device_id()),
+            );
             return;
         }
         let Some(engine) = lib.sync_engine() else {
             self.blobs_busy.store(false, Ordering::SeqCst);
             return;
         };
+        let device = trace::enabled().then(|| lib.device_id().clone());
         super::runtime().spawn(async move {
             loop {
                 engine.blobs_again.store(false, Ordering::SeqCst);
+                if let Some(device) = &device {
+                    trace::event("blob_pass_start", format_args!("device={device}"));
+                }
                 let result = super::blobs::pass(&engine).await;
+                if let Some(device) = &device {
+                    trace::event(
+                        "blob_pass_end",
+                        format_args!("device={device} ok={}", result.is_ok()),
+                    );
+                }
                 if let Err(e) = result {
                     engine.set_state(engine.status().state, Some(short(&e.to_string())));
                     break;
@@ -1265,6 +1279,9 @@ impl Engine {
                 }
             }
             engine.blobs_busy.store(false, Ordering::SeqCst);
+            if let Some(device) = &device {
+                trace::event("blob_pass_idle", format_args!("device={device}"));
+            }
         });
     }
 }
