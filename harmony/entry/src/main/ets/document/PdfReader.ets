@@ -1436,7 +1436,7 @@ export struct PdfReader {
     this.editKind = kind;
     const fresh = s.highlights.find((x: Highlight) => x.id === h.id);
     if (fresh !== undefined) {
-      this.editing = fresh;
+      this.editing = withNote(fresh, h.note);
       this.editColor = fresh.color;
     }
     this.refreshAnnotations();
