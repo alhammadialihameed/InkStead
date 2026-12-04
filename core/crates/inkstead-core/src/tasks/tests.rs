@@ -1023,6 +1023,60 @@ fn a_reminder_on_a_structurally_invalid_notebook_page_is_unknown() {
 }
 
 #[test]
+fn a_reminder_on_a_page_with_invalid_strokes_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let original: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&page).unwrap()).unwrap();
+    let example: serde_json::Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/example.inkj")).unwrap();
+    for (field, value) in [
+        ("encoding", serde_json::json!("unsupported")),
+        ("layout", serde_json::json!(["x"])),
+    ] {
+        let mut stroke = example["strokes"][0].clone();
+        stroke[field] = value;
+        let mut invalid = original.clone();
+        invalid["strokes"] = serde_json::json!([stroke]);
+        if field == "encoding" {
+            invalid["objects"] = serde_json::json!([]);
+        }
+        std::fs::write(&page, invalid.to_string()).unwrap();
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{field}: {result:?}");
+    }
+}
+
+#[test]
+fn a_reminder_with_a_damaged_checkbox_id_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let original: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&page).unwrap()).unwrap();
+    for invalid_id in [None, Some(serde_json::json!(15)), Some(serde_json::json!("p-other"))] {
+        let mut invalid = original.clone();
+        let checkbox = invalid["objects"][0].as_object_mut().unwrap();
+        match invalid_id {
+            Some(id) => {
+                checkbox.insert("id".into(), id);
+            }
+            None => {
+                checkbox.remove("id");
+            }
+        }
+        std::fs::write(&page, invalid.to_string()).unwrap();
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty(), "{list:?}");
+    }
+}
+
+#[test]
 fn a_reminder_on_a_notebook_checkbox_with_an_escaped_type_is_found() {
     let (_d, _a, lib) = lib();
     let (page, reminder) = notebook_reminder(&lib);

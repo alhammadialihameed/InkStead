@@ -154,6 +154,54 @@ impl FileJson {
     }
 }
 
+fn decode_strokes(strokes: Vec<StrokeJson>, path: &Path) -> Result<Vec<Stroke>> {
+    let mut decoded = Vec::with_capacity(strokes.len());
+    let mut max_z: Option<String> = None;
+    for (i, s) in strokes.into_iter().enumerate() {
+        let delta = match s.encoding.as_str() {
+            "delta" => true,
+            "absolute" => false,
+            other => {
+                return Err(format_error(
+                    path,
+                    format!("stroke {i}: unknown encoding {other:?}"),
+                ));
+            }
+        };
+        let points = points::decode_flat(&s.layout, &s.pts, delta)
+            .map_err(|m| format_error(path, format!("stroke {i}: {m}")))?;
+        let z = if crate::order::is_valid_key(&s.z) {
+            s.z
+        } else {
+            crate::order::key_after(max_z.as_deref())
+                .map_err(|e| format_error(path, format!("stroke {i}: {e}")))?
+        };
+        if max_z.as_ref().is_none_or(|max| &z > max) {
+            max_z = Some(z.clone());
+        }
+        decoded.push(Stroke {
+            id: s.id.unwrap_or_else(StrokeId::generate),
+            layer: s.layer,
+            z,
+            style: StrokeStyle {
+                tool: s.tool,
+                brush: s.brush,
+                color: s.color,
+                color_p3: s.color_p3,
+                opacity: s.opacity,
+                width: s.width,
+                line_style: s.line_style,
+            },
+            created: s.created,
+            author: s.author,
+            transform: s.transform,
+            points,
+            extra: s.extra,
+        });
+    }
+    Ok(decoded)
+}
+
 impl InkjFile {
     /// An empty page.
     pub fn new(id: PageId, width: Option<f64>, height: Option<f64>) -> Self {
@@ -171,7 +219,7 @@ impl InkjFile {
         }
     }
 
-    /// Reads the objects and verifies the page header against the file name.
+    /// Reads task objects from a valid page without assigning new object ids.
     pub(crate) fn read_objects(
         bytes: &[u8],
         path: &Path,
@@ -180,6 +228,16 @@ impl InkjFile {
         let file = FileJson::parse(bytes, path)?;
         if file.page.id.as_str() != page_id {
             return Err(format_error(path, "page id does not match the file name"));
+        }
+        decode_strokes(file.strokes, path)?;
+        if file.objects.iter().any(|object| {
+            object.get("type").and_then(Value::as_str) == Some("checkbox")
+                && !object
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| ObjectId::parse(id).is_ok())
+        }) {
+            return Err(format_error(path, "checkbox has no valid object id"));
         }
         Ok(file.objects)
     }
@@ -192,50 +250,7 @@ impl InkjFile {
     /// refused with [`Error::NewerVersion`].
     pub fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
         let file = FileJson::parse(bytes, path)?;
-        let mut strokes = Vec::with_capacity(file.strokes.len());
-        let mut max_z: Option<String> = None;
-        for (i, s) in file.strokes.into_iter().enumerate() {
-            let delta = match s.encoding.as_str() {
-                "delta" => true,
-                "absolute" => false,
-                other => {
-                    return Err(format_error(
-                        path,
-                        format!("stroke {i}: unknown encoding {other:?}"),
-                    ));
-                }
-            };
-            let points = points::decode_flat(&s.layout, &s.pts, delta)
-                .map_err(|m| format_error(path, format!("stroke {i}: {m}")))?;
-            let z = if crate::order::is_valid_key(&s.z) {
-                s.z
-            } else {
-                crate::order::key_after(max_z.as_deref())
-                    .map_err(|e| format_error(path, format!("stroke {i}: {e}")))?
-            };
-            if max_z.as_ref().is_none_or(|max| &z > max) {
-                max_z = Some(z.clone());
-            }
-            strokes.push(Stroke {
-                id: s.id.unwrap_or_else(StrokeId::generate),
-                layer: s.layer,
-                z,
-                style: StrokeStyle {
-                    tool: s.tool,
-                    brush: s.brush,
-                    color: s.color,
-                    color_p3: s.color_p3,
-                    opacity: s.opacity,
-                    width: s.width,
-                    line_style: s.line_style,
-                },
-                created: s.created,
-                author: s.author,
-                transform: s.transform,
-                points,
-                extra: s.extra,
-            });
-        }
+        let strokes = decode_strokes(file.strokes, path)?;
         let mut objects = file.objects;
         for object in &mut objects {
             if !object.get("id").is_some_and(Value::is_string) {
