@@ -317,6 +317,7 @@ export struct PdfReader {
     this.cancelSearch();
     // Typed comment text goes to the document first, or is kept (CMT-7).
     this.leaveComment();
+    this.clearCommentEditor();
     this.session?.close();
   }
 
@@ -2198,7 +2199,7 @@ export struct PdfReader {
       // A touch on the page closes the comment editor only once its text is saved (CMT-7).
       const r = this.keepComment();
       if (r === 'none' || r === 'saved') {
-        this.editing = undefined;
+        this.clearCommentEditor();
         this.popup = Popup.None;
       } else {
         this.commentNotSaved(r);
@@ -2236,6 +2237,11 @@ export struct PdfReader {
     this.showOtherComment = false;
   }
 
+  private clearCommentEditor(): void {
+    this.editing = undefined;
+    this.clearCommentConflict();
+  }
+
   /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */
   private replaceComment(): void {
     const h = this.editing;
@@ -2246,8 +2252,7 @@ export struct PdfReader {
     const r = this.session?.saveHighlightEdit(withNote(h, newer), this.editColor, this.noteText) ?? 'failed';
     if (r === 'saved') {
       this.refreshAnnotations();
-      this.commentConflictNote = undefined;
-      this.editing = undefined;
+      this.clearCommentEditor();
       this.popup = Popup.None;
     } else if (r === 'changed') {
       // It changed again: the editor asks again, with that text.
@@ -2261,7 +2266,7 @@ export struct PdfReader {
   private leaveOpenComment(): void {
     if (this.popup === Popup.Highlight) {
       this.leaveComment();
-      this.editing = undefined;
+      this.clearCommentEditor();
     }
   }
 
@@ -2269,7 +2274,7 @@ export struct PdfReader {
   private leaveComment(): void {
     const h = this.editing;
     const r = this.keepComment();
-    if ((r === 'changed' || r === 'failed') && h !== undefined) {
+    if ((r === 'changed' || r === 'failed') && h !== undefined && this.noteText !== h.note) {
       PendingComments.keep(this.docPath, h.id, this.noteText, h.note);
       this.toast($r('app.string.comment_kept'));
     }
@@ -2320,8 +2325,7 @@ export struct PdfReader {
     const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
     this.editing = h;
     this.noteText = h.note;
-    this.commentConflictNote = undefined;
-    this.showOtherComment = false;
+    this.clearCommentConflict();
     // Text that couldn't be saved when this comment last closed comes back (CMT-7). When the stored note changed
     // since, the editor keeps that text's base, so nothing is written until the person chooses (CMT-8).
     const kept = PendingComments.take(this.docPath, h.id);
@@ -2347,7 +2351,7 @@ export struct PdfReader {
       this.commentNotSaved(r);
       return;
     }
-    this.editing = undefined;
+    this.clearCommentEditor();
     this.popup = Popup.None;
   }
 
@@ -2357,7 +2361,7 @@ export struct PdfReader {
       this.session?.deleteHighlight(h.id);
       this.refreshAnnotations();
     }
-    this.editing = undefined;
+    this.clearCommentEditor();
     this.popup = Popup.None;
   }
 
@@ -2501,7 +2505,7 @@ export struct PdfReader {
     this.popup = Popup.None;
     this.selection = undefined;
     this.excerptRect = undefined;
-    this.editing = undefined;
+    this.clearCommentEditor();
     if (clearSelection) {
       this.view.clearSelection();
     }

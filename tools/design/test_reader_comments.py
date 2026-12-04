@@ -56,3 +56,26 @@ class ReaderCommentsTest(unittest.TestCase):
                     self.assertIn(f"app.string.{label}", wrapping_actions.group(1))
                 other_text = choices.split("Text(this.commentConflictNote", 1)[1]
                 self.assertIn(".width('100%')", other_text.split("Flex(", 1)[0])
+
+    def test_closing_a_comment_keeps_only_unsaved_text_and_resets_the_conflict(self):
+        closing_methods = {
+            "Pdf": ("aboutToDisappear", "closePanels", "replaceComment", "leaveOpenComment",
+                    "saveHighlightEdit", "deleteHighlight", "dismissPopup"),
+            "Epub": ("aboutToDisappear", "wireHost", "saveEdit", "replaceComment", "dismiss"),
+        }
+        for reader, methods in closing_methods.items():
+            with self.subTest(reader=reader):
+                leave = reader_method(reader, "leaveComment")
+                self.assertRegex(leave, r"this\.noteText !== h\.note\) \{\n\s+PendingComments\.keep\(")
+                self.assertIn("this.clearCommentConflict();", reader_method(reader, "clearCommentEditor"))
+                for method in methods:
+                    self.assertIn("this.clearCommentEditor();", reader_method(reader, method), method)
+
+    def test_epub_popup_exposes_comment_editor_and_conflict_controls(self):
+        popup = reader_method("Epub", "popupMenu")
+        self.assertIn("controlId: 'docNoteInput'", popup)
+        self.assertIn("'hlDone'", popup)
+        choices = reader_method("Epub", "conflictChoices")
+        for control in ("cmtOtherText", "cmtShowOther", "cmtReplace", "cmtCopyMine"):
+            self.assertIn(f"'{control}'", choices)
+        self.assertIn("controlId: id", reader_method("Epub", "menuButton"))

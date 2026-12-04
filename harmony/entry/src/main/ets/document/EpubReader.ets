@@ -303,6 +303,7 @@ export struct EpubReader {
   aboutToDisappear(): void {
     // Typed comment text goes to the book first, or is kept (CMT-7).
     this.leaveComment();
+    this.clearCommentEditor();
     this.session?.close();
   }
 
@@ -833,19 +834,20 @@ export struct EpubReader {
       }
       if (this.popup === Popup.Selection) {
         Row({ space: Spacing.s1 }) {
-          this.menuButton($r('app.string.doc_copy'), () => {
+          this.menuButton($r('app.string.doc_copy'), 'selCopy', () => {
             this.copyText(this.selection?.text ?? '');
             this.dismiss();
           })
-          this.menuButton($r('app.string.doc_add_note'), () => this.highlightWithNote())
-          this.menuButton($r('app.string.doc_clip_to_note'), () => this.clipSelection())
-          this.menuButton($r('app.string.cancel'), () => this.dismiss())
+          this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
+          this.menuButton($r('app.string.doc_clip_to_note'), 'selClip', () => this.clipSelection())
+          this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismiss())
         }
       } else {
         InkTextField({
           value: this.noteText,
           placeholder: $r('app.string.doc_note_placeholder'),
           kind: InkTextFieldKind.MULTI_LINE,
+          controlId: 'docNoteInput',
           editMenu: aiTextMenu(),
           onValue: (value: string) => {
             this.noteText = value;
@@ -856,9 +858,9 @@ export struct EpubReader {
           this.conflictChoices()
         }
         Row({ space: Spacing.s1 }) {
-          this.menuButton($r('app.string.doc_copy'), () => this.copyText(this.editing?.quote ?? ''))
-          this.menuButton($r('app.string.delete'), () => this.deleteHighlight())
-          this.menuButton($r('app.string.done'), () => this.saveEdit())
+          this.menuButton($r('app.string.doc_copy'), 'hlCopy', () => this.copyText(this.editing?.quote ?? ''))
+          this.menuButton($r('app.string.delete'), 'hlDelete', () => this.deleteHighlight())
+          this.menuButton($r('app.string.done'), 'hlDone', () => this.saveEdit())
         }
       }
     }
@@ -882,13 +884,14 @@ export struct EpubReader {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .width('100%')
+          .id('cmtOtherText')
       }
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s1), cross: LengthMetrics.vp(Spacing.s1) } }) {
-        this.menuButton($r('app.string.comment_show_other'), () => {
+        this.menuButton($r('app.string.comment_show_other'), 'cmtShowOther', () => {
           this.showOtherComment = !this.showOtherComment;
         })
-        this.menuButton($r('app.string.comment_replace'), () => this.replaceComment())
-        this.menuButton($r('app.string.comment_copy_mine'), () => this.copyText(this.noteText))
+        this.menuButton($r('app.string.comment_replace'), 'cmtReplace', () => this.replaceComment())
+        this.menuButton($r('app.string.comment_copy_mine'), 'cmtCopyMine', () => this.copyText(this.noteText))
       }
       .width('100%')
     }
@@ -897,10 +900,11 @@ export struct EpubReader {
   }
 
   @Builder
-  menuButton(label: Resource, action: () => void) {
+  menuButton(label: Resource, id: string, action: () => void) {
     InkButton({
       label: label,
       variant: InkButtonVariant.QUIET,
+      controlId: id,
       onTap: action
     })
   }
@@ -1032,7 +1036,7 @@ export struct EpubReader {
       if (this.popup === Popup.Highlight) {
         // The open comment saves first, or is kept (CMT-7).
         this.leaveComment();
-        this.editing = undefined;
+        this.clearCommentEditor();
       }
       this.selection = m;
       this.popupX = Number(m.x);
@@ -1051,8 +1055,7 @@ export struct EpubReader {
         const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
         this.editing = h;
         this.noteText = h.note;
-        this.commentConflictNote = undefined;
-        this.showOtherComment = false;
+        this.clearCommentConflict();
         // Text that couldn't be saved when this comment last closed comes back (CMT-7). When the stored note
         // changed since, the editor keeps that text's base, so nothing is written until the person chooses (CMT-8).
         const kept = PendingComments.take(this.docPath, h.id);
@@ -1256,8 +1259,7 @@ export struct EpubReader {
     if (h !== undefined) {
       this.editing = h;
       this.noteText = '';
-      this.commentConflictNote = undefined;
-      this.showOtherComment = false;
+      this.clearCommentConflict();
       this.editColor = h.color;
       this.popupX = x;
       this.popupY = y;
@@ -1275,7 +1277,7 @@ export struct EpubReader {
       return;
     }
     this.popup = Popup.None;
-    this.editing = undefined;
+    this.clearCommentEditor();
   }
 
   /**
@@ -1302,6 +1304,11 @@ export struct EpubReader {
     this.showOtherComment = false;
   }
 
+  private clearCommentEditor(): void {
+    this.editing = undefined;
+    this.clearCommentConflict();
+  }
+
   /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */
   private replaceComment(): void {
     const h = this.editing;
@@ -1312,9 +1319,8 @@ export struct EpubReader {
     const r = this.session?.saveHighlightEdit(withNote(h, newer), this.editColor, this.noteText) ?? 'failed';
     if (r === 'saved') {
       this.pushHighlights();
-      this.commentConflictNote = undefined;
       this.popup = Popup.None;
-      this.editing = undefined;
+      this.clearCommentEditor();
     } else if (r === 'changed') {
       this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
     } else {
@@ -1326,7 +1332,7 @@ export struct EpubReader {
   private leaveComment(): void {
     const h = this.editing;
     const r = this.keepComment();
-    if ((r === 'changed' || r === 'failed') && h !== undefined) {
+    if ((r === 'changed' || r === 'failed') && h !== undefined && this.noteText !== h.note) {
       PendingComments.keep(this.docPath, h.id, this.noteText, h.note);
       this.toast($r('app.string.comment_kept'));
     }
@@ -1402,7 +1408,7 @@ export struct EpubReader {
     }
     this.popup = Popup.None;
     this.selection = undefined;
-    this.editing = undefined;
+    this.clearCommentEditor();
   }
 
   // Helpers
