@@ -97,11 +97,12 @@ enum AIManaged {
 
     static var restriction: Restriction { restriction(in: .standard) }
 
-    /// `restriction` with the managed settings' place; the tests pass their own. Without an argument they are read as
-    /// before, never from the saved-only settings: the system may keep them elsewhere.
+    /// Use the full defaults search because the system may keep managed settings outside the saved domain.
     static func restriction(in defaults: UserDefaults) -> Restriction {
         if ProtectedSettings.ignoresArgument(for: key) { return .argument }
-        return disables(defaults.dictionary(forKey: key)?["disableExternalAI"]) ? .organization : .none
+        guard let raw = defaults.object(forKey: key) else { return .none }
+        guard let managed = raw as? [String: Any] else { return .organization }
+        return disables(managed["disableExternalAI"]) ? .organization : .none
     }
 
     /// Whether a managed `disableExternalAI` value turns external AI off. On: true, 1 or "true". Off: false, 0 or

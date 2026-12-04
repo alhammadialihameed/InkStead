@@ -34,11 +34,12 @@ final class ManagedAndSharedSettingsTests: XCTestCase {
             })
     }
 
-    /// Without the argument, managed settings are read as before: on, off, missing and damaged.
-    func testManagedSettingsAreReadAsBeforeWithoutTheArgument() {
+    /// Without the argument, the managed value determines the restriction, including when it is damaged.
+    func testManagedSettingsDetermineTheRestrictionWithoutTheArgument() {
         let cases: [(managed: Any?, expected: AIManaged.Restriction)] = [
             (nil, .none), (["disableExternalAI": true], .organization), (["disableExternalAI": false], .none),
-            (["other": true], .none), ("damaged", .none),
+            (["other": true], .none), ("damaged", .organization), (["disableExternalAI"], .organization),
+            (1, .organization), (Data([1]), .organization),
             // A value that isn't a Bool still counts: "true" and 1 turn external AI off, "false" and 0 don't, and
             // anything else that is there restricts (the safe side). Control: before, all of these left it on.
             (["disableExternalAI": "true"], .organization), (["disableExternalAI": 1], .organization),
