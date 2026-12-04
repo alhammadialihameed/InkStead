@@ -25,3 +25,17 @@ class ReaderCommentsTest(unittest.TestCase):
         switch = reader_method("Pdf", "switchKind")
         self.assertIn("this.editing = withNote(fresh, h.note);", switch)
         self.assertIn("this.editColor = fresh.color;", switch)
+
+    def test_background_save_advances_the_editors_own_values_and_clears_the_conflict(self):
+        for reader in ("Pdf", "Epub"):
+            with self.subTest(reader=reader):
+                background = reader_method(reader, "onBackground")
+                self.assertIn("if (this.keepComment() === 'saved')", background)
+                self.assertIn("const updated = withNote(h, this.noteText);", background)
+                self.assertIn("updated.color = this.editColor;", background)
+                self.assertIn("this.editing = updated;", background)
+                self.assertIn("this.clearCommentConflict();", background)
+                self.assertNotIn("freshHighlight", background)
+                clear = reader_method(reader, "clearCommentConflict")
+                self.assertIn("this.commentConflictNote = undefined;", clear)
+                self.assertIn("this.showOtherComment = false;", clear)

@@ -321,12 +321,15 @@ export struct PdfReader {
   }
 
   onBackground(): void {
+    const h = this.editing;
     if (this.keepComment() === 'saved') {
-      // Saved: the editor goes on from what is stored now.
-      const h = this.editing;
       if (h !== undefined) {
-        this.editing = this.session?.freshHighlight(h) ?? h;
+        // A synced field the person hasn't seen must not become the baseline of their edit.
+        const updated = withNote(h, this.noteText);
+        updated.color = this.editColor;
+        this.editing = updated;
       }
+      this.clearCommentConflict();
     }
     this.session?.saveNow();
   }
@@ -2225,6 +2228,11 @@ export struct PdfReader {
     if (r !== 'changed') {
       this.toast($r('app.string.comment_not_saved'));
     }
+  }
+
+  private clearCommentConflict(): void {
+    this.commentConflictNote = undefined;
+    this.showOtherComment = false;
   }
 
   /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */

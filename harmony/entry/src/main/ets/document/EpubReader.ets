@@ -307,11 +307,15 @@ export struct EpubReader {
   }
 
   onBackground(): void {
+    const h = this.editing;
     if (this.keepComment() === 'saved') {
-      const h = this.editing;
       if (h !== undefined) {
-        this.editing = this.session?.freshHighlight(h) ?? h;
+        // A synced field the person hasn't seen must not become the baseline of their edit.
+        const updated = withNote(h, this.noteText);
+        updated.color = this.editColor;
+        this.editing = updated;
       }
+      this.clearCommentConflict();
     }
     this.session?.save();
   }
@@ -1290,6 +1294,11 @@ export struct EpubReader {
       this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
     }
     return r;
+  }
+
+  private clearCommentConflict(): void {
+    this.commentConflictNote = undefined;
+    this.showOtherComment = false;
   }
 
   /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */
