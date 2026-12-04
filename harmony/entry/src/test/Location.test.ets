@@ -15,6 +15,7 @@ import {
   subfolderPath
 } from '../main/ets/location/LocationModel';
 import { StubLibrary } from '../main/ets/core/StubCore';
+import { ClosedLibraryRecovery } from '../main/ets/location/ClosedLibraryRecovery';
 
 function status(notLocal: string[], waiting: string[]): CloudFolderStatus {
   const s: CloudFolderStatus = { notLocal: notLocal, waiting: waiting };
@@ -22,6 +23,34 @@ function status(notLocal: string[], waiting: string[]): CloudFolderStatus {
 }
 
 export default function locationTest() {
+  describe('ClosedLibraryRecovery', () => {
+    it('retryWaitsForFolderPermissionAndIgnoresConcurrentActions', 0, async () => {
+      const recovery = new ClosedLibraryRecovery();
+      const calls: string[] = [];
+      let finishActivation: () => void = () => {};
+      const activate = (): Promise<void> => {
+        calls.push('activate');
+        return new Promise<void>((resolve) => {
+          finishActivation = () => resolve();
+        });
+      };
+      const reopen = (): void => {
+        calls.push('reopen');
+      };
+      const retry = recovery.retry(activate, reopen);
+      await recovery.retry(activate, reopen);
+      await recovery.run(() => {
+        calls.push('tablet');
+      });
+      expect(calls.join()).assertEqual('activate');
+      finishActivation();
+      await retry;
+      expect(calls.join()).assertEqual('activate,reopen');
+      await recovery.retry(undefined, reopen);
+      expect(calls.join()).assertEqual('activate,reopen,reopen');
+    });
+  });
+
   describe('LocationModel', () => {
     it('readsThePathOfAPickerUri', 0, () => {
       expect(pathFromFileUri('file://docs/storage/Users/currentUser/Documents/Inkstead'))

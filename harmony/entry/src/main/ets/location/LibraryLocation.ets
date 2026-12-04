@@ -94,37 +94,47 @@ export class LibraryLocation {
 
   /**
    * At start, before the library opens: activates the persisted permission of the picked
-   * folder. When that fails and the folder cannot be read, the library on this tablet stands in
-   * for this run and the page offers to pick the folder again. Never rejects.
+   * folder. When the folder cannot be read, the closed screen offers ways to recover. Never rejects.
    */
   static async activateAtStart(): Promise<void> {
     if (!DeviceSettings.libraryInCloudFolder()) {
       return;
     }
-    const uri = DeviceSettings.libraryUri();
-    let activated = false;
-    if (uri.length > 0 && canAuthorizeFolders()) {
-      try {
-        await Promise.race<void>([
-          fileShare.activatePermission([readWrite(uri)]),
-          new Promise<void>((_resolve, reject) => {
-            setTimeout(() => reject(new Error('timed out')), ACTIVATE_TIMEOUT_MS);
-          })
-        ]);
-        activated = true;
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'location: activatePermission failed: %{public}s', errorText(e));
-      }
-    }
-    LibraryLocation.permissionKept = activated;
+    await LibraryLocation.activatePickedFolder();
     const reachable = isDirectory(DeviceSettings.libraryPath());
     // Only before the library opens: once it's open, what's shown comes from that library, not from this check
-    // (STUB-2). A library opened earlier (a reminder sync) isn't reopened here.
+    // (STUB-2).
     if (!isLibraryOpen()) {
       setLibraryFolderUnreachable(!reachable);
     }
     if (!reachable) {
       hilog.warn(0x0000, 'Inkstead', 'location: the library folder is out of reach');
+    }
+  }
+
+  /** One activation attempt before startup or Try again. An already readable folder can still open on failure. */
+  static async activatePickedFolder(): Promise<void> {
+    LibraryLocation.permissionKept = await LibraryLocation.activatePermission(DeviceSettings.libraryUri());
+  }
+
+  private static async activatePermission(uri: string): Promise<boolean> {
+    if (uri.length === 0 || !canAuthorizeFolders()) {
+      return false;
+    }
+    let timer: number = -1;
+    try {
+      await Promise.race<void>([
+        fileShare.activatePermission([readWrite(uri)]),
+        new Promise<void>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('timed out')), ACTIVATE_TIMEOUT_MS);
+        })
+      ]);
+      return true;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'location: activatePermission failed: %{public}s', errorText(e));
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

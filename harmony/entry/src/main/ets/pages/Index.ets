@@ -26,6 +26,7 @@ import {
 } from '../core/CoreBridge';
 import { InkButton, InkButtonVariant } from 'inkdesign';
 import { ClosedScreen, ClosedScreenActions } from '../core/LibraryChoice';
+import { ClosedLibraryRecovery } from '../location/ClosedLibraryRecovery';
 import { LibraryLocation, PickedFolder } from '../location/LibraryLocation';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
@@ -108,6 +109,7 @@ struct Index {
   @State showSettings: boolean = false;
   /** STUB-1: the library couldn't be opened, so only that message shows, with Try again. */
   @State libraryClosed: boolean = false;
+  private libraryRecovery: ClosedLibraryRecovery = new ClosedLibraryRecovery();
   /** The page open inside Settings: '', 'pen', 'notes' or 'audio'. */
   @State settingsPage: string = '';
   /** UI-15: the first run, until it is finished or skipped; Settings › General shows it again. */
@@ -335,16 +337,23 @@ struct Index {
   }
 
   private tryLibraryAgain(): void {
-    if (!this.closedScreen().tapTryAgain()) {
+    const activate = DeviceSettings.libraryInCloudFolder() ? (): Promise<void> => LibraryLocation.activatePickedFolder()
+      : undefined;
+    this.libraryRecovery.retry(activate, () => {
+      if (!this.closedScreen().tapTryAgain()) {
+        this.toast($r('app.string.library_still_closed'));
+        return;
+      }
+      this.libraryOpened();
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'library retry failed: %{public}s', errorText(e));
       this.toast($r('app.string.library_still_closed'));
-      return;
-    }
-    this.libraryOpened();
+    });
   }
 
   private chooseLibraryFolderAgain(): void {
-    this.closedScreen().tapChooseFolder().then((opened: boolean) => {
-      if (opened) {
+    this.libraryRecovery.run(async (): Promise<void> => {
+      if (await this.closedScreen().tapChooseFolder()) {
         this.libraryOpened();
       }
     }).catch((e: Error) => {
@@ -353,15 +362,15 @@ struct Index {
   }
 
   private useTabletLibrary(): void {
-    try {
+    this.libraryRecovery.run(() => {
       if (this.closedScreen().tapUseTablet()) {
         this.libraryOpened();
         // The folder's library isn't open; Settings › Library location says so too.
         this.toast($r('app.string.library_tablet_open'));
       }
-    } catch (e) {
+    }).catch((e: Error) => {
       this.toast($r('app.string.library_not_switched', errorText(e)));
-    }
+    });
   }
 
   /** The library is open after the closed screen: the app starts as it would have. */
