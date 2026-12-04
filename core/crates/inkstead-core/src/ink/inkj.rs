@@ -3,6 +3,7 @@
 //! The `.inkj` page file: an open, versioned JSON format, one file per page.
 //! The full description is in `docs/formats/ink-format.md`.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -230,14 +231,19 @@ impl InkjFile {
             return Err(format_error(path, "page id does not match the file name"));
         }
         decode_strokes(file.strokes, path)?;
-        if file.objects.iter().any(|object| {
-            object.get("type").and_then(Value::as_str) == Some("checkbox")
-                && !object
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| ObjectId::parse(id).is_ok())
-        }) {
-            return Err(format_error(path, "checkbox has no valid object id"));
+        let mut ids = HashMap::new();
+        for object in &file.objects {
+            let checkbox = object.get("type").and_then(Value::as_str) == Some("checkbox");
+            let id = object.get("id").and_then(Value::as_str);
+            if checkbox && !id.is_some_and(|id| ObjectId::parse(id).is_ok()) {
+                return Err(format_error(path, "checkbox has no valid object id"));
+            }
+            if let Some(id) = id
+                && let Some(previous_checkbox) = ids.insert(id, checkbox)
+                && (checkbox || previous_checkbox)
+            {
+                return Err(format_error(path, format!("checkbox id {id} is shared")));
+            }
         }
         Ok(file.objects)
     }

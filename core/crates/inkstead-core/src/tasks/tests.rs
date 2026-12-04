@@ -1033,6 +1033,8 @@ fn a_reminder_on_a_page_with_invalid_strokes_is_unknown() {
     for (field, value) in [
         ("encoding", serde_json::json!("unsupported")),
         ("layout", serde_json::json!(["x"])),
+        ("pts", serde_json::json!([1, 2])),
+        ("pts", serde_json::json!([i64::MAX, 0, 0, 0, 0, 0])),
     ] {
         let mut stroke = example["strokes"][0].clone();
         stroke[field] = value;
@@ -1071,6 +1073,27 @@ fn a_reminder_with_a_damaged_checkbox_id_is_unknown() {
             .reminder_task(&reminder.library_id, &reminder.task_id)
             .unwrap();
         assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+        let list = lib.reminders_checked(0, 10).unwrap();
+        assert!(list.reminders.is_empty(), "{list:?}");
+    }
+}
+
+#[test]
+fn a_reminder_with_a_duplicate_checkbox_id_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    let original: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&page).unwrap()).unwrap();
+    for kind in ["checkbox", "text"] {
+        let mut invalid = original.clone();
+        let mut duplicate = invalid["objects"][0].clone();
+        duplicate["type"] = serde_json::json!(kind);
+        invalid["objects"].as_array_mut().unwrap().push(duplicate);
+        std::fs::write(&page, invalid.to_string()).unwrap();
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{kind}: {result:?}");
         let list = lib.reminders_checked(0, 10).unwrap();
         assert!(list.reminders.is_empty(), "{list:?}");
     }
