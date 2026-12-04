@@ -32,7 +32,12 @@ class SafTree(private val context: Context) : TreeStore {
             null,
             null,
         )?.use { c ->
-            while (c.moveToNext()) out[c.getString(1)] = c.getString(0)
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val name = c.getString(1)
+                if (id == null || name == null) throw IllegalStateException("The backup folder returned a file without an ID or name.")
+                out[name] = id
+            }
         } ?: throw IllegalStateException("The backup folder can't be reached.")
         return out
     }
@@ -51,9 +56,10 @@ class SafTree(private val context: Context) : TreeStore {
             val created = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name) ?: return null
             val id = DocumentsContract.getDocumentId(created)
             // The name the provider really gave it: some answer a taken name with "name (1)".
-            val given = resolver.query(created, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
-                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            return id to given
+            return createdTreeDocument(id) {
+                resolver.query(created, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                    ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }
         }
 
         override fun write(id: String, file: File) {
@@ -71,10 +77,6 @@ class SafTree(private val context: Context) : TreeStore {
         val id = children(tree)[name] ?: return false
         resolver.openInputStream(docUri(tree, id))?.use { input -> dest.outputStream().use { input.copyTo(it) } } ?: return false
         return true
-    }
-
-    override fun delete(tree: String, name: String) {
-        children(tree)[name]?.let { DocumentsContract.deleteDocument(resolver, docUri(tree, it)) }
     }
 
     companion object {

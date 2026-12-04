@@ -157,8 +157,6 @@ interface TreeStore {
 
     /** Copies [name] out to the local [dest]; false when it is not there. */
     fun copyOut(tree: String, name: String, dest: java.io.File): Boolean
-
-    fun delete(tree: String, name: String)
 }
 
 /** Backup file names: `Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip`, `.zip.age` when encrypted. */
@@ -186,8 +184,8 @@ object BackupNames {
 
 /**
  * Backups to a document tree (SYN-19): the core writes the backup into a folder of the app's,
- * this copies it into the tree (key files first, the zip last), and the core says which old
- * backups to delete there. Restoring copies the backup out again for the core.
+ * this copies it into the tree (key files first, the zip last), and tells the core the result.
+ * Restoring copies the backup out again for the core.
  */
 object FolderBackup {
     /**

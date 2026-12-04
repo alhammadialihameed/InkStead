@@ -26,6 +26,10 @@ interface TreeDocs {
     fun rename(id: String, name: String): Boolean
 }
 
+/** Keep the created document's ID even when the provider fails to read its name. */
+internal fun createdTreeDocument(id: String, queryName: () -> String?): Pair<String, String?> =
+    id to runCatching(queryName).getOrNull()
+
 /** A name that is in the folder already: nothing was copied over it. */
 class AlreadyThere(val name: String) :
     IllegalStateException("A backup with this name is already in the folder. Nothing was replaced. Try again in a minute.")

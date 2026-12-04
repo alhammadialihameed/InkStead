@@ -6,12 +6,14 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 /**
  * A backup never replaces or deletes a file that was in the picked folder: a taken name copies nothing, and a failed
@@ -27,6 +29,10 @@ class TreeCopyTest {
         var nextId = 0
         var creates = 0
         var failList = false
+        var refuseCreate = false
+        var failNameQuery = false
+        var deleteError: Exception? = null
+        var renameError: Exception? = null
         var failWrite = false
         var failDelete = false
         var failRename = false
@@ -47,9 +53,14 @@ class TreeCopyTest {
 
         override fun create(name: String): Pair<String, String?>? {
             creates++
+            if (refuseCreate) return null
             val given = if (name in takenLater || names.containsValue(name)) "$name (1)" else name
             val answered = if (answersNfd) java.text.Normalizer.normalize(given, java.text.Normalizer.Form.NFD) else given
-            return put(answered, ByteArray(0)) to answered
+            val id = put(answered, ByteArray(0))
+            return createdTreeDocument(id) {
+                if (failNameQuery) throw SecurityException("The folder blocked its name query.")
+                answered
+            }
         }
 
         override fun write(id: String, file: File) {
@@ -58,6 +69,7 @@ class TreeCopyTest {
         }
 
         override fun delete(id: String): Boolean {
+            deleteError?.let { throw it }
             if (failDelete) return false
             names.remove(id)
             bytes.remove(id)
@@ -65,6 +77,7 @@ class TreeCopyTest {
         }
 
         override fun rename(id: String, name: String): Boolean {
+            renameError?.let { throw it }
             if (failRename || id !in names) return false
             names[id] = name
             return true
@@ -159,6 +172,71 @@ class TreeCopyTest {
         // Only the older backup is left, as it was.
         assertEquals(listOf("Inkstead-Library-2026-12-02T0300.zip.age"), folder.names.values.toList())
         assertArrayEquals(byteArrayOf(5), folder.named("Inkstead-Library-2026-12-02T0300.zip.age"))
+    }
+
+    @Test
+    fun aRefusedCreateFailsBeforeWriting() {
+        val folder = Folder().apply { refuseCreate = true }
+        val error = assertThrows(IllegalStateException::class.java) {
+            TreeCopy(folder).copyIn(file("b.zip", "zip"), "b.zip")
+        }
+        assertEquals("The backup folder does not take new files.", error.message)
+        assertEquals(1, folder.creates)
+        assertTrue(folder.names.isEmpty())
+    }
+
+    @Test
+    fun aThrowingNameQueryStillLetsTheCopyRemoveTheCreatedDocument() {
+        val folder = Folder().apply { failNameQuery = true }
+        val name = "Inkstead-Library-2026-12-03T0300.zip"
+        folder.put("notes.txt", byteArrayOf(7))
+        val error = assertThrows(IllegalStateException::class.java) {
+            TreeCopy(folder).copyIn(file("b.zip", "zip"), name)
+        }
+        assertTrue(error.message!!.contains("didn't say what it named the new file"))
+        assertEquals(1, folder.creates)
+        assertEquals(listOf("notes.txt"), folder.names.values.toList())
+        assertArrayEquals(byteArrayOf(7), folder.named("notes.txt"))
+    }
+
+    @Test
+    fun aThrowingDeleteStillLetsTheCopyRenameToPart() {
+        val folder = Folder().apply {
+            failWrite = true
+            deleteError = SecurityException("The folder blocked deletion.")
+        }
+        val error = assertThrows(IllegalStateException::class.java) {
+            TreeCopy(folder).copyIn(file("b.zip", "zip"), "b.zip")
+        }
+        assertTrue(error.message!!.contains("b.zip.part"))
+        assertEquals(listOf("b.zip.part"), folder.names.values.toList())
+    }
+
+    @Test
+    fun aThrowingRenameReportsTheUnchangedDocumentName() {
+        val folder = Folder().apply {
+            failWrite = true
+            failDelete = true
+            renameError = IOException("The folder blocked rename.")
+        }
+        val error = assertThrows(IllegalStateException::class.java) {
+            TreeCopy(folder).copyIn(file("b.zip", "zip"), "b.zip")
+        }
+        assertTrue(error.message!!.contains("(b.zip)"))
+        assertEquals("The folder is full.", error.cause?.message)
+        assertEquals(listOf("b.zip"), folder.names.values.toList())
+    }
+
+    @Test
+    fun whenNeitherDeleteNorRenameWorksUndoAllReportsTheRemainingFile() {
+        val folder = Folder().apply {
+            failDelete = true
+            failRename = true
+        }
+        val copy = TreeCopy(folder)
+        copy.copyIn(file("b.zip", "zip"), "b.zip")
+        assertEquals(listOf("b.zip"), copy.undoAll())
+        assertArrayEquals("zip".toByteArray(), folder.named("b.zip"))
     }
 
     @Test
