@@ -44,6 +44,11 @@ export default function closedLibraryTest() {
       expect(notOpen(() => lib.id())).assertTrue();
     });
 
+    it('anOptionalMemberAlsoRefusesTheRead', 0, () => {
+      const lib: InkLibrary = new ClosedLibrary();
+      expect(notOpen(() => lib.keptFonts?.())).assertTrue();
+    });
+
     it('nothingIsSavedIntoMemory', 0, () => {
       const lib: InkLibrary = new ClosedLibrary();
       expect(notOpen(() => lib.createNote('', 'CANARY-TEXT'))).assertTrue();
@@ -82,6 +87,25 @@ export default function closedLibraryTest() {
       }
       expect(thrown).assertFalse();
       expect(refused).assertTrue();
+    });
+
+    it('anEmptyFailureMessageStillMarksTheLibraryClosed', 0, () => {
+      const closed = openOrClosed(true, () => {
+        throw new Error('');
+      }, () => StubLibrary.withSamples());
+      expect(closed.lib instanceof ClosedLibrary).assertTrue();
+      expect(closed.failure).assertEqual('unknown');
+    });
+
+    it('aNonCloudOpenFailureDoesNotMarkThePickedFolderLost', 0, () => {
+      let lost = false;
+      const closed = openOrClosed(true, () => openInPlace(false, false, () => {
+        throw new Error('device library unavailable');
+      }, () => {
+        lost = true;
+      }), () => StubLibrary.withSamples());
+      expect(closed.lib instanceof ClosedLibrary).assertTrue();
+      expect(lost).assertFalse();
     });
 
     it('theTabletLibraryOpensOnlyOnItsTap', 0, async () => {
