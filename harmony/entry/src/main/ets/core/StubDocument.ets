@@ -93,15 +93,37 @@ export type InkPageFactory = () => InkPage;
 /** Called with the note path and the Markdown an excerpt appends. */
 export type ExcerptSink = (notePath: string, markdown: string) => void;
 
+function cloneDocRects(rects: DocRect[]): DocRect[] {
+  return rects.map((r: DocRect): DocRect => ({ x: r.x, y: r.y, width: r.width, height: r.height }));
+}
+
+function cloneHighlight(h: Highlight): Highlight {
+  return {
+    id: h.id,
+    page: h.page,
+    rects: cloneDocRects(h.rects),
+    cfi: h.cfi,
+    quote: h.quote,
+    color: h.color,
+    note: h.note,
+    createdMs: h.createdMs,
+    kind: h.kind
+  };
+}
+
 class StubHighlights {
-  list: Highlight[] = [];
+  private list: Highlight[] = [];
+
+  all(): Highlight[] {
+    return this.list.map((h: Highlight) => cloneHighlight(h));
+  }
 
   add(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,
     color: string, note: string, kind: string = 'highlight'): Highlight {
     const h: Highlight = {
       id: newDocId('h'),
       page: page === undefined ? null : page,
-      rects: rects.slice(),
+      rects: cloneDocRects(rects),
       cfi: cfi === undefined ? null : cfi,
       quote: quote,
       color: color,
@@ -110,7 +132,7 @@ class StubHighlights {
       kind: kind
     };
     this.list.push(h);
-    return h;
+    return cloneHighlight(h);
   }
 
   update(id: string, color: string, note: string): void {
@@ -386,7 +408,7 @@ export class StubPdfDocument implements InkDocument {
   }
 
   highlights(): Highlight[] {
-    return this.notes.list.slice();
+    return this.notes.all();
   }
 
   addHighlight(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,
@@ -706,7 +728,7 @@ export class StubEpubDocument implements InkDocument {
   }
 
   highlights(): Highlight[] {
-    return this.notes.list.slice();
+    return this.notes.all();
   }
 
   addHighlight(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,

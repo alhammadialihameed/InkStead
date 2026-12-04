@@ -414,6 +414,34 @@ export default function documentTest() {
       expect(threw).assertTrue();
     });
 
+    it('pdfHighlightSnapshotsKeepTheirOwnNoteAndGeometry', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const added = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      const listed = doc.highlights()[0];
+      doc.updateHighlight(added.id, '#7FD6A0FF', 'Newer');
+      expect(added.note).assertEqual('First');
+      expect(listed.note).assertEqual('First');
+      expect(doc.highlights()[0].note).assertEqual('Newer');
+
+      rects[0].x = 0;
+      added.rects[0].x = 1;
+      listed.rects[0].x = 2;
+      expect(doc.highlights()[0].rects[0].x).assertEqual(72);
+    });
+
+    it('epubHighlightSnapshotsKeepTheirOwnNoteAndColor', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('A Short History of Timekeeping.epub');
+      const added = doc.addHighlight(null, [], 'epubcfi(/6/2)', 'Time', '#FFE14DFF', 'First');
+      const listed = doc.highlights()[0];
+      expect(doc.updateHighlightIf(added.id, '', 'Newer', listed.note)).assertTrue();
+      doc.updateHighlightColor(added.id, '#7FD6A0FF');
+      expect(added.note).assertEqual('First');
+      expect(listed.color).assertEqual('#FFE14DFF');
+      expect(doc.highlights()[0].note).assertEqual('Newer');
+      expect(doc.highlights()[0].color).assertEqual('#7FD6A0FF');
+    });
+
     it('highlightEditKeepsANoteChangedOnAnotherDevice', 0, () => {
       const lib = StubLibrary.withSamples();
       const doc = lib.openDocument('Cell biology.pdf');
