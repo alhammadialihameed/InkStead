@@ -37,7 +37,7 @@ pub enum UnreadReason {
     Folder,
     /// A note, todo file or notebook that couldn't be read.
     Unreadable,
-    /// A notebook with a page, or its book file, that couldn't be read.
+    /// A notebook with a missing page, or a page or book file that couldn't be read or parsed.
     Partial,
     /// An encrypted note or notebook: not read here, so its tasks aren't known.
     Protected,
@@ -284,8 +284,18 @@ pub fn notebook_page_tasks(
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
         return Vec::new();
     };
+    notebook_page_tasks_from_value(path, page_id, &value, page_day, recognized)
+}
+
+fn notebook_page_tasks_from_value(
+    path: &str,
+    page_id: &str,
+    value: &serde_json::Value,
+    page_day: Option<&str>,
+    recognized: Option<&[u8]>,
+) -> Vec<TaskItem> {
     let mut boxes = Vec::new();
-    collect_checkboxes(&value, &mut boxes);
+    collect_checkboxes(value, &mut boxes);
     let objects: Vec<&serde_json::Map<String, serde_json::Value>> = value
         .get("objects")
         .and_then(|o| o.as_array())
@@ -478,8 +488,12 @@ impl Library {
             },
             ItemKind::Notebook => {
                 let mut out = Vec::new();
-                let days = match std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE)) {
-                    Ok(b) => notebook::page_days(&b),
+                let book_path = abs.join(crate::doc::notebook::BOOK_FILE);
+                let mut pages = match std::fs::read(&book_path)
+                    .at(&book_path)
+                    .and_then(|bytes| crate::book::BookFile::parse(&bytes, &book_path))
+                {
+                    Ok(book) => notebook::page_days(book),
                     Err(_) => {
                         unread = worse(unread, UnreadReason::Partial);
                         Default::default()
@@ -512,6 +526,12 @@ impl Library {
                         unread = worse(unread, UnreadReason::Partial);
                         continue;
                     };
+                    // Even a page without the checkbox marker could be truncated.
+                    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+                        unread = worse(unread, UnreadReason::Partial);
+                        continue;
+                    };
+                    let day = pages.remove(page).flatten();
                     if bytes.windows(10).any(|w| w == b"\"checkbox\"") {
                         let recognized = match std::fs::read(abs.join(format!("{page}.text.json")))
                         {
@@ -522,14 +542,17 @@ impl Library {
                                 None
                             }
                         };
-                        out.extend(notebook_page_tasks(
+                        out.extend(notebook_page_tasks_from_value(
                             rel,
                             page,
-                            &bytes,
-                            days.get(page).map(String::as_str),
+                            &value,
+                            day.as_deref(),
                             recognized.as_deref(),
                         ));
                     }
+                }
+                if !pages.is_empty() {
+                    unread = worse(unread, UnreadReason::Partial);
                 }
                 out
             }

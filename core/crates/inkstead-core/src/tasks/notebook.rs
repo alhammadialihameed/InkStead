@@ -5,8 +5,11 @@
 //! recognized handwriting (`<page>.text.json`, AUD-12), and the day of the
 //! page when it is a planner day page (`plannerDate` `YYYY-MM-DD`).
 
+use std::collections::HashMap;
+
 use serde_json::Value;
 
+use crate::book::BookFile;
 use crate::objects::{ObjectKind, rect_of, text};
 
 /// How far from the box the text may start, pt.
@@ -215,21 +218,19 @@ fn rtl_text(s: &str) -> bool {
         .is_some_and(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
-/// The day of a page from `book.json`: its `plannerDate` when that is a
-/// day (`YYYY-MM-DD`), by page id.
-pub(super) fn page_days(book_json: &[u8]) -> std::collections::HashMap<String, String> {
-    let Ok(v) = serde_json::from_slice::<Value>(book_json) else {
-        return Default::default();
-    };
-    v.get("pages")
-        .and_then(Value::as_array)
+/// Every page listed in the book, with its `plannerDate` when that is a day (`YYYY-MM-DD`).
+pub(super) fn page_days(book: BookFile) -> HashMap<String, Option<String>> {
+    book.pages
         .into_iter()
-        .flatten()
-        .filter_map(|p| {
-            let id = p.get("id")?.as_str()?;
-            let date = p.get("plannerDate")?.as_str()?.trim();
-            chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
-            Some((id.to_owned(), date.to_owned()))
+        .map(|page| {
+            let day = page
+                .extra
+                .get("plannerDate")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|date| chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok())
+                .map(str::to_owned);
+            (page.id.to_string(), day)
         })
         .collect()
 }

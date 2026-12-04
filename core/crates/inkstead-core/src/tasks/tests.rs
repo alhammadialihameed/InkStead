@@ -871,6 +871,52 @@ fn a_todo_file_still_in_the_cloud_is_never_made_again() {
     );
 }
 
+fn notebook_reminder(lib: &Library) -> (std::path::PathBuf, Reminder) {
+    let item = lib.create_notebook_in("", "Lab").unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap())
+        .unwrap();
+    let page = book.page_ids()[0].clone();
+    {
+        let editor = book.open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        ed.add_object(
+            r#"{"type":"checkbox","x":40,"y":120,"w":14,"h":14,"task":{"reminder":"2030-01-01 09:00 UTC"}}"#,
+        )
+        .unwrap();
+        ed.save().unwrap();
+    }
+    let from = reminder_time("2026-01-01 00:00 UTC", "").unwrap();
+    let reminder = lib.reminders(from, 10).unwrap().remove(0);
+    (book.page_file(&page), reminder)
+}
+
+#[test]
+fn a_reminder_on_a_damaged_notebook_page_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    // Truncation can leave the checkbox marker intact or remove it.
+    for damaged in [r#"{"objects":[{"type":"checkbox""#, r#"{"objects":["#] {
+        std::fs::write(&page, damaged).unwrap();
+        let result = lib
+            .reminder_task(&reminder.library_id, &reminder.task_id)
+            .unwrap();
+        assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+    }
+}
+
+#[test]
+fn a_reminder_on_a_missing_notebook_page_is_unknown() {
+    let (_d, _a, lib) = lib();
+    let (page, reminder) = notebook_reminder(&lib);
+    // The page is still listed in book.json.
+    std::fs::remove_file(page).unwrap();
+    let result = lib
+        .reminder_task(&reminder.library_id, &reminder.task_id)
+        .unwrap();
+    assert!(matches!(result, ReminderTask::Unknown), "{result:?}");
+}
+
 /// R-15: a reminder whose task is in a file that can't be read is unknown, never gone, so its reminder is kept.
 #[cfg(unix)]
 #[test]
