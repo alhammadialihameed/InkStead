@@ -42,7 +42,7 @@ use crate::ids::{LayerId, PageId, StrokeId};
 use crate::ink::geometry::{self, Transform};
 use crate::ink::{InkPoint, Stroke, StrokeStyle, Tool, svg};
 use crate::objects::{self as obj, CanvasObject, ObjectJson, ObjectKind};
-use crate::util::{now_ms, write_if_changed};
+use crate::util::now_ms;
 
 type P = (f64, f64);
 
@@ -1457,8 +1457,8 @@ impl PageEditor {
 
     /// Writes only the SVG preview, when its content changed.
     pub fn write_svg(&self) -> Result<()> {
-        write_if_changed(&svg_path(&self.page.path()), self.svg().as_bytes())?;
-        Ok(())
+        self.page
+            .write_file(&svg_path(&self.page.path()), self.svg().as_bytes())
     }
 }
 
@@ -1671,13 +1671,16 @@ impl PendingSave {
     /// content changed, and the version.
     pub fn write(self) -> Result<()> {
         self.flush.write(&self.log)?;
+        let doc = crate::doc::page::page_doc_id(&self.inkj.page.id);
         let json = self.inkj.to_json();
-        write_if_changed(&self.path, json.as_bytes())?;
+        self.log
+            .write_document_file(&doc, &self.path, json.as_bytes())?;
         self.log.wrote_file(&self.path, json.as_bytes());
         if let Some((history, doc)) = &self.history {
             let _ = history.saved(doc, &json);
         }
-        write_if_changed(&self.svg_path, self.svg.render().as_bytes())?;
+        self.log
+            .write_document_file(&doc, &self.svg_path, self.svg.render().as_bytes())?;
         Ok(())
     }
 }

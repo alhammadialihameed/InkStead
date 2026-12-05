@@ -16,7 +16,7 @@ use yrs::updates::encoder::Encode;
 use yrs::{Doc, OffsetKind, Options, Origin, ReadTxn, StateVector, Transact, Update};
 
 use crate::error::{Error, Result};
-use log::{CrdtLog, RecordKind};
+use log::{CrdtLog, Protection, RecordKind};
 
 /// Transaction origins (SYN-01). They let the core tell its own edits from
 /// remote ones, for undo and to avoid echoing updates back.
@@ -45,7 +45,10 @@ const LOG_OBSERVER: &str = "inkstead-log";
 /// Loads a stored document without root types, for its state vector or to
 /// copy its state.
 pub(crate) fn load_plain(log: &CrdtLog, doc_id: &str) -> Result<Option<Doc>> {
-    let updates = log.read_doc(doc_id)?;
+    decode_stored_doc(doc_id, log.read_doc(doc_id)?)
+}
+
+pub(crate) fn decode_stored_doc(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<Option<Doc>> {
     if updates.is_empty() {
         return Ok(None);
     }
@@ -74,6 +77,13 @@ pub(crate) fn stored_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVe
     })
 }
 
+pub(crate) fn update_state_vector(doc_id: &str, updates: Vec<Vec<u8>>) -> Result<StateVector> {
+    Ok(match decode_stored_doc(doc_id, updates)? {
+        Some(doc) => doc.transact().state_vector(),
+        None => StateVector::default(),
+    })
+}
+
 /// True when `now` has changes that `then` does not.
 pub(crate) fn is_ahead(now: &StateVector, then: &StateVector) -> bool {
     now.iter().any(|(client, clock)| *clock > then.get(client))
@@ -92,17 +102,22 @@ pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>
 /// records one by one under `sealed:<doc>`. Works while locked; plain
 /// records of an encrypted note not sealed yet are not sent.
 pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
-    if log.vault().is_sealed(doc_id) {
-        let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
-        return Ok(log
-            .sealed_records(doc_id)?
-            .into_iter()
-            .map(|r| (wire.clone(), r))
-            .collect());
+    if log.protection(doc_id, true)? == Protection::Plain {
+        let state = stored_state(log, doc_id)?;
+        if log.protection(doc_id, true)? == Protection::Plain {
+            return Ok(state
+                .into_iter()
+                .map(|data| (doc_id.to_owned(), data))
+                .collect());
+        }
     }
-    Ok(stored_state(log, doc_id)?
-        .map(|s| vec![(doc_id.to_owned(), s)])
-        .unwrap_or_default())
+    let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+    // Pack proofs are published in the synced marks.
+    Ok(log
+        .sealed_records(doc_id)?
+        .into_iter()
+        .map(|data| (wire.clone(), data))
+        .collect())
 }
 
 /// A Yrs document together with the updates not yet written to the log.

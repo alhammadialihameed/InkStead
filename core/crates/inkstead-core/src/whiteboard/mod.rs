@@ -9,14 +9,11 @@
 //! apps ask only for what is in view ([`crate::edit::PageEditor::strokes_in`])
 //! even on a board with hundreds of thousands of strokes.
 
-use std::sync::Arc;
-
 use yrs::Transact;
 
 use crate::book::PageEntry;
 use crate::crdt::origin;
 use crate::doc::notebook::{Notebook, PageSummary, insert_page};
-use crate::doc::page::Page;
 use crate::edit::PageEditor;
 use crate::error::Result;
 use crate::ids::PageId;
@@ -37,13 +34,7 @@ impl Notebook {
         let at = at.min(live.len());
         let order = self.key_at(&live, at)?;
         let id = PageId::generate();
-        let page = Page::create(
-            Arc::clone(&self.log),
-            id.clone(),
-            self.page_file(&id),
-            None,
-            None,
-        )?;
+        let page = self.create_owned_page(&id, None, None)?;
         PageEditor::new(page, "blank", false).save()?;
         let entry = PageEntry {
             id: id.clone(),

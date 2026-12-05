@@ -16,10 +16,11 @@
 pub(crate) mod files;
 mod library;
 mod locked;
+pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -159,8 +160,14 @@ struct State {
     sealed: HashSet<String>,
     /// Ids of encrypted notebooks and of their pages.
     sealed_books: HashSet<String>,
+    /// Notebook documents that own pages seen in records, files or live notebooks.
+    page_notebooks: HashMap<String, String>,
+    /// Live paths from the manifest, with notebook paths also learned on open.
+    file_owners: HashMap<std::path::PathBuf, String>,
     /// Ids of encrypted notebooks, from the synced setting.
     notebooks: HashSet<String>,
+    /// Absolute paths of the folders whose descendants require encryption.
+    encrypted_folders: HashSet<std::path::PathBuf>,
     /// Folders of encrypted notebooks (absolute).
     sealed_dirs: HashSet<std::path::PathBuf>,
     /// Where decrypted copies for the apps go (app-private storage).
@@ -425,6 +432,17 @@ impl Vault {
         self.read().notebooks.clone()
     }
 
+    pub(crate) fn set_encrypted_folders(&self, dirs: HashSet<std::path::PathBuf>) {
+        self.write().encrypted_folders = dirs;
+    }
+
+    pub(crate) fn in_encrypted_folder(&self, dir: &Path) -> bool {
+        self.read()
+            .encrypted_folders
+            .iter()
+            .any(|folder| dir.starts_with(folder))
+    }
+
     pub(crate) fn set_sealed_dirs(&self, dirs: HashSet<std::path::PathBuf>) {
         self.write().sealed_dirs = dirs;
     }
@@ -445,6 +463,20 @@ impl Vault {
             .any(|d| path != d && path.starts_with(d))
     }
 
+    pub(crate) fn set_file_owners(&self, owners: HashMap<std::path::PathBuf, String>) {
+        self.write().file_owners = owners;
+    }
+
+    pub(crate) fn remember_file_owner(&self, path: &Path, doc: &str) {
+        self.write()
+            .file_owners
+            .insert(path.to_owned(), doc.to_owned());
+    }
+
+    pub(crate) fn file_owner(&self, path: &Path) -> Option<String> {
+        self.read().file_owners.get(path).cloned()
+    }
+
     pub(crate) fn set_mirror_root(&self, root: Option<std::path::PathBuf>) {
         self.write().mirror_root = root;
     }
@@ -453,12 +485,46 @@ impl Vault {
         self.read().mirror_root.clone()
     }
 
-    pub(crate) fn set_sealed_books(&self, keys: HashSet<String>) {
-        self.write().sealed_books = keys;
+    pub(crate) fn sealed_book_keys(&self) -> HashSet<String> {
+        self.read().sealed_books.clone()
+    }
+
+    pub(crate) fn refresh_sealed_book_keys(&self, keys: HashSet<String>, opened: &HashSet<String>) {
+        let mut state = self.write();
+        state.sealed_books.retain(|key| !opened.contains(key));
+        state.sealed_books.extend(keys);
     }
 
     pub(crate) fn add_sealed_book_key(&self, key: &str) {
         self.write().sealed_books.insert(key.to_owned());
+    }
+
+    pub(crate) fn remember_notebook_pages(&self, book_doc: &str, pages: &[crate::PageId]) {
+        if pages.is_empty() {
+            return;
+        }
+        let mut state = self.write();
+        for page in pages {
+            state
+                .page_notebooks
+                .insert(page.to_string(), book_doc.to_owned());
+        }
+    }
+
+    pub(crate) fn known_notebook_pages(&self) -> HashMap<String, String> {
+        self.read().page_notebooks.clone()
+    }
+
+    pub(crate) fn restore_notebook_pages(&self, pages: HashMap<String, String>) {
+        let mut state = self.write();
+        for (page, book) in pages {
+            state.page_notebooks.entry(page).or_insert(book);
+        }
+    }
+
+    pub(crate) fn notebook_of_page(&self, doc: &str) -> Option<String> {
+        let page = item_of(doc)?;
+        self.read().page_notebooks.get(page).cloned()
     }
 
     pub(crate) fn add_sealed(&self, item: &str) {
@@ -469,11 +535,19 @@ impl Vault {
         self.write().sealed.remove(item);
     }
 
+    /// Whether any known item is protected.
+    pub(crate) fn has_sealed(&self) -> bool {
+        let state = self.read();
+        !state.sealed.is_empty() || !state.sealed_books.is_empty() || !state.notebooks.is_empty()
+    }
+
     /// True when `doc_id`'s records are sealed.
     pub fn is_sealed(&self, doc_id: &str) -> bool {
         item_of(doc_id).is_some_and(|key| {
             let state = self.read();
-            state.sealed.contains(key) || state.sealed_books.contains(key)
+            state.sealed.contains(key)
+                || state.sealed_books.contains(key)
+                || state.notebooks.contains(key)
         })
     }
 
@@ -553,22 +627,6 @@ impl Vault {
         drop(state);
         self.touch();
         Ok(out)
-    }
-
-    /// Writes an encrypted note's text to `path`, unless the file already
-    /// holds that text (age output is random, so equal bytes can't be
-    /// compared). Returns the bytes written.
-    pub(crate) fn write_note(&self, path: &Path, text: &str) -> Result<Option<Vec<u8>>> {
-        if let Ok(existing) = std::fs::read(path)
-            && self
-                .decrypt_file(&existing, path)
-                .is_ok_and(|plain| plain == text.as_bytes())
-        {
-            return Ok(None);
-        }
-        let bytes = self.encrypt_file(text.as_bytes())?;
-        crate::util::write_atomic(path, &bytes)?;
-        Ok(Some(bytes))
     }
 
     /// Reads an encrypted note's file as text. A missing file reads as

@@ -25,6 +25,7 @@ use crate::index::api::IndexSlot;
 use crate::manifest::{Manifest, Tree, compute_tree};
 use crate::paths;
 use crate::penbox::{PenPreset, SettingsSlot};
+use crate::tree::ItemKind;
 use crate::util::{
     mtime_ms, now_ms, rfc3339_utc, safe_file_stem, to_pretty_json, unique_name, write_atomic,
 };
@@ -169,8 +170,8 @@ pub(crate) struct Hub {
     /// Wakes the sync engine when the outbox grows.
     pub(crate) outbox_wake: Arc<tokio::sync::Notify>,
     observer: RwLock<Option<Observer>>,
-    /// Seals the updates of encrypted notes before they go out.
-    vault: Arc<crate::vault::Vault>,
+    /// Uses the current protection when preparing an outgoing edit.
+    log: Weak<CrdtLog>,
     /// Cloud folder mode: files changed outside settle before they are read.
     cloud: Option<Arc<crate::cloudfolder::CloudFolder>>,
 }
@@ -222,19 +223,12 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 
 impl LogHooks for Hub {
     fn local_update(&self, doc_id: &str, update: &[u8]) {
-        if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
-            if self.vault.is_sealed(doc_id) {
-                // Local edits to an encrypted note happen only unlocked.
-                if let Ok(sealed) =
-                    self.vault
-                        .seal(doc_id, crate::crdt::log::RecordKind::Update as u8, update)
-                {
-                    let doc = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
-                    let _ = self.cache.push_outbox(&doc, &sealed, now_ms());
-                }
-            } else {
-                let _ = self.cache.push_outbox(doc_id, update, now_ms());
-            }
+        if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst)
+            && let Some(log) = self.log.upgrade()
+            && let Ok((wire, body)) =
+                log.prepare_update(doc_id, crate::crdt::log::RecordKind::Update, update)
+        {
+            let _ = self.cache.push_outbox(&wire, &body, now_ms());
             self.outbox_wake.notify_one();
         }
     }
@@ -362,7 +356,7 @@ impl Library {
             outbox_on: std::sync::atomic::AtomicBool::new(false),
             outbox_wake: Arc::new(tokio::sync::Notify::new()),
             observer: RwLock::new(None),
-            vault: Arc::clone(log.vault()),
+            log: Arc::downgrade(&log),
             cloud: cloud.clone(),
         });
         // Updates made while the library opens must reach the outbox too.
@@ -406,7 +400,7 @@ impl Library {
             history,
             cloud,
         };
-        crate::vault::files::register(&lib.root, lib.log.vault());
+        crate::vault::files::register(&lib.root, &lib.log);
         lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
             Some(dir) => dir.join("unlocked"),
             None => std::env::temp_dir().join(format!("inkstead-unlocked-{}", lib.info.id)),
@@ -454,7 +448,36 @@ impl Library {
         }
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
-        self.log.vault().set_sealed(Self::sealed_items(&tree));
+        if let Ok(folders) = self.encrypted_folder_ids() {
+            let paths = folders
+                .iter()
+                .filter_map(|id| ItemId::parse(id).ok())
+                .filter_map(|id| tree.path(&id).map(|path| paths::fs_path(&self.root, path)))
+                .collect();
+            let protected = Self::protected_folder_items(&tree, &folders);
+            let vault = self.log.vault();
+            vault.set_encrypted_folders(paths);
+            vault.set_sealed(Self::sealed_items(&tree, &protected));
+        }
+        self.log.vault().set_file_owners(
+            tree.entries
+                .iter()
+                .filter_map(|(id, entry)| {
+                    let (path, doc) = match entry.kind {
+                        ItemKind::Notebook => (
+                            self.notebook_membership_dir(&tree, id, entry)?,
+                            format!("book:{}", entry.notebook.as_deref()?),
+                        ),
+                        ItemKind::Note | ItemKind::Text => (
+                            paths::fs_path(&self.root, tree.path(id)?),
+                            crate::doc::note::note_doc_id(id),
+                        ),
+                        _ => return None,
+                    };
+                    Some((path, doc))
+                })
+                .collect(),
+        );
         self.refresh_sealed_notebooks(&tree);
         tree
     }

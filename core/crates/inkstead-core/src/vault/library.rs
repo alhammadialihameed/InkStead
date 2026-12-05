@@ -14,6 +14,8 @@ use super::{
     RECOVERY_FILE, SEALED_PREFIX, SETTING, Setting, is_encrypted_path, new_recovery_code,
     normalize_recovery_code, parse_identity, password_strength, unwrap, wrap,
 };
+use crate::crdt::log::MigrationCandidate;
+use crate::crdt::log::Protection;
 use crate::crdt::origin;
 use crate::doc::note::note_doc_id;
 use crate::doc::notebook::BOOK_FILE;
@@ -48,6 +50,26 @@ pub struct EncryptionStatus {
     pub show_locked_titles: bool,
 }
 
+/// E5: this device's note that the migration of decryption marks (MUST 3) ran.
+pub(super) const MARKS_MIGRATED: &str = "e5.marks_migrated";
+
+/// E5: the documents whose plain snapshots a migration pass still has to write (should 4).
+pub(super) const MIGRATION_SNAPSHOTS: &str = "e5.migration_snapshots";
+
+/// The validated legacy files this library still needs for the next migration pass.
+const MIGRATION_PENDING: &str = "e5.migration_pending";
+
+/// E5: what the person reads when a note was just encrypted on another device and that hasn't fully arrived yet.
+const TRY_LATER: &str = "This note was just encrypted on another device. Try again later.";
+
+/// E5: this device's record of the sealings a decryption saw, until its mark is saved.
+fn half_key(id: &ItemId) -> String {
+    format!("e5.half.{}", id.as_str())
+}
+
+/// E5: what the person reads when a note is decrypted here but its mark couldn't be saved.
+const MARK_NOT_SAVED: &str = "Decrypted here; other devices still see it encrypted. Try again.";
+
 impl Library {
     pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
         Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
@@ -75,6 +97,8 @@ impl Library {
 
     pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
+        self.forget_tree();
+        self.tree();
         self.write_key_files(setting)
     }
 
@@ -103,6 +127,11 @@ impl Library {
     pub(crate) fn load_encryption(&self) -> Result<()> {
         let setting = self.encryption_setting()?;
         let vault = self.log().vault();
+        if let Some(bytes) = self.cache.get(MIGRATION_PENDING)
+            && let Ok(pending) = serde_json::from_slice(&bytes)
+        {
+            self.log().set_migration_pending(pending);
+        }
         let recipient = setting
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
@@ -120,7 +149,8 @@ impl Library {
                 .unwrap_or_default(),
         );
         vault.set_show_locked_titles(setting.as_ref().is_some_and(|s| s.show_locked_titles));
-        self.refresh_sealed_notebooks(&self.tree());
+        self.forget_tree();
+        self.load_notebook_membership()?;
         if let Some(setting) = &setting {
             // Best effort: a read-only library folder still works.
             let _ = self.write_key_files(setting);
@@ -129,23 +159,43 @@ impl Library {
         Ok(())
     }
 
-    /// Item ids of the encrypted notes in `tree`, for the vault's sealed
-    /// set.
-    pub(crate) fn sealed_items(tree: &crate::manifest::Tree) -> HashSet<String> {
-        let live = tree
-            .paths
+    pub(crate) fn protected_folder_items(
+        tree: &crate::manifest::Tree,
+        folders: &[String],
+    ) -> HashSet<ItemId> {
+        folders
             .iter()
-            .filter(|(_, p)| is_encrypted_path(p))
-            .map(|(id, _)| id.to_string());
-        // An encrypted note in the trash (or in a trashed folder) has no
-        // path, but stays sealed: compacting or resealing the log must not
-        // open its records.
-        let trashed = tree
-            .entries
+            .filter_map(|folder| ItemId::parse(folder).ok())
+            .flat_map(|folder| tree.subtree(&folder))
+            .collect()
+    }
+
+    pub(crate) fn in_protected_folder(
+        id: &ItemId,
+        entry: &crate::manifest::Entry,
+        protected: &HashSet<ItemId>,
+    ) -> bool {
+        protected.contains(id)
+            || entry
+                .original_parent
+                .as_ref()
+                .is_some_and(|parent| protected.contains(parent))
+    }
+
+    /// Notes with an encrypted file or ancestor, including notes in the trash.
+    pub(crate) fn sealed_items(
+        tree: &crate::manifest::Tree,
+        protected: &HashSet<ItemId>,
+    ) -> HashSet<String> {
+        tree.entries
             .iter()
-            .filter(|(id, e)| !tree.paths.contains_key(*id) && is_encrypted_path(&e.name))
-            .map(|(id, _)| id.to_string());
-        live.chain(trashed).collect()
+            .filter(|(id, entry)| {
+                entry.kind == ItemKind::Note
+                    && (is_encrypted_path(tree.path(id).unwrap_or(&entry.name))
+                        || Self::in_protected_folder(id, entry, protected))
+            })
+            .map(|(id, _)| id.to_string())
+            .collect()
     }
 
     pub fn encryption_status(&self) -> Result<EncryptionStatus> {
@@ -265,20 +315,23 @@ impl Library {
     fn after_unlock(&self) -> Result<()> {
         let _guard = self.lock_tree();
         let vault = self.log().vault();
-        vault.set_sealed(Self::sealed_items(&self.tree()));
-        if self.log().needs_reseal()? {
-            let drop = crate::history::pruned_docs(self.log())?;
-            self.log().reseal(&drop)?;
-            self.index_scrub();
-            self.cache.scrub()?;
+        self.refresh_incoming_protection(&[])?;
+        // E5: packs whose sources didn't reach the synced marks yet are recorded now (best effort).
+        if super::marks::reconcile_packs(self.log()).is_err() {
+            crate::crash::log_event("pack_sources.unrecorded", None);
         }
-        let pending = vault.take_pending();
-        if !pending.is_empty() {
-            self.dirty
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .extend(pending);
-        }
+        // E5: before anything reseals, items decrypted before E5 get their marks once. Best effort: it never fails the
+        // unlock, and a pass that didn't finish runs again at the next unlock (its flag is set only after a full pass).
+        let pending = if self.migrate_decryption_marks().is_err() {
+            crate::crash::log_event("marks_migration.failed", None);
+            self.legacy_decryption_candidates().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        self.set_migration_pending(pending);
+        self.reprotect_migration_records()?;
+        self.flush_classified_incoming()?;
+        self.seal_strays_locked()?;
         self.write_dirty()?;
         self.sync_notebook_folders()?;
         // A note moved to `.md.age` by another device before this one had
@@ -392,7 +445,10 @@ impl Library {
             result = Err(e);
         }
         for (path, note) in self.open_notes() {
-            if vault.is_sealed(&note.doc_id()) {
+            if !matches!(
+                self.log().protection(&note.doc_id(), true),
+                Ok(Protection::Plain)
+            ) {
                 if let Err(e) = note.save() {
                     result = Err(e);
                 }
@@ -401,7 +457,8 @@ impl Library {
         }
         for book in self.open_notebooks() {
             let book = book.lock().unwrap_or_else(|e| e.into_inner());
-            if vault.is_sealed(&crate::doc::notebook::book_doc_id(book.id())) {
+            let doc = crate::doc::notebook::book_doc_id(book.id());
+            if !matches!(self.log().protection(&doc, true), Ok(Protection::Plain)) {
                 if let Err(e) = book.save_open_editors().and_then(|_| book.save()) {
                     result = Err(e);
                 }
@@ -519,7 +576,7 @@ impl Library {
         }))
     }
 
-    fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
+    pub(crate) fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
         Ok(self
             .encryption_setting()?
             .map(|s| s.folders)
@@ -557,17 +614,10 @@ impl Library {
 
     /// True when `rel` is inside an encrypted folder (or is one).
     pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
-        let Ok(ids) = self.encrypted_folder_ids() else {
-            return false;
-        };
-        if ids.is_empty() {
-            return false;
-        }
-        let tree = self.tree();
-        ids.iter()
-            .filter_map(|id| ItemId::parse(id).ok())
-            .filter_map(|id| tree.path(&id))
-            .any(|folder| paths::is_within(rel, folder))
+        self.tree();
+        self.log()
+            .vault()
+            .in_encrypted_folder(&paths::fs_path(self.root(), rel))
     }
 
     /// Encrypts a Markdown note, or every Markdown note in a folder (and
@@ -608,11 +658,21 @@ impl Library {
         }
         let item = self.item(&rel)?;
         let _guard = self.lock_tree();
+        self.log().refresh()?;
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => rel,
             ItemKind::Note => self.encrypt_note_locked(&rel)?,
             ItemKind::Notebook => {
-                if !item.encrypted {
+                let registered = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|id| self.log().vault().notebooks().contains(id));
+                if !registered
+                    || !item.encrypted
+                    || super::files::plain_files_below(&paths::fs_path(self.root(), &rel))
+                        .next()
+                        .is_some()
+                {
                     self.switch_notebook(&rel, true)?;
                 }
                 rel
@@ -690,9 +750,14 @@ impl Library {
             )));
         }
         let _guard = self.lock_tree();
+        self.log().refresh()?;
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
-            ItemKind::Note => rel,
+            ItemKind::Note => {
+                // Already plain: a decryption whose mark wasn't saved is finished now.
+                self.mark_half_decrypted(&rel)?;
+                rel
+            }
             ItemKind::Notebook => {
                 if item.locked && self.notebook_closed(&item) {
                     return Err(Error::Locked);
@@ -719,7 +784,11 @@ impl Library {
                     .filter(|(_, p)| is_encrypted_path(p) && !kept(p))
                     .map(|(_, p)| p.to_owned())
                     .collect();
+                let mut opened_docs = Vec::new();
                 for note in notes {
+                    if let Some(id) = self.id_locked(&note) {
+                        opened_docs.extend(self.note_docs(&id)?);
+                    }
                     self.decrypt_note_locked(&note)?;
                 }
                 // A locked notebook keeps its own lock (and so its
@@ -729,6 +798,9 @@ impl Library {
                         .notebook_id_at(&book)
                         .is_some_and(|nb| self.log().vault().is_locked_book(&nb));
                     if !locked && !kept(&book) {
+                        if let Some(id) = self.id_locked(&book) {
+                            opened_docs.extend(self.docs_of(&self.tree(), &id)?);
+                        }
                         self.switch_notebook(&book, false)?;
                     }
                 }
@@ -740,6 +812,9 @@ impl Library {
                         self.save_encryption_setting(&setting)?;
                     }
                 }
+                // The ancestor kept these records sealed while its children opened.
+                self.append_plain_snapshots(&opened_docs)?;
+                self.requeue(opened_docs)?;
                 rel
             }
             _ => {
@@ -810,7 +885,10 @@ impl Library {
         note.save()?;
         let text = note.text();
         let vault = self.log().vault();
+        // E5: a sealing is marked first; a decryption is marked only once its plain file is written and the sealed one
+        // is gone, so a failed one leaves no proof behind.
         if encrypt {
+            super::marks::mark_sealed(self.log(), &[id.as_str()])?;
             vault.add_sealed(id.as_str());
         } else {
             vault.remove_sealed(id.as_str());
@@ -820,9 +898,16 @@ impl Library {
         } else {
             text.clone().into_bytes()
         };
-        write_atomic(&new_abs, &bytes)?;
         let old_abs = paths::fs_path(self.root(), rel);
-        fs::remove_file(&old_abs).at(&old_abs)?;
+        let switch = || -> Result<()> {
+            write_atomic(&new_abs, &bytes)?;
+            match fs::remove_file(&old_abs) {
+                Ok(()) => Ok(()),
+                Err(error) if encrypt && error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error).at(&old_abs),
+            }
+        };
+        switch()?;
         self.manifest
             .set_name(&id, paths::name(target), origin::LOCAL_UI);
         self.commit_manifest()?;
@@ -830,39 +915,280 @@ impl Library {
         self.cache.move_files(rel, target)?;
         self.log().wrote_file(&new_abs, &bytes);
         self.follow_move(rel, target);
-        // What waits to be sent goes in its new form: sealed records under
-        // `sealed:<doc>`, or the whole state in the clear.
-        self.requeue(self.note_docs(&id)?, encrypt)?;
         self.index_refresh(&[rel, target]);
         self.rename_recents(rel, target);
+        if !encrypt {
+            // E5: the sealings this decryption saw, kept until its mark is saved, so a retry never covers a sealing
+            // that arrived later (`mark_half_decrypted`).
+            let mut seen: Vec<String> = super::marks::sealings(self.log(), id.as_str())?
+                .into_iter()
+                .collect();
+            seen.sort();
+            self.cache.set(&half_key(&id), seen.join("\n").as_bytes())?;
+            // E5: marked once the decryption is done here, and before anything plain is queued for sending. A mark
+            // that can't be saved leaves the note plain here, sealed elsewhere and nothing plain sent; decrypting it
+            // again writes the mark and queues it (`mark_half_decrypted`).
+            super::marks::mark_opened(self.log(), &[id.as_str()])
+                .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            // Only a note to itself; a failed remove never skips what follows.
+            let _ = self.cache.remove(&half_key(&id));
+            self.append_plain_snapshots(&self.note_docs(&id)?)?;
+        }
+        // What waits to be sent goes in its new form: sealed records under
+        // `sealed:<doc>`, or the whole state in the clear.
+        self.requeue(self.note_docs(&id)?)?;
+        Ok(())
+    }
+
+    /// E5 (MUST 6): while unlocked, after the decryption mark: one full plain snapshot of each document, so a locked
+    /// read of a decrypted item is complete without its sealed records.
+    fn append_plain_snapshots(&self, docs: &[String]) -> Result<()> {
+        for doc in docs {
+            // Tests only: an app before E5 wrote no snapshot.
+            #[cfg(test)]
+            if super::item_of(doc).is_some_and(super::marks::is_older_app) {
+                continue;
+            }
+            match self.log().protection(doc, true)? {
+                Protection::Sealed => continue,
+                Protection::Pending => return Err(Error::Locked),
+                Protection::Plain => {}
+            }
+            if let Some(state) = crate::crdt::stored_state(self.log(), doc)? {
+                self.log().append_plain_snapshot(doc, &state)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// E5 (option c): the notes the migration couldn't prove: plain on disk here, outside the sealed set, with sealed
+    /// records and no marks at all. They stay sealed in the log (Locked while locked). An app offers "Make them
+    /// readable?" once, and on a yes decrypts each again (`decrypt_item`), which writes its mark through
+    /// `mark_half_decrypted`. Read only; paths, sorted.
+    pub fn half_decrypted_items(&self) -> Result<Vec<String>> {
+        let vault = self.log().vault();
+        let tree = self.tree();
+        // As the migration: never inside a folder the setting lists as encrypted.
+        let encrypted_folders = self.encrypted_folder_paths();
+        let mut out = Vec::new();
+        for (id, path) in &tree.paths {
+            if is_encrypted_path(path)
+                || tree.entry(id).is_none_or(|e| e.kind != ItemKind::Note)
+                || encrypted_folders.iter().any(|f| paths::is_within(path, f))
+            {
+                continue;
+            }
+            let doc = crate::doc::note::note_doc_id(id);
+            if !vault.is_sealed(&doc)
+                && !super::marks::has_any_mark(self.log(), id.as_str())
+                && self.log().stays_sealed(&doc)?
+                && paths::fs_path(self.root(), path).is_file()
+            {
+                out.push(path.clone());
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
+    /// E5 (MUST 3): once, at the first unlock after the update and only after a good read of the encryption setting:
+    /// every item that's plain on disk here, outside the sealed set, but still has sealed records (it was decrypted
+    /// before E5 wrote marks) gets an opened mark. Only items with no marks at all: one with any mark was sealed or
+    /// opened under E5, and a sealing that's still arriving (its rename and setting not here yet) must never be
+    /// covered by an opening. It only writes marks; nothing is unsealed by it. Items this device
+    /// doesn't know stay as they are.
+    pub(super) fn migrate_decryption_marks(&self) -> Result<()> {
+        if self.cache.get(MARKS_MIGRATED).is_some()
+            || !matches!(self.encryption_setting(), Ok(Some(_)))
+        {
+            return Ok(());
+        }
+        // Snapshots a pass that stopped after its marks didn't write yet.
+        if let Some(pending) = self.cache.get(MIGRATION_SNAPSHOTS) {
+            let docs: Vec<String> = String::from_utf8_lossy(&pending)
+                .lines()
+                .filter(|doc| !doc.is_empty())
+                .map(str::to_owned)
+                .collect();
+            self.append_plain_snapshots(&docs)?;
+            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
+        }
+        #[cfg(test)]
+        {
+            let mut fail = super::marks::FAIL_MIGRATION
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some(i) = fail.iter().position(|p| p.as_path() == self.root()) {
+                fail.remove(i);
+                return Err(Error::InvalidArgument("test: the migration fails".into()));
+            }
+        }
+        let candidates = self.legacy_decryption_candidates()?;
+        #[cfg(test)]
+        super::marks::deliver_during_migration(self.log())?;
+        for candidate in candidates {
+            // Remember the snapshots before marking so an interrupted migration can retry them.
+            self.cache
+                .set(MIGRATION_SNAPSHOTS, candidate.docs.join("\n").as_bytes())?;
+            if super::marks::mark_migration_opened(self.log(), &candidate)? {
+                self.append_plain_snapshots(&candidate.docs)?;
+            }
+            let _ = self.cache.remove(MIGRATION_SNAPSHOTS);
+        }
+        self.cache.set(MARKS_MIGRATED, b"1")
+    }
+
+    fn set_migration_pending(&self, pending: Vec<MigrationCandidate>) {
+        let saved = if pending.is_empty() {
+            self.cache.remove(MIGRATION_PENDING)
+        } else {
+            serde_json::to_vec(&pending)
+                .map_err(|error| Error::InvalidArgument(error.to_string()))
+                .and_then(|bytes| self.cache.set(MIGRATION_PENDING, &bytes))
+        };
+        if saved.is_err() {
+            crate::crash::log_event("migration_pending.unrecorded", None);
+        }
+        self.log().set_migration_pending(pending);
+    }
+
+    /// Each shared batch may bring a sealing that invalidates a deferred migration even if its tree is unchanged.
+    pub(crate) fn reprotect_migration_records(&self) -> Result<()> {
+        let log = self.log();
+        let mut pending = log.migration_pending();
+        let count = pending.len();
+        let mut keep = Vec::new();
+        for candidate in pending.drain(..) {
+            if log.migration_still_pending(&candidate)? {
+                keep.push(candidate);
+            }
+        }
+        if keep.len() != count {
+            self.set_migration_pending(keep.clone());
+        }
+        if log.vault().is_unlocked() && log.needs_reseal_except(&keep)? {
+            self.reseal_log()?;
+            self.index_scrub();
+            self.cache.scrub()?;
+        }
+        Ok(())
+    }
+
+    fn legacy_decryption_candidates(&self) -> Result<Vec<MigrationCandidate>> {
+        let vault = self.log().vault();
+        let tree = self.tree();
+        let notebooks = vault.notebooks();
+        let encrypted_folders = self.encrypted_folder_paths();
+        let mut candidates = Vec::new();
+        for (id, path) in &tree.paths {
+            if encrypted_folders.iter().any(|f| paths::is_within(path, f)) {
+                continue;
+            }
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let (primary, items) = match entry.kind {
+                ItemKind::Note if !is_encrypted_path(path) => {
+                    (note_doc_id(id), vec![id.to_string()])
+                }
+                ItemKind::Notebook => {
+                    let Some(nb) = entry.notebook.as_deref() else {
+                        continue;
+                    };
+                    let dir = paths::fs_path(self.root(), path);
+                    if notebooks.contains(nb) || super::files::has_sealed_book_file(&dir) {
+                        continue;
+                    }
+                    let Ok(nb_id) = crate::ids::NotebookId::parse(nb) else {
+                        continue;
+                    };
+                    let mut items = page_ids_on_disk(&dir);
+                    items.push(nb.to_owned());
+                    (crate::doc::notebook::book_doc_id(&nb_id), items)
+                }
+                _ => continue,
+            };
+            if vault.is_sealed(&primary)
+                || items
+                    .iter()
+                    .any(|item| super::marks::has_any_mark(self.log(), item))
+            {
+                continue;
+            }
+            let items = items.iter().map(String::as_str).collect();
+            if let Some(candidate) = self.log().migration_candidate(&primary, &items)? {
+                candidates.push(candidate);
+            }
+        }
+        Ok(candidates)
+    }
+
+    /// E5: a note that's plain here but whose decryption mark wasn't saved (its records are still sealed and nothing
+    /// proves the decryption) gets its mark now, so other devices can follow.
+    fn mark_half_decrypted(&self, rel: &str) -> Result<()> {
+        let Some(id) = self.id_locked(rel) else {
+            return Ok(());
+        };
+        if self
+            .log()
+            .stays_sealed(&crate::doc::note::note_doc_id(&id))?
+        {
+            // Only the sealings the decryption here saw: one that arrived since (another device sealed it, and its
+            // rename hasn't come yet) is never covered by this mark.
+            // With nothing pending (no decryption here whose mark failed), this is a fresh, deliberate decryption: it
+            // records every current sealing and digest. Otherwise only the sealings that decryption saw count.
+            if let Some(pending) = self.cache.get(&half_key(&id)) {
+                let seen: HashSet<String> = String::from_utf8_lossy(&pending)
+                    .split('\n')
+                    .filter(|k| !k.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+                let now = super::marks::sealings(self.log(), id.as_str())?;
+                if !now.is_subset(&seen) {
+                    return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
+                }
+            } else if !super::marks::sealings_all_seen(self.log(), id.as_str())? {
+                // Nothing pending: a fresh opening only covers sealings an earlier opening saw. A new sealing (another
+                // device encrypted it, and its rename hasn't arrived) waits; a sealed record with no sealing mark (an
+                // app before E5, or a stale sealed set) is still covered.
+                return Err(Error::InvalidArgument(TRY_LATER.to_owned()));
+            }
+            super::marks::mark_opened(self.log(), &[id.as_str()])
+                .map_err(|_| Error::InvalidArgument(MARK_NOT_SAVED.to_owned()))?;
+            // Only a note to itself; a failed remove never skips what follows.
+            let _ = self.cache.remove(&half_key(&id));
+            self.append_plain_snapshots(&self.note_docs(&id)?)?;
+            // Only now does the plain state go out.
+            self.requeue(self.note_docs(&id)?)?;
+        }
         Ok(())
     }
 
     /// What waits to be sent for `docs` goes in its new form: sealed
     /// records under `sealed:<doc>`, or the whole state in the clear.
-    fn requeue(&self, docs: Vec<String>, encrypt: bool) -> Result<()> {
-        let vault = self.log().vault();
+    fn requeue(&self, docs: Vec<String>) -> Result<()> {
         let now = now_ms();
         for doc in docs {
             let sealed_doc = format!("{SEALED_PREFIX}{doc}");
-            let (from, to) = if encrypt {
-                (doc.as_str(), sealed_doc.as_str())
-            } else {
-                (sealed_doc.as_str(), doc.as_str())
+            let enabled = self.hub.outbox_on.load(std::sync::atomic::Ordering::SeqCst);
+            let protection = self.log().protection(&doc, true)?;
+            match protection {
+                Protection::Plain => self.cache.remove_unsent_outbox(&sealed_doc)?,
+                Protection::Sealed | Protection::Pending => {
+                    self.cache.remove_unsent_outbox(&doc)?
+                }
             };
-            self.cache.remove_unsent_outbox(from)?;
-            if !self.hub.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
+            if !enabled || protection == Protection::Pending {
                 continue;
             }
-            let Some(state) = crate::crdt::stored_state(self.log(), &doc)? else {
-                continue;
-            };
-            let data = if encrypt {
-                vault.seal(&doc, crate::crdt::log::RecordKind::Snapshot as u8, &state)?
-            } else {
-                state
-            };
-            self.cache.push_outbox(to, &data, now)?;
+            if let Some(state) = crate::crdt::stored_state(self.log(), &doc)? {
+                let (wire, body) = self.log().prepare_update(
+                    &doc,
+                    crate::crdt::log::RecordKind::Snapshot,
+                    &state,
+                )?;
+                self.cache.push_outbox(&wire, &body, now)?;
+            }
         }
         self.hub.outbox_wake.notify_one();
         Ok(())
@@ -899,65 +1225,166 @@ impl Library {
         Ok(())
     }
 
-    /// The sealed set and folders of encrypted notebooks, from the tree:
-    /// the notebook id and its page ids (from the file names, so they are
-    /// known while locked too). Keys added since (a new page) are kept.
-    pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
-        let vault = self.log().vault();
-        let ids = vault.notebooks();
-        let mut keys: HashSet<String> = HashSet::new();
-        let mut dirs: HashSet<std::path::PathBuf> = HashSet::new();
-        if !ids.is_empty() {
-            for (item, path) in &tree.paths {
-                let Some(nb) = tree
-                    .entry(item)
-                    .filter(|e| e.kind == ItemKind::Notebook)
-                    .and_then(|e| e.notebook.clone())
-                else {
-                    continue;
-                };
-                if !ids.contains(&nb) {
-                    continue;
-                }
-                let dir = paths::fs_path(self.root(), path);
-                keys.extend(page_ids_on_disk(&dir));
-                keys.insert(nb);
-                dirs.insert(dir);
-            }
+    pub(crate) fn notebook_membership_dir(
+        &self,
+        tree: &crate::manifest::Tree,
+        item: &ItemId,
+        entry: &crate::manifest::Entry,
+    ) -> Option<std::path::PathBuf> {
+        if let Some(path) = tree.path(item) {
+            Some(paths::fs_path(self.root(), path))
+        } else if tree.trashed.contains(item) {
+            Some(
+                self.trash_dir()
+                    .join(item.as_str())
+                    .join(crate::manifest::disk_name(entry.kind, &entry.name)),
+            )
+        } else {
+            None
         }
-        vault.set_sealed_dirs(dirs);
-        vault.set_sealed_books(keys);
     }
 
-    /// Brings notebook folders in line with the setting after another
-    /// device encrypted or decrypted a notebook: an encrypted one's files
-    /// are encrypted at once (that needs only the recipient), a decrypted
-    /// one's when this device is unlocked.
-    pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
+    pub(crate) fn notebook_pages_on_disk(
+        notebook: &crate::NotebookId,
+        dir: &Path,
+    ) -> Vec<crate::PageId> {
+        let mut pages: Vec<_> = page_ids_on_disk(dir)
+            .iter()
+            .filter_map(|id| crate::PageId::parse(id).ok())
+            .collect();
+        let path = dir.join(BOOK_FILE);
+        if let Ok(bytes) = fs::read(&path)
+            && let Ok(book) = crate::book::BookFile::parse(&bytes, &path)
+            && &book.id == notebook
+        {
+            pages.extend(book.pages.into_iter().map(|page| page.id));
+        }
+        pages
+    }
+
+    /// Refreshes the protection inherited from settings or the manifest, including the trash.
+    /// A page learned from an update can be protected before its files arrive.
+    pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
         let vault = self.log().vault();
-        let ids = vault.notebooks();
-        let tree = self.tree();
-        for (item, path) in &tree.paths {
-            let Some(nb) = tree
-                .entry(item)
-                .filter(|e| e.kind == ItemKind::Notebook)
-                .and_then(|e| e.notebook.clone())
+        let protected = self
+            .encrypted_folder_ids()
+            .map(|folders| Self::protected_folder_items(tree, &folders))
+            .unwrap_or_default();
+        let mut keys = vault.notebooks();
+        let mut dirs = Vec::new();
+        for (item, entry) in &tree.entries {
+            let Some(nb) = entry
+                .notebook
+                .as_deref()
+                .and_then(|id| crate::NotebookId::parse(id).ok())
             else {
                 continue;
             };
-            let dir = paths::fs_path(self.root(), path);
-            let sealed_files = super::files::folder_is_sealed(&dir);
-            if ids.contains(&nb)
-                && !sealed_files
-                && dir.join(BOOK_FILE).is_file()
-                && vault.is_set_up()
+            if entry.kind != ItemKind::Notebook {
+                continue;
+            }
+            if Self::in_protected_folder(item, entry, &protected) {
+                keys.insert(nb.to_string());
+            }
+            if let Some(dir) = self.notebook_membership_dir(tree, item, entry) {
+                if keys.contains(nb.as_str()) {
+                    keys.extend(
+                        Self::notebook_pages_on_disk(&nb, &dir)
+                            .into_iter()
+                            .map(|page| page.to_string()),
+                    );
+                }
+                dirs.push((nb, dir));
+            }
+        }
+        for (page, book) in vault.known_notebook_pages() {
+            if book
+                .strip_prefix("book:")
+                .is_some_and(|id| keys.contains(id))
             {
-                super::files::seal_folder(vault, &dir)?;
-            } else if !ids.contains(&nb) && sealed_files && vault.is_unlocked() {
+                keys.insert(page);
+            }
+        }
+        let previously_sealed = vault.sealed_book_keys();
+        let candidates = previously_sealed
+            .difference(&keys)
+            .cloned()
+            .collect::<HashSet<_>>();
+        let opened = if candidates.is_empty() {
+            HashSet::new()
+        } else {
+            self.log()
+                .opened_notebook_keys(&candidates)
+                .unwrap_or_default()
+        };
+        vault.refresh_sealed_book_keys(keys, &opened);
+        if dirs.is_empty() {
+            vault.set_sealed_dirs(HashSet::new());
+            return;
+        }
+        let docs: Vec<_> = dirs
+            .iter()
+            .map(|(nb, _)| crate::doc::notebook::book_doc_id(nb))
+            .collect();
+        let protections = self
+            .log()
+            .classified_protections(docs.iter().map(String::as_str))
+            .unwrap_or_else(|_| vec![Protection::Pending; dirs.len()]);
+        vault.set_sealed_dirs(
+            dirs.into_iter()
+                .zip(protections)
+                .filter_map(|((_, dir), protection)| {
+                    (protection != Protection::Plain).then_some(dir)
+                })
+                .collect(),
+        );
+    }
+
+    /// Seals every remaining plain file in a protected notebook when the
+    /// recipient is available. Applies a proven opening once unlocked.
+    pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
+        self.reconcile_notebook_folders(true).map(drop)
+    }
+
+    fn reconcile_notebook_folders(&self, open_proven: bool) -> Result<bool> {
+        let vault = self.log().vault();
+        if !vault.is_set_up() {
+            return Ok(false);
+        }
+        let tree = self.tree();
+        let dirs: Vec<_> = tree
+            .entries
+            .iter()
+            .filter_map(|(item, entry)| {
+                let nb = entry
+                    .notebook
+                    .as_deref()
+                    .filter(|_| entry.kind == ItemKind::Notebook)?;
+                let dir = self.notebook_membership_dir(&tree, item, entry)?;
+                Some((format!("book:{nb}"), nb, dir, tree.path(item).is_some()))
+            })
+            .collect();
+        if dirs.is_empty() {
+            return Ok(false);
+        }
+        let protections = self
+            .log()
+            .classified_protections(dirs.iter().map(|(doc, _, _, _)| doc.as_str()))?;
+        let mut sealed_strays = false;
+        for ((_, nb, dir, live), protection) in dirs.into_iter().zip(protections) {
+            if protection == Protection::Sealed {
+                sealed_strays |= super::files::seal_folder(vault, &dir)?;
+            } else if open_proven
+                && live
+                && protection == Protection::Plain
+                && vault.is_unlocked()
+                && super::files::has_sealed_book_file(&dir)
+                && super::marks::seal_state(self.log(), nb) == super::marks::SealState::Opened
+            {
                 super::files::open_folder(vault, &dir)?;
             }
         }
-        Ok(())
+        Ok(sealed_strays)
     }
 
     /// Encrypts or decrypts one notebook; the tree lock is held.
@@ -990,6 +1417,14 @@ impl Library {
             setting.locked.retain(|n| *n != nb);
             vault.set_locked_books(setting.locked.iter().cloned().collect());
         }
+        // E5: the mark goes first. A decryption is proven before anything is made plain; a sealing ends what an earlier
+        // decryption allowed.
+        let mut marked: Vec<&str> = vec![nb.as_str()];
+        marked.extend(pages.iter().map(|p| p.as_str()));
+        // E5: a sealing is marked first; a decryption only once the folder is open (see `marks::opened_after`).
+        if encrypt {
+            super::marks::mark_sealed(self.log(), &marked)?;
+        }
         let mut ids = vault.notebooks();
         if encrypt {
             ids.insert(nb.clone());
@@ -1004,29 +1439,48 @@ impl Library {
             ids.remove(&nb);
             vault.set_notebooks(ids);
             vault.remove_sealed_dir(&dir);
-            super::files::open_folder(vault, &dir)?;
+            super::marks::opened_after(self.log(), &marked, || {
+                super::files::open_folder(vault, &dir)
+            })?;
             self.refresh_sealed_notebooks(&self.tree());
+            let mut snapshot = vec![crate::doc::notebook::book_doc_id(&nb_id)];
+            snapshot.extend(pages.iter().map(crate::doc::page::page_doc_id));
+            self.append_plain_snapshots(&snapshot)?;
         }
         self.save_encryption_setting(&setting)?;
         let mut docs = vec![crate::doc::notebook::book_doc_id(&nb_id)];
         docs.extend(pages.iter().map(crate::doc::page::page_doc_id));
-        self.requeue(docs, encrypt)?;
+        self.requeue(docs)?;
         self.index_refresh(&[rel]);
         Ok(())
     }
 
-    /// Paths of the notebooks at and below `rel` that are encrypted (or,
-    /// with `encrypted` false, that are not).
+    /// Notebooks at or below `rel` with an encrypted book file, or,
+    /// with `encrypted` false, those still needing sealing or registration.
     fn notebooks_within(&self, rel: &str, encrypted: bool) -> Vec<String> {
         let tree = self.tree();
+        let registered = self.log().vault().notebooks();
         let mut out: Vec<String> = tree
             .within(rel)
             .into_iter()
-            .filter(|(id, p)| {
-                tree.entry(id).is_some_and(|e| e.kind == ItemKind::Notebook)
-                    && super::files::folder_is_sealed(&paths::fs_path(self.root(), p)) == encrypted
+            .filter_map(|(id, path)| {
+                let entry = tree.entry(id)?;
+                let book = entry
+                    .notebook
+                    .as_deref()
+                    .filter(|_| entry.kind == ItemKind::Notebook)?;
+                let dir = paths::fs_path(self.root(), path);
+                let registered = registered.contains(book);
+                let has_sealed_book = super::files::has_sealed_book_file(&dir);
+                let matches = if encrypted {
+                    has_sealed_book
+                } else {
+                    !registered
+                        || !has_sealed_book
+                        || super::files::plain_files_below(&dir).next().is_some()
+                };
+                matches.then(|| path.to_owned())
             })
-            .map(|(_, p)| p.to_owned())
             .collect();
         out.sort();
         out
@@ -1047,7 +1501,16 @@ impl Library {
         let item = self.item(rel)?;
         let target = match item.kind {
             ItemKind::Note if rel.ends_with(".md") => self.encrypt_note_locked(rel)?,
-            ItemKind::Notebook if !item.encrypted => {
+            ItemKind::Notebook
+                if !item.encrypted
+                    || super::files::plain_files_below(&paths::fs_path(self.root(), rel))
+                        .next()
+                        .is_some()
+                    || item
+                        .notebook_id
+                        .as_deref()
+                        .is_some_and(|id| !self.log().vault().notebooks().contains(id)) =>
+            {
                 self.switch_notebook(rel, true)?;
                 rel.to_owned()
             }
@@ -1078,16 +1541,13 @@ impl Library {
 
     /// Encrypts what sits plain in an encrypted folder however it got there
     /// (dropped in by another app, imported, written by sync): its Markdown
-    /// notes and notebooks. Only while unlocked; called with the tree lock
-    /// held. Returns whether anything was encrypted.
+    /// notes and notebooks. Known protected notebook files can be sealed
+    /// while locked, when the recipient is available. The tree lock is held.
     pub(crate) fn seal_strays_locked(&self) -> Result<bool> {
         if !self.log().vault().is_unlocked() {
-            return Ok(false);
+            return self.reconcile_notebook_folders(false);
         }
         let folders = self.encrypted_folder_paths();
-        if folders.is_empty() {
-            return Ok(false);
-        }
         let tree = self.tree();
         let mut notes = Vec::new();
         let mut books = Vec::new();
@@ -1100,7 +1560,7 @@ impl Library {
             books.extend(self.notebooks_within(folder, false));
         }
         if notes.is_empty() && books.is_empty() {
-            return Ok(false);
+            return self.reconcile_notebook_folders(false);
         }
         for note in notes {
             self.encrypt_note_locked(&note)?;
@@ -1108,6 +1568,7 @@ impl Library {
         for book in books {
             self.switch_notebook(&book, true)?;
         }
+        self.reconcile_notebook_folders(false)?;
         self.reseal_log()?;
         Ok(true)
     }
@@ -1119,15 +1580,6 @@ impl Library {
             self.notify(ChangeKind::Tree, None);
         }
         Ok(())
-    }
-
-    pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
-        if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
-            return Ok(rel.to_owned());
-        }
-        let target = self.encrypt_note_locked(rel)?;
-        self.reseal_log()?;
-        Ok(target)
     }
 }
 

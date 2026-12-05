@@ -44,6 +44,7 @@ use crate::util::{b64_encode, now_ms};
 
 pub(crate) const ROSTER_KEY: &str = "roster";
 const BASELINE_KEY: &str = "baseline";
+const WAITING_FOR_VAULT: &str = "waiting_for_vault";
 pub(crate) const LAN_ENABLED_KEY: &str = "lan_enabled";
 /// Local updates that arrive within this time are sealed together and go
 /// out together (SYN-04).
@@ -658,6 +659,9 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
         g.0.push(row.id);
         g.1.push(row.data.clone());
     }
+    let Some(lib) = engine.lib_arc() else {
+        return Ok(0);
+    };
     let mut ids = Vec::new();
     let mut merged: Vec<(String, Vec<u8>, i64)> = Vec::new();
     for doc in order {
@@ -679,8 +683,17 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
             yrs::merge_updates_v1(&refs)
                 .map_err(|e| Error::Sync(format!("cannot merge updates: {e}")))?
         };
+        let (wire, data) =
+            match lib
+                .log()
+                .prepare_update(&doc, crate::crdt::log::RecordKind::Update, &data)
+            {
+                Ok(update) => update,
+                Err(Error::Locked) => continue,
+                Err(error) => return Err(error),
+            };
         ids.extend(group_ids);
-        merged.push((doc, data, created));
+        merged.push((wire, data, created));
     }
     let cfg = engine.config();
     let me = cfg.device().public;
@@ -768,7 +781,7 @@ pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>, via: &str) 
 /// the store yet, then stores them. One at a time per library.
 pub(crate) async fn ingest_opened(
     engine: &Engine,
-    opened: Vec<Opened>,
+    mut opened: Vec<Opened>,
     via: &str,
 ) -> Result<usize> {
     if opened.is_empty() {
@@ -777,6 +790,34 @@ pub(crate) async fn ingest_opened(
     let mesh = &engine.mesh;
     let received = std::time::Instant::now();
     let _guard = mesh.ingest_lock.lock().await;
+    let Some(lib) = engine.lib_arc() else {
+        return Ok(0);
+    };
+    let vault = Arc::clone(lib.log().vault());
+    let retry = vault.is_set_up() || opened.iter().any(|o| o.doc == crate::penbox::SETTINGS_DOC);
+    let waiting_bytes = mesh.store.get(WAITING_FOR_VAULT);
+    let had_waiting = waiting_bytes.is_some();
+    let mut waiting = waiting_bytes.map_or_else(
+        || Ok(pb::Entries::default()),
+        |bytes| {
+            pb::Entries::decode(bytes.as_slice()).map_err(|error| Error::Sync(error.to_string()))
+        },
+    )?;
+    if retry && !waiting.entries.is_empty() {
+        let cfg = engine.config();
+        waiting.entries.retain(|env| {
+            if let Some((doc, update)) = open_envelope(&cfg, env) {
+                opened.push(Opened {
+                    env: env.clone(),
+                    doc,
+                    update,
+                });
+                false
+            } else {
+                true
+            }
+        });
+    }
     let total = opened.len();
     let mut seen = HashSet::new();
     let mut fresh: Vec<Opened> = Vec::with_capacity(total);
@@ -798,26 +839,36 @@ pub(crate) async fn ingest_opened(
     mesh.skipped
         .fetch_add((total - fresh.len()) as u64, Ordering::SeqCst);
     if fresh.is_empty() {
+        if retry && had_waiting {
+            save_waiting_for_vault(&mesh.store, waiting)?;
+        }
         return Ok(0);
     }
-    let Some(lib) = engine.lib_arc() else {
-        return Ok(0);
-    };
     let updates: Vec<(String, Vec<u8>)> = fresh
         .iter()
         .map(|o| (o.doc.clone(), o.update.clone()))
         .collect();
     let waited = received.elapsed();
     let applying = std::time::Instant::now();
-    tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
+    let applied = tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
         .await
-        .map_err(|_| Error::Sync("applying changes failed".into()))?
-        .map_err(|e| {
+        .map_err(|_| Error::Sync("applying changes failed".into()))?;
+    match applied {
+        Ok(()) => {}
+        Err(Error::Locked) if !vault.is_set_up() => {
+            // There is no recipient for locked updates yet. Keep the original encrypted
+            // envelopes so the transport can continue until it delivers the settings.
+            waiting.entries.extend(fresh.into_iter().map(|o| o.env));
+            save_waiting_for_vault(&mesh.store, waiting)?;
+            return Ok(0);
+        }
+        Err(e) => {
             trace::event("apply_failed", format_args!("via={via} error={e}"));
-            Error::Sync(format!(
+            return Err(Error::Sync(format!(
                 "Changes from another device could not be saved: {e}"
-            ))
-        })?;
+            )));
+        }
+    }
     let took = applying.elapsed();
     let learned: Vec<(&pb::Envelope, &[u8])> = fresh
         .iter()
@@ -847,12 +898,26 @@ pub(crate) async fn ingest_opened(
             &env.encode_to_vec(),
         )?;
     }
+    if retry && had_waiting {
+        save_waiting_for_vault(&mesh.store, waiting)?;
+    }
     mesh.applied.fetch_add(fresh.len() as u64, Ordering::SeqCst);
     mesh.changed.send_modify(|v| *v += 1);
     engine.mark_synced();
     // The manifest may name files this device does not have yet.
     engine.run_blobs();
     Ok(fresh.len())
+}
+
+fn save_waiting_for_vault(store: &Store, mut waiting: pb::Entries) -> Result<()> {
+    if waiting.entries.is_empty() {
+        return store.remove_prefix(WAITING_FOR_VAULT);
+    }
+    let mut seen = HashSet::new();
+    waiting
+        .entries
+        .retain(|env| seen.insert((env.sender_device.clone(), env.client_msg_id)));
+    store.set(WAITING_FOR_VAULT, &waiting.encode_to_vec())
 }
 
 /// Starts what the mesh runs for a library: the sealer, the LAN and the
@@ -951,4 +1016,86 @@ pub(crate) fn set_paused(engine: &Arc<Engine>, paused: bool) {
         start_lan(engine);
     }
     engine.mesh.wake_links();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crdt::stored_state;
+    use crate::library::Library;
+    use crate::manifest::MANIFEST_DOC;
+    use crate::penbox::SETTINGS_DOC;
+    use yrs::{Text, Transact};
+
+    #[test]
+    fn manifest_protection_holds_an_unclassified_update_until_settings() {
+        let source_root = tempfile::tempdir().unwrap();
+        let source = Library::open(source_root.path()).unwrap();
+        source.create_note("", "Private").unwrap();
+        let password = "correct horse battery staple";
+        source.set_up_encryption(password, false).unwrap();
+        source.encrypt_item("Private.md").unwrap();
+        let manifest = stored_state(source.log(), MANIFEST_DOC).unwrap().unwrap();
+        let settings = stored_state(source.log(), SETTINGS_DOC).unwrap().unwrap();
+
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let joined = Arc::new(Library::open(root.path()).unwrap());
+        let mut cfg = SyncConfig {
+            shared: super::super::config::Shared {
+                server_url: String::new(),
+                identity_seed: vec![1; 32],
+                space_id: vec![2; 16],
+                library_id: "manifest-first".into(),
+                library_name: "Manifest first".into(),
+                keys: Default::default(),
+                recovery_secret: vec![3; 28],
+            },
+            device_seed: vec![4; 32],
+            box_seed: vec![5; 32],
+            device_name: "Fixture device".into(),
+            platform: "test".into(),
+            registered: false,
+            invite: None,
+            created_ms: 0,
+        };
+        cfg.shared.set_key(1, &[6; 32]);
+        let engine = Engine::start(&joined, data.path().to_path_buf(), cfg.clone()).unwrap();
+        let opened = |doc: &str, update: Vec<u8>, msg| Opened {
+            env: engine.envelope(&cfg, doc, &update, msg).unwrap(),
+            doc: doc.to_owned(),
+            update,
+        };
+        let ingest = |updates| {
+            crate::sync::runtime()
+                .block_on(ingest_opened(&engine, updates, "fixture"))
+                .unwrap()
+        };
+        let stale = yrs::Doc::new();
+        let body = stale.get_or_insert_text("text");
+        let value = "unclassified note before settings";
+        let mut txn = stale.transact_mut();
+        body.insert(&mut txn, 0, value);
+        let update = txn.encode_update_v1();
+        let doc = format!("md:{}", crate::ItemId::generate());
+
+        let count = ingest(vec![
+            opened(MANIFEST_DOC, manifest, 1),
+            opened(&doc, update, 2),
+        ]);
+        assert!(!joined.log().vault().is_set_up());
+        let id = joined.item_id("Private.md.age").unwrap();
+        assert!(joined.log().vault().is_sealed(&format!("md:{id}")));
+        assert_eq!(count, 0);
+        let waiting = engine.mesh.store.get(WAITING_FOR_VAULT).unwrap();
+        let waiting = pb::Entries::decode(waiting.as_slice()).unwrap();
+        assert_eq!(waiting.entries.len(), 2);
+        assert!(joined.log().read_doc(&doc).unwrap().is_empty());
+
+        assert_eq!(ingest(vec![opened(SETTINGS_DOC, settings, 3)]), 3);
+        assert!(joined.log().vault().is_set_up());
+        assert!(engine.mesh.store.get(WAITING_FOR_VAULT).is_none());
+        assert!(engine.mesh.store.has(&cfg.device().public, 2));
+        engine.stop();
+    }
 }
