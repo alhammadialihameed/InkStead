@@ -582,7 +582,7 @@ fn backups_to_a_folder() {
     assert_eq!(name, a.lib.name());
     assert!(target.join("Biology/Cells.md").is_file());
 
-    // Old backups of this library are pruned, other files stay.
+    // Old backups of this library and other files all stay.
     for d in 1..=40 {
         let old = format!(
             "Inkstead-{}-2025-{:02}-{:02}T0300.zip",
@@ -596,16 +596,20 @@ fn backups_to_a_folder() {
     fs::write(folder.join("notes.txt"), b"mine").unwrap();
     a.lib.set_backup_schedule(BackupSchedule::Weekly).unwrap();
     std::thread::sleep(Duration::from_millis(1100));
-    let second = a.lib.back_up_now("").unwrap();
+    // A second backup in the same minute is refused; nothing is replaced.
+    match a.lib.back_up_now("") {
+        Ok(second) => assert!(backup_files(&folder).contains(&second.name)),
+        Err(e) => assert!(e.to_string().contains("already there"), "{e}"),
+    }
     let left = backup_files(&folder);
-    assert!(left.contains(&second.name));
+    assert!(left.contains(&made.name));
     assert!(left.contains(&"notes.txt".to_owned()));
     assert!(left.contains(&"Inkstead-Other-2025-01-01T0300.zip".to_owned()));
     let mine = left
         .iter()
         .filter(|n| n.starts_with(&format!("Inkstead-{}-", made.library)))
         .count();
-    assert!(mine <= 23, "{left:?}");
+    assert!(mine >= 41, "{left:?}");
     assert!(!left.iter().any(|n| n.ends_with(".part")));
     assert_eq!(a.lib.backup_settings().schedule, BackupSchedule::Weekly);
 
@@ -660,14 +664,14 @@ fn backups_the_app_copies() {
     present.push(made.entry.name.clone());
     present.push("Inkstead-Other-2025-03-01T0300.zip".into());
     let delete = a.lib.finish_backup(&made.entry.name, "", &present).unwrap();
-    assert!(!delete.contains(&made.entry.name));
-    assert!(!delete.iter().any(|n| n.contains("Other")));
-    assert!(present.len() - delete.len() <= 24, "{}", delete.len());
+    // Nothing is to be deleted: old backups stay.
+    assert!(delete.is_empty(), "{delete:?}");
     let s = a.lib.backup_settings();
     assert!(s.last_backup_ms > 0 && s.last_error.is_empty());
     assert!(!a.lib.backup_due());
 
     // A failed copy is kept for the Backup page and nothing is deleted.
+    let out = staging.path().join("out2");
     let made = a.lib.make_backup_in(out.to_str().unwrap()).unwrap();
     let delete = a
         .lib

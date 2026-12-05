@@ -4,6 +4,7 @@
 // (-s class <Name>); this list runs them all.
 
 import appLockTest from './AppLock.test';
+import closedLibraryStartTest from './ClosedLibraryStart.test';
 import designGalleryTest from './DesignGallery.test';
 import editorFlowTest from './EditorFlow.test';
 import flashcardsFlowTest from './FlashcardsFlow.test';
@@ -17,6 +18,7 @@ import pdfFlowTest from './PdfFlow.test';
 import penWritingTest from './PenWriting.test';
 import pinchTest from './Pinch.test';
 import recordingFlowTest from './RecordingFlow.test';
+import reminderBindingsTest from './ReminderBindings.test';
 import scanFlowTest from './ScanFlow.test';
 import screenReaderLabelsTest from './ScreenReaderLabels.test';
 import scrollGlideTest from './ScrollGlide.test';
@@ -27,6 +29,8 @@ import tasksTrashFlowTest from './TasksTrashFlow.test';
 import windowLayoutTest from './WindowLayout.test';
 
 export default function testsuite() {
+  // First, in a fresh process: the library is opened once per process (STUB-1).
+  closedLibraryStartTest();
   penWritingTest();
   scrollGlideTest();
   pinchTest();
@@ -44,6 +48,7 @@ export default function testsuite() {
   pdfFlowTest();
   flashcardsFlowTest();
   recordingFlowTest();
+  reminderBindingsTest();
   tasksTrashFlowTest();
   settingsFirstRunFlowTest();
   syncSmartNotesFlowTest();

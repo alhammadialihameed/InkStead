@@ -97,6 +97,8 @@ object EncryptionModels {
                     locks = {
                         if (repository.ready) runCatching { AppLockBridge.support?.locks(repository.library) }.getOrNull() else null
                     },
+                    locksInBuild = AppLockBridge.support != null,
+                    itemAt = { path -> if (repository.ready) repository.library.item(path) else null },
                 )
             }
         }
@@ -140,6 +142,8 @@ fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, sna
             EncryptionMessage.Failed -> R.string.toast_action_failed
             EncryptionMessage.NotebookLocked -> R.string.applock_toast_locked
             EncryptionMessage.LockRemoved -> R.string.applock_toast_removed
+            EncryptionMessage.LockUnknown -> R.string.applock_toast_unknown
+            EncryptionMessage.LockNotCertain -> R.string.applock_toast_not_certain
         }
         snackbar.showSnackbar(uiResources.getString(text))
     }

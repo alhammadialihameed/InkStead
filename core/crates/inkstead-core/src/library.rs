@@ -525,6 +525,14 @@ impl Library {
         lock(&self.tree)
     }
 
+    #[cfg(test)]
+    pub(crate) fn tree_is_locked(&self) -> bool {
+        matches!(
+            self.tree.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        )
+    }
+
     /// Every open note with its path.
     pub(crate) fn open_notes(&self) -> Vec<(String, Arc<Note>)> {
         let mut notes = lock(&self.notes);
