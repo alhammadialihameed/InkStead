@@ -31,7 +31,6 @@ ALLOWED = {
     ("apple/Inkstead/App/Perf.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.noWarmEditor"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Core/CoreBridge.swift", "SIMULATOR_DEVICE_NAME"): "the device's name on a simulator",
-    ("apple/Inkstead/Documents/DocumentFiles.swift", "environmentKey"): "INKSTEAD_PDFIUM, set by the app for the core",
 }
 
 READ = re.compile(
