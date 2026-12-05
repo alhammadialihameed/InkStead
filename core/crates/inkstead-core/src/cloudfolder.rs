@@ -327,6 +327,10 @@ impl Library {
     /// Applies the records other devices added to their log folders since
     /// the last time.
     pub(crate) fn ingest_shared_log(&self) -> Result<()> {
+        // A provider can deliver a sealed notebook after its manifest entry, without new records.
+        if self.encrypted_folders_unknown() {
+            self.forget_tree();
+        }
         let Some(cf) = self.cloud() else {
             return Ok(());
         };

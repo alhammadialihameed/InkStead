@@ -1674,6 +1674,94 @@ fn without_a_good_read_a_note_switched_to_encrypted_is_refused() {
     assert!(!dir.path().join("Moved.md.age").exists());
 }
 
+#[test]
+fn late_sync_notebook_files_protect_the_folder() {
+    let (a, notebook, _) = with_notebook();
+    let rel = "Private/Lab.ink";
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item(rel).unwrap();
+
+    let mirror = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let b = open_cloud(mirror.path(), data.path(), "d-b");
+        b.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let b = open_cloud(mirror.path(), data.path(), "d-b");
+    assert!(b.encrypted_folders_unknown());
+    let manifest = crate::crdt::outgoing_state(a.lib.log(), crate::manifest::MANIFEST_DOC).unwrap();
+    b.apply_remote_batch(&manifest).unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&notebook);
+    let sealed_book = mirror.path().join(rel).join("book.json.age");
+    assert!(!sealed_book.exists());
+    assert!(!b.in_encrypted_folder("Private"));
+    assert!(matches!(
+        b.log().protection(&book_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+
+    // The provider catches up with the notebook files, with no new manifest or settings records.
+    for source in files(&a.root().join(rel)) {
+        let target = mirror.path().join(source.strip_prefix(a.root()).unwrap());
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::copy(source, target).unwrap();
+    }
+    b.rescan().unwrap();
+
+    assert!(b.encrypted_folders_unknown());
+    assert!(sealed_book.is_file());
+    assert!(plain_files(&mirror.path().join(rel)).is_empty());
+    assert!(matches!(
+        b.log().protection(&book_doc, true).unwrap(),
+        crate::crdt::log::Protection::Sealed
+    ));
+    assert!(b.item("Private").unwrap().encrypted);
+    assert!(matches!(
+        b.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!mirror.path().join("Private/Later.md").exists());
+    assert!(b.create_note("", "Outside").is_ok());
+}
+
+#[test]
+fn late_sync_refused_rename_keeps_the_occupied_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let id = {
+        let lib = open(dir.path(), data.path());
+        let item = lib.create_note("", "Moved").unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+        lib.item_id(&item.path).unwrap()
+    };
+    let lib = open(dir.path(), data.path());
+    assert!(lib.encrypted_folders_unknown());
+    let source = dir.path().join("Moved.md");
+    let original = std::fs::read(&source).unwrap();
+    let target = dir.path().join("Moved.md.age");
+    let occupant = b"An existing destination";
+    std::fs::write(&target, occupant).unwrap();
+
+    let _guard = lib.lock_tree();
+    lib.manifest
+        .set_name(&id, "Moved.md.age", crate::crdt::origin::LOCAL_UI);
+    lib.commit_manifest().unwrap();
+    assert!(matches!(
+        lib.apply_tree(&HashSet::new()),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+
+    assert_eq!(std::fs::read(&source).unwrap(), original);
+    assert_eq!(std::fs::read(&target).unwrap(), occupant);
+    assert!(std::fs::read_dir(dir.path()).unwrap().all(|entry| {
+        !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .ends_with(".inkstead-aside")
+    }));
+}
+
 /// E5 (R-03): a notebook missing from the synced list keeps its sealed folder sealed while unlocked, unless someone
 /// decrypted it since its last sealing.
 #[test]

@@ -104,6 +104,9 @@ impl Library {
 
     pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
+        self.log()
+            .vault()
+            .set_known_folders(setting.folders.clone());
         self.forget_tree();
         self.tree();
         self.write_key_files(setting)
