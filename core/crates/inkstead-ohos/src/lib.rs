@@ -84,6 +84,7 @@ pub use looks::*;
 pub use media::*;
 pub use planner::*;
 pub use recognize::*;
+pub use secrets::use_device_keystore;
 pub use selection::*;
 pub use speech::*;
 pub use sync::*;

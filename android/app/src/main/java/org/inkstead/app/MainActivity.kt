@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import org.inkstead.app.capture.LocalActivityPhotoCapture
+import org.inkstead.app.capture.rememberActivityPhotoCapture
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalWindowTint
 import org.inkstead.app.display.EinkEnvironment
@@ -75,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         org.inkstead.app.perf.StartupGate.openAfterFirstFrame(window.decorView)
         // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
         setContent(parent = einkAwareRecomposer()) {
+            val camera = rememberActivityPhotoCapture()
             val settings = remember { AppSettings.forApp(this) }
             val display = settings.display
             val dark = when {
@@ -95,6 +98,7 @@ class MainActivity : AppCompatActivity() {
             }
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                LocalActivityPhotoCapture provides camera,
                 LocalWindowTint provides tint,
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,

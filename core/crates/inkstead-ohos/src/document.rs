@@ -426,6 +426,29 @@ impl InkDocument {
             .map_err(to_js_error)
     }
 
+    /// Changes the note only while it is still `expected`, and the color (empty keeps it). False when the note
+    /// changed since: then nothing changes.
+    #[napi]
+    pub fn update_highlight_if(
+        &self,
+        id: String,
+        color: String,
+        note: String,
+        expected: String,
+    ) -> Result<bool> {
+        self.inner
+            .update_highlight_if(&id, &color, &note, &expected)
+            .map_err(to_js_error)
+    }
+
+    /// Changes only the color; the note stays as it is.
+    #[napi]
+    pub fn update_highlight_color(&self, id: String, color: String) -> Result<()> {
+        self.inner
+            .update_highlight_color(&id, &color)
+            .map_err(to_js_error)
+    }
+
     /// Turns a highlight into `underline` or `strikethrough`, or back to `highlight`.
     #[napi]
     pub fn set_highlight_kind(&self, id: String, kind: String) -> Result<()> {

@@ -475,6 +475,14 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.item(&path)?.into()))
     }
 
+    /// A notebook's current item, addressed by the same id used to open it.
+    pub fn notebook_item(&self, id: String) -> Result<LibraryItem, InksteadError> {
+        let id = core::NotebookId::parse(&id).map_err(|e| InksteadError::InvalidArgument {
+            detail: e.to_string(),
+        })?;
+        self.with(|lib| Ok(lib.notebook_item(&id)?.into()))
+    }
+
     /// "New folder (2)" when the name is taken.
     pub fn create_folder(
         &self,

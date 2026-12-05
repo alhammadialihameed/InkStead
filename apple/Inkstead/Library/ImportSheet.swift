@@ -541,7 +541,7 @@ struct ImportSheet: View {
         signInError = nil
         defer { signingIn = false }
         let service = OneNoteConfig.service
-        let stub = ProcessInfo.processInfo.arguments.contains("-onenote.stub")
+        let stub = TestSwitches.has("-onenote.stub")
         let redirectURI = stub ? "msauth.org.inkstead.app://auth" : OneNoteConfig.redirectURI()
         do {
             let request = try service.signInStart(clientID: OneNoteConfig.clientID(), redirectURI: redirectURI)

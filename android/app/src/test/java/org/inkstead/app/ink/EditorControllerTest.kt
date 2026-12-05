@@ -15,7 +15,11 @@ class EditorControllerTest {
     /** Runs saves only when asked, so tests can check what was scheduled. */
     private class ManualSaver : SaveScheduler {
         val pending = LinkedHashMap<String, () -> Unit>()
-        override fun schedule(key: String, delayMs: Long, task: () -> Unit) { pending[key] = task }
+        val delays = HashMap<String, Long>()
+        override fun schedule(key: String, delayMs: Long, task: () -> Unit) {
+            delays[key] = delayMs
+            pending[key] = task
+        }
         override fun flush() { val t = pending.values.toList(); pending.clear(); t.forEach { it() } }
         override fun shutdown() = flush()
     }
@@ -35,6 +39,55 @@ class EditorControllerTest {
         saver = ManualSaver()
         controller = EditorController(core, lib, nb, saver, { it.run() })
         controller.onMessage = { messages += it }
+    }
+
+    /** A camera photo is deleted only after its page's save: only a save that started after the call answers. */
+    @Test
+    fun savePageNowIsAnsweredOnlyByALaterSave() {
+        assertNotNull(controller.commitStroke(line(50f)))
+        val page = controller.state.currentPage.id
+        val earlier = saver.pending.getValue(page)
+        assertTrue(saver.delays.getValue(page) > 0L)
+        val answers = ArrayList<Boolean>()
+        controller.savePageNow(page) { answers += it }
+        assertEquals(0L, saver.delays.getValue(page))
+        earlier()
+        assertTrue(answers.isEmpty())
+        saver.flush()
+        assertEquals(listOf(true), answers)
+        assertNotNull(controller.commitStroke(line(75f)))
+        saver.flush()
+        assertEquals(listOf(true), answers)
+    }
+
+    @Test
+    fun savePageNowReportsAFailedWriteToItsCaller() {
+        val core = StubCore()
+        val library = core.openLibrary("fails", null)
+        val notebook = library.openNotebook(library.createNotebook("Failure").id)
+        val failingNotebook = object : InkNotebookHandle by notebook {
+            override fun openPage(id: String): InkPageHandle {
+                val page = notebook.openPage(id)
+                return object : InkPageHandle by page {
+                    override fun save() {
+                        throw java.io.IOException("The page could not be written")
+                    }
+                }
+            }
+        }
+        val editor = EditorController(core, library, failingNotebook, saver, { it.run() })
+        val answers = mutableListOf<Boolean>()
+        editor.savePageNow(editor.state.currentPage.id) { answers += it }
+        saver.flush()
+        assertEquals(listOf(false), answers)
+        assertTrue(editor.state.savedVersions.isEmpty())
+    }
+
+    @Test
+    fun savePageNowOnAPageThatIsNotOpenSaysNo() {
+        val answers = ArrayList<Boolean>()
+        controller.savePageNow("gone") { answers += it }
+        assertEquals(listOf(false), answers)
     }
 
     @Test

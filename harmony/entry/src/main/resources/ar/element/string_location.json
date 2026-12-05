@@ -65,6 +65,14 @@
       "value": "لم يعد بإمكان Inkstead الوصول إلى هذا المجلد."
     },
     {
+      "name": "loc_go_back_folder",
+      "value": "العودة إلى المجلد"
+    },
+    {
+      "name": "loc_reopen_failed",
+      "value": "تعذّر فتح المكتبة في هذا المجلد."
+    },
+    {
       "name": "loc_pick_again",
       "value": "اختر المجلد مرة أخرى"
     },

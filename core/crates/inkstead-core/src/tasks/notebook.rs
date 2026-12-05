@@ -7,6 +7,7 @@
 
 use serde_json::Value;
 
+use crate::book::PageEntry;
 use crate::objects::{ObjectKind, rect_of, text};
 
 /// How far from the box the text may start, pt.
@@ -49,10 +50,7 @@ struct Word {
     strokes: Vec<String>,
 }
 
-fn words(json: &[u8]) -> Vec<Word> {
-    let Ok(v) = serde_json::from_slice::<Value>(json) else {
-        return Vec::new();
-    };
+fn words(v: &Value) -> Vec<Word> {
     v.get("words")
         .and_then(Value::as_array)
         .into_iter()
@@ -106,7 +104,7 @@ fn text_box_line(obj: &serde_json::Map<String, Value>, r: &Rect, cb: &Rect) -> S
 pub(super) fn label_of(
     cb: &serde_json::Map<String, Value>,
     objects: &[&serde_json::Map<String, Value>],
-    recognized: Option<&[u8]>,
+    recognized: Option<&Value>,
 ) -> String {
     let at = rect(cb);
     let words = recognized.map(words).unwrap_or_default();
@@ -215,21 +213,11 @@ fn rtl_text(s: &str) -> bool {
         .is_some_and(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
-/// The day of a page from `book.json`: its `plannerDate` when that is a
-/// day (`YYYY-MM-DD`), by page id.
-pub(super) fn page_days(book_json: &[u8]) -> std::collections::HashMap<String, String> {
-    let Ok(v) = serde_json::from_slice::<Value>(book_json) else {
-        return Default::default();
-    };
-    v.get("pages")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|p| {
-            let id = p.get("id")?.as_str()?;
-            let date = p.get("plannerDate")?.as_str()?.trim();
-            chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
-            Some((id.to_owned(), date.to_owned()))
-        })
-        .collect()
+/// The page's `plannerDate` when it is a day (`YYYY-MM-DD`).
+pub(super) fn page_day(page: &PageEntry) -> Option<&str> {
+    page.extra
+        .get("plannerDate")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|date| chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok())
 }

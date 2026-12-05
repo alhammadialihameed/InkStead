@@ -91,7 +91,7 @@ final class SpotlightKeeper {
     /// the library has opened (a tap that launches the app). The format is the core's
     /// (`system_search_id`).
     nonisolated static func path(of id: String, defaults: UserDefaults = .standard) -> String? {
-        guard let library = defaults.string(forKey: lastLibraryKey), id.hasPrefix(library + ":") else { return nil }
+        guard let library = ProtectedSettings.string(lastLibraryKey, in: defaults), id.hasPrefix(library + ":") else { return nil }
         let path = String(id.dropFirst(library.count + 1))
         return path.isEmpty ? nil : path
     }
@@ -143,7 +143,7 @@ final class SpotlightKeeper {
     func attach(_ search: SystemSearchBackend, events: LibraryEventHub?) {
         library = search
         let id = search.systemSearchLibraryID
-        let previous = defaults.string(forKey: Self.lastLibraryKey)
+        let previous = ProtectedSettings.string(Self.lastLibraryKey, in: defaults)
         defaults.set(id, forKey: Self.lastLibraryKey)
         libraryID = id
         sync = SystemSearchSync()

@@ -209,6 +209,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 
     fun item(path: String): LibraryItem
 
+    /** A notebook's current library item by id. Throws if it is missing or its vault is closed. */
+    fun notebookItem(id: String): LibraryItem
+
     /** Makes "New folder (2)" when the name is taken. */
     fun createFolder(parent: String, name: String): LibraryItem
 

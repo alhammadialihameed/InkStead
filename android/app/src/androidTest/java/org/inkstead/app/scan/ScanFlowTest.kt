@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,6 +32,9 @@ import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
 import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -96,6 +100,19 @@ class ScanFlowTest {
 
     private fun waitForText(text: String, ms: Long = 10_000) = compose.waitUntil(ms) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun anUnwritablePageCopyDoesNotBecomeAScanPage() {
+        val source = ScanSamples.pending!!.first()
+        val uri = Uri.fromFile(source)
+        val output = File(dir, "page-output")
+        assertNotNull(ScanImages.importPhoto(context, uri, output, 1L))
+        val blocked = File(output, "p2.jpg").apply { mkdir() }
+        val marker = File(blocked, "keep").apply { writeText("existing file") }
+        assertNull(ScanImages.importPhoto(context, uri, output, 2L))
+        assertTrue(marker.isFile)
+        assertTrue(source.length() > 0L)
     }
 
     @Test

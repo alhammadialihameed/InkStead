@@ -417,14 +417,47 @@ private fun BaseBody(
     // A `.base` file keeps the view's filters, sort, grouping and columns in its own keys.
     val isFile = state.source.endsWith(".base", ignoreCase = true) && '#' !in state.source
     var file by remember(state.source) { mutableStateOf<BaseFile?>(null) }
+    // The file's text as it was read or last saved: a write is refused when the file changed since.
+    var savedText by remember(state.source) { mutableStateOf<String?>(null) }
     var properties by remember(state.source) { mutableStateOf<List<String>>(emptyList()) }
+    // A refused write: the choices stay on screen, and this is the file's text then (null when it couldn't be read).
+    var notSaved by remember(state.source) { mutableStateOf(false) }
+    var fileNow by remember(state.source) { mutableStateOf<String?>(null) }
     LaunchedEffect(state.source, state.result) {
         if (!isFile) return@LaunchedEffect
-        file = runCatching { repository.io { BaseFile(TextFiles.read(this, state.source)) } }.getOrNull()
+        // While choices aren't saved, a new read never replaces them: only the person's own choice below does.
+        if (notSaved) return@LaunchedEffect
+        // A file that can't be read is never shown or saved as empty: its choices stay in memory only.
+        val read = runCatching { repository.io { TextFiles.read(repository, state.source) } }.getOrElse { TextFiles.Read.Unreadable(it) }
+        val text = when (read) {
+            is TextFiles.Read.Text -> read.text
+            TextFiles.Read.Missing -> ""
+            is TextFiles.Read.Unreadable -> null
+        }
+        savedText = text
+        file = text?.let { BaseFile(it) }
         val paths = state.rows.take(200).map { it.path }
         properties = runCatching {
             repository.io { paths.flatMap { p -> runCatching { repository.core.noteProperties(openNote(p).text()).map { it.key } }.getOrDefault(emptyList()) } }
         }.getOrDefault(emptyList()).distinct()
+    }
+    /** Writes [next] over [expected]; a refusal keeps the choices on screen, marked "Not saved", with the file's text. */
+    fun saveChoices(expected: String?, next: BaseFile) {
+        scope.launch {
+            when (val r = repository.io { TextFiles.saveOver(repository, state.source, expected, next.text) }) {
+                TextFiles.SaveResult.Saved -> {
+                    savedText = next.text
+                    notSaved = false
+                    fileNow = null
+                    repository.changed()
+                    onChanged()
+                }
+                is TextFiles.SaveResult.Refused -> {
+                    notSaved = true
+                    fileNow = r.fileNow
+                }
+            }
+        }
     }
     val memory = remember(state.source, current?.name) { MemoryChoices() }
     val viewIndex = current?.let { file?.viewIndex(it.name) }
@@ -434,13 +467,8 @@ private fun BaseBody(
                 scope.launch {
                     val next = f.copy().also(change)
                     if (next.text == f.text) return@launch
-                    runCatching { repository.io { TextFiles.write(this, state.source, next.text) } }
-                        .onSuccess {
-                            file = next
-                            repository.changed()
-                            onChanged()
-                        }
-                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
+                    file = next
+                    saveChoices(savedText, next)
                 }
             }
         }
@@ -492,6 +520,19 @@ private fun BaseBody(
 
     Box(modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
+            if (isFile && notSaved) {
+                BaseNotSaved(
+                    fileNow = fileNow,
+                    onShowFile = { text ->
+                        file = BaseFile(text)
+                        savedText = text
+                        notSaved = false
+                        fileNow = null
+                    },
+                    onReplace = { text -> file?.let { saveChoices(text, it) } },
+                    onTryAgain = { file?.let { saveChoices(savedText, it) } },
+                )
+            }
             if (compact) {
                 // The views of the base, and "New note" for writable ones.
                 Row(
@@ -1616,4 +1657,46 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
+}
+
+/**
+ * The view's choices aren't in the `.base` file: they stay on screen. When the file changed elsewhere ([fileNow] read),
+ * the person picks the file's version (asked first) or theirs over it; otherwise Try again.
+ */
+@Composable
+private fun BaseNotSaved(fileNow: String?, onShowFile: (String) -> Unit, onReplace: (String) -> Unit, onTryAgain: () -> Unit) {
+    val ink = LocalInkColors.current
+    var asking by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s1).testTag("baseNotSaved")) {
+        Text(
+            stringResource(if (fileNow != null) R.string.kb_base_changed else R.string.kb_not_saved),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.danger,
+        )
+        org.inkstead.inkdesign.InkButtonRow {
+            if (fileNow != null) {
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.kb_show_file_text), { asking = true }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("baseShowFile"))
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.kb_replace_with_mine), { onReplace(fileNow) }, style = org.inkstead.inkdesign.InkButtonStyle.Secondary, modifier = Modifier.testTag("baseReplace"))
+            } else {
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.kb_try_again), onTryAgain, style = org.inkstead.inkdesign.InkButtonStyle.Secondary, modifier = Modifier.testTag("baseTryAgain"))
+            }
+        }
+    }
+    if (asking && fileNow != null) {
+        org.inkstead.app.design.InkAlertDialog(
+            onDismissRequest = { asking = false },
+            text = { Text(stringResource(R.string.kb_show_file_text_ask)) },
+            confirmButton = {
+                org.inkstead.inkdesign.InkButton(
+                    stringResource(R.string.kb_show_file_text),
+                    {
+                        asking = false
+                        onShowFile(fileNow)
+                    },
+                    style = org.inkstead.inkdesign.InkButtonStyle.QuietDanger,
+                )
+            },
+            dismissButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), { asking = false }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+        )
+    }
 }

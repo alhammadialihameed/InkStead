@@ -29,7 +29,7 @@ extension LibraryStore {
     /// The folder name (under `CoreBridge.sharedLibrariesURL`) of the shared
     /// library that is open, or nil for this device's own library.
     nonisolated static var openSharedFolder: String? {
-        get { UserDefaults.standard.string(forKey: openSharedKey) }
+        get { ProtectedSettings.string(openSharedKey) }
         set { UserDefaults.standard.set(newValue, forKey: openSharedKey) }
     }
 

@@ -98,7 +98,7 @@ final class AppLockController {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let stored = AppLockRules.parse(defaults.string(forKey: AppLockRules.key))
+        let stored = AppLockRules.parse(ProtectedSettings.string(AppLockRules.key, in: defaults))
         value = stored
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
     }

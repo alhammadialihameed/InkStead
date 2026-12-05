@@ -250,6 +250,8 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun item(path: String): LibraryItem = lib.item(path).toApp()
 
+    override fun notebookItem(id: String): LibraryItem = lib.notebookItem(id).toApp()
+
     override fun createFolder(parent: String, name: String): LibraryItem = lib.createFolder(parent, name).toApp()
 
     override fun createNote(parent: String, title: String): LibraryItem = lib.createNote(parent, title).toApp()

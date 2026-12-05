@@ -770,7 +770,8 @@ export class PdfSession {
       this.doc.setHighlightKind(h.id, kind);
       const color = markColorFor(kind, h.color);
       if (color !== h.color) {
-        this.doc.updateHighlight(h.id, color, h.note);
+        // Only the color: the editor's copy of the note may be older (CMT-8).
+        this.doc.updateHighlightColor(h.id, color);
       }
       this.reloadHighlights();
       this.saveSoon();
@@ -909,16 +910,22 @@ export class PdfSession {
 
   /**
    * Saves an edit from the highlight popup: only the fields changed there are written, the rest
-   * stay as the document has them now (a note changed on another device is not put back).
+   * stay as the document has them now (a note changed on another device is not put back), and a
+   * changed note only while the stored one is still the one the popup started from (CMT-8).
+   * 'saved', 'changed' (nothing written) or 'failed'.
    */
-  saveHighlightEdit(shown: Highlight, color: string, note: string): void {
+  saveHighlightEdit(shown: Highlight, color: string, note: string): string {
     try {
-      saveHighlightEdit(this.doc, shown, color, note);
+      if (!saveHighlightEdit(this.doc, shown, color, note)) {
+        return 'changed';
+      }
       this.reloadHighlights();
       this.saveSoon();
     } catch (e) {
       this.fail('updateHighlight', e);
+      return 'failed';
     }
+    return 'saved';
   }
 
   /** [h] as the document has it now, for opening the popup with the current note. */

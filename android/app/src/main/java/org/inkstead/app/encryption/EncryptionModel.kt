@@ -79,7 +79,15 @@ sealed interface EncryptionProblem {
 }
 
 /** A short message for the toast (snackbar). */
-enum class EncryptionMessage { Encrypted, EncryptionRemoved, Failed, NotebookLocked, LockRemoved }
+enum class EncryptionMessage {
+    Encrypted, EncryptionRemoved, Failed, NotebookLocked, LockRemoved,
+
+    /** A notebook's lock couldn't be read: nothing was changed. */
+    LockUnknown,
+
+    /** The lock was removed, but the notebook at that place changed: the result isn't certain. */
+    LockNotCertain,
+}
 
 /**
  * The encryption state of the open library and the flows that need a password: the item
@@ -96,6 +104,10 @@ class EncryptionModel(
     private val onTreeChanged: () -> Unit = {},
     /** M9: the locked notebooks of the library; null without them in this build. */
     private val locks: () -> LockedNotebookService? = { null },
+    /** True when this build has locked notebooks: then a missing lock service means "not known", never "open". */
+    private val locksInBuild: Boolean = false,
+    /** The library item at a path in the library that's open now, or null when it can't be read. */
+    private val itemAt: (suspend (String) -> LibraryItem?)? = null,
 ) {
     /** M9: the system's check, set by the screen that can show it. Without one, nothing locked opens. */
     var systemCheck: SystemCheck? = null
@@ -165,12 +177,22 @@ class EncryptionModel(
         revision++
     }
 
-    /** What has to happen before [item] opens; Open for everything that isn't locked. */
+    /**
+     * What has to happen before [item] opens; Open for everything that isn't locked. A lock that can't be read is
+     * [NotebookAccess.Unknown], never Open.
+     */
     suspend fun access(item: LibraryItem): NotebookAccess = access(item.path)
 
     suspend fun access(path: String): NotebookAccess {
-        val l = locks() ?: return NotebookAccess.Open
-        return runCatching { withContext(io) { l.access(path) } }.getOrDefault(NotebookAccess.Open)
+        val l = locks() ?: return if (locksInBuild) NotebookAccess.Unknown else NotebookAccess.Open
+        return runCatching { withContext(io) { l.access(path) } }.getOrDefault(NotebookAccess.Unknown)
+    }
+
+    /** True only when the item at [item]'s path in the open library is still that same notebook. */
+    private suspend fun sameNotebook(item: LibraryItem): Boolean {
+        val id = item.notebookId ?: return false
+        val read = itemAt ?: return false
+        return runCatching { withContext(io) { read(item.path) } }.getOrNull()?.notebookId == id
     }
 
     private fun apply(next: EncryptionStatus) {
@@ -208,6 +230,8 @@ class EncryptionModel(
                     false
                 }
                 NotebookAccess.Authenticate -> checkAndGrant(CheckPurpose.OpenNotebook, item)
+                // Not known: no grant. The core's own open decides, and refuses a closed notebook.
+                NotebookAccess.Unknown -> true
             }
         }
         if (!EncryptionText.needsUnlockToOpen(item)) return true
@@ -219,7 +243,10 @@ class EncryptionModel(
     /** Asks the system for the person, then lets the locked notebook open. */
     private suspend fun checkAndGrant(purpose: CheckPurpose, item: LibraryItem): Boolean {
         val check = systemCheck ?: return false
-        val shown = item.name.takeIf { withContext(io) { locks()?.showsTitles() } == true }
+        val shown = shownName(item).getOrElse {
+            message = EncryptionMessage.LockUnknown
+            return false
+        }
         if (!check.check(purpose, shown)) return false
         return grant(item)
     }
@@ -242,14 +269,55 @@ class EncryptionModel(
         }
     }
 
-    /** "Remove lock": the system's check (or the password while locked), then the confirm. */
+    /**
+     * "Remove lock": the password first while the library is locked, then the question. The question never gives a
+     * grant: confirming reads the state again and asks the system for the person right before the grant.
+     */
     suspend fun removeNotebookLock(item: LibraryItem) {
         refresh()
         when (access(item)) {
             NotebookAccess.Unlock -> show(EncryptionStep.Unlock(PendingAction.RemoveLock(item)))
-            NotebookAccess.Authenticate -> if (checkAndGrant(CheckPurpose.RemoveLock, item)) show(EncryptionStep.ConfirmRemoveLock(item))
-            NotebookAccess.Open -> show(EncryptionStep.ConfirmRemoveLock(item))
+            NotebookAccess.Authenticate, NotebookAccess.Open -> show(EncryptionStep.ConfirmRemoveLock(item))
+            NotebookAccess.Unknown -> message = EncryptionMessage.LockUnknown
         }
+    }
+
+    /**
+     * Removes [item]'s lock after a fresh read and a new system check. The notebook's id is read again right before
+     * the grant (if it differs, nothing happens) and right after the removal (if it differs, the result is not certain).
+     */
+    private suspend fun removeLockChecked(action: PendingAction.RemoveLock) {
+        val item = action.item
+        when (access(item)) {
+            NotebookAccess.Unknown -> {
+                message = EncryptionMessage.LockUnknown
+                return
+            }
+            NotebookAccess.Unlock -> {
+                show(EncryptionStep.Unlock(action))
+                return
+            }
+            NotebookAccess.Open, NotebookAccess.Authenticate -> Unit
+        }
+        val check = systemCheck ?: run {
+            message = EncryptionMessage.Failed
+            return
+        }
+        val shown = shownName(item).getOrElse {
+            message = EncryptionMessage.LockUnknown
+            return
+        }
+        if (!check.check(CheckPurpose.RemoveLock, shown)) return
+        if (!sameNotebook(item)) {
+            message = EncryptionMessage.LockUnknown
+            return
+        }
+        if (access(item) == NotebookAccess.Authenticate && !grant(item)) {
+            message = EncryptionMessage.Failed
+            return
+        }
+        lockCall(EncryptionMessage.LockRemoved, action) { removeLock(item.path) }
+        if (message == EncryptionMessage.LockRemoved && !sameNotebook(item)) message = EncryptionMessage.LockNotCertain
     }
 
     /** "Lock now" in a locked notebook: it closes, and asks again next time. */
@@ -259,9 +327,48 @@ class EncryptionModel(
         refresh()
     }
 
-    /** True when the open notebook at [path] is locked and may no longer show. */
-    suspend fun mustClose(path: String): Boolean =
-        path in status.lockedNotebooks && access(path) != NotebookAccess.Open
+    /**
+     * What an open notebook at [path] needs now. Locked: it closes. Its lock can't be read: it stays open in memory
+     * but covered, so nothing unsaved is lost and nothing shows ([covered]); Try again reads the lock again.
+     */
+    suspend fun lockCheck(path: String): OpenNotebookCheck {
+        if (path !in status.lockedNotebooks) return OpenNotebookCheck.Keep
+        return when (runCatching { access(path) }.getOrDefault(NotebookAccess.Unknown)) {
+            NotebookAccess.Open -> OpenNotebookCheck.Keep
+            NotebookAccess.Unknown -> OpenNotebookCheck.Cover
+            else -> OpenNotebookCheck.Close
+        }
+    }
+
+    /** True when the open notebook at [path] is locked and may no longer show. One whose lock can't be read is covered. */
+    suspend fun mustClose(path: String): Boolean = lockCheck(path) == OpenNotebookCheck.Close
+
+    /** Open notebooks whose lock couldn't be read: kept in memory, with their content covered. */
+    var covered by mutableStateOf(emptySet<String>())
+        private set
+
+    /** Applies [check] to the open notebook at [path]: covers it, or takes the cover away. */
+    fun applyCheck(path: String, check: OpenNotebookCheck) {
+        covered = if (check == OpenNotebookCheck.Cover) covered + path else covered - path
+    }
+
+    /** Forgets covers of notebooks that are no longer open in any tab. */
+    fun keepCoversOf(openPaths: Set<String>) {
+        if (covered.any { it !in openPaths }) covered = covered.filter { it in openPaths }.toSet()
+    }
+
+    /** Try again on a cover: reads the lock again. Still unreadable stays covered and says so. */
+    suspend fun retryCover(path: String): OpenNotebookCheck {
+        refresh()
+        val check = lockCheck(path)
+        applyCheck(path, check)
+        if (check == OpenNotebookCheck.Cover) message = EncryptionMessage.LockUnknown
+        return check
+    }
+
+    /** The name the system's prompt may show: null when titles are hidden; a failure when that can't be read. */
+    private suspend fun shownName(item: LibraryItem): Result<String?> =
+        runCatching { withContext(io) { locks()?.showsTitles() } }.map { if (it == true) item.name else null }
 
     /** The confirm dialog's button. */
     suspend fun confirm() {
@@ -316,12 +423,15 @@ class EncryptionModel(
                 if (LockedNotebookText.isLocked(action.item, status)) grant(action.item)
                 openRequest = action.item
             }
-            is PendingAction.Lock -> lockCall(EncryptionMessage.NotebookLocked, action) { lock(action.item.path) }
-            is PendingAction.RemoveLock -> {
-                // After the password (the library was locked) it hasn't been granted yet.
-                if (access(action.item) != NotebookAccess.Open) grant(action.item)
-                lockCall(EncryptionMessage.LockRemoved, action) { removeLock(action.item.path) }
+            is PendingAction.Lock -> {
+                // Read again right before the change: a lock that can't be read changes nothing.
+                if (access(action.item) == NotebookAccess.Unknown) {
+                    message = EncryptionMessage.LockUnknown
+                } else {
+                    lockCall(EncryptionMessage.NotebookLocked, action) { lock(action.item.path) }
+                }
             }
+            is PendingAction.RemoveLock -> removeLockChecked(action)
             is PendingAction.Encrypt -> itemCall(EncryptionMessage.Encrypted, action) { encrypt(action.item.path) }
             is PendingAction.Decrypt -> itemCall(EncryptionMessage.EncryptionRemoved, action) { decrypt(action.item.path) }
             PendingAction.NewRecoveryCode -> {

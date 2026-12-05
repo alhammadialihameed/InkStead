@@ -9,16 +9,18 @@ import kotlinx.coroutines.runBlocking
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.ink.StubSync
 import org.inkstead.app.library.Transport
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * SYN-19 on Android: backups to a document tree (copied by the app, pruned by the core), the
+ * SYN-19 on Android: backups to a document tree (copied by the app), the
  * Nextcloud Login Flow v2 steps, and folder sync over WebDAV in the stub.
  */
 class BackupFolderSyncTest {
@@ -26,22 +28,40 @@ class BackupFolderSyncTest {
     private class MemoryTree : TreeStore {
         val files = LinkedHashMap<String, ByteArray>()
         var failCopy = false
+        var failWriteFor: String? = null
+        var failList = false
+        var writes = 0
+        val created = mutableListOf<String>()
 
-        override fun list(tree: String): List<String> = files.keys.toList()
+        override fun list(tree: String): List<String> {
+            check(!failList) { "The folder listing is unavailable." }
+            return files.keys.toList()
+        }
 
-        override fun copyIn(tree: String, file: File, name: String) {
-            if (failCopy) throw IllegalStateException("The folder is full.")
-            files[name] = file.readBytes()
+        override fun docs(tree: String): TreeDocs = object : TreeDocs {
+            override fun children(): Map<String, String> = files.keys.associateWith { it }
+
+            override fun create(name: String): Pair<String, String?>? {
+                created += name
+                files[name] = ByteArray(0)
+                return name to name
+            }
+
+            override fun write(id: String, file: File) {
+                if (failCopy || id == failWriteFor) throw IllegalStateException("The folder is full.")
+                writes++
+                files[id] = file.readBytes()
+            }
+
+            override fun delete(id: String): Boolean = files.remove(id) != null
+
+            override fun rename(id: String, name: String): Boolean = false
         }
 
         override fun copyOut(tree: String, name: String, dest: File): Boolean {
             val bytes = files[name] ?: return false
             dest.writeBytes(bytes)
             return true
-        }
-
-        override fun delete(tree: String, name: String) {
-            files.remove(name)
         }
     }
 
@@ -97,24 +117,23 @@ class BackupFolderSyncTest {
         assertEquals(BackupSchedule.Daily, schedules.last())
     }
 
+    /** A backup adds its own files and deletes nothing in the folder, whatever the core lists as old. */
     @Test
-    fun backsUpIntoTheTreeAndPrunesOldOnes() = runBlocking {
+    fun backsUpIntoTheTreeAndDeletesNothing() = runBlocking {
         assertTrue(model.chooseFolder("content://tree/primary%3ABackups", "Backups"))
         // Old backups of this library, another library's, and a file of the person's.
         for (d in 1..20) tree.files["Inkstead-Library-2025-09-%02dT0300.zip".format(d)] = ByteArray(1)
         tree.files["Inkstead-Other-2025-09-01T0300.zip"] = ByteArray(1)
         tree.files["notes.txt"] = ByteArray(1)
+        val before = tree.files.keys.toSet()
         assertTrue(service.due())
         // No app password is needed for a folder.
         assertTrue(model.backUpNow())
         assertNull(model.lastProblem)
         assertTrue(model.settings.lastBackupMs > 0)
         assertFalse(service.due())
-        val mine = tree.files.keys.filter { it.startsWith("Inkstead-Library-") }
-        assertTrue(mine.size <= 7)
+        assertTrue("every file stays", tree.files.keys.containsAll(before))
         assertTrue("Inkstead-Library-2025-11-08T0300.zip" in tree.files)
-        assertTrue("Inkstead-Other-2025-09-01T0300.zip" in tree.files)
-        assertTrue("notes.txt" in tree.files)
         // The staging folder is cleaned up.
         assertFalse(File(staging, "make").exists())
         model.loadBackups()
@@ -130,6 +149,80 @@ class BackupFolderSyncTest {
         assertEquals(BackupProblem.Message("The folder is full."), model.lastProblem)
         assertEquals(setOf("Inkstead-Library-2025-09-01T0300.zip"), tree.files.keys)
         assertEquals(0L, model.settings.lastBackupMs)
+    }
+
+    /** A second backup in the same minute finds its name taken: nothing in the folder is written or replaced. */
+    @Test
+    fun aSecondBackupInTheSameMinuteReplacesNothing() = runBlocking {
+        assertTrue(model.chooseFolder("content://tree/primary%3ABackups", "Backups"))
+        assertTrue(model.backUpNow())
+        val before = tree.files.mapValues { it.value.toList() }
+        val written = tree.writes
+        assertFalse(model.backUpNow())
+        assertEquals(written, tree.writes)
+        assertEquals(before, tree.files.mapValues { it.value.toList() })
+    }
+
+    private val encryptedName = "Inkstead-Library-2025-11-08T0300.zip.age"
+    private val encryptedFiles = BackupNames.keyFiles(encryptedName) + encryptedName
+
+    private fun encryptedService(onFinish: (String, List<String>) -> List<String> = { _, _ -> emptyList() }) =
+        object : BackupService by service {
+            override fun makeBackupIn(dir: String): BackupMade {
+                val folder = File(dir).apply { mkdirs() }
+                for (name in encryptedFiles) File(folder, name).writeText(name)
+                return BackupMade(BackupNames.parse(encryptedName)!!, encryptedFiles)
+            }
+
+            override fun finishBackup(newest: String, error: String, present: List<String>): List<String> {
+                assertEquals(encryptedName, newest)
+                return onFinish(error, present)
+            }
+        }
+
+    @Test
+    fun aTakenZipNameIsCheckedBeforeCreatingAnyEncryptedBackupFiles() {
+        tree.files[encryptedName] = byteArrayOf(9)
+        val error = assertThrows(IllegalStateException::class.java) {
+            FolderBackup.backUp(encryptedService(), tree, "tree", File(staging, "make"))
+        }
+        assertTrue(error.cause is AlreadyThere)
+        assertTrue(tree.created.isEmpty())
+        assertEquals(setOf(encryptedName), tree.files.keys)
+        assertArrayEquals(byteArrayOf(9), tree.files[encryptedName])
+    }
+
+    @Test
+    fun aFailedEncryptedZipCopyRollsBackBothWrittenKeyFiles() {
+        val oldName = "Inkstead-Library-2025-09-01T0300.zip.age"
+        tree.files[oldName] = byteArrayOf(7)
+        tree.failWriteFor = encryptedName
+        val error = assertThrows(IllegalStateException::class.java) {
+            FolderBackup.backUp(encryptedService(), tree, "tree", File(staging, "make"))
+        }
+        assertEquals("sync: The folder is full.", error.message)
+        assertEquals(encryptedFiles, tree.created)
+        assertEquals(2, tree.writes)
+        assertEquals(setOf(oldName), tree.files.keys)
+        assertArrayEquals(byteArrayOf(7), tree.files[oldName])
+    }
+
+    @Test
+    fun aCompletedCopyNeedsNoNewListingAndIgnoresReturnedPruneTargets() {
+        val oldName = "Inkstead-Library-2025-09-01T0300.zip.age"
+        tree.files[oldName] = byteArrayOf(7)
+        tree.failList = true
+        val finishes = mutableListOf<String>()
+        val backup = encryptedService { error, present ->
+            assertTrue(present.isEmpty())
+            finishes += error
+            listOf(oldName)
+        }
+
+        assertEquals(encryptedName, FolderBackup.backUp(backup, tree, "tree", File(staging, "make")).name)
+        assertEquals(listOf(""), finishes)
+        assertEquals((encryptedFiles + oldName).toSet(), tree.files.keys)
+        assertArrayEquals(byteArrayOf(7), tree.files[oldName])
     }
 
     @Test
