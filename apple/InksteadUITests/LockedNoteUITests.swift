@@ -2,7 +2,7 @@
 
 import XCTest
 
-/// The quick note on the real lock screen (UI-26) is limited to that note. Nothing is faked: the app stays locked.
+/// The quick note on the real lock screen (UI-26) is limited to that note. The app stays locked throughout capture.
 final class LockedNoteUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -35,9 +35,9 @@ final class LockedNoteUITests: XCTestCase {
         closeNote(app)
         app.terminate()
 
-        // The same library, locked as Settings would leave it.
+        // The same library, locked as Settings would leave it. Skip the automatic system prompt so the button can be tapped.
         app.launchArguments = fresh.filter { $0 != "-library.reset" }
-            + ["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":true}""#]
+            + ["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":true}""#, "-applock.skipAutomaticPrompt"]
         app.launch()
         let quickNote = app.buttons["applock.quickNote"].firstMatch
         tapQuickNote(quickNote)
@@ -93,11 +93,6 @@ final class LockedNoteUITests: XCTestCase {
     @MainActor
     private func tapQuickNote(_ button: XCUIElement) {
         XCTAssertTrue(button.waitForExistence(timeout: 15), "no Quick note on the lock screen")
-        // The lock screen asks the system to authenticate when it appears. The button is already
-        // in Inkstead's accessibility tree while the system prompt can still take the tap.
-        let authentication = XCUIApplication(bundleIdentifier: "com.apple.LocalAuthenticationUIService")
-        let cancel = authentication.buttons["Cancel"].firstMatch
-        if cancel.waitForExistence(timeout: 5) { cancel.tap() }
         XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 10), "Quick note cannot be tapped")
         button.tap()
     }

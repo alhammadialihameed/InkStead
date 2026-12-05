@@ -397,7 +397,11 @@ struct AppLockScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("applock.screen")
         // Ask once when it shows; the button asks again.
-        .task { await controller.unlock() }
+        .task {
+            // The simulator's passcode screen can cover the lock screen without a Cancel button.
+            guard !TestSwitches.has("-applock.skipAutomaticPrompt") else { return }
+            await controller.unlock()
+        }
     }
 }
 
