@@ -28,6 +28,18 @@ enum ProtectedSettings {
         var arguments: () -> [String: Any]
         /// Everything the app has saved; nil when it can't be read.
         var saved: () -> [String: Any]?
+        var processArguments: [String] = []
+
+        var argumentKeys: Set<String> {
+            var keys = Set(arguments().keys)
+            // Foundation can drop a value it can't parse as a property list, such as a JSON object.
+            // An explicit protected key still counts, regardless of how its value was written.
+            for argument in processArguments.dropFirst() where argument.first == "-" {
+                let key = String(argument.dropFirst())
+                if ProtectedSettings.isProtected(key) { keys.insert(key) }
+            }
+            return keys
+        }
 
         static var app: Source {
             Source(takesArguments: takesArgumentsInThisBuild, arguments: {
@@ -35,7 +47,7 @@ enum ProtectedSettings {
             }, saved: {
                 // A shipped app always has a bundle id; without one there is nowhere to read from.
                 Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
-            })
+            }, processArguments: CommandLine.arguments)
         }
 
         private static var takesArgumentsInThisBuild: Bool {
@@ -63,7 +75,7 @@ enum ProtectedSettings {
     /// The one decision behind every protected read. It assumes that a read that fails gives nothing, never only
     /// some of the settings.
     static func lookup(_ key: String, in source: Source) -> Lookup {
-        guard !source.takesArguments, source.arguments()[key] != nil else { return .asBefore }
+        guard !source.takesArguments, source.argumentKeys.contains(key) else { return .asBefore }
         guard let saved = source.saved(), !saved.isEmpty else { return .cantTell }
         return saved[key].map(Lookup.value) ?? .neverSet
     }
@@ -71,7 +83,7 @@ enum ProtectedSettings {
     /// A protected setting that has an argument and can't be read; nil on every normal start.
     static func unreadableKey(in source: Source) -> String? {
         guard !source.takesArguments else { return nil }
-        return source.arguments().keys.filter(isProtected).sorted().first { key in
+        return source.argumentKeys.filter(isProtected).sorted().first { key in
             if case .cantTell = lookup(key, in: source) { true } else { false }
         }
     }
@@ -88,6 +100,10 @@ enum ProtectedSettings {
 
     static func data(_ key: String, in defaults: UserDefaults = .standard) -> Data? {
         read(key, defaults, asBefore: { defaults.data(forKey: key) }, saved: { $0 as? Data })
+    }
+
+    static func contains(_ key: String, in defaults: UserDefaults = .standard) -> Bool {
+        read(key, defaults, asBefore: { defaults.object(forKey: key) != nil }, saved: { $0 != nil })
     }
 
     static func flag(_ key: String, default fallback: Bool, in defaults: UserDefaults = .standard) -> Bool {

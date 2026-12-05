@@ -31,7 +31,7 @@ ALLOWED = {
     ("apple/Inkstead/App/FrameClock.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/App/Perf.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.noWarmEditor"): "measuring, docs/perf/measuring.md",
-    ("apple/Inkstead/App/ProtectedSettings.swift", ""): "whether an argument is there, to ignore it",
+    ("apple/Inkstead/App/ProtectedSettings.swift", ""): "identify protected arguments without using their values",
     ("apple/Inkstead/Core/CoreBridge.swift", "SIMULATOR_DEVICE_NAME"): "the device's name on a simulator",
     ("apple/Inkstead/Documents/DocumentFiles.swift", "environmentKey"): "INKSTEAD_PDFIUM, set by the app for the core",
 }
@@ -48,6 +48,7 @@ PROTECTED = {
     "bookmarkKey": "apple/Inkstead/Settings/BackupFolder.swift",
     "openSharedKey": "apple/Inkstead/Collaboration/LibraryStore+Collab.swift",
     "enabledPrefix": "apple/Inkstead/Encryption/BiometricKey.swift",
+    "deviceIDKey": "apple/Inkstead/Core/CoreBridge.swift",
     "lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
     "Self.lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
 }

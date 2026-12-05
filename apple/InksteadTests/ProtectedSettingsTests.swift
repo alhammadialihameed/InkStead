@@ -128,6 +128,75 @@ final class ProtectedSettingsTests: XCTestCase {
         XCTAssertNil(ProtectedSettings.unreadableKey(in: source(arguments: [key: "x"]) { ["ui.tips": true] }))
     }
 
+    func testTheBoolArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("NO", parsed: false)
+    }
+
+    func testTheNOArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("NO", parsed: "NO")
+    }
+
+    func testTheZeroArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("0", parsed: "0")
+    }
+
+    func testTheFalseArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("false", parsed: "false")
+    }
+
+    func testThePlistDictionaryArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("{on = NO; after = 0; quickCapture = YES;}",
+                              parsed: ["on": "NO", "after": "0", "quickCapture": "YES"])
+    }
+
+    func testTheJSONArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument(#"{"on":false,"after":0,"quickCapture":true}"#, parsed: nil)
+    }
+
+    func testTheDataArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("<4e4f>", parsed: Data([0x4e, 0x4f]))
+    }
+
+    func testAnArgumentDoesNotMakeAnUnsavedDeviceIDExist() {
+        let key = "sync.deviceId"
+        var values = realArguments
+        values[key] = "argument"
+        setRealArguments(values)
+        XCTAssertNotNil(UserDefaults.standard.object(forKey: key))
+        release(arguments: [key: "argument"], saved: [:])
+        XCTAssertFalse(ProtectedSettings.contains(key))
+        release(arguments: [key: "argument"], saved: [key: Data([1])])
+        XCTAssertTrue(ProtectedSettings.contains(key), "a damaged saved value still needs removal")
+    }
+
+    private func assertAppLockArgument(
+        _ spelling: String, parsed: Any?, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let key = AppLockRules.key
+        var values = realArguments
+        values[key] = parsed
+        setRealArguments(values)
+        var start = ProtectedSettings.Source.app
+        start.takesArguments = false
+        start.processArguments = ["Inkstead", "-\(key)", spelling]
+        for saved: [String: Any]? in [nil, [:]] {
+            start.saved = { saved }
+            XCTAssertEqual(ProtectedSettings.unreadableKey(in: start), key, spelling, file: file, line: line)
+            XCTAssertEqual(name(ProtectedSettings.lookup(key, in: start)), "can't tell", spelling, file: file, line: line)
+        }
+
+        start.saved = { ["ui.tips": true] }
+        XCTAssertNil(ProtectedSettings.unreadableKey(in: start), spelling, file: file, line: line)
+        XCTAssertEqual(name(ProtectedSettings.lookup(key, in: start)), "never set", spelling, file: file, line: line)
+
+        let savedLock = #"{"on":true,"after":5,"quickCapture":false}"#
+        start.saved = { [key: savedLock] }
+        ProtectedSettings.testSource = start
+        let controller = AppLockController(defaults: defaults)
+        XCTAssertEqual(controller.value, on, spelling, file: file, line: line)
+        XCTAssertTrue(controller.isLocked, spelling, file: file, line: line)
+    }
+
     // MARK: How values are read
 
     private let kinds: [Any] = [

@@ -207,7 +207,7 @@ enum SyncIdentity {
             try? resolved.id.write(to: file, atomically: true, encoding: .utf8)
         }
         // Never again in the preferences.
-        if defaults.object(forKey: deviceIDKey) != nil { defaults.removeObject(forKey: deviceIDKey) }
+        if ProtectedSettings.contains(deviceIDKey, in: defaults) { defaults.removeObject(forKey: deviceIDKey) }
         return resolved.id
     }
 
