@@ -600,8 +600,14 @@ final class LockedNoteTests: XCTestCase {
                      "useSelectionForFind:", "captureTextFromCamera:", "showWritingTools:", "toggleBoldface:"] {
             XCTAssertFalse(view.canPerformAction(Selector((name)), withSender: nil), name)
         }
-        // The control: these are only limited by what the text view itself allows.
-        XCTAssertTrue(view.canPerformAction(#selector(UIResponderStandardEditActions.selectAll(_:)), withSender: nil))
+        // UIKit decides whether to offer each permitted action in the current editing context.
+        XCTAssertEqual(LockedNoteTextView.allowedActions, [
+            #selector(UIResponderStandardEditActions.paste(_:)),
+            #selector(UIResponderStandardEditActions.select(_:)),
+            #selector(UIResponderStandardEditActions.selectAll(_:)),
+            #selector(UIResponderStandardEditActions.delete(_:)),
+            Selector(("undo:")), Selector(("redo:")),
+        ])
         XCTAssertEqual(view.writingToolsBehavior, .none)
         XCTAssertEqual(view.dataDetectorTypes, [])
         XCTAssertFalse(view.isFindInteractionEnabled)
