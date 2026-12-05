@@ -195,6 +195,7 @@ targets:
       - path: InksteadShare
         excludes:
           - Info.plist
+      - path: InksteadWidgets/Shared/GroupSettings.swift
     entitlements:
       path: InksteadShare/InksteadShare.entitlements
       properties:

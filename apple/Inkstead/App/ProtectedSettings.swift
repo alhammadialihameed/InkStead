@@ -15,7 +15,7 @@ enum ProtectedSettings {
     static let keys: Set<String> = [
         "privacy.appLock", "privacy.crashReports", "privacy.crashReports.endpoint", "sync.lanEnabled",
         "library.folder", "backup.folderBookmark", "collab.openSharedLibrary", "applock.waiting", "sync.deviceId",
-        "systemSearch.library",
+        "systemSearch.library", "web.saveAs",
     ]
     static let biometricPrefix = "encryption.biometric."
 
@@ -31,14 +31,9 @@ enum ProtectedSettings {
         var processArguments: [String] = []
 
         var argumentKeys: Set<String> {
-            var keys = Set(arguments().keys)
-            // Foundation can drop a value it can't parse as a property list, such as a JSON object.
-            // An explicit protected key still counts, regardless of how its value was written.
-            for argument in processArguments.dropFirst() where argument.first == "-" {
-                let key = String(argument.dropFirst())
-                if ProtectedSettings.isProtected(key) { keys.insert(key) }
+            SettingsArguments.keys(parsed: arguments(), raw: processArguments) { key in
+                ProtectedSettings.isProtected(key) || key == AIManaged.key
             }
-            return keys
         }
 
         static var app: Source {
@@ -92,6 +87,12 @@ enum ProtectedSettings {
     /// protected setting has an argument and can't be read.
     static func stopIfUnreadable() {
         if let key = unreadableKey(in: .app) { stop(key) }
+    }
+
+    /// Whether this start has an argument for `key` that a release build ignores; always false in a debug build.
+    static func ignoresArgument(for key: String) -> Bool {
+        guard let source = activeSource(for: .standard) else { return false }
+        return !source.takesArguments && source.argumentKeys.contains(key)
     }
 
     static func string(_ key: String, in defaults: UserDefaults = .standard) -> String? {

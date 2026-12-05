@@ -153,6 +153,55 @@ final class ProtectedSettingsTests: XCTestCase {
         assertAppLockArgument(#"{"on":false,"after":0,"quickCapture":true}"#, parsed: nil)
     }
 
+    func testTheJSONArgumentCannotClearTheManagedRestriction() {
+        let key = AIManaged.key
+        defaults.set(["disableExternalAI": true], forKey: key)
+        let before = defaults.persistentDomain(forName: suite) as NSDictionary?
+        var start = source(arguments: [:]) {
+            XCTFail("looked for managed settings in the app's saved domain")
+            return nil
+        }
+        start.processArguments = ["Inkstead", "-\(key)", #"{"disableExternalAI":false}"#]
+        ProtectedSettings.testSource = start
+
+        XCTAssertEqual(AIManaged.restriction(in: defaults), .argument)
+        XCTAssertNil(ProtectedSettings.unreadableKey(in: start))
+        XCTAssertEqual(defaults.persistentDomain(forName: suite) as NSDictionary?, before)
+        ProtectedSettings.testSource = source(arguments: [:]) { nil }
+        XCTAssertEqual(AIManaged.restriction(in: defaults), .organization)
+    }
+
+    func testTheJSONArgumentsCanOnlyReadSavedGroupSettings() {
+        let keys = ["share.webPages", "capture.request", "today.snapshot"]
+        for key in keys {
+            defaults.set("ordinary lookup", forKey: key)
+            var group = GroupSettings.Source(takesArguments: false, arguments: { [:] }, saved: { nil })
+            group.processArguments = ["Inkstead", "-\(key)", #"{"example":true}"#]
+            guard case .cantTell = GroupSettings.read(key, from: defaults, source: group) else {
+                XCTFail("\(key) used the ordinary lookup with an unreadable saved domain")
+                continue
+            }
+            group.saved = { [key: "saved group value"] }
+            guard case .value(let value) = GroupSettings.read(key, from: defaults, source: group) else {
+                XCTFail("\(key) did not read the saved group value")
+                continue
+            }
+            XCTAssertEqual(value as? String, "saved group value", key)
+            XCTAssertEqual(defaults.string(forKey: key), "ordinary lookup", key)
+        }
+    }
+
+    func testTheJSONArgumentCanOnlyReadTheSavedWebChoice() {
+        let key = WebSaveChoice.rememberKey
+        WebSaveChoice.remember(.note, defaults)
+        var start = source(arguments: [:]) { [key: "pdf"] }
+        start.processArguments = ["Inkstead", "-\(key)", #"{"format":"note"}"#]
+        ProtectedSettings.testSource = start
+
+        XCTAssertEqual(WebSaveChoice.remembered(defaults), .pdf)
+        XCTAssertEqual(savedString(key), "note")
+    }
+
     func testTheDataArgumentCanOnlyReadTheSavedLock() {
         assertAppLockArgument("<4e4f>", parsed: Data([0x4e, 0x4f]))
     }
@@ -287,6 +336,8 @@ final class ProtectedSettingsTests: XCTestCase {
             Setting(key: "applock.waiting", defaults: suite, saved: try JSONEncoder().encode([request]),
                     argument: try JSONEncoder().encode([injected]),
                     expected: "\([request.request])", fallback: "[]") { "\(WaitingRequests(defaults: suite).items)" },
+            Setting(key: WebSaveChoice.rememberKey, defaults: suite, saved: "note", argument: "pdf",
+                    expected: "note", fallback: "none") { WebSaveChoice.remembered(suite)?.rawValue ?? "none" },
             Setting(key: SpotlightKeeper.lastLibraryKey, defaults: suite, saved: "mine", argument: "other",
                     expected: "a.md none", fallback: "none none") {
                 ["mine:a.md", "other:a.md"].map { SpotlightKeeper.path(of: $0, defaults: suite) ?? "none" }

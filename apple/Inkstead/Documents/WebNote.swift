@@ -17,7 +17,7 @@ enum WebSaveChoice: String, CaseIterable {
 
     /// The choice kept with "Remember my choice"; nil when the sheet asks each time.
     static func remembered(_ defaults: UserDefaults = .standard) -> WebSaveChoice? {
-        defaults.string(forKey: rememberKey).flatMap(WebSaveChoice.init(rawValue:))
+        ProtectedSettings.string(rememberKey, in: defaults).flatMap(WebSaveChoice.init(rawValue:))
     }
 
     static func remember(_ choice: WebSaveChoice?, _ defaults: UserDefaults = .standard) {

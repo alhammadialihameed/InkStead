@@ -74,10 +74,52 @@ enum AIKeyStore {
 /// The managed setting (AUD-20): a school or company can turn off external
 /// engines with the managed app configuration key `disableExternalAI`.
 enum AIManaged {
-    static var externalDisabled: Bool {
-        let managed = UserDefaults.standard.dictionary(forKey: "com.apple.configuration.managed")
-        return managed?["disableExternalAI"] as? Bool ?? false
+    static let key = "com.apple.configuration.managed"
+
+    /// Why external engines are off, if they are.
+    enum Restriction {
+        case none
+        /// The school or company turned them off.
+        case organization
+        /// This start has an argument for the managed settings, which would hide the real ones. They are off until a
+        /// start without it. Nothing is saved: the core keeps the switch only while the app runs.
+        case argument
+
+        /// The reason as the AI settings show it; nil when external engines are on.
+        var text: String? {
+            switch self {
+            case .none: nil
+            case .organization: AIL10n.tr("Your organization turned off external engines on this device.")
+            case .argument: AIL10n.tr("External engines are off because Inkstead was started with special settings. Close Inkstead and open it normally to use them.")
+            }
+        }
     }
+
+    static var restriction: Restriction { restriction(in: .standard) }
+
+    /// Use the full defaults search because the system may keep managed settings outside the saved domain.
+    static func restriction(in defaults: UserDefaults) -> Restriction {
+        if ProtectedSettings.ignoresArgument(for: key) { return .argument }
+        guard let raw = defaults.object(forKey: key) else { return .none }
+        guard let managed = raw as? [String: Any] else { return .organization }
+        return disables(managed["disableExternalAI"]) ? .organization : .none
+    }
+
+    /// Whether a managed `disableExternalAI` value turns external AI off. On: true, 1 or "true". Off: false, 0 or
+    /// "false", or no value. Any other value that is there restricts: the organization meant something, so the safe
+    /// side.
+    static func disables(_ value: Any?) -> Bool {
+        switch value {
+        case nil: false
+        case let flag as Bool: flag
+        case let number as NSNumber: number.doubleValue != 0
+        case let text as String:
+            text.lowercased() != "false" && text != "0"
+        default: true
+        }
+    }
+
+    static var externalDisabled: Bool { restriction != .none }
 }
 
 extension AIEngineKind {
