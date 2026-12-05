@@ -60,27 +60,35 @@ final class LockedNoteUITests: XCTestCase {
         // Done goes back to the lock, and the next quick note doesn't show this one.
         app.typeText(" mine. ")
         XCTAssertTrue(waitForValue(of: text, containing: "mine. "), "typing did not reach the quick note")
-        let typed = text.value as? String ?? ""
+        let typed = try XCTUnwrap(text.value as? String)
         app.buttons["lockedNote.done"].firstMatch.tap()
         XCTAssertTrue(quickNote.waitForExistence(timeout: 10), "Done did not go back to the lock screen")
         XCTAssertTrue(app.buttons["applock.unlock"].firstMatch.exists)
         quickNote.tap()
         let second = try XCTUnwrap(editorInFront(app), "the second quick note did not open")
-        XCTAssertFalse((second.value as? String ?? "").contains("Mine"), "the second quick note shows the first")
+        let blank = try XCTUnwrap(second.value as? String)
+        XCTAssertFalse(blank.contains("Mine"), "the second quick note shows the first")
+        XCTAssertEqual(blank.split(whereSeparator: \.isNewline).count, 1, "the second quick note has more than its title")
         app.buttons["lockedNote.done"].firstMatch.tap()
         XCTAssertTrue(quickNote.waitForExistence(timeout: 10), "Done did not go back to the lock screen")
 
-        // What was saved, after a restart without the lock: one note, with exactly what was typed.
+        // The inbox keeps both captures, including the blank one. Open them to read their full text.
         app.terminate()
         app.launchArguments = fresh.filter { $0 != "-library.reset" }
         app.launch()
-        LibraryTestSteps.showAllNotes(app)
-        let saved = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.note", "Mine"))
+        LibraryTestSteps.openFolder(app, startingWith: "Inbox")
+        let saved = app.buttons.matching(identifier: "library.note")
         XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 15), "the quick note was not saved")
-        XCTAssertEqual(saved.count, 1, "the quick note was saved more than once")
-        saved.firstMatch.tap()
-        let opened = try XCTUnwrap(editorInFront(app), "the saved note did not open")
-        XCTAssertEqual(opened.value as? String, typed, "not exactly what was typed")
+        let notes = saved.allElementsBoundByIndex
+        XCTAssertEqual(notes.count, 2, "expected one typed quick note and one blank quick note")
+        var savedTexts: [String] = []
+        for note in notes {
+            note.tap()
+            let opened = try XCTUnwrap(editorInFront(app), "the saved note did not open")
+            savedTexts.append(try XCTUnwrap(opened.value as? String))
+            closeNote(app)
+        }
+        XCTAssertEqual(savedTexts.sorted(), [typed, blank].sorted(), "the quick notes did not keep their exact text")
     }
 
     /// The editor in front, by either id, so that the checks decide and not the editor's name. A note the app reopened

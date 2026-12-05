@@ -115,8 +115,9 @@ final class LockedNoteTests: XCTestCase {
         return disk
     }
 
-    private func lockedController(quickCapture: Bool = true) -> AppLockController {
-        defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: 0, quickCapture: quickCapture)), forKey: AppLockRules.key)
+    private func lockedController(quickCapture: Bool = true, afterMinutes: Int = 0) -> AppLockController {
+        defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: afterMinutes, quickCapture: quickCapture)),
+                     forKey: AppLockRules.key)
         return AppLockController(defaults: defaults)
     }
 
@@ -223,6 +224,27 @@ final class LockedNoteTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "applock.fakeAuth")
         XCTAssertFalse(controller.isLocked)
         XCTAssertFalse(controller.showCapture(entry(path), files: files(disk)), "over an unlocked app")
+    }
+
+    func testTheSwitcherShieldsTheQuickNoteUntilReturn() throws {
+        let disk = library(), controller = lockedController(afterMinutes: 5)
+        XCTAssertTrue(controller.showCapture(entry(path), files: files(disk)))
+        let capture = try XCTUnwrap(controller.capture)
+        capture.edited(start + "Milk")
+        XCTAssertFalse(controller.showsShield)
+
+        controller.willResignActive()
+        XCTAssertTrue(controller.showsShield)
+        XCTAssertTrue(controller.covers)
+        controller.didEnterBackground()
+        XCTAssertTrue(controller.showsShield)
+        XCTAssertTrue(controller.covers)
+
+        controller.didBecomeActive()
+        XCTAssertTrue(controller.isLocked)
+        XCTAssertFalse(controller.showsShield)
+        XCTAssertTrue(controller.capture === capture)
+        XCTAssertEqual(controller.capture?.text, start + "Milk")
     }
 
     // MARK: Saving

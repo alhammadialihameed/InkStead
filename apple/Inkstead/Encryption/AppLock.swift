@@ -105,6 +105,9 @@ final class AppLockController {
 
     var covers: Bool { isLocked || isShielded }
 
+    /// What the visible cover shows while inactive. Keep the lock screen in place during its authentication prompt.
+    var showsShield: Bool { !isLocked || (isShielded && capture != nil) }
+
     /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
     func setOn(_ on: Bool) async {
         if on {
@@ -290,14 +293,14 @@ private struct AppLockCover: View {
 
     var body: some View {
         Group {
-            if controller.isLocked, controller.capturesWhileLocked, let capture = controller.capture {
+            if controller.showsShield {
+                AppLockShield()
+            } else if controller.capturesWhileLocked, let capture = controller.capture {
                 // Only this note's text, with no library and no store.
                 LockedNoteView(model: capture) { controller.closeCapture() }
                     .id(ObjectIdentifier(capture))
-            } else if controller.isLocked {
-                AppLockScreen(controller: controller)
             } else {
-                AppLockShield()
+                AppLockScreen(controller: controller)
             }
         }
         .inkThemed()
