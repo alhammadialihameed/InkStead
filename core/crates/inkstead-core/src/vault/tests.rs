@@ -995,6 +995,41 @@ fn decrypting_a_notebook_brings_the_plain_files_back() {
 }
 
 #[test]
+fn a_decrypted_notebook_syncs_to_a_new_device_while_locked() {
+    let dir = tempfile::tempdir().unwrap();
+    let data_a = tempfile::tempdir().unwrap();
+    let data_b = tempfile::tempdir().unwrap();
+    let a = open_cloud(dir.path(), data_a.path(), "d-a");
+    let item = a.create_notebook_in("", "Lab").unwrap();
+    let id = crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap();
+    a.set_up_encryption(PASSWORD, false).unwrap();
+    a.encrypt_item(&item.path).unwrap();
+    let book = a.open_notebook(&id).unwrap();
+    let title = "Retitled while encrypted";
+    book.set_title(title);
+    book.save().unwrap();
+    drop(book);
+    drop(a);
+
+    // B can compact its own records, but A's edits are sealed in A's log.
+    let b = open_cloud(dir.path(), data_b.path(), "d-b");
+    b.unlock_encryption(PASSWORD).unwrap();
+    assert!(!b.decrypt_item(&item.path).unwrap().encrypted);
+    drop(b);
+    let reopened = open_cloud(dir.path(), data_b.path(), "d-b");
+    assert!(!reopened.encryption_status().unwrap().unlocked);
+
+    // Sync sends the log state. The new device has no plain files to fall back to.
+    let c = Device::new();
+    sync(&reopened, &c.lib);
+    let book = c
+        .lib
+        .open_notebook(&id)
+        .expect("a new device can open the notebook synced by the locked sender");
+    assert_eq!(book.title(), title);
+}
+
+#[test]
 fn an_encrypted_folder_takes_its_notebooks_along() {
     let (d, _, _) = with_notebook();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
