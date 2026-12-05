@@ -57,7 +57,7 @@ final class WaitingRequests {
         self.defaults = defaults
         self.key = key
         // What an older version kept (requests without a time) is dropped: its age is unknown.
-        entries = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+        entries = ProtectedSettings.data(key, in: defaults).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
     }
 
     func add(_ request: WaitingRequest, now: Date = Date()) {

@@ -4,7 +4,7 @@
 //! folders, creating folders, notes and notebooks, renaming, moving and
 //! importing. Items are addressed by item path (see [`crate::paths`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -291,33 +291,58 @@ pub(crate) struct Scanned {
     pub mtime: i64,
 }
 
+type FolderEntries = Vec<(String, std::path::PathBuf, ItemKind)>;
+
 impl Library {
     /// Lists the visible entries of a folder (one level), unsorted.
-    pub(crate) fn read_folder(
+    pub(crate) fn read_folder(&self, rel: &str) -> Result<FolderEntries> {
+        self.read_folder_checked(rel).map(|(out, _)| out)
+    }
+
+    /// Like [`Self::read_folder`], with how many entries couldn't be read (R-14): an entry that errors, a name that
+    /// isn't UTF-8, or a type that can't be read. They're left out, and counted.
+    pub(crate) fn read_folder_checked(&self, rel: &str) -> Result<(FolderEntries, usize)> {
+        let dir = paths::fs_path(self.root(), rel);
+        let entries = fs::read_dir(&dir).at(&dir)?.map(|entry| {
+            let entry = entry?;
+            let ft = entry.file_type()?;
+            Ok((entry.file_name(), entry.path(), ft))
+        });
+        Ok(self.list_entries(rel, &dir, entries))
+    }
+
+    /// The listing of `rel` (at `dir`) from its raw entries, and how many couldn't be read.
+    pub(crate) fn list_entries(
         &self,
         rel: &str,
-    ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
-        let dir = paths::fs_path(self.root(), rel);
+        dir: &Path,
+        entries: impl Iterator<
+            Item = std::io::Result<(std::ffi::OsString, std::path::PathBuf, fs::FileType)>,
+        >,
+    ) -> (FolderEntries, usize) {
         let mut out = Vec::new();
         let mut stand_ins = Vec::new();
-        for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
-            let Some(name) = entry.file_name().to_str().map(nfc) else {
+        let mut skipped = 0;
+        for entry in entries {
+            let Ok((name, path, ft)) = entry else {
+                skipped += 1;
                 continue;
             };
-            let Ok(ft) = entry.file_type() else {
+            let Some(name) = name.to_str().map(nfc) else {
+                skipped += 1;
                 continue;
             };
             let child = paths::join(rel, &name);
-            if let Some(kind) = classify(self, &dir, &child, &name, ft) {
-                out.push((child, entry.path(), kind));
+            if let Some(kind) = classify(self, dir, &child, &name, ft) {
+                out.push((child, path, kind));
             } else if self.is_cloud_folder()
                 && ft.is_file()
                 && let Some(target) = crate::cloudfolder::placeholder_target(&name)
             {
                 // A file the provider has not brought yet stands for itself.
                 let child = paths::join(rel, target);
-                if let Some(kind) = classify_absent(self, &dir, &child, target) {
-                    stand_ins.push((child, entry.path(), kind));
+                if let Some(kind) = classify_absent(self, dir, &child, target) {
+                    stand_ins.push((child, path, kind));
                 }
             }
         }
@@ -326,7 +351,7 @@ impl Library {
                 out.push(item);
             }
         }
-        Ok(out)
+        (out, skipped)
     }
 
     fn make_item(&self, rel: &str, abs: &Path, kind: ItemKind) -> Result<LibraryItem> {
@@ -484,30 +509,96 @@ impl Library {
     /// Every visible note, notebook and file in the subtree `rel` (all of
     /// the library for `""`), without descending into notebooks.
     pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
+        self.walk_with(rel, |_, _, kind| kind).map(|(out, _)| out)
+    }
+
+    /// Like [`Self::walk`], with the folders that couldn't be read. Recognize incomplete
+    /// task sources even after reconciliation has classified them as a folder or file.
+    pub(crate) fn walk_checked(&self, rel: &str) -> Result<(Vec<Scanned>, Vec<String>)> {
+        let (mut out, unread) = self.walk_with(rel, |path, _, observed| {
+            let name = paths::name(path);
+            match observed {
+                ItemKind::File if crate::tasks::is_todo_file(name) => ItemKind::Text,
+                // A provider can bring the directory before any of the notebook's files.
+                ItemKind::Folder if name.ends_with(".ink") => ItemKind::Notebook,
+                _ => observed,
+            }
+        })?;
+        let tree = self.tree();
+        let seen: HashSet<_> = out.iter().map(|entry| entry.path.to_lowercase()).collect();
+        for (id, path) in tree.within(rel) {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let kind = entry.kind;
+            let task_source = matches!(kind, ItemKind::Note | ItemKind::Notebook)
+                || (kind == ItemKind::Text && crate::tasks::is_todo_file(paths::name(path)));
+            if task_source
+                && !seen.contains(&path.to_lowercase())
+                && !self.ignore().is_ignored(path, kind == ItemKind::Notebook)
+                && !unread.iter().any(|folder| paths::is_within(path, folder))
+            {
+                let abs = paths::fs_path(self.root(), path);
+                // A live manifest entry whose file is unavailable is still a task source.
+                if fs::symlink_metadata(&abs).is_err() {
+                    out.push(scanned(path, &abs, kind));
+                }
+            }
+        }
+        Ok((out, unread))
+    }
+
+    fn walk_with(
+        &self,
+        rel: &str,
+        kind_for: impl Fn(&str, &Path, ItemKind) -> ItemKind,
+    ) -> Result<(Vec<Scanned>, Vec<String>)> {
         let mut out = Vec::new();
+        let mut unread = Vec::new();
         let start = if rel.is_empty() {
             Some(ItemKind::Folder)
         } else {
-            self.item(rel).ok().map(|i| i.kind)
+            let abs = paths::fs_path(self.root(), rel);
+            self.item(rel).ok().map(|i| kind_for(rel, &abs, i.kind))
         };
         match start {
-            Some(ItemKind::Folder) => self.walk_into(rel, &mut out)?,
+            Some(ItemKind::Folder) => {
+                self.walk_into_with(rel, &mut out, &mut unread, &|folder| {
+                    let (mut entries, skipped) = self.read_folder_checked(folder)?;
+                    for (path, abs, kind) in &mut entries {
+                        *kind = kind_for(path, abs, *kind);
+                    }
+                    Ok((entries, skipped))
+                })?
+            }
             Some(kind) => {
                 let abs = paths::fs_path(self.root(), rel);
                 out.push(scanned(rel, &abs, kind));
             }
-            None => {}
+            None => unread.push(rel.to_owned()),
         }
-        Ok(out)
+        Ok((out, unread))
     }
 
-    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>) -> Result<()> {
-        let Ok(children) = self.read_folder(rel) else {
+    /// Walks the listings from `list` (a test gives one with unreadable entries).
+    pub(crate) fn walk_into_with(
+        &self,
+        rel: &str,
+        out: &mut Vec<Scanned>,
+        unread: &mut Vec<String>,
+        list: &dyn Fn(&str) -> Result<(FolderEntries, usize)>,
+    ) -> Result<()> {
+        let Ok((children, skipped)) = list(rel) else {
+            unread.push(rel.to_owned());
             return Ok(());
         };
+        if skipped > 0 {
+            // Entries it couldn't read: the folder isn't read in full (R-14).
+            unread.push(rel.to_owned());
+        }
         for (child, abs, kind) in children {
             if kind == ItemKind::Folder {
-                self.walk_into(&child, out)?;
+                self.walk_into_with(&child, out, unread, list)?;
             } else {
                 out.push(scanned(&child, &abs, kind));
             }

@@ -3,6 +3,10 @@
 package org.inkstead.app
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import org.inkstead.app.capture.PendingPhotos
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.inkblock.InkBlockSetup
 import org.inkstead.app.sync.AppSync
@@ -14,6 +18,11 @@ import org.inkstead.app.sync.AppSync
 class InksteadApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                PendingPhotos.settleAfterRestart(this@InksteadApplication)
+            }
+        })
         // M9: an exception that kills the process leaves a crash report (PLT-14).
         org.inkstead.app.crash.CrashCenter.catchCrashes(this)
         // Handwriting blocks in notes use the canvas editor (MD-18).

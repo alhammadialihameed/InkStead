@@ -31,6 +31,13 @@ object LinkSafety {
     }
 
     /**
+     * The item a new window was asked for ("Open in new window"). MainActivity is exported, so the path can come from
+     * any app: it becomes the inkstead://open link for it, with that link's checks. Null when no such link can be made.
+     */
+    fun window(path: String?): KnowledgeRoutes.Link.Open? =
+        path?.let { KnowledgeRoutes.parseLink(KnowledgeRoutes.openLink(it)) } as? KnowledgeRoutes.Link.Open
+
+    /**
      * A link shared from another app (DOC-12): saving it fetches the page and writes a PDF into
      * Web/, and any app can share. It waits while the app is locked, like a link.
      */

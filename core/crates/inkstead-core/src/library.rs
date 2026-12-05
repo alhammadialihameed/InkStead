@@ -548,6 +548,14 @@ impl Library {
         lock(&self.tree)
     }
 
+    #[cfg(test)]
+    pub(crate) fn tree_is_locked(&self) -> bool {
+        matches!(
+            self.tree.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        )
+    }
+
     /// Every open note with its path.
     pub(crate) fn open_notes(&self) -> Vec<(String, Arc<Note>)> {
         let mut notes = lock(&self.notes);
@@ -907,6 +915,24 @@ impl Library {
             .find(|s| s.kind == NotebookKind::Ink && s.id == id.as_str())
             .ok_or_else(|| Error::NotFound(format!("notebook {id}")))?;
         Ok(self.root.join(&summary.path))
+    }
+
+    /// Resolves a notebook's current library item by its stable id. A sealed notebook is available
+    /// only while the vault is open. The caller still uses the normal notebook access check to open it.
+    pub fn notebook_item(&self, id: &NotebookId) -> Result<crate::tree::LibraryItem> {
+        let dir = self.notebook_dir(id)?;
+        let rel = self
+            .hub
+            .rel_of(&dir)
+            .ok_or_else(|| Error::NotFound(format!("notebook {id}")))?;
+        let item = self.item(&rel)?;
+        if item.notebook_id.as_deref() != Some(id.as_str()) {
+            return Err(Error::NotFound(format!("notebook {id}")));
+        }
+        if item.encrypted && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        Ok(item)
     }
 
     /// Opens a notebook by id. Each call loads its own copy; the apps use

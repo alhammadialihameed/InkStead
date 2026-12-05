@@ -72,6 +72,12 @@ import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.EventBox
 import org.inkstead.app.planner.PlannerEvents
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.capture.LocalActivityPhotoCapture
+import org.inkstead.app.capture.LocalCaptureLocked
+import org.inkstead.app.capture.PendingPhotos
 import java.time.LocalDate
 import java.time.ZoneId
 import org.inkstead.inkdesign.InkButton
@@ -492,7 +498,7 @@ class CanvasPickers(
 )
 
 @Composable
-fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): CanvasPickers {
+fun rememberCanvasPickers(screen: CanvasScreenState, photoLibraryRoot: String?, onError: () -> Unit): CanvasPickers {
     val context = LocalContext.current
     val canvas = screen.canvas
     fun insert(uris: List<Uri>) {
@@ -517,20 +523,17 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         val (x, y) = screen.viewCentre()
         canvas.addVideo(picked.bytes, picked.ext, picked.poster, org.inkstead.app.ink.PageVideo.frameSize(picked.width, picked.height), picked.seconds, picked.title, x, y)
     }
-    var cameraFile by remember { mutableStateOf<File?>(null) }
-    val camera = org.inkstead.app.capture.rememberTakePicture(
-        onResult = { ok ->
-            val f = cameraFile
-            if (ok && f != null) insert(listOf(Uri.fromFile(f)))
-            f?.delete()
-            cameraFile = null
-        },
-        onDenied = {
-            cameraFile?.delete()
-            cameraFile = null
-            onError()
-        },
-    )
+    val camera = LocalActivityPhotoCapture.current
+    val result = camera?.result?.value?.takeIf {
+        it.target == PendingPhotos.NOTEBOOK && it.library == photoLibraryRoot && it.into == canvas.editor.notebookId
+    }
+    val covered = org.inkstead.app.encryption.LocalCovered.current
+    LaunchedEffect(result, covered) {
+        if (result == null || covered) return@LaunchedEffect
+        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, result.id) }
+        if (latest != null) PendingPhotos.addOnce(latest) { addPendingPhoto(context, screen, photoLibraryRoot, latest) }
+        camera?.consume?.invoke(result)
+    }
     val pack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val tmp = File.createTempFile("pack", ".zip", context.cacheDir)
@@ -543,13 +546,84 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     return CanvasPickers(
         photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         camera = {
-            val f = CanvasImages.cameraFile(context)
-            cameraFile = f
-            camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            if (photoLibraryRoot.isNullOrEmpty() || camera == null) {
+                screen.insertAt = null
+                onError()
+            } else {
+                camera.take(photoLibraryRoot, PendingPhotos.NOTEBOOK, canvas.editor.notebookId, onError)
+            }
         },
         files = { files.launch(arrayOf("image/*")) },
         stickerPack = { pack.launch(arrayOf("application/zip")) },
         video = { video.launch(arrayOf("video/*")) },
+    )
+}
+
+/** How long a camera photo waits for its page's save before it stays waiting. */
+private const val PHOTO_SAVE_WAIT_MS = 15_000L
+
+/** Photos that are on a page whose save hasn't worked yet: the photo's id to its page and object. Main thread. */
+private val photosNotSaved = HashMap<String, Pair<String, String>>()
+
+/**
+ * Adds a waiting camera photo to the page on screen (CAP-7), and deletes it once it is on the page and that page's
+ * save worked. Anything else leaves it waiting: another library, a photo that can't be read, a page or layer that
+ * refuses the image, or a save that fails or doesn't finish. A photo already on the page is saved again, not added
+ * twice. Returns true when the photo is safely in the note.
+ */
+suspend fun addPendingPhoto(context: android.content.Context, screen: CanvasScreenState, library: String?, photo: PendingPhotos.Photo): Boolean {
+    val canvas = screen.canvas
+    val editor = canvas.editor
+    // An activity result can return to a different notebook after the app was recreated.
+    if (library.isNullOrEmpty() || photo.library != library || photo.target != PendingPhotos.NOTEBOOK ||
+        (photo.into != null && photo.into != editor.notebookId)
+    ) return false
+    val ready = if (photo.moved) photo else withContext(Dispatchers.IO) { runCatching { PendingPhotos.retryMove(context, photo) }.getOrDefault(photo) }
+    val already = photosNotSaved[ready.id]?.takeIf { (page, obj) -> page == editor.state.currentPage.id && editor.scene.objectOf(obj) != null }
+    val pageId: String
+    if (already != null) {
+        pageId = already.first
+    } else {
+        val prefs = canvas.state.prefs
+        val img = withContext(Dispatchers.IO) {
+            CanvasImages.prepare(context, Uri.fromFile(File(ready.file)), prefs.imageOriginal, prefs.stripLocation)
+        } ?: return false
+        val rect = ImageLayout.place(listOf(img.width to img.height), screen.insertRect(), editor.state.currentPage.width).first()
+        pageId = editor.state.currentPage.id
+        val added = canvas.addImage(img.bytes, img.ext, rect) ?: return false
+        photosNotSaved[ready.id] = pageId to added.id
+    }
+    val saved = kotlinx.coroutines.withTimeoutOrNull(PHOTO_SAVE_WAIT_MS) {
+        kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { c -> editor.savePageNow(pageId) { ok -> if (c.isActive) c.resumeWith(Result.success(ok)) } }
+    } ?: false
+    if (!saved) return false
+    photosNotSaved.remove(ready.id)
+    withContext(Dispatchers.IO) { runCatching { PendingPhotos.done(context, ready) } }
+    return true
+}
+
+internal suspend fun removePendingPhoto(context: Context, photo: PendingPhotos.Photo) {
+    photosNotSaved.remove(photo.id)
+    withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, photo) } }
+}
+
+/** The notebook's waiting camera photos, one line each, with Try again (on the page on screen) and Remove. */
+@Composable
+fun NotebookWaitingPhotos(screen: CanvasScreenState, photoLibraryRoot: String?, modifier: Modifier = Modifier) {
+    if (LocalCaptureLocked.current) return
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val notebookId = screen.canvas.editor.notebookId
+    val photos = org.inkstead.app.capture.rememberWaitingPhotos(photoLibraryRoot, PendingPhotos.NOTEBOOK)
+        .filter { it.into == notebookId || it.target == PendingPhotos.FOUND }
+    org.inkstead.app.capture.WaitingPhotosLines(
+        photos,
+        onTryAgain = { photo ->
+            val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) }
+            if (latest != null) addPendingPhoto(context, screen, photoLibraryRoot, latest)
+        },
+        onRemove = { photo -> scope.launch { removePendingPhoto(context, photo) } },
+        modifier = modifier,
     )
 }
 
@@ -577,7 +651,9 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }
         item(R.string.cv_insert_files) { pickers.files() }
-        item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
+        if (!LocalCaptureLocked.current) {
+            item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
+        }
         item(R.string.cv_insert_checkbox) { screen.viewCentre().let { (x, y) -> canvas.addCheckbox(x, y) } }
         item(R.string.cv_insert_link) { screen.dialog = CanvasDialog.Link }
         if (org.inkstead.app.math.SearchMathBridge.math != null) {
@@ -727,12 +803,12 @@ fun goToToday(canvas: CanvasController): Boolean = canvas.goToToday(LocalDate.no
 
 /** The canvas buttons in the title bar (flow 2 toolbar): read mode, guides, insert, today. */
 @Composable
-fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
+fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean, pickers: CanvasPickers) {
     val canvas = screen.canvas
     val context = LocalContext.current
     var menu by remember { mutableStateOf<String?>(null) }
     val page = canvas.editor.state.currentPage
-    if (screen.state.backlinks.isNotEmpty() && !compact) {
+    if (!LocalCaptureLocked.current && screen.state.backlinks.isNotEmpty() && !compact) {
         Box {
             InkButton(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size), { menu = "backlinks" }, style = InkButtonStyle.Quiet)
             InkDropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
@@ -747,7 +823,6 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     // where the insert group folds into it (`e2-narrow`).
     if (compact) Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
-        val pickers = rememberCanvasPickers(screen) {}
         InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null })
     }
 }
@@ -759,14 +834,14 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
     // Insert (#174, flow 2); More keeps a planner's calendar.
     val canvas = screen.canvas
     val editor = canvas.editor
-    if (editor.state.currentPage.plannerDate != null) {
+    if (!LocalCaptureLocked.current && editor.state.currentPage.plannerDate != null) {
         MoreItem(
             R.drawable.ic_kb_calendar,
             stringResource(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar),
             "plannerCalendar", close,
         ) { screen.showCalendar = !screen.showCalendar }
     }
-    if (org.inkstead.app.BuildConfig.DEBUG) {
+    if (org.inkstead.app.BuildConfig.DEBUG && !LocalCaptureLocked.current) {
         MoreItem(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_scratch), "inkBlockScratch", close) { screen.dialog = CanvasDialog.InkBlockScratch }
     }
 }
@@ -776,7 +851,7 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
  * shapes and image in notebooks with the canvas, then [mic] when the notebook records.
  */
 @Composable
-fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable () -> Unit)?) {
+fun InsertGroup(screen: CanvasScreenState?, pickers: CanvasPickers?, tool: EditorTool, mic: (@Composable () -> Unit)?) {
     val ink = org.inkstead.app.design.LocalInkColors.current
     androidx.compose.foundation.layout.Row(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
@@ -786,9 +861,8 @@ fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable 
             .background(ink.surfaceSunken)
             .padding(3.dp),
     ) {
-        if (screen != null) {
+        if (screen != null && pickers != null) {
             val editor = screen.canvas.editor
-            val pickers = rememberCanvasPickers(screen) {}
             InsertButton(R.drawable.ic_text, R.string.cv_tool_text, on = tool == EditorTool.Text, tag = "insertText") { editor.selectTool(EditorTool.Text) }
             InsertButton(R.drawable.ic_shapes, R.string.cv_tool_shapes, on = tool == EditorTool.Shapes, tag = "insertShapes") {
                 // As the tray's Shapes did: the shape panel opens with the tool, and a second tap closes it.

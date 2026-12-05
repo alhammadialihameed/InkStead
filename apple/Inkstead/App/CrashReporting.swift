@@ -35,12 +35,12 @@ final class CrashCenter {
     }
 
     var setting: CrashSetting {
-        get { CrashSetting.parse(defaults.string(forKey: CrashSetting.key)) }
+        get { CrashSetting.parse(ProtectedSettings.string(CrashSetting.key, in: defaults)) }
         set { defaults.set(newValue.rawValue, forKey: CrashSetting.key) }
     }
 
     var endpoint: CrashEndpoint {
-        get { CrashEndpoint.parse(defaults.string(forKey: CrashEndpoint.key)) }
+        get { CrashEndpoint.parse(ProtectedSettings.string(CrashEndpoint.key, in: defaults)) }
         set { defaults.set(newValue.value, forKey: CrashEndpoint.key) }
     }
 

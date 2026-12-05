@@ -8,6 +8,8 @@ struct InksteadApp: App {
     @UIApplicationDelegateAdaptor(InksteadAppDelegate.self) private var appDelegate
 
     init() {
+        // Before anything is saved: the crash handling below counts each launch.
+        ProtectedSettings.stopIfUnreadable()
         let launch = Perf.signposter.beginInterval("launch: app init")
         defer { Perf.signposter.endInterval("launch: app init", launch) }
         // #258: what can wait starts a few seconds after the first frame.

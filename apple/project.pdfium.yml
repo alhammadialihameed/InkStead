@@ -4,12 +4,18 @@
 # it when Frameworks/PDFium.xcframework exists). The core loads PDFium at run
 # time, so the framework is only embedded, not linked against: the app finds
 # it at Frameworks/PDFium.framework/PDFium and passes the path to the core
-# through INKSTEAD_PDFIUM (see Inkstead/Documents/DocumentFiles.swift).
+# with setPdfiumLibraryPath (see Inkstead/Core/CoreBridge.swift).
 
 targets:
   Inkstead:
+    settings:
+      base:
+        "PDFIUM_SLICE[sdk=iphoneos*]": ios-arm64
+        "PDFIUM_SLICE[sdk=iphonesimulator*]": ios-arm64_x86_64-simulator
     dependencies:
-      - framework: Frameworks/PDFium.xcframework
+      # An XCFramework dependency also stages a copy in the build products.
+      # XCTest searches there first, so embed the SDK's framework slice directly.
+      - framework: Frameworks/PDFium.xcframework/$(PDFIUM_SLICE)/PDFium.framework
         embed: true
         link: false
         codeSign: true

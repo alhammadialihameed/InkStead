@@ -20,13 +20,20 @@ import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
+import {
+  appLibrary, errorText, libraryOpenFailed, openTabletLibraryForNow, refreshIndex,
+  reopenAppLibrary, repairRecordings
+} from '../core/CoreBridge';
+import { InkButton, InkButtonVariant } from 'inkdesign';
+import { ClosedScreen, ClosedScreenActions } from '../core/LibraryChoice';
+import { ClosedLibraryRecovery } from '../location/ClosedLibraryRecovery';
+import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from '../location/LibraryLocation';
 import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Spacing, Motion, Radius } from '../design/Tokens';
+import { FontWeights, Spacing, Motion, Radius, TypeSize } from '../design/Tokens';
 import { ScanView } from '../scan/ScanView';
 import { recognizedMessage, SavedScan, savedMessage } from '../scan/ScanSave';
 import { centreRect, InkMotion, InkOpen, InkRect, InkScreens, InkThemeSwitch } from '../design/Motion';
@@ -41,6 +48,7 @@ import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
@@ -99,6 +107,9 @@ struct Index {
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  /** STUB-1: the library couldn't be opened, so only that message shows, with Try again. */
+  @State libraryClosed: boolean = false;
+  private libraryRecovery: ClosedLibraryRecovery = new ClosedLibraryRecovery();
   /** The page open inside Settings: '', 'pen', 'notes' or 'audio'. */
   @State settingsPage: string = '';
   /** UI-15: the first run, until it is finished or skipped; Settings › General shows it again. */
@@ -190,6 +201,12 @@ struct Index {
 
   private setUp(): void {
     ReadingFont.register(this.getUIContext());
+    // STUB-1: a library that couldn't be opened shows only that; nothing else starts, and nothing is saved anywhere.
+    appLibrary(getContext(this));
+    if (libraryOpenFailed()) {
+      this.libraryClosed = true;
+      return;
+    }
     SyncCenter.start(getContext(this));
     // AUD-23: "Keep views up to date" follows the app's library.
     ViewsKeeper.attach(appLibrary(getContext(this)));
@@ -202,6 +219,7 @@ struct Index {
     StudyTimer.onFocusRequest = (on: boolean) => FocusMode.request(on);
     FocusMode.attach(ability);
     StudyTimer.attach(ability);
+    ReminderScheduler.sync(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));
@@ -215,10 +233,6 @@ struct Index {
     StartupGate.later('launch: recording questions', () => {
       PendingQuestionsCenter.catchUp(launchContext, appLibrary(launchContext));
     });
-    // M8: the picked folder could not be opened; the library on this tablet stands in.
-    if (libraryFolderUnreachable()) {
-      this.toast($r('app.string.loc_lost'));
-    }
     // M9: the tabs come back, on the tab that was in front; not in safe mode (PLT-14).
     if (!SafeMode.active) {
       // Flow 8: Open at startup and Resume where you left off.
@@ -249,6 +263,120 @@ struct Index {
     }
   }
 
+  /** STUB-1: the library couldn't be opened. Nothing else shows, and Try again opens it again. */
+  @Builder
+  closedLibrary() {
+    Column({ space: Spacing.s4 }) {
+      Text($r('app.string.library_closed_title'))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontColor(inkColors(this.colorMode).onSurface)
+        .textAlign(TextAlign.Center)
+      Text(DeviceSettings.libraryInCloudFolder() ? $r('app.string.library_closed_folder_text') :
+        $r('app.string.library_closed_text'))
+        .fontSize(TypeSize.body)
+        .fontColor(inkColors(this.colorMode).onSurfaceMuted)
+        .textAlign(TextAlign.Center)
+      InkButton({
+        label: $r('app.string.library_try_again'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'libraryTryAgain',
+        onTap: () => this.tryLibraryAgain()
+      })
+      // STUB-2: a picked cloud folder that can't be opened. The tablet's library opens only on this tap.
+      if (DeviceSettings.libraryInCloudFolder()) {
+        InkButton({
+          label: $r('app.string.library_choose_folder_again'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'libraryChooseFolderAgain',
+          onTap: () => this.chooseLibraryFolderAgain()
+        })
+        InkButton({
+          label: $r('app.string.library_use_tablet'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'libraryUseTablet',
+          onTap: () => this.useTabletLibrary()
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .padding(Spacing.s6)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(inkColors(this.colorMode).surface)
+    .id('libraryClosed')
+  }
+
+  /** What the closed screen's buttons do (STUB-2); nothing runs until one is tapped. */
+  private closedScreen(): ClosedScreen {
+    const context = getContext(this);
+    const actions: ClosedScreenActions = {
+      tryAgain: (): boolean => {
+        reopenAppLibrary(context);
+        return !libraryOpenFailed();
+      },
+      chooseFolder: async (): Promise<boolean> => {
+        const folder: PickedFolder | undefined =
+          await LibraryLocation.pick(context as common.UIAbilityContext);
+        if (folder === undefined) {
+          return false;
+        }
+        await LibraryLocation.open(context, folder, null);
+        return !libraryOpenFailed();
+      },
+      useTablet: (): boolean => {
+        openTabletLibraryForNow(context);
+        return !libraryOpenFailed();
+      }
+    };
+    return new ClosedScreen(DeviceSettings.libraryInCloudFolder(), actions);
+  }
+
+  private tryLibraryAgain(): void {
+    const activate = DeviceSettings.libraryInCloudFolder() ? (): Promise<void> => LibraryLocation.activatePickedFolder()
+      : undefined;
+    this.libraryRecovery.retry(activate, () => {
+      if (!this.closedScreen().tapTryAgain()) {
+        this.toast($r('app.string.library_still_closed'));
+        return;
+      }
+      this.libraryOpened();
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'library retry failed: %{public}s', errorText(e));
+      this.toast($r('app.string.library_still_closed'));
+    });
+  }
+
+  private chooseLibraryFolderAgain(): void {
+    this.libraryRecovery.run(async (): Promise<void> => {
+      if (await this.closedScreen().tapChooseFolder()) {
+        this.libraryOpened();
+      }
+    }).catch((e: Error) => {
+      const reason = errorText(e);
+      this.toast(reason === NOT_A_FOLDER ? $r('app.string.loc_not_a_folder') :
+        $r('app.string.library_not_switched', reason));
+    });
+  }
+
+  private useTabletLibrary(): void {
+    this.libraryRecovery.run(() => {
+      if (this.closedScreen().tapUseTablet()) {
+        this.libraryOpened();
+        // The folder's library isn't open; Settings › Library location says so too.
+        this.toast($r('app.string.library_tablet_open'));
+      }
+    }).catch((e: Error) => {
+      this.toast($r('app.string.library_not_switched', errorText(e)));
+    });
+  }
+
+  /** The library is open after the closed screen: the app starts as it would have. */
+  private libraryOpened(): void {
+    this.libraryClosed = false;
+    this.setUp();
+  }
+
   private offerEink(): void {
     const ink = inkColors(this.colorMode);
     promptAction.showDialog(inkDialog({
@@ -272,7 +400,8 @@ struct Index {
   /** Carries out the intent the ability left in AppStorage, then shows its note or place. */
   onIntent(): void {
     const raw = this.intent;
-    if (raw.length === 0) {
+    if (raw.length === 0 || this.libraryClosed) {
+      // STUB-1: it waits until the library opens (Try again runs it then).
       return;
     }
     this.intent = '';
@@ -329,10 +458,13 @@ struct Index {
   }
 
   onForeground(): void {
-    this.scheduleReindex();
-    this.scheduleBackup();
     // M9: the time may have passed an edge of the eye comfort schedule.
     DisplaySettings.refreshTint();
+    if (this.libraryClosed) {
+      return;
+    }
+    this.scheduleReindex();
+    this.scheduleBackup();
     // A phase may have ended while the app was away, or another device changed the timer.
     StudyTimer.refresh();
   }
@@ -451,7 +583,9 @@ struct Index {
     Stack() {
       // The language epoch alternates two identical branches, so changing the language rebuilds
       // every component and each $r() string is looked up again.
-      if (this.languageEpoch % 2 === 0) {
+      if (this.libraryClosed) {
+        this.closedLibrary()
+      } else if (this.languageEpoch % 2 === 0) {
         this.content()
       } else {
         this.content()
@@ -522,7 +656,7 @@ struct Index {
       StudyTimerOverlay()
       LeaveFocusButton()
 
-      if (this.showSwitcher) {
+      if (!this.libraryClosed && this.showSwitcher) {
         QuickSwitcher({
           onOpenItem: (item: LibraryItem) => {
             this.showSwitcher = false;
@@ -587,7 +721,9 @@ struct Index {
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
     .backgroundColor(inkColors(this.colorMode).surface)
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
-      this.showSwitcher = true;
+      if (!this.libraryClosed) {
+        this.showSwitcher = true;
+      }
     })
     .bindSheet($$this.encSheet, this.encryptionSheetContent(), inkSheet({
       height: SheetSize.LARGE,

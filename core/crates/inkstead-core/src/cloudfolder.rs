@@ -45,6 +45,12 @@ pub fn placeholder_target(name: &str) -> Option<&str> {
         .filter(|n| !n.is_empty() && !n.starts_with('.'))
 }
 
+/// The name of a provider's stand-in for `name`: `Plan.md` is `.Plan.md.icloud` (the reverse of
+/// [`placeholder_target`]).
+pub fn placeholder_name(name: &str) -> String {
+    format!(".{name}.icloud")
+}
+
 /// A name for the other version of a file the provider kept two of:
 /// `Notes/Plan.md` becomes `Notes/Plan (conflict iPad 2026-10-31 1405).md`.
 /// `at_ms` is the time of that version, in UTC.
@@ -390,6 +396,10 @@ mod tests {
         assert_eq!(placeholder_target("..icloud"), None);
         assert_eq!(placeholder_target(".icloud"), None);
         assert!(!is_placeholder_name(".Plan.md.inkstead-tmp"));
+        assert_eq!(
+            placeholder_target(&placeholder_name("todo.txt")),
+            Some("todo.txt")
+        );
     }
 
     #[test]

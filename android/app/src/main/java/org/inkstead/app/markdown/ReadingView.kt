@@ -16,7 +16,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.viewinterop.AndroidView
+import org.inkstead.app.encryption.CoverableAndroidView
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.READING_FONT_CSS
 
@@ -107,7 +107,7 @@ fun openExternal(context: Context, url: String) {
 @Composable
 fun ReadingView(page: String, baseUrl: String?, background: Color, onLink: (ReadingLink) -> Unit, modifier: Modifier = Modifier) {
     val currentOnLink = rememberUpdatedState(onLink)
-    AndroidView(
+    CoverableAndroidView(
         factory = { context ->
             WebView(context).apply {
                 settings.javaScriptEnabled = false

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { CloudFolderStatus } from 'libinkstead_ohos.so';
+import { CloudFolderStatus, InkLibrary } from 'libinkstead_ohos.so';
 
 // Plain logic for Settings › Library location (M8, docs/cloud-folders.md), kept apart from the
 // picker, the file permissions and the UI so it can be unit tested: folder paths from picker
@@ -11,6 +11,22 @@ export const LOCATION_VERSION_KEY: string = 'inkstead.locationVersion';
 
 /** How often the folder is read again while the app is in the foreground. */
 export const RESCAN_INTERVAL_MS: number = 30000;
+
+/** Whether the current choice has a permission that lasts beyond this run. */
+export class FolderPermission {
+  kept: boolean = true;
+
+  /** Going back to the picked folder changes the permission state only if the library switches. */
+  async restore(activate: () => Promise<boolean>, openIfReachable: () => InkLibrary | undefined):
+    Promise<InkLibrary | undefined> {
+    const activated = await activate();
+    const library = openIfReachable();
+    if (library !== undefined) {
+      this.kept = activated;
+    }
+    return library;
+  }
+}
 
 /** The name a new library in a folder gets unless the person types another. */
 export const DEFAULT_LIBRARY_NAME: string = 'Inkstead';

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="photo_waiting_title">Foto wacht</string>
+    <string name="photo_waiting_body">Hij kon nog niet aan een notitie worden toegevoegd. Hij blijft hier tot hij in een notitie staat.</string>
+    <string name="photo_waiting_temporary">Hij staat nog op een tijdelijke plek. Probeer het opnieuw om hem veilig te bewaren.</string>
+    <string name="photo_waiting_try_again">Opnieuw proberen</string>
+    <string name="photo_waiting_remove">Verwijderen</string>
+    <string name="photo_remove_title">Deze foto verwijderen?</string>
+    <string name="photo_remove_body">Deze foto staat nog in geen enkele notitie. Verwijderen wist hem.</string>
+    <string name="shot_waiting_title">Opname bewaard</string>
+    <string name="shot_waiting_body">Er kon nog geen pagina van worden gemaakt.</string>
+    <string name="photo_found_title">Foto gevonden</string>
+    <string name="photo_found_body">Hij kon niet aan een notitie worden gekoppeld. Hij blijft hier tot je hem verwijdert.</string>
+</resources>

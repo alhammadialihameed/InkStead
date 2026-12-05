@@ -258,7 +258,7 @@ enum LanPreference {
     static let key = "sync.lanEnabled"
 
     static var isEnabled: Bool {
-        get { UserDefaults.standard.flag(key, default: true) }
+        get { ProtectedSettings.flag(key, default: true) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 }

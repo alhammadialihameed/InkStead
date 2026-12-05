@@ -78,6 +78,53 @@ object PlainAppLockRules : AppLockRules {
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */
+/**
+ * True under a cover ([OpenNotebookCheck.Cover]): Android views in the content hide themselves with [coverView]. Every
+ * Android view that can sit in a notebook or a note must be a [CoverableAndroidView]; CoverableViewsTest checks it.
+ */
+val LocalCovered = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * Keeps an Android view in covered content from taking focus or keys, and marks its nodes hidden as a second layer;
+ * in a covered notebook TalkBack is kept out by LockCover's cleared semantics. Puts back what the view had when the
+ * cover goes.
+ */
+fun android.view.View.coverView(covered: Boolean) {
+    val kept = getTag(org.inkstead.app.R.id.cover_kept) as? IntArray
+    if (covered) {
+        val group = this as? android.view.ViewGroup
+        if (kept == null) {
+            setTag(
+                org.inkstead.app.R.id.cover_kept,
+                intArrayOf(importantForAccessibility, if (isFocusable) 1 else 0, if (isFocusableInTouchMode) 1 else 0, group?.descendantFocusability ?: 0),
+            )
+        }
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        clearFocus()
+        isFocusable = false
+        isFocusableInTouchMode = false
+        group?.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    } else if (kept != null) {
+        importantForAccessibility = kept[0]
+        isFocusable = kept[1] == 1
+        isFocusableInTouchMode = kept[2] == 1
+        (this as? android.view.ViewGroup)?.descendantFocusability = kept[3]
+        setTag(org.inkstead.app.R.id.cover_kept, null)
+    }
+}
+
+/** What an open notebook needs after its lock was read again. */
+enum class OpenNotebookCheck {
+    /** Not locked, or already open to the person: it stays as it is. */
+    Keep,
+
+    /** Locked: it closes. */
+    Close,
+
+    /** Its lock can't be read: it stays open in memory, with its content covered, until Try again can read it. */
+    Cover,
+}
+
 enum class NotebookAccess {
     Open,
 
@@ -86,6 +133,9 @@ enum class NotebookAccess {
 
     /** The library is locked: the lock screen for encrypted notes first. */
     Unlock,
+
+    /** The lock couldn't be read. Never treated as Open: nothing gets a grant, and no lock is changed. */
+    Unknown,
 }
 
 /**

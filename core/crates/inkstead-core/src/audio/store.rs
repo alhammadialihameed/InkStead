@@ -407,7 +407,7 @@ impl Library {
             .map(|(_, path, _)| path)
     }
 
-    fn notebook_item(&self, id: &NotebookId) -> Option<crate::ids::ItemId> {
+    fn notebook_item_id(&self, id: &NotebookId) -> Option<crate::ids::ItemId> {
         let tree = self.tree();
         tree.paths
             .keys()
@@ -501,7 +501,7 @@ impl Library {
             files::remove_file(&dir.join(name))?;
         }
         drop(book);
-        if let Some(item) = self.notebook_item(notebook) {
+        if let Some(item) = self.notebook_item_id(notebook) {
             let _guard = self.lock_tree();
             let src = format!("{DIR}/{}", r.file);
             if self
@@ -557,7 +557,7 @@ impl Library {
         }
         book.set_recording_deleted(&rec, None)?;
         drop(book);
-        if let (Some(item), Some(file)) = (self.notebook_item(&notebook), file) {
+        if let (Some(item), Some(file)) = (self.notebook_item_id(&notebook), file) {
             let _guard = self.lock_tree();
             if self
                 .manifest
