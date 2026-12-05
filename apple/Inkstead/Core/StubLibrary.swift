@@ -542,6 +542,7 @@ final class StubLibraryBackend: LibraryBackend {
         func save() throws {}
         /// The stub has no other devices.
         func takeRemoteEdits() -> [RemoteTextEdit] { [] }
+        func hasRemoteEdits() -> Bool { false }
     }
 
     // MARK: Index and search
