@@ -403,9 +403,11 @@ internal fun QuickCaptureScreen(
                 } else {
                     // Let the main app apply its normal notebook locks before the photo is retried there.
                     val destination = runCatching { repo.io { notebookItem(notebookId) } }.getOrNull()
-                    if (access.restricted) return
-                    if (destination != null) onOpenInApp(destination)
-                    else Toast.makeText(context, R.string.toast_cannot_open, Toast.LENGTH_SHORT).show()
+                    withContext(Dispatchers.Main) {
+                        if (access.restricted) return@withContext
+                        if (destination != null) onOpenInApp(destination)
+                        else Toast.makeText(context, R.string.toast_cannot_open, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
