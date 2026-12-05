@@ -16,12 +16,15 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # Keep build artifacts and the workspace's test binaries small.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   check:
     name: fmt, clippy, test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: core
@@ -48,4 +51,12 @@ jobs:
 
       # inkstead-ohos has test = false: its test binary only links on HarmonyOS.
       - name: cargo test
-        run: cargo test --workspace
+        env:
+          CARGO_BUILD_JOBS: "2"
+          CARGO_INCREMENTAL: "0"
+          # Sync tests start their own servers and have short deadlines.
+          RUST_TEST_THREADS: "1"
+        run: |
+          df -h .
+          trap 'df -h .' EXIT
+          cargo test --workspace --no-fail-fast
