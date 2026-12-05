@@ -103,11 +103,16 @@ class ExportedEntryPointsTest {
         compose.waitForIdle()
     }
 
+    private fun setWindowPath(path: String) = compose.runOnUiThread {
+        // ActivityScenario uses the launch intent to match lifecycle callbacks.
+        compose.activity.intent.putExtra(WorkspaceWindow.EXTRA_PATH, path)
+    }
+
     @Test
     fun aWindowsItemWaitsForTheAppLock() {
         val repository = InkRepository.inMemory()
         val path = compose.runOnUiThread { repository.library.createNote("", "Secret").path }
-        compose.runOnUiThread { compose.activity.intent = Intent().putExtra(WorkspaceWindow.EXTRA_PATH, path) }
+        setWindowPath(path)
         lockApp()
         show(repository)
         settle()
@@ -223,7 +228,7 @@ class ExportedEntryPointsTest {
     fun aWindowsItemWaitsWhenTheAppLocksDuringItsLookup() {
         val repository = InkRepository.inMemory()
         val path = compose.runOnUiThread { repository.library.createNote("", "Secret").path }
-        compose.runOnUiThread { compose.activity.intent = Intent().putExtra(WorkspaceWindow.EXTRA_PATH, path) }
+        setWindowPath(path)
         locksDuringTheLookup("markdownEditor") { show(repository) }
     }
 
@@ -244,7 +249,7 @@ class ExportedEntryPointsTest {
     @Test
     fun aWindowsImageWaitsWhenTheAppLocksDuringItsLookup() {
         val repository = withAnImage()
-        compose.runOnUiThread { compose.activity.intent = Intent().putExtra(WorkspaceWindow.EXTRA_PATH, "Photo.png") }
+        setWindowPath("Photo.png")
         locksDuringTheLookup("imagePreview") { show(repository) }
     }
 

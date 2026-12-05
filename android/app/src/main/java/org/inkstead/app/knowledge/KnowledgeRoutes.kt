@@ -34,6 +34,7 @@ object KnowledgeRoutes {
     sealed interface Link {
         data class Go(val place: Place) : Link
         data class Open(val path: String, val line: Int?) : Link
+        data class OpenNotebook(val id: String) : Link
         data object Daily : Link
         data class Capture(val kind: String, val via: String = "link") : Link
 
@@ -66,6 +67,7 @@ object KnowledgeRoutes {
                 query["via"]?.takeIf { it in CAPTURE_VIA } ?: "link",
             )
             "open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, query["line"]?.toIntOrNull()) }
+            "open-notebook" -> query["id"]?.takeIf { it.isNotBlank() }?.let { Link.OpenNotebook(it) }
             // ORG-20: the actions offered to the system assistant (res/xml/shortcuts_knowledge.xml).
             "assistant/find" -> query["q"]?.trim()?.takeIf { it.isNotEmpty() }?.let { Link.Find(it) } ?: Link.Go(Place.Search)
             "assistant/record" -> Link.Record
@@ -91,4 +93,6 @@ object KnowledgeRoutes {
 
     fun openLink(path: String, line: Int? = null): String =
         "inkstead://open?path=" + java.net.URLEncoder.encode(path, "UTF-8").replace("+", "%20") + (line?.let { "&line=$it" } ?: "")
+
+    fun openNotebookLink(id: String): String = "inkstead://open-notebook?id=" + java.net.URLEncoder.encode(id, "UTF-8")
 }

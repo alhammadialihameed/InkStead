@@ -81,7 +81,7 @@ class SelectionActions(
     val onCut: () -> Unit,
     val onCopyMermaid: () -> Unit,
     val onLink: () -> Unit,
-    val onMakeSticker: () -> Unit,
+    val onMakeSticker: (() -> Unit)?,
     val onEditText: (() -> Unit)?,
     /** Opens the crop sheet for an image (PAG-17). */
     val onCrop: ((String) -> Unit)? = null,
@@ -299,7 +299,7 @@ private fun MoreActions(
         add(R.string.cv_straighten_lines to { canvas.straighten() })
         add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
         add(R.string.cv_convert_to_shapes to { canvas.convertToShapes() })
-        add(R.string.cv_save_as_sticker to actions.onMakeSticker)
+        actions.onMakeSticker?.let { add(R.string.cv_save_as_sticker to it) }
         add(R.string.cv_add_link to actions.onLink)
         if (state.layers.count { !it.isDeleted } > 1) add(R.string.cv_move_to_layer to { sub = "layer" })
         actions.onShareImage?.let { add(R.string.cv_share_as_image to it) }

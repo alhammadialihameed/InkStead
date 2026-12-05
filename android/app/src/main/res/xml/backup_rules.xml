@@ -5,4 +5,6 @@
     <exclude domain="sharedpref" path="ai_keys.xml" />
     <exclude domain="sharedpref" path="backup_passwords.xml" />
     <exclude domain="sharedpref" path="inkstead-encryption-biometric.xml" />
+    <!-- Camera photos that wait to be added to a note (PendingPhotos). -->
+    <exclude domain="root" path="no_backup/pending-photos" />
 </full-backup-content>

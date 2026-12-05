@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.capture.LocalCaptureLocked
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
@@ -147,7 +148,9 @@ private fun MoreToolsContent(
             Tile(R.drawable.ic_image, R.string.cv_insert_photos, "moreInsert-photos") { run { pickers.photos() } }
             Tile(R.drawable.ic_camera, R.string.cv_insert_camera, "moreInsert-camera") { run { pickers.camera() } }
             Tile(R.drawable.ic_folder, R.string.cv_insert_files, "moreInsert-files") { run { pickers.files() } }
-            Tile(R.drawable.ic_image, R.string.cv_insert_sticker, "moreInsert-sticker") { run { screen.dialog = CanvasDialog.Stickers } }
+            if (!LocalCaptureLocked.current) {
+                Tile(R.drawable.ic_image, R.string.cv_insert_sticker, "moreInsert-sticker") { run { screen.dialog = CanvasDialog.Stickers } }
+            }
             Tile(R.drawable.ic_text, R.string.m12_insert_sticky, "moreInsert-sticky") { run { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } } }
             Tile(R.drawable.ic_play, R.string.m12_insert_video, "moreInsert-video") { run { pickers.video() } }
             Tile(R.drawable.ic_kb_table, R.string.cv_insert_table, "moreInsert-table") { run { screen.dialog = CanvasDialog.Table } }

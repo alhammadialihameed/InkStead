@@ -136,6 +136,8 @@ fun PenBox(
     modifier: Modifier = Modifier,
     /** The M4 pens (calligraphy, SoftPaint, brush); the PDF reader keeps the M1 four. */
     extraPens: Boolean = false,
+    /** Locked Quick Capture can change its pen without exposing the library's named presets. */
+    showPresets: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     val title = stringResource(R.string.pen_box)
@@ -161,39 +163,43 @@ fun PenBox(
                 Text(if (highlighter) stringResource(R.string.tool_highlighter) else title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
                 Text(stringResource(if (highlighter) R.string.pen_box_highlighter_hint else R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.weight(1f))
-                // Renames or deletes the chosen saved pen (flow 2, Pen settings A4; the name is no longer a field, A9).
-                val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
-                var renaming by remember { mutableStateOf(false) }
-                org.inkstead.inkdesign.InkToolbarButton(
-                    painterResource(R.drawable.ic_pencil),
-                    stringResource(R.string.rename_preset),
-                    { renaming = true },
-                    enabled = chosen != null,
-                    modifier = Modifier.testTag("renamePreset"),
-                )
-                if (renaming && chosen != null) {
-                    org.inkstead.app.ui.NameDialog(
-                        title = stringResource(R.string.rename_preset),
-                        initial = chosen.name,
-                        confirmLabel = stringResource(R.string.action_rename),
-                        onDismiss = { renaming = false },
-                        placeholder = stringResource(R.string.pen_name),
-                    ) { name ->
-                        renaming = false
-                        actions.onRenamePreset(chosen.id, name.take(24))
+                if (showPresets) {
+                    // Renames or deletes the chosen saved pen (flow 2, Pen settings A4; the name is no longer a field, A9).
+                    val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
+                    var renaming by remember { mutableStateOf(false) }
+                    org.inkstead.inkdesign.InkToolbarButton(
+                        painterResource(R.drawable.ic_pencil),
+                        stringResource(R.string.rename_preset),
+                        { renaming = true },
+                        enabled = chosen != null,
+                        modifier = Modifier.testTag("renamePreset"),
+                    )
+                    if (renaming && chosen != null) {
+                        org.inkstead.app.ui.NameDialog(
+                            title = stringResource(R.string.rename_preset),
+                            initial = chosen.name,
+                            confirmLabel = stringResource(R.string.action_rename),
+                            onDismiss = { renaming = false },
+                            placeholder = stringResource(R.string.pen_name),
+                        ) { name ->
+                            renaming = false
+                            actions.onRenamePreset(chosen.id, name.take(24))
+                        }
                     }
+                    org.inkstead.inkdesign.InkToolbarButton(
+                        painterResource(R.drawable.ic_trash),
+                        stringResource(R.string.delete_preset),
+                        { chosen?.let { actions.onDeletePreset(it.id) } },
+                        enabled = chosen != null,
+                        modifier = Modifier.testTag("deletePreset"),
+                    )
                 }
-                org.inkstead.inkdesign.InkToolbarButton(
-                    painterResource(R.drawable.ic_trash),
-                    stringResource(R.string.delete_preset),
-                    { chosen?.let { actions.onDeletePreset(it.id) } },
-                    enabled = chosen != null,
-                    modifier = Modifier.testTag("deletePreset"),
-                )
                 // No Close: the pen again, Back, or picking a tool puts the box away (A9).
             }
-            PresetRow(state, actions)
-            HorizontalDivider(color = ink.outline)
+            if (showPresets) {
+                PresetRow(state, actions)
+                HorizontalDivider(color = ink.outline)
+            }
             if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens)
         }
     }

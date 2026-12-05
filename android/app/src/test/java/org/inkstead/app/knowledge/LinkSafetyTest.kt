@@ -44,6 +44,15 @@ class LinkSafetyTest {
     }
 
     @Test
+    fun aNotebookHandoffKeepsItsIdAndWaitsForAppUnlock() {
+        val id = "b-capture"
+        val uri = KnowledgeRoutes.openNotebookLink(id)
+        assertEquals(Link.OpenNotebook(id), KnowledgeRoutes.parseLink(uri))
+        assertEquals(Step.AfterUnlock, step(uri, locked = true, capturesWhileLocked = true))
+        assertEquals(Step.Follow, step(uri))
+    }
+
+    @Test
     fun aLinkNeverStartsTheMicrophoneByItself() {
         assertEquals(Step.Confirm, step("inkstead://assistant/record"))
     }
