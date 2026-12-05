@@ -76,7 +76,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
@@ -507,40 +509,82 @@ private fun AppFrameBody(
         }
     }
 
-    fun openPath(target: String, line: Int? = null) {
+    /**
+     * Opens [target], with [arrival]'s reminder when it is for that item. [mayOpen] is asked once, after every lookup
+     * and right before something opens, with the reminder to show. Nothing suspends between its answer and the opening.
+     * Returns false when it says no, and then nothing opened.
+     */
+    suspend fun openPathWhen(
+        target: String,
+        line: Int?,
+        arrival: org.inkstead.app.tasks.ArrivedReminder.Arrival?,
+        mayOpen: suspend (org.inkstead.app.tasks.ArrivedReminder.Arrival?) -> Boolean,
+    ): Boolean {
         // `[[Chapter3.pdf#page=12]]` opens the PDF at page 12 (Q-DOC-5).
         val path = if (DocFiles.isDocument(DocFiles.fileOfTarget(target))) DocFiles.fileOfTarget(target) else target
         if (DocFiles.isDocument(path)) {
+            if (!mayOpen(arrival)) return false
             workspace.open(OpenDoc.Document(path, DocFiles.pageOfTarget(target)?.minus(1)))
-            return
+            return true
         }
-        scope.launch {
-            runCatching { repository.io { item(path) } }
-                .onSuccess { item ->
-                    // Flow 9, Notify A4: a handwritten task's reminder opens its notebook at the
-                    // task's page, with its line boxed and the reminder's bar.
-                    val arrival = org.inkstead.app.tasks.ArrivedReminder.current
-                    if (item.notebookId != null && !item.encrypted && arrival != null && arrival.path == path) {
-                        val place = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching {
-                                val knowledge = org.inkstead.app.knowledge.KnowledgeBridge.library(repository.library)
-                                val task = knowledge.tasks(org.inkstead.app.knowledge.TaskFilter(includeDone = true)).firstOrNull { it.id == arrival.task }
-                                task?.let { org.inkstead.app.tasks.NotebookTasks.place(repository.library, it) }
-                            }.getOrNull()
-                        }
-                        if (place != null) {
-                            org.inkstead.app.search.SearchMarks.clear()
-                            place.line?.let { org.inkstead.app.search.SearchMarks.set(place.pageId, listOf(it), current = it) }
-                            if (org.inkstead.app.tasks.ArrivedReminder.current == arrival) {
-                                org.inkstead.app.tasks.ArrivedReminder.current = arrival.copy(page = place.pageNumber)
-                            }
-                            openNotebook(item, place.pageId)
-                            return@onSuccess
-                        }
-                    }
-                    open(item, line)
-                }
-                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+        val found = runCatching { repository.io { item(path) } }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val item = found.getOrElse {
+            // Only the message: a reminder's bar without its item would point at nothing (1019-7).
+            if (!mayOpen(null)) return false
+            scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+            return true
+        }
+        // Flow 9, Notify A4: a handwritten task's reminder opens its notebook at the
+        // task's page, with its line boxed and the reminder's bar.
+        if (item.notebookId != null && !item.encrypted && arrival != null && arrival.path == path) {
+            val place = withContext(Dispatchers.IO) {
+                runCatching {
+                    val knowledge = org.inkstead.app.knowledge.KnowledgeBridge.library(repository.library)
+                    val task = knowledge.tasks(org.inkstead.app.knowledge.TaskFilter(includeDone = true)).firstOrNull { it.id == arrival.task }
+                    task?.let { org.inkstead.app.tasks.NotebookTasks.place(repository.library, it) }
+                }.getOrNull()
+            }
+            if (place != null) {
+                if (!mayOpen(arrival.copy(page = place.pageNumber))) return false
+                org.inkstead.app.search.SearchMarks.clear()
+                place.line?.let { org.inkstead.app.search.SearchMarks.set(place.pageId, listOf(it), current = it) }
+                openNotebook(item, place.pageId)
+                return true
+            }
+        }
+        if (!mayOpen(arrival)) return false
+        open(item, line)
+        return true
+    }
+
+    fun openPath(target: String, line: Int? = null) {
+        val arrival = org.inkstead.app.tasks.ArrivedReminder.current
+        // Undispatched: a document still opens at once.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            openPathWhen(target, line, arrival) { shown ->
+                if (org.inkstead.app.tasks.ArrivedReminder.current == arrival) org.inkstead.app.tasks.ArrivedReminder.current = shown
+                true
+            }
+        }
+    }
+
+    /**
+     * Opens what a link, a reminder or a new window asked for, unless the app is locked by the time everything is
+     * looked up ([org.inkstead.app.knowledge.OutsideOpen]). [opening] runs only when it opens. False when it didn't.
+     */
+    suspend fun openFromOutside(
+        target: String,
+        line: Int?,
+        found: org.inkstead.app.tasks.ArrivedReminder.Found?,
+        opening: () -> Unit,
+    ): Boolean {
+        val lock = org.inkstead.app.encryption.AppLockController.of(context)
+        return openPathWhen(target, line, found?.arrival) { shown ->
+            org.inkstead.app.knowledge.OutsideOpen.mayOpen({ lock.locked }) {
+                org.inkstead.app.tasks.ArrivedReminder.show(found, shown)
+                opening()
+            }
         }
     }
 
@@ -684,7 +728,7 @@ private fun AppFrameBody(
 
     // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
     // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
-    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) }, snackbar = snackbar)
+    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openFromOutside = { p, l, f, o -> openFromOutside(p, l, f, o) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) }, snackbar = snackbar)
 
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
@@ -837,8 +881,20 @@ private fun AppFrameBody(
             StartupTrace.planned = true
             workspace.restore(show = plan.showTabs, keepPages = plan.keepPages)
             if (plan.newNote) newNote(currentFolder)
-        } else {
-            windowPath?.let { openPath(it) }
+        }
+    }
+    // That item opens as an inkstead://open link does (LinkSafety): while the app is locked it waits.
+    val windowLink = remember(windowPath) { org.inkstead.app.knowledge.LinkSafety.window(windowPath) }
+    val windowLock = org.inkstead.app.encryption.AppLockController.of(context)
+    val windowLocked = windowLock.locked
+    var windowOpened by remember(workspace) { mutableStateOf(false) }
+    LaunchedEffect(workspace, windowLink, windowLocked) {
+        val link = windowLink ?: return@LaunchedEffect
+        val step = org.inkstead.app.knowledge.LinkSafety.step(link, windowLocked, windowLock.capturesWhileLocked)
+        if (windowOpened || step != org.inkstead.app.knowledge.LinkSafety.Step.Follow) return@LaunchedEffect
+        // It counts as opened only once it has: if the app locks first, it opens after the unlock.
+        org.inkstead.app.knowledge.OutsideOpen.untilOpened({ windowLock.locked }) {
+            openFromOutside(link.path, link.line, null) { windowOpened = true }
         }
     }
     val switcher: @Composable () -> Unit = {
