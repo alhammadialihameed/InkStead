@@ -25,14 +25,18 @@ enum CaptureShared {
     static let requestPosted = Notification.Name("org.inkstead.capture.request")
 
     /// Leaves a capture for the app: "note" or "notebook", and where it came from.
-    static func request(kind: String, via: String) {
+    static func request(kind: String, via: String, in defaults: UserDefaults? = defaults) {
         defaults?.set(["kind": kind, "via": via, "at": Date().timeIntervalSince1970], forKey: requestKey)
     }
 
     /// The waiting capture, if it is less than a minute old. Taking it clears it.
-    static func takeRequest() -> (kind: String, via: String)? {
-        guard let stored = defaults?.dictionary(forKey: requestKey) else { return nil }
-        defaults?.removeObject(forKey: requestKey)
+    /// One that can't be read (see GroupSettings) isn't cleared.
+    static func takeRequest(
+        from defaults: UserDefaults? = defaults, source: GroupSettings.Source = .group(appGroup)
+    ) -> (kind: String, via: String)? {
+        guard let defaults, case .value(let value) = GroupSettings.read(requestKey, from: defaults, source: source),
+              let stored = value as? [String: Any] else { return nil }
+        defaults.removeObject(forKey: requestKey)
         guard let kind = stored["kind"] as? String, let at = stored["at"] as? Double,
               Date().timeIntervalSince1970 - at < 60 else { return nil }
         return (kind, stored["via"] as? String ?? "intent")
@@ -56,13 +60,18 @@ enum CaptureShared {
 
     private static let todayKey = "today.snapshot"
 
-    static func writeToday(_ snapshot: TodaySnapshot) {
+    static func writeToday(_ snapshot: TodaySnapshot, in defaults: UserDefaults? = defaults) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults?.set(data, forKey: todayKey)
     }
 
-    static func readToday() -> TodaySnapshot? {
-        guard let data = defaults?.data(forKey: todayKey) else { return nil }
+    /// What the widget shows now. The app writes only what differs from this, so an argument must not stand in for
+    /// it: the widget would keep showing tasks while the app lock is on.
+    static func readToday(
+        from defaults: UserDefaults? = defaults, source: GroupSettings.Source = .group(appGroup)
+    ) -> TodaySnapshot? {
+        guard let defaults, case .value(let value) = GroupSettings.read(todayKey, from: defaults, source: source),
+              let data = value as? Data else { return nil }
         return try? JSONDecoder().decode(TodaySnapshot.self, from: data)
     }
 }

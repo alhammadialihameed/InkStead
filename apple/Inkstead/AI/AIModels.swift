@@ -11,7 +11,16 @@ enum AIWork {
     }
 
     static func message(_ error: Error) -> String {
-        (error as? AIFailure)?.message ?? error.userMessage
+        if let reason = externalOffReason(error, AIManaged.restriction) { return reason }
+        return (error as? AIFailure)?.message ?? error.userMessage
+    }
+
+    /// Why an external engine was refused, when that is this start's argument: it would look like a fault otherwise.
+    /// The text is the core's own for that refusal; other refusals keep theirs.
+    static func externalOffReason(_ error: Error, _ restriction: AIManaged.Restriction) -> String? {
+        guard restriction == .argument, case .blocked(let detail)? = error as? AIFailure,
+              detail == "external engines are turned off on this device" else { return nil }
+        return restriction.text
     }
 
     /// This device's memory, for the local model list.

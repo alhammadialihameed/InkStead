@@ -264,8 +264,9 @@ struct AIEngineView: View {
                     .accessibilityIdentifier("ai.engine.\(kind.rawValue)")
                 }
             } footer: {
-                if !externalAllowed {
-                    Text(ai: "Your organization turned off external engines on this device.")
+                if let reason = AIManaged.restriction.text {
+                    Text(verbatim: reason)
+                        .accessibilityIdentifier("ai.externalOff")
                 }
             }
             if config.engine.isExternal {
