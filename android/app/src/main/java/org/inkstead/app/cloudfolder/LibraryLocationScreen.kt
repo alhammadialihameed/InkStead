@@ -318,8 +318,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                 InkButton(stringResource(R.string.location_open), {
                         picked = null
                         // Another folder replaces the open one: that one is checked first, like leaving.
-                        val action = Leave.Open(uri, reason)
-                        if (location != null) tryLeave(action) else leave(action, keep = false)
+                        tryLeave(Leave.Open(uri, reason))
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
             dismissButton = { InkButton(stringResource(R.string.cancel), { picked = null }, style = InkButtonStyle.Quiet) },

@@ -242,6 +242,25 @@ class CloudFolderLeaveTest {
     }
 
     @Test
+    fun leavingDuringASharedVisitKeepsThePausedCopyAndItsGrant() = runBlocking {
+        withContext(Dispatchers.Main) {
+            openSharedLibrary()
+            assertNull(CloudFolderSync.location)
+            assertEquals(location, locations.current)
+            assertTrue(locations.kept.isEmpty())
+
+            assertFalse(CloudFolderSync.leaveCheck())
+            assertTrue(CloudFolderSync.useDeviceLibrary(keepCopy = false))
+
+            assertNull(locations.current)
+            val kept = locations.kept.single()
+            assertEquals(location, kept.location)
+            assertTrue(kept.permissionKept)
+            assertTrue(permissionReleases.isEmpty())
+        }
+    }
+
+    @Test
     fun returningFromASharedLibraryAndLeavingCleanlyReleasesItsGrant() = runBlocking {
         withContext(Dispatchers.Main) {
             openSharedLibrary()

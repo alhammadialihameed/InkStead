@@ -311,8 +311,10 @@ object CloudFolderSync {
     suspend fun leaveCheck(): Boolean = leaveCheck(SWITCH_WAIT_MS)
 
     internal suspend fun leaveCheck(waitMs: Long): Boolean {
+        val records = locations ?: return false
+        val current = records.current ?: return true
+        if (location?.workingCopy != current.workingCopy) return false
         val repository = repository ?: return false
-        if (location == null) return true
         if (!savedEverything(repository)) return false
         waitForRun(waitMs)
         try {
@@ -335,12 +337,15 @@ object CloudFolderSync {
     /**
      * The proof, read again with the mutex held by the caller: nothing unsaved in the open editors and notes, and a new
      * plan from the core for this same library has no step. Any step, error or unknown answer is false. True when no
-     * cloud folder is open.
+     * cloud folder working copy is recorded.
      */
     private suspend fun provenNow(): Boolean {
+        val records = locations ?: return false
+        val current = records.current ?: return true
+        val loc = location ?: return false
+        if (loc.workingCopy != current.workingCopy) return false
         val app = app ?: return false
         val repository = repository ?: return false
-        val loc = location ?: return true
         if (repository.hasUnsavedWork()) return false
         return try {
             withContext(Dispatchers.IO) {
