@@ -15,6 +15,7 @@ import {
   switchInkLibrary
 } from '../core/CoreBridge';
 import {
+  FolderPermission,
   LOCATION_VERSION_KEY,
   LocationView,
   pathFromFileUri,
@@ -86,7 +87,7 @@ export class LibraryLocation {
   private static timer: number = -1;
   private static inForeground: boolean = false;
   /** False when the folder's permission lasts only until the app closes. */
-  private static permissionKept: boolean = true;
+  private static permission: FolderPermission = new FolderPermission();
   private static status: CloudFolderStatus | undefined = undefined;
   /** The stub keeps nothing on disk; this is the folder it stands in for. */
   private static stubPath: string = '';
@@ -94,33 +95,47 @@ export class LibraryLocation {
 
   /**
    * At start, before the library opens: activates the persisted permission of the picked
-   * folder. When that fails and the folder cannot be read, the library on this tablet stands in
-   * for this run and the page offers to pick the folder again. Never rejects.
+   * folder. When the folder cannot be read, the closed screen offers ways to recover. Never rejects.
    */
   static async activateAtStart(): Promise<void> {
     if (!DeviceSettings.libraryInCloudFolder()) {
       return;
     }
-    const uri = DeviceSettings.libraryUri();
-    let activated = false;
-    if (uri.length > 0 && canAuthorizeFolders()) {
-      try {
-        await Promise.race<void>([
-          fileShare.activatePermission([readWrite(uri)]),
-          new Promise<void>((_resolve, reject) => {
-            setTimeout(() => reject(new Error('timed out')), ACTIVATE_TIMEOUT_MS);
-          })
-        ]);
-        activated = true;
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'location: activatePermission failed: %{public}s', errorText(e));
-      }
-    }
-    LibraryLocation.permissionKept = activated;
+    await LibraryLocation.activatePickedFolder();
     const reachable = isDirectory(DeviceSettings.libraryPath());
-    setLibraryFolderUnreachable(!reachable);
+    // Only before the library opens: once it's open, what's shown comes from that library, not from this check
+    // (STUB-2).
+    if (!isLibraryOpen()) {
+      setLibraryFolderUnreachable(!reachable);
+    }
     if (!reachable) {
       hilog.warn(0x0000, 'Inkstead', 'location: the library folder is out of reach');
+    }
+  }
+
+  /** One activation attempt before startup or Try again. An already readable folder can still open on failure. */
+  static async activatePickedFolder(): Promise<void> {
+    LibraryLocation.permission.kept = await LibraryLocation.activatePermission(DeviceSettings.libraryUri());
+  }
+
+  private static async activatePermission(uri: string): Promise<boolean> {
+    if (uri.length === 0 || !canAuthorizeFolders()) {
+      return false;
+    }
+    let timer: number = -1;
+    try {
+      await Promise.race<void>([
+        fileShare.activatePermission([readWrite(uri)]),
+        new Promise<void>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('timed out')), ACTIVATE_TIMEOUT_MS);
+        })
+      ]);
+      return true;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'location: activatePermission failed: %{public}s', errorText(e));
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -161,7 +176,7 @@ export class LibraryLocation {
       fs.mkdirSync(path, true);
     }
     const lib = switchInkLibrary(context, path, folder.uri, true);
-    LibraryLocation.permissionKept = kept;
+    LibraryLocation.permission.kept = kept;
     LibraryLocation.stubPath = isNativeLibrary() ? '' : path;
     LibraryLocation.status = LibraryLocation.readStatus(lib);
     LibraryLocation.startTimer();
@@ -169,10 +184,31 @@ export class LibraryLocation {
     return lib;
   }
 
+  /**
+   * "Go back to the folder" (STUB-2): after the closed screen's tablet library for now, opens the picked cloud folder's
+   * library again, with its permission activated first. Returns false if the folder is still out of reach.
+   * The caller restarts sync after a successful switch.
+   */
+  static async goBackToFolder(context: common.Context): Promise<boolean> {
+    const path = DeviceSettings.libraryPath();
+    const uri = DeviceSettings.libraryUri();
+    const lib = await LibraryLocation.permission.restore(
+      () => LibraryLocation.activatePermission(uri),
+      () => isDirectory(path) ? switchInkLibrary(context, path, uri, true) : undefined
+    );
+    if (lib === undefined) {
+      return false;
+    }
+    LibraryLocation.status = LibraryLocation.readStatus(lib);
+    LibraryLocation.startTimer();
+    bump();
+    return true;
+  }
+
   /** "Use the library on this tablet": nothing is copied or deleted. The caller restarts sync. */
   static useDevice(context: common.Context): InkLibrary {
     const lib = switchInkLibrary(context, '', '', false);
-    LibraryLocation.permissionKept = true;
+    LibraryLocation.permission.kept = true;
     LibraryLocation.stubPath = '';
     LibraryLocation.status = undefined;
     LibraryLocation.stopTimer();
@@ -193,7 +229,7 @@ export class LibraryLocation {
     const lib = appLibrary(context);
     if (!isNativeLibrary()) {
       const stubInFolder = LibraryLocation.isCloudFolder(lib);
-      return LocationView.of(stubInFolder, LibraryLocation.stubPath, true, LibraryLocation.permissionKept,
+      return LocationView.of(stubInFolder, LibraryLocation.stubPath, true, LibraryLocation.permission.kept,
         LibraryLocation.status);
     }
     if (!DeviceSettings.libraryInCloudFolder()) {
@@ -201,7 +237,7 @@ export class LibraryLocation {
     }
     const unreachable = libraryFolderUnreachable();
     const status = unreachable ? undefined : (LibraryLocation.status ?? LibraryLocation.readStatus(lib));
-    return LocationView.of(true, DeviceSettings.libraryPath(), !unreachable, LibraryLocation.permissionKept, status);
+    return LocationView.of(true, DeviceSettings.libraryPath(), !unreachable, LibraryLocation.permission.kept, status);
   }
 
   /** "Check now", the 30-second tick and the return to the app. Synchronous in the core. */

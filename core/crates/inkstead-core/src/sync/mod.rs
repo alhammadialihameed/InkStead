@@ -431,9 +431,8 @@ impl Library {
         if let Some(old) = old {
             old.stop();
         }
-        // The engine's own first look for files without a reference ran
-        // before the library knew the engine, so it did nothing; the next
-        // one is 20 seconds away.
+        // The periodic worker may have tried before this engine was installed.
+        // Kick off the first pass now.
         engine.run_blobs();
         self.notify(ChangeKind::Status, None);
         Ok(())

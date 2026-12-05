@@ -45,6 +45,15 @@ enum CoreBridge {
     private static var open: [String: WeakBackend] = [:]
     private static let openLock = NSLock()
 
+    #if canImport(InksteadCore)
+    /// Gives the core the app's own PDFium, once, before the first library opens: the core keeps the PDFium it loads
+    /// until the app quits. Nil when the build has none.
+    private static let preparePDFium: Void = {
+        PDFiumLocator.dropOutsideValue()
+        PDFiumLocator.handOffLibraryPath(in: Bundle.main.privateFrameworksURL, to: setPdfiumLibraryPath)
+    }()
+    #endif
+
     /// Opens the library folder at `path` with the core, or the shared
     /// in-memory stub library when the core is not linked. A library that is
     /// already open is returned as it is.
@@ -54,7 +63,7 @@ enum CoreBridge {
         openLock.lock()
         defer { openLock.unlock() }
         if let backend = open[path]?.backend { return backend }
-        PDFiumLocator.export()
+        _ = preparePDFium
         let backend = try CoreLibraryBackend(
             path: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false), deviceID: SyncIdentity.deviceID,
             cloudFolder: cloudFolder
@@ -84,6 +93,7 @@ enum CoreBridge {
 
     static func startJoin(offer: String, serverURL: String?, path: String, deviceName: String) throws -> PendingJoin {
         #if canImport(InksteadCore)
+        _ = preparePDFium
         let pending = try CoreSync.startJoin(
             offer: offer, serverURL: serverURL, targetDir: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false),
             deviceName: deviceName, platform: SyncIdentity.platform
@@ -207,7 +217,7 @@ enum SyncIdentity {
             try? resolved.id.write(to: file, atomically: true, encoding: .utf8)
         }
         // Never again in the preferences.
-        if defaults.object(forKey: deviceIDKey) != nil { defaults.removeObject(forKey: deviceIDKey) }
+        if ProtectedSettings.contains(deviceIDKey, in: defaults) { defaults.removeObject(forKey: deviceIDKey) }
         return resolved.id
     }
 

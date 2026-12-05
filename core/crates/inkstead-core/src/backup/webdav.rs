@@ -168,6 +168,12 @@ fn refused(status: StatusCode, what: &str) -> Error {
     })
 }
 
+/// A backup or key file by this name is in the place already: it is never
+/// replaced.
+pub(crate) fn already_there() -> Error {
+    Error::Sync("A backup from this minute is already there. Try again in a minute.".into())
+}
+
 /// Percent-encodes one path segment.
 pub(crate) fn enc_segment(seg: &str) -> String {
     let mut out = String::new();
@@ -404,8 +410,30 @@ impl Dav {
         Err(refused(status, "an upload"))
     }
 
-    /// Uploads a file from disk: in chunks on Nextcloud when it is big,
-    /// otherwise in one request.
+    /// Uploads `bytes` as a new file: refused with [`already_there`] when
+    /// the server has a file by that name (`If-None-Match: *`).
+    pub(crate) async fn put_new(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
+        let resp = self
+            .request(Method::PUT, &self.url(path))?
+            .header("content-type", "application/octet-stream")
+            .header("If-None-Match", "*")
+            .body(bytes)
+            .send()
+            .await
+            .map_err(net)?;
+        let status = resp.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        if status == StatusCode::PRECONDITION_FAILED {
+            return Err(already_there());
+        }
+        Err(refused(status, "an upload"))
+    }
+
+    /// Uploads a file from disk as a new file, never over one that is
+    /// there: in chunks on Nextcloud when it is big, otherwise in one
+    /// request.
     pub(crate) async fn put_file(&self, path: &str, file: &Path) -> Result<()> {
         let size = std::fs::metadata(file).at(file)?.len();
         if size as usize > chunk_size()
@@ -414,7 +442,7 @@ impl Dav {
             return self.put_chunked(&uploads, path, file).await;
         }
         let bytes = std::fs::read(file).at(file)?;
-        self.put(path, bytes).await
+        self.put_new(path, bytes).await
     }
 
     /// `<origin>/remote.php/dav/uploads/<user>` when the base is a
@@ -477,9 +505,13 @@ impl Dav {
                 )?
                 .header("Destination", &dest)
                 .header("OC-Total-Length", total.to_string())
+                .header("Overwrite", "F")
                 .send()
                 .await
                 .map_err(net)?;
+            if resp.status() == StatusCode::PRECONDITION_FAILED {
+                return Err(already_there());
+            }
             if !resp.status().is_success() {
                 return Err(refused(resp.status(), "finishing an upload"));
             }
@@ -718,5 +750,133 @@ mod tests {
             ]
         );
         assert!(parse_multistatus("not xml", true).is_err());
+    }
+
+    type Files = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>>;
+
+    /// A WebDAV server that keeps files in memory and, like a real one, answers 412 to `If-None-Match: *` on a
+    /// name it has, and to a `MOVE` with `Overwrite: F` onto one.
+    fn start_refusing_server() -> (Files, String) {
+        use axum::body::Bytes;
+        use axum::extract::State;
+        use axum::http::{HeaderMap, Method as M, StatusCode as S, Uri};
+        use axum::response::IntoResponse;
+
+        async fn handle(
+            State(files): State<Files>,
+            method: M,
+            uri: Uri,
+            headers: HeaderMap,
+            body: Bytes,
+        ) -> axum::response::Response {
+            let path = uri.path().to_owned();
+            let mut files = files.lock().unwrap();
+            let header = |name: &str| {
+                headers
+                    .get(name)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
+            match method.as_str() {
+                "MKCOL" => S::CREATED.into_response(),
+                "PUT" => {
+                    if header("if-none-match").as_deref() == Some("*") && files.contains_key(&path)
+                    {
+                        return S::PRECONDITION_FAILED.into_response();
+                    }
+                    files.insert(path, body.to_vec());
+                    S::CREATED.into_response()
+                }
+                "MOVE" => {
+                    let dest = header("destination").unwrap_or_default();
+                    let dest = dest
+                        .find("/remote.php/")
+                        .map(|i| dest[i..].to_owned())
+                        .unwrap_or(dest);
+                    if header("overwrite").as_deref() == Some("F") && files.contains_key(&dest) {
+                        return S::PRECONDITION_FAILED.into_response();
+                    }
+                    let folder = path.trim_end_matches("/.file").to_owned();
+                    let mut chunks: Vec<(String, Vec<u8>)> = files
+                        .iter()
+                        .filter(|(k, _)| k.starts_with(&format!("{folder}/")))
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                    chunks.sort();
+                    let joined: Vec<u8> = chunks.iter().flat_map(|(_, v)| v.clone()).collect();
+                    files.insert(dest, joined);
+                    S::CREATED.into_response()
+                }
+                "DELETE" => S::NO_CONTENT.into_response(),
+                _ => S::METHOD_NOT_ALLOWED.into_response(),
+            }
+        }
+
+        let files: Files = Default::default();
+        let app = axum::Router::new()
+            .route("/{*path}", axum::routing::any(handle))
+            .with_state(std::sync::Arc::clone(&files));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+                axum::serve(listener, app).await.unwrap();
+            });
+        });
+        (
+            files,
+            format!("http://127.0.0.1:{port}/remote.php/dav/files/demo/"),
+        )
+    }
+
+    #[test]
+    fn an_upload_never_replaces_a_file_the_server_has() {
+        let (files, base) = start_refusing_server();
+        let dav = Dav::new(&base, "demo", "pw").unwrap();
+        let rt = crate::sync::runtime();
+        let at = "/remote.php/dav/files/demo/Inkstead/Inkstead-Notes-2026-12-03T0300.zip";
+        files
+            .lock()
+            .unwrap()
+            .insert(at.to_owned(), b"first".to_vec());
+
+        // One request.
+        let err = rt
+            .block_on(dav.put_new(
+                "Inkstead/Inkstead-Notes-2026-12-03T0300.zip",
+                b"second".to_vec(),
+            ))
+            .unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        assert_eq!(files.lock().unwrap().get(at).unwrap(), b"first");
+
+        // In chunks (Nextcloud), finished with a MOVE.
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("upload.zip");
+        std::fs::write(&src, vec![7u8; 40]).unwrap();
+        set_webdav_chunk_for_test(16);
+        let result = rt.block_on(dav.put_file("Inkstead/Inkstead-Notes-2026-12-03T0300.zip", &src));
+        set_webdav_chunk_for_test(0);
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("already there"), "{err}");
+        assert_eq!(files.lock().unwrap().get(at).unwrap(), b"first");
+
+        // A new name is written.
+        rt.block_on(dav.put_new("Inkstead/new.zip", b"new".to_vec()))
+            .unwrap();
+        assert_eq!(
+            files
+                .lock()
+                .unwrap()
+                .get("/remote.php/dav/files/demo/Inkstead/new.zip")
+                .unwrap(),
+            b"new"
+        );
     }
 }

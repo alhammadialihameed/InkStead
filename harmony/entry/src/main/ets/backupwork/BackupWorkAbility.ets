@@ -4,6 +4,7 @@ import { WorkSchedulerExtensionAbility, workScheduler } from '@kit.BackgroundTas
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupPasswords } from '../backup/BackupCenter';
 import { BackupWork } from '../backup/BackupWork';
+import { OpenFailureStore } from '../core/OpenFailureStore';
 
 /**
  * Scheduled backups in the background (SYN-19): WorkScheduler starts this while the tablet
@@ -13,6 +14,11 @@ import { BackupWork } from '../backup/BackupWork';
 export default class BackupWorkAbility extends WorkSchedulerExtensionAbility {
   onWorkStart(work: workScheduler.WorkInfo): void {
     hilog.info(0x0000, 'Inkstead', 'backup: background work %{public}d started', work.workId);
+    if (OpenFailureStore.failed(this.context)) {
+      // STUB-1: the app couldn't open the library last time. Nothing runs and nothing changes until it can.
+      hilog.warn(0x0000, 'Inkstead', 'backup: skipped, the library could not be opened');
+      return;
+    }
     BackupWork.run(this.context, (libraryId: string): string => BackupPasswords.get(libraryId) ?? '')
       .catch((e: Error) => {
         hilog.warn(0x0000, 'Inkstead', 'backup: background work failed: %{public}s', e.message);

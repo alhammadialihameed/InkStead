@@ -8,17 +8,20 @@
   the preferences that hold secrets sealed by this device's Android Keystore (API keys, backup
   passwords, the biometric unlock of encrypted libraries). Another device cannot open them, and a
   restored copy would only stand in the way. The library itself may be copied: the core handles a
-  restored device ID (SYN-03 edge cases).
+  restored device ID (SYN-03 edge cases). Camera photos that wait to be added to a note live in
+  noBackupFilesDir/pending-photos and are left out by name as well.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="ai_keys.xml" />
         <exclude domain="sharedpref" path="backup_passwords.xml" />
         <exclude domain="sharedpref" path="inkstead-encryption-biometric.xml" />
+        <exclude domain="root" path="no_backup/pending-photos" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="ai_keys.xml" />
         <exclude domain="sharedpref" path="backup_passwords.xml" />
         <exclude domain="sharedpref" path="inkstead-encryption-biometric.xml" />
+        <exclude domain="root" path="no_backup/pending-photos" />
     </device-transfer>
 </data-extraction-rules>

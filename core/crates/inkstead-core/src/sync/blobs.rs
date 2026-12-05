@@ -293,7 +293,7 @@ pub(crate) fn local_refs(lib: &Library) -> Vec<BlobRef> {
             continue;
         }
         let Some(blob) = &entry.blob else { continue };
-        if blob.size > MAX_BLOB {
+        if blob.size > MAX_BLOB || !valid_id(&blob.id) {
             continue;
         }
         if crate::paths::fs_path(lib.root(), path).is_file() || lib.blob_file(&blob.id).is_some() {
@@ -856,5 +856,30 @@ impl Library {
             .filter_map(|e| e.metadata().ok())
             .map(|m| m.len())
             .sum()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_file_refs_skip_malformed_blob_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        let valid = BlobRef {
+            id: "ab".repeat(32),
+            size: 3,
+        };
+        let malformed = BlobRef {
+            id: "ab".into(),
+            size: 3,
+        };
+        for (name, blob) in [("valid.pdf", &valid), ("malformed.pdf", &malformed)] {
+            fs::write(dir.path().join(name), b"pdf").unwrap();
+            lib.set_blob(&lib.item_id(name).unwrap(), blob).unwrap();
+        }
+
+        assert_eq!(local_refs(&lib), vec![valid]);
     }
 }

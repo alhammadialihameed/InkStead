@@ -4,6 +4,20 @@ import Foundation
 
 // Compiled into the app, the widgets and the share extension, which share an app group.
 
+enum SettingsArguments {
+    static func keys(
+        parsed: [String: Any], raw: [String], matching: (String) -> Bool
+    ) -> Set<String> {
+        var keys = Set(parsed.keys)
+        // Foundation can drop a value it can't parse as a property list. The explicit key still counts.
+        for argument in raw.dropFirst() where argument.first == "-" {
+            let key = String(argument.dropFirst())
+            if matching(key) { keys.insert(key) }
+        }
+        return keys
+    }
+}
+
 /// Reads what the app and its extensions leave for each other in the app group. UserDefaults answers from launch
 /// arguments before saved values, for the group too. Without an argument for the key it reads as before. With one, a
 /// release build ignores it and reads only what was really saved. It never writes.
@@ -15,13 +29,14 @@ enum GroupSettings {
         var arguments: () -> [String: Any]
         /// Everything saved in the group; nil when it can't be read.
         var saved: () -> [String: Any]?
+        var processArguments: [String] = []
 
         static func group(_ name: String) -> Source {
             Source(takesArguments: takesArgumentsInThisBuild, arguments: {
                 UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
             }, saved: {
                 UserDefaults(suiteName: name)?.persistentDomain(forName: name)
-            })
+            }, processArguments: CommandLine.arguments)
         }
 
         private static var takesArgumentsInThisBuild: Bool {
@@ -41,7 +56,9 @@ enum GroupSettings {
     }
 
     static func read(_ key: String, from defaults: UserDefaults, source: Source) -> Value {
-        guard !source.takesArguments, source.arguments()[key] != nil else {
+        guard !source.takesArguments,
+              SettingsArguments.keys(parsed: source.arguments(), raw: source.processArguments, matching: { $0 == key })
+                  .contains(key) else {
             return defaults.object(forKey: key).map(Value.value) ?? .nothing
         }
         guard let saved = source.saved(), !saved.isEmpty else { return .cantTell }

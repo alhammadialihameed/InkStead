@@ -207,7 +207,21 @@ pub(crate) fn item_of(doc_id: &str) -> Option<&str> {
 
 /// True for the item path of an encrypted note.
 pub fn is_encrypted_path(path: &str) -> bool {
-    path.to_lowercase().ends_with(".md.age")
+    plain_name_of_sealed(path, false).is_some_and(|plain| plain.to_lowercase().ends_with(".md"))
+}
+
+/// The plain file named by a sealed entry or its cloud stand-in.
+pub(crate) fn plain_name_of_sealed(name: &str, cloud_folder: bool) -> Option<&str> {
+    let name = if cloud_folder {
+        crate::cloudfolder::placeholder_target(name).unwrap_or(name)
+    } else {
+        name
+    };
+    let suffix = name.len().checked_sub(ENCRYPTED_EXT.len())?;
+    let (plain, extension) = name.split_at_checked(suffix)?;
+    extension
+        .eq_ignore_ascii_case(ENCRYPTED_EXT)
+        .then_some(plain)
 }
 
 fn is_encrypted_file(path: &Path) -> bool {
@@ -217,6 +231,34 @@ fn is_encrypted_file(path: &Path) -> bool {
 /// True when the bytes start like an age file, binary or armored.
 pub(crate) fn looks_like_age(bytes: &[u8]) -> bool {
     bytes.starts_with(b"age-encryption.org/v1") || bytes.starts_with(b"-----BEGIN AGE ENCRYPTED")
+}
+
+/// True for a readable sealed header, without opening the encrypted payload.
+pub(crate) fn has_age_header(bytes: &[u8]) -> bool {
+    looks_like_age(bytes) && age::Decryptor::new(age::armor::ArmoredReader::new(bytes)).is_ok()
+}
+
+/// Evidence of sealed framing even when the rest of the header is unavailable.
+pub(crate) fn has_age_framing(bytes: &[u8]) -> bool {
+    let mut lines = bytes.splitn(2, |&byte| byte == b'\n');
+    let line = lines.next().unwrap_or_default();
+    let rest = lines.next().unwrap_or_default();
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    let prefixes: &[&[u8]] = match line {
+        b"age-encryption.org/v1" => &[b"-> ", b"--- "],
+        // Base64 of the binary version line, up to its newline.
+        b"-----BEGIN AGE ENCRYPTED FILE-----" => &[b"YWdlLWVuY3J5cHRpb24ub3JnL3Yx"],
+        _ if rest.is_empty() => {
+            return (line.starts_with(b"age-encryption.org/")
+                && b"age-encryption.org/v1".starts_with(line))
+                || (line.starts_with(b"-----BEGIN AGE ENCRYPTED")
+                    && b"-----BEGIN AGE ENCRYPTED FILE-----".starts_with(line));
+        }
+        _ => return false,
+    };
+    prefixes
+        .iter()
+        .any(|prefix| rest.starts_with(prefix) || prefix.starts_with(rest))
 }
 
 fn damaged(what: &str, path: &Path, e: impl std::fmt::Display) -> Error {

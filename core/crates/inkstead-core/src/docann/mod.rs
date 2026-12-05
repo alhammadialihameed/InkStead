@@ -343,11 +343,7 @@ impl AnnDoc {
         let quads: Vec<[f64; 8]> = get_str(m, txn, "quads")
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        let note = match m.get(txn, "note") {
-            Some(Out::YText(t)) => t.get_string(txn),
-            Some(Out::Any(Any::String(s))) => s.to_string(),
-            _ => String::new(),
-        };
+        let note = note_of(m, txn);
         Annotation {
             id: id.to_owned(),
             kind: AnnKind::parse(&get_str(m, txn, "kind").unwrap_or_default()),
@@ -434,31 +430,65 @@ impl AnnDoc {
         let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
             return false;
         };
+        Self::apply_update(&mut txn, &m, color, note, now);
+        true
+    }
+
+    /// Like [`Self::update_annotation`], but only while the stored note is
+    /// still `expected`, checked in the same transaction (CMT-8). `None`
+    /// when there is no such annotation, `Some(false)` when its note changed
+    /// since: then nothing is changed.
+    pub(crate) fn update_annotation_if(
+        &self,
+        id: &str,
+        color: Option<&str>,
+        note: &str,
+        expected: &str,
+        now: i64,
+    ) -> Option<bool> {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
+            return None;
+        };
+        // The note as it's read everywhere else: Yrs text, or a plain string from older files (CMT-8).
+        if note_of(&m, &txn) != expected {
+            return Some(false);
+        }
+        Self::apply_update(&mut txn, &m, color, Some(note), now);
+        Some(true)
+    }
+
+    fn apply_update(
+        txn: &mut TransactionMut,
+        m: &MapRef,
+        color: Option<&str>,
+        note: Option<&str>,
+        now: i64,
+    ) {
         let mut changed = false;
         if let Some(color) = color
-            && get_str(&m, &txn, "color").as_deref() != Some(color)
+            && get_str(m, &*txn, "color").as_deref() != Some(color)
         {
-            m.insert(&mut txn, "color", any_string(color));
+            m.insert(txn, "color", any_string(color));
             changed = true;
         }
         if let Some(note) = note {
-            match m.get(&txn, "note") {
+            match m.get(&*txn, "note") {
                 Some(Out::YText(t)) => {
-                    if t.get_string(&txn) != note {
-                        set_text(&mut txn, &t, note);
+                    if t.get_string(&*txn) != note {
+                        set_text(txn, &t, note);
                         changed = true;
                     }
                 }
                 _ => {
-                    m.insert(&mut txn, "note", TextPrelim::new(note));
+                    m.insert(txn, "note", TextPrelim::new(note));
                     changed = true;
                 }
             }
         }
         if changed {
-            m.insert(&mut txn, "modified", Any::from(now));
+            m.insert(txn, "modified", Any::from(now));
         }
-        true
     }
 
     /// Changes the kind of an annotation; false when there is none.
@@ -877,6 +907,16 @@ pub fn color_value(name: &str) -> Option<String> {
         .map(|c| c.as_str().to_owned())
 }
 
+/// An annotation's note: Yrs text, or a plain string as older files have it. Every reader and the
+/// expected-note check use this, so they agree on what the note is.
+fn note_of<T: ReadTxn>(m: &MapRef, txn: &T) -> String {
+    match m.get(txn, "note") {
+        Some(Out::YText(t)) => t.get_string(txn),
+        Some(Out::Any(Any::String(s))) => s.to_string(),
+        _ => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -895,6 +935,60 @@ mod tests {
         assert_eq!(color_name("#123456FF"), "#123456FF");
         assert_eq!(color_value("Green").as_deref(), Some("#A5D6A7FF"));
         assert_eq!(color_value("#123456").as_deref(), Some("#123456FF"));
+    }
+
+    #[test]
+    fn a_note_stored_as_a_plain_string_is_the_note() {
+        let doc = crate::crdt::new_doc();
+        let anns = doc.get_or_insert_map("a");
+        let mut txn = doc.transact_mut();
+        let m = anns.insert(&mut txn, "h", nested(Vec::new()));
+        m.insert(&mut txn, "note", any_string("CANARY-TEXT older"));
+        // The expected-note check compares with this, as read_annotation does.
+        assert_eq!(note_of(&m, &txn), "CANARY-TEXT older");
+        let t = m.insert(&mut txn, "note", TextPrelim::new("newer"));
+        assert_eq!(t.get_string(&txn), "newer");
+        assert_eq!(note_of(&m, &txn), "newer");
+    }
+
+    /// CMT-8: a note stored as a plain string (older files) is what the expected-note check compares, so a change made
+    /// against it is saved, and one made against anything else is refused.
+    #[test]
+    fn a_plain_string_note_is_checked_and_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = crate::Library::open_with(
+            dir.path(),
+            crate::OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let ann = AnnDoc::load(lib.log(), "ann-plain-note".into()).unwrap();
+        {
+            let mut txn = ann.state.doc.transact_mut();
+            let m = ann.annotations.insert(
+                &mut txn,
+                "h1",
+                nested(vec![("kind", any_string("highlight"))]),
+            );
+            m.insert(&mut txn, "note", any_string("older"));
+        }
+        assert_eq!(
+            ann.update_annotation_if("h1", None, "mine", "CANARY-TEXT other", 1),
+            Some(false)
+        );
+        assert_eq!(
+            ann.update_annotation_if("h1", None, "mine", "older", 2),
+            Some(true)
+        );
+        let txn = ann.state.doc.transact();
+        let Some(Out::YMap(m)) = ann.annotations.get(&txn, "h1") else {
+            panic!("the annotation is gone");
+        };
+        assert_eq!(note_of(&m, &txn), "mine");
     }
 
     #[test]

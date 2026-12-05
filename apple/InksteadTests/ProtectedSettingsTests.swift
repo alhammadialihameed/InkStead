@@ -128,6 +128,124 @@ final class ProtectedSettingsTests: XCTestCase {
         XCTAssertNil(ProtectedSettings.unreadableKey(in: source(arguments: [key: "x"]) { ["ui.tips": true] }))
     }
 
+    func testTheBoolArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("NO", parsed: false)
+    }
+
+    func testTheNOArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("NO", parsed: "NO")
+    }
+
+    func testTheZeroArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("0", parsed: "0")
+    }
+
+    func testTheFalseArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("false", parsed: "false")
+    }
+
+    func testThePlistDictionaryArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("{on = NO; after = 0; quickCapture = YES;}",
+                              parsed: ["on": "NO", "after": "0", "quickCapture": "YES"])
+    }
+
+    func testTheJSONArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument(#"{"on":false,"after":0,"quickCapture":true}"#, parsed: nil)
+    }
+
+    func testTheJSONArgumentCannotClearTheManagedRestriction() {
+        let key = AIManaged.key
+        defaults.set(["disableExternalAI": true], forKey: key)
+        let before = defaults.persistentDomain(forName: suite) as NSDictionary?
+        var start = source(arguments: [:]) {
+            XCTFail("looked for managed settings in the app's saved domain")
+            return nil
+        }
+        start.processArguments = ["Inkstead", "-\(key)", #"{"disableExternalAI":false}"#]
+        ProtectedSettings.testSource = start
+
+        XCTAssertEqual(AIManaged.restriction(in: defaults), .argument)
+        XCTAssertNil(ProtectedSettings.unreadableKey(in: start))
+        XCTAssertEqual(defaults.persistentDomain(forName: suite) as NSDictionary?, before)
+        ProtectedSettings.testSource = source(arguments: [:]) { nil }
+        XCTAssertEqual(AIManaged.restriction(in: defaults), .organization)
+    }
+
+    func testTheJSONArgumentsCanOnlyReadSavedGroupSettings() {
+        let keys = ["share.webPages", "capture.request", "today.snapshot"]
+        for key in keys {
+            defaults.set("ordinary lookup", forKey: key)
+            var group = GroupSettings.Source(takesArguments: false, arguments: { [:] }, saved: { nil })
+            group.processArguments = ["Inkstead", "-\(key)", #"{"example":true}"#]
+            guard case .cantTell = GroupSettings.read(key, from: defaults, source: group) else {
+                XCTFail("\(key) used the ordinary lookup with an unreadable saved domain")
+                continue
+            }
+            group.saved = { [key: "saved group value"] }
+            guard case .value(let value) = GroupSettings.read(key, from: defaults, source: group) else {
+                XCTFail("\(key) did not read the saved group value")
+                continue
+            }
+            XCTAssertEqual(value as? String, "saved group value", key)
+            XCTAssertEqual(defaults.string(forKey: key), "ordinary lookup", key)
+        }
+    }
+
+    func testTheJSONArgumentCanOnlyReadTheSavedWebChoice() {
+        let key = WebSaveChoice.rememberKey
+        WebSaveChoice.remember(.note, defaults)
+        var start = source(arguments: [:]) { [key: "pdf"] }
+        start.processArguments = ["Inkstead", "-\(key)", #"{"format":"note"}"#]
+        ProtectedSettings.testSource = start
+
+        XCTAssertEqual(WebSaveChoice.remembered(defaults), .pdf)
+        XCTAssertEqual(savedString(key), "note")
+    }
+
+    func testTheDataArgumentCanOnlyReadTheSavedLock() {
+        assertAppLockArgument("<4e4f>", parsed: Data([0x4e, 0x4f]))
+    }
+
+    func testAnArgumentDoesNotMakeAnUnsavedDeviceIDExist() {
+        let key = "sync.deviceId"
+        var values = realArguments
+        values[key] = "argument"
+        setRealArguments(values)
+        XCTAssertNotNil(UserDefaults.standard.object(forKey: key))
+        release(arguments: [key: "argument"], saved: [:])
+        XCTAssertFalse(ProtectedSettings.contains(key))
+        release(arguments: [key: "argument"], saved: [key: Data([1])])
+        XCTAssertTrue(ProtectedSettings.contains(key), "a damaged saved value still needs removal")
+    }
+
+    private func assertAppLockArgument(
+        _ spelling: String, parsed: Any?, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let key = AppLockRules.key
+        var values = realArguments
+        values[key] = parsed
+        setRealArguments(values)
+        var start = ProtectedSettings.Source.app
+        start.takesArguments = false
+        start.processArguments = ["Inkstead", "-\(key)", spelling]
+        for saved: [String: Any]? in [nil, [:]] {
+            start.saved = { saved }
+            XCTAssertEqual(ProtectedSettings.unreadableKey(in: start), key, spelling, file: file, line: line)
+            XCTAssertEqual(name(ProtectedSettings.lookup(key, in: start)), "can't tell", spelling, file: file, line: line)
+        }
+
+        start.saved = { ["ui.tips": true] }
+        XCTAssertNil(ProtectedSettings.unreadableKey(in: start), spelling, file: file, line: line)
+        XCTAssertEqual(name(ProtectedSettings.lookup(key, in: start)), "never set", spelling, file: file, line: line)
+
+        let savedLock = #"{"on":true,"after":5,"quickCapture":false}"#
+        start.saved = { [key: savedLock] }
+        ProtectedSettings.testSource = start
+        let controller = AppLockController(defaults: defaults)
+        XCTAssertEqual(controller.value, on, spelling, file: file, line: line)
+        XCTAssertTrue(controller.isLocked, spelling, file: file, line: line)
+    }
+
     // MARK: How values are read
 
     private let kinds: [Any] = [

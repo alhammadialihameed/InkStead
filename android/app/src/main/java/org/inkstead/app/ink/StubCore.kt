@@ -250,6 +250,16 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
     override fun item(path: String): LibraryItem = itemOf(tree.get(path))
 
     @Synchronized
+    override fun notebookItem(id: String): LibraryItem {
+        val node = tree.all().firstOrNull { it.notebookId == id } ?: throw NoSuchElementException("No notebook $id")
+        val item = itemOf(node)
+        if (item.encrypted && org.inkstead.app.encryption.EncryptionBridge.support?.service(this)?.status()?.unlocked != true) {
+            throw org.inkstead.app.encryption.EncryptionException(org.inkstead.app.encryption.EncryptionFailure.Locked)
+        }
+        return item
+    }
+
+    @Synchronized
     override fun createFolder(parent: String, name: String): LibraryItem =
         itemOf(tree.create(parent, ItemKind.Folder, name))
 

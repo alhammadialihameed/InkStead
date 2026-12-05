@@ -130,6 +130,10 @@ class ScanFlow(
     enum class Flash { On, Off }
 }
 
+/** A raw shot can arrive after the scan directory has been discarded. */
+internal fun scanShotFile(cacheDir: File): File =
+    File(File(cacheDir, "scan-shots").apply { mkdirs() }, "shot-${System.nanoTime()}.jpg")
+
 /** Starts a scan; null where the app frame has none (previews, tests of single screens). */
 fun interface ScanLauncher {
     fun start(origin: ScanOrigin, notebook: EditorController?)
