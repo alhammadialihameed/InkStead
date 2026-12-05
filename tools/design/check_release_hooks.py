@@ -10,10 +10,11 @@ It fails on, outside code that only a debug build compiles:
 - `ProcessInfo.processInfo.arguments` and `.environment`, `CommandLine.arguments`, `getenv` and the arguments' own
   UserDefaults domain, unless ALLOWED lists that file and name;
 - `ProcessInfo.processInfo` kept in a variable or passed on, which would hide such a read;
+- a read of a setting in PROTECTED that doesn't go through `ProtectedSettings`, so a launch argument could change it;
 - a saved setting whose name starts with test., demo., perf., debug., stub. or fake., or contains "fake" (UserDefaults
   also answers from launch arguments, and a saved value stays).
 
-What it can't see: a setting with an ordinary name used as a hook, a name put together in code, and a hook behind a
+What it can't see: a setting with an ordinary name used as a hook (PROTECTED lists only the ones found so far), a name put together in code, and a hook behind a
 link or another app's data. Those need a person's review. A condition it doesn't know counts as Release.
 
     python3 tools/design/check_release_hooks.py
@@ -30,9 +31,39 @@ ALLOWED = {
     ("apple/Inkstead/App/FrameClock.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/App/Perf.swift", "-perf.frames"): "measuring, docs/perf/measuring.md",
     ("apple/Inkstead/Library/LibraryStore.swift", "-perf.noWarmEditor"): "measuring, docs/perf/measuring.md",
+    ("apple/Inkstead/App/ProtectedSettings.swift", ""): "identify protected arguments without using their values",
     ("apple/Inkstead/Core/CoreBridge.swift", "SIMULATOR_DEVICE_NAME"): "the device's name on a simulator",
 }
 
+# Settings a launch argument must never change, by name and by the constants that hold the names. A constant with a
+# file counts only there: `key` means something else elsewhere.
+PROTECTED = {
+    '"privacy.appLock"': "", "AppLockRules.key": "",
+    '"privacy.crashReports"': "", "CrashSetting.key": "",
+    '"privacy.crashReports.endpoint"': "", "CrashEndpoint.key": "",
+    '"sync.lanEnabled"': "", "LanPreference.key": "",
+    '"library.folder"': "", '"backup.folderBookmark"': "", '"collab.openSharedLibrary"': "",
+    '"applock.waiting"': "", '"sync.deviceId"': "", '"systemSearch.library"': "",
+    "bookmarkKey": "apple/Inkstead/Settings/BackupFolder.swift",
+    "openSharedKey": "apple/Inkstead/Collaboration/LibraryStore+Collab.swift",
+    "enabledPrefix": "apple/Inkstead/Encryption/BiometricKey.swift",
+    "deviceIDKey": "apple/Inkstead/Core/CoreBridge.swift",
+    "lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
+    "Self.lastLibraryKey": "apple/Inkstead/Intents/SystemSearch.swift",
+}
+# Files where plain `key` is the name of a protected setting.
+PROTECTED_KEY_FILES = {
+    "apple/Inkstead/Core/AppLockTypes.swift", "apple/Inkstead/Core/CrashTypes.swift",
+    "apple/Inkstead/Core/CloudFolderTypes.swift", "apple/Inkstead/Core/SyncTransports.swift",
+    "apple/Inkstead/Encryption/WaitingRequests.swift",
+}
+
+SETTING = re.compile(
+    r"\.\s*(?:string|data|bool|integer|double|float|object|array|stringArray|dictionary|url|value)\(\s*forKey:\s*"
+    r"([\w.]+|\"[^\"]*\")"
+    r"|(?:\bdefaults|\bstandard)\s*\.\s*flag\(\s*([\w.]+|\"[^\"]*\")"
+    r"|@AppStorage\(\s*([\w.]+|\"[^\"]*\")"
+)
 READ = re.compile(
     r"ProcessInfo\s*\.\s*processInfo\s*\.\s*(?:arguments|environment)\b|\bCommandLine\s*\.\s*(?:arguments|unsafeArgv|argc)\b"
     r"|\bgetenv\s*\(|\bargumentDomain\b|\bNSArgumentDomain\b"
@@ -165,6 +196,10 @@ def findings(path: str, text: str) -> tuple[list[str], set[tuple[str, str]]]:
             add(match, f"Release reads {key[1] or 'the arguments or environment'}; use TestSwitches")
     for match in ALIAS.finditer(code):
         add(match, "processInfo is kept or passed on, which hides what is read")
+    for match in SETTING.finditer(code):
+        name = next(g for g in match.groups() if g)
+        if PROTECTED.get(name, path + " not listed") in ("", path) or (name == "key" and path in PROTECTED_KEY_FILES):
+            add(match, f"{name} is read without ProtectedSettings, so a launch argument can change it")
     for match in SAVED.finditer(code):
         add(match, f'Release reads the test setting "{match.group(1)}"; put it in #if DEBUG')
     # A test setting read through a constant of this file. One from another file isn't seen.

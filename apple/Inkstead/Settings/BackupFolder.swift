@@ -32,16 +32,29 @@ enum BackupFolder {
 
     /// Runs `body` with the picked folder open, when backups go to one.
     static func withAccess<T>(_ config: BackupConfig, _ body: () throws -> T) rethrows -> T {
-        guard config.isFolder, let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return try body() }
+        try withAccess(config, defaults: .standard, open: { openBookmark($0) }, body: body)
+    }
+
+    /// `withAccess` with the preferences and what opens the kept bookmark; the tests pass their own.
+    static func withAccess<T>(
+        _ config: BackupConfig, defaults: UserDefaults, open: (Data) -> URL?, body: () throws -> T
+    ) rethrows -> T {
+        guard config.isFolder, let data = ProtectedSettings.data(bookmarkKey, in: defaults), let url = open(data)
+        else { return try body() }
+        defer { url.stopAccessingSecurityScopedResource() }
+        return try body()
+    }
+
+    /// The bookmark's folder with its access started; a bookmark that has gone stale is kept anew.
+    private static func openBookmark(_ data: Data) -> URL? {
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale),
               url.startAccessingSecurityScopedResource()
-        else { return try body() }
-        defer { url.stopAccessingSecurityScopedResource() }
+        else { return nil }
         if stale, let fresh = try? url.bookmarkData() {
             UserDefaults.standard.set(fresh, forKey: bookmarkKey)
         }
-        return try body()
+        return url
     }
 
     /// The name Settings shows for a picked folder: "iCloud Drive › Backups"
