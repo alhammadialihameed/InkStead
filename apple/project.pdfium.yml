@@ -12,22 +12,13 @@ targets:
       base:
         "PDFIUM_SLICE[sdk=iphoneos*]": ios-arm64
         "PDFIUM_SLICE[sdk=iphonesimulator*]": ios-arm64_x86_64-simulator
-    postBuildScripts:
+    dependencies:
       # An XCFramework dependency also stages a copy in the build products.
-      # XCTest searches there first, so copy the SDK's slice straight into the app.
-      - name: Embed PDFium
-        inputFiles:
-          - $(SRCROOT)/Frameworks/PDFium.xcframework/$(PDFIUM_SLICE)/PDFium.framework
-          - $(SRCROOT)/Frameworks/PDFium.xcframework/$(PDFIUM_SLICE)/PDFium.framework/Info.plist
-          - $(SRCROOT)/Frameworks/PDFium.xcframework/$(PDFIUM_SLICE)/PDFium.framework/PDFium
-        outputFiles:
-          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/PDFium.framework
-        script: |
-          set -eu
-          /usr/bin/ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
-          if [ "${CODE_SIGNING_ALLOWED:-NO}" = YES ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-            /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$SCRIPT_OUTPUT_FILE_0"
-          fi
+      # XCTest searches there first, so embed the SDK's framework slice directly.
+      - framework: Frameworks/PDFium.xcframework/$(PDFIUM_SLICE)/PDFium.framework
+        embed: true
+        link: false
+        codeSign: true
     sources:
       # Flow 8: PDFium's licenses, listed in Settings › About › Licenses.
       - path: Frameworks/PDFium-licenses
