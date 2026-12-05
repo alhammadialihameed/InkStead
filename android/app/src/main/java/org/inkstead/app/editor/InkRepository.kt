@@ -104,6 +104,8 @@ class InkRepository(
      * then fails without switching. Tests run the switch at once.
      */
     private val switchGate: suspend (suspend () -> Unit) -> Unit = { it() },
+    private val flushEditorSaves: () -> Unit = ExecutorSaveScheduler::flushAll,
+    private val hasUnsavedEditorWork: () -> Boolean = ExecutorSaveScheduler::anyUnsaved,
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -371,13 +373,13 @@ class InkRepository(
 
     fun createNotebook(title: String): NotebookInfo = library.createNotebook(title)
 
-    /** Opens the editor for a notebook, on [pageId] when given. Call [EditorController.close] when done. */
     /** Runs every waiting save of the app's editors (notebooks, notes, PDF ink, ink blocks) now. Doesn't wait. */
-    fun flushSaves() = ExecutorSaveScheduler.flushAll()
+    fun flushSaves() = flushEditorSaves()
 
     /** True while any editor of the app has a save waiting or running, or a save that failed. */
-    fun hasUnsavedWork(): Boolean = ExecutorSaveScheduler.anyUnsaved()
+    fun hasUnsavedWork(): Boolean = hasUnsavedEditorWork()
 
+    /** Opens the editor for a notebook, on [pageId] when given. Call [EditorController.close] when done. */
     fun openEditor(notebookId: String, pageId: String? = null): EditorController {
         val saver = ExecutorSaveScheduler()
         val controller = EditorController(

@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.sync.AppSync
 import org.junit.After
@@ -79,6 +80,9 @@ class CloudFolderLeaveTest {
             leftCloudFolder = { shared -> CloudFolderSync.leaveForOtherLibrary(locations, shared) },
             resumedCloudFolder = { CloudFolderSync.resumeOwnCloudFolder() },
             switchGate = { switch -> CloudFolderSync.whileNoRun(switch) },
+            // This fixture owns no editors. Full suites also run editors for other repositories.
+            flushEditorSaves = {},
+            hasUnsavedEditorWork = { false },
         )
         val resolver = object : ContentResolver(target) {
             override fun releasePersistableUriPermission(uri: Uri, modeFlags: Int) {
@@ -145,6 +149,7 @@ class CloudFolderLeaveTest {
             }
         }
         entered.await()
+        val otherEditor = ExecutorSaveScheduler().apply { saved("another-library", ok = false) }
         try {
             val failure = withTimeout(3_000) {
                 runCatching { CloudFolderSync.leaveCheck(100) }.exceptionOrNull()
@@ -154,6 +159,8 @@ class CloudFolderLeaveTest {
             assertEquals(location, locations.current)
             assertEquals(location.workingCopy, repository.libraryRoot)
         } finally {
+            otherEditor.saved("another-library", ok = true)
+            otherEditor.shutdown()
             release.complete(Unit)
             holder.join()
         }
@@ -185,6 +192,21 @@ class CloudFolderLeaveTest {
             assertTrue(locations.kept.single().permissionKept)
             assertTrue(CloudFolderSync.kept.single().permissionKept)
             assertTrue(permissionReleases.isEmpty())
+        }
+    }
+
+    @Test
+    fun aSharedVisitClearsTheCloudLocationBeforeTheLibraryIsReplaced() = runBlocking {
+        withContext(Dispatchers.Main) {
+            assertEquals(location, CloudFolderSync.location)
+
+            CloudFolderSync.leaveForOtherLibrary(locations, forSharedLibrary = true)
+
+            // The repository still points at the working copy, so a later mirror run cannot clear it for us.
+            assertTrue(repository.inCloudFolder)
+            assertNull(CloudFolderSync.location)
+            assertEquals(location, locations.current)
+            assertTrue(locations.kept.isEmpty())
         }
     }
 
