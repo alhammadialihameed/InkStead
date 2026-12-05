@@ -18,6 +18,8 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::crdt::log::FileCursor;
+use crate::crdt::log::Protection;
 use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
 use crate::error::Result;
@@ -27,6 +29,9 @@ use crate::manifest::{MANIFEST_DOC, Tree};
 use crate::paths;
 use crate::penbox::SETTINGS_DOC;
 use crate::tree::ItemKind;
+use crate::vault::marks::MARKS_DOC;
+
+const NOTEBOOK_MEMBERSHIP: &str = "vault.notebook_pages";
 
 /// Merges the updates of one document in a batch into one.
 fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
@@ -55,21 +60,33 @@ fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
 impl Library {
     /// Applies updates (Yrs v1) from other devices. See the module notes.
     pub(crate) fn apply_remote_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
-        self.apply_batch(updates, false)
+        self.apply_batch(updates, None)
     }
 
     /// Applies updates that other devices wrote to their own log folders
     /// in a cloud folder (see [`crate::cloudfolder`]). They are in the log
     /// already, so nothing is appended; the log's index is refreshed once
     /// the notes' earlier states were taken.
-    pub(crate) fn apply_shared_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+    pub(crate) fn apply_shared_batch(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        seen: &HashMap<String, FileCursor>,
+    ) -> Result<()> {
         if updates.is_empty() {
-            return self.log().refresh();
+            self.log().refresh()?;
+        } else {
+            self.apply_batch(updates, Some(seen))?;
         }
-        self.apply_batch(updates, true)
+        let _guard = self.lock_tree();
+        self.reprotect_migration_records()
     }
 
-    fn apply_batch(&self, updates: &[(String, Vec<u8>)], shared: bool) -> Result<()> {
+    fn apply_batch(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        seen: Option<&HashMap<String, FileCursor>>,
+    ) -> Result<()> {
+        let shared = seen.is_some();
         if updates.is_empty() {
             return Ok(());
         }
@@ -84,12 +101,23 @@ impl Library {
         let vault = Arc::clone(self.log().vault());
         // What each note knew before, to find lines typed at the same place
         // on two devices (MD-12).
-        let mut known: HashMap<String, yrs::StateVector> = HashMap::new();
         let sealed_docs = sealed
             .iter()
-            .filter_map(|(d, _)| d.strip_prefix(crate::vault::SEALED_PREFIX));
-        for doc in updates.iter().map(|(d, _)| d.as_str()).chain(sealed_docs) {
-            if doc.starts_with("md:") && !known.contains_key(doc) {
+            .filter_map(|(doc, _)| doc.strip_prefix(crate::vault::SEALED_PREFIX));
+        let note_docs: HashSet<_> = updates
+            .iter()
+            .map(|(doc, _)| doc.as_str())
+            .chain(sealed_docs)
+            .filter(|doc| doc.starts_with("md:"))
+            .collect();
+        let mut known = HashMap::new();
+        if let Some(seen) = seen {
+            for (doc, records) in self.log().ingested_note_updates(seen, &note_docs)? {
+                let vector = crate::crdt::update_state_vector(&doc, records)?;
+                known.insert(doc, vector);
+            }
+        } else {
+            for doc in note_docs {
                 match crate::crdt::stored_state_vector(self.log(), doc) {
                     Ok(sv) => {
                         known.insert(doc.to_owned(), sv);
@@ -102,14 +130,43 @@ impl Library {
         if shared {
             self.log().refresh()?;
         }
-        for (doc, data) in updates.iter().filter(|_| !shared) {
-            self.log().append_remote(doc, data)?;
+        let metadata = |doc: &str| matches!(doc, MANIFEST_DOC | SETTINGS_DOC | MARKS_DOC);
+        if !shared {
+            for (doc, data) in updates.iter().filter(|(doc, _)| metadata(doc)) {
+                self.log().append_remote(doc, data)?;
+            }
+            // Store ciphertext before deciding which plain records the batch can append. An opening has to
+            // cover all the protected records that have arrived, including ones from this batch.
+            for (wire, data) in &sealed {
+                let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
+                self.log().append_sealed(doc, data)?;
+            }
+        }
+        self.apply_batch_metadata(&updates, !sealed.is_empty())?;
+        let known_items = self.refresh_incoming_protection(&updates)?;
+        let mut deferred = HashSet::new();
+        for (doc, data) in updates.iter().filter(|(doc, _)| !metadata(doc)) {
+            let classified = Self::incoming_doc_known(doc, &known_items);
+            let applied = if shared {
+                match self.log().protection(doc, classified)? {
+                    Protection::Plain => true,
+                    Protection::Sealed => vault.is_unlocked(),
+                    Protection::Pending => false,
+                }
+            } else {
+                self.log().append_incoming(doc, data, classified)?
+            };
+            if !applied {
+                vault.mark_pending(doc);
+                deferred.insert(doc.clone());
+            }
+        }
+        updates.retain(|(doc, _)| !deferred.contains(doc));
+        if vault.is_unlocked() {
+            self.flush_classified_incoming()?;
         }
         for (wire, data) in &sealed {
             let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
-            if !shared {
-                self.log().append_sealed(doc, data)?;
-            }
             match vault.open_update(doc, data) {
                 Ok(update) => updates.push((doc.to_owned(), update)),
                 Err(crate::error::Error::Locked) => vault.mark_pending(doc),
@@ -117,36 +174,14 @@ impl Library {
                 Err(_) => {}
             }
         }
-        // An encrypted note can't be written while locked: it waits for
-        // the next unlock.
-        if !vault.is_unlocked() {
-            updates.retain(|(doc, _)| {
-                if vault.is_sealed(doc) {
-                    vault.mark_pending(doc);
-                    false
-                } else {
-                    true
-                }
-            });
-        }
         // Files left behind by notes and pages closed since.
         self.write_dirty()?;
-        let mut touched: HashSet<String> = HashSet::new();
-        let mut tree_changed = false;
-        for (doc, data) in &updates {
-            touched.insert(doc.clone());
-            match doc.as_str() {
-                MANIFEST_DOC => {
-                    self.manifest.apply_logged(data)?;
-                    tree_changed = true;
-                }
-                SETTINGS_DOC => self.apply_settings_update(data)?,
-                crate::study::history::STUDY_DOC => self.apply_study_update(data)?,
-                _ => {}
-            }
-        }
-        if tree_changed {
-            self.forget_tree();
+        let touched: HashSet<String> = updates.iter().map(|(doc, _)| doc.clone()).collect();
+        for (_, data) in updates
+            .iter()
+            .filter(|(doc, _)| doc == crate::study::history::STUDY_DOC)
+        {
+            self.apply_study_update(data)?;
         }
         // New, moved, trashed and restored items first; new items are
         // written from their documents, which this batch may hold.
@@ -217,6 +252,146 @@ impl Library {
         for path in changed {
             self.notify(ChangeKind::Document, Some(path));
         }
+        Ok(())
+    }
+
+    fn apply_batch_metadata(
+        &self,
+        updates: &[(String, Vec<u8>)],
+        received_sealed: bool,
+    ) -> Result<()> {
+        let manifest = updates.iter().find(|(doc, _)| doc == MANIFEST_DOC);
+        let settings = updates.iter().find(|(doc, _)| doc == SETTINGS_DOC);
+        if let Some((_, data)) = manifest {
+            self.manifest.apply_logged(data)?;
+            self.forget_tree();
+        }
+        if let Some((_, data)) = settings {
+            self.apply_settings_update(data)?;
+        }
+        // Marks and ciphertext can change protection while the manifest and settings stay cached.
+        let tree = self.tree();
+        if manifest.is_none()
+            && settings.is_none()
+            && (received_sealed || updates.iter().any(|(doc, _)| doc == MARKS_DOC))
+        {
+            self.refresh_sealed_notebooks(&tree);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn load_notebook_membership(&self) -> Result<()> {
+        if let Some(bytes) = self.cache.get(NOTEBOOK_MEMBERSHIP)
+            && let Ok(pages) = serde_json::from_slice(&bytes)
+        {
+            self.log().vault().restore_notebook_pages(pages);
+        }
+        self.refresh_incoming_protection(&[]).map(drop)
+    }
+
+    pub(crate) fn refresh_incoming_protection(
+        &self,
+        updates: &[(String, Vec<u8>)],
+    ) -> Result<HashSet<String>> {
+        let tree = self.tree();
+        let vault = self.log().vault();
+        let before = vault.known_notebook_pages();
+        let mut known = HashSet::new();
+        let mut books = HashSet::new();
+        for (id, entry) in &tree.entries {
+            if matches!(entry.kind, ItemKind::Note | ItemKind::Text) {
+                known.insert(id.to_string());
+            }
+            if entry.kind == ItemKind::InkBlock {
+                if let Some(page) = entry
+                    .notebook
+                    .as_deref()
+                    .and_then(|doc| doc.strip_prefix("page:"))
+                {
+                    known.insert(page.to_owned());
+                }
+                continue;
+            }
+            let Some(nb) = entry
+                .notebook
+                .as_deref()
+                .and_then(|id| NotebookId::parse(id).ok())
+            else {
+                continue;
+            };
+            let dir = self.notebook_membership_dir(&tree, id, entry);
+            self.remember_book_pages(&nb, dir.as_deref(), updates)?;
+            books.insert(nb);
+        }
+        // A book update can arrive before its manifest entry, along with a page that needs its protection.
+        for (doc, _) in updates {
+            if let Some(nb) = doc
+                .strip_prefix("book:")
+                .and_then(|id| NotebookId::parse(id).ok())
+                && !books.contains(&nb)
+            {
+                self.remember_book_pages(&nb, None, updates)?;
+            }
+        }
+        let pages = vault.known_notebook_pages();
+        if pages != before {
+            let bytes = serde_json::to_vec(&pages)
+                .map_err(|error| crate::error::Error::InvalidArgument(error.to_string()))?;
+            self.cache.set(NOTEBOOK_MEMBERSHIP, &bytes)?;
+        }
+        known.extend(pages.into_iter().filter_map(|(page, book)| {
+            let notebook = book
+                .strip_prefix("book:")
+                .and_then(|id| NotebookId::parse(id).ok())?;
+            books.contains(&notebook).then_some(page)
+        }));
+        known.extend(books.into_iter().map(|book| book.to_string()));
+        Ok(known)
+    }
+
+    fn remember_book_pages(
+        &self,
+        notebook: &NotebookId,
+        dir: Option<&std::path::Path>,
+        updates: &[(String, Vec<u8>)],
+    ) -> Result<()> {
+        let book_doc = crate::doc::notebook::book_doc_id(notebook);
+        let incoming = updates
+            .iter()
+            .filter(|(doc, _)| doc == &book_doc)
+            .map(|(_, data)| data.as_slice());
+        let mut pages = self.log().notebook_membership(notebook, incoming)?;
+        if let Some(dir) = dir {
+            pages.extend(Self::notebook_pages_on_disk(notebook, dir));
+        }
+        self.log()
+            .vault()
+            .remember_notebook_pages(&book_doc, &pages);
+        Ok(())
+    }
+
+    fn incoming_doc_known(doc: &str, known: &HashSet<String>) -> bool {
+        crate::vault::item_of(doc).is_none_or(|item| known.contains(item))
+    }
+
+    pub(crate) fn flush_classified_incoming(&self) -> Result<()> {
+        let known = self.refresh_incoming_protection(&[])?;
+        let log = self.log();
+        let first = log.seal_locked_updates_when(|doc| Self::incoming_doc_known(doc, &known));
+        // A kept book update can establish the membership of a kept page.
+        let stats = if first.sealed > 0 && first.kept > 0 {
+            let known = self.refresh_incoming_protection(&[])?;
+            log.seal_locked_updates_when(|doc| Self::incoming_doc_known(doc, &known))
+        } else {
+            first
+        };
+        if stats.kept > 0 {
+            crate::crash::log_event("locked_updates.kept", None);
+        }
+        self.dirty
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(log.vault().take_pending());
         Ok(())
     }
 
@@ -416,8 +591,14 @@ impl Library {
         let mut done: Vec<String> = Vec::new();
         let vault = Arc::clone(self.log().vault());
         for doc in docs {
+            let protection = self.log().protection(&doc, true)?;
+            if protection == Protection::Pending
+                || (!vault.is_unlocked() && protection != Protection::Plain)
+            {
+                continue;
+            }
             if let Some(item) = doc.strip_prefix("md:") {
-                if open_notes.contains(&doc) || (vault.is_sealed(&doc) && !vault.is_unlocked()) {
+                if open_notes.contains(&doc) {
                     continue;
                 }
                 if let Ok(id) = ItemId::parse(item)
@@ -438,6 +619,23 @@ impl Library {
                         self.save_hook(),
                     )?;
                     note.save()?;
+                }
+                done.push(doc);
+            } else if let Some(book) = doc.strip_prefix("book:") {
+                if let Ok(nb) = NotebookId::parse(book)
+                    && let Some(path) = self.book_path(&tree, &nb)
+                {
+                    let wrote = self.with_book(&nb, &path, |book, _| book.save())?;
+                    if wrote.is_none()
+                        && Notebook::materialize(
+                            Arc::clone(self.log()),
+                            nb,
+                            paths::fs_path(self.root(), &path),
+                        )?
+                        .is_none()
+                    {
+                        continue;
+                    }
                 }
                 done.push(doc);
             } else if let Some(page) = doc.strip_prefix("page:") {

@@ -175,77 +175,81 @@ impl Library {
         let s = self.daily_settings();
         let day = date_of(&date)?;
         let rel = paths::normalize(&self.daily_path_with(&s, day))?;
-        if let Ok(item) = self.item(&rel) {
+        self.open_or_create_derived_note(&rel, || self.daily_text(&s, day, &rel))
+    }
+
+    /// Creates a deterministic note directly in the form required by the document's protection.
+    pub(crate) fn open_or_create_derived_note(
+        &self,
+        rel: &str,
+        text: impl FnOnce() -> String,
+    ) -> Result<LibraryItem> {
+        let encrypted_path = format!("{rel}{}", crate::vault::ENCRYPTED_EXT);
+        let existing = || self.item(&encrypted_path).or_else(|_| self.item(rel));
+        let guard = self.lock_tree();
+        if let Ok(item) = existing() {
             return Ok(item);
         }
-        // In an encrypted folder the note is `<day>.md.age`, made with the
-        // key.
-        let sealed = self.in_encrypted_folder(&rel);
-        if sealed {
-            if let Ok(item) = self.item(&format!("{rel}{}", crate::vault::ENCRYPTED_EXT)) {
-                return Ok(item);
-            }
-            if !self.encryption_unlocked() {
-                return Err(Error::Locked);
-            }
-        }
-        let _guard = self.lock_tree();
-        // Another device may have made it already; write what the manifest
-        // knows first.
-        if self.tree().id_at(&rel).is_some() {
+        // Another device may already have registered the note and only the file is missing.
+        if self.tree().id_at(rel).is_some() || self.tree().id_at(&encrypted_path).is_some() {
             let _ = self.apply_tree(&Default::default());
-            if let Ok(item) = self.item(&rel) {
+            if let Ok(item) = existing() {
                 return Ok(item);
             }
         }
-        self.make_daily_folders(paths::parent(&rel))?;
-        let text = self.daily_text(&s, day, &rel);
-        let id = derived_id(self.id(), &rel);
-        let doc_id = note_doc_id(&id);
-        // The first update goes into the log (and to other devices).
-        {
-            let state = DocState::load(self.log(), doc_id.clone(), |doc| {
-                doc.get_or_insert_text("body");
-                doc.get_or_insert_map("meta");
-            })?;
-            let update =
-                yrs::Update::decode_v1(&initial_update(&text)).map_err(|e| Error::Crdt {
-                    doc: doc_id.clone(),
-                    message: format!("cannot decode the first update: {e}"),
-                })?;
-            state
-                .doc
-                .transact_mut_with(origin::IMPORT)
-                .apply_update(update)
-                .map_err(|e| Error::Crdt {
-                    doc: doc_id.clone(),
-                    message: format!("cannot apply the first update: {e}"),
-                })?;
-            state.flush(self.log())?;
+        self.make_derived_folders(paths::parent(rel))?;
+        let id = derived_id(self.id(), rel);
+        let doc = note_doc_id(&id);
+        let vault = self.log().vault();
+        if self.in_encrypted_folder(rel) {
+            vault.add_sealed(id.as_str());
         }
-        let abs = paths::fs_path(self.root(), &rel);
+        let rel = match self.log().protection(&doc, true)? {
+            crate::crdt::log::Protection::Plain => rel,
+            crate::crdt::log::Protection::Sealed if vault.is_unlocked() => {
+                if self.manifest.entry(&id).is_none() {
+                    crate::vault::marks::mark_sealed(self.log(), &[id.as_str()])?;
+                }
+                &encrypted_path
+            }
+            _ => return Err(Error::Locked),
+        };
+        let state = DocState::load(self.log(), doc.clone(), |doc| {
+            doc.get_or_insert_text("body");
+            doc.get_or_insert_map("meta");
+        })?;
+        let update =
+            yrs::Update::decode_v1(&initial_update(&text())).map_err(|error| Error::Crdt {
+                doc: doc.clone(),
+                message: format!("cannot decode the first update: {error}"),
+            })?;
+        state
+            .doc
+            .transact_mut_with(origin::IMPORT)
+            .apply_update(update)
+            .map_err(|error| Error::Crdt {
+                doc: doc.clone(),
+                message: format!("cannot apply the first update: {error}"),
+            })?;
+        state.flush(self.log())?;
+        let abs = paths::fs_path(self.root(), rel);
         let note = Note::open(
             std::sync::Arc::clone(self.log()),
-            doc_id,
-            rel.clone(),
+            doc,
+            rel.to_owned(),
             abs,
             self.save_hook(),
         )?;
         note.save()?;
-        drop(note);
-        self.register_new_with_id(&rel, ItemKind::Note, &id)?;
-        let rel = if sealed {
-            self.seal_arrival_locked(&rel)?
-        } else {
-            rel
-        };
-        self.index_refresh(&[rel.as_str()]);
+        self.register_new_with_id(rel, ItemKind::Note, &id)?;
+        drop(guard);
+        self.index_refresh(&[rel]);
         self.notify(ChangeKind::Tree, None);
-        self.item(&rel)
+        self.item(rel)
     }
 
     /// Makes the folders on the way to `folder` with derived ids.
-    fn make_daily_folders(&self, folder: &str) -> Result<()> {
+    pub(crate) fn make_derived_folders(&self, folder: &str) -> Result<()> {
         if folder.is_empty() {
             return Ok(());
         }
@@ -318,7 +322,9 @@ impl Library {
                 } else {
                     x.path.strip_prefix(folder.as_str())?.strip_prefix('/')?
                 };
-                let stem = inner.strip_suffix(".md")?;
+                let stem = inner
+                    .strip_suffix(".md.age")
+                    .or_else(|| inner.strip_suffix(".md"))?;
                 let day = crate::templates::parse_date(stem, &s.format, locale)?;
                 Some((day, x.path))
             })

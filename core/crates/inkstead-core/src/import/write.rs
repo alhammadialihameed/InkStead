@@ -14,7 +14,6 @@ use super::{ImportIssue, NotebookFormat, NotebookImport};
 use crate::book::PageEntry;
 use crate::crdt::origin;
 use crate::doc::notebook::{Notebook, insert_page};
-use crate::doc::page::Page;
 use crate::document::{companion, ink_notebook_id, ink_page_id, page_order};
 use crate::edit::PageEditor;
 use crate::error::{Error, Result};
@@ -225,13 +224,7 @@ fn write_notebook(
             ed.set_template(template);
             ed.save()?;
         } else {
-            let page = Page::create(
-                Arc::clone(&nb.log),
-                id.clone(),
-                nb.page_file(&id),
-                Some(sheet.width),
-                Some(sheet.height),
-            )?;
+            let page = nb.create_owned_page(&id, Some(sheet.width), Some(sheet.height))?;
             PageEditor::new(page, template, false).save()?;
         }
         entries.push(page_entry(id.clone(), order, sheet, template));
@@ -407,6 +400,7 @@ fn add_picture(
     };
     let src = match nb.add_asset(&pic.bytes, ext) {
         Ok(src) => src,
+        Err(Error::Locked) => return Err(Error::Locked),
         Err(_) => {
             issues.add("image-format", number);
             return Ok(());
@@ -506,5 +500,42 @@ mod tests {
             Some((PaperSize::Letter, Orientation::Portrait))
         );
         assert_eq!(paper_size(700.0, 900.0), None);
+    }
+
+    #[test]
+    fn an_import_picture_waits_for_a_mark_protected_notebook() {
+        let root = tempfile::tempdir().unwrap();
+        let lib = Library::open(root.path()).unwrap();
+        let item = lib.create_notebook_in("", "Import").unwrap();
+        let id = NotebookId::parse(&item.notebook_id.unwrap()).unwrap();
+        let book = lib.open_notebook(&id).unwrap();
+        let page = book.pages()[0].id.clone();
+        let editor = book.open_editor(&page).unwrap();
+        let mut editor = editor.lock().unwrap();
+        let picture = Picture {
+            bytes: b"\x89PNG\r\n\x1a\nprivate imported picture".to_vec(),
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+            rot: 0.0,
+        };
+
+        crate::vault::marks::mark_sealed(lib.log(), &[id.as_str()]).unwrap();
+        let mut counts = Counts::default();
+        let mut issues = Issues::default();
+        assert!(matches!(
+            add_picture(
+                &book,
+                &mut editor,
+                &picture,
+                false,
+                1,
+                &mut counts,
+                &mut issues
+            ),
+            Err(Error::Locked)
+        ));
+        assert!(!book.dir().join("assets").exists());
     }
 }

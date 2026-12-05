@@ -492,3 +492,41 @@ mod mirror {
         assert_eq!(names(&b), ["Plan"]);
     }
 }
+
+#[test]
+fn a_read_before_rescan_still_separates_concurrent_lines() {
+    let (fa, fb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = open(fa.path(), da.path(), A, 0);
+    a.create_note("", "Plan").unwrap();
+    let note = a.open_note("Plan.md").unwrap();
+    note.set_text("# Plan\n");
+    note.save().unwrap();
+    drop(note);
+    provider(fa.path(), fb.path(), &|_| true);
+    let b = open(fb.path(), db.path(), B, 0);
+    for (lib, text) in [(&a, "from A"), (&b, "from B")] {
+        let note = lib.open_note("Plan.md").unwrap();
+        note.replace(7, 0, text).unwrap();
+        note.save().unwrap();
+    }
+    let a_log = format!(".inkstead/crdt/{A}/");
+    let b_log = format!(".inkstead/crdt/{B}/");
+    for _ in 0..2 {
+        provider(fa.path(), fb.path(), &|path| path.starts_with(&a_log));
+        provider(fb.path(), fa.path(), &|path| path.starts_with(&b_log));
+        for lib in [&a, &b] {
+            let text = lib.open_note("Plan.md").unwrap().text();
+            assert!(
+                text.contains("from A") && text.contains("from B"),
+                "{text:?}"
+            );
+            lib.rescan().unwrap();
+        }
+    }
+    let text = a.open_note("Plan.md").unwrap().text();
+    assert_eq!(text, b.open_note("Plan.md").unwrap().text());
+    assert_eq!(text.lines().count(), 3, "{text:?}");
+    assert!(text.lines().any(|line| line == "from A"), "{text:?}");
+    assert!(text.lines().any(|line| line == "from B"), "{text:?}");
+}
