@@ -45,6 +45,15 @@ enum CoreBridge {
     private static var open: [String: WeakBackend] = [:]
     private static let openLock = NSLock()
 
+    #if canImport(InksteadCore)
+    /// Gives the core the app's own PDFium, once, before the first library opens: the core keeps the PDFium it loads
+    /// until the app quits. Nil when the build has none.
+    private static let preparePDFium: Void = {
+        PDFiumLocator.dropOutsideValue()
+        PDFiumLocator.handOffLibraryPath(in: Bundle.main.privateFrameworksURL, to: setPdfiumLibraryPath)
+    }()
+    #endif
+
     /// Opens the library folder at `path` with the core, or the shared
     /// in-memory stub library when the core is not linked. A library that is
     /// already open is returned as it is.
@@ -54,7 +63,7 @@ enum CoreBridge {
         openLock.lock()
         defer { openLock.unlock() }
         if let backend = open[path]?.backend { return backend }
-        PDFiumLocator.export()
+        _ = preparePDFium
         let backend = try CoreLibraryBackend(
             path: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false), deviceID: SyncIdentity.deviceID,
             cloudFolder: cloudFolder
@@ -84,6 +93,7 @@ enum CoreBridge {
 
     static func startJoin(offer: String, serverURL: String?, path: String, deviceName: String) throws -> PendingJoin {
         #if canImport(InksteadCore)
+        _ = preparePDFium
         let pending = try CoreSync.startJoin(
             offer: offer, serverURL: serverURL, targetDir: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false),
             deviceName: deviceName, platform: SyncIdentity.platform
@@ -189,12 +199,14 @@ enum SyncIdentity {
     /// Made once per installation and kept beside the device keys, in the folder left out of backups
     /// (SYN-03). It used to be in the app's preferences, which a backup restores onto a new device: that device then
     /// wrote as the old one without its keys. `resolveDeviceID` moves it on this device only.
-    static var deviceID: String {
-        let file = appDataURL.appendingPathComponent(deviceIDFile)
+    static var deviceID: String { deviceID(in: appDataURL, defaults: .standard) }
+
+    /// `deviceID` with its folder and the preferences; the tests pass their own.
+    static func deviceID(in folder: URL, defaults: UserDefaults) -> String {
+        let file = folder.appendingPathComponent(deviceIDFile)
         let stored = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let defaults = UserDefaults.standard
-        let resolved = resolveDeviceID(file: stored, preferences: defaults.string(forKey: deviceIDKey),
-                                       hasLocalState: hasLocalState) {
+        let resolved = resolveDeviceID(file: stored, preferences: ProtectedSettings.string(deviceIDKey, in: defaults),
+                                       hasLocalState: hasLocalState(in: folder)) {
             #if canImport(InksteadCore)
             return CoreSync.newDeviceID()
             #else
@@ -205,7 +217,7 @@ enum SyncIdentity {
             try? resolved.id.write(to: file, atomically: true, encoding: .utf8)
         }
         // Never again in the preferences.
-        if defaults.object(forKey: deviceIDKey) != nil { defaults.removeObject(forKey: deviceIDKey) }
+        if ProtectedSettings.contains(deviceIDKey, in: defaults) { defaults.removeObject(forKey: deviceIDKey) }
         return resolved.id
     }
 
@@ -225,8 +237,8 @@ enum SyncIdentity {
     }
 
     /// The folder already holds this installation's keys or caches (anything besides the id file).
-    private static var hasLocalState: Bool {
-        let items = (try? FileManager.default.contentsOfDirectory(atPath: appDataURL.path(percentEncoded: false))) ?? []
+    private static func hasLocalState(in folder: URL) -> Bool {
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
         return items.contains { $0 != deviceIDFile && !$0.hasPrefix(".") }
     }
 

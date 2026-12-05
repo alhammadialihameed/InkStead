@@ -5816,6 +5816,30 @@
         }
       }
     },
+    "External engines are off because Inkstead was started with special settings. Close Inkstead and open it normally to use them." : {
+      "comment" : "Provisional text in every language: waiting for the owner.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحركات الخارجية متوقفة لأن Inkstead فُتح بإعدادات خاصة. أغلق Inkstead وافتحه بالطريقة المعتادة لاستخدامها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "External engines are off because Inkstead was started with special settings. Close Inkstead and open it normally to use them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe engines staan uit omdat Inkstead met speciale instellingen is gestart. Sluit Inkstead en open het gewoon om ze te gebruiken."
+          }
+        }
+      }
+    },
     "Your provider may charge for these tokens." : {
       "extractionState" : "manual",
       "localizations" : {

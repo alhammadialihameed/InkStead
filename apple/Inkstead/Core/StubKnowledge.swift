@@ -496,6 +496,7 @@ enum StubKnowledge {
         func canRedo() -> Bool { !future.isEmpty }
         func save() throws {}
         func takeRemoteEdits() -> [RemoteTextEdit] { [] }
+        func hasRemoteEdits() -> Bool { false }
     }
 }
 

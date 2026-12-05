@@ -17,7 +17,10 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
-import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
+import {
+  arkColor, commentChanged, commentConflict, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath,
+  parentOf, PendingComments, withNote
+} from './DocModel';
 import { DocSidebar } from './DocSidebar';
 import {
   bookProgression,
@@ -219,6 +222,9 @@ export struct EpubReader {
   @State popupX: number = 0;
   @State popupY: number = 0;
   @State noteText: string = '';
+  /** CMT-8: the newer stored note when the typed text was based on an older one; undefined without a conflict. */
+  @State commentConflictNote: string | undefined = undefined;
+  @State showOtherComment: boolean = false;
   @State editColor: string = HIGHLIGHT_COLORS[0];
   @StorageProp(COLOR_BLIND_KEY) colorBlind: boolean = false;
   @State barsVisible: boolean = true;
@@ -295,10 +301,23 @@ export struct EpubReader {
   }
 
   aboutToDisappear(): void {
+    // Typed comment text goes to the book first, or is kept (CMT-7).
+    this.leaveComment();
+    this.clearCommentEditor();
     this.session?.close();
   }
 
   onBackground(): void {
+    const h = this.editing;
+    if (this.keepComment() === 'saved') {
+      if (h !== undefined) {
+        // A synced field the person hasn't seen must not become the baseline of their edit.
+        const updated = withNote(h, this.noteText);
+        updated.color = this.editColor;
+        this.editing = updated;
+      }
+      this.clearCommentConflict();
+    }
     this.session?.save();
   }
 
@@ -815,29 +834,33 @@ export struct EpubReader {
       }
       if (this.popup === Popup.Selection) {
         Row({ space: Spacing.s1 }) {
-          this.menuButton($r('app.string.doc_copy'), () => {
+          this.menuButton($r('app.string.doc_copy'), 'selCopy', () => {
             this.copyText(this.selection?.text ?? '');
             this.dismiss();
           })
-          this.menuButton($r('app.string.doc_add_note'), () => this.highlightWithNote())
-          this.menuButton($r('app.string.doc_clip_to_note'), () => this.clipSelection())
-          this.menuButton($r('app.string.cancel'), () => this.dismiss())
+          this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
+          this.menuButton($r('app.string.doc_clip_to_note'), 'selClip', () => this.clipSelection())
+          this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismiss())
         }
       } else {
         InkTextField({
           value: this.noteText,
           placeholder: $r('app.string.doc_note_placeholder'),
           kind: InkTextFieldKind.MULTI_LINE,
+          controlId: 'docNoteInput',
           editMenu: aiTextMenu(),
           onValue: (value: string) => {
             this.noteText = value;
           }
         })
           .width(280)
+        if (this.commentConflictNote !== undefined) {
+          this.conflictChoices()
+        }
         Row({ space: Spacing.s1 }) {
-          this.menuButton($r('app.string.doc_copy'), () => this.copyText(this.editing?.quote ?? ''))
-          this.menuButton($r('app.string.delete'), () => this.deleteHighlight())
-          this.menuButton($r('app.string.done'), () => this.saveEdit())
+          this.menuButton($r('app.string.doc_copy'), 'hlCopy', () => this.copyText(this.editing?.quote ?? ''))
+          this.menuButton($r('app.string.delete'), 'hlDelete', () => this.deleteHighlight())
+          this.menuButton($r('app.string.done'), 'hlDone', () => this.saveEdit())
         }
       }
     }
@@ -849,11 +872,39 @@ export struct EpubReader {
     .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 130) })
   }
 
+  /** CMT-8: the comment changed somewhere else since this text was typed. Only "Replace it with mine" writes. */
   @Builder
-  menuButton(label: Resource, action: () => void) {
+  conflictChoices() {
+    Column({ space: Spacing.s1 }) {
+      Text($r('app.string.comment_changed_title'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurface)
+      if (this.showOtherComment) {
+        Text(this.commentConflictNote ?? '')
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .id('cmtOtherText')
+      }
+      Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s1), cross: LengthMetrics.vp(Spacing.s1) } }) {
+        this.menuButton($r('app.string.comment_show_other'), 'cmtShowOther', () => {
+          this.showOtherComment = !this.showOtherComment;
+        })
+        this.menuButton($r('app.string.comment_replace'), 'cmtReplace', () => this.replaceComment())
+        this.menuButton($r('app.string.comment_copy_mine'), 'cmtCopyMine', () => this.copyText(this.noteText))
+      }
+      .width('100%')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width(280)
+  }
+
+  @Builder
+  menuButton(label: Resource, id: string, action: () => void) {
     InkButton({
       label: label,
       variant: InkButtonVariant.QUIET,
+      controlId: id,
       onTap: action
     })
   }
@@ -982,6 +1033,11 @@ export struct EpubReader {
         return;
       }
       const m = JSON.parse(json) as SelectionMsg;
+      if (this.popup === Popup.Highlight) {
+        // The open comment saves first, or is kept (CMT-7).
+        this.leaveComment();
+        this.clearCommentEditor();
+      }
       this.selection = m;
       this.popupX = Number(m.x);
       this.popupY = Number(m.y);
@@ -991,10 +1047,26 @@ export struct EpubReader {
       const m = JSON.parse(json) as TapMsg;
       const shown = this.session?.highlights.find((x: Highlight) => x.id === m.id);
       if (shown !== undefined) {
+        if (this.popup === Popup.Highlight) {
+          // Another comment that's open saves first, or is kept (CMT-7).
+          this.leaveComment();
+        }
         // The note as the document has it now, also when another device changed it.
         const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
         this.editing = h;
         this.noteText = h.note;
+        this.clearCommentConflict();
+        // Text that couldn't be saved when this comment last closed comes back (CMT-7). When the stored note
+        // changed since, the editor keeps that text's base, so nothing is written until the person chooses (CMT-8).
+        const kept = PendingComments.take(this.docPath, h.id);
+        if (kept !== undefined) {
+          this.noteText = kept.text;
+          const newer = commentConflict(kept.basedOn, h.note);
+          if (newer !== undefined) {
+            this.editing = withNote(h, kept.basedOn);
+            this.commentConflictNote = newer;
+          }
+        }
         this.editColor = h.color;
         this.popupX = Number(m.x);
         this.popupY = Number(m.y);
@@ -1187,6 +1259,7 @@ export struct EpubReader {
     if (h !== undefined) {
       this.editing = h;
       this.noteText = '';
+      this.clearCommentConflict();
       this.editColor = h.color;
       this.popupX = x;
       this.popupY = y;
@@ -1195,12 +1268,74 @@ export struct EpubReader {
   }
 
   private saveEdit(): void {
-    const h = this.editing;
-    if (h !== undefined && (h.note !== this.noteText || h.color !== this.editColor)) {
-      this.session?.saveHighlightEdit(h, this.editColor, this.noteText);
-      this.pushHighlights();
+    const r = this.keepComment();
+    if (r !== 'none' && r !== 'saved') {
+      // It stays open with the text (CMT-7, CMT-8).
+      if (r !== 'changed') {
+        this.toast($r('app.string.comment_not_saved'));
+      }
+      return;
     }
-    this.dismiss();
+    this.popup = Popup.None;
+    this.clearCommentEditor();
+  }
+
+  /**
+   * Saves the comment editor's changes: 'none' when there are none, else 'saved', 'changed' (the note changed
+   * somewhere else, nothing written) or 'failed'.
+   */
+  private keepComment(): string {
+    const h = this.editing;
+    if (this.popup !== Popup.Highlight || !commentChanged(h, this.editColor, this.noteText) || h === undefined) {
+      return 'none';
+    }
+    const r = this.session?.saveHighlightEdit(h, this.editColor, this.noteText) ?? 'failed';
+    if (r === 'saved') {
+      this.pushHighlights();
+    } else if (r === 'changed') {
+      // The editor asks: show the other text, replace it, or copy mine (CMT-8). Nothing is written until then.
+      this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
+    }
+    return r;
+  }
+
+  private clearCommentConflict(): void {
+    this.commentConflictNote = undefined;
+    this.showOtherComment = false;
+  }
+
+  private clearCommentEditor(): void {
+    this.editing = undefined;
+    this.clearCommentConflict();
+  }
+
+  /** "Replace it with mine": writes the typed text only over the newer note the person was shown (CMT-8). */
+  private replaceComment(): void {
+    const h = this.editing;
+    const newer = this.commentConflictNote;
+    if (h === undefined || newer === undefined) {
+      return;
+    }
+    const r = this.session?.saveHighlightEdit(withNote(h, newer), this.editColor, this.noteText) ?? 'failed';
+    if (r === 'saved') {
+      this.pushHighlights();
+      this.popup = Popup.None;
+      this.clearCommentEditor();
+    } else if (r === 'changed') {
+      this.commentConflictNote = (this.session?.freshHighlight(h) ?? h).note;
+    } else {
+      this.toast($r('app.string.comment_not_saved'));
+    }
+  }
+
+  /** The comment editor goes away now: what can't be saved is kept for its next open. */
+  private leaveComment(): void {
+    const h = this.editing;
+    const r = this.keepComment();
+    if ((r === 'changed' || r === 'failed') && h !== undefined && this.noteText !== h.note) {
+      PendingComments.keep(this.docPath, h.id, this.noteText, h.note);
+      this.toast($r('app.string.comment_kept'));
+    }
   }
 
   private deleteHighlight(): void {
@@ -1209,6 +1344,8 @@ export struct EpubReader {
       this.session?.deleteHighlight(h.id);
       this.pushHighlights();
     }
+    // Deleted: its text isn't kept.
+    this.editing = undefined;
     this.dismiss();
   }
 
@@ -1265,9 +1402,13 @@ export struct EpubReader {
     if (this.popup === Popup.Selection) {
       this.run('InksteadReader.clearSelection()');
     }
+    if (this.popup === Popup.Highlight) {
+      // A new chapter or another popup: the comment's text is saved first, or kept (CMT-7).
+      this.leaveComment();
+    }
     this.popup = Popup.None;
     this.selection = undefined;
-    this.editing = undefined;
+    this.clearCommentEditor();
   }
 
   // Helpers

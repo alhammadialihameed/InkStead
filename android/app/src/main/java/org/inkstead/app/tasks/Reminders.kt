@@ -78,9 +78,12 @@ object ReminderPrivacy {
 
     /** Whether the app lock is on: the setting, read without the app's screens. */
     fun appLockOn(context: Context): Boolean = org.inkstead.app.encryption.AppLockBridge.rules.parse(
-        context.applicationContext.getSharedPreferences("inkstead-privacy", Context.MODE_PRIVATE)
-            .getString(org.inkstead.app.encryption.AppLockSettings.KEY, null),
+        preferences(context).getString(org.inkstead.app.encryption.AppLockSettings.KEY, null),
     ).on
+
+    /** Where the app lock's setting is kept (AppLockController). */
+    internal fun preferences(context: Context): android.content.SharedPreferences =
+        context.applicationContext.getSharedPreferences("inkstead-privacy", Context.MODE_PRIVATE)
 }
 
 object Reminders {
@@ -255,11 +258,8 @@ object Reminders {
         val open = Intent(context, KnowledgeLinkActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .setData(Uri.parse(KnowledgeRoutes.openLink(path, line)))
-            .putExtra(EXTRA_ID, intent.getStringExtra(EXTRA_ID))
+            // The activity is exported, so it takes only which reminder this is; the rest comes from the library.
             .putExtra(EXTRA_TASK, intent.getStringExtra(EXTRA_TASK))
-            .putExtra(EXTRA_TITLE, intent.getStringExtra(EXTRA_TITLE))
-            .putExtra(EXTRA_PATH, path)
-            .putExtra(EXTRA_LINE, line ?: -1)
             .putExtra(EXTRA_AT, intent.getLongExtra(EXTRA_AT, 0L))
         return PendingIntent.getActivity(context, code, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }

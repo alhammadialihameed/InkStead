@@ -3,6 +3,7 @@
 //! The `.inkj` page file: an open, versioned JSON format, one file per page.
 //! The full description is in `docs/formats/ink-format.md`.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -123,30 +124,8 @@ fn format_error(path: &Path, message: impl Into<String>) -> Error {
     }
 }
 
-impl InkjFile {
-    /// An empty page.
-    pub fn new(id: PageId, width: Option<f64>, height: Option<f64>) -> Self {
-        InkjFile {
-            generator: crate::generator(),
-            page: PageHeader {
-                id,
-                width,
-                height,
-                extra: Map::new(),
-            },
-            strokes: Vec::new(),
-            objects: Vec::new(),
-            extra: Map::new(),
-        }
-    }
-
-    /// Parses an `.inkj` file. `path` is only used in error messages.
-    ///
-    /// Strokes without an `id` get a new one, and strokes without a valid `z`
-    /// get a key after the highest `z` seen before them in the file, as SYN-02 asks for files
-    /// written by other apps. A file with a `version` above [`VERSION`] is
-    /// refused with [`Error::NewerVersion`].
-    pub fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
+impl FileJson {
+    fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
         let raw: Value = serde_json::from_slice(bytes).map_err(|source| Error::Json {
             path: path.to_owned(),
             source,
@@ -165,57 +144,119 @@ impl InkjFile {
             Some(_) => {}
             None => return Err(format_error(path, "\"version\" is missing")),
         }
-        let file: FileJson = serde_json::from_value(raw).map_err(|source| Error::Json {
+        let file: Self = serde_json::from_value(raw).map_err(|source| Error::Json {
             path: path.to_owned(),
             source,
         })?;
         if file.page.unit != "pt" {
             return Err(format_error(path, "page \"unit\" must be \"pt\""));
         }
-        let mut strokes = Vec::with_capacity(file.strokes.len());
-        let mut max_z: Option<String> = None;
-        for (i, s) in file.strokes.into_iter().enumerate() {
-            let delta = match s.encoding.as_str() {
-                "delta" => true,
-                "absolute" => false,
-                other => {
-                    return Err(format_error(
-                        path,
-                        format!("stroke {i}: unknown encoding {other:?}"),
-                    ));
-                }
-            };
-            let points = points::decode_flat(&s.layout, &s.pts, delta)
-                .map_err(|m| format_error(path, format!("stroke {i}: {m}")))?;
-            let z = if crate::order::is_valid_key(&s.z) {
-                s.z
-            } else {
-                crate::order::key_after(max_z.as_deref())
-                    .map_err(|e| format_error(path, format!("stroke {i}: {e}")))?
-            };
-            if max_z.as_ref().is_none_or(|max| &z > max) {
-                max_z = Some(z.clone());
+        Ok(file)
+    }
+}
+
+fn decode_strokes(strokes: Vec<StrokeJson>, path: &Path) -> Result<Vec<Stroke>> {
+    let mut decoded = Vec::with_capacity(strokes.len());
+    let mut max_z: Option<String> = None;
+    for (i, s) in strokes.into_iter().enumerate() {
+        let delta = match s.encoding.as_str() {
+            "delta" => true,
+            "absolute" => false,
+            other => {
+                return Err(format_error(
+                    path,
+                    format!("stroke {i}: unknown encoding {other:?}"),
+                ));
             }
-            strokes.push(Stroke {
-                id: s.id.unwrap_or_else(StrokeId::generate),
-                layer: s.layer,
-                z,
-                style: StrokeStyle {
-                    tool: s.tool,
-                    brush: s.brush,
-                    color: s.color,
-                    color_p3: s.color_p3,
-                    opacity: s.opacity,
-                    width: s.width,
-                    line_style: s.line_style,
-                },
-                created: s.created,
-                author: s.author,
-                transform: s.transform,
-                points,
-                extra: s.extra,
-            });
+        };
+        let points = points::decode_flat(&s.layout, &s.pts, delta)
+            .map_err(|m| format_error(path, format!("stroke {i}: {m}")))?;
+        let z = if crate::order::is_valid_key(&s.z) {
+            s.z
+        } else {
+            crate::order::key_after(max_z.as_deref())
+                .map_err(|e| format_error(path, format!("stroke {i}: {e}")))?
+        };
+        if max_z.as_ref().is_none_or(|max| &z > max) {
+            max_z = Some(z.clone());
         }
+        decoded.push(Stroke {
+            id: s.id.unwrap_or_else(StrokeId::generate),
+            layer: s.layer,
+            z,
+            style: StrokeStyle {
+                tool: s.tool,
+                brush: s.brush,
+                color: s.color,
+                color_p3: s.color_p3,
+                opacity: s.opacity,
+                width: s.width,
+                line_style: s.line_style,
+            },
+            created: s.created,
+            author: s.author,
+            transform: s.transform,
+            points,
+            extra: s.extra,
+        });
+    }
+    Ok(decoded)
+}
+
+impl InkjFile {
+    /// An empty page.
+    pub fn new(id: PageId, width: Option<f64>, height: Option<f64>) -> Self {
+        InkjFile {
+            generator: crate::generator(),
+            page: PageHeader {
+                id,
+                width,
+                height,
+                extra: Map::new(),
+            },
+            strokes: Vec::new(),
+            objects: Vec::new(),
+            extra: Map::new(),
+        }
+    }
+
+    /// Reads task objects from a valid page without assigning new object ids.
+    pub(crate) fn read_objects(
+        bytes: &[u8],
+        path: &Path,
+        page_id: &str,
+    ) -> Result<Vec<Map<String, Value>>> {
+        let file = FileJson::parse(bytes, path)?;
+        if file.page.id.as_str() != page_id {
+            return Err(format_error(path, "page id does not match the file name"));
+        }
+        decode_strokes(file.strokes, path)?;
+        let mut ids = HashMap::new();
+        for object in &file.objects {
+            let checkbox = object.get("type").and_then(Value::as_str) == Some("checkbox");
+            let id = object.get("id").and_then(Value::as_str);
+            if checkbox && !id.is_some_and(|id| ObjectId::parse(id).is_ok()) {
+                return Err(format_error(path, "checkbox has no valid object id"));
+            }
+            if let Some(id) = id
+                && let Some(previous_checkbox) = ids.insert(id, checkbox)
+                && (checkbox || previous_checkbox)
+            {
+                return Err(format_error(path, format!("checkbox id {id} is shared")));
+            }
+        }
+        Ok(file.objects)
+    }
+
+    /// Parses an `.inkj` file. `path` is only used in error messages.
+    ///
+    /// Strokes without an `id` get a new one, and strokes without a valid `z`
+    /// get a key after the highest `z` seen before them in the file, as SYN-02 asks for files
+    /// written by other apps. A file with a `version` above [`VERSION`] is
+    /// refused with [`Error::NewerVersion`].
+    pub fn parse(bytes: &[u8], path: &Path) -> Result<Self> {
+        let file = FileJson::parse(bytes, path)?;
+        let strokes = decode_strokes(file.strokes, path)?;
         let mut objects = file.objects;
         for object in &mut objects {
             if !object.get("id").is_some_and(Value::is_string) {

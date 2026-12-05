@@ -31,17 +31,32 @@ enum SharedWebPages {
         return nil
     }
 
-    /// The extension's side: leaves `address` for the app.
-    static func leave(_ address: String, now: Date = Date(), in defaults: UserDefaults? = defaults) {
-        guard let defaults else { return }
-        var list = defaults.array(forKey: key) as? [[String: Any]] ?? []
+    /// The extension's side: adds `address` to what waits for the app. False when it isn't added: there is no app
+    /// group, or what waits there can't be read (see GroupSettings) and writing would lose it.
+    @discardableResult
+    static func leave(
+        _ address: String, now: Date = Date(), in defaults: UserDefaults? = defaults,
+        source: GroupSettings.Source = .group(appGroup)
+    ) -> Bool {
+        guard let defaults else { return false }
+        var list: [[String: Any]] = []
+        switch GroupSettings.read(key, from: defaults, source: source) {
+        case .value(let value): list = value as? [[String: Any]] ?? []
+        case .nothing: break
+        case .cantTell: return false
+        }
         list.append(["url": address, "at": now.timeIntervalSince1970])
         defaults.set(Array(list.suffix(20)), forKey: key)
+        return true
     }
 
     /// The app's side: the links left since it last looked, oldest first, without the stale ones. Taking clears them.
-    static func take(now: Date = Date(), from defaults: UserDefaults? = defaults) -> [String] {
-        guard let defaults, let list = defaults.array(forKey: key) as? [[String: Any]] else { return [] }
+    /// What can't be read (see GroupSettings) stays for a later start.
+    static func take(
+        now: Date = Date(), from defaults: UserDefaults? = defaults, source: GroupSettings.Source = .group(appGroup)
+    ) -> [String] {
+        guard let defaults, case .value(let value) = GroupSettings.read(key, from: defaults, source: source),
+              let list = value as? [[String: Any]] else { return [] }
         defaults.removeObject(forKey: key)
         return list.compactMap { item in
             guard let url = item["url"] as? String, let at = item["at"] as? Double,

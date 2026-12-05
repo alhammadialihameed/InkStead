@@ -163,7 +163,9 @@ type: checklist
 
 - Also read: Dataview fields `[due:: …]`, `[scheduled:: …]`, `[repeat:: …]`.
 - Missed and snoozed reminders in `.inkstead/state/reminders.json` (per device, not synced). "Later" does write the new time into the file so other devices pick it up.
-- Stable ID per reminder: hash of path, task text without fields, and reminder time. The adapter never schedules a reminder twice.
+- The R-15 reminder ID is `r2-` and 24 hex digits of a BLAKE3 hash of the library's lasting ID, the task ID, and the fire time. A notebook checkbox keeps its task ID when its label changes, so an adapter updates the scheduled request's content under the same ID when the time stays the same.
+- Current native clients still schedule and cancel with `id`, the pre-R-15 `r-` hash of path, task text without fields, and fire time. The bindings also return that value as `legacyId`, the R-15 value as `scopedId`, and the owning `libraryId`. To switch, publish the replacement under `scopedId` before canceling `legacyId` and save progress after each step.
+- Each reminder action carries the owning library ID and task ID. A lookup can find a task that was already completed, report that it is gone after a complete read, or report that it is unknown after an incomplete read. Keep a reminder whose task is unknown. A reminder from another library leaves the open library alone.
 
 **Platform notes**
 - iPad: see the reminders table. Notifications with `interruptionLevel = .timeSensitive` (entitlement `com.apple.developer.usernotifications.time-sensitive`) when the user turns that on. Actions via `UNNotificationAction`.

@@ -32,7 +32,6 @@ use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::ItemId;
 use crate::text::utf16_to_byte;
-use crate::util::write_if_changed;
 
 /// Document id of a note.
 pub fn note_doc_id(item: &ItemId) -> String {
@@ -87,6 +86,14 @@ fn load_state(log: &CrdtLog, doc_id: String) -> Result<(DocState, TextRef, yrs::
         unreachable!("roots are created by DocState::load");
     };
     Ok((state, body, meta))
+}
+
+fn write_initial_text(doc: &yrs::Doc, body: &TextRef, meta: &yrs::MapRef, text: &str) {
+    let mut txn = doc.transact_mut_with(origin::IMPORT);
+    meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+    if !text.is_empty() {
+        body.insert(&mut txn, 0, text);
+    }
 }
 
 fn undo_manager(state: &DocState, body: &TextRef) -> UndoManager<()> {
@@ -167,11 +174,7 @@ impl Note {
             } else {
                 read_file(&path)?
             };
-            let mut txn = state.doc.transact_mut_with(origin::IMPORT);
-            meta.insert(&mut txn, "schema", Any::from(SCHEMA));
-            if !text.is_empty() {
-                body.insert(&mut txn, 0, &text);
-            }
+            write_initial_text(&state.doc, &body, &meta, &text);
         }
         let undo = undo_manager(&state, &body);
         Ok(Note {
@@ -187,6 +190,15 @@ impl Note {
                 queued: Vec::new(),
             }),
         })
+    }
+
+    pub(crate) fn initial_update(text: &str) -> Vec<u8> {
+        let doc = crate::crdt::new_doc();
+        let body = doc.get_or_insert_text("body");
+        let meta = doc.get_or_insert_map("meta");
+        write_initial_text(&doc, &body, &meta, text);
+        doc.transact()
+            .encode_state_as_update_v1(&yrs::StateVector::default())
     }
 
     /// The document id (`md:<item id>`).
@@ -414,16 +426,24 @@ impl Note {
             if let Some(parent) = inner.path.parent() {
                 fs::create_dir_all(parent).at(parent)?;
             }
-            if !self.log.may_write(&inner.path) {
-                // A change made outside waits to be read in; the text is in
-                // the log and the file is written once that change merged.
-            } else if crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) {
-                if let Some(bytes) = self.log.vault().write_note(&inner.path, &text)? {
-                    self.log.wrote_file(&inner.path, &bytes);
+            // A change made outside waits to be read in. The new text is
+            // already in the log and will be written once that change merges.
+            if self.log.may_write(&inner.path) {
+                match crate::vault::files::write_note(
+                    &self.log,
+                    &inner.state.doc_id,
+                    &inner.path,
+                    text.as_bytes(),
+                ) {
+                    Ok(Some(bytes)) => self.log.wrote_file(&inner.path, &bytes),
+                    Ok(None) => {}
+                    Err(Error::Locked)
+                        if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) =>
+                    {
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
                 }
-            } else {
-                write_if_changed(&inner.path, text.as_bytes())?;
-                self.log.wrote_file(&inner.path, text.as_bytes());
             }
             (
                 inner.relative_path.clone(),

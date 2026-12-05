@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import closedLibraryTest from './ClosedLibrary.test';
 import libraryFlowTest from './LibraryFlow.test';
 import holdMenuTest from './HoldMenu.test';
 import liveMathTipTest from './LiveMathTip.test';
@@ -239,4 +240,5 @@ export default function testsuite() {
   webNoteTest();
   askRecordingTest();
   selectionToolsTest();
+  closedLibraryTest();
 }

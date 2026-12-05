@@ -201,7 +201,8 @@ pub fn write_text(path: &Path, file: &TextFile) -> Result<bool> {
         file.fixes = old.fixes;
     }
     file.apply_fixes();
-    write_if_changed(path, file.to_json().as_bytes())
+    let json = file.to_json();
+    write_if_changed(path, json.as_bytes())
 }
 
 /// The ink hash of `strokes`, as described in the format.

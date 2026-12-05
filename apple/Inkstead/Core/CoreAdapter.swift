@@ -693,6 +693,10 @@ final class CoreNoteBackend: NoteBackend {
         let edits = (try? note.takeRemoteEdits()) ?? []
         return edits.map { RemoteTextEdit(start: Int($0.start), length: Int($0.len), text: $0.text) }
     }
+
+    func hasRemoteEdits() -> Bool {
+        note.hasRemoteEdits()
+    }
 }
 // MARK: - Sync (M2b)
 

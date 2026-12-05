@@ -14,8 +14,7 @@ final class ShareViewController: UIViewController {
         guard !handled else { return }
         handled = true
         Task { @MainActor in
-            if let address = await firstAddress() {
-                SharedWebPages.leave(address)
+            if let address = await firstAddress(), SharedWebPages.leave(address) {
                 extensionContext?.completeRequest(returningItems: nil)
             } else {
                 extensionContext?.cancelRequest(withError: NSError(domain: "org.inkstead.share", code: 1))

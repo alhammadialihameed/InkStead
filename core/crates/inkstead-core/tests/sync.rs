@@ -553,6 +553,86 @@ fn notebook_assets_travel_as_blobs() {
     settle(&[&a, &b]);
 }
 
+#[test]
+fn retries_pending_notebook_asset_reference_when_gap_fills() {
+    use yrs::updates::decoder::Decode;
+    use yrs::{Doc, Map, MapPrelim, Out, Transact, Update};
+
+    let source = Doc::with_client_id(1);
+    let entries = source.get_or_insert_map("entries");
+    let (pictures, initial) = {
+        let mut txn = source.transact_mut();
+        let pictures = entries.insert(&mut txn, "Pictures", MapPrelim::default());
+        pictures.insert(&mut txn, "asset:photo.jpg", "photo blob");
+        (pictures, txn.encode_update_v1())
+    };
+    let (copies, create_copies) = {
+        let mut txn = source.transact_mut();
+        let copies = entries.insert(&mut txn, "Copies", MapPrelim::default());
+        copies.insert(&mut txn, "kind", "notebook");
+        (copies, txn.encode_update_v1())
+    };
+    let add_svg = {
+        let mut txn = source.transact_mut();
+        pictures.insert(&mut txn, "asset:art.svg", "svg blob");
+        txn.encode_update_v1()
+    };
+    let reference_photo = {
+        let mut txn = source.transact_mut();
+        copies.insert(&mut txn, "asset:photo.jpg", "photo blob");
+        txn.encode_update_v1()
+    };
+    let assets = yrs::merge_updates_v1([add_svg, reference_photo]).unwrap();
+
+    let receiver = Doc::with_client_id(2);
+    let entries = receiver.get_or_insert_map("entries");
+    // The SVG can integrate immediately, but the photo reference needs the
+    // missing notebook creation. Its arrival must retry the pending reference.
+    for update in [&initial, &assets, &create_copies] {
+        receiver
+            .transact_mut()
+            .apply_update(Update::decode_v1(update).unwrap())
+            .unwrap();
+    }
+
+    let txn = receiver.transact();
+    let Some(Out::YMap(pictures)) = entries.get(&txn, "Pictures") else {
+        panic!("Pictures notebook missing");
+    };
+    assert!(pictures.get(&txn, "asset:art.svg").is_some());
+    let Some(Out::YMap(copies)) = entries.get(&txn, "Copies") else {
+        panic!("Copies notebook missing");
+    };
+    assert!(
+        copies.get(&txn, "asset:photo.jpg").is_some(),
+        "pending photo reference did not resolve after the gap was filled"
+    );
+}
+
+#[test]
+fn loads_note_state_and_sync_update_written_by_yrs_0_28_0() {
+    use yrs::updates::{decoder::Decode, encoder::Encode};
+    use yrs::{Doc, GetString, Transact, Update};
+
+    // Yrs 0.28.0 wrote the full V1 state of a note, then replaced its heading
+    // and encoded the transaction as V2 through the same conversion as sync.
+    let state_v1 = include_bytes!("fixtures/yrs-0.28.0-note-v1.bin");
+    let update_v2 = include_bytes!("fixtures/yrs-0.28.0-note-update-v2.bin");
+    let doc = Doc::new();
+    let body = doc.get_or_insert_text("body");
+
+    doc.transact_mut()
+        .apply_update(Update::decode_v1(state_v1).unwrap())
+        .unwrap();
+    assert_eq!(body.get_string(&doc.transact()), "# Notes\n");
+
+    let update_v1 = Update::decode_v2(update_v2).unwrap().encode_v1();
+    doc.transact_mut()
+        .apply_update(Update::decode_v1(&update_v1).unwrap())
+        .unwrap();
+    assert_eq!(body.get_string(&doc.transact()), "# Sketches 🖋\n");
+}
+
 /// Recognized text (M5) travels with its page or file, and a page
 /// recognized again on the other device replaces the older result.
 #[test]

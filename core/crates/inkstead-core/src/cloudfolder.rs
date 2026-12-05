@@ -20,7 +20,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use crate::crdt::log::RecordKind;
+use crate::crdt::log::{FileCursor, RecordKind};
 use crate::error::{Error, Result};
 use crate::library::Library;
 use crate::util::now_ms;
@@ -43,6 +43,12 @@ pub fn placeholder_target(name: &str) -> Option<&str> {
     name.strip_prefix('.')?
         .strip_suffix(".icloud")
         .filter(|n| !n.is_empty() && !n.starts_with('.'))
+}
+
+/// The name of a provider's stand-in for `name`: `Plan.md` is `.Plan.md.icloud` (the reverse of
+/// [`placeholder_target`]).
+pub fn placeholder_name(name: &str) -> String {
+    format!(".{name}.icloud")
 }
 
 /// A name for the other version of a file the provider kept two of:
@@ -110,7 +116,7 @@ pub(crate) struct CloudFolder {
     /// What waits to settle: key → (first seen, size, mtime).
     pending: Mutex<HashMap<String, (i64, u64, i64)>>,
     not_local: Mutex<BTreeSet<String>>,
-    seen: Mutex<Option<HashMap<String, u64>>>,
+    seen: Mutex<Option<HashMap<String, FileCursor>>>,
     /// When the last log records came from another device.
     last_log_ms: AtomicI64,
 }
@@ -331,7 +337,9 @@ impl Library {
                 .and_then(|b| serde_json::from_slice(&b).ok())
                 .unwrap_or_default()
         });
-        let records = self.log().read_others(seen)?;
+        // Publish the cursor only once the batch has been applied so a failed ingest can be retried.
+        let mut next = seen.clone();
+        let records = self.log().read_others(&mut next)?;
         let mut updates = Vec::with_capacity(records.len());
         for r in records {
             if r.kind == RecordKind::Sealed as u8 {
@@ -346,10 +354,11 @@ impl Library {
         if !updates.is_empty() {
             cf.last_log_ms.store(now_ms(), Ordering::SeqCst);
         }
-        self.apply_shared_batch(&updates)?;
-        if let Ok(bytes) = serde_json::to_vec(&*seen) {
+        self.apply_shared_batch(&updates, seen)?;
+        if let Ok(bytes) = serde_json::to_vec(&next) {
             self.cache.set(SEEN_KEY, &bytes)?;
         }
+        *seen = next;
         Ok(())
     }
 
@@ -387,6 +396,10 @@ mod tests {
         assert_eq!(placeholder_target("..icloud"), None);
         assert_eq!(placeholder_target(".icloud"), None);
         assert!(!is_placeholder_name(".Plan.md.inkstead-tmp"));
+        assert_eq!(
+            placeholder_target(&placeholder_name("todo.txt")),
+            Some("todo.txt")
+        );
     }
 
     #[test]

@@ -22,7 +22,7 @@ final class FirstRun {
     var pendingToast: String?
 
     private init() {
-        let seeded = ProcessInfo.processInfo.arguments.contains("-demo.seed")
+        let seeded = TestSwitches.has("-demo.seed")
         isShown = !seeded && !UserDefaults.standard.bool(forKey: Self.completedKey)
     }
 

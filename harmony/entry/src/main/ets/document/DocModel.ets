@@ -184,13 +184,78 @@ export function resolveHighlightEdit(shown: Highlight, current: Highlight | unde
 }
 
 /**
- * Writes an edit with [resolveHighlightEdit], reading the highlight from [doc] right before.
- * Throws what the core throws.
+ * Writes an edit from the comment editor. A changed note is written only while the stored note is still the one the
+ * editor started from, checked in the same step (CMT-8); a color alone never sends a note. True when saved, false when
+ * the note changed since: then nothing changes. Throws what the core throws.
  */
-export function saveHighlightEdit(doc: InkDocument, shown: Highlight, color: string, note: string): void {
+export function saveHighlightEdit(doc: InkDocument, shown: Highlight, color: string, note: string): boolean {
   const current = doc.highlights().find((x: Highlight) => x.id === shown.id);
   const resolved = resolveHighlightEdit(shown, current, color, note);
-  doc.updateHighlight(shown.id, resolved[0], resolved[1]);
+  if (note !== shown.note) {
+    return doc.updateHighlightIf(shown.id, resolved[0], note, shown.note);
+  }
+  if (color !== shown.color) {
+    doc.updateHighlightColor(shown.id, color);
+  }
+  return true;
+}
+
+/** Whether the comment editor has something to save. Plain logic. */
+export function commentChanged(shown: Highlight | undefined, color: string, note: string): boolean {
+  return shown !== undefined && (shown.note !== note || shown.color !== color);
+}
+
+/** Typed comment text, and the stored note it was typed from. */
+export class KeptComment {
+  text: string = '';
+  basedOn: string = '';
+}
+
+/**
+ * Typed comment text that couldn't be saved when its editor closed (CMT-7), by document and highlight, in memory
+ * until that comment is opened again. It's lost if the app ends.
+ */
+export class PendingComments {
+  private static texts: Map<string, KeptComment> = new Map<string, KeptComment>();
+
+  /** `basedOn`: the stored note the text was typed from. */
+  static keep(docPath: string, id: string, text: string, basedOn: string): void {
+    const kept = new KeptComment();
+    kept.text = text;
+    kept.basedOn = basedOn;
+    PendingComments.texts.set(`${docPath}\n${id}`, kept);
+  }
+
+  /** The kept text, once; undefined when there is none. */
+  static take(docPath: string, id: string): KeptComment | undefined {
+    const key = `${docPath}\n${id}`;
+    const kept = PendingComments.texts.get(key);
+    PendingComments.texts.delete(key);
+    return kept;
+  }
+}
+
+/**
+ * The newer stored note when typed text was based on another one (CMT-8): then the editor asks before anything is
+ * written. Undefined when there's no conflict. Plain logic.
+ */
+export function commentConflict(basedOn: string, stored: string): string | undefined {
+  return basedOn === stored ? undefined : stored;
+}
+
+/** `h` with another note: the one an editor's text was typed from. */
+export function withNote(h: Highlight, note: string): Highlight {
+  return {
+    id: h.id,
+    page: h.page,
+    rects: h.rects,
+    cfi: h.cfi,
+    quote: h.quote,
+    color: h.color,
+    note: note,
+    createdMs: h.createdMs,
+    kind: h.kind
+  };
 }
 
 /** The highlight as [doc] has it now, for opening the popup; [h] when it cannot be read. */

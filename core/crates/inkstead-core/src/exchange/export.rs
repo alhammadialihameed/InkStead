@@ -353,41 +353,50 @@ impl Library {
             top.clone()
         };
         let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ".zip")?);
-        let tmp = dest.with_extension("zip.inkstead-tmp");
+        // A temporary file of this export's own: a new name with a random part, made only where nothing is,
+        // so no other file (or another export of the same folder) is ever written over or removed.
+        let tmp = dest.with_extension(format!(
+            "zip.{}.inkstead-tmp",
+            crate::util::hex(&crate::sync::crypto::random::<8>())
+        ));
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .at(&tmp)?;
         let result = (|| {
             let mut zip = ZipOut::create(&tmp)?;
-            let marker = serde_json::json!({
-                "format": "inkstead-export",
-                "version": 1,
-                "library": self.name(),
-                "root": top,
-                "history": rel.is_empty() && options.with_history,
-            });
-            zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
             zip.bytes(EXPORT_README, README.as_bytes())?;
             let source = paths::fs_path(self.root(), rel);
             zip.dir(&format!("{top}/"))?;
-            self.zip_tree(
+            let history = self.zip_tree(
                 &mut zip,
                 &source,
                 &top,
                 rel.is_empty(),
                 options.with_history,
             )?;
-            zip.finish()
+            // Written after the walk, so it says whether the history really is in the export.
+            let marker = serde_json::json!({
+                "format": "inkstead-export",
+                "version": 1,
+                "library": self.name(),
+                "root": top,
+                "history": rel.is_empty() && history,
+            });
+            zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
+            zip.finish()?;
+            // A file that appeared under this name since it was chosen is never replaced.
+            place_new_file(&tmp, &dest)
         })();
-        match result {
-            Ok(()) => {
-                fs::rename(&tmp, &dest).at(&dest)?;
-                Ok(dest)
-            }
-            Err(e) => {
-                let _ = fs::remove_file(&tmp);
-                Err(e)
-            }
-        }
+        // Only this export's own temporary file, made above, whatever happened.
+        let _ = fs::remove_file(&tmp);
+        result.map(|()| dest)
     }
 
+    /// Adds the folder `dir` to `zip`. Fails when any entry under it
+    /// couldn't be read, so an export never leaves something out silently.
+    /// True when the library's history went in too.
     fn zip_tree(
         &self,
         zip: &mut ZipOut,
@@ -395,34 +404,163 @@ impl Library {
         prefix: &str,
         library_root: bool,
         with_history: bool,
+    ) -> Result<bool> {
+        let mut skipped = 0u64;
+        let mut history = false;
+        self.zip_tree_in(
+            zip,
+            dir,
+            prefix,
+            library_root,
+            with_history,
+            &mut skipped,
+            &mut history,
+        )?;
+        if skipped > 0 {
+            return Err(Error::Io {
+                path: dir.to_path_buf(),
+                source: io::Error::other(format!(
+                    "{skipped} item(s) couldn't be read, so no export was made"
+                )),
+            });
+        }
+        Ok(history)
+    }
+
+    /// The walk of [`Library::zip_tree`]: counts in `skipped` every entry
+    /// it couldn't read, and goes on so the count is complete. Sets
+    /// `history` when the library's history went in.
+    #[allow(clippy::too_many_arguments)]
+    fn zip_tree_in(
+        &self,
+        zip: &mut ZipOut,
+        dir: &Path,
+        prefix: &str,
+        library_root: bool,
+        with_history: bool,
+        skipped: &mut u64,
+        history: &mut bool,
     ) -> Result<()> {
-        let mut entries: Vec<_> = fs::read_dir(dir).at(dir)?.filter_map(|e| e.ok()).collect();
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(dir).at(dir)? {
+            match entry {
+                Ok(entry) => entries.push(entry),
+                Err(_) => *skipped += 1,
+            }
+        }
+        *skipped += listing_errors_for_test(dir);
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let name = crate::text::nfc(&entry.file_name().to_string_lossy());
-            let Ok(ft) = entry.file_type() else { continue };
+            let Ok(ft) = entry_type(&entry) else {
+                *skipped += 1;
+                continue;
+            };
             if ft.is_symlink() || skipped_name(&name) {
                 continue;
             }
             let inner = format!("{prefix}/{name}");
             if library_root && name == INKSTEAD_DIR {
                 let crdt = entry.path().join(crate::library::CRDT_DIR);
-                if with_history && crdt.is_dir() {
-                    let at = format!("{inner}/{}", crate::library::CRDT_DIR);
-                    zip.dir(&format!("{at}/"))?;
-                    self.zip_tree(zip, &crdt, &at, false, false)?;
+                if with_history {
+                    // No history folder means no history; one that can't be looked at counts as unread.
+                    match fs::symlink_metadata(&crdt) {
+                        Ok(meta) if meta.is_dir() => {
+                            let at = format!("{inner}/{}", crate::library::CRDT_DIR);
+                            zip.dir(&format!("{at}/"))?;
+                            self.zip_tree_in(zip, &crdt, &at, false, false, skipped, &mut false)?;
+                            *history = true;
+                        }
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                        _ => *skipped += 1,
+                    }
                 }
                 continue;
             }
             if ft.is_dir() {
                 zip.dir(&format!("{inner}/"))?;
-                self.zip_tree(zip, &entry.path(), &inner, false, false)?;
+                self.zip_tree_in(
+                    zip,
+                    &entry.path(),
+                    &inner,
+                    false,
+                    false,
+                    skipped,
+                    &mut false,
+                )?;
             } else if ft.is_file() {
                 zip.file(&inner, &entry.path())?;
             }
         }
         Ok(())
     }
+}
+
+/// Gives the finished export `tmp` the name `dest`, only when nothing has
+/// that name: a hard link does it in one step; where a folder takes no hard
+/// links, the export is copied into a file that must be new. The caller
+/// removes `tmp`.
+fn place_new_file(tmp: &Path, dest: &Path) -> Result<()> {
+    let taken = || Error::Io {
+        path: dest.to_path_buf(),
+        source: io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "a file with this name appeared during the export, and it wasn't replaced",
+        ),
+    };
+    match fs::hard_link(tmp, dest) {
+        Ok(()) => return Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(taken()),
+        Err(_) => {}
+    }
+    let mut out = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)
+    {
+        Ok(f) => f,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(taken()),
+        Err(e) => return Err(e).at(dest),
+    };
+    let copied = fs::File::open(tmp)
+        .and_then(|mut src| io::copy(&mut src, &mut out))
+        .and_then(|_| out.sync_all());
+    if let Err(e) = copied {
+        // Only the file this call just made, so no half export keeps the name.
+        drop(out);
+        let _ = fs::remove_file(dest);
+        return Err(e).at(dest);
+    }
+    Ok(())
+}
+
+/// The type of a directory entry for [`Library::zip_tree`].
+#[cfg(not(test))]
+fn entry_type(entry: &fs::DirEntry) -> io::Result<fs::FileType> {
+    entry.file_type()
+}
+
+/// Listing errors beyond the real ones: none outside tests.
+#[cfg(not(test))]
+fn listing_errors_for_test(_: &Path) -> u64 {
+    0
+}
+
+/// In tests, the entry at the one path a test names has a type that can't
+/// be read.
+#[cfg(test)]
+fn entry_type(entry: &fs::DirEntry) -> io::Result<fs::FileType> {
+    if zip_tree_tests::type_fails(&entry.path()) {
+        return Err(io::Error::other("unreadable for this test"));
+    }
+    entry.file_type()
+}
+
+/// In tests, listing the one folder a test names has one entry that
+/// errors.
+#[cfg(test)]
+fn listing_errors_for_test(dir: &Path) -> u64 {
+    u64::from(zip_tree_tests::listing_fails(dir))
 }
 
 /// Names that never go into an export or come in with an import.
@@ -606,4 +744,270 @@ fn inline_text<'a>(node: &'a AstNode<'a>) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod zip_tree_tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    thread_local! {
+        static TYPE_FAILS: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+        static LISTING_FAILS: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn type_fails(path: &Path) -> bool {
+        TYPE_FAILS.with(|t| t.borrow().as_deref() == Some(path))
+    }
+
+    pub(super) fn listing_fails(dir: &Path) -> bool {
+        LISTING_FAILS.with(|l| l.borrow().as_deref() == Some(dir))
+    }
+
+    /// While alive, the entry at this full path has a type that can't be
+    /// read.
+    struct TypeFails;
+
+    impl TypeFails {
+        fn at(path: &Path) -> TypeFails {
+            TYPE_FAILS.with(|t| *t.borrow_mut() = Some(path.to_path_buf()));
+            TypeFails
+        }
+    }
+
+    impl Drop for TypeFails {
+        fn drop(&mut self) {
+            TYPE_FAILS.with(|t| *t.borrow_mut() = None);
+        }
+    }
+
+    /// While alive, listing the folder at this full path has an entry that
+    /// errors.
+    struct ListingFails;
+
+    impl ListingFails {
+        fn at(dir: &Path) -> ListingFails {
+            LISTING_FAILS.with(|l| *l.borrow_mut() = Some(dir.to_path_buf()));
+            ListingFails
+        }
+    }
+
+    impl Drop for ListingFails {
+        fn drop(&mut self) {
+            LISTING_FAILS.with(|l| *l.borrow_mut() = None);
+        }
+    }
+
+    fn options() -> ExportOptions {
+        ExportOptions {
+            dpi: 96,
+            with_history: false,
+        }
+    }
+
+    /// A made-up library with a folder of three notes, two of them in
+    /// subfolders.
+    fn library() -> (tempfile::TempDir, Library) {
+        let root = tempfile::tempdir().unwrap();
+        let lib = Library::open(root.path()).unwrap();
+        lib.create_folder("", "Biology").unwrap();
+        lib.create_folder("Biology", "Cells").unwrap();
+        lib.create_folder("Biology", "Plants").unwrap();
+        lib.create_note("Biology", "Intro").unwrap();
+        lib.create_note("Biology/Cells", "Membrane").unwrap();
+        lib.create_note("Biology/Plants", "Leaves").unwrap();
+        (root, lib)
+    }
+
+    fn files_in(dir: &Path) -> Vec<String> {
+        let mut v: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn an_entry_that_cant_be_read_stops_the_export() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        let _fails = TypeFails::at(&lib.root().join("Biology/Cells/Membrane.md"));
+        let err = lib
+            .export_zip("Biology", out.path(), &options())
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("1 item(s) couldn't be read"),
+            "{err}"
+        );
+        assert!(
+            files_in(out.path()).is_empty(),
+            "{:?}",
+            files_in(out.path())
+        );
+    }
+
+    #[test]
+    fn every_entry_that_cant_be_read_is_counted() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        // One of each kind, in different subfolders.
+        let _type = TypeFails::at(&lib.root().join("Biology/Cells/Membrane.md"));
+        let _listing = ListingFails::at(&lib.root().join("Biology/Plants"));
+        let err = lib
+            .export_zip("Biology", out.path(), &options())
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("2 item(s) couldn't be read"),
+            "{err}"
+        );
+        assert!(files_in(out.path()).is_empty());
+    }
+
+    #[test]
+    fn a_listing_error_stops_the_export() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        let _fails = ListingFails::at(&lib.root().join("Biology/Plants"));
+        let err = lib
+            .export_zip("Biology", out.path(), &options())
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("1 item(s) couldn't be read"),
+            "{err}"
+        );
+        assert!(files_in(out.path()).is_empty());
+    }
+
+    #[test]
+    fn links_and_system_files_are_left_out_as_before() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        fs::write(lib.root().join("Biology/.DS_Store"), b"x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(
+            lib.root().join("Biology/Intro.md"),
+            lib.root().join("Biology/Link.md"),
+        )
+        .unwrap();
+        let zip = lib.export_zip("Biology", out.path(), &options()).unwrap();
+        assert!(zip.is_file());
+        assert_eq!(files_in(out.path()).len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cant_be_opened_already_stops_the_export() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        let note = lib.root().join("Biology/Intro.md");
+        fs::set_permissions(&note, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::File::open(&note).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return;
+        }
+        let result = lib.export_zip("Biology", out.path(), &options());
+        fs::set_permissions(&note, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(result.is_err());
+        assert!(files_in(out.path()).is_empty());
+    }
+
+    fn with_history() -> ExportOptions {
+        ExportOptions {
+            dpi: 96,
+            with_history: true,
+        }
+    }
+
+    /// The `history` the export's marker says.
+    fn marker_history(zip: &Path) -> bool {
+        let mut archive = zip::ZipArchive::new(fs::File::open(zip).unwrap()).unwrap();
+        let mut text = String::new();
+        io::Read::read_to_string(&mut archive.by_name(EXPORT_MARKER).unwrap(), &mut text).unwrap();
+        let marker: serde_json::Value = serde_json::from_str(&text).unwrap();
+        marker["history"].as_bool().unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn history_that_cant_be_looked_at_stops_the_export() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        let hidden = lib.root().join(INKSTEAD_DIR);
+        fs::create_dir_all(hidden.join(crate::library::CRDT_DIR)).unwrap();
+        let mode = fs::metadata(&hidden).unwrap().permissions().mode();
+        fs::set_permissions(&hidden, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::symlink_metadata(hidden.join(crate::library::CRDT_DIR)).is_ok() {
+            fs::set_permissions(&hidden, fs::Permissions::from_mode(mode)).unwrap();
+            eprintln!("SKIPPED (doesn't count): the folder stays readable");
+            return;
+        }
+        let result = lib.export_zip("", out.path(), &with_history());
+        fs::set_permissions(&hidden, fs::Permissions::from_mode(mode)).unwrap();
+        let err = result.unwrap_err();
+        assert!(
+            err.to_string().contains("1 item(s) couldn't be read"),
+            "{err}"
+        );
+        assert!(
+            files_in(out.path()).is_empty(),
+            "{:?}",
+            files_in(out.path())
+        );
+    }
+
+    #[test]
+    fn the_marker_says_whether_the_history_is_in_the_export() {
+        let (_root, lib) = library();
+        let crdt = lib.root().join(INKSTEAD_DIR).join(crate::library::CRDT_DIR);
+        fs::create_dir_all(&crdt).unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let zip = lib.export_zip("", out.path(), &with_history()).unwrap();
+        assert!(marker_history(&zip));
+        // No history folder: the export says it has no history.
+        let away = crdt.with_file_name("crdt-away");
+        fs::rename(&crdt, &away).unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let zip = lib.export_zip("", out.path(), &with_history()).unwrap();
+        fs::rename(&away, &crdt).unwrap();
+        assert!(!marker_history(&zip));
+    }
+
+    #[test]
+    fn a_finished_export_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let tmp = dir.path().join("Biology.zip.inkstead-tmp");
+        let dest = dir.path().join("Biology.zip");
+        fs::write(&tmp, b"new").unwrap();
+        fs::write(&dest, b"CANARY-TEXT old").unwrap();
+        assert!(place_new_file(&tmp, &dest).is_err());
+        assert_eq!(fs::read(&dest).unwrap(), b"CANARY-TEXT old");
+        let fresh = dir.path().join("Biology 2.zip");
+        place_new_file(&tmp, &fresh).unwrap();
+        assert_eq!(fs::read(&fresh).unwrap(), b"new");
+    }
+
+    #[test]
+    fn an_export_never_touches_another_file_by_its_temporary_name() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        // A file by the name exports used for their temporary file before.
+        let other = out.path().join("Biology.zip.inkstead-tmp");
+        fs::write(&other, b"CANARY-TEXT someone else's").unwrap();
+        // A failed export leaves it as it was.
+        {
+            let _fails = TypeFails::at(&lib.root().join("Biology/Cells/Membrane.md"));
+            assert!(lib.export_zip("Biology", out.path(), &options()).is_err());
+        }
+        assert_eq!(fs::read(&other).unwrap(), b"CANARY-TEXT someone else's");
+        // So does one that works, and no temporary file of its own is left.
+        let zip = lib.export_zip("Biology", out.path(), &options()).unwrap();
+        assert!(zip.is_file());
+        assert_eq!(fs::read(&other).unwrap(), b"CANARY-TEXT someone else's");
+        assert_eq!(files_in(out.path()).len(), 2, "{:?}", files_in(out.path()));
+    }
 }

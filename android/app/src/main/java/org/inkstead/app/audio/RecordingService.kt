@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.inkstead.app.MainActivity
 import org.inkstead.app.R
+import org.inkstead.app.tasks.ReminderPrivacy
 import org.inkstead.inkdesign.InkSystemColors
 
 /**
@@ -30,6 +32,9 @@ import org.inkstead.inkdesign.InkSystemColors
 class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var foreground = false
+
+    /** Kept here: the preferences hold their listeners weakly. */
+    private val lockChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> AudioRecorder.live.value?.let(::show) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,6 +47,7 @@ class RecordingService : Service() {
                 setSound(null, null)
             },
         )
+        ReminderPrivacy.preferences(this).registerOnSharedPreferenceChangeListener(lockChanged)
         scope.launch {
             AudioRecorder.live.combine(AudioRecorder.stopping) { live, stopping -> live to stopping }.collect { (live, stopping) ->
                 when {
@@ -69,6 +75,7 @@ class RecordingService : Service() {
     }
 
     override fun onDestroy() {
+        ReminderPrivacy.preferences(this).unregisterOnSharedPreferenceChangeListener(lockChanged)
         scope.cancel()
         super.onDestroy()
     }
@@ -89,7 +96,8 @@ class RecordingService : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
             .setColor(InkSystemColors.liveUpdate(InkSystemColors.isDark(this)).accentArgb)
-            .setContentTitle(live?.title ?: getString(R.string.audio_recording))
+            // With the app lock on it names nothing from the library, like reminders and playback.
+            .setContentTitle(shownTitle(live?.title, ReminderPrivacy.appLockOn(this)) ?: getString(R.string.audio_recording))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -117,6 +125,9 @@ class RecordingService : Service() {
     )
 
     companion object {
+        /** The title the notification may show; null means it only says that it's recording. */
+        internal fun shownTitle(title: String?, appLockOn: Boolean): String? = title.takeUnless { ReminderPrivacy.of(appLockOn).hidesText }
+
         private const val CHANNEL = "recording"
         private const val ID = 5101
         const val ACTION_PAUSE = "org.inkstead.app.audio.PAUSE"

@@ -11,7 +11,7 @@ import Security
 /// `unlockEncryptionWithKey`. One item per library id.
 enum BiometricKey {
     private static let service = "org.inkstead.app.encryption"
-    private static let enabledPrefix = "encryption.biometric."
+    private static let enabledPrefix = ProtectedSettings.biometricPrefix
 
     /// Face ID, Touch ID or Optic ID; `nil` when the iPad has none set up.
     static var kind: LABiometryType? {
@@ -33,7 +33,7 @@ enum BiometricKey {
     /// Whether this iPad keeps the key for `libraryID`. Kept apart from the
     /// item itself, so asking doesn't show a prompt.
     static func isEnabled(libraryID: String) -> Bool {
-        UserDefaults.standard.bool(forKey: enabledPrefix + libraryID)
+        ProtectedSettings.flag(enabledPrefix + libraryID, default: false)
     }
 
     private static func query(_ libraryID: String) -> [String: Any] {

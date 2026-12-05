@@ -288,6 +288,9 @@ class EditorController(
 ) {
     val scene = PageScene()
 
+    /** Who waits for each page's next save ([savePageNow]), with the token of the save that will answer them. */
+    private val saveWaiters = HashMap<String, Pair<Any, List<(Boolean) -> Unit>>>()
+
     /** The library this notebook lives in, for screens that open more of it (ink blocks). */
     val libraryHandle: InkLibraryHandle get() = library
 
@@ -1343,10 +1346,18 @@ class EditorController(
         val handle = openPages[pageId] ?: return
         // The page's handwriting is read for search again once writing stops (flow 5).
         if (edited) org.inkstead.app.search.HandwritingQueueEdits.edited(notebook.id, notebookPath)
+        // This save answers everyone waiting for this page's next save. A save scheduled later takes them over, so
+        // only a save that started after they asked can answer them.
+        val token = Any()
+        synchronized(saveWaiters) { saveWaiters[pageId] = token to saveWaiters[pageId]?.second.orEmpty() }
         saver.schedule(pageId, if (now) 0 else saveDelayMs) {
             val ok = runCatching { handle.save() }.isSuccess
             saver.saved(pageId, ok)
             callbackExecutor.execute {
+                val waiting = synchronized(saveWaiters) {
+                    saveWaiters[pageId]?.takeIf { it.first === token }?.also { saveWaiters.remove(pageId) }?.second.orEmpty()
+                }
+                waiting.forEach { it(ok) }
                 if (ok) {
                     update { it.copy(savedVersions = it.savedVersions + (pageId to (it.savedVersions[pageId] ?: 0) + 1)) }
                     // Live math reads the page again once writing stops (AUD-21).
@@ -1373,6 +1384,23 @@ class EditorController(
 
     /** The open handle of page [pageId], for the background queue of search: it reads what is on screen. */
     fun openPageHandle(pageId: String): InkPageHandle? = openPages[pageId]
+
+    /**
+     * Saves page [pageId] now and tells [done] whether that save worked, on the callback executor. Only a save that
+     * started after this call answers, so it covers every change made before it. False when the page isn't open.
+     * [done] is never called when the editor closes first: callers wait with a time limit.
+     */
+    fun savePageNow(pageId: String, done: (Boolean) -> Unit) {
+        if (openPages[pageId] == null) {
+            done(false)
+            return
+        }
+        synchronized(saveWaiters) {
+            val (token, list) = saveWaiters[pageId] ?: (Any() to emptyList())
+            saveWaiters[pageId] = token to (list + done)
+        }
+        scheduleSave(pageId, now = true)
+    }
 
     /** Writes every open page now, for example when the app goes to the background. */
     fun saveAll() {

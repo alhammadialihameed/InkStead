@@ -23,6 +23,8 @@ pub(crate) const STORE_FILE: &str = "mesh.sqlite";
 
 pub(crate) struct Store {
     conn: Mutex<Connection>,
+    /// Where a damaged store was moved when this one was started.
+    moved_aside: Option<std::path::PathBuf>,
 }
 
 fn sql(e: rusqlite::Error) -> Error {
@@ -37,21 +39,27 @@ pub(crate) fn remove(dir: &Path) {
 }
 
 impl Store {
+    /// Opens `<dir>/mesh.sqlite`, creating it when there is none. The store
+    /// may hold envelopes and positions found nowhere else on this device,
+    /// so it is never removed: one that SQLite shows is damaged is moved
+    /// aside and kept, and a new one started ([`Store::moved_aside`]); any
+    /// other error fails, with every file kept.
     pub(crate) fn open(dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(STORE_FILE);
-        let conn = match Self::open_file(&path) {
-            Ok(c) => c,
-            Err(_) => {
-                for suffix in ["", "-wal", "-shm"] {
-                    let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
-                }
-                Self::open_file(&path)?
-            }
-        };
+        let (conn, moved_aside) = crate::cache::open_keeping(&path, Self::open_file)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            moved_aside,
         })
+    }
+
+    /// Where a damaged store was moved and kept when this one was started;
+    /// `None` when it opened as it was.
+    // Its callers in sync/ report it in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn moved_aside(&self) -> Option<&Path> {
+        self.moved_aside.as_deref()
     }
 
     #[cfg(test)]
@@ -60,27 +68,37 @@ impl Store {
         Self::init(&conn)?;
         Ok(Store {
             conn: Mutex::new(conn),
+            moved_aside: None,
         })
     }
 
-    fn open_file(path: &Path) -> Result<Connection> {
-        let conn = Connection::open(path).map_err(sql)?;
+    fn open_file(path: &Path) -> std::result::Result<Connection, crate::cache::OpenFail> {
+        let fail = |e| crate::cache::OpenFail::from_sql(path, e);
+        let conn = Connection::open(path).map_err(fail)?;
+        conn.busy_timeout(std::time::Duration::from_millis(500))
+            .map_err(fail)?;
         conn.pragma_update(None, "journal_mode", "WAL")
-            .map_err(sql)?;
+            .map_err(fail)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
-            .map_err(sql)?;
-        Self::init(&conn)?;
+            .map_err(fail)?;
+        Self::init_sql(&conn).map_err(fail)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(fail)?;
         Ok(conn)
     }
 
+    #[cfg(test)]
     fn init(conn: &Connection) -> Result<()> {
+        Self::init_sql(conn).map_err(sql)
+    }
+
+    fn init_sql(conn: &Connection) -> rusqlite::Result<()> {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS env (
                  sender BLOB NOT NULL, msg INTEGER NOT NULL, own INTEGER NOT NULL,
                  data BLOB NOT NULL, PRIMARY KEY (sender, msg)) WITHOUT ROWID;
              CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);",
         )
-        .map_err(sql)
     }
 
     fn conn(&self) -> MutexGuard<'_, Connection> {
@@ -166,6 +184,8 @@ impl Store {
             == 0
     }
 
+    /// A small value, `None` when it is missing. A failed read also gives
+    /// `None` here; use [`Store::try_get`] where that difference matters.
     pub(crate) fn get(&self, key: &str) -> Option<Vec<u8>> {
         self.conn()
             .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
@@ -195,6 +215,33 @@ impl Store {
         Ok(())
     }
 
+    /// A small value: `Ok(None)` when it is missing, an error when it
+    /// can't be read.
+    // Callers in sync/ move to this in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn try_get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        self.conn()
+            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()
+            .map_err(sql)
+    }
+
+    /// A position: `Ok(None)` when it is missing, an error when it can't be
+    /// read or isn't 8 bytes long.
+    // Callers in sync/ move to this in a later change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn try_get_u64(&self, key: &str) -> Result<Option<u64>> {
+        match self.try_get(key)? {
+            None => Ok(None),
+            Some(b) => <[u8; 8]>::try_from(b.as_slice())
+                .map(|b| Some(u64::from_be_bytes(b)))
+                .map_err(|_| Error::Index(format!("envelope store: {key} is not a position"))),
+        }
+    }
+
+    /// A position, 0 when it is missing. A failed read or a malformed value
+    /// also gives 0 here; use [`Store::try_get_u64`] where that difference
+    /// matters.
     pub(crate) fn get_u64(&self, key: &str) -> u64 {
         self.get(key)
             .and_then(|b| <[u8; 8]>::try_from(b.as_slice()).ok())
@@ -233,5 +280,78 @@ mod tests {
         assert_eq!(store.get_u64("cloud:x:seq"), 42);
         store.remove_prefix("cloud:x:").unwrap();
         assert_eq!(store.get_u64("cloud:x:seq"), 0);
+    }
+
+    #[test]
+    fn failed_read_is_an_error() {
+        let store = Store::in_memory().unwrap();
+        store.set_u64("cloud:x:seq", 42).unwrap();
+        store.set("short", b"abc").unwrap();
+        assert_eq!(store.try_get_u64("cloud:x:seq").unwrap(), Some(42));
+        assert_eq!(store.try_get_u64("absent").unwrap(), None);
+        assert_eq!(store.try_get("absent").unwrap(), None);
+        assert!(store.try_get_u64("short").is_err());
+        store.conn().execute_batch("DROP TABLE meta").unwrap();
+        assert!(store.try_get("cloud:x:seq").is_err());
+        assert!(store.try_get_u64("cloud:x:seq").is_err());
+    }
+
+    /// Makes `path` unreadable. False when it stays readable (as root, say),
+    /// so the caller skips its test.
+    #[cfg(unix)]
+    fn make_unreadable(path: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::File::open(path).is_ok() {
+            eprintln!("SKIPPED (doesn't count): the file is still readable");
+            return false;
+        }
+        true
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_error_keeps_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let store = Store::open(dir.path()).unwrap();
+            assert!(store.insert(b"a", 1, true, b"one").unwrap());
+        }
+        let path = dir.path().join(STORE_FILE);
+        let wal = dir.path().join(format!("{STORE_FILE}-wal"));
+        let shm = dir.path().join(format!("{STORE_FILE}-shm"));
+        std::fs::write(&wal, b"").unwrap();
+        std::fs::write(&shm, b"").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        if !make_unreadable(&path) {
+            return;
+        }
+        assert!(Store::open(dir.path()).is_err());
+        assert!(
+            std::fs::read_dir(dir.path())
+                .unwrap()
+                .flatten()
+                .all(|e| !e.file_name().to_string_lossy().contains(".unreadable-")),
+            "nothing moved aside"
+        );
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(std::fs::read(&wal).unwrap(), b"");
+        assert_eq!(std::fs::read(&shm).unwrap(), b"");
+        let store = Store::open(dir.path()).unwrap();
+        assert!(store.has(b"a", 1));
+    }
+
+    #[test]
+    fn a_damaged_store_is_moved_aside_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(STORE_FILE);
+        let junk = vec![b'x'; 4096];
+        std::fs::write(&path, &junk).unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let aside = store.moved_aside().expect("moved aside").to_path_buf();
+        assert_eq!(std::fs::read(&aside).unwrap(), junk);
+        assert!(store.insert(b"a", 1, true, b"one").unwrap());
     }
 }
