@@ -579,11 +579,11 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 if step != .captureLocked {
                     store.open(entry, from: KL.tr("Quick note"))
-                } else if lock.isLocked {
-                    lock.capture = entry
+                } else if let backend = store.backend, lock.showCapture(entry, files: LockedNoteFiles(library: backend)) {
+                    // Only that note's text shows, over the lock screen.
                 } else {
-                    // Locked but not yet shown (the app is coming back): the lock screen comes up
-                    // as it does, and the note opens once unlocked.
+                    // The lock isn't up yet (the app is coming back), or this note may not show over it: the lock
+                    // screen shows, and the note opens once unlocked.
                     WaitingRequests.shared.add(.openNote(entry.path))
                 }
             case .newFromTemplate(let parent):

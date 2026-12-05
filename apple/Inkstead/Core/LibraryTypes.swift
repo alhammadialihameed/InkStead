@@ -253,6 +253,8 @@ protocol NoteBackend: AnyObject {
     func save() throws
     /// Edits other devices made since the last call, to apply in order (M2b).
     func takeRemoteEdits() -> [RemoteTextEdit]
+    /// Edits from other devices are waiting for `takeRemoteEdits`. Asking takes nothing.
+    func hasRemoteEdits() -> Bool
 }
 
 extension NoteBackend {
