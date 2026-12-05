@@ -40,8 +40,7 @@ final class LockedNoteUITests: XCTestCase {
             + ["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":true}""#]
         app.launch()
         let quickNote = app.buttons["applock.quickNote"].firstMatch
-        XCTAssertTrue(quickNote.waitForExistence(timeout: 15), "no Quick note on the lock screen")
-        quickNote.tap()
+        tapQuickNote(quickNote)
         let text = try XCTUnwrap(editorInFront(app), "the quick note did not open")
         text.tap()
         app.typeText("\nMine [[")
@@ -64,7 +63,7 @@ final class LockedNoteUITests: XCTestCase {
         app.buttons["lockedNote.done"].firstMatch.tap()
         XCTAssertTrue(quickNote.waitForExistence(timeout: 10), "Done did not go back to the lock screen")
         XCTAssertTrue(app.buttons["applock.unlock"].firstMatch.exists)
-        quickNote.tap()
+        tapQuickNote(quickNote)
         let second = try XCTUnwrap(editorInFront(app), "the second quick note did not open")
         let blank = try XCTUnwrap(second.value as? String)
         XCTAssertFalse(blank.contains("Mine"), "the second quick note shows the first")
@@ -89,6 +88,18 @@ final class LockedNoteUITests: XCTestCase {
             closeNote(app)
         }
         XCTAssertEqual(savedTexts.sorted(), [typed, blank].sorted(), "the quick notes did not keep their exact text")
+    }
+
+    @MainActor
+    private func tapQuickNote(_ button: XCUIElement) {
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "no Quick note on the lock screen")
+        // The lock screen asks the system to authenticate when it appears. The button is already
+        // in Inkstead's accessibility tree while the system prompt can still take the tap.
+        let authentication = XCUIApplication(bundleIdentifier: "com.apple.LocalAuthenticationUIService")
+        let cancel = authentication.buttons["Cancel"].firstMatch
+        if cancel.waitForExistence(timeout: 5) { cancel.tap() }
+        XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 10), "Quick note cannot be tapped")
+        button.tap()
     }
 
     /// The editor in front, by either id, so that the checks decide and not the editor's name. A note the app reopened
