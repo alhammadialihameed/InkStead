@@ -24,10 +24,32 @@ class LinkSafetyTest {
     }
 
     @Test
+    fun aWindowsItemIsALinkLikeAnyOther() {
+        // MainActivity is exported: the path of "Open in new window" can come from any app.
+        for (path in listOf("Cells.md", "School/Lab 4 & 5+6.pdf", "مختبر/ملاحظة.md", "a?line=3")) {
+            val link = LinkSafety.window(path)
+            assertEquals(Link.Open(path, null), link)
+            assertEquals(Step.AfterUnlock, LinkSafety.step(link!!, appLocked = true, capturesWhileLocked = true))
+            assertEquals(Step.Follow, LinkSafety.step(link, appLocked = false, capturesWhileLocked = false))
+        }
+        assertEquals(null, LinkSafety.window(null))
+        assertEquals(null, LinkSafety.window(""))
+    }
+
+    @Test
     fun linksThatWriteAskFirst() {
         assertEquals(Step.Confirm, step("inkstead://assistant/new?text=Buy%20milk"))
         assertEquals(Step.Confirm, step("inkstead://assistant/add?path=Diary.md&text=hello"))
         assertEquals(Step.Confirm, step("inkstead://assistant/task?text=Call%20Ana"))
+    }
+
+    @Test
+    fun aNotebookHandoffKeepsItsIdAndWaitsForAppUnlock() {
+        val id = "b-capture"
+        val uri = KnowledgeRoutes.openNotebookLink(id)
+        assertEquals(Link.OpenNotebook(id), KnowledgeRoutes.parseLink(uri))
+        assertEquals(Step.AfterUnlock, step(uri, locked = true, capturesWhileLocked = true))
+        assertEquals(Step.Follow, step(uri))
     }
 
     @Test

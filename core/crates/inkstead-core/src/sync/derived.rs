@@ -245,7 +245,8 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
 
 /// Whether this device's file is the one the manifest names.
 fn in_place(set: &Set, name: &str, blob: &BlobRef, state: &State) -> bool {
-    set.dir.join(name).is_file() && state.get(&set.key(name)).is_some_and(|a| a.blob == blob.id)
+    crate::vault::files::file_exists(&set.dir.join(name))
+        && state.get(&set.key(name)).is_some_and(|a| a.blob == blob.id)
 }
 
 /// Adds derived blobs this device lacks to `out`.
@@ -312,8 +313,10 @@ pub(crate) fn place(lib: &Library) {
             };
             let dest = set.dir.join(name);
             let key = set.key(name);
-            if let Ok(local) = fs::read(&dest)
-                && state.get(&key).is_none_or(|a| a.hash != plain_hash(&local))
+            if crate::vault::files::file_exists(&dest)
+                && crate::vault::files::read_file(&dest).map_or(true, |local| {
+                    state.get(&key).is_none_or(|a| a.hash != plain_hash(&local))
+                })
             {
                 continue;
             }

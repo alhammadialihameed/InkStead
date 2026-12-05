@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -70,6 +70,10 @@ const WINDOW: usize = 512;
 /// Bytes of envelopes in one `PushBundle`, at most.
 const BUNDLE_BYTES: usize = 1 << 20;
 
+const BLOB_IDLE: u8 = 0;
+const BLOB_RUNNING: u8 = 1;
+const BLOB_PENDING: u8 = 2;
+
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
@@ -96,6 +100,26 @@ struct StatusInner {
     last_synced_ms: i64,
 }
 
+#[cfg(test)]
+struct BeforeBlobIdle {
+    reached: tokio::sync::oneshot::Sender<()>,
+    resume: tokio::sync::oneshot::Receiver<()>,
+}
+
+/// Releases the worker if its task exits before the clean idle transition.
+struct BlobWorkerGuard {
+    engine: Arc<Engine>,
+    active: bool,
+}
+
+impl Drop for BlobWorkerGuard {
+    fn drop(&mut self) {
+        if self.active {
+            self.engine.blob_worker.store(BLOB_IDLE, Ordering::SeqCst);
+        }
+    }
+}
+
 pub(crate) struct Engine {
     lib: Weak<Library>,
     pub(crate) data_dir: PathBuf,
@@ -112,11 +136,16 @@ pub(crate) struct Engine {
     status: Mutex<StatusInner>,
     devices: Mutex<Option<DeviceList>>,
     live: watch::Sender<bool>,
-    blobs_busy: AtomicBool,
+    /// Worker ownership and pending work change together.
+    blob_worker: AtomicU8,
     /// A `write_tree` is on its way (see [`Engine::write_tree_soon`]).
     tree_pending: AtomicBool,
-    /// A blob pass was asked for while one was running.
-    blobs_again: AtomicBool,
+    #[cfg(test)]
+    before_blob_idle: Mutex<Option<BeforeBlobIdle>>,
+    #[cfg(test)]
+    after_blob_engine_lookup: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    #[cfg(test)]
+    panic_on_blob_pass: AtomicBool,
     /// A new device waiting for this device's user (SYN-06).
     pub(crate) pairing: Mutex<Option<super::pairing::Pending>>,
     /// What every transport shares: sealed envelopes, the roster, the LAN
@@ -134,6 +163,16 @@ impl Engine {
         data_dir: PathBuf,
         cfg: SyncConfig,
     ) -> Result<Arc<Engine>> {
+        let engine = Arc::new(Self::new(lib, data_dir, cfg)?);
+        let run = Arc::clone(&engine);
+        super::runtime().spawn(async move { run.run().await });
+        super::mesh::start(&engine);
+        // Without a server it keeps the presence of LAN peers fresh.
+        super::collab::start(&engine);
+        Ok(engine)
+    }
+
+    fn new(lib: &Arc<Library>, data_dir: PathBuf, cfg: SyncConfig) -> Result<Self> {
         let api = if cfg.shared.server_url.is_empty() {
             // No server: the address is never used.
             Api::new("http://127.0.0.1")?
@@ -146,7 +185,7 @@ impl Engine {
             .cache
             .get(DEVICES_KEY)
             .and_then(|b| decode_device_cache(&b));
-        let engine = Arc::new(Engine {
+        Ok(Self {
             lib: Arc::downgrade(lib),
             data_dir,
             cfg: RwLock::new(cfg),
@@ -165,20 +204,19 @@ impl Engine {
             }),
             devices: Mutex::new(devices),
             live,
-            blobs_busy: AtomicBool::new(false),
+            blob_worker: AtomicU8::new(BLOB_IDLE),
             tree_pending: AtomicBool::new(false),
-            blobs_again: AtomicBool::new(false),
+            #[cfg(test)]
+            before_blob_idle: Mutex::new(None),
+            #[cfg(test)]
+            after_blob_engine_lookup: Mutex::new(None),
+            #[cfg(test)]
+            panic_on_blob_pass: AtomicBool::new(false),
             pairing: Mutex::new(None),
             mesh,
             outbox: Arc::clone(&lib.hub.outbox_wake),
             collab: super::collab::Collab::new(&lib.cache),
-        });
-        let run = Arc::clone(&engine);
-        super::runtime().spawn(async move { run.run().await });
-        super::mesh::start(&engine);
-        // Without a server it keeps the presence of LAN peers fresh.
-        super::collab::start(&engine);
-        Ok(engine)
+        })
     }
 
     fn lib(&self) -> Option<Arc<Library>> {
@@ -1243,29 +1281,62 @@ impl Engine {
 
     /// Uploads and downloads files in the background (SYN-18).
     pub(crate) fn run_blobs(&self) {
-        let Some(lib) = self.lib() else { return };
-        if self.blobs_busy.swap(true, Ordering::SeqCst) {
-            self.blobs_again.store(true, Ordering::SeqCst);
-            return;
+        drop(self.request_blob_pass());
+    }
+
+    fn request_blob_pass(&self) -> Option<tokio::task::JoinHandle<()>> {
+        let lib = self.lib()?;
+        let engine = lib.sync_engine();
+        #[cfg(test)]
+        {
+            let hook = self.after_blob_engine_lookup.lock().unwrap().take();
+            if let Some(hook) = hook {
+                hook();
+            }
         }
-        let Some(engine) = lib.sync_engine() else {
-            self.blobs_busy.store(false, Ordering::SeqCst);
-            return;
+        let engine = engine.filter(|engine| std::ptr::eq(Arc::as_ptr(engine), self))?;
+        if self.blob_worker.swap(BLOB_PENDING, Ordering::SeqCst) != BLOB_IDLE {
+            return None;
+        }
+        // Arm before spawning so cancelling an unpolled task releases it too.
+        let worker = BlobWorkerGuard {
+            engine,
+            active: true,
         };
-        super::runtime().spawn(async move {
+        Some(super::runtime().spawn(async move {
+            let mut worker = worker;
+            let engine = &worker.engine;
             loop {
-                engine.blobs_again.store(false, Ordering::SeqCst);
-                let result = super::blobs::pass(&engine).await;
-                if let Err(e) = result {
+                engine.blob_worker.swap(BLOB_RUNNING, Ordering::SeqCst);
+                #[cfg(test)]
+                assert!(
+                    !engine.panic_on_blob_pass.swap(false, Ordering::SeqCst),
+                    "injected blob pass panic"
+                );
+                if let Err(e) = super::blobs::pass(engine).await {
                     engine.set_state(engine.status().state, Some(short(&e.to_string())));
-                    break;
+                    return;
                 }
-                if !engine.blobs_again.load(Ordering::SeqCst) {
-                    break;
+                #[cfg(test)]
+                if engine.blob_worker.load(Ordering::SeqCst) == BLOB_RUNNING {
+                    let hook = engine.before_blob_idle.lock().unwrap().take();
+                    if let Some(hook) = hook {
+                        let _ = hook.reached.send(());
+                        let _ = hook.resume.await;
+                    }
+                }
+                // A request either leaves pending work for this worker or
+                // sees idle and starts a worker of its own.
+                if engine
+                    .blob_worker
+                    .compare_exchange(BLOB_RUNNING, BLOB_IDLE, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+                {
+                    worker.active = false;
+                    return;
                 }
             }
-            engine.blobs_busy.store(false, Ordering::SeqCst);
-        });
+        }))
     }
 }
 
@@ -1486,4 +1557,175 @@ fn decode_device_cache(bytes: &[u8]) -> Option<DeviceList> {
         next_idx: v["next"].as_u64().unwrap_or(0),
         head_hash: b64_decode(v["head"].as_str().unwrap_or("")).unwrap_or_default(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::OpenOptions;
+    use crate::sync::config::Shared;
+    use tokio::sync::oneshot;
+
+    const TIMEOUT: Duration = Duration::from_secs(3);
+
+    fn blob_engine() -> (tempfile::TempDir, Arc<Library>, Arc<Engine>) {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open_shared(
+            dir.path().join("library"),
+            OpenOptions {
+                app_data_dir: Some(dir.path().join("app")),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut shared = Shared {
+            server_url: String::new(),
+            identity_seed: vec![1; 32],
+            space_id: vec![2; 16],
+            library_id: lib.id().to_owned(),
+            library_name: lib.name().to_owned(),
+            keys: Default::default(),
+            recovery_secret: vec![3; 28],
+        };
+        shared.set_key(1, &[4; 32]);
+        let cfg = SyncConfig {
+            shared,
+            device_seed: vec![5; 32],
+            box_seed: vec![6; 32],
+            device_name: "Test device".into(),
+            platform: "ipados".into(),
+            registered: true,
+            invite: None,
+            created_ms: 0,
+        };
+        // Construct the engine without its periodic task so a lost request stays lost.
+        let engine = Arc::new(Engine::new(&lib, lib.data_dir().unwrap(), cfg).unwrap());
+        (dir, lib, engine)
+    }
+
+    fn install_engine(lib: &Library, engine: &Arc<Engine>) {
+        *lib.sync.inner.lock().unwrap() = Some(Arc::clone(engine));
+    }
+
+    #[test]
+    fn a_blob_pass_requested_as_the_worker_goes_idle_runs_promptly() {
+        let (_dir, lib, engine) = blob_engine();
+        install_engine(&lib, &engine);
+
+        let (reached, idle_window) = oneshot::channel();
+        let (release, resume) = oneshot::channel();
+        *engine.before_blob_idle.lock().unwrap() = Some(BeforeBlobIdle { reached, resume });
+        let mut passes = engine.mesh.blobs.changed.subscribe();
+        crate::sync::runtime().block_on(async {
+            engine.run_blobs();
+            tokio::time::timeout(TIMEOUT, idle_window)
+                .await
+                .expect("the first pass should reach the idle window")
+                .unwrap();
+            drop(passes.borrow_and_update());
+
+            engine.run_blobs();
+            release.send(()).unwrap();
+
+            tokio::time::timeout(TIMEOUT, passes.changed())
+                .await
+                .expect("the request made while the worker was going idle should run promptly")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_blob_pass_can_run_after_a_worker_panics() {
+        let (_dir, lib, engine) = blob_engine();
+        install_engine(&lib, &engine);
+        engine.panic_on_blob_pass.store(true, Ordering::SeqCst);
+
+        crate::sync::runtime().block_on(async {
+            let task = engine.request_blob_pass().expect("start the first worker");
+            let error = tokio::time::timeout(TIMEOUT, task)
+                .await
+                .expect("the first worker should panic")
+                .unwrap_err();
+            assert!(error.is_panic());
+
+            let mut passes = engine.mesh.blobs.changed.subscribe();
+            engine.run_blobs();
+            tokio::time::timeout(TIMEOUT, passes.changed())
+                .await
+                .expect("a request after a worker panic should run")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_blob_pass_can_run_after_a_worker_is_cancelled() {
+        let (_dir, lib, engine) = blob_engine();
+        install_engine(&lib, &engine);
+        let (reached, idle_window) = oneshot::channel();
+        let (_release, resume) = oneshot::channel();
+        *engine.before_blob_idle.lock().unwrap() = Some(BeforeBlobIdle { reached, resume });
+
+        crate::sync::runtime().block_on(async {
+            let task = engine.request_blob_pass().expect("start the first worker");
+            tokio::time::timeout(TIMEOUT, idle_window)
+                .await
+                .unwrap()
+                .unwrap();
+            task.abort();
+            assert!(
+                tokio::time::timeout(TIMEOUT, task)
+                    .await
+                    .unwrap()
+                    .unwrap_err()
+                    .is_cancelled()
+            );
+
+            let mut passes = engine.mesh.blobs.changed.subscribe();
+            engine.run_blobs();
+            tokio::time::timeout(TIMEOUT, passes.changed())
+                .await
+                .expect("a request after worker cancellation should run")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_blob_pass_requested_before_install_does_not_block_the_first_pass() {
+        let (_dir, lib, engine) = blob_engine();
+        let (reached, lookup_done) = std::sync::mpsc::channel();
+        let (release, resume) = std::sync::mpsc::channel();
+        *engine.after_blob_engine_lookup.lock().unwrap() = Some(Box::new(move || {
+            reached.send(()).unwrap();
+            resume.recv_timeout(TIMEOUT).unwrap();
+        }));
+        let mut passes = engine.mesh.blobs.changed.subscribe();
+
+        std::thread::scope(|scope| {
+            let early = scope.spawn(|| engine.run_blobs());
+            lookup_done.recv_timeout(TIMEOUT).unwrap();
+            install_engine(&lib, &engine);
+            engine.run_blobs();
+            release.send(()).unwrap();
+            early.join().unwrap();
+        });
+
+        crate::sync::runtime().block_on(async {
+            tokio::time::timeout(TIMEOUT, passes.changed())
+                .await
+                .expect("the first pass requested after install should run")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_replaced_engine_cannot_start_the_installed_engines_blob_worker() {
+        let (dir, lib, engine) = blob_engine();
+        let old_dir = dir.path().join("old");
+        std::fs::create_dir(&old_dir).unwrap();
+        let old = Arc::new(Engine::new(&lib, old_dir, engine.config()).unwrap());
+        install_engine(&lib, &old);
+        install_engine(&lib, &engine);
+
+        assert!(old.request_blob_pass().is_none());
+    }
 }

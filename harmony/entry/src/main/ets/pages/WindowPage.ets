@@ -3,7 +3,7 @@
 import { common } from '@kit.AbilityKit';
 import { InkLibrary, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.so';
 import { QuickSwitcher } from '../components/SearchView';
-import { appLibrary } from '../core/CoreBridge';
+import { appLibrary, isLibraryOpen, libraryOpenFailed } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen } from '../encryption/AppLockView';
@@ -37,6 +37,12 @@ struct WindowPage {
 
   aboutToAppear(): void {
     this.appLocked = AppLockCenter.isLocked();
+    // STUB-1: with a library that couldn't be opened, an extra window has nothing to show: the main one says so.
+    this.lib();
+    if (libraryOpenFailed()) {
+      this.closeWindow();
+      return;
+    }
     this.workspace = loadWindowWorkspace(this.lib(), this.windowId);
     this.onRequest();
     if (this.workspace.tabs.length === 0 && this.request.length === 0) {
@@ -91,7 +97,9 @@ struct WindowPage {
   /** The last tab closed: the window goes, and its tabs with it. */
   private closeWindow(): void {
     AppLockCenter.setLockedNotebookOpen(false, this.windowId);
-    forgetWindow(this.lib(), this.windowId);
+    if (isLibraryOpen()) {
+      forgetWindow(this.lib(), this.windowId);
+    }
     this.ability().terminateSelf();
   }
 

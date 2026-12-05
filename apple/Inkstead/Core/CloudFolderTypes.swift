@@ -52,7 +52,7 @@ enum LibraryPlace {
     /// The picked folder, or nil for the library on this iPad.
     static var folder: LibraryFolder? {
         get {
-            guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+            guard let data = ProtectedSettings.data(key) else { return nil }
             return try? JSONDecoder().decode(LibraryFolder.self, from: data)
         }
         set {

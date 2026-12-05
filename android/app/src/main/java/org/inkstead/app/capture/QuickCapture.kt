@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -33,13 +34,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,20 +58,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
-import org.inkstead.app.canvas.CanvasImages
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
+import org.inkstead.app.editor.addPendingPhoto
+import org.inkstead.app.editor.removePendingPhoto
+import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.KbIconButton
@@ -75,6 +85,8 @@ import org.inkstead.app.knowledge.KnowledgeLinkActivity
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.know
+import org.inkstead.app.knowledge.knowledge
+import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
@@ -86,6 +98,59 @@ import org.inkstead.app.ui.ThemeChoice
  */
 object LockedCaptures {
     val items = mutableStateListOf<LibraryItem>()
+
+    /** Told when the device is unlocked, with the last capture made while it was locked. Main thread. */
+    internal val onUnlock = LinkedHashSet<(LibraryItem?) -> Unit>()
+
+    private var watching = false
+
+    /** Listens for the unlock as long as the app runs, also after the capture screen has closed. */
+    fun watch(context: Context) {
+        if (watching) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = unlocked()
+        }
+        watching = runCatching {
+            context.applicationContext.registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
+        }.isSuccess
+    }
+
+    /** The device is unlocked: the next time it's locked, the list starts empty. */
+    internal fun unlocked() {
+        val last = items.lastOrNull()
+        items.clear()
+        onUnlock.toList().forEach { it(last) }
+    }
+}
+
+/**
+ * Quick capture over the device's lock screen, by its setting. The manifest lets the activity show there, which the
+ * notes role needs, so the activity itself decides each time it starts.
+ */
+internal enum class OverLockScreen(val shows: Boolean) {
+    /** The device isn't locked. Once it is, this window must not stay over the lock screen. */
+    NotLocked(false),
+
+    /** Started on the lock screen, which the setting allows. */
+    Allowed(true),
+
+    /** The setting is off: nothing shows and nothing is written. */
+    Refused(false),
+    ;
+
+    companion object {
+        /** [wasUnlocked]: this screen was used on an unlocked device before, so it may show other notes. */
+        fun of(deviceLocked: Boolean, allowed: Boolean, wasUnlocked: Boolean = false): OverLockScreen = when {
+            !deviceLocked || wasUnlocked -> NotLocked
+            allowed -> Allowed
+            else -> Refused
+        }
+    }
+}
+
+/** Content access follows either lock. Only the device keyguard controls the activity's window. */
+internal class QuickCaptureAccess(private val appLock: AppLockController, private val deviceLocked: () -> Boolean) {
+    val restricted: Boolean get() = deviceLocked() || appLock.locked
 }
 
 /**
@@ -95,27 +160,61 @@ object LockedCaptures {
  * notes, only what was captured since the device was locked.
  */
 class QuickCaptureActivity : ComponentActivity() {
-    private var unlockReceiver: BroadcastReceiver? = null
+    /** Started on the lock screen, and the device hasn't been unlocked since. */
+    private var overLock by mutableStateOf(false)
+    private var keyguardActive by mutableStateOf(false)
+    private val appLock by lazy { AppLockController.of(this) }
+    private val captureAccess by lazy { QuickCaptureAccess(appLock) { keyguardActive } }
+    private val onUnlock: (LibraryItem?) -> Unit = ::deviceUnlocked
+    private var observingKeyguard = false
+    private val keyguardEvents = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            updateKeyguard()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val settings = KnowledgeSettings.forApp(this)
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        keyguardActive = keyguard?.isKeyguardLocked == true
+        val wasUnlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED) == true
+        val over = OverLockScreen.of(keyguardActive, settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN), wasUnlocked)
+        setShowWhenLocked(over.shows)
+        // Before the library opens or anything is drawn.
+        if (over == OverLockScreen.Refused) {
+            finish()
+            return
+        }
         if (InkRepository.sharedOrNull() == null) {
             val app = applicationContext
             Thread({ runCatching { InkRepository.shared(app).library } }, "inkstead-capture").start()
         }
-        super.onCreate(savedInstanceState)
         // M9: with the app lock on and quick capture while locked off, Inkstead's lock screen
         // comes first (UI-26).
-        val appLock = org.inkstead.app.encryption.AppLockController.of(this)
         if (!appLock.capturesWhileLocked) {
             startActivity(Intent(this, org.inkstead.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
             return
         }
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        val locked = keyguard?.isKeyguardLocked == true
-        val settings = KnowledgeSettings.forApp(this)
-        if (locked && settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN)) setShowWhenLocked(true)
-        if (!locked) LockedCaptures.items.clear()
+        if (!keyguardActive) LockedCaptures.items.clear()
+        ContextCompat.registerReceiver(
+            this,
+            keyguardEvents,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        observingKeyguard = true
+        overLock = over.shows
+        if (overLock) {
+            // Whatever "Open after unlocking" says: after the unlock this is an ordinary screen.
+            LockedCaptures.watch(this)
+            LockedCaptures.onUnlock += onUnlock
+        }
 
         val notesRole = intent?.action == ACTION_CREATE_NOTE
         val link = intent?.dataString?.let(KnowledgeRoutes::parseLink) as? KnowledgeRoutes.Link.Capture
@@ -130,22 +229,23 @@ class QuickCaptureActivity : ComponentActivity() {
             link != null -> link.via
             else -> "shortcut"
         }
-        if (locked && settings.bool(KnowledgeSettings.CAPTURE_OPEN_AFTER)) listenForUnlock()
-
         enableEdgeToEdge()
         setContent {
+            val camera = rememberActivityPhotoCapture()
             val appSettings = remember { AppSettings.forApp(this) }
             val dark = when (appSettings.theme) {
                 ThemeChoice.System -> isSystemInDarkTheme()
                 ThemeChoice.Light, ThemeChoice.Paper -> false
                 ThemeChoice.Dark -> true
             }
-            CompositionLocalProvider(LocalAppSettings provides appSettings) {
+            CompositionLocalProvider(LocalAppSettings provides appSettings, LocalActivityPhotoCapture provides camera) {
                 InksteadTheme(darkTheme = dark, paper = appSettings.theme == ThemeChoice.Paper) {
                     QuickCaptureScreen(
                         kind = kind,
                         via = via,
-                        locked = locked,
+                        access = captureAccess,
+                        overKeyguard = { overLock },
+                        openRepository = { InkRepository.shared(this@QuickCaptureActivity).also { it.library } },
                         firstTime = savedInstanceState == null,
                         onOpenInApp = ::openInApp,
                         onClose = ::finish,
@@ -155,46 +255,69 @@ class QuickCaptureActivity : ComponentActivity() {
         }
     }
 
-    /** Opens [item] in the app, asking to unlock first when the device is locked. */
+    /** Opens the current capture in the app once neither lock restricts access. */
     private fun openInApp(item: LibraryItem) {
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        val go = {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(KnowledgeRoutes.openLink(item.path)))
-                    .setClass(this, KnowledgeLinkActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            finish()
-        }
-        if (keyguard?.isKeyguardLocked == true) {
-            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() = go()
-            })
-        } else {
-            go()
-        }
+        if (isFinishing || captureAccess.restricted) return
+        val link = item.notebookId?.let(KnowledgeRoutes::openNotebookLink) ?: KnowledgeRoutes.openLink(item.path)
+        startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                .setClass(this, KnowledgeLinkActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        finish()
     }
 
-    /** After unlocking, the last capture opens in the app (`quickCapture.openAfterUnlock`). */
-    private fun listenForUnlock() {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val last = LockedCaptures.items.lastOrNull()
-                LockedCaptures.items.clear()
-                if (last != null) openInApp(last)
-            }
-        }
-        unlockReceiver = receiver
-        runCatching { registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED) }
+    /**
+     * The device was unlocked: this screen keeps working, but never shows over the lock screen again, and what is
+     * written from now on isn't in [LockedCaptures]. With `quickCapture.openAfterUnlock` on, [last] opens in the app.
+     */
+    private fun deviceUnlocked(last: LibraryItem?) {
+        keyguardActive = false
+        if (!overLock) return
+        overLock = false
+        setShowWhenLocked(false)
+        if (last != null && KnowledgeSettings.forApp(this).bool(KnowledgeSettings.CAPTURE_OPEN_AFTER)) openInApp(last)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appLock.returned()
+        updateKeyguard()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateKeyguard()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (observingKeyguard) updateKeyguard()
+    }
+
+    override fun onStop() {
+        appLock.left()
+        super.onStop()
+    }
+
+    private fun updateKeyguard() {
+        keyguardActive = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        if (overLock && !keyguardActive) LockedCaptures.unlocked()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UNLOCKED, !overLock)
     }
 
     override fun onDestroy() {
-        unlockReceiver?.let { runCatching { unregisterReceiver(it) } }
-        unlockReceiver = null
+        if (observingKeyguard) unregisterReceiver(keyguardEvents)
+        LockedCaptures.onUnlock -= onUnlock
         super.onDestroy()
     }
 
     companion object {
+        private const val STATE_UNLOCKED = "unlocked"
         const val ACTION_CREATE_NOTE = "android.intent.action.CREATE_NOTE"
         const val EXTRA_USE_STYLUS_MODE = "android.intent.extra.USE_STYLUS_MODE"
 
@@ -207,10 +330,13 @@ class QuickCaptureActivity : ComponentActivity() {
 }
 
 @Composable
-private fun QuickCaptureScreen(
+internal fun QuickCaptureScreen(
     kind: String,
     via: String,
-    locked: Boolean,
+    access: QuickCaptureAccess,
+    /** Read when saving or restoring a capture in the device's lock-screen session. */
+    overKeyguard: () -> Boolean,
+    openRepository: () -> InkRepository,
     firstTime: Boolean,
     onOpenInApp: (LibraryItem) -> Unit,
     onClose: () -> Unit,
@@ -218,8 +344,21 @@ private fun QuickCaptureScreen(
     val context = LocalContext.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
+    val restricted = access.restricted
+    val deviceSession = overKeyguard()
+    val photoCanvas = remember { mutableStateOf<CanvasScreenState?>(null) }
     var repository by remember { mutableStateOf<InkRepository?>(null) }
     var current by remember { mutableStateOf<LibraryItem?>(null) }
+    // A library notebook reached by Retry is visible only while unlocked and is never restored as the capture.
+    var photoPreview by remember(restricted) { mutableStateOf<LibraryItem?>(null) }
+    var currentNotebookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var currentTextPath by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(current) {
+        current?.let { item ->
+            currentNotebookId = item.notebookId
+            currentTextPath = item.path.takeIf { item.notebookId == null }
+        }
+    }
     var failed by remember { mutableStateOf(false) }
 
     fun capture(repo: InkRepository, what: String) {
@@ -227,44 +366,88 @@ private fun QuickCaptureScreen(
             runCatching { repo.know { quickCapture(what, via) } }
                 .onSuccess {
                     repo.changed()
-                    if (locked) LockedCaptures.items.add(it)
+                    if (overKeyguard()) LockedCaptures.items.add(it)
+                    photoPreview = null
                     current = it
                 }
                 .onFailure { failed = true }
         }
     }
 
-    // "Photo": the camera writes into a file, which becomes the first page of a new notebook.
-    var photoFile by remember { mutableStateOf<java.io.File?>(null) }
-    val takePhoto = rememberTakePicture(onDenied = { photoFile?.delete(); photoFile = null }) { ok ->
-        val f = photoFile
-        photoFile = null
-        val repo = repository
-        if (!ok || f == null || repo == null) {
-            f?.delete()
-            return@rememberTakePicture
-        }
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { PhotoCapture.notebookWithPhoto(context, repo, f, via) } }
-                .onSuccess {
-                    repo.changed()
-                    if (locked) LockedCaptures.items.add(it)
-                    current = it
+    val camera = LocalActivityPhotoCapture.current
+    val captureResult = camera?.result?.value?.takeIf { it.target == PendingPhotos.CAPTURE }
+    suspend fun addPhoto(repo: InkRepository, photo: PendingPhotos.Photo): LibraryItem? {
+        if (photo.target != PendingPhotos.CAPTURE) return null
+        val item = withContext(Dispatchers.IO) {
+            runCatching {
+                PhotoCapture.addWaitingPhoto(context, repo, photo) { repo.knowledge.quickCapture("notebook", via) }
+            }.getOrNull()
+        } ?: return null
+        repo.changed()
+        return item
+    }
+
+    suspend fun retryPhoto(repo: InkRepository, photo: PendingPhotos.Photo) {
+        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, photo.id) } ?: return
+        if (access.restricted || latest.library != repo.libraryRoot || !latest.taken) return
+        when (latest.target) {
+            PendingPhotos.CAPTURE -> {
+                val imported = addPhoto(repo, latest)
+                if (imported != null && !access.restricted) photoPreview = imported
+            }
+            PendingPhotos.NOTEBOOK -> {
+                val notebookId = latest.into ?: return
+                val canvas = photoCanvas.value
+                if (canvas != null && (photoPreview ?: current)?.notebookId == notebookId && canvas.canvas.editor.notebookId == notebookId) {
+                    addPendingPhoto(context, canvas, repo.libraryRoot, latest)
+                } else {
+                    // Let the main app apply its normal notebook locks before the photo is retried there.
+                    val destination = runCatching { repo.io { notebookItem(notebookId) } }.getOrNull()
+                    withContext(Dispatchers.Main) {
+                        if (access.restricted) return@withContext
+                        if (destination != null) onOpenInApp(destination)
+                        else Toast.makeText(context, R.string.toast_cannot_open, Toast.LENGTH_SHORT).show()
+                    }
                 }
-                .onFailure { failed = true }
-            f.delete()
+            }
         }
+    }
+
+    LaunchedEffect(repository, captureResult) {
+        val repo = repository ?: return@LaunchedEffect
+        val kept = captureResult ?: return@LaunchedEffect
+        PendingPhotos.addOnce(kept) {
+            val latest = withContext(Dispatchers.IO) { PendingPhotos.find(context, kept.id) } ?: return@addOnce
+            val item = addPhoto(repo, latest) ?: return@addOnce
+            if (latest.captureNotebookId == null) {
+                if (overKeyguard() && LockedCaptures.items.none { it.notebookId == item.notebookId }) LockedCaptures.items.add(item)
+                photoPreview = null
+                current = item
+            } else if (!access.restricted) {
+                photoPreview = item
+            }
+        }
+        camera?.consume?.invoke(kept)
     }
 
     LaunchedEffect(Unit) {
-        val repo = runCatching { withContext(Dispatchers.IO) { InkRepository.shared(context).also { it.library } } }.getOrNull()
+        val repo = runCatching { withContext(Dispatchers.IO) { openRepository() } }.getOrNull()
         if (repo == null) {
             failed = true
             return@LaunchedEffect
         }
         repository = repo
         // A recreated activity (rotation) keeps the capture it already made.
-        val kept = if (!firstTime) LockedCaptures.items.lastOrNull() else null
+        // Over the lock screen only one made since the device was locked.
+        val notebookId = currentNotebookId
+        val kept = when {
+            firstTime -> null
+            overKeyguard() -> LockedCaptures.items.firstOrNull {
+                if (notebookId != null) it.notebookId == notebookId else it.path == currentTextPath
+            } ?: LockedCaptures.items.lastOrNull()
+            notebookId != null -> runCatching { repo.io { notebookItem(notebookId) } }.getOrNull()
+            else -> currentTextPath?.let { path -> runCatching { repo.io { item(path).takeIf { it.kind == ItemKind.Note } } }.getOrNull() }
+        }
         if (kept != null) current = kept else capture(repo, kind)
     }
 
@@ -275,29 +458,38 @@ private fun QuickCaptureScreen(
             .safeDrawingPadding()
             .testTag("quickCapture"),
     ) {
-        val item = current
+        val item = photoPreview ?: current
         val repo = repository
         KbTopBar(
             title = item?.name ?: stringResource(R.string.kb_quick_capture),
-            subtitle = stringResource(if (locked) R.string.kb_capture_locked else R.string.kb_quick_capture),
+            subtitle = stringResource(if (restricted) R.string.kb_capture_locked else R.string.kb_quick_capture),
             onBack = onClose,
         ) {
             if (repo != null) {
                 KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_capture_write), tag = "captureWrite") { capture(repo, "notebook") }
                 KbIconButton(R.drawable.ic_kb_keyboard, stringResource(R.string.kb_capture_type), tag = "captureType") { capture(repo, "note") }
                 KbIconButton(R.drawable.ic_camera, stringResource(R.string.kb_capture_photo), tag = "capturePhoto") {
-                    val f = CanvasImages.cameraFile(context)
-                    photoFile = f
-                    takePhoto(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+                    camera?.take?.invoke(repo.libraryRoot, PendingPhotos.CAPTURE, null) { }
                 }
             }
-            if (item != null) {
+            if (item != null && !restricted) {
                 KbIconButton(R.drawable.ic_kb_inbox, stringResource(R.string.kb_capture_open_in_app), tag = "captureOpen") { onOpenInApp(item) }
             }
         }
-        if (locked) {
+        if (repo != null && !restricted) {
+            QuickCaptureWaitingPhotos(
+                repo.libraryRoot,
+                onTryAgain = { photo -> retryPhoto(repo, photo) },
+                onRemove = { photo ->
+                    if (!access.restricted) scope.launch { removePendingPhoto(context, photo) }
+                },
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                openNotebookId = photoCanvas.value?.canvas?.editor?.notebookId?.takeIf { it == item?.notebookId },
+            )
+        }
+        if (restricted) {
             KbNotice(stringResource(R.string.kb_capture_locked_body), Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
-            if (LockedCaptures.items.size > 1) {
+            if (deviceSession && LockedCaptures.items.size > 1) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s4, vertical = Spacing.s1),
@@ -316,15 +508,40 @@ private fun QuickCaptureScreen(
             when {
                 failed -> KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body), Modifier.align(Alignment.Center))
                 item == null || repo == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                item.notebookId != null -> CaptureNotebook(repo, item.notebookId, onClose)
+                item.notebookId != null -> CompositionLocalProvider(LocalQuickCapturePhotoCanvas provides photoCanvas) {
+                    CaptureNotebook(repo, item.notebookId, restricted, onClose)
+                }
                 else -> CaptureText(repo, item.path)
             }
         }
     }
 }
 
+/** A notebook photo can be recovered here even when its notebook is no longer open. */
 @Composable
-private fun CaptureNotebook(repository: InkRepository, notebookId: String, onClose: () -> Unit) {
+internal fun QuickCaptureWaitingPhotos(
+    library: String,
+    onTryAgain: suspend (PendingPhotos.Photo) -> Unit,
+    onRemove: (PendingPhotos.Photo) -> Unit,
+    modifier: Modifier = Modifier,
+    openNotebookId: String? = null,
+) {
+    val photos = rememberWaitingPhotos(library, setOf(PendingPhotos.CAPTURE, PendingPhotos.NOTEBOOK)).distinctBy { it.id }
+    WaitingPhotosLines(photos, onTryAgain, onRemove, modifier, retryLabel = { photo ->
+        when {
+            photo.target == PendingPhotos.CAPTURE -> R.string.photo_waiting_try_again
+            photo.into == null -> null
+            photo.into == openNotebookId -> R.string.photo_waiting_try_again
+            else -> R.string.kb_capture_open_in_app
+        }
+    })
+}
+
+internal val LocalCaptureLocked = compositionLocalOf { false }
+internal val LocalQuickCapturePhotoCanvas = staticCompositionLocalOf<MutableState<CanvasScreenState?>?> { null }
+
+@Composable
+internal fun CaptureNotebook(repository: InkRepository, notebookId: String, locked: Boolean, onClose: () -> Unit) {
     val controller = remember(notebookId) { runCatching { repository.openEditor(notebookId) }.getOrNull() }
     DisposableEffect(controller) {
         onDispose {
@@ -336,7 +553,16 @@ private fun CaptureNotebook(repository: InkRepository, notebookId: String, onClo
         KbEmpty(stringResource(R.string.kb_capture_failed), stringResource(R.string.kb_capture_failed_body))
         return
     }
-    NotebookEditorScreen(controller = controller, onBack = onClose)
+    // Keep the capture open, but drop the editor's transient UI and its jobs on either lock transition.
+    // A search, deck picker, or dialog from the previous access state must never stay open or reappear.
+    key(locked) {
+        CompositionLocalProvider(
+            LocalInkRepository provides repository.takeUnless { locked },
+            LocalCaptureLocked provides locked,
+        ) {
+            NotebookEditorScreen(controller = controller, onBack = onClose, photoLibraryRoot = repository.libraryRoot)
+        }
+    }
 }
 
 /** A plain text page for a typed capture, in the reading font, saved as it is typed. */

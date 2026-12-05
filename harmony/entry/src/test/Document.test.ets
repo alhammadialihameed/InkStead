@@ -13,6 +13,8 @@ import {
   excerptScale,
   exportName,
   freshHighlight,
+  commentChanged,
+  commentConflict,
   fromCorePage,
   hasChildren,
   highlightFill,
@@ -23,8 +25,10 @@ import {
   pdfStartPage,
   readingPageOf,
   recordReadingPage,
+  PendingComments,
   resolveHighlightEdit,
   saveHighlightEdit,
+  withNote,
   toCorePage,
   visibleOutline,
   webImportFailureOf,
@@ -410,6 +414,34 @@ export default function documentTest() {
       expect(threw).assertTrue();
     });
 
+    it('pdfHighlightSnapshotsKeepTheirOwnNoteAndGeometry', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const added = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      const listed = doc.highlights()[0];
+      doc.updateHighlight(added.id, '#7FD6A0FF', 'Newer');
+      expect(added.note).assertEqual('First');
+      expect(listed.note).assertEqual('First');
+      expect(doc.highlights()[0].note).assertEqual('Newer');
+
+      rects[0].x = 0;
+      added.rects[0].x = 1;
+      listed.rects[0].x = 2;
+      expect(doc.highlights()[0].rects[0].x).assertEqual(72);
+    });
+
+    it('epubHighlightSnapshotsKeepTheirOwnNoteAndColor', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('A Short History of Timekeeping.epub');
+      const added = doc.addHighlight(null, [], 'epubcfi(/6/2)', 'Time', '#FFE14DFF', 'First');
+      const listed = doc.highlights()[0];
+      expect(doc.updateHighlightIf(added.id, '', 'Newer', listed.note)).assertTrue();
+      doc.updateHighlightColor(added.id, '#7FD6A0FF');
+      expect(added.note).assertEqual('First');
+      expect(listed.color).assertEqual('#FFE14DFF');
+      expect(doc.highlights()[0].note).assertEqual('Newer');
+      expect(doc.highlights()[0].color).assertEqual('#7FD6A0FF');
+    });
+
     it('highlightEditKeepsANoteChangedOnAnotherDevice', 0, () => {
       const lib = StubLibrary.withSamples();
       const doc = lib.openDocument('Cell biology.pdf');
@@ -428,6 +460,62 @@ export default function documentTest() {
       // The popup opens with the note as it is now.
       doc.updateHighlight(shown.id, now.color, 'newer');
       expect(freshHighlight(doc, shown).note).assertEqual('newer');
+    });
+
+    it('aCommentTypedFromAnOlderNoteNeverReplacesANewerOne', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const shown: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      // Another device changes the note while the editor still shows "First".
+      doc.updateHighlight(shown.id, shown.color, 'CANARY-TEXT newer');
+      expect(saveHighlightEdit(doc, shown, shown.color, 'Typed here')).assertFalse();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      // A color alone never sends the editor's older note.
+      expect(saveHighlightEdit(doc, shown, '#7FD6A0FF', shown.note)).assertTrue();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      expect(doc.highlights()[0].color).assertEqual('#7FD6A0FF');
+    });
+
+    it('typedCommentTextIsKeptUntilItsCommentOpensAgain', 0, () => {
+      const shown: Highlight = { id: 'h', page: 0, rects: [], cfi: null, quote: 'q', color: '#A', note: 'n',
+        createdMs: 0 };
+      expect(commentChanged(shown, '#A', 'n')).assertFalse();
+      expect(commentChanged(shown, '#A', 'typed')).assertTrue();
+      expect(commentChanged(shown, '#B', 'n')).assertTrue();
+      expect(commentChanged(undefined, '#A', 'typed')).assertFalse();
+      PendingComments.keep('Books/A.pdf', 'h', 'typed', 'n');
+      expect(PendingComments.take('Books/B.pdf', 'h')).assertUndefined();
+      const kept = PendingComments.take('Books/A.pdf', 'h');
+      expect(kept?.text).assertEqual('typed');
+      expect(kept?.basedOn).assertEqual('n');
+      expect(PendingComments.take('Books/A.pdf', 'h')).assertUndefined();
+    });
+
+    it('keptTextFromAnOlderNoteOnlyReplacesTheNewerOneWhenThePersonChooses', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const h: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'First');
+      // Typed from "First", couldn't be saved, and kept.
+      PendingComments.keep('Cell biology.pdf', h.id, 'Typed here', 'First');
+      // Meanwhile another device changed the note.
+      doc.updateHighlight(h.id, h.color, 'CANARY-TEXT newer');
+      const fresh: Highlight = doc.highlights()[0];
+      // Opening it again: the text comes back on its own base, and the editor knows the newer note.
+      const kept = PendingComments.take('Cell biology.pdf', h.id);
+      expect(kept === undefined).assertFalse();
+      const newer = commentConflict(kept?.basedOn ?? '', fresh.note);
+      expect(newer).assertEqual('CANARY-TEXT newer');
+      const editing = withNote(fresh, kept?.basedOn ?? '');
+      // Done writes nothing over the newer note.
+      expect(saveHighlightEdit(doc, editing, editing.color, kept?.text ?? '')).assertFalse();
+      expect(doc.highlights()[0].note).assertEqual('CANARY-TEXT newer');
+      // "Replace it with mine" writes over exactly the note that was shown.
+      expect(saveHighlightEdit(doc, withNote(editing, newer ?? ''), editing.color, kept?.text ?? '')).assertTrue();
+      expect(doc.highlights()[0].note).assertEqual('Typed here');
+      // Without a change in between, there's nothing to ask.
+      expect(commentConflict('Typed here', 'Typed here')).assertUndefined();
     });
 
     it('resolvesHighlightEditsPerField', 0, () => {

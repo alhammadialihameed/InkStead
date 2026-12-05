@@ -1236,6 +1236,10 @@ export interface InkDocument {
     quote: string, color: string, note: string): Highlight;
   /** An empty color keeps it. */
   updateHighlight(id: string, color: string, note: string): void;
+  /** Changes the note only while it is still `expected`, and the color (empty keeps it). False when the note changed. */
+  updateHighlightIf(id: string, color: string, note: string, expected: string): boolean;
+  /** Changes only the color; the note stays as it is. */
+  updateHighlightColor(id: string, color: string): void;
   deleteHighlight(id: string): void;
   formFields(page: number): FormField[];
   setFormValue(fieldId: string, value: string): void;
@@ -1446,15 +1450,43 @@ export interface NaturalDate {
   recurrence?: string | null;
 }
 
+/** A part of the library whose tasks couldn't be read (R-14). The path is for matching only, never for showing. */
+export interface UnreadPart {
+  /** An empty path denotes the library root and matches every reminder path in the library. */
+  path: string;
+  /** 'folder', 'unreadable', 'partial' or 'protected'. */
+  reason: string;
+}
+
+/** Keep every planned reminder in or under an unread path. An empty unread path covers the whole library. */
+export interface ReminderList {
+  reminders: Reminder[];
+  unread: UnreadPart[];
+}
+
 export interface Reminder {
-  /** The same task and time give the same id. */
+  /** The scheduling id used by current clients. */
   id: string;
+  /** The id to cancel after publishing a replacement using scopedId. */
+  legacyId?: string;
+  /** The R-15 id, scoped to the library, task and fire time. */
+  scopedId?: string;
+  /** The lasting id of the library the task is in. Only the open library's reminders are planned. */
+  libraryId?: string;
   taskId: string;
   title: string;
   body: string;
   path: string;
   line: number;
   fireAtMs: number;
+}
+
+export type ReminderTaskState = 'found' | 'wrongLibrary' | 'gone' | 'unknown';
+
+export interface ReminderTask {
+  state: ReminderTaskState;
+  /** Present only when the task was found in the open library. */
+  task?: TaskItem | null;
 }
 
 export interface TxtSpan {
@@ -1610,6 +1642,10 @@ export interface InkLibrary {
   /** "Later": the new reminder time goes into the file. */
   snoozeTask(id: string, untilMs: number): void;
   reminders(fromMs: number, limit: number): Reminder[];
+  /** Like reminders, with what couldn't be read (R-14): keep every planned reminder in or under an unread path. */
+  remindersChecked?(fromMs: number, limit: number): ReminderList;
+  /** Resolves a reminder action in its owning library. Keep the reminder when its state is unknown. */
+  reminderTask?(libraryId: string, taskId: string): ReminderTask;
   todoAdd(path: string, text: string): void;
   todoComplete(path: string, line: number): void;
   /** donePath '' is done.txt next to it. Returns how many moved. */

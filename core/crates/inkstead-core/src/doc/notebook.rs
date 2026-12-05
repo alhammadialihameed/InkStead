@@ -39,14 +39,14 @@ use yrs::{Any, In, Map, MapPrelim, MapRef, Out, Transact, TransactionMut};
 use super::page::Page;
 use super::{any_string, extra_any, get_any, get_bool, get_extra, get_f64, get_i64, get_str};
 use crate::book::{BookFile, Direction, Layer, PageEntry};
-use crate::crdt::log::CrdtLog;
+use crate::crdt::log::{CrdtLog, Protection};
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::edit::{PageEditor, svg_path};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{LayerId, NotebookId, PageId};
 use crate::ink::{Orientation, PaperSize};
 use crate::template;
-use crate::util::{any_to_json, mtime_ms, now_ms, write_if_changed};
+use crate::util::{any_to_json, mtime_ms, now_ms};
 
 /// File name of the notebook structure file.
 pub const BOOK_FILE: &str = "book.json";
@@ -127,6 +127,9 @@ pub struct Notebook {
 
 impl Notebook {
     fn load(log: Arc<CrdtLog>, id: NotebookId, dir: PathBuf) -> Result<Self> {
+        if log.vault().in_encrypted_folder(&dir) {
+            log.vault().add_sealed_book_key(id.as_str());
+        }
         let mut roots = None;
         let state = DocState::load(&log, book_doc_id(&id), |doc| {
             roots = Some((
@@ -140,7 +143,7 @@ impl Notebook {
         let Some((meta, layers, pages, outline, audio)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
-        Ok(Notebook {
+        let book = Notebook {
             id,
             dir: std::sync::RwLock::new(dir),
             log,
@@ -154,13 +157,23 @@ impl Notebook {
             recorder: None,
             history: None,
             replaced_last: Mutex::new(None),
-        })
+        };
+        book.log
+            .vault()
+            .remember_file_owner(&book.dir(), &book.state.doc_id);
+        book.remember_pages(&book.page_ids());
+        Ok(book)
+    }
+
+    pub(crate) fn remember_pages(&self, pages: &[PageId]) {
+        self.log
+            .vault()
+            .remember_notebook_pages(&self.state.doc_id, pages);
     }
 
     /// Creates a notebook in `dir` (which must not exist yet) with one layer
     /// and one empty A4 portrait page, and saves it.
     pub(crate) fn create(log: Arc<CrdtLog>, dir: PathBuf, title: &str) -> Result<Self> {
-        fs::create_dir(&dir).at(&dir)?;
         let book = BookFile {
             id: NotebookId::generate(),
             title: title.to_owned(),
@@ -170,7 +183,9 @@ impl Notebook {
             pages: Vec::new(),
             extra: serde_json::Map::new(),
         };
-        let notebook = Self::load(log, book.id.clone(), dir)?;
+        let notebook = Self::load(log, book.id.clone(), dir.clone())?;
+        notebook.prepare_document_write(&notebook.state.doc_id)?;
+        fs::create_dir(&dir).at(&dir)?;
         notebook.import(&book);
         notebook.insert_page_entry(
             0,
@@ -197,6 +212,13 @@ impl Notebook {
     }
 
     fn import(&self, book: &BookFile) {
+        self.remember_pages(
+            &book
+                .pages
+                .iter()
+                .map(|page| page.id.clone())
+                .collect::<Vec<_>>(),
+        );
         let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
         self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
         self.meta.insert(&mut txn, "title", any_string(&book.title));
@@ -229,6 +251,9 @@ impl Notebook {
     /// Points the notebook and its open pages at a new folder after it was
     /// renamed or moved.
     pub(crate) fn relocate(&self, dir: PathBuf) {
+        self.log
+            .vault()
+            .remember_file_owner(&dir, &self.state.doc_id);
         *self.dir.write().unwrap_or_else(|e| e.into_inner()) = dir;
         let editors: Vec<_> = self
             .editors
@@ -347,6 +372,38 @@ impl Notebook {
     /// The `.inkj` file of a page.
     pub(crate) fn page_file(&self, id: &PageId) -> PathBuf {
         self.page_path(id)
+    }
+
+    fn prepare_document_write(&self, doc: &str) -> Result<()> {
+        if self.log.require_document_write(doc)? == Protection::Sealed {
+            self.log.vault().add_sealed_dir(&self.dir());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn prepare_book_write(&self) -> Result<()> {
+        self.prepare_document_write(&self.state.doc_id)
+    }
+
+    fn prepare_page_creation(&self, id: &PageId) -> Result<()> {
+        self.remember_pages(std::slice::from_ref(id));
+        self.prepare_document_write(&super::page::page_doc_id(id))
+    }
+
+    pub(crate) fn create_owned_page(
+        &self,
+        id: &PageId,
+        width: Option<f64>,
+        height: Option<f64>,
+    ) -> Result<Page> {
+        self.prepare_page_creation(id)?;
+        Page::create(
+            Arc::clone(&self.log),
+            id.clone(),
+            self.page_path(id),
+            width,
+            height,
+        )
     }
 
     fn summary_of(&self, index: usize, entry: &PageEntry) -> PageSummary {
@@ -504,19 +561,8 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, at)?;
         let id = PageId::generate();
-        // A page of an encrypted notebook is sealed from its first record.
-        let vault = self.log.vault();
-        if vault.is_sealed(&book_doc_id(&self.id)) {
-            vault.add_sealed_book_key(id.as_str());
-        }
         let (width, height) = crate::paper::dimensions(paper);
-        let page = Page::create(
-            Arc::clone(&self.log),
-            id.clone(),
-            self.page_path(&id),
-            Some(width),
-            Some(height),
-        )?;
+        let page = self.create_owned_page(&id, Some(width), Some(height))?;
         let color = crate::paper::normalize_color(&paper.color)?;
         let mut editor = PageEditor::new(page, template.unwrap_or(""), self.is_rtl());
         editor.set_paper_color(color.clone());
@@ -629,16 +675,7 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, index + 1)?;
         let new_id = PageId::generate();
-        if self.log.vault().is_sealed(&book_doc_id(&self.id)) {
-            self.log.vault().add_sealed_book_key(new_id.as_str());
-        }
-        let page = Page::create(
-            Arc::clone(&self.log),
-            new_id.clone(),
-            self.page_path(&new_id),
-            source.width(),
-            source.height(),
-        )?;
+        let page = self.create_owned_page(&new_id, source.width(), source.height())?;
         page.copy_content_from(&source);
         let mut editor =
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
@@ -773,6 +810,9 @@ impl Notebook {
                 "the pages are in this notebook already".into(),
             ));
         }
+        if !ids.is_empty() {
+            target.prepare_book_write()?;
+        }
         let have: std::collections::HashSet<LayerId> =
             target.layers().into_iter().map(|l| l.id).collect();
         let mut copies = Vec::with_capacity(ids.len());
@@ -806,16 +846,7 @@ impl Notebook {
                 }
             }
             let new_id = PageId::generate();
-            if target.log.vault().is_sealed(&book_doc_id(&target.id)) {
-                target.log.vault().add_sealed_book_key(new_id.as_str());
-            }
-            let page = Page::create(
-                Arc::clone(&target.log),
-                new_id.clone(),
-                target.page_path(&new_id),
-                source.width(),
-                source.height(),
-            )?;
+            let page = target.create_owned_page(&new_id, source.width(), source.height())?;
             page.copy_content_from(&source);
             let mut editor = PageEditor::new(
                 page,
@@ -1126,7 +1157,8 @@ impl Notebook {
         self.state.flush(&self.log)?;
         let path = self.dir().join(BOOK_FILE);
         let json = self.to_book().to_json();
-        write_if_changed(&path, json.as_bytes())?;
+        self.log
+            .write_document_file(&self.state.doc_id, &path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
         self.write_recordings()
     }
@@ -1145,6 +1177,7 @@ impl Notebook {
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
         let before = self.turns();
         self.state.apply_remote(update)?;
+        self.remember_pages(&self.page_ids());
         self.follow_turns(&before)
     }
 
@@ -1152,6 +1185,7 @@ impl Notebook {
     pub(crate) fn apply_logged(&self, update: &[u8]) -> Result<()> {
         let before = self.turns();
         self.state.apply_logged(update)?;
+        self.remember_pages(&self.page_ids());
         self.follow_turns(&before)
     }
 
@@ -1216,7 +1250,15 @@ impl Notebook {
         id: NotebookId,
         dir: PathBuf,
     ) -> Result<Option<Self>> {
-        if !log.has_doc(&book_doc_id(&id))? {
+        let doc = book_doc_id(&id);
+        if !log.has_doc(&doc)? {
+            return Ok(None);
+        }
+        let protection = log.protection(&doc, true)?;
+        if protection == Protection::Pending
+            || (protection == Protection::Sealed && !log.vault().is_unlocked())
+        {
+            log.vault().mark_pending(&doc);
             return Ok(None);
         }
         fs::create_dir_all(&dir).at(&dir)?;
@@ -1264,6 +1306,13 @@ impl Notebook {
     /// direction, layers and pages that differ are set in the document.
     /// Page entries missing from the file are kept.
     pub(crate) fn import_changes(&self, book: &BookFile) {
+        self.remember_pages(
+            &book
+                .pages
+                .iter()
+                .map(|page| page.id.clone())
+                .collect::<Vec<_>>(),
+        );
         let now = self.to_book();
         let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
         if now.title != book.title {
@@ -1562,14 +1611,10 @@ impl Notebook {
         if listed {
             return Ok(false);
         }
-        if !self.log.has_doc(&super::page::page_doc_id(id))? {
-            let page = Page::create(
-                Arc::clone(&self.log),
-                id.clone(),
-                self.page_path(id),
-                Some(width),
-                Some(height),
-            )?;
+        if self.log.has_doc(&super::page::page_doc_id(id))? {
+            self.prepare_page_creation(id)?;
+        } else {
+            let page = self.create_owned_page(id, Some(width), Some(height))?;
             PageEditor::new(page, "", self.is_rtl()).save()?;
         }
         let mut extra = extra;

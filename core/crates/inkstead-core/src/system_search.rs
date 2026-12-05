@@ -132,7 +132,7 @@ impl Library {
             return None;
         }
         let rel = paths::normalize(path).ok()?;
-        if self.encrypted_folders_unknown() && self.encryption_may_apply(&rel) {
+        if self.encrypted_folders_unknown() && self.in_encrypted_folder(&rel) {
             return None;
         }
         self.system_search_entry(&rel, &self.system_search_hidden())

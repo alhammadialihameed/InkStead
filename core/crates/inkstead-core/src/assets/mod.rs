@@ -89,10 +89,10 @@ impl Notebook {
         let name = asset_name(bytes, ext)?;
         let dir = self.dir().join(DIR);
         let path = dir.join(&name);
-        if !path.is_file() {
-            fs::create_dir_all(&dir).at(&dir)?;
-            crate::util::write_atomic(&path, bytes)?;
-        }
+        self.log.require_document_write(&self.state.doc_id)?;
+        fs::create_dir_all(&dir).at(&dir)?;
+        self.log
+            .write_document_file(&self.state.doc_id, &path, bytes)?;
         Ok(format!("{DIR}/{name}"))
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
+import BuildProfile from 'BuildProfile';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, {
@@ -31,6 +32,9 @@ import { indexDirName } from '../location/LocationModel';
 import {
   StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
 } from './StubCore';
+import { ClosedLibrary } from './ClosedLibrary';
+import { LibraryPlace, libraryPlace, openInPlace, openOrClosed, placeToSave, SavedPlace } from './LibraryChoice';
+import { OpenFailureStore } from './OpenFailureStore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
@@ -211,11 +215,40 @@ export class LibraryDirs {
   }
 }
 
-/** M8: the library's folder could not be opened at start; the library on this tablet stands in. */
+/** M8: the picked cloud folder was out of reach at start; the app shows that the library couldn't be opened (STUB-2). */
 let folderUnreachable: boolean = false;
+/** STUB-1: why the library couldn't be opened; '' while it could, or hasn't been tried. */
+let openFailure: string = '';
 
-/** Whether the picked folder could not be opened at start (Settings › Library location says so). */
+/** True when the library couldn't be opened: the app shows that, and nothing is saved anywhere until it opens. */
+export function libraryOpenFailed(): boolean {
+  return openFailure.length > 0;
+}
+
+/** Why it couldn't be opened, for the log and the message's details. */
+export function libraryOpenFailure(): string {
+  return openFailure;
+}
+
+/** Try again: forgets the closed library and opens the app's library again. */
+export function reopenAppLibrary(context: common.Context): InkLibrary {
+  if (library instanceof ClosedLibrary) {
+    library = undefined;
+  }
+  openFailure = '';
+  // A cloud folder that was out of reach is tried again: the open itself finds out, and notes it again if it still is.
+  folderUnreachable = false;
+  return appLibrary(context);
+}
+
+/**
+ * Whether the picked folder isn't the library that's open (Settings › Library location says so). Once a library is
+ * open, this comes from that library, never from a flag set elsewhere (STUB-2).
+ */
 export function libraryFolderUnreachable(): boolean {
+  if (library !== undefined && DeviceSettings.libraryInCloudFolder()) {
+    return library instanceof ClosedLibrary || rootPath !== DeviceSettings.libraryPath();
+  }
   return folderUnreachable;
 }
 
@@ -241,10 +274,8 @@ export function libraryDirs(context: common.Context): LibraryDirs {
     return deviceLibraryDirs(context);
   }
   const keys = `${context.filesDir}/keys`;
-  if (DeviceSettings.libraryInCloudFolder()) {
-    if (folderUnreachable) {
-      return deviceLibraryDirs(context);
-    }
+  // STUB-2: a cloud folder out of reach is still the library's place; it doesn't open, and the app says so.
+  if (libraryPlace(chosen, DeviceSettings.libraryInCloudFolder()) === LibraryPlace.CloudFolder) {
     return new LibraryDirs(chosen, `${context.filesDir}/${indexDirName(chosen)}`, keys, true);
   }
   const leaf = chosen.substring(chosen.lastIndexOf('/') + 1);
@@ -316,60 +347,91 @@ function prepare(lib: InkLibrary, indexDir: string): void {
 
 /** The library the app has open, or undefined before the app opened one (ORG-20 actions). */
 export function openedLibrary(): InkLibrary | undefined {
-  return library;
+  // A library that couldn't be opened isn't one (STUB-1).
+  return isLibraryOpen() ? library : undefined;
 }
 
 /**
  * The library for this app, opened once. The native core keeps it in `dirs.library` (created
  * when missing), its search index in `dirs.index` (app-private, never inside the library) and,
- * with the M2b API, the device keys in `dirs.keys`. The stub keeps everything in memory and
- * starts with a few sample notes. If the native library fails to open, the stub is used so the
- * app stays usable, and the failure is logged. A native build without the M2 API also gets the
- * stub.
+ * with the M2b API, the device keys in `dirs.keys`. If the native library fails to open, the app
+ * gets a ClosedLibrary (STUB-1): every call on it throws, so nothing is kept in memory as if it
+ * were saved, and the app says that the library couldn't be opened. Only a build without the
+ * native core gets the stub, which keeps everything in memory and starts with a few sample notes.
  */
 export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
   if (library !== undefined) {
     return library;
   }
-  if (hasNativeLibrary()) {
-    try {
-      let lib: InkLibrary;
-      const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
-      if (dirs.cloudFolder && hasNativeCloudFolder()) {
-        keysReady(dirs.keys);
-        lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
-      } else if (deviceId.length > 0) {
-        keysReady(dirs.keys);
-        lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
-      } else {
-        lib = inkstead.openLibrary(dirs.library);
-      }
-      library = lib;
-      nativeLibrary = true;
-      rootPath = dirs.library;
-      // Performance runs: the same 50 pages of handwriting on every device.
-      if (PerfTrace.seedRequested) {
-        PerfTrace.begin('seed performance notebook');
-        lib.seedPerfNotebook(50);
-        PerfTrace.end('seed performance notebook');
-      }
-      prepare(lib, dirs.index);
-      return lib;
-    } catch (e) {
-      hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
-      if (dirs.cloudFolder) {
-        // The folder is out of reach (permission gone, folder removed): the library on this
-        // tablet stands in, and Settings › Library location offers to pick the folder again.
-        folderUnreachable = true;
-        const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
-        return openInkLibrary(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
-      }
-    }
+  const choice = openOrClosed(hasNativeLibrary(), () => openNative(dirs), (): InkLibrary => {
+    const stub = StubLibrary.withSamples();
+    stub.inCloudFolder = dirs.cloudFolder;
+    return stub;
+  });
+  library = choice.lib;
+  openFailure = choice.failure;
+  if (choice.failure.length > 0) {
+    // Never the sample, and never another library: nothing is saved anywhere until it opens.
+    hilog.error(0x0000, 'Inkstead', 'core: the library could not be opened: %{public}s', choice.failure);
+    nativeLibrary = false;
+    rootPath = '';
   }
-  const stub = StubLibrary.withSamples();
-  stub.inCloudFolder = dirs.cloudFolder;
-  library = stub;
   return library;
+}
+
+/** Debug builds only: the next open fails, for the device test of a library that can't be opened. */
+let failNextOpen: boolean = false;
+
+export function failLibraryOpenForTest(): void {
+  if (BuildProfile.DEBUG) {
+    failNextOpen = true;
+  }
+}
+
+/**
+ * Opens the native library in `dirs`; throws when it can't. A cloud folder that's out of reach or can't be opened throws
+ * too, so the app shows the closed screen: the library on this tablet never stands in by itself (STUB-2).
+ */
+function openNative(dirs: LibraryDirs): InkLibrary {
+  if (BuildProfile.DEBUG && failNextOpen) {
+    failNextOpen = false;
+    throw new Error('the library could not be opened (debug test)');
+  }
+  return openInPlace(dirs.cloudFolder, folderUnreachable, () => openNativeIn(dirs), () => {
+    // Settings › Library location offers to pick the folder again.
+    folderUnreachable = true;
+  });
+}
+
+/** Opens the native library in `dirs`; throws when it can't. */
+function openNativeIn(dirs: LibraryDirs): InkLibrary {
+  try {
+    let lib: InkLibrary;
+    const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
+    if (dirs.cloudFolder && hasNativeCloudFolder()) {
+      keysReady(dirs.keys);
+      lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
+    } else if (deviceId.length > 0) {
+      keysReady(dirs.keys);
+      lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
+    } else {
+      lib = inkstead.openLibrary(dirs.library);
+    }
+    library = lib;
+    nativeLibrary = true;
+    rootPath = dirs.library;
+    // Performance runs: the same 50 pages of handwriting on every device.
+    if (PerfTrace.seedRequested) {
+      PerfTrace.begin('seed performance notebook');
+      lib.seedPerfNotebook(50);
+      PerfTrace.end('seed performance notebook');
+    }
+    prepare(lib, dirs.index);
+    return lib;
+  } catch (e) {
+    hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
+    throw e as Error;
+  }
 }
 
 
@@ -384,12 +446,15 @@ export function appLibrary(context: common.Context): InkLibrary {
       DeviceSettings.setSampleFolder(sample);
     }
   }
-  return openInkLibrary(dirs);
+  const lib = openInkLibrary(dirs);
+  // Other processes (backup work) see it too, and wait (STUB-1).
+  OpenFailureStore.set(context, libraryOpenFailed());
+  return lib;
 }
 
-/** True once the app's library has been opened. */
+/** True once the app's library has been opened. A library that couldn't be opened doesn't count (STUB-1). */
 export function isLibraryOpen(): boolean {
-  return library !== undefined;
+  return library !== undefined && !(library instanceof ClosedLibrary);
 }
 
 /**
@@ -397,7 +462,7 @@ export function isLibraryOpen(): boolean {
  * library's folder stays on disk untouched.
  */
 function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean,
-  folderUri: string = '', cloudFolder: boolean = false): InkLibrary {
+  folderUri: string = '', cloudFolder: boolean = false, keepChoice: boolean = false): InkLibrary {
   const old = library;
   if (old !== undefined && librarySyncs(old)) {
     try {
@@ -418,14 +483,22 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   nativeLibrary = native;
   rootPath = native ? path : '';
   folderUnreachable = false;
-  if (native) {
-    // The default folder keeps its own setting (''), and with it the index folder it always had.
-    DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
-    if (!isSharedLibraryPath(context, path)) {
+  openFailure = '';
+  // Other processes (backup work) can go on again too.
+  OpenFailureStore.set(context, false);
+  const place: SavedPlace | undefined = native ?
+    placeToSave(keepChoice, path, defaultLibraryDir(context), isSharedLibraryPath(context, path), folderUri,
+      cloudFolder) : undefined;
+  if (native && place === undefined) {
+    // For now only (STUB-2): the picked folder stays the library's place, with its own index.
+    prepare(lib, deviceLibraryDirs(context).index);
+  } else if (native && place !== undefined) {
+    DeviceSettings.setLibraryPath(place.libraryPath);
+    if (place.ownLibrary) {
       // The person's own library, on this tablet or in a cloud folder (M8). A shared library
       // never opens in cloud folder mode and leaves the cloud folder setting alone.
       DeviceSettings.setHomeLibraryPath(path);
-      DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
+      DeviceSettings.setLibraryFolder(place.folderUri, place.cloudFolder);
     }
     // The next start opens this library with openLibraryWith, under the id the core gave it.
     try {
@@ -436,6 +509,22 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
     prepare(lib, libraryDirs(context).index);
   }
   return lib;
+}
+
+/**
+ * STUB-2, the closed screen's "Use the library on this tablet": opens the library on this tablet for now. The picked
+ * cloud folder stays the library's place: its choice, its permission and its working copy aren't touched, the next
+ * start tries the folder again, and Settings › Library location shows that the folder's library isn't open.
+ */
+export function openTabletLibraryForNow(context: common.Context): InkLibrary {
+  if (!hasNativeSync()) {
+    throw new Error('This build of the core cannot open another library.');
+  }
+  const device = deviceLibraryDirs(context);
+  ensureDir(device.library);
+  keysReady(device.keys);
+  const lib: InkLibrary = inkstead.openLibraryWith(device.library, device.keys, deviceIdForOpen());
+  return adopt(context, lib, device.library, true, '', false, true);
 }
 
 /**
@@ -464,7 +553,7 @@ export function switchInkLibrary(context: common.Context, path: string, folderUr
     rootPath = dir;
     return adopted;
   }
-  if (isNativeLibrary()) {
+  if (hasNativeLibrary()) {
     throw new Error('This build of the core cannot open a library in a folder.');
   }
   const stub = StubLibrary.withSamples();
@@ -692,7 +781,7 @@ export async function restoreInkFolderBackup(context: common.Context, folder: st
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
     return adopt(context, lib, dir, true);
   }
-  if (isNativeLibrary()) {
+  if (hasNativeLibrary()) {
     throw new Error('This build of the core cannot restore backups from a folder.');
   }
   if (name.endsWith('.zip.age')) {
@@ -780,7 +869,7 @@ export async function restoreInkBackup(context: common.Context, url: string, use
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
     return adopt(context, lib, dir, true);
   }
-  if (isNativeLibrary()) {
+  if (hasNativeLibrary()) {
     throw new Error('This build of the core cannot restore backups.');
   }
   if (name.endsWith('.zip.age')) {

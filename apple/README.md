@@ -176,8 +176,8 @@ index and reindexes off the main thread; it reindexes again when it comes back t
   launch. All strings are in `Resources/Localizable.xcstrings`; code that needs a `String` uses
   `L10n.tr`. Arabic mirrors the layout; lines in the editor take their direction from their first letter.
 
-Launch arguments for testing: `-demo.seed` fills the library with sample folders, notebooks and notes
-(English and Arabic) once; `-ui.language ar` (with `-AppleLanguages "(ar)"`) starts in Arabic.
+Launch arguments for testing: `-demo.seed` (debug builds only) fills the library with sample folders, notebooks
+and notes (English and Arabic) once; `-ui.language ar` (with `-AppleLanguages "(ar)"`) starts in Arabic.
 
 To check on the Mac and on a device:
 
@@ -264,7 +264,7 @@ sidebar card shows the active ways as small icons, and its details list them und
   personal and work or school accounts with the delegated permission `Notes.Read`, and an iOS/macOS platform for
   bundle id `org.inkstead.app` (redirect `msauth.org.inkstead.app://auth`, override with
   `INKSTEAD_ONENOTE_REDIRECT_URI`). Without it the OneDrive id is used; with neither the button is dimmed. The
-  launch argument `-onenote.stub` signs in to a made-up account with two notebooks (UI tests). See
+  launch argument `-onenote.stub` (debug builds only) signs in to a made-up account with two notebooks (UI tests). See
   `docs/formats/note-app-import.md`.
 - Without the core, the stub fakes both: with LAN sync on, one tablet ("Galaxy Tab S9 FE") is always nearby, and
   a configured provider signs in without a browser.
@@ -496,9 +496,14 @@ cd apple
 ./scripts/generate.sh         # embeds Frameworks/PDFium.xcframework when present
 ```
 
-The app sets `INKSTEAD_PDFIUM` to the embedded `PDFium.framework/PDFium` before it opens the library.
-Without PDFium the reader still shows PDFs with PDFKit and excerpts are drawn by PDFKit; export then fails
-with the core's error.
+The app gives the core the path of the embedded `PDFium.framework/PDFium` (`setPdfiumLibraryPath`) before it opens
+the library. It removes an `INKSTEAD_PDFIUM` environment variable set from outside, so that never chooses the library.
+(`INKSTEAD_PDFIUM=YES` or `NO` in `generate.sh` only says whether the framework is embedded.)
+`tools/pdfium-load-check/README.md` has the checks for a release build.
+The linked Apple core is built with PDFium support and must load the runtime library before the reader
+can display a PDF with PDFKit. If the framework is missing and the core cannot load PDFium from another
+supported location, the reader reports an open error and PDF export fails. A core compiled without PDFium
+support has a separate metadata-only path. The Apple FFI build always enables PDFium support.
 Xcode resolves the Readium package on first open (File › Packages › Resolve Package Versions).
 
 Web pages (New › Web page as PDF) load in a hidden `WKWebView` with a non-persistent data store. Reader view

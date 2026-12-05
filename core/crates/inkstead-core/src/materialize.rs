@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use crate::book::BookFile;
 use crate::cache::ItemRecord;
+use crate::crdt::log::Protection;
 use crate::crdt::{is_ahead, origin, stored_state, stored_state_vector};
 use crate::doc::note::{Note, note_doc_id};
 use crate::doc::notebook::{BOOK_FILE, Notebook, book_doc_id};
@@ -195,8 +196,11 @@ impl Library {
         }
         for (rel, abs) in files {
             if let Some(bytes) = read_bytes(&abs)
-                && let Some(record) = file_record(&abs, &bytes)
+                && let Some(mut record) = file_record(&abs, &bytes)
             {
+                if kind == ItemKind::Note && self.in_encrypted_folder(&rel) {
+                    record.base = None;
+                }
                 let _ = self.cache.set_file(&rel, &record);
             }
         }
@@ -299,9 +303,27 @@ impl Library {
     /// file.
     pub(crate) fn adopt_note_file(&self, id: &ItemId, rel: &str, file_wins: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        let Ok(Some(text)) = crate::vault::read_note_file(self.log().vault(), &abs) else {
+        let log = self.log();
+        let vault = log.vault();
+        let Ok(Some(text)) = crate::vault::read_note_file(vault, &abs) else {
             return Ok(());
         };
+        // A file can arrive before the manifest, so classify its destination before importing it.
+        if crate::vault::is_encrypted_path(rel)
+            || (rel.ends_with(".md") && self.in_encrypted_folder(rel))
+        {
+            vault.add_sealed(id.as_str());
+        }
+        let doc = note_doc_id(id);
+        let protection = log.protection(&doc, true).unwrap_or(Protection::Pending);
+        if protection == Protection::Pending
+            || (!vault.is_unlocked() && protection == Protection::Sealed)
+        {
+            if file_wins && !log.has_doc(&doc)? {
+                log.append_incoming(&doc, &Note::initial_update(&text), true)?;
+            }
+            return Ok(());
+        }
         let note = match self.open_note_if_live(rel) {
             Some(n) => n,
             None => Arc::new(Note::open(
@@ -771,6 +793,11 @@ impl Library {
             let plain = self.log().vault().decrypt_file(&sealed, abs).ok()?;
             String::from_utf8(plain).ok()
         });
+        if !self.log().vault().is_unlocked()
+            && self.log().protection(&note_doc_id(id), true)? != Protection::Plain
+        {
+            return Ok(());
+        }
         let fresh = Note::open(
             Arc::clone(self.log()),
             note_doc_id(id),
@@ -864,8 +891,25 @@ impl Library {
         if let Some(open) = self.open_notebook_if_live(nb) {
             return Ok(open.lock().unwrap_or_else(|e| e.into_inner()).page_ids());
         }
-        let Some(doc) = crate::crdt::load_plain(self.log(), &book_doc_id(nb))? else {
-            return Ok(Vec::new());
+        let book_doc = book_doc_id(nb);
+        let doc = match crate::crdt::load_plain(self.log(), &book_doc) {
+            Ok(Some(doc)) => doc,
+            Ok(None) => return Ok(Vec::new()),
+            Err(crate::error::Error::Locked) => {
+                let mut pages = self.log().notebook_membership(nb, std::iter::empty())?;
+                pages.extend(
+                    self.log()
+                        .vault()
+                        .known_notebook_pages()
+                        .into_iter()
+                        .filter(|(_, owner)| owner == &book_doc)
+                        .filter_map(|(page, _)| crate::PageId::parse(&page).ok()),
+                );
+                pages.sort_unstable();
+                pages.dedup();
+                return Ok(pages);
+            }
+            Err(error) => return Err(error),
         };
         let pages = doc.get_or_insert_map("pages");
         let txn = yrs::Transact::transact(&doc);
@@ -1248,8 +1292,8 @@ impl Library {
             match entry.kind {
                 ItemKind::Note | ItemKind::Text
                     if abs.is_file()
-                        && self.log().vault().is_sealed(&note_doc_id(id))
-                        && !self.log().vault().is_unlocked() => {}
+                        && !self.log().vault().is_unlocked()
+                        && self.log().protection(&note_doc_id(id), true)? != Protection::Plain => {}
                 ItemKind::Note | ItemKind::Text if abs.is_file() => {
                     let note = Note::open(
                         Arc::clone(self.log()),
@@ -1332,6 +1376,15 @@ impl Library {
     /// through a temporary name for file systems that ignore case.
     pub(crate) fn move_on_disk(&self, from_rel: &str, to_rel: &str) -> Result<()> {
         let from = paths::fs_path(self.root(), from_rel);
+        // Keep the source in place if its new name would require a key we cannot read.
+        if self.encrypted_folders_unknown()
+            && !crate::vault::is_encrypted_path(from_rel)
+            && crate::vault::is_encrypted_path(to_rel)
+            && from.is_file()
+            && !crate::vault::looks_like_age(&fs::read(&from).at(&from)?)
+        {
+            return Err(crate::error::Error::EncryptionSettingUnreadable);
+        }
         let to = self.disk_target(to_rel);
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent).at(parent)?;
@@ -1435,7 +1488,7 @@ impl Library {
                     return Ok(false);
                 }
                 let vault = self.log().vault();
-                if vault.is_sealed(&doc) && !vault.is_unlocked() {
+                if !vault.is_unlocked() && self.log().protection(&doc, true)? != Protection::Plain {
                     // Written at the next unlock.
                     vault.mark_pending(&doc);
                     return Ok(false);

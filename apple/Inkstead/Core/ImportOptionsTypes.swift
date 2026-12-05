@@ -162,7 +162,7 @@ enum OneNoteConfig {
 
     /// False when the build has no client id: the button is shown dimmed.
     static func isConfigured(info: [String: Any]? = Bundle.main.infoDictionary) -> Bool {
-        if ProcessInfo.processInfo.arguments.contains("-onenote.stub") { return true }
+        if TestSwitches.has("-onenote.stub") { return true }
         return !clientID(info: info).isEmpty && URL(string: redirectURI(info: info))?.scheme != nil
     }
 
@@ -174,7 +174,7 @@ enum OneNoteConfig {
     /// The service of this build: the core's, or a stand-in for UI tests
     /// (`-onenote.stub`) and builds without the core.
     static var service: OneNoteService {
-        if ProcessInfo.processInfo.arguments.contains("-onenote.stub") { return StubOneNoteService() }
+        if TestSwitches.has("-onenote.stub") { return StubOneNoteService() }
         #if canImport(InksteadCore)
         return CoreOneNoteService()
         #else

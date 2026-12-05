@@ -51,25 +51,30 @@ enum DocumentFileTypes {
     }
 }
 
-/// Tells the core where the PDFium library sits in the app bundle.
+/// Where the PDFium library sits in the app bundle.
 ///
-/// The core loads PDFium at run time (pdfium-render). scripts/fetch-pdfium.sh
-/// wraps the pinned prebuilt library as `PDFium.framework`, which the app
-/// embeds; the core reads the path from `INKSTEAD_PDFIUM` before it falls
-/// back to its own search (`@rpath/PDFium.framework/PDFium` and others).
+/// The core loads PDFium at run time (pdfium-render). scripts/fetch-pdfium.sh wraps the pinned prebuilt library as
+/// `PDFium.framework`, which the app embeds; `CoreBridge` gives its path to the core before PDFium can load. Without
+/// the framework there is no path, and the core falls back to its own search (`@rpath/PDFium.framework/PDFium` and
+/// others).
 enum PDFiumLocator {
+    /// The environment variable the core also looks at. The app never uses it: see `dropOutsideValue`.
     static let environmentKey = "INKSTEAD_PDFIUM"
 
-    /// The library inside the embedded framework, when the build has one.
-    static var libraryURL: URL? {
-        guard let frameworks = Bundle.main.privateFrameworksURL else { return nil }
-        let url = frameworks.appendingPathComponent("PDFium.framework/PDFium")
+    /// The library inside `frameworks`, when it is there. Pure, for the tests.
+    static func library(in frameworks: URL?) -> URL? {
+        guard let url = frameworks?.appendingPathComponent("PDFium.framework/PDFium") else { return nil }
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
     }
 
-    /// Sets the environment variable once, before the first library opens.
-    static func export() {
-        guard getenv(environmentKey) == nil, let url = libraryURL else { return }
-        setenv(environmentKey, url.path(percentEncoded: false), 1)
+    /// Passes a filesystem path to the core, or nil when the framework is absent.
+    static func handOffLibraryPath(in frameworks: URL?, to setLibraryPath: (String?) -> Void) {
+        setLibraryPath(library(in: frameworks)?.path(percentEncoded: false))
+    }
+
+    /// Takes away a value set from outside the app. The core tries it after the app's own path, so without this it
+    /// would still load when the app has no PDFium or its PDFium doesn't load.
+    static func dropOutsideValue() {
+        unsetenv(environmentKey)
     }
 }

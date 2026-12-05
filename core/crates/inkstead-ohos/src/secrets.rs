@@ -497,3 +497,11 @@ mod imp {
         }
     }
 }
+
+#[cfg(all(test, not(target_env = "ohos")))]
+mod tests {
+    #[test]
+    fn the_host_has_no_device_keystore() {
+        assert!(!super::use_device_keystore(String::new()));
+    }
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Camera photos and scan shots that wait to be added to a note. Provisional until Ali approves them. -->
+<resources>
+    <string name="photo_waiting_title">Photo waiting</string>
+    <string name="photo_waiting_body">It couldn\'t be added to a note yet. It stays here until it\'s in one.</string>
+    <string name="photo_waiting_temporary">It\'s still in a temporary place. Try again to keep it safe.</string>
+    <string name="photo_waiting_try_again">Try again</string>
+    <string name="photo_waiting_remove">Remove</string>
+    <string name="photo_remove_title">Remove this photo?</string>
+    <string name="photo_remove_body">This photo isn\'t in any note yet. Removing it deletes it.</string>
+    <string name="shot_waiting_title">Shot kept</string>
+    <string name="shot_waiting_body">A page couldn\'t be made from it yet.</string>
+    <string name="photo_found_title">Photo found</string>
+    <string name="photo_found_body">It couldn\'t be matched to a note. It stays here until you remove it.</string>
+</resources>
