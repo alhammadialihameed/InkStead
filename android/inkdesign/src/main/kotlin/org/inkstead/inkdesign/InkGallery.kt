@@ -1370,24 +1370,27 @@ private fun NoteViewsGallery() {
     var tab by remember { mutableStateOf(0) }
     var done by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("none") }
-    InkNoteViewsPanel(
-        "Views",
-        listOf("Key points", "Action items", "Cornell", "Mind map"),
-        tab,
-        { tab = it },
-        "On this device · local model · 10:42",
-        InkAssistAction("Copy to notes") { log = "copy" },
-        InkAssistAction("Close") { log = "close" },
-        stale = "The notes changed.",
-        update = InkAssistAction("Update") { log = "update" },
-        add = InkAssistAction("Add a view") {},
-        modifier = Modifier.testTag("note-views"),
-    ) {
-        when (tab) {
-            0 -> InkKeyPoint("The period depends only on the length.", source = InkSource("1", "Source 1, Lab 4, page 2") { log = "source" })
-            1 -> InkViewActionItem("Bring the stopwatch", done, { done = it }, makeTask = InkAssistAction("Make task") { log = "task" })
-            2 -> InkCornellRow("Period", "Depends on the length, not the mass.")
-            else -> InkMindNode("Pendulum", chosen = true)
+    // InkGallery scrolls vertically with infinite maxHeight; give the panel a bounded viewport like the side panel and sheet.
+    Box(Modifier.height(420.dp)) {
+        InkNoteViewsPanel(
+            "Views",
+            listOf("Key points", "Action items", "Cornell", "Mind map"),
+            tab,
+            { tab = it },
+            "On this device · local model · 10:42",
+            InkAssistAction("Copy to notes") { log = "copy" },
+            InkAssistAction("Close") { log = "close" },
+            stale = "The notes changed.",
+            update = InkAssistAction("Update") { log = "update" },
+            add = InkAssistAction("Add a view") {},
+            modifier = Modifier.testTag("note-views"),
+        ) {
+            when (tab) {
+                0 -> InkKeyPoint("The period depends only on the length.", source = InkSource("1", "Source 1, Lab 4, page 2") { log = "source" })
+                1 -> InkViewActionItem("Bring the stopwatch", done, { done = it }, makeTask = InkAssistAction("Make task") { log = "task" })
+                2 -> InkCornellRow("Period", "Depends on the length, not the mass.")
+                else -> InkMindNode("Pendulum", chosen = true)
+            }
         }
     }
     GalleryLog("views-log", "Log $log")
