@@ -1762,6 +1762,106 @@ fn late_sync_refused_rename_keeps_the_occupied_destination() {
     }));
 }
 
+#[test]
+fn unreadable_sync_after_absent_setting_protects_the_folder_and_rename() {
+    let a = with_note();
+    let b = Device::new();
+    assert!(b.lib.setting(SETTING).unwrap().is_none());
+    let source = b.lib.create_note("", "Moved").unwrap();
+    let source_path = b.root().join(&source.path);
+    let original = std::fs::read(&source_path).unwrap();
+
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+
+    assert!(matches!(
+        b.lib.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!b.root().join("Private/Later.md").exists());
+    assert!(matches!(
+        b.lib.move_on_disk(&source.path, "Moved.md.age"),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert_eq!(std::fs::read(&source_path).unwrap(), original);
+    assert!(!b.root().join("Moved.md.age").exists());
+}
+
+#[test]
+fn unreadable_sync_keeps_known_folders_and_protects_new_folders() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Earlier").unwrap();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Earlier").unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(b.lib.is_encrypted("Earlier").unwrap());
+    assert!(!b.lib.encryption_unlocked());
+
+    a.lib.create_folder("", "New").unwrap();
+    a.lib.create_note("New", "Diary").unwrap();
+    a.lib.encrypt_item("New").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+
+    assert!(matches!(
+        b.lib.create_note("New", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(b.lib.item("New").unwrap().encrypted);
+    assert!(!b.root().join("New/Later.md").exists());
+    assert!(matches!(
+        b.lib.create_note("Earlier", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        b.lib.system_search_items(),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert!(b.lib.create_note("", "Outside").is_ok());
+}
+
+#[test]
+fn unreadable_sync_protects_the_folder_before_notebook_files_exist() {
+    let (a, notebook, _) = with_notebook();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&notebook);
+    let manifest = crate::crdt::outgoing_state(a.lib.log(), crate::manifest::MANIFEST_DOC).unwrap();
+    let settings = crate::crdt::outgoing_state(a.lib.log(), crate::penbox::SETTINGS_DOC).unwrap();
+
+    // A sealing mark or a sealed record can be the first evidence to arrive.
+    for evidence in [marks::MARKS_DOC, book_doc.as_str()] {
+        let b = Device::new();
+        assert!(!b.lib.is_cloud_folder());
+        b.lib.apply_remote_batch(&settings).unwrap();
+        assert!(matches!(
+            b.lib.encryption_setting(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(!b.lib.encryption_unlocked());
+        b.lib.apply_remote_batch(&manifest).unwrap();
+        assert!(!b.lib.in_encrypted_folder("Private"));
+
+        let updates = crate::crdt::outgoing_state(a.lib.log(), evidence).unwrap();
+        assert!(!updates.is_empty());
+        b.lib.apply_remote_batch(&updates).unwrap();
+        assert!(matches!(
+            b.lib.log().protection(&book_doc, true).unwrap(),
+            crate::crdt::log::Protection::Sealed
+        ));
+        assert!(!b.root().join("Private/Lab.ink").exists());
+        assert!(
+            matches!(b.lib.create_note("Private", "Later"), Err(Error::Locked)),
+            "protection from {evidence}"
+        );
+        assert!(!b.root().join("Private/Later.md").exists());
+    }
+}
+
 /// E5 (R-03): a notebook missing from the synced list keeps its sealed folder sealed while unlocked, unless someone
 /// decrypted it since its last sealing.
 #[test]

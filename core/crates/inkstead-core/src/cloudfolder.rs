@@ -328,7 +328,7 @@ impl Library {
     /// the last time.
     pub(crate) fn ingest_shared_log(&self) -> Result<()> {
         // A provider can deliver a sealed notebook after its manifest entry, without new records.
-        if self.encrypted_folders_unknown() {
+        if self.encryption_setting_unreadable() {
             self.forget_tree();
         }
         let Some(cf) = self.cloud() else {

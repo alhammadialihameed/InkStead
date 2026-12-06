@@ -106,7 +106,7 @@ impl Library {
         self.set_setting(SETTING, &setting.to_json())?;
         self.log()
             .vault()
-            .set_known_folders(setting.folders.clone());
+            .set_known_folders(Some(setting.folders.clone()));
         self.forget_tree();
         self.tree();
         self.write_key_files(setting)
@@ -151,12 +151,7 @@ impl Library {
             }
             Err(error) => return Err(error),
         };
-        vault.set_known_folders(
-            setting
-                .as_ref()
-                .map(|s| s.folders.clone())
-                .unwrap_or_default(),
-        );
+        vault.set_known_folders(setting.as_ref().map(|setting| setting.folders.clone()));
         let recipient = setting
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
@@ -596,7 +591,13 @@ impl Library {
         if is_encrypted_path(&rel) {
             return Ok(true);
         }
-        Ok(self.encrypted_folder_ids()?.iter().any(|id| {
+        let ids = match self.encrypted_folder_ids() {
+            Err(Error::EncryptionSettingUnreadable) if self.in_encrypted_folder(&rel) => {
+                return Ok(true);
+            }
+            result => result?,
+        };
+        Ok(ids.iter().any(|id| {
             ItemId::parse(id)
                 .ok()
                 .and_then(|id| self.tree().path(&id).map(|p| p == rel))
@@ -604,18 +605,12 @@ impl Library {
         }))
     }
 
-    /// The encrypted folders' ids. With a setting that can't be read, the last known ones (EN-1); before any good
-    /// read, `EncryptionSettingUnreadable`.
+    /// The folder ids explicitly listed by the synced setting.
     fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
-        match self.encryption_setting() {
-            Ok(s) => Ok(s.map(|s| s.folders).unwrap_or_default()),
-            Err(Error::EncryptionSettingUnreadable) => self
-                .log()
-                .vault()
-                .known_folders()
-                .ok_or(Error::EncryptionSettingUnreadable),
-            Err(e) => Err(e),
-        }
+        Ok(self
+            .encryption_setting()?
+            .map(|setting| setting.folders)
+            .unwrap_or_default())
     }
 
     /// The item paths of the encrypted notebooks.
@@ -641,9 +636,19 @@ impl Library {
         self.log().vault().folders_unknown()
     }
 
-    /// The item paths of the encrypted folders.
+    pub(crate) fn encryption_setting_unreadable(&self) -> bool {
+        self.log().vault().is_setting_unreadable()
+    }
+
+    /// The explicitly configured folders. Inferred protection can prevent a plain write,
+    /// but reconciling existing files uses the folders named by a readable setting.
     pub(crate) fn encrypted_folder_paths(&self) -> Vec<String> {
-        let ids = self.encrypted_folder_ids().unwrap_or_default();
+        let ids = match self.encrypted_folder_ids() {
+            Err(Error::EncryptionSettingUnreadable) => {
+                self.log().vault().known_folders().unwrap_or_default()
+            }
+            result => result.unwrap_or_default(),
+        };
         let tree = self.tree();
         ids.iter()
             .filter_map(|id| ItemId::parse(id).ok())
@@ -660,36 +665,59 @@ impl Library {
             .in_encrypted_folder(&paths::fs_path(self.root(), rel))
     }
 
-    /// The folder evidence used by the vault. When no stored setting has been
-    /// readable, a sealed note or notebook anywhere below a top-level folder
-    /// means that folder may be encrypted. The library root cannot be encrypted.
+    /// An unreadable setting leaves the last known folders protected. A sealed descendant
+    /// shows that a top-level folder may also require protection. The root cannot be encrypted.
     pub(crate) fn folders_for_protection(
         &self,
         tree: &crate::manifest::Tree,
     ) -> Result<Vec<String>> {
         match self.encrypted_folder_ids() {
-            Err(Error::EncryptionSettingUnreadable) => Ok(tree
-                .paths
-                .iter()
-                .filter_map(|(id, path)| {
-                    let (folder, _) = path.split_once('/')?;
-                    let entry = tree.entry(id)?;
-                    let sealed = match entry.kind {
-                        ItemKind::Note => is_encrypted_path(path),
-                        ItemKind::Notebook => {
-                            super::files::sealed_book_on_disk(&paths::fs_path(self.root(), path))
-                        }
-                        _ => false,
-                    };
-                    sealed.then_some(folder)
-                })
-                .filter_map(|folder| tree.id_at(folder))
-                .map(|id| id.to_string())
-                .collect::<HashSet<_>>()
-                .into_iter()
-                .collect()),
-            result => result,
+            Err(Error::EncryptionSettingUnreadable) => {}
+            result => return result,
         }
+        let mut folders: HashSet<_> = self
+            .log()
+            .vault()
+            .known_folders()
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        let mut candidates = Vec::new();
+        for (id, path) in &tree.paths {
+            let Some(folder) = path.split_once('/').and_then(|(name, _)| tree.id_at(name)) else {
+                continue;
+            };
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let (sealed_file, doc) = match entry.kind {
+                ItemKind::Note => (is_encrypted_path(path), Some(note_doc_id(id))),
+                ItemKind::Notebook => (
+                    super::files::sealed_book_on_disk(&paths::fs_path(self.root(), path)),
+                    entry.notebook.as_ref().map(|id| format!("book:{id}")),
+                ),
+                _ => continue,
+            };
+            if sealed_file {
+                folders.insert(folder.to_string());
+            } else if let Some(doc) = doc {
+                candidates.push((folder, doc));
+            }
+        }
+        if !candidates.is_empty() {
+            let decisions = self
+                .log()
+                .recorded_protections(candidates.iter().map(|(_, doc)| doc.as_str()))
+                .unwrap_or_else(|_| vec![Protection::Pending; candidates.len()]);
+            folders.extend(
+                candidates
+                    .into_iter()
+                    .zip(decisions)
+                    .filter(|(_, protection)| *protection != Protection::Plain)
+                    .map(|((folder, _), _)| folder.to_string()),
+            );
+        }
+        Ok(folders.into_iter().collect())
     }
 
     /// Encrypts a Markdown note, or every Markdown note in a folder (and

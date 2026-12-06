@@ -428,9 +428,9 @@ impl Vault {
     }
 
     /// EN-1: the encrypted folders of the last setting that could be read.
-    pub(crate) fn set_known_folders(&self, ids: Vec<String>) {
+    pub(crate) fn set_known_folders(&self, ids: Option<Vec<String>>) {
         let mut state = self.write();
-        state.known_folders = Some(ids);
+        state.known_folders = ids;
         state.setting_unreadable = false;
     }
 
@@ -440,6 +440,10 @@ impl Vault {
 
     pub(crate) fn mark_setting_unreadable(&self) {
         self.write().setting_unreadable = true;
+    }
+
+    pub(crate) fn is_setting_unreadable(&self) -> bool {
+        self.read().setting_unreadable
     }
 
     /// EN-1: the setting is unreadable and none was read before in this process, so the encrypted folders aren't
