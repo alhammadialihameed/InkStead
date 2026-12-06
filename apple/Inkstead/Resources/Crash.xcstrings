@@ -346,25 +346,25 @@
         }
       }
     },
-    "Email address (empty: Inkstead)" : {
+    "Email address" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عنوان البريد الإلكتروني (فارغ: Inkstead)"
+            "value" : "عنوان البريد الإلكتروني"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Email address (empty: Inkstead)"
+            "value" : "Email address"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "E-mailadres (leeg: Inkstead)"
+            "value" : "E-mailadres"
           }
         }
       }

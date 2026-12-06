@@ -25,7 +25,7 @@
     <string name="crash_dest_inkstead">Inkstead crash server</string>
     <string name="crash_dest_email">Email</string>
     <string name="crash_dest_custom">My own server (GlitchTip or Sentry)</string>
-    <string name="crash_email_hint">Email address (empty: Inkstead)</string>
+    <string name="crash_email_hint">Email address</string>
     <string name="crash_dsn_hint">DSN, such as https://key@crash.example.org/1</string>
     <string name="crash_invalid">That address doesn\'t look right.</string>
     <string name="crash_saved_reports">Saved reports</string>

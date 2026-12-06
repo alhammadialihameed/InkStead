@@ -31,12 +31,39 @@ class CrashTest {
         val mail = CrashEndpoint(CrashEndpoint.Kind.Email, "me@example.org")
         assertEquals("mailto:me@example.org", mail.value())
         assertEquals(mail, CrashEndpoint.parse(mail.value()))
+        assertEquals(CrashEndpoint(CrashEndpoint.Kind.Email), CrashEndpoint.parse("mailto:"))
+        assertEquals(CrashEndpoint(CrashEndpoint.Kind.Email), CrashEndpoint.parse("email"))
         val custom = CrashEndpoint(CrashEndpoint.Kind.Custom, "https://key@crash.example.org/4")
         assertEquals(custom, CrashEndpoint.parse(custom.value()))
         assertTrue(custom.valid)
         assertFalse(CrashEndpoint(CrashEndpoint.Kind.Custom, "https://crash.example.org/4").valid)
-        assertTrue(CrashEndpoint(CrashEndpoint.Kind.Email).valid)
+        assertTrue(mail.valid)
+        assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email).valid)
+        assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email, "   ").valid)
         assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email, "nobody").valid)
+
+        val builtInEmailSupport = object : CrashSupport {
+            override fun install(dir: String, context: CrashContext, nowMs: Long): CrashService = error("unused")
+            override fun log(event: String, code: String?) = Unit
+            override val hasBuiltInServer: Boolean = false
+            override fun isEndpointValid(endpoint: CrashEndpoint): Boolean =
+                endpoint.kind == CrashEndpoint.Kind.Email && (endpoint.address.isBlank() || '@' in endpoint.address)
+            override fun testPanic() = Unit
+        }
+        assertTrue(CrashEndpoint(CrashEndpoint.Kind.Email).isValid(builtInEmailSupport))
+        assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email, "nobody").isValid(builtInEmailSupport))
+
+        val brokenNativeSupport = object : CrashSupport {
+            override fun install(dir: String, context: CrashContext, nowMs: Long): CrashService = error("unused")
+            override fun log(event: String, code: String?) = Unit
+            override val hasBuiltInServer: Boolean = false
+            override fun isEndpointValid(endpoint: CrashEndpoint): Boolean = throw UnsatisfiedLinkError("no native lib")
+            override fun testPanic() = Unit
+        }
+        assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email).isValid(brokenNativeSupport))
+        assertTrue(mail.isValid(brokenNativeSupport))
+        assertFalse(CrashEndpoint(CrashEndpoint.Kind.Email).isValid(null))
+        assertTrue(mail.isValid(null))
     }
 
     @Test

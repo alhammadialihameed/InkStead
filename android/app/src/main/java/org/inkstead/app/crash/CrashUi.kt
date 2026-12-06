@@ -241,7 +241,7 @@ fun CrashSettingsSection() {
                 Choice(label, endpoint.kind == kind, "crashEndpoint-${kind.name}") {
                     endpoint = CrashEndpoint(kind, if (kind == endpoint.kind) address else "")
                     address = endpoint.address
-                    CrashCenter.setEndpoint(context, endpoint)
+                    if (endpoint.valid) CrashCenter.setEndpoint(context, endpoint)
                 }
             }
             if (endpoint.kind != CrashEndpoint.Kind.Inkstead) {
