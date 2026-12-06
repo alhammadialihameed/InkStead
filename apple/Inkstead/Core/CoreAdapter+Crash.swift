@@ -42,6 +42,17 @@ enum CrashCore {
         #endif
     }
 
+    /// Whether the endpoint has a valid destination according to the core
+    /// (including any build-configured `INKSTEAD_CRASH_EMAIL`), or `nil`
+    /// when the core is not linked.
+    static func endpointValid(_ endpoint: CrashEndpoint) -> Bool? {
+        #if canImport(InksteadCore)
+        crashEndpointValid(endpoint: endpoint.ffi)
+        #else
+        nil
+        #endif
+    }
+
     static var canPanic: Bool { CoreBridge.isLinked }
 
     /// A deliberate panic in the core, for the developer row.

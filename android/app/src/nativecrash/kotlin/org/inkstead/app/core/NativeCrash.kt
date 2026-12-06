@@ -18,6 +18,7 @@ import org.inkstead.core.CrashEndpointKind
 import org.inkstead.core.CrashLaunchAction as FfiCrashLaunchAction
 import org.inkstead.core.CrashReports
 import org.inkstead.core.CrashSetting as FfiCrashSetting
+import org.inkstead.core.crashEndpointValid
 import org.inkstead.core.crashHasBuiltInServer
 import org.inkstead.core.crashLog
 import org.inkstead.core.crashTestPanic
@@ -43,6 +44,8 @@ object NativeCrash : CrashSupport {
     override fun log(event: String, code: String?) = crashLog(event, code)
 
     override val hasBuiltInServer: Boolean get() = crashHasBuiltInServer()
+
+    override fun isEndpointValid(endpoint: CrashEndpoint): Boolean = crashEndpointValid(endpoint.ffi())
 
     override fun testPanic() = crashTestPanic()
 }
