@@ -335,7 +335,7 @@ inkstead.syncUrl=https://sync.example.org
 
 - Google: in the Google Cloud console make an OAuth client of type Android for the package
   `org.inkstead.app` with the SHA-1 of your signing key, enable the Drive API, and add the
-  `drive.file` and `drive.appdata` scopes to the consent screen. Android clients accept the
+  `drive.appdata` scope to the consent screen. Android clients accept the
   package name as the redirect scheme (`org.inkstead.app:/oauth`).
 - OneNote import (ORG-19): Import › OneNote › Sign in with Microsoft uses `inkstead.onenoteClientId`, else the
   OneDrive id. The Entra app needs the delegated permission `Notes.Read` and the redirect URI

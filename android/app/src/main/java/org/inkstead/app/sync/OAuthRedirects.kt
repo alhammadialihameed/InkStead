@@ -53,3 +53,10 @@ object OneNoteRedirects {
         }
     }
 }
+
+/**
+ * Routes an incoming custom-scheme redirect from [OAuthRedirectActivity] to OneNote import or
+ * cloud sync, never both. Returns whether either channel accepted [url].
+ */
+internal fun routeOAuthRedirect(url: String?): Boolean =
+    OneNoteRedirects.deliver(url) || OAuthRedirects.deliver(url)
