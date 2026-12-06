@@ -671,6 +671,9 @@ impl Library {
     pub fn create_notebook_in(&self, parent: &str, title: &str) -> Result<LibraryItem> {
         let _guard = self.lock_tree();
         let (parent, dir) = self.folder_dir(parent)?;
+        // A notebook in an encrypted folder is encrypted right away, which
+        // needs the key and a readable setting.
+        let encrypt = self.check_notebook_arrival_locked(&parent)?;
         let title = nfc(title.trim());
         let name = unique_name(
             &dir,
@@ -678,12 +681,6 @@ impl Library {
             &format!(".{NOTEBOOK_EXTENSION}"),
         )?;
         let rel = paths::join(&parent, &name);
-        // A notebook in an encrypted folder is encrypted right away, which
-        // needs the key.
-        let encrypt = self.in_encrypted_folder(&rel);
-        if encrypt && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
         let notebook = Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
         self.register_new(&rel, ItemKind::Notebook, Some(notebook.id().as_str()))?;
         drop(notebook);
@@ -805,11 +802,9 @@ impl Library {
         if parent == item.parent {
             return Ok(item);
         }
-        // Into an encrypted folder: encrypted on arrival, which needs the key.
-        let seal = self.in_encrypted_folder(&parent);
-        if seal && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
+        // Into an encrypted folder: encrypted on arrival, which needs the key
+        // and, for plain notebooks, a readable setting.
+        let seal = self.check_item_arrival_locked(&item, &parent)?;
         let name = paths::name(&item.path);
         let (stem, suffix) = match item.kind {
             ItemKind::Folder => (name.to_owned(), String::new()),
@@ -906,6 +901,7 @@ impl Library {
             return Err(Error::InvalidArgument("not a sample notebook".into()));
         }
         let (parent_path, dir) = self.folder_dir(parent)?;
+        let encrypt = self.check_notebook_arrival_locked(&parent_path)?;
         // Sixteen characters of Crockford base 32, as the apps' copies had.
         const DIGITS: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
         let id: String = crate::sync::crypto::random::<16>()
@@ -919,7 +915,7 @@ impl Library {
         let book = BookFile::parse(book_text.as_bytes(), &target.join(BOOK_FILE))?;
         let doc = crate::doc::notebook::book_doc_id(&book.id);
         let log = self.log();
-        if self.in_encrypted_folder(&parent_path) {
+        if encrypt {
             log.vault().add_sealed_book_key(book.id.as_str());
             log.require_document_write(&doc)?;
             crate::vault::marks::mark_sealed(log, &[book.id.as_str()])?;

@@ -449,6 +449,7 @@ impl Library {
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
         if let Ok(folders) = self.folders_for_protection(&tree) {
+            let folders = folders.all();
             let paths = folders
                 .iter()
                 .filter_map(|id| ItemId::parse(id).ok())
