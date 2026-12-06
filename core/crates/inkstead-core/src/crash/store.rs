@@ -285,13 +285,17 @@ impl CrashStore {
         Ok(sent)
     }
 
-    /// A report as an email for the mail composer. The report stays until
-    /// the app deletes it (it can't know whether the mail went).
+    /// A report as an email for the mail composer. Returns an error when
+    /// neither `endpoint` nor `INKSTEAD_CRASH_EMAIL` provides a recipient.
+    /// The report stays until the app deletes it (it can't know whether the
+    /// mail went).
     pub fn email(&self, id: &str, endpoint: &Endpoint) -> Result<CrashEmail> {
         let report = self.report(id)?;
-        let to = endpoint
-            .email()
-            .unwrap_or_else(|| super::BUILT_IN_EMAIL.to_owned());
+        let to = super::email_for_built_in(endpoint, super::BUILT_IN_EMAIL).ok_or_else(|| {
+            Error::InvalidArgument(
+                "no crash email address is set up; enter one in Settings".to_owned(),
+            )
+        })?;
         Ok(super::send::email(&to, &report))
     }
 
