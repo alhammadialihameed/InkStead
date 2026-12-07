@@ -175,4 +175,82 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
             StubMarkdown.tags(n.text).any { it.lowercase() == t || it.lowercase().startsWith("$t/") }
         }.sortedWith { a, b -> NaturalOrder.compare(title(a), title(b)) }
     }
+
+    fun renameTag(oldTag: String, newTag: String): TagOperationReport =
+        rewriteTag(oldTag, newTag, deduplicate = false)
+
+    fun mergeTags(sourceTag: String, targetTag: String): TagOperationReport =
+        rewriteTag(sourceTag, targetTag, deduplicate = true)
+
+    private fun rewriteTag(fromRaw: String, toRaw: String, deduplicate: Boolean): TagOperationReport {
+        val from = TagActions.clean(fromRaw)
+        val to = TagActions.clean(toRaw)
+        require(TagActions.isValid(from)) { "Invalid source tag." }
+        require(TagActions.isValid(to)) { "Invalid target tag." }
+        val fromLower = from.lowercase()
+        val toLower = to.lowercase()
+        if (deduplicate) {
+            require(toLower != fromLower && !toLower.startsWith("$fromLower/")) {
+                "Cannot merge a tag into itself or its child."
+            }
+        }
+        var changed = 0
+        var skippedLocked = 0
+        for (note in tree.notes()) {
+            if (StubLockedTitles.hidden(note.path)) {
+                skippedLocked++
+                continue
+            }
+            val updated = replaceTagsInText(note.text, from, to, deduplicate)
+            if (updated != note.text) {
+                note.text = updated
+                note.modifiedMs = System.currentTimeMillis()
+                changed++
+            }
+        }
+        return TagOperationReport(changedNotes = changed, skippedLockedNotes = skippedLocked)
+    }
+
+    fun removeTagFromNote(path: String, tagRaw: String): Boolean {
+        val tag = TagActions.clean(tagRaw)
+        require(TagActions.isValid(tag)) { "Invalid tag." }
+        val node = tree.find(path) ?: throw NoSuchElementException("No note $path")
+        require(node.kind == ItemKind.Note) { "$path is not a note" }
+        val updated = removeExactTagFromText(node.text, tag)
+        if (updated == node.text) return false
+        node.text = updated
+        node.modifiedMs = System.currentTimeMillis()
+        return true
+    }
+
+    private fun replaceTagsInText(text: String, from: String, to: String, deduplicate: Boolean): String {
+        val fromLower = from.lowercase()
+        val seen = linkedSetOf<String>()
+        val tagRegex = Regex("(?<![\\p{L}\\p{N}_/])#([\\p{L}\\p{N}_-]+(?:/[\\p{L}\\p{N}_-]+)*)")
+        return tagRegex.replace(text) { m ->
+            val current = m.groupValues[1]
+            val lower = current.lowercase()
+            val mapped = when {
+                lower == fromLower -> to
+                lower.startsWith("$fromLower/") -> to + current.substring(from.length)
+                else -> current
+            }
+            if (deduplicate && !seen.add(mapped.lowercase())) {
+                ""
+            } else {
+                "#$mapped"
+            }
+        }.replace(Regex(" {2,}"), " ")
+    }
+
+    private fun removeExactTagFromText(text: String, tag: String): String {
+        val targetLower = tag.lowercase()
+        val tagRegex = Regex("(?<![\\p{L}\\p{N}_/])#([\\p{L}\\p{N}_-]+(?:/[\\p{L}\\p{N}_-]+)*)")
+        val replaced = tagRegex.replace(text) { m ->
+            if (m.groupValues[1].equals(targetLower, ignoreCase = true)) "" else m.value
+        }
+        return replaced.lines().joinToString("\n") { line ->
+            line.replace(Regex(" {2,}"), " ").trimEnd()
+        }
+    }
 }

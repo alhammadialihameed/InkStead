@@ -15,7 +15,7 @@ sealed interface Place {
 
     /** A library folder; "" is All notes. */
     data class Folder(val path: String) : Place
-    data class Tag(val tag: String) : Place
+    data class Tag(val tag: String, val board: Boolean = false) : Place
     data object Search : Place
     data object Recent : Place
     data object Pinned : Place
@@ -31,7 +31,7 @@ sealed interface Place {
     fun encode(): String = when (this) {
         Home -> "home"
         is Folder -> "folder:$path"
-        is Tag -> "tag:$tag"
+        is Tag -> if (board) "tag-board:$tag" else "tag:$tag"
         Search -> "search"
         Recent -> "recent"
         Pinned -> "pinned"
@@ -49,6 +49,7 @@ sealed interface Place {
         fun decode(value: String?): Place = when {
             value == null -> AllNotes
             value.startsWith("folder:") -> Folder(value.removePrefix("folder:"))
+            value.startsWith("tag-board:") -> Tag(value.removePrefix("tag-board:"), board = true)
             value.startsWith("tag:") -> Tag(value.removePrefix("tag:"))
             value.startsWith("kb:") -> Knowledge(value.removePrefix("kb:"))
             else -> when (value) {

@@ -83,6 +83,44 @@ object SearchSyntax {
         withTag(withFolder(kindOf(query)?.let { toggleKind(query, it) } ?: query, null), null)
 }
 
+/** Pure helpers for converting between a search bar query and a [SavedSearch] smart folder. */
+object SavedSearchHelper {
+    fun fromQuery(name: String, fullQuery: String, id: String = ""): SavedSearch {
+        val folder = SearchSyntax.folderOf(fullQuery)?.takeIf { it.isNotBlank() }
+        val tag = SearchSyntax.tagOf(fullQuery)?.takeIf { it.isNotBlank() }
+        val kind = SearchSyntax.kindOf(fullQuery)?.takeIf { it.isNotBlank() }
+        val plain = SearchSyntax.withoutFilters(fullQuery).trim()
+        return SavedSearch(
+            id = id,
+            name = name.trim(),
+            query = plain,
+            folder = folder,
+            tag = tag,
+            kind = kind,
+        )
+    }
+
+    /** Reconstructs the full search query string from a [SavedSearch]. */
+    fun toQuery(search: SavedSearch): String {
+        var out = search.query.trim()
+        search.kind?.takeIf { it.isNotBlank() }?.let { out = SearchSyntax.toggleKind(out, it) }
+        search.folder?.takeIf { it.isNotBlank() }?.let { out = SearchSyntax.withFolder(out, it) }
+        search.tag?.takeIf { it.isNotBlank() }?.let { out = SearchSyntax.withTag(out, it) }
+        return out.trim()
+    }
+
+    /** A short human-readable summary of a saved search's query and active filters. */
+    fun summary(search: SavedSearch): String {
+        val parts = buildList {
+            search.query.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+            search.tag?.trim()?.removePrefix("#")?.takeIf { it.isNotEmpty() }?.let { add("#$it") }
+            search.folder?.trim('/')?.takeIf { it.isNotEmpty() }?.let { add(it) }
+            search.kind?.trim()?.takeIf { it.isNotEmpty() }?.let { add("type:$it") }
+        }
+        return parts.joinToString(" · ")
+    }
+}
+
 /**
  * The rows of the quick switcher (ORG-11): the matches in the core's order, then "Create note"
  * last. Create is left out when the query is not a usable name or a note with exactly that name

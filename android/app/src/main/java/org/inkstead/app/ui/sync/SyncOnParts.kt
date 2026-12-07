@@ -189,12 +189,18 @@ private fun Dashes() {
  * or a dot and when it was last seen. [trailing] holds Revoke.
  */
 @Composable
-internal fun DeviceListRow(device: DeviceInfo, now: Long, trailing: @Composable (() -> Unit)? = null) {
+internal fun DeviceListRow(
+    device: DeviceInfo,
+    now: Long,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = Size.hitTarget)
             .padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s2)
             .testTag("device-${device.id}"),

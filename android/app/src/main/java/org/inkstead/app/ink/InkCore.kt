@@ -12,9 +12,11 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TagOperationReport
 import org.inkstead.app.library.TrashEntry
 
 /**
@@ -51,6 +53,10 @@ interface InkCore {
 
     /** Whether [word] is one of the six pairing words (SYN-06 step 10), to check a field while it is typed. */
     fun isPairingWord(word: String): Boolean = org.inkstead.app.library.SyncText.looksLikePairingWord(word)
+
+    /** Deterministic cryptographic fingerprint of a device's public key (SYN-07): 6 groups of 4 uppercase hex chars. */
+    fun deviceFingerprint(deviceId: String): String =
+        org.inkstead.app.library.DeviceFingerprintFormat.stubFingerprint(deviceId)
 
     /** Restores the library from the server with the recovery code (SYN-08). Blocks like [startJoin]. */
     fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
@@ -295,6 +301,29 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 
     /** Items with the tag or a tag nested below it. */
     fun itemsWithTag(tag: String): List<LibraryItem>
+
+    /** Renames a tag and its descendants in accessible Markdown notes. */
+    fun renameTag(oldTag: String, newTag: String): TagOperationReport =
+        throw UnsupportedOperationException("Renaming tags is not available in this build.")
+
+    /** Merges a tag and its descendants into [targetTag], deduplicating resulting tags. */
+    fun mergeTags(sourceTag: String, targetTag: String): TagOperationReport =
+        throw UnsupportedOperationException("Merging tags is not available in this build.")
+
+    /** Removes the exact tag from the note at [path] and returns whether the note changed. */
+    fun removeTagFromNote(path: String, tag: String): Boolean =
+        throw UnsupportedOperationException("Removing tags is not available in this build.")
+
+    /** Lists the searches saved in this library (smart folders). */
+    fun savedSearches(): List<SavedSearch> = emptyList()
+
+    /** Creates a saved search (empty id) or updates an existing one by id. */
+    fun saveSearch(search: SavedSearch): SavedSearch =
+        throw UnsupportedOperationException("Saved searches are not available in this build.")
+
+    /** Deletes a saved search by id. */
+    fun deleteSavedSearch(id: String): Unit =
+        throw UnsupportedOperationException("Saved searches are not available in this build.")
 }
 
 interface InkNotebookHandle {

@@ -5,6 +5,8 @@ package org.inkstead.app.ink
 import org.inkstead.app.library.ChangeKind
 import org.inkstead.app.library.CloudAuthRequest
 import org.inkstead.app.library.CloudProvider
+import org.inkstead.app.library.DeviceDetails
+import org.inkstead.app.library.DeviceFingerprintFormat
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.LibraryChange
@@ -13,8 +15,12 @@ import org.inkstead.app.library.LanPeer
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibrarySync
 import org.inkstead.app.library.LibraryTransports
+import org.inkstead.app.library.MoveServerResult
+import org.inkstead.app.library.MoveSyncServerValidation
 import org.inkstead.app.library.PairingOffer
 import org.inkstead.app.library.PairingRequest
+import org.inkstead.app.library.SyncNotice
+import org.inkstead.app.library.SyncNoticeLevel
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.Transport
@@ -48,6 +54,17 @@ class StubSync(
     private var online = true
     private val settings = HashMap<String, String>()
     private val others = ArrayList<DeviceInfo>()
+    private var joinedMs = 0L
+    private val notices = ArrayDeque<SyncNotice>()
+    private var nextNoticeId = 1L
+
+    /** Tests: simulate an old-server deletion failure on the next move. */
+    @Volatile
+    var failOldServerDeleteMessage: String? = null
+
+    /** Tests: simulate unmovable files on the next move. */
+    @Volatile
+    var stubUnmovableFiles: List<String> = emptyList()
     private var request: PairingRequest? = null
 
     /** Bumped by every offer, so an answer to an older offer is dropped. */
@@ -95,6 +112,7 @@ class StubSync(
         val result = synchronized(this) {
             this.deviceName = deviceName
             this.platform = platform
+            if (joinedMs == 0L) joinedMs = clock()
             if (recovery == null) recovery = randomCode(12)
             status = SyncStatus(
                 state = if (online) SyncState.Online else SyncState.Offline,
@@ -117,6 +135,62 @@ class StubSync(
             offerRound++
             clouds.clear()
             webDav = null
+        }
+        notifyStatus()
+    }
+
+    override fun moveSyncServer(serverUrl: String, inviteToken: String?, deleteFromOldServer: Boolean): MoveServerResult {
+        val result = synchronized(this) {
+            val current = checkOn()
+            val normalized = MoveSyncServerValidation.normalizedUrl(serverUrl)
+                ?: throw IllegalArgumentException("Invalid server address.")
+            if (StubWebDav.needsHttps(normalized)) {
+                recordNoticeLocked(SyncNoticeLevel.Error, "move_failed", "Server must use HTTPS.", normalized)
+                throw IllegalArgumentException("Use an https:// address.")
+            }
+            if (MoveSyncServerValidation.isSameServer(normalized, current.server)) {
+                throw IllegalArgumentException("This is already your current sync server.")
+            }
+            val previous = current.server
+            status = current.copy(
+                state = if (online) SyncState.Online else SyncState.Offline,
+                server = normalized,
+                lastSyncedMs = clock(),
+                message = null,
+            )
+            val deleteErr = if (deleteFromOldServer && previous != null) failOldServerDeleteMessage else null
+            val deleted = deleteFromOldServer && previous != null && deleteErr == null
+            if (deleteErr != null) {
+                recordNoticeLocked(SyncNoticeLevel.Warning, "old_server_delete_failed", "Could not remove copy on old server.", deleteErr)
+            } else {
+                recordNoticeLocked(SyncNoticeLevel.Info, "server_moved", "Moved sync server to $normalized.", previous)
+            }
+            MoveServerResult(
+                previousServer = previous,
+                newServer = normalized,
+                unmovableFiles = stubUnmovableFiles,
+                oldServerDeleted = deleted,
+                oldServerDeleteError = deleteErr,
+                status = decorated(),
+            )
+        }
+        notifyStatus()
+        return result
+    }
+
+    override fun deleteOldSyncServer(oldServerUrl: String) {
+        synchronized(this) {
+            val current = checkOn()
+            val normalized = MoveSyncServerValidation.normalizedUrl(oldServerUrl)
+                ?: throw IllegalArgumentException("Invalid server address.")
+            require(!MoveSyncServerValidation.isSameServer(normalized, current.server)) {
+                "Cannot delete the active sync server."
+            }
+            failOldServerDeleteMessage?.let { msg ->
+                recordNoticeLocked(SyncNoticeLevel.Warning, "old_server_delete_failed", "Could not remove copy on old server.", msg)
+                throw IllegalStateException(msg)
+            }
+            recordNoticeLocked(SyncNoticeLevel.Info, "old_server_deleted", "Removed copy on old server.", normalized)
         }
         notifyStatus()
     }
@@ -157,12 +231,16 @@ class StubSync(
             request = null
             offerRound++
             if (accept) {
+                val id = StubCore.newId("d-stub")
+                val now = clock()
                 others += DeviceInfo(
-                    id = StubCore.newId("d-stub"),
+                    id = id,
                     name = waiting.deviceName,
                     platform = waiting.platform,
-                    lastSeenMs = clock(),
+                    lastSeenMs = now,
                     thisDevice = false,
+                    fingerprint = DeviceFingerprintFormat.stubFingerprint(id),
+                    joinedMs = now,
                 )
                 status = status.copy(deviceCount = 1 + others.size)
             }
@@ -173,8 +251,80 @@ class StubSync(
     @Synchronized
     override fun devices(): List<DeviceInfo> {
         if (!status.isOn) return emptyList()
-        val nearby = if (lanEnabled) listOf(DeviceInfo(id = LAN_PEER, name = LAN_PEER_NAME, platform = "android", lastSeenMs = clock(), thisDevice = false)) else emptyList()
-        return listOf(DeviceInfo(id = THIS_DEVICE, name = deviceName, platform = platform, lastSeenMs = clock(), thisDevice = true)) + others + nearby
+        val now = clock()
+        val nearby = if (lanEnabled) {
+            listOf(
+                DeviceInfo(
+                    id = LAN_PEER,
+                    name = LAN_PEER_NAME,
+                    platform = "android",
+                    lastSeenMs = now,
+                    thisDevice = false,
+                    fingerprint = DeviceFingerprintFormat.stubFingerprint(LAN_PEER),
+                    joinedMs = joinedMs.takeIf { it > 0L } ?: now,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        return listOf(
+            DeviceInfo(
+                id = THIS_DEVICE,
+                name = deviceName,
+                platform = platform,
+                lastSeenMs = now,
+                thisDevice = true,
+                fingerprint = DeviceFingerprintFormat.stubFingerprint(THIS_DEVICE),
+                joinedMs = joinedMs.takeIf { it > 0L } ?: now,
+            ),
+        ) + others + nearby
+    }
+
+    @Synchronized
+    override fun deviceDetails(id: String): DeviceDetails? {
+        if (!status.isOn) return null
+        val device = devices().firstOrNull { it.id == id } ?: return null
+        val current = decorated()
+        return DeviceDetails(
+            id = device.id,
+            name = device.name,
+            platform = device.platform,
+            lastSeenMs = device.lastSeenMs,
+            thisDevice = device.thisDevice,
+            fingerprint = device.fingerprint,
+            joinedMs = device.joinedMs,
+            transports = current.transports,
+            pending = if (device.thisDevice) current.pending else 0,
+            online = device.thisDevice || online,
+        )
+    }
+
+    @Synchronized
+    override fun syncNotices(): List<SyncNotice> = notices.toList()
+
+    override fun clearSyncNotices() {
+        synchronized(this) { notices.clear() }
+        notifyStatus()
+    }
+
+    /** Tests: appends a notice directly so UI and formatting can be verified. */
+    fun addStubNotice(level: SyncNoticeLevel, code: String, message: String, detail: String? = null) {
+        synchronized(this) { recordNoticeLocked(level, code, message, detail) }
+        notifyStatus()
+    }
+
+    private fun recordNoticeLocked(level: SyncNoticeLevel, code: String, message: String, detail: String?) {
+        notices.addFirst(
+            SyncNotice(
+                id = nextNoticeId++,
+                timestampMs = clock(),
+                level = level,
+                code = code,
+                message = message,
+                detail = detail,
+            ),
+        )
+        while (notices.size > 50) notices.removeLast()
     }
 
     override fun revokeDevice(id: String) {

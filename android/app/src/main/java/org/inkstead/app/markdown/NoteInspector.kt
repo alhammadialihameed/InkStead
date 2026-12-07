@@ -215,6 +215,8 @@ fun InfoPanel(
     modifier: Modifier = Modifier,
     onAddProperty: ((String, String) -> Unit)? = null,
     onAddTag: ((String) -> Unit)? = null,
+    /** Flow 3: opens the tag sheet (Rename, Merge, Remove from this note, Board view). */
+    onTagSheet: ((String) -> Unit)? = null,
     /** Info (properties, tags, details) or Links (backlinks and mentions, counted). */
     section: InfoTab = InfoTab.Info,
 ) {
@@ -295,7 +297,12 @@ fun InfoPanel(
                             contentColor = ink.onSurface,
                             shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, ink.outline),
-                            modifier = Modifier.heightIn(min = 32.dp).clickable(role = Role.Button) { onTag(tag) },
+                            modifier = Modifier
+                                .heightIn(min = 32.dp)
+                                .clickable(role = Role.Button) {
+                                    if (onTagSheet != null) onTagSheet(tag) else onTag(tag)
+                                }
+                                .testTag("infoTag-$tag"),
                         ) {
                             Text(isolate(tag), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }

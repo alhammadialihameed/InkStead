@@ -1029,6 +1029,11 @@ private fun AppFrameBody(
                     onDone()
                 }
             },
+            onOpenSavedSearch = { saved ->
+                search.query = org.inkstead.app.library.SavedSearchHelper.toQuery(saved)
+                go(Place.Search)
+                onDone()
+            },
             // #253: the open library and New at the top of the tablet's rail (P3).
             header = {
                 RailHeader(
@@ -1149,6 +1154,9 @@ private fun AppFrameBody(
                     DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
                         workspace.shown = false
                         go(Place.Tag(tag))
+                    }, onTagBoard = { tag ->
+                        workspace.shown = false
+                        go(Place.Tag(tag, board = true))
                     }, onPage = { path, page -> workspace.setPage(path, page) }, onDocument = { workspace.open(it) })
                 }
             }
@@ -1332,10 +1340,17 @@ private fun PlaceContent(
             onPlace = onPlace,
             onOpenSync = onOpenSync,
         )
-        is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
+        is Place.Tag -> TagItemsScreen(
+            repository = repository,
+            tag = place.tag,
+            onOpen = onOpen,
+            initialBoardView = place.board,
+            onTagChanged = { updated -> onPlace(Place.Tag(updated, board = place.board)) },
+            snackbar = snackbar,
+        )
         Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
         Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) }, snackbar = snackbar)
-        Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
+        Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) }, snackbar = snackbar)
         Place.Trash -> TrashScreen(repository, snackbar)
         Place.Pinned -> PinnedScreen(repository, onOpen = onOpen, snackbar = snackbar)
         Place.VoiceNotes -> {
@@ -1480,6 +1495,7 @@ private fun DocScreen(
     openNotebook: (LibraryItem, String?) -> Unit,
     openPath: (String, Int?) -> Unit,
     onTag: (String) -> Unit,
+    onTagBoard: (String) -> Unit,
     onPage: (String, String?) -> Unit,
     onDocument: (OpenDoc) -> Unit,
 ) {
@@ -1505,7 +1521,7 @@ private fun DocScreen(
                 path = doc.path,
                 line = doc.line,
                 dark = dark,
-                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag),
+                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag, onTagBoard = onTagBoard),
             )
             is OpenDoc.Knowledge -> org.inkstead.app.knowledge.KnowledgeDocHost(repository, doc, onClose = onClose, onOpenPath = openPath)
         }

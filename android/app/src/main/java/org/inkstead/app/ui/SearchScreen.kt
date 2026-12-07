@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,7 +75,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Radius
@@ -83,6 +86,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.SavedSearch
+import org.inkstead.app.library.SavedSearchHelper
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.Snippets
 import org.inkstead.app.library.SwitcherRows
@@ -94,8 +99,13 @@ import org.inkstead.app.search.SearchTab
 import org.inkstead.app.search.SourceHit
 import org.inkstead.app.search.SourceResults
 import org.inkstead.app.search.placedOnPages
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkListMenu
+import org.inkstead.inkdesign.InkMenuItem
 import org.inkstead.inkdesign.InkSearchField
+import org.inkstead.inkdesign.InkTextField
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -167,9 +177,17 @@ fun SearchScreen(
     // ORG-20 Find notes: the words the assistant heard, once.
     LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    var savedSearches by remember { mutableStateOf<List<SavedSearch>>(emptyList()) }
+    var savingDialog by remember { mutableStateOf(false) }
+    var editingSaved by remember { mutableStateOf<SavedSearch?>(null) }
+    var savedMenuId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     // The library's tags with their counts, for the Tag filter.
     var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
-    LaunchedEffect(repository.revision) { tags = runCatching { repository.io { tags() } }.getOrDefault(emptyList()) }
+    LaunchedEffect(repository.revision) {
+        tags = runCatching { repository.io { tags() } }.getOrDefault(emptyList())
+        savedSearches = runCatching { repository.io { savedSearches() } }.getOrDefault(emptyList())
+    }
     val focus = remember { FocusRequester() }
     // The field keeps its own selection; coming back to Search puts the cursor at the end.
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
@@ -228,6 +246,24 @@ fun SearchScreen(
             tags = tags,
             shownCount = shown.size,
         )
+        if (query.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.s4)
+                    .padding(bottom = Spacing.s2),
+            ) {
+                InkButton(
+                    text = stringResource(R.string.search_save_action),
+                    onClick = { savingDialog = true },
+                    style = InkButtonStyle.Quiet,
+                    icon = painterResource(R.drawable.ic_bookmark),
+                    modifier = Modifier.testTag("saveSearchButton"),
+                )
+            }
+        }
         repository.indexStatus?.takeIf { !it.ready }?.let { status ->
             Text(
                 stringResource(R.string.search_indexing, status.percent),
@@ -244,11 +280,37 @@ fun SearchScreen(
         if (queue.runs && found != null && queue.closedNotebooks > 0) LockedNote()
         HorizontalDivider(color = ink.outline)
         when {
-            found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
+            found == null && recent.isEmpty() && savedSearches.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
             found == null -> LazyColumn(Modifier.fillMaxSize()) {
-                item { SectionLabel(stringResource(R.string.recent)) }
-                items(recent, key = { it.path }) { item ->
-                    ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
+                if (savedSearches.isNotEmpty()) {
+                    item(key = "savedHeader") { SectionLabel(stringResource(R.string.saved_searches)) }
+                    items(savedSearches, key = { "saved-${it.id}" }) { saved ->
+                        SavedSearchRow(
+                            saved = saved,
+                            menuOpen = savedMenuId == saved.id,
+                            onMenuOpen = { savedMenuId = saved.id },
+                            onMenuDismiss = { savedMenuId = null },
+                            onClick = { query = SavedSearchHelper.toQuery(saved) },
+                            onRename = {
+                                savedMenuId = null
+                                editingSaved = saved
+                            },
+                            onDelete = {
+                                savedMenuId = null
+                                scope.launch {
+                                    runCatching { repository.io { deleteSavedSearch(saved.id) } }
+                                        .onSuccess { repository.changed() }
+                                }
+                            },
+                        )
+                        HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+                    }
+                }
+                if (recent.isNotEmpty()) {
+                    item(key = "recentHeader") { SectionLabel(stringResource(R.string.recent)) }
+                    items(recent, key = { it.path }) { item ->
+                        ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
+                    }
                 }
             }
             shown.isEmpty() -> EmptyState(
@@ -303,6 +365,136 @@ fun SearchScreen(
             }
         }
     }
+
+    if (savingDialog) {
+        SaveSearchDialog(
+            initialName = query.trim(),
+            querySummary = query.trim(),
+            title = stringResource(R.string.search_save_title),
+            confirmLabel = stringResource(R.string.save),
+            onDismiss = { savingDialog = false },
+            onConfirm = { name ->
+                savingDialog = false
+                val draft = SavedSearchHelper.fromQuery(name = name, fullQuery = query)
+                scope.launch {
+                    runCatching { repository.io { saveSearch(draft) } }
+                        .onSuccess { repository.changed() }
+                }
+            },
+        )
+    }
+    editingSaved?.let { saved ->
+        SaveSearchDialog(
+            initialName = saved.name,
+            querySummary = SavedSearchHelper.summary(saved),
+            title = stringResource(R.string.saved_search_rename_title),
+            confirmLabel = stringResource(R.string.rename),
+            onDismiss = { editingSaved = null },
+            onConfirm = { name ->
+                editingSaved = null
+                scope.launch {
+                    runCatching { repository.io { saveSearch(saved.copy(name = name.trim())) } }
+                        .onSuccess { repository.changed() }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SavedSearchRow(
+    saved: SavedSearch,
+    menuOpen: Boolean,
+    onMenuOpen: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val summary = remember(saved) { SavedSearchHelper.summary(saved) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1)
+            .testTag("savedSearch-${saved.id}"),
+    ) {
+        Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f).padding(horizontal = Spacing.s3)) {
+            Text(saved.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (summary.isNotEmpty()) {
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box {
+            InkIconButton(
+                painterResource(R.drawable.ic_more),
+                stringResource(R.string.more_actions),
+                onMenuOpen,
+                modifier = Modifier.testTag("savedSearchMore-${saved.id}"),
+            )
+            InkListMenu(
+                expanded = menuOpen,
+                onDismiss = onMenuDismiss,
+                items = listOf(
+                    InkMenuItem.Action(stringResource(R.string.rename), onRename, icon = painterResource(R.drawable.ic_pencil)),
+                    InkMenuItem.Separator,
+                    InkMenuItem.Action(stringResource(R.string.delete), onDelete, icon = painterResource(R.drawable.ic_trash), danger = true),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SaveSearchDialog(
+    initialName: String,
+    querySummary: String,
+    title: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = stringResource(R.string.saved_search_name_label),
+                    modifier = Modifier.fillMaxWidth().testTag("saveSearchNameField"),
+                )
+                if (querySummary.isNotBlank()) {
+                    Text(
+                        querySummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(
+                confirmLabel,
+                { onConfirm(name.trim()) },
+                style = InkButtonStyle.Quiet,
+                enabled = name.trim().isNotEmpty(),
+                modifier = Modifier.testTag("saveSearchConfirm"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
 }
 
 @Composable

@@ -499,6 +499,9 @@ class InkRepository(
     /** Whether [word] is one of the six pairing words. */
     fun isPairingWord(word: String): Boolean = core.isPairingWord(word)
 
+    /** Deterministic cryptographic fingerprint of a device's public key (SYN-07). */
+    fun deviceFingerprint(deviceId: String): String = core.deviceFingerprint(deviceId)
+
     suspend fun startJoin(offer: String, serverUrl: String?, deviceName: String): Joining =
         beginJoin { dir -> core.startJoin(offer, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
 
