@@ -212,6 +212,59 @@ pub struct TagCount {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TagOperationReport {
+    pub changed_notes: u32,
+    /// Every locked note is counted because its tags cannot be checked.
+    pub skipped_locked_notes: u32,
+}
+
+impl From<core::TagOperationReport> for TagOperationReport {
+    fn from(report: core::TagOperationReport) -> Self {
+        Self {
+            changed_notes: report.changed_notes,
+            skipped_locked_notes: report.skipped_locked_notes,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SavedSearch {
+    /// Empty to create a search. Keep the assigned id to update it.
+    pub id: String,
+    pub name: String,
+    pub query: String,
+    pub folder: Option<String>,
+    pub tag: Option<String>,
+    pub kind: Option<String>,
+}
+
+impl From<core::SavedSearch> for SavedSearch {
+    fn from(search: core::SavedSearch) -> Self {
+        Self {
+            id: search.id,
+            name: search.name,
+            query: search.query,
+            folder: search.folder,
+            tag: search.tag,
+            kind: search.kind,
+        }
+    }
+}
+
+impl From<SavedSearch> for core::SavedSearch {
+    fn from(search: SavedSearch) -> Self {
+        Self {
+            id: search.id,
+            name: search.name,
+            query: search.query,
+            folder: search.folder,
+            tag: search.tag,
+            kind: search.kind,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct NoteProperty {
     pub key: String,
     /// A scalar as text; a list or map as JSON.
@@ -687,12 +740,113 @@ impl InkLibrary {
     pub fn items_with_tag(&self, tag: String) -> Result<Vec<LibraryItem>, InksteadError> {
         self.with(|lib| Ok(items(lib.items_with_tag(&tag)?)))
     }
+
+    /// Renames a tag and its descendants in accessible Markdown notes.
+    pub fn rename_tag(
+        &self,
+        old_tag: String,
+        new_tag: String,
+    ) -> Result<TagOperationReport, InksteadError> {
+        self.with(|lib| {
+            lib.rename_tag(&old_tag, &new_tag)
+                .map(Into::into)
+                .map_err(Into::into)
+        })
+    }
+
+    /// Merges a tag and its descendants, deduplicating the resulting tags.
+    pub fn merge_tags(
+        &self,
+        source_tag: String,
+        target_tag: String,
+    ) -> Result<TagOperationReport, InksteadError> {
+        self.with(|lib| {
+            lib.merge_tags(&source_tag, &target_tag)
+                .map(Into::into)
+                .map_err(Into::into)
+        })
+    }
+
+    /// Removes the exact tag and returns whether the note changed.
+    pub fn remove_tag_from_note(&self, path: String, tag: String) -> Result<bool, InksteadError> {
+        self.with(|lib| lib.remove_tag_from_note(&path, &tag).map_err(Into::into))
+    }
+
+    /// Lists the searches saved in this library.
+    pub fn list_saved_searches(&self) -> Result<Vec<SavedSearch>, InksteadError> {
+        self.with(|lib| {
+            lib.list_saved_searches()
+                .map(|searches| searches.into_iter().map(Into::into).collect())
+                .map_err(Into::into)
+        })
+    }
+
+    /// Creates a search with an empty id or saves it under its existing id.
+    pub fn save_search(&self, search: SavedSearch) -> Result<SavedSearch, InksteadError> {
+        self.with(|lib| {
+            lib.save_search(search.into())
+                .map(Into::into)
+                .map_err(Into::into)
+        })
+    }
+
+    /// Deletes a saved search by id.
+    pub fn delete_saved_search(&self, id: String) -> Result<(), InksteadError> {
+        self.with(|lib| lib.delete_saved_search(&id).map_err(Into::into))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::open_library;
+
+    #[test]
+    fn tag_operations_and_saved_searches_round_trip_through_bindings() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let item = lib.create_note("".into(), "Lesson".into()).unwrap();
+        let note = lib.open_note(item.path.clone()).unwrap();
+        note.replace(0, 0, "#subject/child #destination/child\n".into())
+            .unwrap();
+        note.save().unwrap();
+        let report = lib.rename_tag("subject".into(), "renamed".into()).unwrap();
+        assert_eq!((report.changed_notes, report.skipped_locked_notes), (1, 0));
+        assert_eq!(
+            lib.merge_tags("renamed".into(), "destination".into())
+                .unwrap()
+                .changed_notes,
+            1
+        );
+        assert!(
+            lib.remove_tag_from_note(item.path, "destination/child".into())
+                .unwrap()
+        );
+        assert!(!note.text().contains("#destination/child"));
+
+        let saved = lib
+            .save_search(SavedSearch {
+                id: String::new(),
+                name: "Lesson search".into(),
+                query: "lesson".into(),
+                folder: Some("Courses".into()),
+                tag: Some("subject/child".into()),
+                kind: Some("note".into()),
+            })
+            .unwrap();
+        let updated = lib
+            .save_search(SavedSearch {
+                folder: None,
+                ..saved
+            })
+            .unwrap();
+        assert_eq!(
+            lib.list_saved_searches().unwrap().as_slice(),
+            std::slice::from_ref(&updated)
+        );
+        lib.delete_saved_search(updated.id).unwrap();
+        assert!(lib.list_saved_searches().unwrap().is_empty());
+    }
 
     fn name_sort() -> SortOrder {
         SortOrder {

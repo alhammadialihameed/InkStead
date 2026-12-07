@@ -136,17 +136,76 @@ fn list(map: &yaml_rust2::yaml::Hash, keys: &[&str], split_spaces: bool) -> Vec<
     out
 }
 
+const TAG_KEYS: [&str; 2] = ["tags", "tag"];
+
 /// Tags from the `tags` property (and the legacy `tag`), without `#`.
 pub fn tags(text: &str) -> Vec<String> {
     load(text)
         .map(|map| {
-            list(&map, &["tags", "tag"], true)
+            list(&map, &TAG_KEYS, true)
                 .into_iter()
                 .map(|t| t.trim().trim_start_matches('#').to_owned())
                 .filter(|t| !t.is_empty())
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Rewrites only the tag properties, keeping unrelated YAML and the note body.
+pub(crate) fn rewrite_tags(
+    text: &str,
+    rewrite: impl FnOnce(&[&str]) -> Vec<String>,
+) -> crate::Result<Option<(Range<usize>, String)>> {
+    let Some((range, _)) = front_matter(text) else {
+        return Ok(None);
+    };
+    let Some(mut before) = load(text) else {
+        return Ok(None);
+    };
+    let current = TAG_KEYS.map(|key| list(&before, &[key], true));
+    let tags: Vec<&str> = current.iter().flatten().map(String::as_str).collect();
+    let rewritten = rewrite(&tags);
+    if rewritten == tags {
+        return Ok(None);
+    }
+
+    let mut yaml = text[range.clone()].to_owned();
+    let mut offset = 0;
+    let mut expected = Vec::new();
+    for (key, old) in TAG_KEYS.into_iter().zip(current) {
+        let values = &rewritten[offset..offset + old.len()];
+        offset += old.len();
+        let values: Vec<_> = values.iter().filter(|v| !v.is_empty()).cloned().collect();
+        expected.extend(values.iter().cloned());
+        if values != old {
+            let value = (!values.is_empty()).then_some(super::patch::YamlValue::List(values));
+            yaml = super::patch::set_yaml_key(&yaml, key, value.as_ref());
+        }
+    }
+
+    // Some YAML forms cannot be edited by the line-based property patcher.
+    // In particular, changing an anchored tag list must not affect its aliases.
+    let unsafe_edit =
+        || crate::Error::InvalidArgument("cannot safely edit the note's YAML tags".into());
+    let mut after = match YamlLoader::load_from_str(&yaml)
+        .map_err(|_| unsafe_edit())?
+        .into_iter()
+        .next()
+    {
+        Some(Yaml::Hash(map)) => map,
+        None | Some(Yaml::Null) => Default::default(),
+        _ => return Err(unsafe_edit()),
+    };
+    let actual = list(&after, &TAG_KEYS, true);
+    for key in TAG_KEYS {
+        let key = Yaml::String(key.to_owned());
+        before.remove(&key);
+        after.remove(&key);
+    }
+    if before != after || actual != expected {
+        return Err(unsafe_edit());
+    }
+    Ok(Some((range, yaml)))
 }
 
 /// Other names of the note, from `aliases` (and `alias`).

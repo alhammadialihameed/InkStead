@@ -71,6 +71,7 @@ mod relink;
 mod remote;
 pub mod render;
 pub mod resolve;
+mod saved_searches;
 pub mod secrets;
 pub mod selection;
 pub mod shapes;
@@ -81,6 +82,7 @@ pub mod stickers;
 pub mod study;
 pub mod sync;
 pub mod system_search;
+mod tag_ops;
 pub mod tasks;
 pub mod template;
 pub mod templates;
@@ -130,6 +132,7 @@ pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use mirror::{MirrorAction, MirrorStep, RemoteFile};
 pub use penbox::PenPreset;
+pub use saved_searches::SavedSearch;
 pub use sync::cloud::cloud_auth_start_for_join;
 pub use sync::cloud::davbox::set_webdav_poll_for_test;
 #[doc(hidden)]
@@ -142,6 +145,7 @@ pub use sync::{
     recover_library, start_join,
 };
 pub use sync::{start_join_from_cloud, start_join_from_folder, start_join_from_webdav};
+pub use tag_ops::TagOperationReport;
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

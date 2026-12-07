@@ -354,6 +354,21 @@ impl Note {
         let _ = self.replace_locked(&mut inner, start, len, insert, origin);
     }
 
+    /// Computes and applies edits against the same snapshot of the note.
+    pub(crate) fn edit_text(
+        &self,
+        edit: impl FnOnce(&str) -> Result<Vec<crate::merge::Edit>>,
+    ) -> Result<bool> {
+        let mut inner = self.lock();
+        let text = inner.body.get_string(&inner.state.doc.transact());
+        let edits = edit(&text)?;
+        if edits.is_empty() {
+            return Ok(false);
+        }
+        Self::edit_locked(&mut inner, edits, origin::LOCAL_UI);
+        Ok(true)
+    }
+
     /// Applies several replacements (UTF-16 start, length, new text, all
     /// against the current text and not overlapping) in one transaction.
     pub(crate) fn apply_edits(
