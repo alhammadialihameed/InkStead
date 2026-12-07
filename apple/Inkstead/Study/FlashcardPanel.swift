@@ -10,6 +10,8 @@ struct FlashcardPanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.inkColors) private var colors
     @State private var decks: [String] = []
+    @State private var unreadQuestion: InkSelectionInfo?
+    @FocusState private var questionFocused: Bool
     /// On the iPhone the inspector is a sheet: it drops to a peek while Select on page waits for a lasso (F10).
     @State private var detent = PresentationDetent.medium
     private let written = ScratchModel()
@@ -73,8 +75,19 @@ struct FlashcardPanel: View {
                     }
                     InkToggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
                     if draft.convertQuestion {
-                        InkTextField(Text(verbatim: SL.tr("Recognized text, check it before saving")), text: binding(\.questionText), kind: .multiline)
-                            .task(id: draft.question?.selection) { await recognizeQuestion() }
+                        if let selection = draft.question?.selection, unreadQuestion == selection, draft.questionText.isEmpty, !questionFocused {
+                            Text(s: "Handwriting can’t be read").foregroundStyle(colors.onSurfaceMuted)
+                            InkButton(SL.tr("Question as text"), systemImage: "keyboard", variant: .secondary) {
+                                unreadQuestion = nil
+                                questionFocused = true
+                            }
+                            .accessibilityIdentifier("card.questionAsText")
+                        }
+                        InkTextField(
+                            Text(s: "Question"), text: binding(\.questionText), kind: .multiline, focus: $questionFocused
+                        )
+                        .accessibilityIdentifier("card.questionText")
+                        .task(id: draft.question?.selection) { await recognizeQuestion() }
                     }
                     section(SL.tr("Answer")) {
                         InkSegmentedControl(Text(s: "Answer"), selection: binding(\.answerMode), segments: [
@@ -161,7 +174,9 @@ struct FlashcardPanel: View {
                     Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
+                .disabled(!draft.ready || draft.saving
+                          || (draft.convertQuestion && draft.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                          || (draft.answerMode == .write && written.isEmpty))
                 .accessibilityIdentifier("card.save")
             }
             .padding(Tokens.Spacing.s4)
@@ -217,9 +232,21 @@ struct FlashcardPanel: View {
     }
 
     private func recognizeQuestion() async {
-        guard let image = model.cardDraft?.question?.image, model.cardDraft?.questionText.isEmpty == true else { return }
-        let text = await NotebookEditorModel.readText(image)
-        model.cardDraft?.questionText = text
+        unreadQuestion = nil
+        guard let question = model.cardDraft?.question, model.cardDraft?.questionText.isEmpty == true else { return }
+        let text: String
+        if let image = question.image {
+            text = await NotebookEditorModel.readText(image)
+        } else {
+            text = ""
+        }
+        guard !Task.isCancelled, var draft = model.cardDraft,
+              draft.question?.selection == question.selection else { return }
+        if draft.acceptQuestionRecognition(text) {
+            unreadQuestion = question.selection
+        } else {
+            model.cardDraft = draft
+        }
     }
 
     /// Deck files in `Flashcards/`, the notebook's own first.
@@ -231,6 +258,17 @@ struct FlashcardPanel: View {
             files.append(entry.path)
         }
         decks = files
+    }
+}
+
+extension CardDraft {
+    /// Returns true when the panel should offer manual entry.
+    mutating func acceptQuestionRecognition(_ text: String) -> Bool {
+        guard convertQuestion, questionText.isEmpty else { return false }
+        let recognized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !recognized.isEmpty else { return true }
+        questionText = recognized
+        return false
     }
 }
 
@@ -417,10 +455,37 @@ struct TapeCard: View {
         InkButton(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle") { model.occlusionFromTape() }
         .fixedSize()
         .accessibilityIdentifier("tape.make")
-        InkButton(variant: .secondary) { model.peelAllTape() } label: {
-            Text(s: model.peeledTape >= model.tapeStrips && model.tapeStrips > 0 ? "Put all back" : "Peel all")
+        InkButton(variant: .secondary) {
+            if model.peeledTape >= model.tapeStrips {
+                model.coverAllTape()
+            } else {
+                model.peelAllTape()
+            }
+        } label: {
+            Text(s: model.peeledTape >= model.tapeStrips ? "Cover all" : "Peel all")
         }
         .fixedSize()
         .accessibilityIdentifier("tape.peelAll")
+        InkMenuButton {
+            InkMenuItemButton(Text(s: "Peel all"), systemImage: "eye") {
+                model.canvas?.pageView.setAllTape(open: true)
+            }
+            .disabled(model.peeledTape >= model.tapeStrips)
+            InkMenuItemButton(Text(s: "Cover all"), systemImage: "eye.slash", action: model.coverAllTape)
+                .disabled(model.peeledTape == 0)
+                .accessibilityIdentifier("tape.coverAll")
+            TapeStyleMenu(model: model)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+        }
+        .accessibilityLabel(Text(s: "Tape options"))
+        .accessibilityIdentifier("tape.menu")
+    }
+}
+
+extension NotebookEditorModel {
+    func coverAllTape() {
+        canvas?.pageView.setAllTape(open: false)
     }
 }

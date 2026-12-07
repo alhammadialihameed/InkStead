@@ -27,7 +27,11 @@ extension StudyTimer {
 
     /// What VoiceOver says for the ring and the pill: "18:42 left, Block 2 of 4".
     func spoken(_ seconds: Int) -> String {
-        SL.tr("\(InkTimerText.format(seconds)) left, \(subtitle)")
+        let time = InkTimerText.format(seconds)
+        if state.phase == StudyTimerPreset.stopwatch.rawValue {
+            return SL.tr("\(time) elapsed, \(subtitle)")
+        }
+        return SL.tr("\(time) left, \(subtitle)")
     }
 }
 
@@ -53,8 +57,28 @@ struct StudyTimerBarItem: View {
     }
 }
 
+enum StudyTimerPreset: String, CaseIterable {
+    case focus
+    case shortBreak = "short-break"
+    case longBreak = "long-break"
+    case stopwatch
+
+    func title(settings: TimerSettingsInfo) -> String {
+        switch self {
+        case .focus: SL.tr("Focus \(settings.focusMin)")
+        case .shortBreak: SL.tr("Break \(settings.shortMin)")
+        case .longBreak: SL.tr("Long \(settings.longMin)")
+        case .stopwatch: SL.tr("Stopwatch")
+        }
+    }
+}
+
 /// The timer panel: the ring and what to do with the timer.
 struct StudyTimerPanel: View {
+    var library: LibraryBackend?
+
+    @State private var subject: String?
+    @State private var tags: [TagInfo] = []
     @State private var timer = StudyTimer.shared
     @State private var focus = FocusMode.shared
     @Environment(\.dismiss) private var dismiss
@@ -66,19 +90,21 @@ struct StudyTimerPanel: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Tokens.Spacing.s6) {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let seconds = timer.display(at: context.date)
-                        InkStudyTimer(progress: timer.isVisible ? timer.progress(seconds) : 0,
-                                      time: Text(verbatim: InkTimerText.format(seconds)),
-                                      label: Text(verbatim: timer.subtitle),
-                                      spoken: Text(verbatim: timer.spoken(seconds)),
-                                      side: typeSize.isAccessibilitySize ? 260 : 200)
-                        .onChange(of: seconds) { _, value in
-                            let s = timer.state
-                            if value == 0 && s.running && !s.paused && s.phase != "stopwatch" { timer.tick() }
+                    if timer.isVisible {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let seconds = timer.display(at: context.date)
+                            InkStudyTimer(progress: timer.isVisible ? timer.progress(seconds) : 0,
+                                          time: Text(verbatim: InkTimerText.format(seconds)),
+                                          label: Text(verbatim: timer.subtitle),
+                                          spoken: Text(verbatim: timer.spoken(seconds)),
+                                          side: typeSize.isAccessibilitySize ? 260 : 200)
+                            .onChange(of: seconds) { _, value in
+                                let s = timer.state
+                                if value == 0 && s.running && !s.paused && s.phase != "stopwatch" { timer.tick() }
+                            }
                         }
+                        .padding(.top, Tokens.Spacing.s4)
                     }
-                    .padding(.top, Tokens.Spacing.s4)
                     controls
                 }
                 .padding(Tokens.Spacing.s6)
@@ -95,6 +121,10 @@ struct StudyTimerPanel: View {
             }
         }
         .accessibilityIdentifier("timer.panel")
+        .task {
+            guard let library else { return }
+            tags = await Task.detached { (try? library.tags()) ?? [] }.value
+        }
     }
 
     @ViewBuilder
@@ -108,21 +138,41 @@ struct StudyTimerPanel: View {
                 }
                 .accessibilityIdentifier("timer.pause")
                 HStack(spacing: Tokens.Spacing.s3) {
-                    InkButton(variant: .secondary) { timer.skip() } label: {
-                        SLabel("Skip to the next phase", systemImage: "forward.end").frame(maxWidth: .infinity)
+                    if s.phase != StudyTimerPreset.stopwatch.rawValue {
+                        InkButton(variant: .secondary) { timer.skip() } label: {
+                            SLabel("Skip to the next phase", systemImage: "forward.end").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("timer.skip")
                     }
-                    .accessibilityIdentifier("timer.skip")
                     InkButton(variant: .secondary, role: .destructive) { timer.stop() } label: {
                         SLabel("Stop timer", systemImage: "stop").frame(maxWidth: .infinity)
                     }
                     .accessibilityIdentifier("timer.stop")
                 }
             } else {
-                let next = s.next.isEmpty ? "focus" : s.next
-                InkButton(variant: .primary) { timer.start(next, subject: s.subject) } label: {
-                    Text(SL.tr("Start \(StudyTimer.phaseTitle(next))")).frame(maxWidth: .infinity)
+                let activeSubject = subject ?? s.subject
+                if !tags.isEmpty || !s.subject.isEmpty {
+                    subjectPicker(activeSubject, current: s.subject)
                 }
-                .accessibilityIdentifier("timer.start")
+                if s.next.isEmpty {
+                    ForEach(StudyTimerPreset.allCases, id: \.self) { preset in
+                        InkButton(variant: preset == .focus ? .primary : .secondary) {
+                            timer.start(preset.rawValue, subject: activeSubject)
+                            subject = nil
+                        } label: {
+                            Text(verbatim: preset.title(settings: timer.settings)).frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("timer.preset.\(preset.rawValue)")
+                    }
+                } else {
+                    InkButton(variant: .primary) {
+                        timer.start(s.next, subject: activeSubject)
+                        subject = nil
+                    } label: {
+                        Text(SL.tr("Start \(StudyTimer.phaseTitle(s.next))")).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("timer.start")
+                }
             }
             // Focus mode is for the iPad; on the iPhone the system's Focus does this (F3).
             if sizeClass != .compact {
@@ -136,5 +186,25 @@ struct StudyTimerPanel: View {
             }
         }
         .frame(maxWidth: 420)
+    }
+
+    private func subjectPicker(_ selected: String, current: String) -> some View {
+        InkMenuButton {
+            InkMenuItemButton(Text(s: "No subject")) { subject = "" }
+            if !current.isEmpty, !tags.contains(where: { "#" + $0.tag == current }) {
+                InkMenuItemButton(StudyTimer.subjectName(current)) { subject = current }
+            }
+            ForEach(tags) { tag in
+                InkMenuItemButton("#" + tag.tag) { subject = "#" + tag.tag }
+            }
+        } label: {
+            Label {
+                Text(verbatim: selected.isEmpty ? SL.tr("No subject") : StudyTimer.subjectName(selected))
+            } icon: {
+                Image(systemName: "tag")
+            }
+            .frame(minHeight: Tokens.Size.hitTarget)
+        }
+        .accessibilityIdentifier("timer.subject")
     }
 }

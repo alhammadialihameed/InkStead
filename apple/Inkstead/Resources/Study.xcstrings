@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ elapsed, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ elapsed, %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ verstreken, %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقضى %@، %@"
+          }
+        }
+      }
+    },
     "%@ a day on average": {
       "extractionState": "manual",
       "localizations": {
@@ -2358,6 +2381,29 @@
         }
       }
     },
+    "Break %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauze %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استراحة %lld"
+          }
+        }
+      }
+    },
     "Break is over": {
       "extractionState": "manual",
       "localizations": {
@@ -2634,6 +2680,29 @@
         }
       }
     },
+    "Color and pattern…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color and pattern…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleur en patroon…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اللون والنمط…"
+          }
+        }
+      }
+    },
     "Compare with the answer, then grade yourself.": {
       "extractionState": "manual",
       "localizations": {
@@ -2745,6 +2814,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "يُحتسب مراجعة"
+          }
+        }
+      }
+    },
+    "Cover all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover all"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles bedekken"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أعد تغطية الكل"
           }
         }
       }
@@ -3255,6 +3347,29 @@
         }
       }
     },
+    "Focus %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تركيز %lld"
+          }
+        }
+      }
+    },
     "Focus block done": {
       "extractionState": "manual",
       "localizations": {
@@ -3481,6 +3596,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "خط اليد"
+          }
+        }
+      }
+    },
+    "Handwriting can’t be read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwriting can’t be read"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het handschrift is onleesbaar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة خط اليد"
           }
         }
       }
@@ -3964,6 +4102,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "أقل"
+          }
+        }
+      }
+    },
+    "Long %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lange pauze %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استراحة طويلة %lld"
           }
         }
       }
@@ -5165,6 +5326,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "سؤال وجواب"
+          }
+        }
+      }
+    },
+    "Question as text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question as text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vraag als tekst"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السؤال كنص"
           }
         }
       }
@@ -6794,6 +6978,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "شريط"
+          }
+        }
+      }
+    },
+    "Tape options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tape options"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tape-opties"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خيارات الشريط"
           }
         }
       }
