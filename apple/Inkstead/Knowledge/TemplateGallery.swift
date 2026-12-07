@@ -25,9 +25,285 @@ enum TemplatePreviewLine: Equatable {
     case text(Double)
 }
 
+/// A built-in starter template offered alongside the user's templates folder (`3:md-gallery`).
+struct BuiltInTemplate: Identifiable, Equatable {
+    let id: String
+    /// English display name (also a key in Knowledge.xcstrings).
+    let name: String
+    let source: String
+
+    var localizedName: String { KL.tr(String.LocalizationValue(name)) }
+}
+
 enum TemplateGallery {
     /// The chip for templates at the top of the templates folder.
     static let mine = "\u{1}mine"
+    /// Prefix for built-in starter template identifiers.
+    static let builtInPrefix = "builtin:"
+
+    /// Built-in starter templates (`3:md-gallery`).
+    static let builtIns: [BuiltInTemplate] = [
+        BuiltInTemplate(
+            id: "builtin:daily-note",
+            name: "Daily note",
+            source: """
+            ---
+            date: {{date}}
+            tags: [daily]
+            ---
+            # {{date}}
+
+            ## Plan
+            - [ ] {{cursor}}
+
+            ## Log
+
+            ## Links
+            """
+        ),
+        BuiltInTemplate(
+            id: "builtin:lecture-cornell",
+            name: "Lecture notes (Cornell)",
+            source: """
+            ---
+            course: {{prompt:Course}}
+            date: {{date}}
+            tags: [lecture]
+            ---
+            # {{title}}
+
+            ## Cues
+            - 
+
+            ## Notes
+            {{cursor}}
+
+            > [!summary] Summary
+            > 
+            """
+        ),
+        BuiltInTemplate(
+            id: "builtin:meeting",
+            name: "Meeting",
+            source: """
+            ---
+            date: {{date}}
+            tags: [meeting]
+            ---
+            # {{title}}
+
+            ## Agenda
+            - {{cursor}}
+
+            ## Notes
+
+            ## Actions
+            - [ ] 
+            """
+        ),
+        BuiltInTemplate(
+            id: "builtin:book-notes",
+            name: "Book notes",
+            source: """
+            ---
+            author: {{prompt:Author}}
+            date: {{date}}
+            tags: [book]
+            ---
+            # {{title}}
+
+            ## Key ideas
+            - {{cursor}}
+
+            ## Quotes
+            > 
+
+            ## Takeaways
+            """
+        ),
+        BuiltInTemplate(
+            id: "builtin:weekly-review",
+            name: "Weekly review",
+            source: """
+            ---
+            date: {{date}}
+            tags: [weekly]
+            ---
+            # Weekly review — {{date}}
+
+            ## Highlights
+            - {{cursor}}
+
+            ## Open tasks
+            - [ ] 
+
+            ## Next week
+            """
+        ),
+        BuiltInTemplate(
+            id: "builtin:project",
+            name: "Project",
+            source: """
+            ---
+            status: Planned
+            date: {{date}}
+            tags: [project]
+            ---
+            # {{title}}
+
+            > [!note] Goal
+            > {{cursor}}
+
+            ## Milestones
+            - [ ] 
+
+            ## Notes
+            """
+        ),
+    ]
+
+    static func isBuiltIn(_ path: String) -> Bool {
+        path.hasPrefix(builtInPrefix)
+    }
+
+    static func builtIn(for id: String) -> BuiltInTemplate? {
+        builtIns.first { $0.id == id }
+    }
+
+    /// Built-in starters that are not already present by name in the user's templates folder.
+    static func availableBuiltIns(excluding existing: [LibraryEntry]) -> [BuiltInTemplate] {
+        let names = Set(existing.map { $0.name.lowercased() })
+        return builtIns.filter { !names.contains($0.name.lowercased()) }
+    }
+
+    /// Expands a built-in starter template with the same variables and prompts as folder templates.
+    static func expandBuiltIn(_ id: String, context: NoteTemplateContext) -> NoteTemplateResult? {
+        guard let template = builtIn(for: id) else { return nil }
+        return expandSource(template.source, context: context)
+    }
+
+    /// Expands template variables (`{{title}}`, `{{date}}`, `{{prompt:…}}`, `{{select:…}}`, `{{cursor}}`, …).
+    static func expandSource(_ source: String, context: NoteTemplateContext) -> NoteTemplateResult {
+        guard let regex = variable else {
+            return NoteTemplateResult(text: source, cursor: nil, prompts: [], warning: nil)
+        }
+        let date = Date(timeIntervalSince1970: Double(context.nowMs) / 1000)
+        let dayFormatter = DateFormatter()
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+        let dayString = dayFormatter.string(from: date)
+        let timeFormatter = DateFormatter()
+        timeFormatter.locale = Locale(identifier: "en_US_POSIX")
+        timeFormatter.dateFormat = "HH:mm"
+        let timeString = timeFormatter.string(from: date)
+
+        let ns = source as NSString
+        let matches = regex.matches(in: source, range: NSRange(location: 0, length: ns.length))
+        var out = ""
+        var location = 0
+        var cursor: Int?
+        var prompts: [NoteTemplatePrompt] = []
+        var seenPrompts = Set<String>()
+
+        for match in matches {
+            let inner = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)
+            let lower = inner.lowercased()
+            let replacement: String?
+
+            if lower == "title" {
+                replacement = context.title
+            } else if lower == "date" || lower.hasPrefix("date:") {
+                replacement = dayString
+            } else if lower == "time" {
+                replacement = timeString
+            } else if lower == "folder" {
+                replacement = context.folder
+            } else if lower == "clipboard" {
+                replacement = context.clipboard
+            } else if lower == "uuid" {
+                replacement = UUID().uuidString.lowercased()
+            } else if lower == "cursor" {
+                out += ns.substring(with: NSRange(location: location, length: match.range.location - location))
+                if cursor == nil { cursor = (out as NSString).length }
+                location = NSMaxRange(match.range)
+                continue
+            } else if lower.hasPrefix("prompt:") {
+                let question = String(inner.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+                if !question.isEmpty {
+                    let key = question.lowercased()
+                    if let answer = context.answers[key] ?? context.answers[question] {
+                        replacement = answer
+                    } else {
+                        if seenPrompts.insert(key).inserted {
+                            prompts.append(NoteTemplatePrompt(key: key, question: question, options: []))
+                        }
+                        replacement = ""
+                    }
+                } else {
+                    replacement = nil
+                }
+            } else if lower.hasPrefix("select:") {
+                let parts = inner.dropFirst(7).split(separator: "|", maxSplits: 1).map(String.init)
+                let question = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
+                let options = (parts.count > 1 ? parts[1] : "")
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                if !question.isEmpty {
+                    let key = question.lowercased()
+                    if let answer = context.answers[key] ?? context.answers[question] {
+                        replacement = answer
+                    } else {
+                        if seenPrompts.insert(key).inserted {
+                            prompts.append(NoteTemplatePrompt(key: key, question: question, options: options))
+                        }
+                        replacement = options.first ?? ""
+                    }
+                } else {
+                    replacement = nil
+                }
+            } else {
+                replacement = nil
+            }
+
+            if let replacement {
+                out += ns.substring(with: NSRange(location: location, length: match.range.location - location))
+                out += replacement
+                location = NSMaxRange(match.range)
+            }
+        }
+        if location < ns.length {
+            out += ns.substring(from: location)
+        }
+        return NoteTemplateResult(text: out, cursor: cursor, prompts: prompts, warning: nil)
+    }
+
+    /// Saves an existing Markdown note into `templatesFolder` so it becomes reusable as a template (`3:md-template-none`).
+    @discardableResult
+    static func saveNoteAsTemplate(from notePath: String, in library: LibraryBackend, templatesFolder: String) throws -> LibraryEntry {
+        let text = try library.openNote(notePath).text()
+        let folder = try ensureFolder(templatesFolder, in: library)
+        let stem = LibraryPath.stem(notePath)
+        let entry = try library.createNote(in: folder, title: stem.isEmpty ? KL.tr("Template") : stem)
+        let created = try library.openNote(entry.path)
+        try created.setText(text)
+        try created.save()
+        return entry
+    }
+
+    /// Creates `folder` and any missing parent folders in `library`.
+    private static func ensureFolder(_ folder: String, in library: LibraryBackend) throws -> String {
+        let parts = folder.split(separator: "/").map(String.init).filter { !$0.isEmpty }
+        var current = ""
+        for part in parts {
+            let next = LibraryPath.join(current, part)
+            if (try? library.item(next)) == nil {
+                _ = try library.createFolder(in: current, name: part)
+            }
+            current = next
+        }
+        return current
+    }
 
     /// The variables the core fills in (MD-11); anything else stays as written.
     private static let known: Set<String> = ["title", "date", "time", "folder", "cursor", "clipboard", "uuid"]
@@ -177,6 +453,8 @@ struct TemplateGallerySheet: View {
     let folder: String
     /// The template chosen when the gallery opens (the folder's default).
     var preselected: String? = nil
+    /// The currently open Markdown note, offered for "Save this note as a template".
+    var currentNotePath: String? = nil
     let onBlank: () -> Void
     let onPick: (TemplateChoice) -> Void
 
@@ -195,6 +473,7 @@ struct TemplateGallerySheet: View {
 
     private static let clipboardMarker = "\u{1}clipboard\u{1}"
     private var templatesFolder: String { KnowledgeSettings.shared.templatesFolder }
+    private var builtIns: [BuiltInTemplate] { TemplateGallery.availableBuiltIns(excluding: templates) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -229,16 +508,10 @@ struct TemplateGallerySheet: View {
             actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
         )
         .task {
-            templates = (try? library.knowledge?.templates()) ?? []
-            var read: [String: String] = [:]
-            for entry in templates {
-                read[entry.path] = (try? library.openNote(entry.path).text()) ?? ""
-            }
-            sources = read
-            folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
-            if let preselected, templates.contains(where: { $0.path == preselected }) {
+            reloadTemplates()
+            if let preselected, hasTemplate(preselected) {
                 selected = preselected
-            } else if let folderDefault, templates.contains(where: { $0.path == folderDefault }) {
+            } else if let folderDefault, hasTemplate(folderDefault) {
                 selected = folderDefault
             }
         }
@@ -344,11 +617,30 @@ struct TemplateGallerySheet: View {
                 ForEach(shown) { entry in
                     card(path: entry.path, name: entry.name, line: TemplateGallery.summary(sources[entry.path] ?? ""))
                 }
+                if chip == nil {
+                    ForEach(builtIns) { item in
+                        card(path: item.id, name: item.localizedName, line: TemplateGallery.summary(item.source))
+                    }
+                }
             }
             if templates.isEmpty {
-                Text(k: "Put notes in the “\(templatesFolder)” folder to use them as templates.")
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                    Text(k: "Put notes in the “\(templatesFolder)” folder to use them as templates.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            emptyTemplateActions
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            emptyTemplateActions
+                        }
+                    }
+                }
+                .padding(Tokens.Spacing.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                .accessibilityIdentifier("template.emptyFolder")
             }
         }
         .padding(.horizontal, Tokens.Spacing.s6)
@@ -390,7 +682,7 @@ struct TemplateGallerySheet: View {
                     if path.isEmpty {
                         Image(systemName: "plus").font(.title2.weight(.light)).foregroundStyle(colors.onSurfaceMuted)
                     } else {
-                        TemplateSketch(lines: TemplateGallery.preview(sources[path] ?? ""))
+                        TemplateSketch(lines: TemplateGallery.preview(source(for: path)))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 16)
                     }
@@ -431,11 +723,11 @@ struct TemplateGallerySheet: View {
 
     @ViewBuilder
     private var sidePanelContent: some View {
-        let source = sources[selected] ?? ""
+        let source = source(for: selected)
         let fields = TemplateGallery.fields(in: source)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             HStack(spacing: Tokens.Spacing.s2) {
-                Text(verbatim: selected.isEmpty ? KL.tr("Blank") : (templates.first { $0.path == selected }?.name ?? ""))
+                Text(verbatim: selectedTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Spacer(minLength: 0)
@@ -537,6 +829,65 @@ struct TemplateGallerySheet: View {
         Binding(get: { answers[key] ?? "" }, set: { answers[key] = $0 })
     }
 
+    // MARK: Empty state and built-in helpers
+
+    @ViewBuilder
+    private var emptyTemplateActions: some View {
+        InkButton(variant: .secondary) {
+            dismiss()
+            onBlank()
+        } label: {
+            Text(k: "Start blank")
+        }
+        .accessibilityIdentifier("template.startBlank")
+        InkButton(variant: .secondary, action: saveCurrentAsTemplate) {
+            Text(k: "Save this note as a template")
+        }
+        .accessibilityIdentifier("template.saveAsTemplate")
+    }
+
+    private func source(for id: String) -> String {
+        if let builtIn = TemplateGallery.builtIn(for: id) { return builtIn.source }
+        return sources[id] ?? ""
+    }
+
+    private var selectedTitle: String {
+        if selected.isEmpty { return KL.tr("Blank") }
+        if let builtIn = TemplateGallery.builtIn(for: selected) { return builtIn.localizedName }
+        return templates.first { $0.path == selected }?.name ?? ""
+    }
+
+    private func hasTemplate(_ path: String) -> Bool {
+        TemplateGallery.builtIn(for: path) != nil || templates.contains { $0.path == path }
+    }
+
+    private func reloadTemplates() {
+        templates = (try? library.knowledge?.templates()) ?? []
+        var read: [String: String] = [:]
+        for entry in templates {
+            read[entry.path] = (try? library.openNote(entry.path).text()) ?? ""
+        }
+        sources = read
+        folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
+    }
+
+    private func saveCurrentAsTemplate() {
+        let folderEntries: [LibraryEntry] = (try? library.listFolder(folder, sort: SortSpec())) ?? []
+        let candidate = currentNotePath ?? folderEntries.first { $0.kind == .note }?.path
+        guard let notePath = candidate else {
+            failure = KL.tr("Open a note first to save it as a template.")
+            return
+        }
+        do {
+            let entry = try TemplateGallery.saveNoteAsTemplate(from: notePath, in: library, templatesFolder: templatesFolder)
+            reloadTemplates()
+            selected = entry.path
+            ToastCenter.post(KL.tr("Saved as template"))
+        } catch {
+            failure = error.userMessage
+        }
+    }
+
     // MARK: Using it
 
     private func context(clipboard: String) -> NoteTemplateContext {
@@ -548,6 +899,23 @@ struct TemplateGallerySheet: View {
         guard !selected.isEmpty else {
             dismiss()
             onBlank()
+            return
+        }
+        if TemplateGallery.isBuiltIn(selected) {
+            var ctx = context(clipboard: Self.clipboardMarker)
+            guard var result = TemplateGallery.expandBuiltIn(selected, context: ctx) else { return }
+            if result.text.contains(Self.clipboardMarker) {
+                ctx = context(clipboard: UIPasteboard.general.string ?? "")
+                result = TemplateGallery.expandBuiltIn(selected, context: ctx) ?? result
+            }
+            let open = result.prompts.filter { answers[$0.key] == nil }
+            if !open.isEmpty {
+                for prompt in open { answers[prompt.key] = prompt.options.first ?? "" }
+                asking += open
+                return
+            }
+            onPick(TemplateChoice(path: selected, context: ctx, result: result))
+            dismiss()
             return
         }
         guard let knowledge = library.knowledge else { return }
