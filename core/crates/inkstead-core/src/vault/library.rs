@@ -713,9 +713,10 @@ impl Library {
                 )));
             }
         };
-        self.reseal_log()?;
+        let resealed = self.reseal_log();
         self.index_scrub();
         self.cache.scrub()?;
+        resealed?;
         self.notify(ChangeKind::Tree, None);
         self.notify_encryption();
         self.item(&target)
@@ -829,7 +830,7 @@ impl Library {
         self.item(&target)
     }
 
-    fn reseal_log(&self) -> Result<()> {
+    pub(crate) fn reseal_log(&self) -> Result<()> {
         let drop = crate::history::pruned_docs(self.log())?;
         self.log().reseal(&drop)?;
         Ok(())
@@ -1067,9 +1068,10 @@ impl Library {
             self.set_migration_pending(keep.clone());
         }
         if log.vault().is_unlocked() && log.needs_reseal_except(&keep)? {
-            self.reseal_log()?;
+            let resealed = self.reseal_log();
             self.index_scrub();
             self.cache.scrub()?;
+            resealed?;
         }
         Ok(())
     }

@@ -532,6 +532,28 @@ pub(crate) struct CompactionDelivery {
 #[cfg(test)]
 pub(crate) static COMPACTION_DELIVERIES: Mutex<Vec<CompactionDelivery>> = Mutex::new(Vec::new());
 
+#[cfg(test)]
+pub(crate) struct MidCompactionDelivery {
+    pub root: PathBuf,
+    pub peer: String,
+    pub doc: String,
+    pub sealed: Option<Vec<u8>>,
+    pub plain: Option<Vec<u8>>,
+}
+
+#[cfg(test)]
+pub(crate) static MID_COMPACTION_DELIVERIES: Mutex<Vec<MidCompactionDelivery>> =
+    Mutex::new(Vec::new());
+
+/// Bounded retries when a concurrent log update invalidates a compaction pass.
+const MAX_COMPACT_ATTEMPTS: usize = 5;
+
+enum CompactOutcome {
+    Idle,
+    Retry,
+    Packed(usize),
+}
+
 /// Which records of which files are known.
 #[derive(Default)]
 struct Index {
@@ -1505,6 +1527,36 @@ impl CrdtLog {
         }))
     }
 
+    /// Returns the first protected document that still has an unsealed content record
+    /// in this device's active files (excluding deferred legacy migration candidates).
+    pub(crate) fn unsealed_protected_doc(
+        &self,
+        pending: &[MigrationCandidate],
+    ) -> Result<Option<String>> {
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        self.refresh_locked(&mut index)?;
+        let view = self.protection_view(&index)?;
+        let deferred = self.deferred_migration_docs(&index, &view, pending);
+        let own = self.device_dir();
+        let mut unsealed: Vec<String> = index
+            .docs
+            .iter()
+            .filter_map(|(doc, locs)| {
+                if deferred.contains(doc) {
+                    return None;
+                }
+                if view.decide(&self.vault, &index, doc, true) != Protection::Sealed {
+                    return None;
+                }
+                locs.iter()
+                    .any(|loc| loc.file.starts_with(&own) && loc.kind != RecordKind::Sealed as u8)
+                    .then(|| doc.clone())
+            })
+            .collect();
+        unsealed.sort();
+        Ok(unsealed.into_iter().next())
+    }
+
     /// Tests only: appends a plain record as a version before E5 would have (a plain edit of a decrypted note).
     #[cfg(test)]
     pub(crate) fn append_plain_for_test(&self, doc_id: &str, data: &[u8]) -> Result<()> {
@@ -1902,8 +1954,30 @@ impl CrdtLog {
         // Best effort, before and after: a pack whose sources didn't make it into the marks yet is recorded before a
         // compaction replaces it, and the new ones after. A failure is tried again at the next compaction or unlock.
         let _ = crate::vault::marks::reconcile_packs(self);
-        let (packed, _new_packs) = self.compact_with(drop, force)?;
+        let mut packed = 0;
+        for _ in 0..MAX_COMPACT_ATTEMPTS {
+            match self.compact_with(drop, force)? {
+                CompactOutcome::Idle => break,
+                CompactOutcome::Retry => continue,
+                CompactOutcome::Packed(count) => {
+                    packed = count;
+                    break;
+                }
+            }
+        }
         let _ = crate::vault::marks::reconcile_packs(self);
+        if force {
+            let pending = self.migration_pending();
+            if let Some(doc) = self.unsealed_protected_doc(&pending)? {
+                if !self.vault.is_unlocked() {
+                    return Err(Error::Locked);
+                }
+                return Err(Error::Crdt {
+                    doc,
+                    message: "protected plaintext records could not be resealed".into(),
+                });
+            }
+        }
         Ok(packed)
     }
 
@@ -1924,12 +1998,7 @@ impl CrdtLog {
         })
     }
 
-    #[allow(clippy::type_complexity)]
-    fn compact_with(
-        &self,
-        drop: &HashSet<String>,
-        force: bool,
-    ) -> Result<(usize, Vec<(String, u64, Vec<u64>)>)> {
+    fn compact_with(&self, drop: &HashSet<String>, force: bool) -> Result<CompactOutcome> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         *writer = None;
@@ -1937,9 +2006,8 @@ impl CrdtLog {
         let old_segments = segments(&dir)?;
         let old_packs = packs(&dir)?;
         if old_segments.is_empty() && old_packs.len() <= 1 && !force {
-            return Ok((0, Vec::new()));
+            return Ok(CompactOutcome::Idle);
         }
-        let mut new_packs: Vec<(String, u64, Vec<u64>)> = Vec::new();
         let mut docs: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
         // Sealed records are opened and merged while unlocked, so the
         // records of an encrypted note end up sealed and those of a plain
@@ -2089,10 +2157,10 @@ impl CrdtLog {
             })?;
             let Some(protection) = decisions.get(*id) else {
                 // A file changed after the protection view was captured.
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             };
             if *protection == Protection::Pending {
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             }
             if *protection == Protection::Sealed {
                 let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
@@ -2105,7 +2173,6 @@ impl CrdtLog {
                     let pack = record_digest(RecordKind::Sealed as u8, &sealed);
                     let data = encode_sources(pack, &list);
                     out.extend_from_slice(&encode_record(RecordKind::Sources, id, &data)?);
-                    new_packs.push(((*id).clone(), pack, list));
                 }
             } else {
                 out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
@@ -2114,15 +2181,36 @@ impl CrdtLog {
         for (id, sealed) in &kept {
             out.extend_from_slice(&encode_record(RecordKind::Sealed, id, sealed)?);
         }
+        #[cfg(test)]
+        {
+            let delivery = {
+                let mut deliveries = MID_COMPACTION_DELIVERIES
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                deliveries
+                    .iter()
+                    .position(|delivery| delivery.root == self.root)
+                    .map(|i| deliveries.remove(i))
+            };
+            if let Some(delivery) = delivery {
+                let peer = Self::new(self.root.clone(), DeviceId::parse(&delivery.peer).unwrap());
+                if let Some(sealed) = delivery.sealed {
+                    peer.append_sealed(&delivery.doc, &sealed)?;
+                }
+                if let Some(plain) = delivery.plain {
+                    peer.append_raw(RecordKind::Update, &delivery.doc, &plain)?;
+                }
+            }
+        }
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_locked(&mut index)?;
         if index.generation != generation {
             // The input changed while we built the pack. Leave the original files for the next pass.
-            return Ok((0, Vec::new()));
+            return Ok(CompactOutcome::Retry);
         }
         for (doc, protection) in &decisions {
             if view.decide(&self.vault, &index, doc, true) != *protection {
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             }
         }
         if out.len() as u64 > HEADER_LEN {
@@ -2143,7 +2231,7 @@ impl CrdtLog {
             }
         }
         *index = Index::default();
-        Ok((ids.len(), new_packs))
+        Ok(CompactOutcome::Packed(ids.len()))
     }
 }
 

@@ -3655,5 +3655,222 @@ fn existing_encrypted_notebook_with_plain_crdt_segment_reseals_on_unlock() {
     assert!(!readable_anywhere(reopened.root(), page_canary));
 }
 
+#[test]
+fn encrypt_item_retries_reseal_when_concurrent_peer_updates_arrive() {
+    use crate::crdt::log::{MID_COMPACTION_DELIVERIES, MidCompactionDelivery};
+
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let root = d.lib.log().root().to_owned();
+    {
+        let mut deliveries = MID_COMPACTION_DELIVERIES.lock().unwrap();
+        for n in 0..2 {
+            deliveries.push(MidCompactionDelivery {
+                root: root.clone(),
+                peer: "d-concurrent-peer".into(),
+                doc: "md:other".into(),
+                sealed: None,
+                plain: Some(update_with(&format!("concurrent peer edit {n}"))),
+            });
+        }
+    }
+
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(item.encrypted);
+    assert!(!d.lib.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(d.root(), SECRET));
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+    assert!(d.lib.open_note(&item.path).unwrap().text().contains(SECRET));
+}
+
+#[test]
+fn encrypt_item_fails_when_reseal_retries_are_exhausted_and_pause_recovers() {
+    use crate::crdt::log::{MID_COMPACTION_DELIVERIES, MidCompactionDelivery};
+
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let root = d.lib.log().root().to_owned();
+    {
+        let mut deliveries = MID_COMPACTION_DELIVERIES.lock().unwrap();
+        for n in 0..5 {
+            deliveries.push(MidCompactionDelivery {
+                root: root.clone(),
+                peer: "d-busy-peer".into(),
+                doc: "md:other".into(),
+                sealed: None,
+                plain: Some(update_with(&format!("busy peer edit {n}"))),
+            });
+        }
+    }
+
+    let result = d.lib.encrypt_item("Private/Diary.md");
+    assert!(matches!(result, Err(Error::Crdt { .. })), "{result:?}");
+    assert!(d.lib.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+
+    // Going to the background while unlocked finishes the interrupted reseal.
+    d.lib.pause().unwrap();
+    assert!(!d.lib.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(d.root(), SECRET));
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+    assert!(
+        d.lib
+            .open_note("Private/Diary.md.age")
+            .unwrap()
+            .text()
+            .contains(SECRET)
+    );
+}
+
+#[test]
+fn interrupted_reseal_recovers_after_reopen_and_unlock() {
+    use crate::crdt::log::{MID_COMPACTION_DELIVERIES, MidCompactionDelivery};
+
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let log_root = d.lib.log().root().to_owned();
+    {
+        let mut deliveries = MID_COMPACTION_DELIVERIES.lock().unwrap();
+        for n in 0..5 {
+            deliveries.push(MidCompactionDelivery {
+                root: log_root.clone(),
+                peer: "d-interrupted-peer".into(),
+                doc: "md:other".into(),
+                sealed: None,
+                plain: Some(update_with(&format!("interruption edit {n}"))),
+            });
+        }
+    }
+
+    let result = d.lib.encrypt_item("Private/Diary.md");
+    assert!(matches!(result, Err(Error::Crdt { .. })), "{result:?}");
+
+    let device_id = d.lib.device_id().to_owned();
+    let root = d._dir;
+    let data = d._data;
+    drop(d.lib);
+
+    let reopened = Library::open_with(
+        root.path(),
+        OpenOptions {
+            device_id: Some(device_id),
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        reopened.open_note("Private/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+    assert!(reopened.log().needs_reseal().unwrap());
+
+    reopened.unlock_encryption(PASSWORD).unwrap();
+    assert!(!reopened.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(reopened.root(), SECRET));
+    assert!(!readable_anywhere(data.path(), SECRET));
+    assert!(
+        reopened
+            .open_note("Private/Diary.md.age")
+            .unwrap()
+            .text()
+            .contains(SECRET)
+    );
+}
+
+#[test]
+fn repeated_reseal_with_mid_compaction_peer_sealing_protects_interrupted_migration() {
+    use crate::crdt::log::{MID_COMPACTION_DELIVERIES, MidCompactionDelivery, RecordKind};
+
+    let (a, _, doc) = decrypted_before_e5();
+    let log = a.lib.log();
+    let canary = "CANARY-MID-COMPACTION-MIGRATION-SEAL";
+    log.append_plain_for_test(&doc, &update_with(canary))
+        .unwrap();
+    fail_migration_once(&a.lib);
+    let own = log.root().join(log.device().as_str());
+    assert!(readable_anywhere(&own, canary));
+
+    let sealed = log
+        .vault()
+        .seal(
+            &doc,
+            RecordKind::Update as u8,
+            &update_with("peer sealing arriving mid-compaction"),
+        )
+        .unwrap();
+    MID_COMPACTION_DELIVERIES
+        .lock()
+        .unwrap()
+        .push(MidCompactionDelivery {
+            root: log.root().to_owned(),
+            peer: "d-mid-seal-peer".into(),
+            doc: doc.clone(),
+            sealed: Some(sealed),
+            plain: None,
+        });
+
+    log.reseal(&HashSet::new()).unwrap();
+    log.reseal(&HashSet::new()).unwrap();
+
+    assert!(log.stays_sealed(&doc).unwrap());
+    assert!(!log.needs_reseal().unwrap());
+    assert!(!readable_anywhere(&own, canary));
+    let records = log.read_doc(&doc).unwrap();
+    assert!(records.iter().any(|r| contains(r, canary.as_bytes())));
+}
+
+#[test]
+fn encrypt_item_fails_when_incomplete_peer_segment_freezes_reseal_and_recovers_on_unlock() {
+    let d = with_note();
+    let plain = d.lib.create_note("Private", "Public").unwrap();
+    let note = d.lib.open_note(&plain.path).unwrap();
+    note.set_text("Plain sibling note in the same segment\n");
+    note.save().unwrap();
+    drop(note);
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+
+    // A truncated peer frame keeps the protection view incomplete and freezes
+    // own segments that hold sibling plain documents.
+    let peer_dir = d
+        .root()
+        .join(crate::library::INKSTEAD_DIR)
+        .join("crdt")
+        .join("d-incomplete-peer");
+    std::fs::create_dir_all(&peer_dir).unwrap();
+    let peer_seg = peer_dir.join("seg-000001.log");
+    let mut partial = crate::crdt::log::MAGIC.to_vec();
+    partial.extend_from_slice(&crate::crdt::log::LOG_VERSION.to_le_bytes());
+    partial.extend_from_slice(&128u32.to_le_bytes());
+    partial.extend_from_slice(b"truncated");
+    std::fs::write(&peer_seg, &partial).unwrap();
+
+    let result = d.lib.encrypt_item("Private/Diary.md");
+    assert!(matches!(result, Err(Error::Crdt { .. })), "{result:?}");
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+
+    // Once the incomplete peer segment is resolved, reopening and unlocking reseals.
+    std::fs::remove_file(&peer_seg).unwrap();
+    let device_id = d.lib.device_id().to_owned();
+    let root = d._dir;
+    let data = d._data;
+    drop(d.lib);
+
+    let reopened = Library::open_with(
+        root.path(),
+        OpenOptions {
+            device_id: Some(device_id),
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(reopened.log().needs_reseal().unwrap());
+    reopened.unlock_encryption(PASSWORD).unwrap();
+    assert!(!reopened.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(reopened.root(), SECRET));
+    assert!(!readable_anywhere(data.path(), SECRET));
+}
+
 #[path = "notebook_writes.rs"]
 mod notebook_writes;
