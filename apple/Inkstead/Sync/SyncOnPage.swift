@@ -46,7 +46,7 @@ struct SyncOnPage: View {
         .listStyle(.insetGrouped)
         // On the List, not on the Devices section: a sheet on a section inside a List is not presented (K6: the
         // Waiting for you row opened nothing, on the iPhone and the iPad).
-        .sheet(isPresented: $answersWaiting) {
+        .sheet(isPresented: AppLockController.shared.protectedPresentation($answersWaiting, blocked: false)) {
             AddDeviceView(answersOnly: true)
                 .environment(store)
                 .inkThemed()
@@ -70,8 +70,10 @@ struct SyncOnPage: View {
         Section {
             // A device that asked to join and waits for a yes: here too, so a question that came while the app was
             // away or was closed without an answer isn't missed (provisional wording, waiting for Ali).
-            if let request = store.pairingRequest {
-                InkTapArea(inList: true) { answersWaiting = true } label: {
+            if AppLockController.shared.allowsSensitiveUI, let request = store.pairingRequest {
+                InkTapArea(inList: true) {
+                    if AppLockController.shared.allowsSensitiveUI { answersWaiting = true }
+                } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: "person.crop.circle.badge.questionmark")
                             .foregroundStyle(colors.accent)

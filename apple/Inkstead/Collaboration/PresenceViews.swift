@@ -83,7 +83,7 @@ struct SidebarCollabBlock: View {
                     .lineLimit(wrappingAtLargeSizes: 1)
             }
             Spacer(minLength: 0)
-            if !store.joinRequests.isEmpty {
+            if AppLockController.shared.allowsSensitiveUI, !store.joinRequests.isEmpty {
                 InkBadge(Text(store.joinRequests.count, format: .number), kind: .count)
             }
             Image(systemName: "chevron.up.chevron.down")
@@ -209,9 +209,10 @@ struct JoinRequestBanner: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        if let request = store.joinRequests.first, store.collabSheet == nil, store.myRole?.canManage ?? false {
+        if AppLockController.shared.allowsSensitiveUI, let request = store.joinRequests.first,
+           store.collabSheet == nil, store.myRole?.canManage ?? false {
             InkTapArea {
-                store.collabSheet = .share
+                if AppLockController.shared.allowsSensitiveUI { store.collabSheet = .share }
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
                     Image(systemName: "person.badge.clock")

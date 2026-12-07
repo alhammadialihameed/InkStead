@@ -94,6 +94,8 @@ final class AppLockController {
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
     @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
+    @ObservationIgnored private let externalCovers = NSHashTable<UIWindow>.weakObjects()
+    @ObservationIgnored let requestAnswers = AppLockRequestAnswers()
     @ObservationIgnored weak var store: LibraryStore?
 
     init(defaults: UserDefaults = .standard) {
@@ -101,9 +103,22 @@ final class AppLockController {
         let stored = AppLockRules.parse(ProtectedSettings.string(AppLockRules.key, in: defaults))
         value = stored
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
+        requestAnswers.setAllowed(!isLocked)
     }
 
     var covers: Bool { isLocked || isShielded }
+
+    var allowsSensitiveUI: Bool { !covers && !isLockedNow }
+
+    /// Keep a pending sheet's value while the cover is up. Read the lock in the body
+    /// that constructs the binding so SwiftUI reevaluates that presentation on unlock.
+    func protectedPresentation<Value>(_ pending: Binding<Value>, blocked: Value) -> Binding<Value> {
+        let canPresent = allowsSensitiveUI
+        return Binding(
+            get: { canPresent && self.allowsSensitiveUI ? pending.wrappedValue : blocked },
+            set: { if canPresent && self.allowsSensitiveUI { pending.wrappedValue = $0 } }
+        )
+    }
 
     /// What the visible cover shows while inactive. Keep the lock screen in place during its authentication prompt.
     var showsShield: Bool { !isLocked || (isShielded && capture != nil) }
@@ -267,7 +282,22 @@ final class AppLockController {
         updateWindows()
     }
 
+    /// The external scene owns this cover. It has no controls and never takes key status.
+    func installExternalCover(_ window: UIWindow) {
+        window.windowLevel = .alert + 2
+        let black = UIViewController()
+        black.view.backgroundColor = .black
+        window.rootViewController = black
+        externalCovers.add(window)
+        window.isHidden = allowsSensitiveUI
+    }
+
     private func updateWindows() {
+        let canPresent = allowsSensitiveUI
+        requestAnswers.setAllowed(canPresent)
+        for cover in externalCovers.allObjects {
+            cover.isHidden = canPresent
+        }
         windows = windows.filter { $0.value.windowScene != nil }
         for window in windows.values {
             let show = covers
@@ -283,6 +313,23 @@ final class AppLockController {
                 window.windowScene?.windows.first { $0 !== window && $0.windowLevel == .normal }?.makeKey()
             }
         }
+    }
+}
+
+/// Join answers can wait for the network, so the worker checks the latest
+/// lock state at the call site without holding the mutex during the send.
+final class AppLockRequestAnswers: @unchecked Sendable {
+    private let mutex = NSLock()
+    private var allowed = false
+
+    fileprivate func setAllowed(_ allowed: Bool) {
+        mutex.withLock { self.allowed = allowed }
+    }
+
+    func sendIfAllowed(_ send: () throws -> Void) rethrows -> Bool {
+        guard mutex.withLock({ allowed }) else { return false }
+        try send()
+        return true
     }
 }
 

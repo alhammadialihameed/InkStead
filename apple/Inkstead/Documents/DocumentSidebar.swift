@@ -503,7 +503,7 @@ private struct PageGrid: View {
                 }
             }
         }
-        .sheet(item: $shared) { file in
+        .sheet(item: AppLockController.shared.protectedPresentation($shared, blocked: nil)) { file in
             ShareSheet(items: [file.url])
                 .ignoresSafeArea()
         }

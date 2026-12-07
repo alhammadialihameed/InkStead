@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Inkstead
 #if canImport(InksteadCore)
@@ -101,6 +103,123 @@ final class AppLockTests: XCTestCase {
         XCTAssertTrue(controller.isShielded)
         controller.didBecomeActive()
         XCTAssertFalse(controller.covers)
+    }
+
+    func testPairingRequestWaitsForUnlockAndCannotBeAnsweredWhileLocked() async throws {
+        let controller = lockedController()
+        let library = StubLibraryBackend()
+        _ = try library.enableSync(serverURL: "https://sync.example.org", deviceName: "Test iPad", platform: "ipados")
+        let request = PairingRequestInfo(deviceName: "Test iPhone", platform: "ios", confirmCode: "123456")
+        locked { library.syncState.request = request }
+        let store = LibraryStore(backend: library)
+        store.pairingRequest = request
+
+        XCTAssertFalse(controller.allowsSensitiveUI)
+        for accept in [true, false] {
+            let sent = try await store.answerPairing(request, accept: accept, lock: controller)
+            XCTAssertFalse(sent)
+            XCTAssertEqual(library.pairingRequest(), request)
+        }
+
+        await unlock(controller)
+        XCTAssertTrue(controller.allowsSensitiveUI)
+        var staleRequest = request
+        staleRequest.confirmCode = "654321"
+        let staleSent = try await store.answerPairing(staleRequest, accept: true, lock: controller)
+        XCTAssertFalse(staleSent)
+        XCTAssertEqual(library.pairingRequest(), request)
+        let sent = try await store.answerPairing(request, accept: true, lock: controller)
+        XCTAssertTrue(sent)
+        XCTAssertNil(library.pairingRequest())
+    }
+
+    func testJoinAnswerWorkerRechecksTheLockBeforeSending() async throws {
+        let controller = lockedController()
+        let store = LibraryStore(backend: StubLibraryBackend())
+        let sentWhileLocked = try await store.answerJoinRequest(id: "request", accept: true, lock: controller)
+        XCTAssertFalse(sentWhileLocked)
+
+        await unlock(controller)
+        let answers = controller.requestAnswers
+        XCTAssertTrue(controller.allowsSensitiveUI)
+        // A scheduled answer reaches the worker only after the app has left the screen.
+        controller.didEnterBackground()
+        let sentAfterLeaving = await Task.detached {
+            answers.sendIfAllowed { XCTFail("The locked worker sent an answer") }
+        }.value
+        XCTAssertFalse(sentAfterLeaving)
+        controller.didBecomeActive()
+        XCTAssertTrue(controller.isLocked)
+        await unlock(controller)
+        let sentAfterUnlock = try await store.answerJoinRequest(id: "request", accept: false, lock: controller)
+        XCTAssertTrue(sentAfterUnlock)
+    }
+
+    func testExternalDisplaysAreCoveredAtLaunchAndWhenTheAppLocksAgain() async throws {
+        let controller = lockedController()
+        let first = UIWindow(frame: .zero)
+        controller.installExternalCover(first)
+        XCTAssertFalse(first.isHidden)
+        XCTAssertTrue(try XCTUnwrap(first.rootViewController?.view.backgroundColor).isEqual(UIColor.black))
+        XCTAssertFalse(first.isKeyWindow)
+
+        await unlock(controller)
+        let second = UIWindow(frame: .zero)
+        controller.installExternalCover(second)
+        XCTAssertTrue(first.isHidden)
+        XCTAssertTrue(second.isHidden)
+
+        controller.didEnterBackground()
+        controller.didBecomeActive()
+        XCTAssertTrue(controller.isLocked)
+        for cover in [first, second] {
+            XCTAssertFalse(cover.isHidden)
+            XCTAssertFalse(cover.isKeyWindow)
+        }
+        await unlock(controller)
+        XCTAssertTrue(first.isHidden)
+        XCTAssertTrue(second.isHidden)
+    }
+
+    func testExportCompletionStaysPendingUntilUnlock() async {
+        let controller = lockedController()
+        var result: URL?
+        let source = Binding(get: { result }, set: { result = $0 })
+        let hasResult = Binding(get: { result != nil }, set: { if !$0 { result = nil } })
+        let itemSheet = controller.protectedPresentation(source, blocked: nil)
+        let flagSheet = controller.protectedPresentation(hasResult, blocked: false)
+        let file = URL(fileURLWithPath: "/tmp/export.pdf")
+
+        result = file
+        XCTAssertNil(itemSheet.wrappedValue)
+        XCTAssertFalse(flagSheet.wrappedValue)
+        itemSheet.wrappedValue = nil
+        flagSheet.wrappedValue = false
+        XCTAssertEqual(result, file)
+
+        await unlock(controller)
+        let unlockedSheet = controller.protectedPresentation(source, blocked: nil)
+        XCTAssertEqual(unlockedSheet.wrappedValue, file)
+        XCTAssertTrue(controller.protectedPresentation(hasResult, blocked: false).wrappedValue)
+        controller.willResignActive()
+        XCTAssertNil(unlockedSheet.wrappedValue, "A previously open binding must recheck the lock")
+        controller.didBecomeActive()
+        unlockedSheet.wrappedValue = nil
+        XCTAssertNil(result)
+    }
+
+    private func lockedController() -> AppLockController {
+        defaults.set(AppLockRules.json(AppLockValue(on: true)), forKey: AppLockRules.key)
+        return AppLockController(defaults: defaults)
+    }
+
+    private func unlock(_ controller: AppLockController) async {
+        let key = "applock.fakeAuth"
+        let previous = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(true, forKey: key)
+        defer { UserDefaults.standard.set(previous, forKey: key) }
+        await controller.unlock()
+        XCTAssertFalse(controller.isLocked)
     }
 
     func testTheMenuOffersLockOrRemoveLockOnNotebooks() {

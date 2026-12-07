@@ -96,7 +96,7 @@ struct PageOverviewView: View {
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet, onScan: nil).inkThemed()
         }
-        .sheet(item: $exported) { pdf in
+        .sheet(item: AppLockController.shared.protectedPresentation($exported, blocked: nil)) { pdf in
             ShareSheet(items: [pdf.url])
         }
     }

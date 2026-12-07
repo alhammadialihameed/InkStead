@@ -450,7 +450,9 @@ struct PDFExportSheet: View {
                     ToolbarItem(placement: .confirmationAction) { ProgressView() }
                 }
             }
-            .sheet(item: Binding(get: { shareURL.map(ShareItem.init) }, set: { shareURL = $0?.url })) { item in
+            .sheet(item: AppLockController.shared.protectedPresentation(
+                Binding(get: { shareURL.map(ShareItem.init) }, set: { shareURL = $0?.url }), blocked: nil
+            )) { item in
                 ShareSheet(items: [item.url])
                     .ignoresSafeArea()
             }

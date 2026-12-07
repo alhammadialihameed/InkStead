@@ -38,7 +38,9 @@ struct AddDeviceView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var isWide: Bool { width >= 640 && !typeSize.isAccessibilitySize }
 
-    private var request: PairingRequestInfo? { answering ?? store.pairingRequest }
+    private var request: PairingRequestInfo? {
+        AppLockController.shared.allowsSensitiveUI ? answering ?? store.pairingRequest : nil
+    }
 
     /// Chose "Same Wi-Fi? Scan a code instead" from the cloud steps.
     @State private var usesCode = false
@@ -90,7 +92,7 @@ struct AddDeviceView: View {
         // Only the question about a waiting device: half a sheet on iPhone.
         .presentationDetents(answersOnly ? [.medium, .large] : [.large])
         // A failed code or answer can also come through the store.
-        .storeErrorAlert(store)
+        .storeErrorAlert(store, showsAlert: AppLockController.shared.allowsSensitiveUI)
         .task { await start() }
         .onAppear { if !answersOnly { store.isAddDeviceOpen = true } }
         .onDisappear { if !answersOnly { store.isAddDeviceOpen = false } }
@@ -100,7 +102,9 @@ struct AddDeviceView: View {
         }
         .inkAlert(
             Text("Adding did not work"),
-            isPresented: Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } }),
+            isPresented: AppLockController.shared.protectedPresentation(
+                Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } }), blocked: false
+            ),
             message: Text(verbatim: answerFailure ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
@@ -500,12 +504,13 @@ struct AddDeviceView: View {
     }
 
     private func answer(_ request: PairingRequestInfo, accept: Bool) async {
-        guard answering == nil else { return }
+        guard AppLockController.shared.allowsSensitiveUI, answering == nil else { return }
         answering = request
         do {
-            try await store.answerPairing(accept: accept)
+            let sent = try await store.answerPairing(request, accept: accept)
             withInkAnimation(Tokens.Motion.crossfade) {
                 answering = nil
+                guard sent else { return }
                 if accept {
                     if joined == nil { joined = request.device }
                 } else {
@@ -742,17 +747,35 @@ private struct PairingRequestPrompt: ViewModifier {
     let isCovering: Bool
 
     @State private var asks = false
+    @State private var waitsForUnlock = false
 
     private var isOnTop: Bool { isCovering == (store.coveringScreens > 0) }
+
+    private func askIfWaiting() {
+        if AppLockController.shared.allowsSensitiveUI, store.pairingRequest != nil,
+           !store.isAddDeviceOpen, isOnTop {
+            asks = true
+        }
+    }
 
     func body(content: Content) -> some View {
         content
             .onAppear { if isCovering { store.coveringScreens += 1 } }
             .onDisappear { if isCovering { store.coveringScreens = max(0, store.coveringScreens - 1) } }
             .onChange(of: store.pairingRequest, initial: true) { _, request in
-                if request != nil, !store.isAddDeviceOpen, isOnTop { asks = true }
+                if AppLockController.shared.allowsSensitiveUI {
+                    askIfWaiting()
+                } else {
+                    waitsForUnlock = request != nil
+                    if request == nil { asks = false }
+                }
             }
-            .sheet(isPresented: $asks) {
+            .onChange(of: AppLockController.shared.allowsSensitiveUI) { _, unlocked in
+                guard unlocked, waitsForUnlock else { return }
+                waitsForUnlock = false
+                askIfWaiting()
+            }
+            .sheet(isPresented: AppLockController.shared.protectedPresentation($asks, blocked: false)) {
                 AddDeviceView(answersOnly: true)
                     .environment(store)
                     .inkThemed()

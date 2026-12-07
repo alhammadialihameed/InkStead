@@ -73,7 +73,9 @@ struct TranscriptPanel: View {
             })
             .inkThemed()
         }
-        .sheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
+        .sheet(isPresented: AppLockController.shared.protectedPresentation(
+            Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } }), blocked: false
+        )) {
             if let exportURL {
                 ShareSheet(items: [exportURL])
                     .presentationDetents([.medium, .large])

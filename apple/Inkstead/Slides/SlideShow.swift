@@ -325,7 +325,9 @@ struct SlideShowView: View {
                 failure = error.userMessage
             }
         }
-        .sheet(item: Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url })) { item in
+        .sheet(item: AppLockController.shared.protectedPresentation(
+            Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url }), blocked: nil
+        )) { item in
             ShareSheet(items: [item.url])
         }
         .onDisappear { host.end() }
@@ -594,6 +596,7 @@ struct SceneCaptureReader: UIViewRepresentable {
 /// The scene for an external display: the audience view of the running presentation.
 final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var lockCover: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
@@ -602,6 +605,9 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
             let host = PresentationHost.shared
             host.externalConnected = KnowledgeSettings.shared.presentOnExternal != "never"
             window.rootViewController = UIHostingController(rootView: ExternalDisplayRoot(host: host))
+            let cover = UIWindow(windowScene: windowScene)
+            AppLockController.shared.installExternalCover(cover)
+            lockCover = cover
         }
         window.isHidden = false
         self.window = window
@@ -610,6 +616,7 @@ final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         MainActor.assumeIsolated { PresentationHost.shared.externalConnected = false }
         window = nil
+        lockCover = nil
     }
 }
 

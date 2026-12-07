@@ -666,7 +666,7 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
     }
 
     private func share(_ url: URL?) {
-        guard let url, let controller = hostController else { return }
+        guard AppLockController.shared.allowsSensitiveUI, let url, let controller = hostController else { return }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = self
         sheet.popoverPresentationController?.sourceRect = bounds

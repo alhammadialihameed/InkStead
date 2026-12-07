@@ -222,7 +222,10 @@ struct EditorAudioModifiers: ViewModifier {
                 actions: alertActions(AudioL10n.tr("Resume"), { recorder.resume() },
                                       AudioL10n.tr("Not now"), role: .cancel, { recorder.asksToResume = false })
             )
-            .sheet(isPresented: Binding(get: { model.audio.exportURLs != nil }, set: { if !$0 { model.audio.exportURLs = nil } })) {
+            .sheet(isPresented: AppLockController.shared.protectedPresentation(
+                Binding(get: { model.audio.exportURLs != nil }, set: { if !$0 { model.audio.exportURLs = nil } }),
+                blocked: false
+            )) {
                 if let urls = model.audio.exportURLs {
                     ShareSheet(items: urls)
                         .presentationDetents([.medium, .large])
