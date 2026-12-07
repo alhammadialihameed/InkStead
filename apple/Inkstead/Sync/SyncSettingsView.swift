@@ -15,6 +15,8 @@ struct SyncSettingsView: View {
 
     @State private var devices: [SyncDevice] = []
     @State private var showsAddDevice = false
+    @State private var showsMoveServer = false
+    @State private var selectedDevice: SyncDevice?
     @State private var revoking: SyncDevice?
     @State private var confirmsTurnOff = false
     @State private var isWorking = false
@@ -46,6 +48,10 @@ struct SyncSettingsView: View {
                     onAddDevice: { showsAddDevice = true },
                     onRevoke: { revoking = $0 },
                     onTurnOff: { confirmsTurnOff = true },
+                    onSelectDevice: { selectedDevice = $0 },
+                    onMoveServer: {
+                        if AppLockController.shared.allowsSensitiveUI { showsMoveServer = true }
+                    },
                     onRestored: { restored += 1 }
                 )
                 .id(restored)
@@ -69,6 +75,16 @@ struct SyncSettingsView: View {
         }
         .sheet(isPresented: $showsAddDevice) {
             AddDeviceView()
+                .environment(store)
+                .inkThemed()
+        }
+        .sheet(isPresented: AppLockController.shared.protectedPresentation($showsMoveServer, blocked: false)) {
+            MoveSyncServerView()
+                .environment(store)
+                .inkThemed()
+        }
+        .sheet(item: $selectedDevice) { device in
+            DeviceDetailsView(device: device) { revoking = $0 }
                 .environment(store)
                 .inkThemed()
         }

@@ -786,7 +786,61 @@ extension SyncDevice {
     init(_ device: DeviceInfo) {
         self.init(
             id: device.id, name: device.name, platform: device.platform,
-            lastSeenMs: device.lastSeenMs, isThisDevice: device.thisDevice
+            lastSeenMs: device.lastSeenMs, isThisDevice: device.thisDevice,
+            fingerprint: device.fingerprint, joinedMs: device.joinedMs
+        )
+    }
+}
+
+extension SyncDeviceDetails {
+    init(_ details: DeviceDetails) {
+        self.init(
+            id: details.id,
+            name: details.name,
+            platform: details.platform,
+            lastSeenMs: details.lastSeenMs,
+            isThisDevice: details.thisDevice,
+            fingerprint: details.fingerprint,
+            joinedMs: details.joinedMs,
+            transports: details.transports.map(SyncTransport.init),
+            pending: Int(details.pending),
+            online: details.online
+        )
+    }
+}
+
+extension MoveSyncServerResult {
+    init(_ result: MoveServerResult) {
+        self.init(
+            previousServer: result.previousServer,
+            newServer: result.newServer,
+            unmovableFiles: result.unmovableFiles,
+            oldServerDeleted: result.oldServerDeleted,
+            oldServerDeleteError: result.oldServerDeleteError,
+            status: SyncInfo(result.status)
+        )
+    }
+}
+
+extension SyncNoticeSeverity {
+    init(_ level: SyncNoticeLevel) {
+        switch level {
+        case .info: self = .info
+        case .warning: self = .warning
+        case .error: self = .error
+        }
+    }
+}
+
+extension SyncNoticeInfo {
+    init(_ notice: SyncNotice) {
+        self.init(
+            id: notice.id,
+            timestampMs: notice.timestampMs,
+            level: SyncNoticeSeverity(notice.level),
+            code: notice.code,
+            message: notice.message,
+            detail: notice.detail
         )
     }
 }
@@ -837,6 +891,18 @@ extension CoreLibraryBackend {
         try library.disableSync()
     }
 
+    func moveSyncServer(serverURL: String, inviteToken: String?, deleteFromOldServer: Bool) throws -> MoveSyncServerResult {
+        try MoveSyncServerResult(library.moveSyncServer(
+            serverUrl: serverURL,
+            inviteToken: inviteToken,
+            deleteFromOldServer: deleteFromOldServer
+        ))
+    }
+
+    func deleteOldSyncServer(oldServerURL: String) throws {
+        try library.deleteOldSyncServer(oldServerUrl: oldServerURL)
+    }
+
     func pairingOffer() throws -> PairingInfo {
         let offer = try library.pairingOffer()
         return PairingInfo(qrPayload: offer.qrPayload, code: offer.code, words: offer.words, expiresMs: offer.expiresMs)
@@ -853,6 +919,18 @@ extension CoreLibraryBackend {
 
     func devices() throws -> [SyncDevice] {
         try library.devices().map(SyncDevice.init)
+    }
+
+    func deviceDetails(id: String) -> SyncDeviceDetails? {
+        library.deviceDetails(id: id).map(SyncDeviceDetails.init)
+    }
+
+    func syncNotices() -> [SyncNoticeInfo] {
+        library.syncNotices().map(SyncNoticeInfo.init)
+    }
+
+    func clearSyncNotices() throws {
+        try library.clearSyncNotices()
     }
 
     func revokeDevice(id: String) throws {
@@ -943,6 +1021,10 @@ enum CoreSync {
 
     static func newDeviceID() -> String {
         InksteadCore.newDeviceId()
+    }
+
+    static func deviceFingerprint(_ deviceID: String) throws -> String {
+        try InksteadCore.deviceFingerprint(deviceId: deviceID)
     }
 }
 

@@ -91,6 +91,18 @@ enum CoreBridge {
         #endif
     }
 
+    /// Deterministic cryptographic fingerprint of a device's public key (SYN-07):
+    /// 6 groups of 4 uppercase hex characters.
+    static func deviceFingerprint(_ deviceID: String) throws -> String {
+        #if canImport(InksteadCore)
+        return try CoreSync.deviceFingerprint(deviceID)
+        #else
+        let trimmed = deviceID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw StubError.invalid("empty device id") }
+        return StubLibraryBackend.stubFingerprint(for: trimmed)
+        #endif
+    }
+
     static func startJoin(offer: String, serverURL: String?, path: String, deviceName: String) throws -> PendingJoin {
         #if canImport(InksteadCore)
         _ = preparePDFium

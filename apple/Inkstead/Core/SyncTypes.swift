@@ -85,16 +85,25 @@ enum SyncHealth: Equatable {
 }
 
 /// One device of the person (SYN-08).
-struct SyncDevice: Identifiable, Hashable {
+struct SyncDevice: Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     /// "ipados", "ios", "android" or "harmonyos".
     var platform: String
     var lastSeenMs: Int64
     var isThisDevice: Bool
+    /// Deterministic cryptographic fingerprint of the device public key
+    /// (SYN-07): 6 groups of 4 uppercase hex characters.
+    var fingerprint: String = ""
+    /// Unix milliseconds when this device joined sync; 0 when unknown.
+    var joinedMs: Int64 = 0
 
     var lastSeen: Date? {
         lastSeenMs > 0 ? Date(timeIntervalSince1970: Double(lastSeenMs) / 1000) : nil
+    }
+
+    var joined: Date? {
+        joinedMs > 0 ? Date(timeIntervalSince1970: Double(joinedMs) / 1000) : nil
     }
 
     /// The platform's own name; not translated.
@@ -114,6 +123,76 @@ struct SyncDevice: Identifiable, Hashable {
         case "android", "harmonyos": "rectangle.portrait"
         default: "ipad"
         }
+    }
+}
+
+/// Detailed view of one paired device (SYN-07).
+struct SyncDeviceDetails: Identifiable, Hashable, Sendable {
+    let id: String
+    var name: String
+    /// "ipados", "ios", "android" or "harmonyos".
+    var platform: String
+    var lastSeenMs: Int64
+    var isThisDevice: Bool
+    /// Deterministic cryptographic fingerprint of the device public key:
+    /// 6 groups of 4 uppercase hex characters.
+    var fingerprint: String
+    /// Unix milliseconds when this device joined sync; 0 when unknown.
+    var joinedMs: Int64
+    /// Transports this device syncs through.
+    var transports: [SyncTransport]
+    /// Local changes waiting to upload (for this device; 0 for remote peers).
+    var pending: Int
+    /// Whether this device is currently connected or recently seen.
+    var online: Bool
+
+    var lastSeen: Date? {
+        lastSeenMs > 0 ? Date(timeIntervalSince1970: Double(lastSeenMs) / 1000) : nil
+    }
+
+    var joined: Date? {
+        joinedMs > 0 ? Date(timeIntervalSince1970: Double(joinedMs) / 1000) : nil
+    }
+
+    var device: SyncDevice {
+        SyncDevice(
+            id: id, name: name, platform: platform, lastSeenMs: lastSeenMs,
+            isThisDevice: isThisDevice, fingerprint: fingerprint, joinedMs: joinedMs
+        )
+    }
+
+    var platformName: String { device.platformName }
+    var systemImage: String { device.systemImage }
+}
+
+/// Outcome of moving a synced library to another inkstead-sync server (SYN-27).
+struct MoveSyncServerResult: Equatable, Sendable {
+    var previousServer: String?
+    var newServer: String
+    /// Library-relative paths of files not present locally that could not be
+    /// uploaded to the new server from this device.
+    var unmovableFiles: [String]
+    var oldServerDeleted: Bool
+    var oldServerDeleteError: String?
+    var status: SyncInfo
+}
+
+/// Severity of a recent sync notice shown in Diagnostics.
+enum SyncNoticeSeverity: String, Hashable, Sendable {
+    case info, warning, error
+}
+
+/// One recent sync notice shown in Diagnostics › Recent notices.
+struct SyncNoticeInfo: Identifiable, Hashable, Sendable {
+    let id: UInt64
+    var timestampMs: Int64
+    var level: SyncNoticeSeverity
+    var code: String
+    var message: String
+    var detail: String?
+
+    var timestamp: Date {
+        Date(timeIntervalSince1970: Double(timestampMs) / 1000)
     }
 }
 
@@ -253,6 +332,12 @@ protocol SyncBackend: AnyObject {
     func enableSync(serverURL: String, deviceName: String, platform: String) throws -> SyncInfo
     /// Stops syncing on this device; the files stay.
     func disableSync() throws
+    /// Moves a synced library to another inkstead-sync server (SYN-27).
+    /// Waits for the network: call it off the main thread.
+    func moveSyncServer(serverURL: String, inviteToken: String?, deleteFromOldServer: Bool) throws -> MoveSyncServerResult
+    /// Deletes this library's data from a previous sync server after moving (SYN-27).
+    /// Waits for the network: call it off the main thread.
+    func deleteOldSyncServer(oldServerURL: String) throws
     /// On a device that already syncs.
     func pairingOffer() throws -> PairingInfo
     /// The device that answered the offer, waiting to be added. A `.status`
@@ -261,6 +346,12 @@ protocol SyncBackend: AnyObject {
     /// Adds the waiting device (only then it gets the keys) or turns it away.
     func answerPairing(accept: Bool) throws
     func devices() throws -> [SyncDevice]
+    /// Detailed information for one paired device (SYN-07).
+    func deviceDetails(id: String) -> SyncDeviceDetails?
+    /// Recent sync notices for Diagnostics › Recent notices (newest first).
+    func syncNotices() -> [SyncNoticeInfo]
+    /// Clears all stored recent sync notices for this library.
+    func clearSyncNotices() throws
     /// Rotates the library key (SYN-08).
     func revokeDevice(id: String) throws
     func recoveryCode() throws -> String
