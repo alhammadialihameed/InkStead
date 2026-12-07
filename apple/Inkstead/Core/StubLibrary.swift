@@ -53,6 +53,7 @@ final class StubLibraryBackend: LibraryBackend {
     private var nodes: [String: Node] = [:]
     private var trashed: [Trashed] = []
     private var recents: [String] = []
+    private var savedSearches: [String: SavedSearchEntry] = [:]
     private var presets: [InkPreset] = StubLibraryBackend.defaultPresets
     /// Sync as the stub fakes it; see StubSync.swift. Guarded by `locked`.
     var syncState = StubSyncState()
@@ -715,6 +716,201 @@ final class StubLibraryBackend: LibraryBackend {
                 node.kind == .note && StubMarkdown.tags(node.text).contains { $0 == wanted || $0.hasPrefix(wanted + "/") }
             }.map(entry).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
+    }
+
+    func renameTag(_ oldTag: String, to newTag: String) throws -> TagOperationResult {
+        try replaceTag(oldTag, with: newTag, merge: false)
+    }
+
+    func mergeTags(from sourceTag: String, into targetTag: String) throws -> TagOperationResult {
+        try replaceTag(sourceTag, with: targetTag, merge: true)
+    }
+
+    @discardableResult
+    func removeTag(_ tag: String, fromNote path: String) throws -> Bool {
+        try locked {
+            let source = try validatedTagKey(tag)
+            let node = try lookup(path)
+            guard node.kind == .note else {
+                throw StubError.invalid("tag removal requires a Markdown note")
+            }
+            let updated = rewriteNoteTags(in: node.text, sourceKey: source, target: nil)
+            guard updated != node.text else { return false }
+            node.text = updated
+            node.touch()
+            return true
+        }
+    }
+
+    func listSavedSearches() throws -> [SavedSearchEntry] {
+        locked {
+            savedSearches.values.sorted { lhs, rhs in
+                lhs.name != rhs.name ? lhs.name < rhs.name : lhs.id < rhs.id
+            }
+        }
+    }
+
+    func saveSearch(_ search: SavedSearchEntry) throws -> SavedSearchEntry {
+        try locked {
+            var entry = search
+            entry.name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !entry.name.isEmpty else {
+                throw StubError.invalid("a saved search needs a name")
+            }
+            if entry.id.isEmpty {
+                entry.id = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            }
+            try validateSavedSearchID(entry.id)
+            savedSearches[entry.id] = entry
+            return entry
+        }
+    }
+
+    func deleteSavedSearch(id: String) throws {
+        try locked {
+            try validateSavedSearchID(id)
+            savedSearches.removeValue(forKey: id)
+        }
+    }
+
+    private func validatedTagKey(_ raw: String) throws -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        let key = stripped.precomposedStringWithCanonicalMapping.lowercased()
+        guard !key.isEmpty else { throw StubError.invalid("a tag must have a name") }
+        return key
+    }
+
+    private func validatedTargetTag(_ raw: String) throws -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = (trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed).precomposedStringWithCanonicalMapping
+        guard !stripped.isEmpty,
+              !stripped.contains(where: \.isWhitespace),
+              !stripped.split(separator: "/", omittingEmptySubsequences: false).contains(where: \.isEmpty) else {
+            throw StubError.invalid("invalid destination tag")
+        }
+        return stripped
+    }
+
+    private func replaceTag(_ oldTag: String, with newTag: String, merge: Bool) throws -> TagOperationResult {
+        try locked {
+            let source = try validatedTagKey(oldTag)
+            let target = try validatedTargetTag(newTag)
+            let targetKey = target.lowercased()
+            if targetKey.hasPrefix(source + "/") {
+                throw StubError.invalid("cannot move a tag into its own subtree")
+            }
+            let cleanOld = oldTag.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+            if cleanOld == target || (merge && source == targetKey) {
+                return TagOperationResult(changedNotes: 0, skippedLockedNotes: 0)
+            }
+            var changed = 0
+            for node in nodes.values where node.kind == .note {
+                let updated = rewriteNoteTags(in: node.text, sourceKey: source, target: target)
+                if updated != node.text {
+                    node.text = updated
+                    node.touch()
+                    changed += 1
+                }
+            }
+            return TagOperationResult(changedNotes: changed, skippedLockedNotes: 0)
+        }
+    }
+
+    private func rewriteNoteTags(in text: String, sourceKey: String, target: String?) -> String {
+        func mapTag(_ raw: String) -> String? {
+            let hasHash = raw.hasPrefix("#")
+            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+            let key = name.precomposedStringWithCanonicalMapping.lowercased()
+            let suffix: String
+            if key == sourceKey {
+                suffix = ""
+            } else if target != nil, key.hasPrefix(sourceKey + "/") {
+                let depth = sourceKey.filter { $0 == "/" }.count
+                var slashes = 0
+                var startIndex = name.endIndex
+                for idx in name.indices where name[idx] == "/" {
+                    if slashes == depth {
+                        startIndex = idx
+                        break
+                    }
+                    slashes += 1
+                }
+                suffix = String(name[startIndex...])
+            } else {
+                return nil
+            }
+            guard let target else { return "" }
+            return (hasHash ? "#" : "") + target + suffix
+        }
+
+        var result = text
+        // 1. Rewrite inline #tags from end to start so UTF-16 ranges stay valid.
+        let spans = StubMarkdown.spans(result).filter { $0.kind == .tag }
+        if !spans.isEmpty {
+            let ns = result as NSString
+            let rawTags = spans.map { ns.substring(with: $0.range) }
+            let mapped = rawTags.map(mapTag)
+            let affected = Set(mapped.compactMap { $0 }.filter { !$0.isEmpty }.map {
+                $0.trimmingCharacters(in: CharacterSet(charactersIn: "#")).lowercased()
+            })
+            var seen = Set<String>()
+            var replacements: [(NSRange, String)] = []
+            for (index, span) in spans.enumerated() {
+                let original = rawTags[index]
+                let candidate = mapped[index] ?? original
+                let key = candidate.trimmingCharacters(in: CharacterSet(charactersIn: "#")).lowercased()
+                let finalValue = (affected.contains(key) && !seen.insert(key).inserted) ? "" : candidate
+                if finalValue != original {
+                    var range = span.range
+                    if finalValue.isEmpty, range.location + range.length < ns.length,
+                       ns.character(at: range.location + range.length) == 0x20 {
+                        range.length += 1
+                    }
+                    replacements.append((range, finalValue))
+                }
+            }
+            let mutable = NSMutableString(string: result)
+            for (range, replacement) in replacements.reversed() {
+                mutable.replaceCharacters(in: range, with: replacement)
+            }
+            result = mutable as String
+        }
+
+        // 2. Rewrite YAML front matter tags property if present.
+        if let tagsProp = StubMarkdown.properties(result).first(where: { $0.key == "tags" || $0.key == "tag" }) {
+            let original = tagsProp.listValues
+            let mapped = original.map(mapTag)
+            if mapped.contains(where: { $0 != nil }) {
+                let affected = Set(mapped.compactMap { $0 }.filter { !$0.isEmpty }.map {
+                    $0.trimmingCharacters(in: CharacterSet(charactersIn: "#")).lowercased()
+                })
+                var seen = Set<String>()
+                var updated: [String] = []
+                for (index, item) in original.enumerated() {
+                    let candidate = mapped[index] ?? item
+                    if candidate.isEmpty { continue }
+                    let key = candidate.trimmingCharacters(in: CharacterSet(charactersIn: "#")).lowercased()
+                    if affected.contains(key) && !seen.insert(key).inserted { continue }
+                    updated.append(candidate)
+                }
+                let edit = NoteProperties.set(tagsProp.key, to: NoteProperties.list(updated), in: result)
+                result = (result as NSString).replacingCharacters(in: edit.range, with: edit.replacement)
+            }
+        }
+        return result
+    }
+
+    private func validateSavedSearchID(_ id: String) throws {
+        let valid = !id.isEmpty && id.count <= 64 && id.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 48 && scalar.value <= 57) ||
+            (scalar.value >= 65 && scalar.value <= 90) ||
+            (scalar.value >= 97 && scalar.value <= 122) ||
+            scalar.value == 95 || scalar.value == 45
+        }
+        guard valid else { throw StubError.invalid("invalid saved search id") }
     }
 
     func preview(of path: String) -> String? {

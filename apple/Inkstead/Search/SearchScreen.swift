@@ -40,11 +40,89 @@ enum SearchKindFilter: String, CaseIterable, Identifiable {
         }
     }
 
+    var summaryTitle: String {
+        switch self {
+        case .all: SearchL10n.tr("All")
+        case .note: SearchL10n.tr("Notes")
+        case .notebook: SearchL10n.tr("Notebooks")
+        case .file: SearchL10n.tr("Files")
+        }
+    }
+
     /// The query sent to the core.
     func apply(to query: String) -> String {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard self != .all, !trimmed.isEmpty else { return trimmed }
         return trimmed + " kind:" + rawValue
+    }
+}
+
+/// Pure helpers for building, summarizing and applying saved searches (smart folders, flow 5).
+enum SavedSearchQuery {
+    static func coreQuery(
+        query: String,
+        kind: SearchKindFilter,
+        folder: String? = nil,
+        tag: String? = nil
+    ) -> String {
+        var parts: [String] = []
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { parts.append(trimmed) }
+        if let folder = cleanOptional(folder) {
+            let escaped = folder.contains(" ") ? "\"\(folder)\"" : folder
+            parts.append("folder:\(escaped)")
+        }
+        if let tag = cleanOptional(tag.map(TagActions.clean)) {
+            parts.append("tag:\(tag)")
+        }
+        if kind != .all {
+            parts.append("kind:\(kind.rawValue)")
+        }
+        return parts.joined(separator: " ")
+    }
+
+    static func kindFilter(for raw: String?) -> SearchKindFilter {
+        guard let raw else { return .all }
+        return SearchKindFilter(rawValue: raw) ?? .all
+    }
+
+    static func kindValue(for filter: SearchKindFilter) -> String? {
+        filter == .all ? nil : filter.rawValue
+    }
+
+    static func entry(
+        id: String = "",
+        name: String,
+        query: String,
+        kind: SearchKindFilter,
+        folder: String? = nil,
+        tag: String? = nil
+    ) -> SavedSearchEntry {
+        SavedSearchEntry(
+            id: id,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            query: query.trimmingCharacters(in: .whitespacesAndNewlines),
+            folder: cleanOptional(folder),
+            tag: cleanOptional(tag.map(TagActions.clean)),
+            kind: kindValue(for: kind)
+        )
+    }
+
+    static func summary(for search: SavedSearchEntry) -> String {
+        var parts: [String] = []
+        let trimmed = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { parts.append(trimmed) }
+        if let folder = cleanOptional(search.folder) { parts.append(folder) }
+        if let tag = cleanOptional(search.tag.map(TagActions.clean)) { parts.append("#" + tag) }
+        if let rawKind = search.kind, let filter = SearchKindFilter(rawValue: rawKind), filter != .all {
+            parts.append(filter.summaryTitle)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private static func cleanOptional(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 }
 
@@ -147,16 +225,28 @@ struct SearchScreen: View {
 
     @State private var query = ""
     @State private var kind = SearchKindFilter.all
+    @State private var folderFilter: String?
+    @State private var tagFilter: String?
     @State private var tab = SearchSourceTab.all
     @State private var results = InkSearchResults.empty
     @State private var searchedQuery = ""
     @State private var isSearching = false
     @State private var recent = RecentSearches.load()
+    @State private var savingSearch = false
+    @State private var saveSearchName = ""
+    @State private var renamingSavedSearch: SavedSearchEntry?
+    @State private var renameSavedSearchName = ""
     private let queue = HandwritingQueue.shared
     @FocusState private var fieldFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var effectiveQuery: String {
+        SavedSearchQuery.coreQuery(query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter)
+    }
+
+    private var hasActiveSearch: Bool { !effectiveQuery.isEmpty }
 
     private var shownHits: [InkSourceHit] { results.hits.filter { tab.contains($0.source) } }
 
@@ -172,25 +262,80 @@ struct SearchScreen: View {
         // The page shows "Search" itself, large, with the count beside it.
         .toolbar(removing: .title)
         // Pages the background queue reads (HandwritingQueue.swift) fill in as they finish.
-        .task(id: "\(query)|\(kind.rawValue)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
+        .task(id: "\(query)|\(kind.rawValue)|\(folderFilter ?? "")|\(tagFilter ?? "")|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
             await runSearch()
         }
-        .onAppear { fieldFocused = true }
+        .onChange(of: store.searchRequest, initial: true) { _, requested in
+            guard let requested else { return }
+            store.searchRequest = nil
+            applySavedSearch(requested)
+        }
+        .inkAlert(
+            Text(search: "Save search"),
+            isPresented: $savingSearch,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { saveSearchName = "" },
+                InkAlertAction(Text("Save")) {
+                    let entry = SavedSearchQuery.entry(
+                        name: saveSearchName,
+                        query: trimmed,
+                        kind: kind,
+                        folder: folderFilter,
+                        tag: tagFilter
+                    )
+                    if store.saveSearch(entry) != nil {
+                        saveSearchName = ""
+                    }
+                },
+            ],
+            field: AnyView(
+                InkTextField(Text(search: "Smart folder name"), text: $saveSearchName)
+                    .accessibilityIdentifier("search.saveNameField")
+            )
+        )
+        .inkAlert(
+            Text(search: "Rename saved search"),
+            isPresented: Binding(get: { renamingSavedSearch != nil }, set: { if !$0 { renamingSavedSearch = nil } }),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { renamingSavedSearch = nil },
+                InkAlertAction(Text("Rename")) {
+                    guard var updated = renamingSavedSearch else { return }
+                    renamingSavedSearch = nil
+                    updated.name = renameSavedSearchName
+                    store.saveSearch(updated)
+                },
+            ],
+            field: AnyView(
+                InkTextField(Text(search: "Smart folder name"), text: $renameSavedSearchName)
+                    .accessibilityIdentifier("search.renameSavedField")
+            )
+        )
+        .onAppear {
+            if !hasActiveSearch { fieldFocused = true }
+        }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             // "Search" and the count, as in the prototype's header.
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
                 Text("Search")
                     .font(.title.bold())
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if !trimmed.isEmpty, searchedQuery == trimmed {
+                if hasActiveSearch, searchedQuery == effectiveQuery {
                     Text(verbatim: SearchL10n.format("%lld results", shownHits.count) + " " + SearchL10n.format("in %lld items", SearchGroup.group(shownHits).count))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
+                }
+                if hasActiveSearch {
+                    InkButton(SearchL10n.tr("Save search"), variant: .secondary) {
+                        saveSearchName = trimmed.isEmpty ? SavedSearchQuery.summary(for: SavedSearchQuery.entry(name: "", query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter)) : trimmed
+                        savingSearch = true
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("search.save")
                 }
             }
             InkSearchField(
@@ -219,11 +364,14 @@ struct SearchScreen: View {
                     kindMenu
                 }
             }
+            if folderFilter != nil || tagFilter != nil {
+                activeFilterChips
+            }
             IndexBanner()
-            if pendingPages > 0, !trimmed.isEmpty {
+            if pendingPages > 0, hasActiveSearch {
                 pendingBanner
             }
-            if queue.closedNotebooks > 0, !trimmed.isEmpty {
+            if queue.closedNotebooks > 0, hasActiveSearch {
                 lockedNote
             }
         }
@@ -333,14 +481,50 @@ struct SearchScreen: View {
         .accessibilityIdentifier("search.locked")
     }
 
+    private var activeFilterChips: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            if let folder = folderFilter {
+                removableFilterChip(title: folder, systemImage: "folder", id: "search.filter.folder") {
+                    folderFilter = nil
+                }
+            }
+            if let tag = tagFilter {
+                removableFilterChip(title: "#" + TagActions.clean(tag), systemImage: "tag", id: "search.filter.tag") {
+                    tagFilter = nil
+                }
+            }
+        }
+    }
+
+    private func removableFilterChip(title: String, systemImage: String, id: String, onRemove: @escaping () -> Void) -> some View {
+        InkTapArea(action: onRemove) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                Image(systemName: systemImage)
+                    .font(.caption)
+                Text(verbatim: title)
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(1)
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(colors.onAccentContainer)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(colors.accentContainer))
+        }
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier(id)
+    }
+
     @ViewBuilder
     private var content: some View {
-        if trimmed.isEmpty {
+        if !hasActiveSearch {
             recentList
-        } else if shownHits.isEmpty, !isSearching, searchedQuery == trimmed {
+        } else if shownHits.isEmpty, !isSearching, searchedQuery == effectiveQuery {
             InkEmptyState(
                 systemImage: "magnifyingglass",
-                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", trimmed)),
+                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", effectiveQuery)),
                 message: Text(search: "Check the spelling, try another source tab, or remove a filter.")
             )
         } else {
@@ -376,7 +560,7 @@ struct SearchScreen: View {
 
     @ViewBuilder
     private var recentList: some View {
-        if recent.isEmpty {
+        if store.savedSearches.isEmpty, recent.isEmpty {
             ContentUnavailableView {
                 Label("Search your library", systemImage: "magnifyingglass")
             } description: {
@@ -385,38 +569,101 @@ struct SearchScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
-                Section {
-                    ForEach(recent, id: \.self) { item in
-                        InkTapArea(inList: true) {
-                            query = item
-                        } label: {
-                            Label {
-                                Text(verbatim: item).foregroundStyle(colors.onSurface)
-                            } icon: {
-                                Image(systemName: "clock.arrow.circlepath").foregroundStyle(colors.onSurfaceMuted)
+                if !store.savedSearches.isEmpty {
+                    Section {
+                        ForEach(store.savedSearches) { saved in
+                            InkTapArea(inList: true) {
+                                applySavedSearch(saved)
+                            } label: {
+                                HStack(spacing: Tokens.Spacing.s3) {
+                                    Image(systemName: "folder.badge.gearshape")
+                                        .foregroundStyle(colors.accent)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: saved.name)
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(colors.onSurface)
+                                        let detail = SavedSearchQuery.summary(for: saved)
+                                        if !detail.isEmpty {
+                                            Text(verbatim: detail)
+                                                .font(.caption)
+                                                .foregroundStyle(colors.onSurfaceMuted)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
                             }
+                            .swipeActions(edge: .trailing) {
+                                InkMenuItemButton(role: .destructive) {
+                                    store.deleteSavedSearch(id: saved.id)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                            .contextMenu {
+                                InkMenuItemButton {
+                                    renameSavedSearchName = saved.name
+                                    renamingSavedSearch = saved
+                                } label: {
+                                    Label("Rename…", systemImage: "pencil")
+                                }
+                                Divider()
+                                InkMenuItemButton(role: .destructive) {
+                                    store.deleteSavedSearch(id: saved.id)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                            .listRowBackground(colors.surface)
+                            .accessibilityIdentifier("search.saved")
                         }
-                        .listRowBackground(colors.surface)
+                    } header: {
+                        Text(search: "Saved searches")
                     }
-                    .onDelete { offsets in
-                        recent.remove(atOffsets: offsets)
-                        RecentSearches.save(recent)
-                    }
-                } header: {
-                    HStack {
-                        Text("Recent searches")
-                        Spacer()
-                        InkBarButton("Clear") {
-                            recent = []
+                }
+                if !recent.isEmpty {
+                    Section {
+                        ForEach(recent, id: \.self) { item in
+                            InkTapArea(inList: true) {
+                                query = item
+                            } label: {
+                                Label {
+                                    Text(verbatim: item).foregroundStyle(colors.onSurface)
+                                } icon: {
+                                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(colors.onSurfaceMuted)
+                                }
+                            }
+                            .listRowBackground(colors.surface)
+                        }
+                        .onDelete { offsets in
+                            recent.remove(atOffsets: offsets)
                             RecentSearches.save(recent)
                         }
-                        .font(.footnote)
+                    } header: {
+                        HStack {
+                            Text("Recent searches")
+                            Spacer()
+                            InkBarButton("Clear") {
+                                recent = []
+                                RecentSearches.save(recent)
+                            }
+                            .font(.footnote)
+                        }
                     }
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
+    }
+
+    private func applySavedSearch(_ saved: SavedSearchEntry) {
+        query = saved.query
+        kind = SavedSearchQuery.kindFilter(for: saved.kind)
+        folderFilter = saved.folder
+        tagFilter = saved.tag
+        tab = .all
+        fieldFocused = false
     }
 
     private func remember() {
@@ -458,8 +705,8 @@ struct SearchScreen: View {
     }
 
     private func runSearch() async {
-        let text = trimmed
-        guard !text.isEmpty, let backend = store.backend else {
+        let coreQuery = effectiveQuery
+        guard !coreQuery.isEmpty, let backend = store.backend else {
             results = .empty
             searchedQuery = ""
             return
@@ -468,7 +715,6 @@ struct SearchScreen: View {
         try? await Task.sleep(for: .milliseconds(80))
         guard !Task.isCancelled else { return }
         isSearching = true
-        let coreQuery = kind.apply(to: text)
         let found = await Task.detached(priority: .userInitiated) { () -> InkSearchResults in
             if let sources = backend as? SourceSearchBackend {
                 var found = (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
@@ -480,7 +726,7 @@ struct SearchScreen: View {
         }.value
         guard !Task.isCancelled else { return }
         results = found
-        searchedQuery = text
+        searchedQuery = coreQuery
         isSearching = false
     }
 }

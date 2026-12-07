@@ -52,6 +52,17 @@ struct AppSidebar: View {
             } header: {
                 Text("Folders")
             }
+            if !store.savedSearches.isEmpty {
+                Section {
+                    ForEach(store.savedSearches) { saved in
+                        row(SidebarSavedSearchRow(saved: saved) {
+                            store.openSavedSearch(saved)
+                        })
+                    }
+                } header: {
+                    Text(search: "Saved searches")
+                }
+            }
             // Decision 11: Tags, the tools, Today and Trash under one "More" header.
             Section {
                 row(tagsGroup)
@@ -352,6 +363,41 @@ private struct SidebarTagRow: View {
                 }
             }
         }
+    }
+}
+
+private struct SidebarSavedSearchRow: View {
+    let saved: SavedSearchEntry
+    let action: () -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+
+    var body: some View {
+        InkTapArea(action: action) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: "folder.badge.gearshape")
+                    .font(.body)
+                    .frame(width: iconWidth)
+                Text(verbatim: saved.name)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(colors.onSurface)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+        }
+        .contextMenu {
+            InkMenuItemButton(role: .destructive) {
+                store.deleteSavedSearch(id: saved.id)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+        .accessibilityIdentifier("sidebar.savedSearch")
     }
 }
 

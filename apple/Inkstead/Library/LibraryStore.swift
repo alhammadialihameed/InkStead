@@ -68,6 +68,7 @@ final class LibraryStore {
     /// the usual quick one).
     private(set) var indexIsSlow = false
     private(set) var tags: [TagInfo] = []
+    private(set) var savedSearches: [SavedSearchEntry] = []
     private(set) var isLoaded = false
 
     var presented: PresentedItem? {
@@ -95,6 +96,8 @@ final class LibraryStore {
     /// A place to show (flow 1: Record opens Voice notes); the shell
     /// navigates to it.
     var sectionRequest: LibrarySection?
+    /// A saved search to open in Search (flow 5).
+    var searchRequest: SavedSearchEntry?
     /// A place asked for while the open items cover the library (A5-2: Free up space leaves a notebook for the
     /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
     /// closing.
@@ -241,6 +244,7 @@ final class LibraryStore {
                       let backend = self.backend, other.backend === backend, self.isLoaded else { return }
                 self.isFollowingWindow = true
                 self.tags = other.tags
+                self.savedSearches = other.savedSearches
                 self.indexState = other.indexState
                 self.revision += 1
                 self.isFollowingWindow = false
@@ -370,6 +374,7 @@ final class LibraryStore {
         isLoaded = false
         indexState = .empty
         tags = []
+        savedSearches = []
         revision += 1
     }
 
@@ -404,9 +409,11 @@ final class LibraryStore {
             await MainActor.run { self.indexState = first }
             let status = (try? backend.reindex()) ?? first
             let tags = (try? backend.tags()) ?? []
+            let savedSearches = (try? backend.listSavedSearches()) ?? []
             await MainActor.run {
                 self.indexState = status
                 self.tags = tags
+                self.savedSearches = savedSearches
                 self.isIndexing = false
                 self.revision += 1
             }
@@ -453,9 +460,11 @@ final class LibraryStore {
         Task.detached(priority: .utility) {
             let status = (try? backend.reindex()) ?? .empty
             let tags = (try? backend.tags()) ?? []
+            let savedSearches = (try? backend.listSavedSearches()) ?? []
             await MainActor.run {
                 self.indexState = status
                 self.tags = tags
+                self.savedSearches = savedSearches
                 self.isIndexing = false
                 self.revision += 1
             }
@@ -469,8 +478,93 @@ final class LibraryStore {
         guard let backend else { return }
         Task.detached(priority: .utility) {
             let tags = (try? backend.tags()) ?? []
-            await MainActor.run { self.tags = tags }
+            let savedSearches = (try? backend.listSavedSearches()) ?? []
+            await MainActor.run {
+                self.tags = tags
+                self.savedSearches = savedSearches
+            }
         }
+    }
+
+    // MARK: Tags and saved searches
+
+    @discardableResult
+    func renameTag(_ oldTag: String, to newTag: String) -> TagOperationResult? {
+        let cleaned = Self.cleanTagInput(newTag)
+        guard !cleaned.isEmpty else {
+            errorMessage = L10n.tr("Enter a tag name.")
+            return nil
+        }
+        guard let result = perform({ try $0.renameTag(oldTag, to: cleaned) }) else { return nil }
+        tags = (try? backend?.tags()) ?? tags
+        show(Self.tagOperationMessage(renamed: true, result: result))
+        return result
+    }
+
+    @discardableResult
+    func mergeTags(from sourceTag: String, into targetTag: String) -> TagOperationResult? {
+        let cleaned = Self.cleanTagInput(targetTag)
+        guard !cleaned.isEmpty else {
+            errorMessage = L10n.tr("Choose a tag to merge into.")
+            return nil
+        }
+        guard let result = perform({ try $0.mergeTags(from: sourceTag, into: cleaned) }) else { return nil }
+        tags = (try? backend?.tags()) ?? tags
+        show(Self.tagOperationMessage(renamed: false, result: result))
+        return result
+    }
+
+    @discardableResult
+    func removeTag(_ tag: String, fromNote path: String) -> Bool {
+        guard let removed = perform({ try $0.removeTag(tag, fromNote: path) }) else { return false }
+        if removed {
+            tags = (try? backend?.tags()) ?? tags
+            show(L10n.tr("Tag removed from note"))
+        }
+        return removed
+    }
+
+    @discardableResult
+    func saveSearch(_ search: SavedSearchEntry) -> SavedSearchEntry? {
+        let trimmedName = search.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            errorMessage = L10n.tr("Enter a name for this saved search.")
+            return nil
+        }
+        var request = search
+        request.name = trimmedName
+        let isUpdate = !request.id.isEmpty
+        guard let saved = perform({ try $0.saveSearch(request) }) else { return nil }
+        savedSearches = (try? backend?.listSavedSearches()) ?? savedSearches
+        show(isUpdate ? L10n.tr("Saved search updated") : L10n.tr("Search saved"))
+        return saved
+    }
+
+    @discardableResult
+    func deleteSavedSearch(id: String) -> Bool {
+        guard perform({ try $0.deleteSavedSearch(id: id) }) != nil else { return false }
+        savedSearches = (try? backend?.listSavedSearches()) ?? savedSearches
+        show(L10n.tr("Saved search deleted"))
+        return true
+    }
+
+    func openSavedSearch(_ search: SavedSearchEntry) {
+        searchRequest = search
+        sectionRequest = .search
+    }
+
+    nonisolated static func cleanTagInput(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasPrefix("#") ? String(trimmed.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
+    }
+
+    private static func tagOperationMessage(renamed: Bool, result: TagOperationResult) -> String {
+        if result.skippedLockedNotes > 0 {
+            return renamed
+                ? L10n.tr("Tag renamed; locked notes were skipped.")
+                : L10n.tr("Tags merged; locked notes were skipped.")
+        }
+        return renamed ? L10n.tr("Tag renamed") : L10n.tr("Tags merged")
     }
 
     // MARK: Opening

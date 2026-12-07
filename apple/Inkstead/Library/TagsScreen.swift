@@ -41,11 +41,93 @@ struct TagNode: Identifiable, Hashable {
     }
 }
 
+/// Pure helpers for tag rename and merge UI validation.
+enum TagActions {
+    static func clean(_ raw: String) -> String {
+        LibraryStore.cleanTagInput(raw)
+    }
+
+    /// Tags that `sourceTag` can be merged into (excludes itself and its descendants).
+    static func mergeTargets(for sourceTag: String, from tags: [TagInfo]) -> [TagInfo] {
+        let sourceKey = clean(sourceTag).precomposedStringWithCanonicalMapping.lowercased()
+        guard !sourceKey.isEmpty else { return [] }
+        return tags
+            .filter { info in
+                let key = clean(info.tag).precomposedStringWithCanonicalMapping.lowercased()
+                return !key.isEmpty && key != sourceKey && !key.hasPrefix(sourceKey + "/")
+            }
+            .sorted { $0.tag.localizedStandardCompare($1.tag) == .orderedAscending }
+    }
+}
+
+/// Sheet for picking an existing tag to merge `sourceTag` into (flow 3).
+struct MergeTagSheet: View {
+    let sourceTag: String
+    let onMerge: (String) -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    private var targets: [TagInfo] {
+        TagActions.mergeTargets(for: sourceTag, from: store.tags)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if targets.isEmpty {
+                    InkEmptyState(systemImage: "tag", title: "No other tags to merge into.")
+                } else {
+                    List(targets) { target in
+                        InkTapArea(inList: true) {
+                            onMerge(target.tag)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Text(verbatim: "#" + target.tag)
+                                    .foregroundStyle(colors.onSurface)
+                                Spacer()
+                                Text(target.count, format: .number)
+                                    .font(.footnote)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                        .listRowBackground(colors.surface)
+                        .accessibilityIdentifier("tags.mergeTarget")
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(colors.surface)
+            .navigationTitle(Text("Merge tags"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton("Cancel") { dismiss() }
+                }
+            }
+        }
+        .accessibilityIdentifier("tags.mergeSheet")
+    }
+}
+
+private struct TagActionTarget: Identifiable {
+    let tag: String
+    var id: String { tag }
+}
+
 /// All tags as a tree with counts; tapping one lists its notes.
 struct TagsScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
+
+    @State private var renamingTag: String?
+    @State private var renameText = ""
+    @State private var mergingTag: TagActionTarget?
 
     var body: some View {
         let tree = TagNode.tree(store.tags)
@@ -66,6 +148,21 @@ struct TagsScreen: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
+                    .contextMenu {
+                        InkMenuItemButton {
+                            renameText = node.tag
+                            renamingTag = node.tag
+                        } label: {
+                            Label("Rename tag…", systemImage: "pencil")
+                        }
+                        if !TagActions.mergeTargets(for: node.tag, from: store.tags).isEmpty {
+                            InkMenuItemButton {
+                                mergingTag = TagActionTarget(tag: node.tag)
+                            } label: {
+                                Label("Merge tags…", systemImage: "arrow.triangle.merge")
+                            }
+                        }
+                    }
                     .listRowBackground(colors.surface)
                     .accessibilityIdentifier("tags.tag")
                 }
@@ -76,30 +173,165 @@ struct TagsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.surface)
         .navigationTitle(Text("Tags"))
+        .inkAlert(
+            Text("Rename tag"),
+            isPresented: Binding(get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } }),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { renamingTag = nil },
+                InkAlertAction(Text("Rename")) {
+                    guard let oldTag = renamingTag else { return }
+                    renamingTag = nil
+                    store.renameTag(oldTag, to: renameText)
+                },
+            ],
+            field: AnyView(
+                InkTextField(Text("Tag"), text: $renameText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("tags.renameField")
+            )
+        )
+        .sheet(item: $mergingTag) { target in
+            MergeTagSheet(sourceTag: target.tag) { destination in
+                store.mergeTags(from: target.tag, into: destination)
+            }
+            .environment(store)
+            .inkThemed()
+        }
     }
 }
 
 /// The notes with a tag, nested tags included.
 struct TagItemsScreen: View {
     let tag: String
+    /// When opened from a note (tag sheet), enables "Remove from this note".
+    var notePath: String? = nil
+    /// Called when the displayed tag is renamed or merged (nil when removed from the open note).
+    var onTagChanged: ((String?) -> Void)? = nil
+    /// Called after a core tag edit that may have modified the open note on disk.
+    var onNoteChanged: (() -> Void)? = nil
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @State private var activeTag: String
     @State private var items: [LibraryEntry] = []
+    @State private var renaming = false
+    @State private var renameText = ""
+    @State private var merging = false
+
+    init(
+        tag: String,
+        notePath: String? = nil,
+        onTagChanged: ((String?) -> Void)? = nil,
+        onNoteChanged: (() -> Void)? = nil
+    ) {
+        self.tag = tag
+        self.notePath = notePath
+        self.onTagChanged = onTagChanged
+        self.onNoteChanged = onNoteChanged
+        _activeTag = State(initialValue: TagActions.clean(tag))
+    }
+
+    private var mergeTargets: [TagInfo] {
+        TagActions.mergeTargets(for: activeTag, from: store.tags)
+    }
 
     var body: some View {
         List(items) { entry in
-            InkTapArea(inList: true) { store.open(entry, from: "#" + tag) } label: { EntryRow(entry: entry) }
+            InkTapArea(inList: true) { store.open(entry, from: "#" + activeTag) } label: { EntryRow(entry: entry) }
+                .contextMenu {
+                    if entry.kind == .note {
+                        InkMenuItemButton(role: .destructive) {
+                            if store.removeTag(activeTag, fromNote: entry.path) {
+                                if entry.path == notePath { onNoteChanged?() }
+                            }
+                        } label: {
+                            Label("Remove from this note", systemImage: "minus.circle")
+                        }
+                    }
+                }
                 .listRowBackground(colors.surface)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(colors.surface)
-        .navigationTitle(Text(verbatim: "#" + tag))
-        .task(id: "\(store.revision)|\(tag)") {
+        .navigationTitle(Text(verbatim: "#" + activeTag))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                InkMenuButton {
+                    InkMenuItemButton {
+                        renameText = activeTag
+                        renaming = true
+                    } label: {
+                        Label("Rename tag…", systemImage: "pencil")
+                    }
+                    .accessibilityIdentifier("tag.rename")
+                    if !mergeTargets.isEmpty {
+                        InkMenuItemButton {
+                            merging = true
+                        } label: {
+                            Label("Merge tags…", systemImage: "arrow.triangle.merge")
+                        }
+                        .accessibilityIdentifier("tag.merge")
+                    }
+                    if let notePath {
+                        Divider()
+                        InkMenuItemButton(role: .destructive) {
+                            if store.removeTag(activeTag, fromNote: notePath) {
+                                onNoteChanged?()
+                                onTagChanged?(nil)
+                            }
+                        } label: {
+                            Label("Remove from this note", systemImage: "minus.circle")
+                        }
+                        .accessibilityIdentifier("tag.removeFromNote")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel(Text("Tag actions"))
+                .accessibilityIdentifier("tag.actions")
+            }
+        }
+        .inkAlert(
+            Text("Rename tag"),
+            isPresented: $renaming,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Rename")) {
+                    let cleaned = TagActions.clean(renameText)
+                    if store.renameTag(activeTag, to: cleaned) != nil {
+                        activeTag = cleaned
+                        onNoteChanged?()
+                        onTagChanged?(cleaned)
+                    }
+                },
+            ],
+            field: AnyView(
+                InkTextField(Text("Tag"), text: $renameText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("tag.renameField")
+            )
+        )
+        .sheet(isPresented: $merging) {
+            MergeTagSheet(sourceTag: activeTag) { destination in
+                if store.mergeTags(from: activeTag, into: destination) != nil {
+                    activeTag = destination
+                    onNoteChanged?()
+                    onTagChanged?(destination)
+                }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        .onChange(of: tag) { _, newTag in
+            activeTag = TagActions.clean(newTag)
+        }
+        .task(id: "\(store.revision)|\(activeTag)") {
             guard let backend = store.backend else { return }
-            let tag = tag
-            items = await Task.detached(priority: .userInitiated) { (try? backend.items(withTag: tag)) ?? [] }.value
+            let queryTag = activeTag
+            items = await Task.detached(priority: .userInitiated) { (try? backend.items(withTag: queryTag)) ?? [] }.value
         }
     }
 }

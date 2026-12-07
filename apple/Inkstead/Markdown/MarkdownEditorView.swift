@@ -274,7 +274,13 @@ struct MarkdownEditorView: View {
         }
         .sheet(item: Binding(get: { tagSheet.map(TagSheetItem.init) }, set: { tagSheet = $0?.tag })) { item in
             NavigationStack {
-                TagItemsScreen(tag: item.tag)
+                TagItemsScreen(
+                    tag: item.tag,
+                    notePath: model.path,
+                    onTagChanged: { updated in tagSheet = updated },
+                    onNoteChanged: { model.reloadFromNote() }
+                )
+                    .onAppear { model.saveNow() }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             InkBarButton("Done") { tagSheet = nil }
