@@ -60,4 +60,13 @@
     <string name="ex_finding_unsupported_detail">الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل.</string>
     <string name="ex_finding_app_links">روابط إلى ملاحظات خارج التصدير: %1$d</string>
     <string name="ex_finding_app_links_detail">ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا.</string>
+    <string name="ex_settings_export">تصدير</string>
+    <string name="ex_export_encrypted_zip_age">تصدير كملف .zip.age مشفّر</string>
+    <string name="ex_export_encrypted_detail">محمي بكلمة مرور تختارها</string>
+    <string name="ex_export_encrypted_dialog_body">اختر كلمة مرور لتشفير تصدير هذه المكتبة. ستحتاج إليها لاحقًا لاستيراد ملف .zip.age.</string>
+    <string name="ex_export_action">تصدير</string>
+    <string name="ex_encrypted_password_required">أدخل كلمة مرور.</string>
+    <string name="ex_encrypted_wrong_password">كلمة مرور غير صحيحة. حاول مرة أخرى.</string>
+    <string name="ex_encrypted_import_title">أرشيف مشفّر</string>
+    <string name="ex_encrypted_import_body">أدخل كلمة المرور لملف %1$s لاستيراده.</string>
 </resources>

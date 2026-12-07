@@ -93,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -101,6 +102,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkLoader
 import org.inkstead.app.design.InkTokens
@@ -110,6 +112,7 @@ import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.OfficeImport
 import org.inkstead.app.document.OfficeOutcome
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.exchange.EncryptedArchiveRules
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ImportReport
 import org.inkstead.app.library.ImportApp
@@ -144,6 +147,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -159,6 +163,9 @@ enum class ImportStep { Pick, Source, Importing, Report }
 
 /** The file, files or folder picked in step 2. */
 data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String)
+
+/** Password prompt shown while importing an encrypted `.zip.age` archive. */
+data class ArchivePasswordPrompt(val fileName: String, val error: String? = null)
 
 /**
  * The import running now, for the sidebar's "Importing, 62%" (flow 1): its progress while an
@@ -215,6 +222,37 @@ class ImportFlow internal constructor(
 
     /** "How to export from each app" is open. */
     var howTo by mutableStateOf(false)
+
+    /** Password dialog waiting on the user for an encrypted `.zip.age` archive. */
+    var archivePasswordPrompt by mutableStateOf<ArchivePasswordPrompt?>(null)
+        private set
+    private var archivePasswordDeferred: CompletableDeferred<String?>? = null
+
+    internal suspend fun requestArchivePassword(fileName: String, error: String? = null): String? {
+        val deferred = CompletableDeferred<String?>()
+        archivePasswordDeferred = deferred
+        archivePasswordPrompt = ArchivePasswordPrompt(fileName, error)
+        return deferred.await()
+    }
+
+    fun submitArchivePassword(password: String) {
+        val prompt = archivePasswordPrompt ?: return
+        if (password.isEmpty()) {
+            archivePasswordPrompt = prompt.copy(error = context.getString(R.string.ex_encrypted_password_required))
+            return
+        }
+        val deferred = archivePasswordDeferred
+        archivePasswordDeferred = null
+        archivePasswordPrompt = null
+        deferred?.complete(password)
+    }
+
+    fun cancelArchivePassword() {
+        val deferred = archivePasswordDeferred
+        archivePasswordDeferred = null
+        archivePasswordPrompt = null
+        deferred?.complete(null)
+    }
 
     // OneNote through a Microsoft account.
     var oneNote by mutableStateOf<OneNoteSession?>(null)
@@ -444,17 +482,19 @@ class ImportFlow internal constructor(
                     ImportPick.AppExport -> importCore(app, picked.uris, parent) { support, dir, uri ->
                         support.importAppExport(repository.library, copyDocument(context, uri, dir).absolutePath, parent)
                     }
-                    ImportPick.Archive -> importCore(app, picked.uris, parent) { support, dir, uri ->
-                        support.importArchive(repository.library, copyDocument(context, uri, dir).absolutePath, parent)
-                    }
+                    ImportPick.Archive -> importArchives(app, picked.uris, parent)
                     }
                 }
             }
             repository.changed()
             RunningImport.progress = null
             result
-                .onSuccess {
-                    finished(it)
+                .onSuccess { done ->
+                    if (done != null) {
+                        finished(done)
+                    } else {
+                        step = ImportStep.Source
+                    }
                 }
                 .onFailure {
                     android.util.Log.w("Inkstead", "Import failed", it)
@@ -582,6 +622,93 @@ class ImportFlow internal constructor(
             RunningImport.progress = progress
         }
         // Nothing came in at all: the import did not work.
+        if (reports.isEmpty()) throw IllegalStateException("No export could be read")
+        val into = reports.singleOrNull()?.folder ?: parent
+        return ImportOutcome(app, into, exchange = reports, failed = failed)
+    }
+
+    /**
+     * Imports `.zip` and password-encrypted `.zip.age` archives. Returns null when the user
+     * cancels the password prompt before anything was imported.
+     */
+    private suspend fun importArchives(
+        app: ImportApp,
+        uris: List<Uri>,
+        parent: String,
+    ): ImportOutcome? {
+        val support = ExchangeBridge.support ?: throw UnsupportedOperationException("No exchange API")
+        val reports = mutableListOf<ImportReport>()
+        val failed = mutableListOf<String>()
+        var cancelled = false
+        progress = ImportProgress(0, uris.size)
+        RunningImport.progress = progress
+        for ((i, uri) in uris.withIndex()) {
+            val dir = withContext(Dispatchers.IO) {
+                File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
+            }
+            try {
+                val copied = withContext(Dispatchers.IO) { copyDocument(context, uri, dir) }
+                var needsPassword = EncryptedArchiveRules.isEncryptedArchiveName(copied.name)
+                if (!needsPassword) {
+                    val plain = withContext(Dispatchers.IO) {
+                        runCatching { support.importArchive(repository.library, copied.absolutePath, parent) }
+                    }
+                    plain.onSuccess { reports += it }
+                        .onFailure { err ->
+                            if (EncryptedArchiveRules.isPasswordRequiredError(err)) {
+                                needsPassword = true
+                            } else {
+                                failed += copied.name
+                            }
+                        }
+                }
+                if (needsPassword) {
+                    var promptError: String? = null
+                    while (true) {
+                        val password = requestArchivePassword(copied.name, promptError)
+                        if (password == null) {
+                            cancelled = true
+                            break
+                        }
+                        if (password.isEmpty()) {
+                            promptError = context.getString(R.string.ex_encrypted_password_required)
+                            continue
+                        }
+                        val encrypted = withContext(Dispatchers.IO) {
+                            runCatching {
+                                support.importEncryptedArchive(repository.library, copied.absolutePath, parent, password)
+                            }
+                        }
+                        val report = encrypted.getOrNull()
+                        if (report != null) {
+                            reports += report
+                            break
+                        }
+                        val err = encrypted.exceptionOrNull()
+                        when {
+                            err != null && EncryptedArchiveRules.isWrongPasswordError(err) -> {
+                                promptError = context.getString(R.string.ex_encrypted_wrong_password)
+                            }
+                            err != null && EncryptedArchiveRules.isPasswordRequiredError(err) -> {
+                                promptError = context.getString(R.string.ex_encrypted_password_required)
+                            }
+                            else -> {
+                                failed += copied.name
+                                break
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                failed += withContext(Dispatchers.IO) { displayName(context, uri) } ?: uri.lastPathSegment.orEmpty()
+            } finally {
+                withContext(Dispatchers.IO) { dir.deleteRecursively() }
+            }
+            progress = ImportProgress(i + 1, uris.size)
+            RunningImport.progress = progress
+            if (cancelled) break
+        }
+        if (cancelled && reports.isEmpty() && failed.isEmpty()) return null
         if (reports.isEmpty()) throw IllegalStateException("No export could be read")
         val into = reports.singleOrNull()?.folder ?: parent
         return ImportOutcome(app, into, exchange = reports, failed = failed)
@@ -800,6 +927,61 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
             }
         }
     }
+    flow.archivePasswordPrompt?.let { prompt ->
+        ArchivePasswordDialog(
+            prompt = prompt,
+            onDismiss = { flow.cancelArchivePassword() },
+            onSubmit = { flow.submitArchivePassword(it) },
+        )
+    }
+}
+
+@Composable
+private fun ArchivePasswordDialog(
+    prompt: ArchivePasswordPrompt,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var password by remember(prompt.fileName) { mutableStateOf("") }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ex_encrypted_import_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                Text(
+                    stringResource(R.string.ex_encrypted_import_body, prompt.fileName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                )
+                InkPasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.enc_password),
+                    showLabel = stringResource(R.string.password_show),
+                    hideLabel = stringResource(R.string.password_hide),
+                    error = prompt.error,
+                    fieldModifier = Modifier.testTag("importArchivePassword"),
+                )
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.imp_start),
+                { onSubmit(password) },
+                modifier = Modifier.testTag("importArchivePasswordConfirm"),
+            )
+        },
+        dismissButton = {
+            InkButton(
+                stringResource(R.string.cancel),
+                onDismiss,
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("importArchivePasswordCancel"),
+            )
+        },
+        modifier = Modifier.testTag("importArchivePasswordDialog"),
+    )
 }
 
 @Composable

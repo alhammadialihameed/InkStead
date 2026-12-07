@@ -4,7 +4,9 @@ package org.inkstead.app.history
 
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.library.LibraryItem
 
 // What one version history dialog shows (ORG-12): a note, the pages of a notebook, or the
 // annotations and ink of a PDF. Notebooks and documents only have it with the core
@@ -26,12 +28,19 @@ enum class VersionSourceKind { NOTE, NOTEBOOK, DOCUMENT }
 interface VersionSource {
     val kind: VersionSourceKind
 
+    /** True when "Make a copy" can create a new item from a saved version. */
+    val canCopy: Boolean get() = false
+
     /** Newest first. */
     fun versions(): List<NoteVersion>
 
     fun content(version: NoteVersion, changes: Boolean): VersionContent
 
     fun restore(version: NoteVersion)
+
+    /** Creates a new item from [version] without changing the original item or its history. */
+    fun copy(version: NoteVersion): LibraryItem =
+        throw UnsupportedOperationException("Copying versions is not supported.")
 
     fun name(version: NoteVersion, name: String)
 }
@@ -40,6 +49,8 @@ interface VersionSource {
 class NoteVersionSource(private val history: HistoryApi, private val path: String) : VersionSource {
     override val kind = VersionSourceKind.NOTE
 
+    override val canCopy = true
+
     override fun versions() = history.noteVersions(path)
 
     override fun content(version: NoteVersion, changes: Boolean): VersionContent =
@@ -47,12 +58,17 @@ class NoteVersionSource(private val history: HistoryApi, private val path: Strin
 
     override fun restore(version: NoteVersion) = history.restoreVersion(path, version.id)
 
+    override fun copy(version: NoteVersion): LibraryItem = history.copyVersion(path, version.id)
+
     override fun name(version: NoteVersion, name: String) = history.nameVersion(path, version.id, name)
 }
 
 /** Makes the version sources of notebooks and documents. */
 interface PageHistoryFactory {
     fun forNotebook(notebook: InkNotebookHandle): VersionSource?
+
+    fun forNotebook(library: InkLibraryHandle, path: String, notebook: InkNotebookHandle): VersionSource? =
+        forNotebook(notebook)
 
     fun forDocument(document: DocumentHandle): VersionSource?
 
@@ -68,7 +84,15 @@ object PageHistoryBridge {
 
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "page-history").apply { isDaemon = true } }
 
-    fun forNotebook(notebook: InkNotebookHandle): VersionSource? = factory?.forNotebook(notebook)
+    fun forNotebook(
+        notebook: InkNotebookHandle,
+        library: InkLibraryHandle? = null,
+        path: String? = null,
+    ): VersionSource? = if (library != null && !path.isNullOrEmpty()) {
+        factory?.forNotebook(library, path, notebook)
+    } else {
+        factory?.forNotebook(notebook)
+    }
 
     fun forDocument(document: DocumentHandle): VersionSource? = factory?.forDocument(document)
 

@@ -52,7 +52,7 @@ enum class ImportApp(
     Evernote("Evernote", "E", ImportGroup.Text, ImportPick.AppExport, ImportNeeds.Exchange, ANY),
     Niman("Niman", "N", ImportGroup.Text, ImportPick.Folder, ImportNeeds.Exchange),
     Other("Other files", "+", ImportGroup.Other, ImportPick.Files, ImportNeeds.Nothing),
-    Inkstead("Inkstead", "I", ImportGroup.Other, ImportPick.Archive, ImportNeeds.Exchange, ZIP),
+    Inkstead("Inkstead", "I", ImportGroup.Other, ImportPick.Archive, ImportNeeds.Exchange, ANY),
     ;
 
     fun available(exchange: Boolean, notebookImporter: Boolean): Boolean = when (needs) {

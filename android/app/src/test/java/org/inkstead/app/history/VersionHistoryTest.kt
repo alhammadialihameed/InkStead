@@ -95,4 +95,38 @@ class VersionHistoryTest {
         assertEquals("p-1", VersionPart.Page("p-1", 0).pageId)
         assertNull(VersionPart.Annotations.pageId)
     }
+
+    @Test
+    fun copyNoteVersionCreatesSiblingWithoutChangingOriginal() {
+        lib.createFolder("", "Notes")
+        val item = lib.createNote("Notes", "Plan")
+        val note = lib.openNote(item.path)
+        note.setText("Version one")
+        note.save()
+        val first = history.noteVersions(item.path).single()
+
+        note.setText("Version two")
+        note.save()
+        now += 60_000
+        assertTrue(history.checkpointNote(item.path))
+
+        val source = NoteVersionSource(history, item.path)
+        assertTrue(source.canCopy)
+        val copy = source.copy(first)
+        assertEquals("Notes", copy.parent)
+        assertTrue(copy.path != item.path)
+        assertEquals("Version one", lib.openNote(copy.path).text())
+        assertEquals("Version two", lib.openNote(item.path).text())
+        assertEquals(2, history.noteVersions(item.path).size)
+    }
+
+    @Test
+    fun copyNotebookVersionCreatesSiblingNotebook() {
+        lib.createFolder("", "Science")
+        val book = lib.createNotebookIn("Science", "Physics")
+        val copy = history.copyNotebookVersion(book.path, "page-1", "v-1")
+        assertEquals("Science", copy.parent)
+        assertTrue(copy.path != book.path)
+        assertEquals(org.inkstead.app.library.ItemKind.Notebook, copy.kind)
+    }
 }

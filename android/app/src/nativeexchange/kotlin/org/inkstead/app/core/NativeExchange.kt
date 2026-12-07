@@ -2,6 +2,8 @@
 
 package org.inkstead.app.core
 
+import org.inkstead.app.exchange.ArchivePasswordRequiredException
+import org.inkstead.app.exchange.ArchiveWrongPasswordException
 import org.inkstead.app.exchange.ExchangeSupport
 import org.inkstead.app.exchange.ExportFormat
 import org.inkstead.app.exchange.ImportIssue
@@ -13,6 +15,7 @@ import org.inkstead.core.ExportFormat as FfiFormat
 import org.inkstead.core.ImportIssueKind as FfiIssueKind
 import org.inkstead.core.ImportReport as FfiReport
 import org.inkstead.core.ImportSource as FfiSource
+import org.inkstead.core.InksteadException
 
 /** Adapts export and import of the core (M8) to [ExchangeSupport]. */
 object NativeExchange : ExchangeSupport {
@@ -22,8 +25,35 @@ object NativeExchange : ExchangeSupport {
     override fun export(library: InkLibraryHandle, path: String, format: ExportFormat, destDir: String, dpi: Int, withHistory: Boolean): List<String> =
         lib(library).exportItem(path, format.ffi(), destDir, dpi.coerceAtLeast(0).toUInt(), withHistory)
 
-    override fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport =
+    override fun exportEncryptedLibrary(
+        library: InkLibraryHandle,
+        destDir: String,
+        withHistory: Boolean,
+        password: String,
+    ): String = try {
+        lib(library).exportEncryptedLibrary(destDir, withHistory, password)
+    } catch (e: InksteadException.Locked) {
+        throw ArchivePasswordRequiredException(e.detail, e)
+    }
+
+    override fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport = try {
         lib(library).importArchive(zipPath, parent).app()
+    } catch (e: InksteadException.Locked) {
+        throw ArchivePasswordRequiredException(e.detail, e)
+    }
+
+    override fun importEncryptedArchive(
+        library: InkLibraryHandle,
+        zipPath: String,
+        parent: String,
+        password: String,
+    ): ImportReport = try {
+        lib(library).importEncryptedArchive(zipPath, parent, password).app()
+    } catch (e: InksteadException.Locked) {
+        throw ArchivePasswordRequiredException(e.detail, e)
+    } catch (e: InksteadException.WrongPassword) {
+        throw ArchiveWrongPasswordException(e.detail, e)
+    }
 
     override fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport =
         lib(library).importFolder(sourcePath, parent).app()

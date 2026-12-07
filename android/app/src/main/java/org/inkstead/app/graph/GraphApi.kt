@@ -60,23 +60,50 @@ data class GraphOptions(
     /** Links away from the note, 1 to 3. */
     val depth: Int = 1,
     val showMissing: Boolean = true,
+    /** Show daily notes. */
+    val showDailyNotes: Boolean = true,
+    /** Show notebooks and handwriting pages. */
+    val showHandwritingPages: Boolean = true,
+    /** Show PDFs, EPUBs and other files. */
+    val showPdfsAndFiles: Boolean = true,
     /** Only items with one of these tags (or below); empty for all. */
     val tags: List<String> = emptyList(),
     /** Only items in one of these folders (or below); empty for all. */
     val folders: List<String> = emptyList(),
 ) {
-    /** Depth and dead links as the synced setting (SYN-10); filters stay with the panel. */
-    fun toJson(): String = """{"depth":$depth,"showMissing":$showMissing}"""
+    val hasActiveFilters: Boolean
+        get() = tags.isNotEmpty() || folders.isNotEmpty() ||
+            !showMissing || !showDailyNotes || !showHandwritingPages || !showPdfsAndFiles
+
+    fun clearFilters(): GraphOptions = copy(
+        tags = emptyList(),
+        folders = emptyList(),
+        showMissing = true,
+        showDailyNotes = true,
+        showHandwritingPages = true,
+        showPdfsAndFiles = true,
+    )
+
+    /** Depth and visibility toggles as the synced setting (SYN-10); tag/folder filters stay with the panel. */
+    fun toJson(): String =
+        """{"depth":$depth,"showMissing":$showMissing,"showDailyNotes":$showDailyNotes,"showHandwritingPages":$showHandwritingPages,"showPdfsAndFiles":$showPdfsAndFiles}"""
 
     companion object {
-        /** The synced setting that keeps depth and dead links, the same key on all three apps. */
+        /** The synced setting that keeps depth and visibility toggles, the same key on all three apps. */
         const val SETTING_KEY = "graph.local"
 
         fun fromJson(json: String?): GraphOptions {
             if (json == null) return GraphOptions()
             val depth = Regex("\"depth\"\\s*:\\s*(\\d+)").find(json)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-            val missing = Regex("\"showMissing\"\\s*:\\s*(true|false)").find(json)?.groupValues?.get(1) != "false"
-            return GraphOptions(depth = depth.coerceIn(1, 3), showMissing = missing)
+            fun flag(name: String): Boolean =
+                Regex("\"$name\"\\s*:\\s*(true|false)").find(json)?.groupValues?.get(1) != "false"
+            return GraphOptions(
+                depth = depth.coerceIn(1, 3),
+                showMissing = flag("showMissing"),
+                showDailyNotes = flag("showDailyNotes"),
+                showHandwritingPages = flag("showHandwritingPages"),
+                showPdfsAndFiles = flag("showPdfsAndFiles"),
+            )
         }
     }
 }
@@ -127,7 +154,21 @@ class StubGraph(private val library: InkLibraryHandle) : GraphApi {
             for (item in library.itemsWithTag(tag.tag)) tagsOf.getOrPut(item.path) { mutableListOf() } += tag.tag
         }
         val wantTags = options.tags.map { it.lowercase() }
+        val dailyDatePattern = Regex("""^\d{4}-\d{2}-\d{2}$""")
+        fun isDailyNote(item: LibraryItem): Boolean {
+            if (item.kind != ItemKind.Note) return false
+            val parentLower = item.parent.lowercase()
+            return parentLower == "daily notes" || parentLower.startsWith("daily notes/") || dailyDatePattern.matches(item.name)
+        }
+        fun isHandwriting(item: LibraryItem): Boolean {
+            val lower = item.path.lowercase()
+            return item.kind == ItemKind.Notebook || lower.endsWith(".ink") || lower.endsWith(".inkj")
+        }
         fun kept(item: LibraryItem): Boolean {
+            if (isDailyNote(item) && !options.showDailyNotes) return false
+            val handwriting = isHandwriting(item)
+            if (handwriting && !options.showHandwritingPages) return false
+            if (!handwriting && item.kind == ItemKind.File && !options.showPdfsAndFiles) return false
             val tagOk = wantTags.isEmpty() || (tagsOf[item.path] ?: emptyList<String>()).any { t ->
                 wantTags.any { t.lowercase() == it || t.lowercase().startsWith("$it/") }
             }

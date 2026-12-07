@@ -3,10 +3,15 @@
 package org.inkstead.app.history
 
 import org.inkstead.app.core.NativeDocument
+import org.inkstead.app.core.NativeLibrary
 import org.inkstead.app.core.NativeNotebook
+import org.inkstead.app.core.toApp
 import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.library.LibraryItem
 import org.inkstead.core.InkDocument
+import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.DiffKind as FfiDiffKind
 import org.inkstead.core.DiffSpan as FfiDiffSpan
@@ -21,14 +26,29 @@ object NativePageHistory : PageHistoryFactory {
     /** Pixels per point of page previews. */
     private const val PREVIEW_SCALE = 2f
 
-    override fun forNotebook(notebook: InkNotebookHandle): VersionSource? = (notebook as? NativeNotebook)?.let { Notebook(it.nb) }
+    override fun forNotebook(notebook: InkNotebookHandle): VersionSource? =
+        (notebook as? NativeNotebook)?.let { Notebook(it.nb, null, null) }
+
+    override fun forNotebook(
+        library: InkLibraryHandle,
+        path: String,
+        notebook: InkNotebookHandle,
+    ): VersionSource? = (notebook as? NativeNotebook)?.let {
+        Notebook(it.nb, (library as? NativeLibrary)?.lib, path)
+    }
 
     override fun forDocument(document: DocumentHandle): VersionSource? = (document as? NativeDocument)?.let { Document(it.doc) }
 
     override fun checkpointPages(notebook: InkNotebookHandle): Boolean = (notebook as? NativeNotebook)?.nb?.checkpointPages() ?: false
 
-    private class Notebook(private val nb: InkNotebook) : VersionSource {
+    private class Notebook(
+        private val nb: InkNotebook,
+        private val lib: InkLibrary?,
+        private val path: String?,
+    ) : VersionSource {
         override val kind = VersionSourceKind.NOTEBOOK
+
+        override val canCopy: Boolean get() = lib != null && !path.isNullOrEmpty()
 
         override fun versions() = nb.pageVersions().map { it.toApp() }
 
@@ -39,6 +59,15 @@ object NativePageHistory : PageHistoryFactory {
 
         override fun restore(version: NoteVersion) {
             version.part.pageId?.let { nb.restorePageVersion(it, version.id) }
+        }
+
+        override fun copy(version: NoteVersion): LibraryItem {
+            val library = lib ?: throw UnsupportedOperationException("Notebook library is unavailable.")
+            val notebookPath = path?.takeIf { it.isNotEmpty() }
+                ?: throw UnsupportedOperationException("Notebook path is unavailable.")
+            val pageId = version.part.pageId
+                ?: throw IllegalArgumentException("Version has no page id.")
+            return library.copyNotebookVersion(notebookPath, pageId, version.id).toApp()
         }
 
         override fun name(version: NoteVersion, name: String) {

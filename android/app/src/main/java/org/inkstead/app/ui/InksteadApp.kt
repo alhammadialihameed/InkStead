@@ -1607,6 +1607,7 @@ private fun NotebookHost(
             org.inkstead.app.perf.PerfFrames.endAtNextFrame("back")
         },
         onOpenLink = onOpenLink,
+        notebookPath = doc.path,
     )
 }
 

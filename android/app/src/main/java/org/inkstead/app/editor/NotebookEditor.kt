@@ -155,6 +155,7 @@ fun NotebookEditorScreen(
     /** Quick Capture can route a camera photo without giving the editor a library repository. */
     photoLibraryRoot: String? = null,
     onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit = {},
+    notebookPath: String? = null,
 ) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -2034,7 +2035,13 @@ fun NotebookEditorScreen(
                 controller.refreshLiveMath()
             })
         }
-        val history = controller.versionHistory
+        val history = remember(controller, notebookPath) {
+            if (!notebookPath.isNullOrEmpty()) {
+                org.inkstead.app.history.PageHistoryBridge.forNotebook(controller.notebookHandle, controller.library, notebookPath)
+            } else {
+                controller.versionHistory
+            }
+        }
         if (showsHistory && history != null) {
             org.inkstead.app.history.VersionHistoryDialog(
                 source = history,
@@ -2043,6 +2050,12 @@ fun NotebookEditorScreen(
                     guarded { controller.pageRestored(version.part.pageId) }
                 },
                 onClose = { showsHistory = false },
+                onCopied = { copy ->
+                    showsHistory = false
+                    repository?.changed()
+                    show(uiResources.getString(R.string.history_copied_toast, copy.name))
+                    onOpenLink(org.inkstead.app.ink.LinkTarget(kind = "page", path = copy.path))
+                },
             )
         }
         val askOnPhone = org.inkstead.app.ui.currentWidthClass().isCompact

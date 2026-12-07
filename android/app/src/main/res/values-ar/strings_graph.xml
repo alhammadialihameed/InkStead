@@ -6,6 +6,10 @@
     <string name="graph_info_tab">معلومات</string>
     <string name="graph_depth">العمق</string>
     <string name="graph_filter">تصفية المخطط</string>
+    <string name="graph_show">عرض</string>
+    <string name="graph_show_daily_notes">الملاحظات اليومية</string>
+    <string name="graph_show_handwriting_pages">صفحات الكتابة اليدوية</string>
+    <string name="graph_show_pdfs_and_files">ملفات PDF والملفات</string>
     <string name="graph_show_missing">ملاحظات غير موجودة بعد</string>
     <string name="graph_folders">المجلدات</string>
     <string name="graph_top_level">المستوى الأعلى</string>

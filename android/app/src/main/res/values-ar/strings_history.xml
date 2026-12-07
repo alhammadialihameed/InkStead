@@ -37,4 +37,6 @@
     <string name="history_restore_text_annotations">تصبح التظليلات والملاحظات والإشارات المرجعية هذه النسخة. تُحفظ حالتها الحالية كنسخة.</string>
     <string name="history_name_hint_item">تُحفظ النسخ المسماة حتى تحذفه.</string>
     <string name="history_page_image">الصفحة كما كانت</string>
+    <string name="history_make_copy">إنشاء نسخة</string>
+    <string name="history_copied_toast">تم حفظ نسخة باسم %1$s</string>
 </resources>

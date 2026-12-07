@@ -72,6 +72,7 @@ import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.LibraryItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -90,7 +91,8 @@ fun VersionHistoryDialog(
     path: String,
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
-) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose)
+    onCopied: ((LibraryItem) -> Unit)? = null,
+) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose, onCopied)
 
 /**
  * Version history of a note, a notebook or a PDF (ORG-12): a timeline grouped by day, a read-only
@@ -104,6 +106,7 @@ fun VersionHistoryDialog(
     source: VersionSource,
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
+    onCopied: ((LibraryItem) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
@@ -163,6 +166,15 @@ fun VersionHistoryDialog(
                                         val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                         done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
                                     }
+                                }, onCopy = if (source.canCopy && onCopied != null) {
+                                    {
+                                        scope.launch {
+                                            val done = withContext(Dispatchers.IO) { runCatching { source.copy(current) } }
+                                            done.onSuccess { onCopied(it) }.onFailure { failure = it.message.orEmpty() }
+                                        }
+                                    }
+                                } else {
+                                    null
                                 }, onName = { name ->
                                     scope.launch {
                                         withContext(Dispatchers.IO) { runCatching { source.name(current, name) } }
@@ -180,6 +192,15 @@ fun VersionHistoryDialog(
                                 val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                 done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
                             }
+                        }, onCopy = if (source.canCopy && onCopied != null) {
+                            {
+                                scope.launch {
+                                    val done = withContext(Dispatchers.IO) { runCatching { source.copy(current) } }
+                                    done.onSuccess { onCopied(it) }.onFailure { failure = it.message.orEmpty() }
+                                }
+                            }
+                        } else {
+                            null
                         }, onName = { name ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { source.name(current, name) } }
@@ -336,6 +357,7 @@ private fun Preview(
     isNewest: Boolean,
     modifier: Modifier,
     onRestore: () -> Unit,
+    onCopy: (() -> Unit)?,
     onName: (String) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -380,6 +402,17 @@ private fun Preview(
             Box {
                 InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.testTag("historyMore"), tint = ink.onSurface)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (onCopy != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.history_make_copy)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_duplicate), contentDescription = null) },
+                            onClick = {
+                                menu = false
+                                onCopy()
+                            },
+                            modifier = Modifier.testTag("historyMakeCopy"),
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.history_name_version)) },
                         onClick = {

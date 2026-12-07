@@ -1360,6 +1360,14 @@ private fun NoteEditor(
                         if (result == SnackbarResult.ActionPerformed) undo()
                     }
                 },
+                onCopied = { copy ->
+                    showsHistory = false
+                    repository.changed()
+                    navigation.onOpenPath(copy.path, null)
+                    scope.launch {
+                        snackbar.showSnackbar(uiResources.getString(R.string.history_copied_toast, copy.name))
+                    }
+                },
             )
         }
         if (embedding) {

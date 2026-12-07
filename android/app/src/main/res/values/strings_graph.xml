@@ -6,6 +6,10 @@
     <string name="graph_info_tab">Info</string>
     <string name="graph_depth">Depth</string>
     <string name="graph_filter">Filter graph</string>
+    <string name="graph_show">Show</string>
+    <string name="graph_show_daily_notes">Daily notes</string>
+    <string name="graph_show_handwriting_pages">Handwriting pages</string>
+    <string name="graph_show_pdfs_and_files">PDFs and files</string>
     <string name="graph_show_missing">Notes that don\'t exist yet</string>
     <string name="graph_folders">Folders</string>
     <string name="graph_top_level">Top level</string>
