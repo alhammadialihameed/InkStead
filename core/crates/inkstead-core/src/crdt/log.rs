@@ -372,6 +372,106 @@ fn record_digest(kind: u8, data: &[u8]) -> u64 {
 
 type CheckedRecords = (Vec<Loc>, Vec<Vec<u8>>, HashMap<u64, Vec<u64>>);
 
+#[cfg(windows)]
+mod win_file_id {
+    use std::ffi::c_void;
+    use std::fs::File;
+    use std::os::windows::io::AsRawHandle;
+
+    const FSCTL_READ_FILE_USN_DATA: u32 = 0x0009_00EB;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct ByHandleFileInformation {
+        file_attributes: u32,
+        creation_time: FileTime,
+        last_access_time: FileTime,
+        last_write_time: FileTime,
+        volume_serial_number: u32,
+        file_size_high: u32,
+        file_size_low: u32,
+        number_of_links: u32,
+        file_index_high: u32,
+        file_index_low: u32,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileInformationByHandle(file: *mut c_void, info: *mut ByHandleFileInformation)
+        -> i32;
+
+        fn DeviceIoControl(
+            device: *mut c_void,
+            io_control_code: u32,
+            in_buffer: *const c_void,
+            in_buffer_size: u32,
+            out_buffer: *mut c_void,
+            out_buffer_size: u32,
+            bytes_returned: *mut u32,
+            overlapped: *mut c_void,
+        ) -> i32;
+    }
+
+    /// Returns `(volume_serial, file_index)` and the NTFS/ReFS USN when supported.
+    /// Volumes without an active USN journal return `None` for the USN so callers
+    /// fall back to byte-level digest verification.
+    pub(super) fn query(file: &File) -> (Option<(u32, u64)>, Option<i64>) {
+        let handle = file.as_raw_handle();
+        let mut info = ByHandleFileInformation::default();
+        // SAFETY: `handle` is borrowed from a live `File` and `info` is valid for writes.
+        let identity = if unsafe { GetFileInformationByHandle(handle, &mut info) } != 0 {
+            let index = (u64::from(info.file_index_high) << 32) | u64::from(info.file_index_low);
+            Some((info.volume_serial_number, index))
+        } else {
+            None
+        };
+
+        let mut buf = [0u8; 1024];
+        let mut returned = 0u32;
+        // SAFETY: `handle` is live, `buf` is writable for `buf.len()` bytes, and `returned` is valid.
+        let ok = unsafe {
+            DeviceIoControl(
+                handle,
+                FSCTL_READ_FILE_USN_DATA,
+                std::ptr::null(),
+                0,
+                buf.as_mut_ptr().cast::<c_void>(),
+                buf.len() as u32,
+                &mut returned,
+                std::ptr::null_mut(),
+            )
+        };
+        let usn = if ok != 0 {
+            parse_usn(&buf[..(returned as usize).min(buf.len())])
+        } else {
+            None
+        };
+        (identity, usn)
+    }
+
+    fn parse_usn(buf: &[u8]) -> Option<i64> {
+        if buf.len() < 8 {
+            return None;
+        }
+        let major = u16::from_le_bytes([buf[4], buf[5]]);
+        let offset = match major {
+            2 => 24,
+            3 => 40,
+            _ => return None,
+        };
+        let bytes: [u8; 8] = buf.get(offset..offset + 8)?.try_into().ok()?;
+        let usn = i64::from_le_bytes(bytes);
+        (usn != 0).then_some(usn)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct FileStamp {
     len: u64,
@@ -380,9 +480,16 @@ struct FileStamp {
     identity: (u64, u64),
     #[cfg(unix)]
     changed: (i64, i64),
+    #[cfg(windows)]
+    #[serde(default)]
+    identity: Option<(u32, u64)>,
+    #[cfg(windows)]
+    #[serde(default)]
+    usn: Option<i64>,
 }
 
 impl FileStamp {
+    #[cfg(not(windows))]
     fn from_metadata(metadata: &fs::Metadata) -> Self {
         Self {
             len: metadata.len(),
@@ -394,8 +501,57 @@ impl FileStamp {
         }
     }
 
+    fn from_file(file: &File) -> io::Result<Self> {
+        let metadata = file.metadata()?;
+        #[cfg(windows)]
+        {
+            let (identity, usn) = win_file_id::query(file);
+            Ok(Self {
+                len: metadata.len(),
+                modified: metadata.modified().ok(),
+                identity,
+                usn,
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            Ok(Self::from_metadata(&metadata))
+        }
+    }
+
+    fn from_path(path: &Path) -> io::Result<Self> {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+
+            const FILE_READ_ATTRIBUTES: u32 = 0x80;
+            const FILE_SHARE_ALL: u32 = 0x1 | 0x2 | 0x4;
+            let file = OpenOptions::new()
+                .access_mode(FILE_READ_ATTRIBUTES)
+                .share_mode(FILE_SHARE_ALL)
+                .open(path)?;
+            Self::from_file(&file)
+        }
+        #[cfg(not(windows))]
+        {
+            fs::metadata(path).map(|metadata| Self::from_metadata(&metadata))
+        }
+    }
+
     fn unchanged(&self, current: &Self) -> bool {
-        cfg!(unix) && self == current
+        #[cfg(unix)]
+        {
+            self == current
+        }
+        #[cfg(windows)]
+        {
+            self.identity.is_some() && self.usn.is_some() && self == current
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = current;
+            false
+        }
     }
 
     fn same_file(&self, current: &Self) -> bool {
@@ -403,7 +559,11 @@ impl FileStamp {
         {
             self.identity == current.identity
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            self.identity.is_some() && self.identity == current.identity
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = current;
             false
@@ -454,7 +614,7 @@ struct FileScan {
 
 fn scan_file(file: &mut File, path: &Path, known: Option<&FileCursor>) -> Result<Option<FileScan>> {
     loop {
-        let stamp = FileStamp::from_metadata(&file.metadata().at(path)?);
+        let stamp = FileStamp::from_file(file).at(path)?;
         if known.is_some_and(|known| known.stamp.unchanged(&stamp)) {
             return Ok(None);
         }
@@ -471,8 +631,18 @@ fn scan_file(file: &mut File, path: &Path, known: Option<&FileCursor>) -> Result
             .take(stamp.len - from)
             .read_to_end(&mut bytes)
             .at(path)?;
-        if stamp != FileStamp::from_metadata(&file.metadata().at(path)?) {
+        if stamp != FileStamp::from_file(file).at(path)? {
             continue;
+        }
+        // When platform metadata cannot prove an unchanged file (such as a Windows volume
+        // without a USN journal), only a byte-for-byte match confirms the same generation.
+        if from == 0
+            && let Some(known) = known
+            && known.stamp == stamp
+            && known.done == stamp.len
+            && known.hash == *blake3::hash(&bytes).as_bytes()
+        {
+            return Ok(None);
         }
         let (records, done) = if from == 0 {
             parse_located(&bytes, path, HEADER_LEN)?
@@ -521,6 +691,28 @@ pub(crate) struct CompactionDelivery {
 
 #[cfg(test)]
 pub(crate) static COMPACTION_DELIVERIES: Mutex<Vec<CompactionDelivery>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub(crate) struct MidCompactionDelivery {
+    pub root: PathBuf,
+    pub peer: String,
+    pub doc: String,
+    pub sealed: Option<Vec<u8>>,
+    pub plain: Option<Vec<u8>>,
+}
+
+#[cfg(test)]
+pub(crate) static MID_COMPACTION_DELIVERIES: Mutex<Vec<MidCompactionDelivery>> =
+    Mutex::new(Vec::new());
+
+/// Bounded retries when a concurrent log update invalidates a compaction pass.
+const MAX_COMPACT_ATTEMPTS: usize = 5;
+
+enum CompactOutcome {
+    Idle,
+    Retry,
+    Packed(usize),
+}
 
 /// Which records of which files are known.
 #[derive(Default)]
@@ -857,7 +1049,7 @@ impl CrdtLog {
                 if valid < bytes.len() as u64 {
                     file.set_len(valid).at(&path)?;
                 }
-                let stamp = FileStamp::from_metadata(&file.metadata().at(&path)?);
+                let stamp = FileStamp::from_file(&file).at(&path)?;
                 let mut writer = Writer {
                     file,
                     number,
@@ -882,7 +1074,7 @@ impl CrdtLog {
         header.extend_from_slice(&LOG_VERSION.to_le_bytes());
         file.write_all(&header).at(&path)?;
         file.sync_data().at(&path)?;
-        let stamp = FileStamp::from_metadata(&file.metadata().at(&path)?);
+        let stamp = FileStamp::from_file(&file).at(&path)?;
         Ok(Writer {
             file,
             number,
@@ -1048,8 +1240,7 @@ impl CrdtLog {
         let record = encode_record(kind, doc_id, data)?;
         let current = writer.as_ref().is_some_and(|writer| {
             let path = self.device_dir().join(segment_name(writer.number));
-            fs::metadata(path)
-                .is_ok_and(|metadata| writer.stamp == FileStamp::from_metadata(&metadata))
+            FileStamp::from_path(&path).is_ok_and(|stamp| writer.stamp == stamp)
         });
         if !current {
             *writer = Some(self.open_writer()?);
@@ -1074,7 +1265,7 @@ impl CrdtLog {
         }
         let start = w.len;
         w.len += record.len() as u64;
-        let stamp = FileStamp::from_metadata(&w.file.metadata().at(&path)?);
+        let stamp = FileStamp::from_file(&w.file).at(&path)?;
         if index.built {
             let can_add = index.files.get(&path).is_some_and(|known| {
                 known.cursor.done == start && known.cursor.stamp.unchanged(&w.stamp)
@@ -1287,7 +1478,7 @@ impl CrdtLog {
                     match File::open(loc.file.as_ref()) {
                         Ok(file) => {
                             let path = loc.file.as_ref();
-                            let stamp = FileStamp::from_metadata(&file.metadata().at(path)?);
+                            let stamp = FileStamp::from_file(&file).at(path)?;
                             let known = &index.files[path].cursor;
                             let mut file = file;
                             if known.stamp != stamp
@@ -1307,7 +1498,7 @@ impl CrdtLog {
                 let Some(data) = loc.read(file)? else {
                     break;
                 };
-                if *stamp != FileStamp::from_metadata(&file.metadata().at(loc.file.as_ref())?) {
+                if *stamp != FileStamp::from_file(file).at(loc.file.as_ref())? {
                     break;
                 }
                 out.push(data);
@@ -1493,6 +1684,36 @@ impl CrdtLog {
                 loc.file.starts_with(&own) && (loc.kind == RecordKind::Sealed as u8) != should_seal
             })
         }))
+    }
+
+    /// Returns the first protected document that still has an unsealed content record
+    /// in this device's active files (excluding deferred legacy migration candidates).
+    pub(crate) fn unsealed_protected_doc(
+        &self,
+        pending: &[MigrationCandidate],
+    ) -> Result<Option<String>> {
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        self.refresh_locked(&mut index)?;
+        let view = self.protection_view(&index)?;
+        let deferred = self.deferred_migration_docs(&index, &view, pending);
+        let own = self.device_dir();
+        let mut unsealed: Vec<String> = index
+            .docs
+            .iter()
+            .filter_map(|(doc, locs)| {
+                if deferred.contains(doc) {
+                    return None;
+                }
+                if view.decide(&self.vault, &index, doc, true) != Protection::Sealed {
+                    return None;
+                }
+                locs.iter()
+                    .any(|loc| loc.file.starts_with(&own) && loc.kind != RecordKind::Sealed as u8)
+                    .then(|| doc.clone())
+            })
+            .collect();
+        unsealed.sort();
+        Ok(unsealed.into_iter().next())
     }
 
     /// Tests only: appends a plain record as a version before E5 would have (a plain edit of a decrypted note).
@@ -1892,8 +2113,30 @@ impl CrdtLog {
         // Best effort, before and after: a pack whose sources didn't make it into the marks yet is recorded before a
         // compaction replaces it, and the new ones after. A failure is tried again at the next compaction or unlock.
         let _ = crate::vault::marks::reconcile_packs(self);
-        let (packed, _new_packs) = self.compact_with(drop, force)?;
+        let mut packed = 0;
+        for _ in 0..MAX_COMPACT_ATTEMPTS {
+            match self.compact_with(drop, force)? {
+                CompactOutcome::Idle => break,
+                CompactOutcome::Retry => continue,
+                CompactOutcome::Packed(count) => {
+                    packed = count;
+                    break;
+                }
+            }
+        }
         let _ = crate::vault::marks::reconcile_packs(self);
+        if force {
+            let pending = self.migration_pending();
+            if let Some(doc) = self.unsealed_protected_doc(&pending)? {
+                if !self.vault.is_unlocked() {
+                    return Err(Error::Locked);
+                }
+                return Err(Error::Crdt {
+                    doc,
+                    message: "protected plaintext records could not be resealed".into(),
+                });
+            }
+        }
         Ok(packed)
     }
 
@@ -1914,12 +2157,7 @@ impl CrdtLog {
         })
     }
 
-    #[allow(clippy::type_complexity)]
-    fn compact_with(
-        &self,
-        drop: &HashSet<String>,
-        force: bool,
-    ) -> Result<(usize, Vec<(String, u64, Vec<u64>)>)> {
+    fn compact_with(&self, drop: &HashSet<String>, force: bool) -> Result<CompactOutcome> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         *writer = None;
@@ -1927,9 +2165,8 @@ impl CrdtLog {
         let old_segments = segments(&dir)?;
         let old_packs = packs(&dir)?;
         if old_segments.is_empty() && old_packs.len() <= 1 && !force {
-            return Ok((0, Vec::new()));
+            return Ok(CompactOutcome::Idle);
         }
-        let mut new_packs: Vec<(String, u64, Vec<u64>)> = Vec::new();
         let mut docs: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
         // Sealed records are opened and merged while unlocked, so the
         // records of an encrypted note end up sealed and those of a plain
@@ -2079,10 +2316,10 @@ impl CrdtLog {
             })?;
             let Some(protection) = decisions.get(*id) else {
                 // A file changed after the protection view was captured.
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             };
             if *protection == Protection::Pending {
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             }
             if *protection == Protection::Sealed {
                 let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
@@ -2095,7 +2332,6 @@ impl CrdtLog {
                     let pack = record_digest(RecordKind::Sealed as u8, &sealed);
                     let data = encode_sources(pack, &list);
                     out.extend_from_slice(&encode_record(RecordKind::Sources, id, &data)?);
-                    new_packs.push(((*id).clone(), pack, list));
                 }
             } else {
                 out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
@@ -2104,15 +2340,36 @@ impl CrdtLog {
         for (id, sealed) in &kept {
             out.extend_from_slice(&encode_record(RecordKind::Sealed, id, sealed)?);
         }
+        #[cfg(test)]
+        {
+            let delivery = {
+                let mut deliveries = MID_COMPACTION_DELIVERIES
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                deliveries
+                    .iter()
+                    .position(|delivery| delivery.root == self.root)
+                    .map(|i| deliveries.remove(i))
+            };
+            if let Some(delivery) = delivery {
+                let peer = Self::new(self.root.clone(), DeviceId::parse(&delivery.peer).unwrap());
+                if let Some(sealed) = delivery.sealed {
+                    peer.append_sealed(&delivery.doc, &sealed)?;
+                }
+                if let Some(plain) = delivery.plain {
+                    peer.append_raw(RecordKind::Update, &delivery.doc, &plain)?;
+                }
+            }
+        }
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_locked(&mut index)?;
         if index.generation != generation {
             // The input changed while we built the pack. Leave the original files for the next pass.
-            return Ok((0, Vec::new()));
+            return Ok(CompactOutcome::Retry);
         }
         for (doc, protection) in &decisions {
             if view.decide(&self.vault, &index, doc, true) != *protection {
-                return Ok((0, Vec::new()));
+                return Ok(CompactOutcome::Retry);
             }
         }
         if out.len() as u64 > HEADER_LEN {
@@ -2133,7 +2390,7 @@ impl CrdtLog {
             }
         }
         *index = Index::default();
-        Ok((ids.len(), new_packs))
+        Ok(CompactOutcome::Packed(ids.len()))
     }
 }
 
@@ -2660,5 +2917,63 @@ mod tests {
         bytes[last] ^= 0xff;
         fs::write(&seg, &bytes).unwrap();
         assert_eq!(log.read_doc("doc").unwrap(), vec![b"first".to_vec()]);
+    }
+
+    #[test]
+    fn an_in_place_equal_length_replacement_with_same_mtime_is_detected() {
+        let dir = tempfile::tempdir().unwrap();
+        let peer = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-peer").unwrap());
+        let reader = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-reader").unwrap());
+        peer.append(RecordKind::Update, "old", b"one").unwrap();
+        let path = dir.path().join("d-peer").join(segment_name(1));
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+        let mut seen = Default::default();
+        assert_eq!(reader.read_others(&mut seen).unwrap().len(), 1);
+        assert_eq!(reader.read_doc("old").unwrap(), vec![b"one".to_vec()]);
+
+        // Overwrite the same file in place with identical byte length and mtime.
+        fs::write(&path, segment_bytes(&[("new", b"two")])).unwrap();
+        OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        assert!(reader.read_doc("old").unwrap().is_empty());
+        assert!(reader.has_doc("new").unwrap());
+        assert_eq!(reader.read_doc("new").unwrap(), vec![b"two".to_vec()]);
+        assert_eq!(reader.read_others(&mut seen).unwrap()[0].doc_id, "new");
+    }
+
+    #[test]
+    fn appends_keep_index_consistent_and_still_detect_corruption() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        for i in 0..32u32 {
+            log.append(RecordKind::Update, "doc", &i.to_le_bytes())
+                .unwrap();
+        }
+        assert_eq!(log.read_doc("doc").unwrap().len(), 32);
+        log.refresh().unwrap();
+        assert_eq!(log.read_doc("doc").unwrap().len(), 32);
+
+        let seg = dir.path().join("d-a").join(segment_name(1));
+        let mut bytes = fs::read(&seg).unwrap();
+        let last = bytes.len() - 6;
+        bytes[last] ^= 0xff;
+        fs::write(&seg, &bytes).unwrap();
+        assert_eq!(log.read_doc("doc").unwrap().len(), 31);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn missing_usn_never_reports_unchanged() {
+        let stamp = FileStamp {
+            len: 64,
+            modified: Some(SystemTime::UNIX_EPOCH),
+            identity: Some((1, 42)),
+            usn: None,
+        };
+        assert!(!stamp.unchanged(&stamp));
     }
 }

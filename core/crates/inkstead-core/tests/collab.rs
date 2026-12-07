@@ -19,6 +19,9 @@ use inkstead_core::{Library, OpenOptions, Transport};
 #[path = "common/fake_lan.rs"]
 mod fake_lan;
 
+#[path = "common/server_command.rs"]
+mod server_command;
+
 fn server_binary() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
@@ -63,9 +66,7 @@ fn start_server() -> Server {
         .local_addr()
         .unwrap()
         .port();
-    let child = Command::new(server_binary())
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+    let child = server_command::isolated_server_command(&server_binary())
         .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
         .env("INKSTEAD_DATA_DIR", dir.path())
         .env("INKSTEAD_REGISTRATION", "open")

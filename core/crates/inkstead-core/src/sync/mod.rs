@@ -667,7 +667,18 @@ impl Library {
         }
         let _guard = self.lock_tree();
         self.write_dirty()?;
-        self.compact_if_needed()?;
+        if self.log().vault().is_unlocked()
+            && self
+                .log()
+                .needs_reseal_except(&self.log().migration_pending())?
+        {
+            let resealed = self.reseal_log();
+            self.index_scrub();
+            self.cache.scrub()?;
+            resealed?;
+        } else {
+            self.compact_if_needed()?;
+        }
         Ok(())
     }
 

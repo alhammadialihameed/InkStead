@@ -1266,11 +1266,15 @@ impl Library {
         // sealed now (locked, it is at the next unlock).
         if (sealed || report.tree)
             && self.log().vault().is_unlocked()
-            && self.log().needs_reseal()?
+            && self
+                .log()
+                .needs_reseal_except(&self.log().migration_pending())?
         {
-            let drop = crate::history::pruned_docs(self.log())?;
-            self.log().reseal(&drop)?;
-            sealed = true;
+            let resealed = self.reseal_log();
+            self.index_scrub();
+            self.cache.scrub()?;
+            resealed?;
+            sealed = false;
         }
         if sealed {
             // Deleted rows stay readable in the write-ahead log until a
