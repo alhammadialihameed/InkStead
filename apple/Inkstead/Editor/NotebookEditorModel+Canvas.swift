@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 
 /// Sheets and popovers the M4 tools open.
 enum CanvasSheet: Identifiable, Hashable {
-    case shapes, stickers, photos, camera, files, videos, link, linkedFrom, export, restyle, moveToPage, eraseAll
+    case shapes, stickers, photos, camera, files, videos, link, linkedFrom, export, exportPage, restyle, moveToPage, eraseAll
     case crop(String), altText(String)
     /// M5: the math sheet and the graph sheet (Math/MathSheet.swift). A new
     /// graph is removed again when its sheet closes without Save.

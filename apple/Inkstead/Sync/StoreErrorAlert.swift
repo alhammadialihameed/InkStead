@@ -58,8 +58,126 @@ private struct StoreErrorAlert: ViewModifier {
                 Text("Something went wrong"),
                 isPresented: Binding(get: { shows }, set: { if !$0 { store.errorMessage = nil } }),
                 message: Text(verbatim: store.errorMessage ?? ""),
-                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+                actions: [
+                    InkAlertAction(Text("Copy details")) {
+                        let details = ErrorDetails.format(message: store.errorMessage ?? "")
+                        ErrorDetails.copy(details)
+                        store.show(L10n.tr("Details copied"))
+                    },
+                    InkAlertAction(Text("OK"), role: .cancel),
+                ]
             )
+    }
+}
+
+/// Merged banner shown when two or more errors are waiting ("View list", "Try these again") (Flow 13).
+struct ManyErrorsBanner: View {
+    @Bindable var queue: AppErrorQueue
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        if queue.hasMany {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(colors.danger)
+                    .accessibilityHidden(true)
+                Text("\(queue.count) errors")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                Spacer(minLength: Tokens.Spacing.s2)
+                InkButton(variant: .secondary) {
+                    queue.showsList = true
+                } label: {
+                    Text("View list")
+                }
+                .accessibilityIdentifier("errors.viewList")
+                if queue.hasRetryable {
+                    InkButton(variant: .primary) {
+                        queue.retryAll()
+                    } label: {
+                        Text("Try these again")
+                    }
+                    .accessibilityIdentifier("errors.tryAgain")
+                }
+                InkIconButton(Text("Dismiss"), systemImage: "xmark") {
+                    queue.dismissAll()
+                }
+                .accessibilityIdentifier("errors.dismissAll")
+            }
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s2)
+            .background(colors.dangerContainer)
+            .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+            .accessibilityIdentifier("errors.manyBanner")
+        }
+    }
+}
+
+/// Full list of queued errors with "Copy details" and "Try these again" (Flow 13).
+struct ErrorListSheet: View {
+    @Bindable var queue: AppErrorQueue
+    var onCopied: () -> Void = {}
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(queue.entries) { entry in
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        Text(verbatim: entry.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                        Text(verbatim: entry.message)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            InkButton(variant: .quiet) {
+                                _ = queue.copyDetails(for: entry)
+                                onCopied()
+                            } label: {
+                                Text("Copy details")
+                            }
+                            .accessibilityIdentifier("errors.item.copy")
+                            if entry.canRetry {
+                                InkButton(variant: .secondary) {
+                                    queue.retry(entry.id)
+                                } label: {
+                                    Text("Try again")
+                                }
+                                .accessibilityIdentifier("errors.item.retry")
+                            }
+                            Spacer()
+                            InkIconButton(Text("Dismiss"), systemImage: "xmark") {
+                                queue.dismiss(entry.id)
+                            }
+                        }
+                    }
+                    .padding(.vertical, Tokens.Spacing.s1)
+                }
+            }
+            .navigationTitle("Errors")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton { dismiss() }
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    InkBarButton(L10n.tr("Copy details")) {
+                        _ = queue.copyAllDetails()
+                        onCopied()
+                    }
+                    .accessibilityIdentifier("errors.list.copyAll")
+                    if queue.hasRetryable {
+                        InkBarButton(L10n.tr("Try these again")) {
+                            queue.retryAll()
+                        }
+                        .accessibilityIdentifier("errors.list.tryAgain")
+                    }
+                }
+            }
+        }
     }
 }
 

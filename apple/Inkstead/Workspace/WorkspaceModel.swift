@@ -60,6 +60,20 @@ extension PresentedItem {
     }
 }
 
+/// A named group of open tabs in the workspace (Flow 13 "Group notes").
+struct WorkspaceTabGroup: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var name: String
+    var paths: [String]
+}
+
+/// Synchronized scroll position broadcast from one split pane to the other ("Scroll together").
+struct WorkspaceScrollSync: Equatable {
+    let sourceTabID: UUID
+    let fraction: Double
+    let revision: Int
+}
+
 /// The tabs of the workspace (M9): which items are open, which is in front,
 /// the one beside it in a split view and the one in the floating window.
 /// Every change is saved through the core, which keeps it per device.
@@ -71,6 +85,11 @@ final class WorkspaceModel {
     private(set) var splitID: UUID?
     private(set) var pipID: UUID?
     private(set) var splitRatio = 0.5
+    /// Flow 13: link vertical scrolling/paging between the two side-by-side panes.
+    private(set) var scrollTogether = false
+    private(set) var syncedScroll: WorkspaceScrollSync?
+    /// Flow 13: named tab groups for this window.
+    private(set) var groups: [WorkspaceTabGroup] = []
 
     @ObservationIgnored weak var backend: WorkspaceBackend?
     /// The window these tabs belong to (M9): each window keeps its own.
@@ -81,10 +100,17 @@ final class WorkspaceModel {
     /// out of `tabs`: changing a tab rebuilds its whole editor, and the page
     /// changes on every page turn (#180).
     @ObservationIgnored private var followedPages: [UUID: String?] = [:]
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var scrollRevision = 0
 
-    init(backend: WorkspaceBackend? = nil, window: String = WorkspaceState.mainWindow) {
+    init(
+        backend: WorkspaceBackend? = nil,
+        window: String = WorkspaceState.mainWindow,
+        defaults: UserDefaults = .standard
+    ) {
         self.backend = backend
         self.window = window
+        self.defaults = defaults
     }
 
     var active: OpenTab? { tab(activeID) }
@@ -121,6 +147,10 @@ final class WorkspaceModel {
         splitID = state.split.flatMap { ids[$0] }
         pipID = state.pip.flatMap { ids[$0] }
         splitRatio = state.splitRatio
+        scrollTogether = false
+        syncedScroll = nil
+        loadGroups()
+        pruneGroups()
         if restored.count != state.tabs.count { save() }
     }
 
@@ -182,14 +212,21 @@ final class WorkspaceModel {
     @discardableResult
     func close(_ id: UUID) -> Bool {
         guard let i = index(id) else { return !tabs.isEmpty }
+        let removedPath = tabs[i].path
         tabs.remove(at: i)
-        if splitID == id { splitID = nil }
+        if splitID == id {
+            splitID = nil
+            scrollTogether = false
+            syncedScroll = nil
+        }
         if pipID == id { pipID = nil }
         if activeID == id {
             if let beside = splitID {
                 // The other side of the split takes the whole screen.
                 activeID = beside
                 splitID = nil
+                scrollTogether = false
+                syncedScroll = nil
             } else {
                 let candidates = tabs.indices.filter { tabs[$0].id != pipID }
                 let next = candidates.first { $0 >= i } ?? candidates.last
@@ -197,16 +234,37 @@ final class WorkspaceModel {
                 if activeID == pipID { pipID = nil }
             }
         }
+        removePathFromGroups(removedPath)
         save()
         return !tabs.isEmpty
     }
 
     func closeOthers(_ id: UUID) {
-        guard tab(id) != nil else { return }
+        guard let keep = tab(id) else { return }
         tabs.removeAll { $0.id != id }
         activeID = id
         splitID = nil
         pipID = nil
+        scrollTogether = false
+        syncedScroll = nil
+        for i in groups.indices {
+            groups[i].paths.removeAll { $0 != keep.path }
+        }
+        pruneGroups()
+        save()
+    }
+
+    /// Flow 13: closes every open tab in this window.
+    func closeAll() {
+        tabs.removeAll()
+        activeID = nil
+        splitID = nil
+        pipID = nil
+        scrollTogether = false
+        syncedScroll = nil
+        followedPages.removeAll()
+        groups.removeAll()
+        saveGroups()
         save()
     }
 
@@ -235,7 +293,98 @@ final class WorkspaceModel {
     func closeSplit() {
         guard splitID != nil else { return }
         splitID = nil
+        scrollTogether = false
+        syncedScroll = nil
         save()
+    }
+
+    /// Flow 13: link scrolling/paging between the two side-by-side panes.
+    func setScrollTogether(_ on: Bool) {
+        let next = on && splitID != nil
+        guard scrollTogether != next else { return }
+        scrollTogether = next
+        if !next { syncedScroll = nil }
+    }
+
+    func toggleScrollTogether() {
+        setScrollTogether(!scrollTogether)
+    }
+
+    /// Records a normalized vertical scroll/page position (0...1) from one split pane
+    /// so the other split pane can follow when "Scroll together" is active.
+    func reportScroll(from tabID: UUID, fraction: Double) {
+        guard scrollTogether, splitID != nil, tabID == activeID || tabID == splitID else { return }
+        let clamped = min(max(fraction, 0), 1)
+        if let last = syncedScroll, last.sourceTabID != tabID, abs(last.fraction - clamped) < 0.001 {
+            return
+        }
+        scrollRevision += 1
+        syncedScroll = WorkspaceScrollSync(sourceTabID: tabID, fraction: clamped, revision: scrollRevision)
+    }
+
+    /// The scroll fraction this pane should follow from its split partner, if any.
+    func peerScrollFraction(for tabID: UUID) -> Double? {
+        guard scrollTogether, let sync = syncedScroll, sync.sourceTabID != tabID else { return nil }
+        return sync.fraction
+    }
+
+    // MARK: Tab groups (Flow 13 "Group notes")
+
+    func group(for path: String) -> WorkspaceTabGroup? {
+        groups.first { $0.paths.contains(path) }
+    }
+
+    @discardableResult
+    func groupTabs(_ tabIDs: [UUID], named rawName: String) -> WorkspaceTabGroup? {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let paths = tabIDs.compactMap { tab($0)?.path }
+        guard !paths.isEmpty else { return nil }
+        for path in paths {
+            removePathFromGroups(path, persist: false)
+        }
+        let group = WorkspaceTabGroup(name: name, paths: paths)
+        groups.append(group)
+        saveGroups()
+        return group
+    }
+
+    func addTab(_ id: UUID, toGroup groupID: UUID) {
+        guard let target = tab(id), let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else { return }
+        removePathFromGroups(target.path, persist: false)
+        if !groups[groupIndex].paths.contains(target.path) {
+            groups[groupIndex].paths.append(target.path)
+        }
+        saveGroups()
+    }
+
+    func removeTabFromGroup(_ id: UUID) {
+        guard let target = tab(id) else { return }
+        removePathFromGroups(target.path)
+    }
+
+    func renameGroup(_ groupID: UUID, to rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let index = groups.firstIndex(where: { $0.id == groupID }) else { return }
+        groups[index].name = name
+        saveGroups()
+    }
+
+    func ungroup(_ groupID: UUID) {
+        groups.removeAll { $0.id == groupID }
+        saveGroups()
+    }
+
+    @discardableResult
+    func closeGroup(_ groupID: UUID) -> Bool {
+        guard let group = groups.first(where: { $0.id == groupID }) else { return !tabs.isEmpty }
+        let ids = tabs.filter { group.paths.contains($0.path) }.map(\.id)
+        for id in ids {
+            _ = close(id)
+        }
+        groups.removeAll { $0.id == groupID }
+        saveGroups()
+        return !tabs.isEmpty
     }
 
     /// Floats a tab in the picture-in-picture window.
@@ -296,6 +445,14 @@ final class WorkspaceModel {
             if case .knowledge = tabs[i].item { tabs[i].item = .knowledge(path: tabs[i].path) }
             changed = true
         }
+        var groupsChanged = false
+        for gi in groups.indices {
+            for pi in groups[gi].paths.indices where LibraryPath.isInside(groups[gi].paths[pi], folder: from) && !from.isEmpty {
+                groups[gi].paths[pi] = to + groups[gi].paths[pi].dropFirst(from.count)
+                groupsChanged = true
+            }
+        }
+        if groupsChanged { saveGroups() }
         if changed { save() }
     }
 
@@ -317,6 +474,47 @@ final class WorkspaceModel {
             guard let drop = tabs.firstIndex(where: { !onScreen.contains($0.id) }) else { break }
             tabs.remove(at: drop)
         }
+    }
+
+    private var groupsKey: String { "workspace.groups.\(window)" }
+
+    private func loadGroups() {
+        guard let data = defaults.data(forKey: groupsKey),
+              let decoded = try? JSONDecoder().decode([WorkspaceTabGroup].self, from: data) else {
+            groups = []
+            return
+        }
+        groups = decoded
+    }
+
+    private func saveGroups() {
+        if groups.isEmpty {
+            defaults.removeObject(forKey: groupsKey)
+        } else if let data = try? JSONEncoder().encode(groups) {
+            defaults.set(data, forKey: groupsKey)
+        }
+    }
+
+    private func removePathFromGroups(_ path: String, persist: Bool = true) {
+        var changed = false
+        for i in groups.indices {
+            let before = groups[i].paths.count
+            groups[i].paths.removeAll { $0 == path }
+            if groups[i].paths.count != before { changed = true }
+        }
+        let beforeGroups = groups.count
+        groups.removeAll { $0.paths.isEmpty }
+        if groups.count != beforeGroups { changed = true }
+        if changed && persist { saveGroups() }
+    }
+
+    private func pruneGroups() {
+        let openPaths = Set(tabs.map(\.path))
+        for i in groups.indices {
+            groups[i].paths.removeAll { !openPaths.contains($0) }
+        }
+        groups.removeAll { $0.paths.isEmpty }
+        saveGroups()
     }
 
     private func save() {

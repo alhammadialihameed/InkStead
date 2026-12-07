@@ -22,7 +22,9 @@ struct PDFReaderView: View {
     @State private var askingPage = false
     @State private var pageEntry = ""
     @State private var showsExport = false
+    @State private var sharedPageExport: SharedFile?
     @State private var showsHistory = false
+    @Environment(\.workspacePane) private var workspacePane
     @State private var showsSearch = false
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
     @State private var notePanel: NoteSidePanelItem?
@@ -178,6 +180,11 @@ struct PDFReaderView: View {
             PDFExportSheet(model: model)
                 .inkThemed()
         }
+        .modifier(PDFWorkspaceSyncModifier(
+            model: model,
+            workspacePane: workspacePane,
+            sharedPageExport: $sharedPageExport
+        ))
         .sheet(isPresented: $showsInfo) {
             PDFInfoSheet(model: model)
                 .inkThemed()
@@ -772,12 +779,35 @@ struct PDFReaderView: View {
         .keyboardShortcut("f", modifiers: .command)
     }
 
-    /// P3: a flattened copy straight to the share sheet, made when it is picked. More › Export as PDF… has the
-    /// choices.
+    /// P3 / Flow 13: Share menu with flattened copy, Copy link to this item, and Export this page….
     private var shareButton: some View {
-        ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
-            Label("Share", systemImage: "square.and.arrow.up")
+        InkMenuButton {
+            ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            InkMenuItemButton {
+                if ItemLink.copy(path: model.path, page: String(model.currentPage)) != nil {
+                    ToastCenter.post(L10n.tr("Link copied"))
+                }
+            } label: {
+                Label("Copy link to this item", systemImage: "link")
+            }
+            .accessibilityIdentifier("pdf.share.copyLink")
+            InkMenuItemButton {
+                if let url = model.exportPage(model.currentPage) {
+                    sharedPageExport = SharedFile(url: url)
+                }
+            } label: {
+                Label("Export this page…", systemImage: "doc.badge.arrow.up")
+            }
+            .accessibilityIdentifier("pdf.share.exportPage")
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel(Text("Share"))
         .accessibilityIdentifier("pdf.share")
     }
 
@@ -920,6 +950,22 @@ struct PDFReaderView: View {
                 }
                 .accessibilityIdentifier("pdf.more.share")
             }
+            InkMenuItemButton {
+                if ItemLink.copy(path: model.path, page: String(model.currentPage)) != nil {
+                    ToastCenter.post(L10n.tr("Link copied"))
+                }
+            } label: {
+                Label("Copy link to this item", systemImage: "link")
+            }
+            .accessibilityIdentifier("pdf.more.copyLink")
+            InkMenuItemButton {
+                if let url = model.exportPage(model.currentPage) {
+                    sharedPageExport = SharedFile(url: url)
+                }
+            } label: {
+                Label("Export this page…", systemImage: "doc.badge.arrow.up")
+            }
+            .accessibilityIdentifier("pdf.more.exportPage")
             InkMenuItemButton { showsExport = true } label: {
                 Label("Export as PDF…", systemImage: "arrow.up.doc")
             }
@@ -1228,4 +1274,33 @@ enum ReaderIcons {
     /// Go to page, Send to and Move to: no left or right arrow, so the same symbol reads in both directions.
     static let goToPage = "doc.text.magnifyingglass"
     static let moveTo = "square.and.arrow.down.on.square"
+}
+
+/// Keeps single-page export sharing and side-by-side "Scroll together" out of `PDFReaderView.body`.
+private struct PDFWorkspaceSyncModifier: ViewModifier {
+    let model: PDFReaderModel
+    let workspacePane: WorkspacePaneContext?
+    @Binding var sharedPageExport: SharedFile?
+
+    func body(content: Content) -> some View {
+        let synced: WorkspaceScrollSync? = workspacePane?.syncedScroll
+        content
+            .sheet(item: $sharedPageExport) { item in
+                ShareSheet(items: [item.url])
+            }
+            .onChange(of: model.currentPage) { _, page in
+                if let workspacePane, model.pageCount > 1 {
+                    workspacePane.onScrollFraction?(Double(page) / Double(model.pageCount - 1))
+                }
+            }
+            .onChange(of: synced) { _, sync in
+                guard let sync, let tabID = workspacePane?.tabID, sync.sourceTabID != tabID, model.pageCount > 1 else { return }
+                let maxIndex = model.pageCount - 1
+                let scaled = (sync.fraction * Double(maxIndex)).rounded()
+                let target = min(max(Int(scaled), 0), maxIndex)
+                if model.currentPage != target {
+                    model.jump(toPage: target)
+                }
+            }
+    }
 }

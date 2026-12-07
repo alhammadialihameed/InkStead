@@ -266,6 +266,7 @@ struct TodayKnowledgeView: View {
             let entry = try PhotoCapture.notebook(with: data, ext: ext, library: library)
             store.changed()
             store.open(entry, from: KL.tr("Quick note"))
+            QuickCaptureFiling.shared.offerMove(for: entry, in: store)
         } catch {
             store.errorMessage = error.userMessage
         }
@@ -339,6 +340,7 @@ final class KnowledgeActions {
     enum Request: Equatable {
         case daily
         case capture(kind: String, via: String)
+        case openItem(path: String, page: String?)
         case newFromTemplate(parent: String)
         /// A new note in a folder that has a default template (MD-11 step 7).
         case newFromDefaultTemplate(parent: String, template: String)
@@ -364,6 +366,12 @@ final class KnowledgeActions {
             request = .daily
         case "tasks":
             request = .tasks
+        case "open":
+            if let target = ItemLink.parse(url) {
+                request = .openItem(path: target.path, page: target.page)
+            } else {
+                return false
+            }
         default:
             return false
         }
@@ -500,6 +508,14 @@ private struct KnowledgeChrome: ViewModifier {
                 ],
                 field: AnyView(InkTextField(Text(k: "Name"), text: $baseName))
             )
+            .sheet(isPresented: Binding(
+                get: { QuickCaptureFiling.shared.showsFolderPicker },
+                set: { QuickCaptureFiling.shared.showsFolderPicker = $0 }
+            )) {
+                QuickCaptureFolderSheet(filing: QuickCaptureFiling.shared)
+                    .environment(store)
+                    .inkThemed()
+            }
             // Over the library: while a note is open over it, the reminders wait
             // for it to close instead of being lost.
             .sheet(isPresented: Binding(get: { !reminders.missed.isEmpty && store.presented == nil },
@@ -580,6 +596,7 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 if step != .captureLocked {
                     store.open(entry, from: KL.tr("Quick note"))
+                    QuickCaptureFiling.shared.offerMove(for: entry, in: store)
                 } else if let backend = store.backend, lock.showCapture(entry, files: LockedNoteFiles(library: backend)) {
                     // Only that note's text shows, over the lock screen.
                 } else {
@@ -587,6 +604,12 @@ private struct KnowledgeChrome: ViewModifier {
                     // screen shows, and the note opens once unlocked.
                     WaitingRequests.shared.add(.openNote(entry.path))
                 }
+            case .openItem(let path, let page):
+                if AppLockController.shared.isLockedNow {
+                    WaitingRequests.shared.add(.openNote(path))
+                    return
+                }
+                store.open(path: path, pageID: page)
             case .newFromTemplate(let parent):
                 templatePreselected = nil
                 templateParent = parent
