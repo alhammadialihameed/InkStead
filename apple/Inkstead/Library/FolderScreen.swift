@@ -67,7 +67,8 @@ struct SortDirection: Identifiable {
 /// The file types Import accepts in M2: Markdown, plain text and images.
 enum ImportTypes {
     static var all: [UTType] {
-        var types: [UTType] = [.plainText, .text, .image]
+        var types: [UTType] = [.plainText, .text, .image, .zip]
+        if let age = UTType(filenameExtension: "age") { types.append(age) }
         if let markdown = UTType("net.daringfireball.markdown") { types.insert(markdown, at: 0) }
         types.append(contentsOf: DocumentFileTypes.importable)
         types.append(contentsOf: NotebookFileTypes.pickerTypes)

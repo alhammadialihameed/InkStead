@@ -60,4 +60,105 @@ final class ExchangeTests: XCTestCase {
         XCTAssertEqual(report.files, 1)
         XCTAssertEqual(try backend.listFolder("Vault", sort: SortSpec()).count, 2)
     }
+
+    func testEncryptedArchiveHelperDetectsSuffixAndValidatesPassword() {
+        XCTAssertTrue(EncryptedArchiveHelper.isEncryptedArchive(URL(fileURLWithPath: "/tmp/Library.zip.age")))
+        XCTAssertTrue(EncryptedArchiveHelper.isEncryptedArchive(URL(fileURLWithPath: "/tmp/BACKUP.ZIP.AGE")))
+        XCTAssertFalse(EncryptedArchiveHelper.isEncryptedArchive(URL(fileURLWithPath: "/tmp/Library.zip")))
+        XCTAssertFalse(EncryptedArchiveHelper.isEncryptedArchive(URL(fileURLWithPath: "/tmp/note.md.age")))
+
+        XCTAssertEqual(EncryptedArchiveHelper.validate(password: "", confirmation: ""), .empty)
+        XCTAssertEqual(EncryptedArchiveHelper.validate(password: "secret", confirmation: "other"), .mismatch)
+        XCTAssertNil(EncryptedArchiveHelper.validate(password: "secret", confirmation: "secret"))
+    }
+
+    func testStubEncryptedLibraryExportAndImportPasswordErrors() throws {
+        let backend = StubLibraryBackend()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        XCTAssertThrowsError(try backend.exportEncryptedLibrary(to: dir.path, withHistory: true, password: "")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .locked)
+        }
+
+        let archive = try backend.exportEncryptedLibrary(to: dir.path, withHistory: true, password: "correct horse")
+        XCTAssertTrue(archive.hasSuffix(".zip.age"))
+
+        XCTAssertThrowsError(try backend.importArchive(at: archive, into: "")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .locked)
+        }
+        XCTAssertThrowsError(try backend.importEncryptedArchive(at: archive, into: "", password: "")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .locked)
+        }
+        XCTAssertThrowsError(try backend.importEncryptedArchive(at: archive, into: "", password: "wrong")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .wrongPassword)
+        }
+
+        let report = try backend.importEncryptedArchive(at: archive, into: "", password: "correct horse")
+        XCTAssertEqual(report.source, .inkstead)
+        XCTAssertEqual(report.folder, "Library")
+    }
+
+    @MainActor
+    func testExchangeControllerEncryptedImportFlowHandlesWrongPasswordAndSuccess() async throws {
+        let backend = StubLibraryBackend()
+        let store = LibraryStore(backend: backend)
+        let controller = ExchangeController()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let archivePath = try backend.exportEncryptedLibrary(to: dir.path, withHistory: true, password: "alpha")
+        let archiveURL = URL(fileURLWithPath: archivePath)
+
+        controller.pick(.archive, into: "")
+        controller.picked(archiveURL, store: store)
+        let pending = try XCTUnwrap(controller.encryptedImport)
+        XCTAssertEqual(pending.url, archiveURL)
+
+        let wrongError = await controller.importEncrypted(pending, password: "beta", store: store)
+        XCTAssertEqual(wrongError, EncryptionFailure.wrongPassword.message)
+        XCTAssertNotNil(controller.encryptedImport)
+        XCTAssertNil(controller.report)
+
+        let okError = await controller.importEncrypted(pending, password: "alpha", store: store)
+        XCTAssertNil(okError)
+        XCTAssertNil(controller.encryptedImport)
+        XCTAssertEqual(controller.report?.source, .inkstead)
+    }
+
+    #if canImport(InksteadCore)
+    func testCoreEncryptedLibraryExportAndImportRoundtrip() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let sourceDir = root.appendingPathComponent("Source")
+        let targetDir = root.appendingPathComponent("Target")
+        let exportDir = root.appendingPathComponent("Exports")
+        try FileManager.default.createDirectory(at: exportDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let source = try XCTUnwrap(try CoreBridge.openLibrary(path: sourceDir.path(percentEncoded: false)) as? ExchangeBackend)
+        let sourceLib = try XCTUnwrap(source as? LibraryBackend)
+        _ = try sourceLib.createNote(in: "", title: "Secret Plan")
+        let target = try XCTUnwrap(try CoreBridge.openLibrary(path: targetDir.path(percentEncoded: false)) as? ExchangeBackend)
+
+        XCTAssertThrowsError(try source.exportEncryptedLibrary(to: exportDir.path, withHistory: true, password: "")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .locked)
+        }
+
+        let archivePath = try source.exportEncryptedLibrary(to: exportDir.path, withHistory: true, password: "test-passphrase")
+        XCTAssertTrue(archivePath.hasSuffix(".zip.age"))
+
+        XCTAssertThrowsError(try target.importArchive(at: archivePath, into: "")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .locked)
+        }
+        XCTAssertThrowsError(try target.importEncryptedArchive(at: archivePath, into: "", password: "wrong-passphrase")) { error in
+            XCTAssertEqual(EncryptionFailure(error), .wrongPassword)
+        }
+
+        let report = try target.importEncryptedArchive(at: archivePath, into: "", password: "test-passphrase")
+        XCTAssertEqual(report.source, .inkstead)
+        XCTAssertEqual(report.notes, 1)
+    }
+    #endif
 }

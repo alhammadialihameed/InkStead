@@ -64,8 +64,16 @@ extension CoreLibraryBackend: ExchangeBackend {
         )
     }
 
+    func exportEncryptedLibrary(to destDir: String, withHistory: Bool, password: String) throws -> String {
+        try library.exportEncryptedLibrary(destDir: destDir, withHistory: withHistory, password: password)
+    }
+
     func importArchive(at zipPath: String, into parent: String) throws -> ImportReport {
         try ImportReport(library.importArchive(zipPath: zipPath, parent: parent))
+    }
+
+    func importEncryptedArchive(at zipPath: String, into parent: String, password: String) throws -> ImportReport {
+        try ImportReport(library.importEncryptedArchive(zipPath: zipPath, parent: parent, password: password))
     }
 
     func importFolder(at sourcePath: String, into parent: String) throws -> ImportReport {

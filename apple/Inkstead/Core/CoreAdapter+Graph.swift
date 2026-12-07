@@ -33,8 +33,14 @@ extension NoteGraph {
 extension CoreLibraryBackend: LinkGraphBackend {
     func localGraph(_ path: String, options: NoteGraphOptions) throws -> NoteGraph {
         let core = GraphOptions(
-            depth: UInt32(options.depth), showMissing: options.showMissing, tags: options.tags,
-            folders: options.folders, maxNodes: 0
+            depth: UInt32(options.depth),
+            showMissing: options.showMissing,
+            tags: options.tags,
+            folders: options.folders,
+            maxNodes: 0,
+            showDailyNotes: options.showDailyNotes,
+            showHandwritingPages: options.showHandwritingPages,
+            showPdfsAndFiles: options.showPDFsAndFiles
         )
         return NoteGraph(try library.localGraph(path: path, options: core))
     }

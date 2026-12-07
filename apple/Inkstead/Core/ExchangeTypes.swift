@@ -66,9 +66,39 @@ protocol ExchangeBackend: AnyObject {
     /// Writes the export into `destDir` and returns the files. `path` ""
     /// is the whole library.
     func export(_ path: String, as format: ExportFormat, to destDir: String, dpi: Int, withHistory: Bool) throws -> [String]
+    /// Writes a password-encrypted library export and returns its `.zip.age`
+    /// path. An empty password throws `Locked`.
+    func exportEncryptedLibrary(to destDir: String, withHistory: Bool, password: String) throws -> String
     func importArchive(at zipPath: String, into parent: String) throws -> ImportReport
+    /// Imports a passphrase-encrypted `.zip.age` archive into `parent`.
+    func importEncryptedArchive(at zipPath: String, into parent: String, password: String) throws -> ImportReport
     func importFolder(at sourcePath: String, into parent: String) throws -> ImportReport
     /// An Evernote notebook (`.enex`) or a OneNote page saved as a web page
     /// (`.mht`) as a new folder of notes (ORG-19).
     func importAppExport(at path: String, into parent: String) throws -> ImportReport
+}
+
+/// Pure helpers for encrypted `.zip.age` library exports and imports.
+enum EncryptedArchiveHelper {
+    static func isEncryptedArchive(_ url: URL) -> Bool {
+        url.lastPathComponent.lowercased().hasSuffix(".zip.age")
+    }
+
+    enum ValidationError: Equatable {
+        case empty
+        case mismatch
+
+        var message: String {
+            switch self {
+            case .empty: L10n.tr("Enter a password.")
+            case .mismatch: L10n.tr("The passwords don't match.")
+            }
+        }
+    }
+
+    static func validate(password: String, confirmation: String) -> ValidationError? {
+        if password.isEmpty { return .empty }
+        if password != confirmation { return .mismatch }
+        return nil
+    }
 }

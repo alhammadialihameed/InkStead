@@ -59,18 +59,27 @@ struct NoteGraphOptions: Equatable, Codable {
     /// Links away from the note, 1 to 3.
     var depth = 1
     var showMissing = true
+    /// Show daily notes.
+    var showDailyNotes = true
+    /// Show notebooks and handwriting pages.
+    var showHandwritingPages = true
+    /// Show PDFs, EPUBs and other files.
+    var showPDFsAndFiles = true
     /// Only items with one of these tags (or below); empty for all.
     var tags: [String] = []
     /// Only items in one of these folders (or below); empty for all.
     var folders: [String] = []
 
-    /// The synced setting (SYN-10) that keeps depth and dead links; the
-    /// tag and folder filters stay with the panel.
+    /// The synced setting (SYN-10) that keeps depth, dead links and type
+    /// filters; the tag and folder filters stay with the panel.
     static let settingKey = "graph.local"
 
     private struct Stored: Codable {
         var depth: Int
         var showMissing: Bool
+        var showDailyNotes: Bool?
+        var showHandwritingPages: Bool?
+        var showPDFsAndFiles: Bool?
     }
 
     static func load(from backend: SyncBackend) -> NoteGraphOptions {
@@ -79,12 +88,21 @@ struct NoteGraphOptions: Equatable, Codable {
            let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             options.depth = min(max(stored.depth, 1), 3)
             options.showMissing = stored.showMissing
+            options.showDailyNotes = stored.showDailyNotes ?? true
+            options.showHandwritingPages = stored.showHandwritingPages ?? true
+            options.showPDFsAndFiles = stored.showPDFsAndFiles ?? true
         }
         return options
     }
 
     func save(to backend: SyncBackend) {
-        let stored = Stored(depth: depth, showMissing: showMissing)
+        let stored = Stored(
+            depth: depth,
+            showMissing: showMissing,
+            showDailyNotes: showDailyNotes,
+            showHandwritingPages: showHandwritingPages,
+            showPDFsAndFiles: showPDFsAndFiles
+        )
         guard let data = try? JSONEncoder().encode(stored), let json = String(data: data, encoding: .utf8) else { return }
         try? backend.setSetting(Self.settingKey, value: json)
     }

@@ -66,11 +66,97 @@ final class NoteGraphTests: XCTestCase {
         var options = NoteGraphOptions()
         options.depth = 3
         options.showMissing = false
+        options.showDailyNotes = false
+        options.showHandwritingPages = false
+        options.showPDFsAndFiles = false
         options.tags = ["biology"]
         options.save(to: library)
         let loaded = NoteGraphOptions.load(from: library)
         XCTAssertEqual(loaded.depth, 3)
         XCTAssertFalse(loaded.showMissing)
+        XCTAssertFalse(loaded.showDailyNotes)
+        XCTAssertFalse(loaded.showHandwritingPages)
+        XCTAssertFalse(loaded.showPDFsAndFiles)
         XCTAssertEqual(loaded.tags, [])
     }
+
+    func testLegacyGraphSettingDefaultsTypeFiltersToTrue() throws {
+        try library.setSetting(NoteGraphOptions.settingKey, value: #"{"depth":2,"showMissing":false}"#)
+        let loaded = NoteGraphOptions.load(from: library)
+        XCTAssertEqual(loaded.depth, 2)
+        XCTAssertFalse(loaded.showMissing)
+        XCTAssertTrue(loaded.showDailyNotes)
+        XCTAssertTrue(loaded.showHandwritingPages)
+        XCTAssertTrue(loaded.showPDFsAndFiles)
+    }
+
+    func testStubGraphTypeFiltersHideDailyNotesHandwritingAndFiles() throws {
+        let dailyFolder = try library.createFolder(in: "", name: "Daily notes")
+        _ = try library.createNote(in: dailyFolder.path, title: "2026-10-25")
+        _ = try library.createNotebook(in: "", title: "Sketches")
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("paper-\(UUID().uuidString).pdf")
+        try Data("%PDF-1.4".utf8).write(to: tmp)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let pdf = try library.importFile(at: tmp.path, into: "")
+        try note("Regular", text: "Plain note.")
+        try note("Hub", text: "[[Daily notes/2026-10-25]] [[Sketches.ink]] [[\(pdf.path)]] [[Regular]]")
+
+        let all = try library.localGraph("Hub.md", options: NoteGraphOptions())
+        let allPaths = Set(all.nodes.map(\.path))
+        XCTAssertTrue(allPaths.contains("Daily notes/2026-10-25.md"))
+        XCTAssertTrue(allPaths.contains("Sketches.ink"))
+        XCTAssertTrue(allPaths.contains(pdf.path))
+        XCTAssertTrue(allPaths.contains("Regular.md"))
+
+        var noDaily = NoteGraphOptions()
+        noDaily.showDailyNotes = false
+        let dailyFiltered = try library.localGraph("Hub.md", options: noDaily)
+        XCTAssertFalse(dailyFiltered.nodes.contains { $0.path == "Daily notes/2026-10-25.md" })
+        XCTAssertTrue(dailyFiltered.nodes.contains { $0.path == "Sketches.ink" })
+        XCTAssertTrue(dailyFiltered.nodes.contains { $0.path == pdf.path })
+
+        var noInk = NoteGraphOptions()
+        noInk.showHandwritingPages = false
+        let inkFiltered = try library.localGraph("Hub.md", options: noInk)
+        XCTAssertFalse(inkFiltered.nodes.contains { $0.path == "Sketches.ink" })
+        XCTAssertTrue(inkFiltered.nodes.contains { $0.path == "Daily notes/2026-10-25.md" })
+
+        var noFiles = NoteGraphOptions()
+        noFiles.showPDFsAndFiles = false
+        let filesFiltered = try library.localGraph("Hub.md", options: noFiles)
+        XCTAssertFalse(filesFiltered.nodes.contains { $0.path == pdf.path })
+        XCTAssertTrue(filesFiltered.nodes.contains { $0.path == "Sketches.ink" })
+    }
+
+    #if canImport(InksteadCore)
+    func testCoreGraphTypeFilters() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dailyDir = dir.appendingPathComponent("Daily notes")
+        try FileManager.default.createDirectory(at: dailyDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try Data("[[Daily notes/2026-10-25]] [[Sketches.ink]] [[paper.pdf]] [[Regular]]\n".utf8)
+            .write(to: dir.appendingPathComponent("Hub.md"))
+        try Data("Day.\n".utf8).write(to: dailyDir.appendingPathComponent("2026-10-25.md"))
+        try Data("Regular.\n".utf8).write(to: dir.appendingPathComponent("Regular.md"))
+        try Data("%PDF-1.4".utf8).write(to: dir.appendingPathComponent("paper.pdf"))
+
+        let core = try CoreBridge.openLibrary(path: dir.path(percentEncoded: false))
+        _ = try core.createNotebook(in: "", title: "Sketches")
+        try core.reindex()
+        let graphBackend = try XCTUnwrap(core.graph)
+
+        let all = try graphBackend.localGraph("Hub.md", options: NoteGraphOptions())
+        XCTAssertEqual(Set(all.nodes.map(\.path)), [
+            "Hub.md", "Daily notes/2026-10-25.md", "Regular.md", "Sketches.ink", "paper.pdf",
+        ])
+
+        var none = NoteGraphOptions()
+        none.showDailyNotes = false
+        none.showHandwritingPages = false
+        none.showPDFsAndFiles = false
+        let filtered = try graphBackend.localGraph("Hub.md", options: none)
+        XCTAssertEqual(filtered.nodes.map(\.path), ["Hub.md", "Regular.md"])
+    }
+    #endif
 }
