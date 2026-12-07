@@ -64,6 +64,7 @@ class DisplaySettings(
     /** "Restore Appearance defaults": eye comfort off and e-ink mode off; the toolbar is kept. */
     fun restoreDefaults() {
         updateEyeComfort(rules().parseEyeComfort(null))
+        updateEyeComfortSunset(false)
         updateEink(false)
     }
 
@@ -95,6 +96,23 @@ class DisplaySettings(
     var eyeComfort: EyeComfort by mutableStateOf(rules().parseEyeComfort(read(KEY_EYE_COMFORT)))
         private set
 
+    /** Eye comfort schedule: Sunset to sunrise (estimated from time zone) instead of fixed times. */
+    var eyeComfortSunset: Boolean by mutableStateOf(read(KEY_EYE_COMFORT_SUNSET) == "true")
+        private set
+
+    fun updateEyeComfortSunset(sunset: Boolean) {
+        eyeComfortSunset = sunset
+        write(KEY_EYE_COMFORT_SUNSET, sunset.toString())
+    }
+
+    /** The active eye comfort window, replacing fixed times with today's sunset to sunrise when chosen. */
+    fun effectiveEyeComfort(calendar: java.util.Calendar = java.util.Calendar.getInstance()): EyeComfort {
+        val c = eyeComfort
+        if (!c.scheduled || !eyeComfortSunset) return c
+        val sun = SunTimes.forCalendar(calendar)
+        return c.copy(fromMinute = sun.sunset, toMinute = sun.sunrise)
+    }
+
     fun updateEyeComfort(comfort: EyeComfort) {
         applyEyeComfort(comfort)
         syncWriter?.invoke(EYE_COMFORT_KEY, rules().eyeComfortJson(comfort))
@@ -123,6 +141,7 @@ class DisplaySettings(
         private const val KEY_EINK = "ui.eink"
         private const val KEY_EINK_OFFERED = "ui.einkOffered"
         private const val KEY_EYE_COMFORT = "ui.eyeComfort"
+        private const val KEY_EYE_COMFORT_SUNSET = "ui.eyeComfortSunset"
 
         /**
          * Every tool of the Android tray. The defaults are the six pens and tools of `e2-write`; shapes and

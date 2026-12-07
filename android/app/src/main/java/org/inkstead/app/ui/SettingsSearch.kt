@@ -90,6 +90,7 @@ enum class SettingsTarget(val group: SettingsGroup) {
     ReduceMotion(SettingsGroup.Accessibility),
     AnnounceTool(SettingsGroup.Accessibility),
     AnnounceRemote(SettingsGroup.Accessibility),
+    ReadHandwriting(SettingsGroup.Accessibility),
     About(SettingsGroup.About),
     Licenses(SettingsGroup.About);
 
@@ -149,6 +150,11 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.kb_settings_txt, SettingsTarget.Notes),
     SettingsEntry(R.string.kb_settings_slides, SettingsTarget.Notes),
     SettingsEntry(R.string.settings_group_documents, SettingsTarget.Documents, R.string.syn_documents),
+    SettingsEntry(R.string.doc_set_book_text, SettingsTarget.Documents, R.string.syn_documents),
+    SettingsEntry(R.string.doc_set_page_turn, SettingsTarget.Documents, R.string.syn_documents),
+    SettingsEntry(R.string.doc_set_show_page_strip, SettingsTarget.Documents, R.string.syn_documents),
+    SettingsEntry(R.string.doc_set_offer_ocr, SettingsTarget.Documents, R.string.syn_documents),
+    SettingsEntry(R.string.doc_set_two_finger_tap, SettingsTarget.Documents, R.string.syn_documents),
     SettingsEntry(R.string.settings_page_audio, SettingsTarget.Audio, R.string.syn_audio),
     SettingsEntry(R.string.audio_set_quality, SettingsTarget.Audio),
     SettingsEntry(R.string.audio_set_lead_in, SettingsTarget.Audio),
@@ -174,6 +180,7 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.a11y_reduce_motion, SettingsTarget.ReduceMotion, R.string.syn_motion),
     SettingsEntry(R.string.a11y_announce_tool, SettingsTarget.AnnounceTool, R.string.syn_announce_tool),
     SettingsEntry(R.string.a11y_announce_remote, SettingsTarget.AnnounceRemote, R.string.syn_announce_remote),
+    SettingsEntry(R.string.a11y_read_handwriting, SettingsTarget.ReadHandwriting, R.string.syn_read_handwriting),
     SettingsEntry(R.string.about_app_version, SettingsTarget.About, R.string.syn_about),
     SettingsEntry(R.string.about_license, SettingsTarget.About, R.string.syn_about),
     SettingsEntry(R.string.about_licenses, SettingsTarget.Licenses, R.string.syn_licenses),

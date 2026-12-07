@@ -86,6 +86,9 @@ class AppSettings(private val prefs: SharedPreferences?) {
     /** The toolbar, eye comfort and e-ink mode (M9). */
     val display = DisplaySettings(prefs)
 
+    /** Settings › PDF and ePub (flow 8): new book text size, page turn, page strip, scan prompt, two-finger tap. */
+    val documents = org.inkstead.app.reader.DocumentSettings(prefs)
+
     private fun read(key: String): String? = if (prefs != null) prefs.getString(key, null) else memory[key]
 
     private fun write(key: String, value: String) {
@@ -173,6 +176,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
         applySyncedChoice(read, KEY_ANNOUNCE_TOOL, announceToolChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceTool) }
         applySyncedChoice(read, KEY_ANNOUNCE_REMOTE, announceRemoteChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceRemote) }
+        applySyncedChoice(read, KEY_READ_HANDWRITING, readHandwritingAloud.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReadHandwritingAloud) }
         applySyncedChoice(read, KEY_REMINDER_SYNCED, StudyReminderTime.encode(studyReminder)) { v -> applyStudyReminder(StudyReminderTime.decode(v)) }
     }
 
@@ -325,14 +329,22 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_THREE_TAP, action.synced)
     }
 
-    /** Settings › Accessibility › Increase contrast: stronger lines and muted text. This device only. */
-    var contrast: Boolean by mutableStateOf(read(KEY_CONTRAST) == "true")
+    /** Settings › Accessibility › Increase contrast (spec 09 UI-22): System / On / Off. This device only. */
+    var contrastChoice: ContrastChoice by mutableStateOf(ContrastChoice.fromStored(read(KEY_CONTRAST)))
         private set
 
-    fun updateContrast(on: Boolean) {
-        contrast = on
-        write(KEY_CONTRAST, on.toString())
+    fun updateContrastChoice(choice: ContrastChoice) {
+        contrastChoice = choice
+        write(KEY_CONTRAST, choice.stored)
     }
+
+    /** True when increased contrast is forced on; use [effectiveContrast] with the system setting. */
+    val contrast: Boolean get() = contrastChoice == ContrastChoice.On
+
+    fun updateContrast(on: Boolean) = updateContrastChoice(if (on) ContrastChoice.On else ContrastChoice.System)
+
+    /** Whether increased contrast applies right now given [systemHighContrast]. */
+    fun effectiveContrast(systemHighContrast: Boolean): Boolean = contrastChoice.effective(systemHighContrast)
 
     /**
      * Settings › Appearance › Text size (flow 8): interface and Markdown text, in percent on top of
@@ -432,6 +444,20 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_ANNOUNCE_REMOTE, on.toString())
     }
 
+    /** Settings › Accessibility › TalkBack: read recognized handwriting aloud (spec 09 UI-20). Follows you. */
+    var readHandwritingAloud: Boolean by mutableStateOf(read(KEY_READ_HANDWRITING) != "false")
+        private set
+
+    fun updateReadHandwritingAloud(on: Boolean) {
+        applyReadHandwritingAloud(on)
+        writeSynced(KEY_READ_HANDWRITING, on.toString())
+    }
+
+    private fun applyReadHandwritingAloud(on: Boolean) {
+        readHandwritingAloud = on
+        write(KEY_READ_HANDWRITING, on.toString())
+    }
+
     /** Settings › Study › Show streak: in Study and after a review. Follows you. */
     var showStreak: Boolean by mutableStateOf(read(KEY_STREAK) != "false")
         private set
@@ -494,11 +520,13 @@ class AppSettings(private val prefs: SharedPreferences?) {
                 updateTapTimeout(TapTimeout.Normal)
             }
             SettingsGroup.Sync -> updateSyncStopAlert(true)
+            SettingsGroup.Documents -> documents.restoreDefaults()
             SettingsGroup.Accessibility -> {
-                updateContrast(false)
+                updateContrastChoice(ContrastChoice.System)
                 updateMotion(0)
                 updateAnnounceToolChanges(true)
                 updateAnnounceRemoteChanges(true)
+                updateReadHandwritingAloud(true)
             }
             else -> return false
         }
@@ -608,6 +636,9 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** true or false: TalkBack's "New content from …" (UI-20); the same key on this device. */
         const val KEY_ANNOUNCE_REMOTE = "a11y.announceRemoteChanges"
 
+        /** true or false: TalkBack reads recognized handwriting on ink pages (UI-20). */
+        const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
+
         /** "19:00", or "off" (docs/spec LRN-05: off, or a daily time). */
         const val KEY_REMINDER_SYNCED = "study.dailyReminder"
 
@@ -615,11 +646,14 @@ class AppSettings(private val prefs: SharedPreferences?) {
         val SYNCED_KEYS = listOf(
             KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED,
             KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_STREAK_SYNCED, KEY_REMINDER_SYNCED,
-            KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE,
+            KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING,
         )
 
         /** This device's settings file, for readers outside Compose such as the page's touch input. */
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        /** Whether TalkBack should read recognized handwriting on an ink page (for views outside Compose). */
+        fun readsHandwritingAloud(context: Context): Boolean = prefs(context).getString(KEY_READ_HANDWRITING, null) != "false"
         private const val KEY_NOTE_VIEW = "noteView:"
 
         /** Remembers where [SampleNotebook][org.inkstead.app.library.SampleNotebook] put the sample. */

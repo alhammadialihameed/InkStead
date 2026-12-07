@@ -73,6 +73,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     val library = session.repository.library
     val api = remember(library) { OcrBridge.of(library) } ?: return
     val path = item.path
+    val offerOcr = org.inkstead.app.ui.LocalAppSettings.current?.documents?.offerScanOcr ?: true
     val langs = remember { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()) }
     var offer by remember(path) { mutableStateOf(false) }
     val state = ScanOcr.states[path]
@@ -89,7 +90,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     }
 
     // A scan that was just saved: "Saved to School as Lab 4 worksheet.pdf", then recognition.
-    LaunchedEffect(path) {
+    LaunchedEffect(path, offerOcr) {
         val pending = ScanResults.take(path)
         if (pending != null) {
             show(pending.message)
@@ -98,13 +99,16 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                 return@LaunchedEffect
             }
         }
-        if (ScanOcr.states[path]?.running == true || path in dismissed) return@LaunchedEffect
+        if (!offerOcr || ScanOcr.states[path]?.running == true || path in dismissed) {
+            offer = false
+            return@LaunchedEffect
+        }
         offer = withContext(Dispatchers.IO) {
             runCatching {
                 val sample = minOf(ScanBarRule.SAMPLE, session.pageCount)
                 val own = (session.doc as? OcrDocument)?.let { d -> (0 until sample).count { d.hasOwnText(it) } } ?: sample
                 val done = api.ocrProgress(path, session.pageCount, emptyList()).first
-                ScanBarRule.asks(sample, own, done, dismissed = false)
+                ScanBarRule.asks(sample, own, done, dismissed = false, enabled = offerOcr)
             }.getOrDefault(false)
         }
     }

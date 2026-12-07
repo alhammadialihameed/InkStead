@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.inkstead.app.capture.LocalActivityPhotoCapture
@@ -73,6 +74,7 @@ class MainActivity : AppCompatActivity() {
             org.inkstead.app.editor.PageTouches.recordTo = java.io.File(filesDir, "Touch recordings").path
         }
         enableEdgeToEdge()
+        systemHighContrast = readSystemHighContrast()
         // #258: loading models and indexing for system search wait until this window is on screen.
         org.inkstead.app.perf.StartupGate.openAfterFirstFrame(window.decorView)
         // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
@@ -105,7 +107,12 @@ class MainActivity : AppCompatActivity() {
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
             ) {
-                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast, paper = settings.theme == ThemeChoice.Paper) {
+                InksteadTheme(
+                    darkTheme = dark,
+                    eink = display.eink,
+                    contrast = settings.effectiveContrast(systemHighContrast),
+                    paper = settings.theme == ThemeChoice.Paper,
+                ) {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)
@@ -123,12 +130,26 @@ class MainActivity : AppCompatActivity() {
     /** Counts returns to the foreground, for the eye comfort schedule. */
     private var resumed by mutableIntStateOf(0)
 
+    /** Whether Android's system high-contrast setting is active (read on resume). */
+    private var systemHighContrast by mutableStateOf(false)
+
     override fun onResume() {
         super.onResume()
         resumed++
-        // "Remove animations" may have changed while the app was away.
+        // "Remove animations" and high contrast may have changed while the app was away.
         EinkMotion.readSystemScale(this)
+        systemHighContrast = readSystemHighContrast()
         TouchGate.dispatcher = { e -> super.dispatchTouchEvent(e) }
+    }
+
+    private fun readSystemHighContrast(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val uiMode = getSystemService(android.app.UiModeManager::class.java)
+            if (uiMode != null && uiMode.contrast >= 0.5f) return true
+        }
+        return runCatching {
+            android.provider.Settings.Secure.getInt(contentResolver, "high_text_contrast_enabled", 0) == 1
+        }.getOrDefault(false)
     }
 
     override fun onPause() {

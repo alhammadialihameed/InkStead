@@ -812,4 +812,26 @@
         <item quantity="other">%d عنصر</item>
     </plurals>
     <string name="settings_language_footer">تتغيّر لغة التطبيق فورًا. وتتبعها قوائم النظام بعد التشغيل التالي.</string>
+    <!-- Flow 8: PDF and ePub settings, sunset-to-sunrise schedule, and reading handwriting aloud -->
+    <string name="doc_set_book_text">حجم النص للكتب الجديدة</string>
+    <string name="doc_set_book_text_detail">يحتفظ كل كتاب بحجم النص الخاص به بعد فتحه.</string>
+    <string name="doc_set_book_text_percent">%d%%</string>
+    <string name="doc_set_page_turn">تقليب الصفحات في ملفات PDF</string>
+    <string name="doc_set_page_turn_detail">تمرير متواصل أو صفحة بصفحة.</string>
+    <string name="doc_set_page_turn_scroll">تمرير</string>
+    <string name="doc_set_page_turn_pages">صفحة بصفحة</string>
+    <string name="doc_set_show_page_strip">إظهار شريط الصفحات</string>
+    <string name="doc_set_show_page_strip_detail">إظهار شريط المصغّرات بجانب ملف PDF عند فتحه.</string>
+    <string name="doc_set_offer_ocr">عرض التعرّف على النص في المسوحات</string>
+    <string name="doc_set_offer_ocr_detail">السؤال عن التعرّف على النص عندما يبدو ملف PDF ممسوحًا ضوئيًا.</string>
+    <string name="doc_set_two_finger_tap">النقر بإصبعين في ملف PDF</string>
+    <string name="doc_set_tap_nothing">لا شيء</string>
+    <string name="doc_set_tap_undo">تراجع</string>
+    <string name="doc_set_tap_page_strip">إظهار أو إخفاء شريط الصفحات</string>
+    <string name="display_schedule_times">أوقات محدّدة</string>
+    <string name="display_schedule_sunset">من الغروب إلى الشروق</string>
+    <string name="display_sunset_detail">اليوم من %1$s إلى %2$s، بتقدير من منطقتك الزمنية. لا يسألك Inkstead عن موقعك.</string>
+    <string name="a11y_read_handwriting">قراءة خط اليد المتعرّف عليه بصوت عالٍ</string>
+    <string name="a11y_read_handwriting_detail">يقرأ TalkBack خط اليد المتعرّف عليه في صفحة الحبر.</string>
+    <string name="syn_read_handwriting">خط اليد قراءة صوت talkback تعرّف</string>
 </resources>

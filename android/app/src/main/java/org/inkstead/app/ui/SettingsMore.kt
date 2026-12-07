@@ -96,9 +96,10 @@ internal object SettingsRestore {
             settings.editorModes.restoreDefault()
             true
         }
-        // Each book's reading settings (theme, font, size, margins, scrolling).
+        // Each book's reading settings (theme, font, size, margins, scrolling) and the PDF/ePub defaults.
         SettingsGroup.Documents -> {
             context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            settings.documents.restoreDefaults()
             true
         }
         // Recording, playback and transcription; the speech model that is chosen stays chosen.
@@ -183,6 +184,25 @@ internal fun TapTimeoutRow(settings: AppSettings, tag: String) {
         tag,
         detail = stringResource(R.string.settings_tap_timeout_detail),
         scope = SettingScope.FollowsYou,
+    )
+}
+
+/** Settings › Accessibility › Increase contrast: System / On / Off (spec 09 UI-22). */
+@Composable
+internal fun IncreaseContrastRow(settings: AppSettings) {
+    val choices = ContrastChoice.entries
+    SettingMenuRow(
+        stringResource(R.string.a11y_contrast),
+        listOf(
+            stringResource(R.string.reduce_motion_system),
+            stringResource(R.string.reduce_motion_on),
+            stringResource(R.string.reduce_motion_off),
+        ),
+        choices.indexOf(settings.contrastChoice).coerceAtLeast(0),
+        { settings.updateContrastChoice(choices[it]) },
+        "settingsContrast",
+        detail = stringResource(R.string.a11y_contrast_detail),
+        scope = SettingScope.ThisDevice,
     )
 }
 
