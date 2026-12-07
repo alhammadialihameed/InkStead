@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 use inkstead_core::sync::SyncState;
 use inkstead_core::{Library, OpenOptions};
 
+#[path = "common/server_command.rs"]
+mod server_command;
+
 fn server_binary() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
@@ -54,9 +57,7 @@ impl Drop for Server {
 }
 
 fn spawn_server(port: u16, dir: &Path) -> Child {
-    let child = Command::new(server_binary())
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+    let child = server_command::isolated_server_command(&server_binary())
         .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
         .env("INKSTEAD_DATA_DIR", dir)
         .env("INKSTEAD_REGISTRATION", "open")
