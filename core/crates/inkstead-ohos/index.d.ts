@@ -103,6 +103,16 @@ export class InkLibrary {
   tags(): TagCount[];
   /** Items with the tag or one of its children. */
   itemsWithTag(tag: string): LibraryItem[];
+  /** Renames a tag and its descendants in accessible Markdown notes. */
+  renameTag(oldTag: string, newTag: string): TagOperationReport;
+  /** Merges a tag and its descendants, deduplicating the resulting tags. */
+  mergeTags(sourceTag: string, targetTag: string): TagOperationReport;
+  /** Removes the exact tag, returning whether the note changed. Throws when locked. */
+  removeTagFromNote(path: string, tag: string): boolean;
+  listSavedSearches(): SavedSearch[];
+  /** Creates a search with an empty id or saves it under its existing id. */
+  saveSearch(search: SavedSearch): SavedSearch;
+  deleteSavedSearch(id: string): void;
 
   // M2b: sync. Needs a library opened with openLibraryWith.
   /** Called on the JS thread; null removes it. */
@@ -535,6 +545,22 @@ export interface TagCount {
   /** Without '#'; nested tags use '/'. */
   tag: string;
   count: number;
+}
+
+export interface TagOperationReport {
+  changedNotes: number;
+  /** Every locked note is counted because its tags cannot be checked. */
+  skippedLockedNotes: number;
+}
+
+export interface SavedSearch {
+  /** Empty to create a search. Keep the assigned id to update it. */
+  id: string;
+  name: string;
+  query: string;
+  folder?: string;
+  tag?: string;
+  kind?: string;
 }
 
 export interface NoteProperty {

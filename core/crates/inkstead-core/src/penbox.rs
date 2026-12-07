@@ -208,22 +208,19 @@ impl Settings {
                 "{key:?} is not a setting name"
             )));
         }
-        if self.value(key).as_deref() == Some(value) {
-            return Ok(());
-        }
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
-            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
-            self.values.insert(&mut txn, key, any_string(value));
+            if get_str(&self.values, &txn, key).as_deref() != Some(value) {
+                self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+                self.values.insert(&mut txn, key, any_string(value));
+            }
         }
+        // An unchanged value can still have an update queued after a failed flush.
         self.state.flush(log)
     }
 
     /// Removes a synced setting; nothing when it isn't set.
     pub fn remove_value(&self, log: &CrdtLog, key: &str) -> Result<()> {
-        if self.value(key).is_none() {
-            return Ok(());
-        }
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             self.values.remove(&mut txn, key);

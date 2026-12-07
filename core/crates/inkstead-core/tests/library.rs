@@ -570,3 +570,226 @@ fn the_page_flow_is_a_notebook_setting_that_syncs() {
     assert!(!json.contains("\"layout\""), "{json}");
     assert!(a.open_in_read());
 }
+
+#[test]
+fn tag_operations_update_notes_and_the_search_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let path = lib.create_note("", "Lesson").unwrap().path;
+    let other = lib.create_note("", "Other lesson").unwrap().path;
+    let note = lib.open_note(&path).unwrap();
+    let other_note = lib.open_note(&other).unwrap();
+    note.set_text(concat!(
+        "---\r\n# Keep this comment\r\ntags: [school, SCHOOL/Physics, other]\r\n",
+        "tag: 'school/chemistry other'\r\ntitle: 'A title'\r\n---\r\n",
+        "😀 #school #school/physics #schoolwork\r\n",
+        "#campus #campus/physics\r\n",
+        "Keep `#school` and ``code ` #school/physics`` #school/math\r\n",
+        "> ~~~rust\r\n> #school\r\n> ~~~\r\n",
+        "\r\n    #school\r\n",
+        "\r\n```\r\n#school/physics\r\n```\r\n",
+    ));
+    note.save().unwrap();
+    other_note.set_text("#school/physics\n");
+    other_note.save().unwrap();
+    lib.attach_index(cache.path()).unwrap();
+    lib.reindex().unwrap();
+
+    let report = lib.rename_tag("#School", "campus").unwrap();
+    assert_eq!(report.changed_notes, 2);
+    assert_eq!(report.skipped_locked_notes, 0);
+    assert!(lib.search("tag:school", 10).unwrap().is_empty());
+    assert_eq!(lib.search("tag:campus/physics", 10).unwrap().len(), 2);
+
+    let renamed = note.text();
+    assert_eq!(
+        inkstead_core::markdown::props::tags(&renamed),
+        [
+            "campus",
+            "campus/Physics",
+            "other",
+            "campus/chemistry",
+            "other"
+        ]
+    );
+    for kept in [
+        "# Keep this comment\r\n",
+        "title: 'A title'\r\n",
+        "#schoolwork\r\n",
+        "Keep `#school` and ``code ` #school/physics`` #campus/math\r\n",
+        "> ~~~rust\r\n> #school\r\n> ~~~\r\n",
+        "    #school\r\n",
+        "```\r\n#school/physics\r\n```\r\n",
+    ] {
+        assert!(renamed.contains(kept), "missing {kept:?} in {renamed:?}");
+    }
+    assert_eq!(renamed.matches("#campus/physics").count(), 1);
+    assert_eq!(note.text(), fs::read_to_string(note.path()).unwrap());
+
+    assert!(lib.remove_tag_from_note(&path, "campus").unwrap());
+    assert!(!lib.remove_tag_from_note(&path, "campus").unwrap());
+    assert!(note.text().contains("#campus/physics"));
+    assert!(lib.remove_tag_from_note(&path, "campus/physics").unwrap());
+    assert_eq!(lib.search("tag:campus/physics", 10).unwrap().len(), 1);
+    assert_eq!(other_note.text(), "#campus/physics\n");
+}
+
+#[test]
+fn tag_merge_deduplicates_metadata_and_inline_tags() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let path = lib.create_note("", "Lesson").unwrap().path;
+    let note = lib.open_note(&path).unwrap();
+    note.set_text(concat!(
+        "---\ntags:\n  - physics\n  - 'SCIENCE'\n  - physics/lab\n",
+        "tag: '#science/lab science physics'\n---\n\n",
+        "😀 #physics #physics/lab\nLater #Science #science/Lab #physics #other\n",
+    ));
+    note.save().unwrap();
+    assert_eq!(
+        lib.merge_tags("physics", "science").unwrap().changed_notes,
+        1
+    );
+    assert_eq!(
+        lib.merge_tags("physics", "science").unwrap().changed_notes,
+        0
+    );
+    let merged = note.text();
+    let keys: Vec<_> = inkstead_core::markdown::props::tags(&merged)
+        .into_iter()
+        .map(|tag| tag.to_lowercase())
+        .collect();
+    assert_eq!(keys, ["science", "science/lab"]);
+    let inline: Vec<_> = inkstead_core::markdown::links::extract(&merged)
+        .tags
+        .into_iter()
+        .map(|tag| tag.tag.to_lowercase())
+        .collect();
+    assert_eq!(inline, ["science", "science/lab", "other"]);
+    assert!(lib.rename_tag("science", "science/nested").is_err());
+    assert!(lib.rename_tag("science", "bad tag").is_err());
+    assert!(
+        lib.remove_tag_from_note("../outside.md", "science")
+            .is_err()
+    );
+}
+
+#[test]
+fn tag_operations_skip_locked_notes_and_keep_unlocked_notes_encrypted() {
+    inkstead_core::set_work_factor_for_test(10);
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let private = lib.create_note("", "Private").unwrap().path;
+    let note = lib.open_note(&private).unwrap();
+    note.set_text("---\ntags: [private]\n---\nsensitive text #private\n");
+    note.save().unwrap();
+    drop(note);
+    let public = lib.create_note("", "Public").unwrap().path;
+    let note = lib.open_note(&public).unwrap();
+    note.set_text("#private\n");
+    note.save().unwrap();
+
+    let password = "test password for this fixture";
+    lib.set_up_encryption(password, false).unwrap();
+    let sealed = lib.encrypt_item(&private).unwrap().path;
+    let sealed_file = dir.path().join(&sealed);
+    lib.attach_index(cache.path()).unwrap();
+    lib.reindex().unwrap();
+    lib.lock_encryption().unwrap();
+    let before = fs::read(&sealed_file).unwrap();
+
+    let report = lib.rename_tag("private", "renamed").unwrap();
+    assert_eq!((report.changed_notes, report.skipped_locked_notes), (1, 1));
+    let report = lib.merge_tags("renamed", "joined").unwrap();
+    assert_eq!((report.changed_notes, report.skipped_locked_notes), (1, 1));
+    assert!(matches!(
+        lib.remove_tag_from_note(&sealed, "private"),
+        Err(inkstead_core::Error::Locked)
+    ));
+    assert_eq!(fs::read(&sealed_file).unwrap(), before);
+    assert!(!dir.path().join(&private).exists());
+
+    lib.unlock_encryption(password).unwrap();
+    let report = lib.rename_tag("private", "renamed").unwrap();
+    assert_eq!((report.changed_notes, report.skipped_locked_notes), (1, 0));
+    assert!(lib.search("tag:renamed", 10).unwrap().is_empty());
+    assert!(lib.search("sensitive", 10).unwrap().is_empty());
+    assert!(lib.open_note(&sealed).unwrap().text().contains("#renamed"));
+    assert!(lib.remove_tag_from_note(&sealed, "renamed").unwrap());
+    assert!(!lib.open_note(&sealed).unwrap().text().contains("renamed"));
+    assert!(
+        !fs::read(&sealed_file)
+            .unwrap()
+            .windows(14)
+            .any(|s| s == b"sensitive text")
+    );
+    assert!(!dir.path().join(&private).exists());
+}
+
+#[test]
+fn saved_searches_survive_reopen_and_sync_independent_changes() {
+    use inkstead_core::SavedSearch;
+
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(a.path(), device("d-a")).unwrap();
+    assert!(lib.list_saved_searches().unwrap().is_empty());
+    assert!(lib.save_search(SavedSearch::default()).is_err());
+    assert!(lib.delete_saved_search("not/an/id").is_err());
+    let path = lib.create_note("", "Plan").unwrap().path;
+    let before = fs::read(a.path().join(&path)).unwrap();
+    let shared = lib
+        .save_search(SavedSearch {
+            name: "Physics".into(),
+            query: "\"light reaction\"".into(),
+            folder: Some("Courses/Term 1".into()),
+            tag: Some("school/physics".into()),
+            kind: Some("note".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let to_delete = lib
+        .save_search(SavedSearch {
+            name: "Delete me".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(!shared.id.is_empty());
+    assert_ne!(shared.id, to_delete.id);
+    drop(lib);
+    copy_dir(a.path(), b.path());
+
+    let lib_a = Library::open_with(a.path(), device("d-a")).unwrap();
+    let lib_b = Library::open_with(b.path(), device("d-b")).unwrap();
+    assert!(lib_a.list_saved_searches().unwrap().contains(&shared));
+    assert!(lib_b.list_saved_searches().unwrap().contains(&to_delete));
+    let updated = lib_a
+        .save_search(SavedSearch {
+            name: "Updated".into(),
+            ..shared
+        })
+        .unwrap();
+    lib_b.delete_saved_search(&to_delete.id).unwrap();
+    lib_b.delete_saved_search(&to_delete.id).unwrap();
+    let independent = lib_b
+        .save_search(SavedSearch {
+            name: "Added on B".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(fs::read(a.path().join(&path)).unwrap(), before);
+    assert_eq!(fs::read(b.path().join(&path)).unwrap(), before);
+    drop((lib_a, lib_b));
+
+    sync_logs(a.path(), b.path());
+    for (root, id) in [(a.path(), "d-a"), (b.path(), "d-b")] {
+        let lib = Library::open_with(root, device(id)).unwrap();
+        assert_eq!(
+            lib.list_saved_searches().unwrap(),
+            [independent.clone(), updated.clone()]
+        );
+        assert_eq!(fs::read(root.join(&path)).unwrap(), before);
+    }
+}
