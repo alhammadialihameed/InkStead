@@ -229,6 +229,18 @@ extension LibraryStore {
 
     // MARK: Network calls off the main thread
 
+    func answerJoinRequest(id: String, accept: Bool, lock: AppLockController? = nil) async throws -> Bool {
+        let lock = lock ?? AppLockController.shared
+        guard lock.allowsSensitiveUI, let backend else { return false }
+        let answers = lock.requestAnswers
+        let boxed = UncheckedSendable(backend)
+        let sent = try await Task.detached(priority: .userInitiated) {
+            try answers.sendIfAllowed { try boxed.value.answerJoinRequest(id: id, accept: accept) }
+        }.value
+        if sent { refreshCollab() }
+        return sent
+    }
+
     /// Runs a call that waits for the server, then refreshes the people.
     func collab(_ work: @escaping @Sendable (LibraryBackend) throws -> Void) async throws {
         guard let backend else { return }

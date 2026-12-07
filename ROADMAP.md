@@ -315,8 +315,6 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   reading the code and haven't been reproduced on a device. Fixes are being made or planned, and none is merged:
   - HarmonyOS: the main window isn't covered, and sheets, dialogs and menus may not be either.
   - Android: dialogs, sheets and menus that open while it's locked may not be covered.
-  - iPad and iPhone: the keyboard and VoiceOver need tests while it's locked, and so do several windows with a time
-    away.
   - All three: requests to add a device or join a library have to wait for the unlock and be checked again right
     before the answer. An external display has to follow the lock too. What an export does when it finishes while
     locked still has to be checked on each platform.
@@ -326,6 +324,9 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   - Earlier checks: clicked through on the iPad simulator (simulated Touch ID) and the Android tablet emulator (a
     screen lock PIN). HarmonyOS's builds and tests passed, but it hasn't run on a device. These checks didn't cover
     the gaps above.
+  - Apple: the lock takes keyboard focus and hides the library and editors from the accessibility tree. Simulator
+    UI tests cover keyboard input and accessibility before, during and after the lock. Unit tests cover multiple
+    scenes returning at the 1-, 5- and 15-minute limits and after the clock goes back.
 - [x] Locked notebooks. On iPad, Android and HarmonyOS, a notebook can be locked: it is encrypted with the M8
   password and asks for the face, finger or passcode each time it opens, also while the other encrypted notes are
   unlocked and on every device; search, the graph, tabs, covers and widgets don't show what is in it; until it is

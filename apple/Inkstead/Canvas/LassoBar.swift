@@ -74,7 +74,7 @@ struct LassoBar: View {
                     }
             }
         }
-        .sheet(item: $sharedImage) { file in
+        .sheet(item: AppLockController.shared.protectedPresentation($sharedImage, blocked: nil)) { file in
             ShareSheet(items: file.items) { done in
                 if done { model.toast = EditorToast(message: CanvasL10n.tr("Shared as an image")) }
             }

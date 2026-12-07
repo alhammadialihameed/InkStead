@@ -228,21 +228,22 @@ final class LockedNoteTests: XCTestCase {
 
     func testTheSwitcherShieldsTheQuickNoteUntilReturn() throws {
         let disk = library(), controller = lockedController(afterMinutes: 5)
+        controller.setScenePhase(.foregroundActive, for: "capture")
         XCTAssertTrue(controller.showCapture(entry(path), files: files(disk)))
         let capture = try XCTUnwrap(controller.capture)
         capture.edited(start + "Milk")
-        XCTAssertFalse(controller.showsShield)
+        XCTAssertFalse(controller.showsShield(in: "capture"))
 
-        controller.willResignActive()
-        XCTAssertTrue(controller.showsShield)
+        controller.setScenePhase(.foregroundInactive, for: "capture")
+        XCTAssertTrue(controller.showsShield(in: "capture"))
         XCTAssertTrue(controller.covers)
-        controller.didEnterBackground()
-        XCTAssertTrue(controller.showsShield)
+        controller.setScenePhase(.background, for: "capture")
+        XCTAssertTrue(controller.showsShield(in: "capture"))
         XCTAssertTrue(controller.covers)
 
-        controller.didBecomeActive()
+        controller.setScenePhase(.foregroundActive, for: "capture")
         XCTAssertTrue(controller.isLocked)
-        XCTAssertFalse(controller.showsShield)
+        XCTAssertFalse(controller.showsShield(in: "capture"))
         XCTAssertTrue(controller.capture === capture)
         XCTAssertEqual(controller.capture?.text, start + "Milk")
     }

@@ -53,7 +53,7 @@ struct ShareLibraryView: View {
                 } footer: {
                     Text(CLB.tr("Others in this library see this name next to your cursor and pen."))
                 }
-                if canManage && !store.joinRequests.isEmpty {
+                if AppLockController.shared.allowsSensitiveUI && canManage && !store.joinRequests.isEmpty {
                     Section(CLB.tr("Asking to join")) {
                         ForEach(store.joinRequests) { request in
                             JoinRequestRow(request: request, busy: busy) { accept in
@@ -226,7 +226,16 @@ struct ShareLibraryView: View {
     }
 
     private func answer(_ request: CollabJoinRequest, accept: Bool) {
-        run { try $0.answerJoinRequest(id: request.id, accept: accept) }
+        guard AppLockController.shared.allowsSensitiveUI, !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await store.answerJoinRequest(id: request.id, accept: accept)
+            } catch {
+                errorText = error.userMessage
+            }
+        }
     }
 
     private func run(_ work: @escaping @Sendable (LibraryBackend) throws -> Void) {

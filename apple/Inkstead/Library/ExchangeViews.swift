@@ -187,7 +187,9 @@ struct ExchangeHost: View {
             .allowsHitTesting(false)
             // The system's share sheet as UIKit presents it: half a sheet on
             // iPhone, a popover on iPad (not wrapped in a SwiftUI sheet).
-            .background(ActivityPresenter(item: $controller.share).accessibilityHidden(true))
+            .background(ActivityPresenter(
+                item: $controller.share, canPresent: AppLockController.shared.allowsSensitiveUI
+            ).accessibilityHidden(true))
             .sheet(item: $controller.report) { report in
                 ImportReportView(summary: .make(report)) { controller.report = nil }
                     .environment(store)
@@ -298,6 +300,7 @@ private struct ExchangeProgress: View {
 /// closes.
 private struct ActivityPresenter: UIViewControllerRepresentable {
     @Binding var item: SharedFiles?
+    let canPresent: Bool
 
     func makeUIViewController(context: Context) -> UIViewController {
         let controller = UIViewController()
@@ -306,12 +309,13 @@ private struct ActivityPresenter: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: UIViewController, context: Context) {
-        guard let shared = item, context.coordinator.shown != shared.id, host.presentedViewController == nil else { return }
+        guard canPresent, let shared = item, context.coordinator.shown != shared.id,
+              host.presentedViewController == nil else { return }
         context.coordinator.shown = shared.id
         let activity = UIActivityViewController(activityItems: shared.urls, applicationActivities: nil)
         activity.completionWithItemsHandler = { _, _, _, _ in
             context.coordinator.shown = nil
-            item = nil
+            if item?.id == shared.id { item = nil }
         }
         if let popover = activity.popoverPresentationController {
             popover.sourceView = host.view
@@ -320,6 +324,11 @@ private struct ActivityPresenter: UIViewControllerRepresentable {
         }
         // After this update, so the presentation is not started inside one.
         DispatchQueue.main.async {
+            guard context.coordinator.shown == shared.id else { return }
+            guard AppLockController.shared.allowsSensitiveUI, item?.id == shared.id else {
+                context.coordinator.shown = nil
+                return
+            }
             guard host.view.window != nil else { item = nil; context.coordinator.shown = nil; return }
             host.present(activity, animated: true)
         }

@@ -228,7 +228,7 @@ struct NotebookEditorView: View {
             .presentationDetents([.medium, .large])
             .inkThemed()
         }
-        .sheet(item: $sharedFile) { file in
+        .sheet(item: AppLockController.shared.protectedPresentation($sharedFile, blocked: nil)) { file in
             ShareSheet(items: file.items)
         }
         .sheet(isPresented: $showsNotebookSettings) {

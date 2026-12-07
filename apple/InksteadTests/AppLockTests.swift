@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Inkstead
 #if canImport(InksteadCore)
@@ -82,25 +84,258 @@ final class AppLockTests: XCTestCase {
     func testTheShieldGoesUpWhileASecretIsOnScreen() {
         let controller = AppLockController(defaults: defaults)
         controller.secretShown()
-        controller.willResignActive()
+        controller.setScenePhase(.foregroundInactive, for: "first")
         XCTAssertTrue(controller.isShielded)
-        controller.didBecomeActive()
+        controller.setScenePhase(.foregroundActive, for: "first")
         controller.secretHidden()
         controller.secretHidden()
         XCTAssertEqual(controller.sensitiveScreens, 0, "never below zero")
-        controller.willResignActive()
+        controller.setScenePhase(.foregroundInactive, for: "first")
         XCTAssertFalse(controller.covers)
     }
 
     func testTheShieldGoesUpWhenLeavingWithALockedNotebook() {
         let controller = AppLockController(defaults: defaults)
-        controller.willResignActive()
+        controller.setScenePhase(.foregroundInactive, for: "first")
         XCTAssertFalse(controller.covers)
         controller.lockedNotebookOpen = true
-        controller.didEnterBackground()
+        controller.setScenePhase(.background, for: "first")
         XCTAssertTrue(controller.isShielded)
-        controller.didBecomeActive()
+        controller.setScenePhase(.foregroundActive, for: "first")
         XCTAssertFalse(controller.covers)
+    }
+
+    func testOneSceneLeavingDoesNotStartTheTimerOrCoverAnActiveScene() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let controller = lockedController(after: 1)
+        controller.setScenePhase(.foregroundActive, for: "first", now: start)
+        controller.setScenePhase(.foregroundActive, for: "second", now: start)
+        await unlock(controller)
+
+        controller.setScenePhase(.foregroundInactive, for: "first", now: start)
+        controller.setScenePhase(.background, for: "first", now: start)
+        XCTAssertTrue(controller.coversScene("first"))
+        XCTAssertFalse(controller.coversScene("second"))
+        XCTAssertTrue(controller.allowsSensitiveUI)
+
+        controller.setScenePhase(.foregroundInactive, for: "first", now: start.addingTimeInterval(600))
+        controller.setScenePhase(.foregroundActive, for: "first", now: start.addingTimeInterval(601))
+        XCTAssertFalse(controller.isLocked)
+        XCTAssertFalse(controller.coversScene("first"))
+        XCTAssertFalse(controller.coversScene("second"))
+    }
+
+    func testAllScenesLockTogetherAtEachTimeoutOrAfterTheClockGoesBack() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        for minutes in [1, 5, 15] {
+            for away in [Double(minutes * 60 - 1), Double(minutes * 60), -1] {
+                let controller = lockedController(after: minutes)
+                controller.setScenePhase(.foregroundActive, for: "first", now: start)
+                controller.setScenePhase(.foregroundActive, for: "second", now: start)
+                await unlock(controller)
+
+                controller.setScenePhase(.background, for: "first", now: start)
+                let departure = start.addingTimeInterval(30)
+                controller.setScenePhase(.foregroundInactive, for: "second", now: departure)
+                XCTAssertFalse(controller.isLocked)
+                controller.setScenePhase(.background, for: "second", now: departure)
+                controller.setScenePhase(.background, for: "first", now: departure.addingTimeInterval(1))
+
+                let returned = departure.addingTimeInterval(away)
+                let shouldLock = away < 0 || away >= Double(minutes * 60)
+                controller.setScenePhase(.foregroundInactive, for: "second", now: returned)
+                XCTAssertEqual(controller.isLocked, shouldLock, "\(minutes) minutes, \(away) seconds away")
+                XCTAssertTrue(controller.coversScene("first"))
+                XCTAssertTrue(controller.coversScene("second"))
+                controller.setScenePhase(.foregroundActive, for: "second", now: returned)
+                XCTAssertEqual(controller.coversScene("second"), shouldLock)
+                controller.setScenePhase(.foregroundActive, for: "first", now: returned)
+                XCTAssertEqual(controller.coversScene("first"), shouldLock)
+                XCTAssertEqual(controller.coversScene("second"), shouldLock)
+
+                if shouldLock { await unlock(controller) }
+                XCTAssertFalse(controller.coversScene("first"))
+                XCTAssertFalse(controller.coversScene("second"))
+            }
+        }
+    }
+
+    func testInactiveAndDisconnectedScenesDoNotExtendTheTimeAway() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let controller = lockedController(after: 1)
+        controller.setScenePhase(.foregroundActive, for: "first", now: start)
+        controller.setScenePhase(.foregroundActive, for: "second", now: start)
+        await unlock(controller)
+
+        controller.setScenePhase(.foregroundInactive, for: "first", now: start)
+        controller.setScenePhase(.background, for: "second", now: start)
+        controller.setScenePhase(.foregroundActive, for: "first", now: start.addingTimeInterval(80))
+        XCTAssertFalse(controller.isLocked, "A system sheet does not start the timer")
+
+        let disconnected = start.addingTimeInterval(90)
+        controller.setScenePhase(nil, for: "first", now: disconnected)
+        controller.setScenePhase(nil, for: "second", now: disconnected.addingTimeInterval(45))
+        controller.setScenePhase(.foregroundInactive, for: "new", now: disconnected.addingTimeInterval(60))
+        XCTAssertTrue(controller.isLocked, "Closing a background scene does not restart the timer")
+        controller.setScenePhase(.foregroundActive, for: "new")
+        XCTAssertTrue(controller.coversScene("new"))
+        await unlock(controller)
+        XCTAssertFalse(controller.coversScene("new"))
+    }
+
+    func testLockWindowHidesContentAndRestoresItsAccessibility() {
+        let window = UIWindow(frame: .zero)
+        let host = UIViewController()
+        let cover = AppLockWindow(window: window, host: host)
+        let library = UIWindow(frame: .zero)
+        library.isHidden = false
+        let sheet = UIWindow(frame: .zero)
+        sheet.accessibilityElementsHidden = true
+        sheet.isHidden = false
+        let alreadyHidden = UIWindow(frame: .zero)
+
+        // The snapshot cover may already be visible when the app locks on return.
+        cover.update(covered: true, locked: false, active: false)
+        XCTAssertFalse(library.isHidden)
+        cover.update(covered: true, locked: true, active: false)
+        for other in [library, sheet, alreadyHidden] { cover.isolate(other, active: false) }
+        XCTAssertFalse(window.isHidden)
+        XCTAssertTrue(window.accessibilityViewIsModal)
+        XCTAssertTrue(host.view.accessibilityViewIsModal)
+        XCTAssertFalse(window.accessibilityElementsHidden)
+        XCTAssertTrue(library.isHidden)
+        XCTAssertTrue(library.accessibilityElementsHidden)
+        // A window that UIKit shows again while locked is isolated again.
+        library.isHidden = false
+        cover.isolate(library, active: false)
+        XCTAssertTrue(library.isHidden)
+
+        cover.update(covered: false, locked: false, active: false)
+        XCTAssertTrue(window.isHidden)
+        XCTAssertFalse(library.isHidden)
+        XCTAssertFalse(library.accessibilityElementsHidden)
+        XCTAssertFalse(sheet.isHidden)
+        XCTAssertTrue(sheet.accessibilityElementsHidden)
+        XCTAssertTrue(alreadyHidden.isHidden)
+    }
+
+    func testPairingRequestWaitsForUnlockAndCannotBeAnsweredWhileLocked() async throws {
+        let controller = lockedController()
+        let library = StubLibraryBackend()
+        _ = try library.enableSync(serverURL: "https://sync.example.org", deviceName: "Test iPad", platform: "ipados")
+        let request = PairingRequestInfo(deviceName: "Test iPhone", platform: "ios", confirmCode: "123456")
+        locked { library.syncState.request = request }
+        let store = LibraryStore(backend: library)
+        store.pairingRequest = request
+
+        XCTAssertFalse(controller.allowsSensitiveUI)
+        for accept in [true, false] {
+            let sent = try await store.answerPairing(request, accept: accept, lock: controller)
+            XCTAssertFalse(sent)
+            XCTAssertEqual(library.pairingRequest(), request)
+        }
+
+        await unlock(controller)
+        XCTAssertTrue(controller.allowsSensitiveUI)
+        var staleRequest = request
+        staleRequest.confirmCode = "654321"
+        let staleSent = try await store.answerPairing(staleRequest, accept: true, lock: controller)
+        XCTAssertFalse(staleSent)
+        XCTAssertEqual(library.pairingRequest(), request)
+        let sent = try await store.answerPairing(request, accept: true, lock: controller)
+        XCTAssertTrue(sent)
+        XCTAssertNil(library.pairingRequest())
+    }
+
+    func testJoinAnswerWorkerRechecksTheLockBeforeSending() async throws {
+        let controller = lockedController()
+        let store = LibraryStore(backend: StubLibraryBackend())
+        let sentWhileLocked = try await store.answerJoinRequest(id: "request", accept: true, lock: controller)
+        XCTAssertFalse(sentWhileLocked)
+
+        await unlock(controller)
+        let answers = controller.requestAnswers
+        XCTAssertTrue(controller.allowsSensitiveUI)
+        // A scheduled answer reaches the worker only after the app has left the screen.
+        controller.setScenePhase(.foregroundActive, for: "first")
+        controller.setScenePhase(.background, for: "first")
+        let sentAfterLeaving = await Task.detached {
+            answers.sendIfAllowed { XCTFail("The locked worker sent an answer") }
+        }.value
+        XCTAssertFalse(sentAfterLeaving)
+        controller.setScenePhase(.foregroundActive, for: "first")
+        XCTAssertTrue(controller.isLocked)
+        await unlock(controller)
+        let sentAfterUnlock = try await store.answerJoinRequest(id: "request", accept: false, lock: controller)
+        XCTAssertTrue(sentAfterUnlock)
+    }
+
+    func testExternalDisplaysAreCoveredAtLaunchAndWhenTheAppLocksAgain() async throws {
+        let controller = lockedController()
+        let first = UIWindow(frame: .zero)
+        controller.installExternalCover(first)
+        XCTAssertFalse(first.isHidden)
+        XCTAssertTrue(try XCTUnwrap(first.rootViewController?.view.backgroundColor).isEqual(UIColor.black))
+        XCTAssertFalse(first.isKeyWindow)
+
+        await unlock(controller)
+        let second = UIWindow(frame: .zero)
+        controller.installExternalCover(second)
+        XCTAssertTrue(first.isHidden)
+        XCTAssertTrue(second.isHidden)
+
+        controller.setScenePhase(.foregroundActive, for: "first")
+        controller.setScenePhase(.background, for: "first")
+        controller.setScenePhase(.foregroundActive, for: "first")
+        XCTAssertTrue(controller.isLocked)
+        for cover in [first, second] {
+            XCTAssertFalse(cover.isHidden)
+            XCTAssertFalse(cover.isKeyWindow)
+        }
+        await unlock(controller)
+        XCTAssertTrue(first.isHidden)
+        XCTAssertTrue(second.isHidden)
+    }
+
+    func testExportCompletionStaysPendingUntilUnlock() async {
+        let controller = lockedController()
+        var result: URL?
+        let source = Binding(get: { result }, set: { result = $0 })
+        let hasResult = Binding(get: { result != nil }, set: { if !$0 { result = nil } })
+        let itemSheet = controller.protectedPresentation(source, blocked: nil)
+        let flagSheet = controller.protectedPresentation(hasResult, blocked: false)
+        let file = URL(fileURLWithPath: "/tmp/export.pdf")
+
+        result = file
+        XCTAssertNil(itemSheet.wrappedValue)
+        XCTAssertFalse(flagSheet.wrappedValue)
+        itemSheet.wrappedValue = nil
+        flagSheet.wrappedValue = false
+        XCTAssertEqual(result, file)
+
+        await unlock(controller)
+        let unlockedSheet = controller.protectedPresentation(source, blocked: nil)
+        XCTAssertEqual(unlockedSheet.wrappedValue, file)
+        XCTAssertTrue(controller.protectedPresentation(hasResult, blocked: false).wrappedValue)
+        controller.setScenePhase(.foregroundInactive, for: "first")
+        XCTAssertNil(unlockedSheet.wrappedValue, "A previously open binding must recheck the lock")
+        controller.setScenePhase(.foregroundActive, for: "first")
+        unlockedSheet.wrappedValue = nil
+        XCTAssertNil(result)
+    }
+
+    private func lockedController(after: Int = 0) -> AppLockController {
+        defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: after)), forKey: AppLockRules.key)
+        return AppLockController(defaults: defaults)
+    }
+
+    private func unlock(_ controller: AppLockController) async {
+        let key = "applock.fakeAuth"
+        let previous = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(true, forKey: key)
+        defer { UserDefaults.standard.set(previous, forKey: key) }
+        await controller.unlock()
+        XCTAssertFalse(controller.isLocked)
     }
 
     func testTheMenuOffersLockOrRemoveLockOnNotebooks() {

@@ -315,20 +315,24 @@ extension LibraryStore {
 
     /// Adds the device waiting in Add a device, or turns it away. Only an
     /// added device gets the keys.
-    func answerPairing(accept: Bool) async throws {
+    func answerPairing(_ request: PairingRequestInfo, accept: Bool, lock: AppLockController? = nil) async throws -> Bool {
+        let lock = lock ?? AppLockController.shared
+        guard lock.allowsSensitiveUI, pairingRequest == request else { return false }
         // The demo's device is answered here (UI tests); a real one by the core.
-        if DemoJoinRequest.answer() {
+        if DemoJoinRequest.request == request, DemoJoinRequest.answer() {
             await updateSyncStatus()
-            return
+            return true
         }
-        guard let backend else { return }
+        guard let backend, backend.pairingRequest() == request else { return false }
         do {
-            try await Task.detached(priority: .userInitiated) { try backend.answerPairing(accept: accept) }.value
+            // The core hands the answer to the waiting session without waiting for the network.
+            try backend.answerPairing(accept: accept)
         } catch {
             await updateSyncStatus()
             throw error
         }
         await updateSyncStatus()
+        return true
     }
 
     // MARK: Lifecycle
