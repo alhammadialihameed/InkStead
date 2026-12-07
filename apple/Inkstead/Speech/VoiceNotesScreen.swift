@@ -52,6 +52,17 @@ private struct VoiceConversationView: View {
     var body: some View {
         VStack(spacing: 0) {
             // The title is in the navigation bar (flow 5 `voice`): no header of its own.
+            InkSearchField(
+                Text(speech: "Search voice notes"),
+                text: $model.searchQuery,
+                cancelLabel: Text("Cancel"),
+                fieldIdentifier: "voice.search"
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .padding(.horizontal, horizontalPadding)
+            .padding(.top, Tokens.Spacing.s2)
+            .padding(.bottom, Tokens.Spacing.s1)
             chips
             Rectangle().fill(colors.outline).frame(height: 1)
             messageList
@@ -200,8 +211,10 @@ private struct VoiceConversationView: View {
                 LazyVStack(spacing: Tokens.Spacing.s3) {
                     if model.isLoaded, model.messages.isEmpty {
                         emptyState
+                    } else if model.isLoaded, model.filteredMessages.isEmpty, !model.trimmedSearchQuery.isEmpty {
+                        searchEmptyState
                     }
-                    ForEach(model.days, id: \.day) { day in
+                    ForEach(model.filteredDays, id: \.day) { day in
                         HStack(spacing: Tokens.Spacing.s3) {
                             Rectangle().fill(colors.outline).frame(height: 1)
                             Text(verbatim: VoiceNotesModel.dayTitle(day.day))
@@ -263,6 +276,22 @@ private struct VoiceConversationView: View {
         }
         .frame(maxWidth: 360)
         .padding(.vertical, Tokens.Spacing.s12)
+    }
+
+    private var searchEmptyState: some View {
+        VStack(spacing: Tokens.Spacing.s3) {
+            InkEmptyState(
+                systemImage: "magnifyingglass",
+                title: Text(speech: "No voice notes found"),
+                message: Text(speech: "Try another word, date, or conversation.")
+            )
+            InkButton(SpeechL10n.tr("Clear search"), variant: .secondary) {
+                model.searchQuery = ""
+            }
+            .accessibilityIdentifier("voice.search.clear")
+        }
+        .padding(.vertical, Tokens.Spacing.s8)
+        .accessibilityIdentifier("voice.search.empty")
     }
 
     /// Message options (flow 5 `voice-menu`): Edit transcript, Copy text, Make task, Move to note, Transcribe again,

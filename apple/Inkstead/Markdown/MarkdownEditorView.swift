@@ -321,6 +321,21 @@ struct MarkdownEditorView: View {
             message: Text(verbatim: model.errorMessage ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
+        .onChange(of: store.quickCommandRequest) { _, request in
+            guard let request else { return }
+            store.quickCommandRequest = nil
+            switch request.command {
+            case .exportPDF:
+                model.saveNow()
+                exchange.export(model.path, as: .pdf, store: store)
+            case .startRecording:
+                store.showAfterClosing(.voiceNotes) {}
+            case .summarizeNotebook:
+                openAI(ask: false)
+            case .darkTheme:
+                break
+            }
+        }
         .sheet(isPresented: $showsTemplates) {
             NoteTemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
                 if model.mode == .reading { model.setMode(.live) }

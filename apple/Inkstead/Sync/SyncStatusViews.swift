@@ -133,112 +133,165 @@ struct SidebarSyncCard: View {
 
     var body: some View {
         let info = store.syncInfo
-        HStack(spacing: Tokens.Spacing.s2) {
-            InkTapArea {
-                if info.isEnabled { showsDetails = true } else { onSyncSettings() }
-            } label: {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    SyncHealthIcon(health: info.health, transports: info.transports)
-                    VStack(alignment: .leading, spacing: 0) {
-                        // The same word as the details and Sync settings (item C3).
-                        // One line in every language: a long word shrinks a
-                        // little, then truncates, but never breaks.
-                        Text(verbatim: info.health.title)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(colors.onSurface)
-                            .lineLimit(wrappingAtLargeSizes: 1)
-                            .minimumScaleFactor(0.7)
-                            .allowsTightening(true)
-                        if let run = importing {
-                            // Flow 1: "Importing, 62%" while an import runs.
-                            Text(verbatim: ImportRun.sidebarLabel(percent: run.percent))
-                                .font(.caption)
-                                .foregroundStyle(colors.onSurfaceMuted)
+        VStack(spacing: Tokens.Spacing.s2) {
+            if let run = importing {
+                ImportProgressBanner(run: run, identifierPrefix: "sidebar.importing") {
+                    store.reopenImportProgress()
+                }
+            }
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkTapArea {
+                    if info.isEnabled { showsDetails = true } else { onSyncSettings() }
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        SyncHealthIcon(health: info.health, transports: info.transports)
+                        VStack(alignment: .leading, spacing: 0) {
+                            // The same word as the details and Sync settings (item C3).
+                            // One line in every language: a long word shrinks a
+                            // little, then truncates, but never breaks.
+                            Text(verbatim: info.health.title)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.onSurface)
                                 .lineLimit(wrappingAtLargeSizes: 1)
-                                .contentTransition(.numericText())
-                                .accessibilityIdentifier("sidebar.importing")
-                            ProgressView(value: Double(run.percent) / 100)
-                                .progressViewStyle(.linear)
-                                .tint(colors.accent)
-                                .scaleEffect(y: 0.6)
-                                .padding(.top, 2)
-                                .accessibilityHidden(true)
-                        } else if indexing {
-                            // Flow 11, Library A3: indexing shows here, with no popover.
-                            Text(verbatim: IndexingHint.label(store.indexState))
-                                .font(.caption)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(wrappingAtLargeSizes: 1)
-                                .accessibilityIdentifier("sidebar.indexing")
-                            ProgressView(value: store.indexState.fraction)
-                                .progressViewStyle(.linear)
-                                .tint(colors.accent)
-                                .scaleEffect(y: 0.6)
-                                .padding(.top, 2)
-                                .accessibilityHidden(true)
-                        } else {
-                            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                                Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
+                                .minimumScaleFactor(0.7)
+                                .allowsTightening(true)
+                            if let run = importing {
+                                // Flow 1: "Importing, 62%" or "Waiting for your choice".
+                                Text(verbatim: run.bannerLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(run.needsDecision ? colors.warning : colors.onSurfaceMuted)
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                                    .contentTransition(.numericText())
+                                    .accessibilityIdentifier("sidebar.importing")
+                                ProgressView(value: Double(run.percent) / 100)
+                                    .progressViewStyle(.linear)
+                                    .tint(run.needsDecision ? colors.warning : colors.accent)
+                                    .scaleEffect(y: 0.6)
+                                    .padding(.top, 2)
+                                    .accessibilityHidden(true)
+                            } else if indexing {
+                                // Flow 11, Library A3: indexing shows here, with no popover.
+                                Text(verbatim: IndexingHint.label(store.indexState))
                                     .font(.caption)
                                     .foregroundStyle(colors.onSurfaceMuted)
                                     .lineLimit(wrappingAtLargeSizes: 1)
+                                    .accessibilityIdentifier("sidebar.indexing")
+                                ProgressView(value: store.indexState.fraction)
+                                    .progressViewStyle(.linear)
+                                    .tint(colors.accent)
+                                    .scaleEffect(y: 0.6)
+                                    .padding(.top, 2)
+                                    .accessibilityHidden(true)
+                            } else {
+                                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                    Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
+                                        .font(.caption)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .lineLimit(wrappingAtLargeSizes: 1)
+                                }
                             }
                         }
+                        // Takes the room the icons leave, without a spacer's extra gap.
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
+                        if info.isEnabled {
+                            // The icons keep their size; the text gives way first.
+                            TransportBadges(transports: info.transports)
+                                .fixedSize()
+                        }
                     }
-                    // Takes the room the icons leave, without a spacer's extra gap.
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .layoutPriority(1)
-                    if info.isEnabled {
-                        // The icons keep their size; the text gives way first.
-                        TransportBadges(transports: info.transports)
-                            .fixedSize()
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(Text("Shows sync details and your devices"))
-            .accessibilityIdentifier("sidebar.sync")
-            .popover(isPresented: $showsDetails, arrowEdge: .leading) {
-                SyncDetailsView(
-                    onAddDevice: { showsDetails = false; onAddDevice() },
-                    onSettings: { showsDetails = false; onSyncSettings() },
-                    isSheet: windowIsCompact
-                )
-                .environment(store)
-                .inkThemed()
-                .frame(minWidth: 340, idealWidth: 360)
-                // In compact width (Split View, Slide Over) a sheet sized to
-                // the card, with Done (SyncDetailsView).
-                .presentationCompactAdaptation(.sheet)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
-
-            InkTapArea(action: onSettings) {
-                Image(systemName: "gearshape")
-                    .font(.body)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("Shows sync details and your devices"))
+                .accessibilityIdentifier("sidebar.sync")
+                .popover(isPresented: $showsDetails, arrowEdge: .leading) {
+                    SyncDetailsView(
+                        onAddDevice: { showsDetails = false; onAddDevice() },
+                        onSettings: { showsDetails = false; onSyncSettings() },
+                        isSheet: windowIsCompact
+                    )
+                    .environment(store)
+                    .inkThemed()
+                    .frame(minWidth: 340, idealWidth: 360)
+                    // In compact width (Split View, Slide Over) a sheet sized to
+                    // the card, with Done (SyncDetailsView).
+                    .presentationCompactAdaptation(.sheet)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                }
+
+                InkTapArea(action: onSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.body)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .keyboardShortcut(",", modifiers: .command)
+                .accessibilityLabel(Text("Settings"))
+                .accessibilityIdentifier("settings.open")
             }
-            .keyboardShortcut(",", modifiers: .command)
-            .accessibilityLabel(Text("Settings"))
-            .accessibilityIdentifier("settings.open")
+            .padding(.leading, Tokens.Spacing.s2)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .padding(.trailing, Tokens.Spacing.s1)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .fill(colors.surfaceRaised)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .strokeBorder(colors.outline, lineWidth: 1)
+            )
+            .inkAnimation(Tokens.Motion.syncStatus, value: info.health)
+            .background(WindowSizeClassReader(isCompact: $windowIsCompact).accessibilityHidden(true))
         }
-        .padding(.leading, Tokens.Spacing.s2)
-        .padding(.vertical, Tokens.Spacing.s1)
-        .padding(.trailing, Tokens.Spacing.s1)
+    }
+}
+
+/// Active import banner shown while an import runs in the background or waits for a mid-way choice (flow 1).
+struct ImportProgressBanner: View {
+    let run: ImportRun
+    var identifierPrefix = "import.banner"
+    let onOpen: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Image(systemName: run.needsDecision ? "exclamationmark.circle.fill" : "square.and.arrow.down")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(run.needsDecision ? colors.warning : colors.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: run.bannerLabel)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(wrappingAtLargeSizes: 2)
+                    ProgressView(value: Double(run.percent) / 100)
+                        .progressViewStyle(.linear)
+                        .tint(run.needsDecision ? colors.warning : colors.accent)
+                        .scaleEffect(y: 0.7)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                InkButton(run.bannerActionTitle, variant: run.needsDecision ? .primary : .secondary, action: onOpen)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .accessibilityIdentifier("\(identifierPrefix).\(run.needsDecision ? "decide" : "showProgress")")
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s2)
         .background(
             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .fill(colors.surfaceRaised)
+                .fill(run.needsDecision ? colors.warningContainer : colors.surfaceRaised)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(run.needsDecision ? colors.warning : colors.outline, lineWidth: 1)
         )
-        .inkAnimation(Tokens.Motion.syncStatus, value: info.health)
-        .background(WindowSizeClassReader(isCompact: $windowIsCompact).accessibilityHidden(true))
     }
 }
 

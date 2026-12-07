@@ -296,6 +296,15 @@ struct NotesHomeView: View {
 
     var body: some View {
         List {
+            if let run = store.importRun, !run.isFinished {
+                Section {
+                    ImportProgressBanner(run: run, identifierPrefix: "notes.importing") {
+                        store.reopenImportProgress()
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 if store.syncInfo.isEnabled {
                     // With sync on, the row opens the details as a sheet (state, ways, devices,

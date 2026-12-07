@@ -290,6 +290,7 @@ struct NotebookEditorView: View {
                     .inkThemed()
             }
         }
+        .onChange(of: store?.quickCommandRequest, handleQuickCommand)
         .onChange(of: showsViews) { _, open in
             guard open else { return }
             if !isCompact { notePanel = nil }
@@ -685,6 +686,21 @@ struct NotebookEditorView: View {
 
     /// The notebook's recognized handwriting (AUD-12) is what the core
     /// summarizes and asks about.
+    private func handleQuickCommand(_ old: LibraryStore.QuickCommandRequest?, _ request: LibraryStore.QuickCommandRequest?) {
+        guard let request else { return }
+        store?.quickCommandRequest = nil
+        switch request.command {
+        case .exportPDF:
+            if model.hasCanvas { model.canvasSheet = .export }
+        case .startRecording:
+            Task { await model.startRecording() }
+        case .summarizeNotebook:
+            openAI(ask: false)
+        case .darkTheme:
+            break
+        }
+    }
+
     private func openAI(ask: Bool) {
         guard let service = aiService, !model.notebookPath.isEmpty else { return }
         model.flushSaves()
