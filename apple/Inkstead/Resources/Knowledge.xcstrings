@@ -480,6 +480,29 @@
         }
       }
     },
+    "%lld links in %lld notes point to this note. Update them to the new name?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld links in %lld notes point to this note. Update them to the new name?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld links in %lld notities verwijzen naar deze notitie. Bijwerken naar de nieuwe naam?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشير %lld روابط في %lld ملاحظات إلى هذه الملاحظة. هل تريد تحديثها إلى الاسم الجديد؟"
+          }
+        }
+      }
+    },
     "%lld minutes before" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -876,6 +899,29 @@
         }
       }
     },
+    "%lld slides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld slides"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dia's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld شرائح"
+          }
+        }
+      }
+    },
     "%lld sources" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1088,6 +1134,29 @@
         }
       }
     },
+    "1 link in 1 note points to this note. Update it to the new name?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 link in 1 note points to this note. Update it to the new name?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 link in 1 notitie verwijst naar deze notitie. Bijwerken naar de nieuwe naam?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشير رابط واحد في ملاحظة واحدة إلى هذه الملاحظة. هل تريد تحديثه إلى الاسم الجديد؟"
+          }
+        }
+      }
+    },
     "1 missed reminder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1107,6 +1176,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تذكير فائت واحد"
+          }
+        }
+      }
+    },
+    "1 slide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dia"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شريحة واحدة"
           }
         }
       }
@@ -1548,6 +1640,29 @@
         }
       }
     },
+    "Advanced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geavanceerd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متقدم"
+          }
+        }
+      }
+    },
     "Agenda" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1636,6 +1751,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كلها لاحقًا، بعد ساعة"
+          }
+        }
+      }
+    },
+    "All notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الملاحظات"
           }
         }
       }
@@ -1801,6 +1939,52 @@
         }
       }
     },
+    "Body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص"
+          }
+        }
+      }
+    },
+    "Bold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bold"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vet"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عريض"
+          }
+        }
+      }
+    },
     "Book" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1824,6 +2008,29 @@
         }
       }
     },
+    "Book notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Book notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boeknotities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظات كتاب"
+          }
+        }
+      }
+    },
     "Bookmark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1843,6 +2050,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إشارة مرجعية"
+          }
+        }
+      }
+    },
+    "Both modes keep the same plain file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both modes keep the same plain file."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide modi houden hetzelfde gewone bestand."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوضعان يحتفظان بالملف النصي نفسه."
           }
         }
       }
@@ -2100,6 +2330,29 @@
         }
       }
     },
+    "Checklist menu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklist menu"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklistmenu"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة خيارات المهام"
+          }
+        }
+      }
+    },
     "Checklists" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2142,6 +2395,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اختر يومًا"
+          }
+        }
+      }
+    },
+    "Choose how to split this note into slides." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose how to split this note into slides."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hoe deze notitie in dia's wordt gesplitst."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر كيفية تقسيم هذه الملاحظة إلى شرائح."
           }
         }
       }
@@ -2422,6 +2698,29 @@
         }
       }
     },
+    "Copy as text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy as text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieer als tekst"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انسخ كنص"
+          }
+        }
+      }
+    },
     "Copy code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2468,6 +2767,29 @@
         }
       }
     },
+    "Create daily note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create daily note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dagnotitie maken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء ملاحظة يومية"
+          }
+        }
+      }
+    },
     "Create note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2487,6 +2809,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إنشاء الملاحظة"
+          }
+        }
+      }
+    },
+    "Create todo.txt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create todo.txt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak todo.txt aan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ todo.txt"
           }
         }
       }
@@ -2533,6 +2878,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يوميًا"
+          }
+        }
+      }
+    },
+    "Daily note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dagnotitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظة يومية"
           }
         }
       }
@@ -2744,6 +3112,29 @@
         }
       }
     },
+    "Default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaard"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الافتراضي"
+          }
+        }
+      }
+    },
     "Default for this folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2786,6 +3177,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "وقت التذكير الافتراضي"
+          }
+        }
+      }
+    },
+    "Delete checked items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete checked items"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder afgevinkte items"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احذف العناصر المحددة"
           }
         }
       }
@@ -2855,6 +3269,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المخطط أكبر من أن يُرسم"
+          }
+        }
+      }
+    },
+    "Don't update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't update"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet bijwerken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدم التحديث"
           }
         }
       }
@@ -3043,6 +3480,121 @@
         }
       }
     },
+    "Editor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحرر"
+          }
+        }
+      }
+    },
+    "Editor for new and opened notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor for new and opened notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor voor nieuwe en geopende notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحرر للملاحظات الجديدة والمفتوحة"
+          }
+        }
+      }
+    },
+    "Editor: Advanced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor: Advanced"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor: Geavanceerd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحرر: متقدم"
+          }
+        }
+      }
+    },
+    "Editor: Simple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor: Simple"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor: Eenvoudig"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحرر: بسيط"
+          }
+        }
+      }
+    },
+    "Embed a note or file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embed a note or file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie of bestand insluiten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تضمين ملاحظة أو ملف"
+          }
+        }
+      }
+    },
     "Empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3177,6 +3729,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كل شهر"
+          }
+        }
+      }
+    },
+    "Every note opens in this editor." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every note opens in this editor."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke notitie opent in deze editor."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفتح كل الملاحظات في هذا المحرر."
           }
         }
       }
@@ -3526,6 +4101,29 @@
         }
       }
     },
+    "Foldable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foldable"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inklapbaar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قابل للطي"
+          }
+        }
+      }
+    },
     "Folded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3568,6 +4166,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المجلد"
+          }
+        }
+      }
+    },
+    "Formatting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opmaak"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التنسيق"
           }
         }
       }
@@ -3733,6 +4354,29 @@
         }
       }
     },
+    "Handwriting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handwriting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschrift"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خط اليد"
+          }
+        }
+      }
+    },
     "Handwriting block" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3798,6 +4442,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ملاحظة بخط اليد"
+          }
+        }
+      }
+    },
+    "Heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heading"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kop"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان"
           }
         }
       }
@@ -3959,6 +4626,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المنزل"
+          }
+        }
+      }
+    },
+    "How do you want to write?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How do you want to write?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe wil je schrijven?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كيف تريد أن تكتب؟"
           }
         }
       }
@@ -4460,6 +5150,29 @@
         }
       }
     },
+    "Lecture notes (Cornell)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture notes (Cornell)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collegenotities (Cornell)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظات المحاضرة (كورنيل)"
+          }
+        }
+      }
+    },
     "Library" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4483,6 +5196,29 @@
         }
       }
     },
+    "Like a plain notes app. Buttons for headings, bold, lists and links; nothing to learn." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like a plain notes app. Buttons for headings, bold, lists and links; nothing to learn."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoals een gewone notitie-app. Knoppen voor koppen, vet, lijsten en links; niets te leren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثل تطبيق ملاحظات عادي. أزرار للعناوين والخط العريض والقوائم والروابط؛ لا شيء لتتعلمه."
+          }
+        }
+      }
+    },
     "Line numbers in code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4502,6 +5238,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أرقام الأسطر في الشيفرة"
+          }
+        }
+      }
+    },
+    "Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط"
           }
         }
       }
@@ -4598,6 +5357,29 @@
         }
       }
     },
+    "Make it from your Daily note template: plan, log and links." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make it from your Daily note template: plan, log and links."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak hem met je sjabloon voor dagnotities: plan, logboek en links."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئها من قالب الملاحظة اليومية: خطة وسجل وروابط."
+          }
+        }
+      }
+    },
     "Mark as done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4663,6 +5445,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Markdown"
+          }
+        }
+      }
+    },
+    "Markdown marks, Live, Source and Reading views, properties, templates and bases." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown marks, Live, Source and Reading views, properties, templates and bases."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown-tekens, de weergaven Live, Bron en Lezen, eigenschappen, sjablonen en bases."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات ماركداون، وطرق العرض المباشر والمصدر والقراءة، والخصائص، والقوالب، والقواعد."
           }
         }
       }
@@ -4755,6 +5560,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أولوية متوسطة"
+          }
+        }
+      }
+    },
+    "Meeting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergadering"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اجتماع"
           }
         }
       }
@@ -4870,6 +5698,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المزيد"
+          }
+        }
+      }
+    },
+    "More types…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More types…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer soorten…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنواع أخرى…"
           }
         }
       }
@@ -5219,6 +6070,29 @@
         }
       }
     },
+    "New notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw notitieboek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر جديد"
+          }
+        }
+      }
+    },
     "New task" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5426,6 +6300,29 @@
         }
       }
     },
+    "No blocks match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No blocks match"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen blokken gevonden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد كتل مطابقة"
+          }
+        }
+      }
+    },
     "No date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5445,6 +6342,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بلا تاريخ"
+          }
+        }
+      }
+    },
+    "No note for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No note for %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen notitie voor %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا ملاحظة ليوم %@"
           }
         }
       }
@@ -5606,6 +6526,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا توجد قوالب بعد"
+          }
+        }
+      }
+    },
+    "No todo.txt in this folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No todo.txt in this folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen todo.txt in deze map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ملف todo.txt في هذا المجلد"
           }
         }
       }
@@ -5909,6 +6852,52 @@
         }
       }
     },
+    "One scrolling slide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One scrolling slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eén scrollende dia"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شريحة واحدة قابلة للتمرير"
+          }
+        }
+      }
+    },
+    "Only this note opens in this editor." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this note opens in this editor."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen deze notitie opent in deze editor."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفتح هذه الملاحظة وحدها في هذا المحرر."
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6043,6 +7032,29 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "فتح ملاحظة"
+          }
+        }
+      }
+    },
+    "Open a note first to save it as a template." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a note first to save it as a template."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open eerst een notitie om die als sjabloon op te slaan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح ملاحظة أولاً لحفظها كقالب."
           }
         }
       }
@@ -6369,6 +7381,29 @@
         }
       }
     },
+    "Parent folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parent folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bovenliggende map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلد الرئيسي"
+          }
+        }
+      }
+    },
     "Pen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6457,6 +7492,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عرض تقديمي"
+          }
+        }
+      }
+    },
+    "Present as slides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Present as slides"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presenteren als dia's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العرض كشرائح"
           }
         }
       }
@@ -6645,6 +7703,29 @@
         }
       }
     },
+    "Project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشروع"
+          }
+        }
+      }
+    },
     "Put notes in the “%@” folder to use them as templates." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6733,6 +7814,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تبدأ الملاحظة السريعة كـ"
+          }
+        }
+      }
+    },
+    "Quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quote"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citaat"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتباس"
           }
         }
       }
@@ -7197,6 +8301,75 @@
         }
       }
     },
+    "Renamed. %lld links in %lld notes updated." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renamed. %lld links in %lld notes updated."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hernoemd. %lld links in %lld notities bijgewerkt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُعيدت التسمية. حُدّث %lld رابط في %lld ملاحظات."
+          }
+        }
+      }
+    },
+    "Renamed. 1 link updated." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renamed. 1 link updated."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hernoemd. 1 link bijgewerkt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُعيدت التسمية. حُدّث رابط واحد."
+          }
+        }
+      }
+    },
+    "Renamed. Links were not updated." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renamed. Links were not updated."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hernoemd. Links zijn niet bijgewerkt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت إعادة التسمية. لم يتم تحديث الروابط."
+          }
+        }
+      }
+    },
     "Repeat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7243,6 +8416,29 @@
         }
       }
     },
+    "Save this note as a template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this note as a template"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sla deze notitie op als sjabloon"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ هذه الملاحظة كقالب"
+          }
+        }
+      }
+    },
     "Save view" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7262,6 +8458,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حفظ العرض"
+          }
+        }
+      }
+    },
+    "Saved as template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved as template"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opgeslagen als sjabloon"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم الحفظ كقالب"
           }
         }
       }
@@ -7703,6 +8922,75 @@
         }
       }
     },
+    "Simple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simple"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eenvoudig"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بسيط"
+          }
+        }
+      }
+    },
+    "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eenvoudig werkt zoals een notitie-app; Geavanceerd toont Markdown met alle gereedschap. Een notitie die je los omzet via Meer › Editor houdt haar keuze."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البسيط مثل تطبيق ملاحظات؛ والمتقدم يعرض Markdown مع كل الأدوات. الملاحظة التي غيّرتها وحدها من المزيد › المحرر تحتفظ باختيارها."
+          }
+        }
+      }
+    },
+    "Slide split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide split"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dia-splitsing"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقسيم الشرائح"
+          }
+        }
+      }
+    },
     "Slides" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8025,6 +9313,75 @@
         }
       }
     },
+    "Split at dividers (---)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split at dividers (---)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splitsen bij scheidingslijnen (---)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقسيم عند الفواصل (---)"
+          }
+        }
+      }
+    },
+    "Split at level 1 headings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split at level 1 headings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splitsen bij koppen niveau 1"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقسيم عند عناوين المستوى 1"
+          }
+        }
+      }
+    },
+    "Split at level 2 headings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split at level 2 headings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splitsen bij koppen niveau 2"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقسيم عند عناوين المستوى 2"
+          }
+        }
+      }
+    },
     "Stack columns on narrow screens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8094,6 +9451,29 @@
         }
       }
     },
+    "Start blank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start blank"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begin blanco"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ بفارغ"
+          }
+        }
+      }
+    },
     "Start from nothing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8113,6 +9493,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ابدأ من الصفر"
+          }
+        }
+      }
+    },
+    "Start writing, or type / for blocks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start writing, or type / for blocks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begin met schrijven, of typ / voor blokken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ الكتابة، أو اكتب / للكتل."
           }
         }
       }
@@ -8251,6 +9654,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "شطب العناصر المنجزة"
+          }
+        }
+      }
+    },
+    "Subheading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subheading"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subkop"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان فرعي"
           }
         }
       }
@@ -8485,6 +9911,29 @@
         }
       }
     },
+    "Tap a note or file to embed it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a note or file to embed it"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op een notitie of bestand om in te sluiten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على ملاحظة أو ملف لتضمينه"
+          }
+        }
+      }
+    },
     "Task" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8623,6 +10072,29 @@
         }
       }
     },
+    "Template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Template"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sjabloon"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قالب"
+          }
+        }
+      }
+    },
     "Templates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8711,6 +10183,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نص"
+          }
+        }
+      }
+    },
+    "Text style" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text style"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekststijl"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نمط النص"
           }
         }
       }
@@ -9221,6 +10716,29 @@
         }
       }
     },
+    "Uncheck all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uncheck all"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vink alles uit"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألغِ تحديد الكل"
+          }
+        }
+      }
+    },
     "Unfolded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9267,6 +10785,52 @@
         }
       }
     },
+    "Update links" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update links"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links bijwerken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث الروابط"
+          }
+        }
+      }
+    },
+    "Update links?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update links?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links bijwerken?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث الروابط؟"
+          }
+        }
+      }
+    },
     "Use an external display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9290,6 +10854,29 @@
         }
       }
     },
+    "Use another folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use another folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik een andere map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم مجلدًا آخر"
+          }
+        }
+      }
+    },
     "Use as the default for this folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9309,6 +10896,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدامه افتراضيًا لهذا المجلد"
+          }
+        }
+      }
+    },
+    "Use for every note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use for every note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor elke notitie gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدامه لكل الملاحظات"
           }
         }
       }
@@ -9355,6 +10965,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدام القالب"
+          }
+        }
+      }
+    },
+    "Use this folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik deze map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم هذا المجلد"
           }
         }
       }
@@ -9470,6 +11103,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أسبوعيًا"
+          }
+        }
+      }
+    },
+    "Weekly review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly review"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wekelijkse terugblik"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة أسبوعية"
           }
         }
       }
@@ -9815,765 +11471,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "todo.txt و calendar.txt"
-          }
-        }
-      }
-    },
-    "Simple" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simple"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eenvoudig"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بسيط"
-          }
-        }
-      }
-    },
-    "Advanced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Advanced"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geavanceerd"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "متقدم"
-          }
-        }
-      }
-    },
-    "Editor: Simple" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor: Simple"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor: Eenvoudig"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المحرر: بسيط"
-          }
-        }
-      }
-    },
-    "Editor: Advanced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor: Advanced"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor: Geavanceerd"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المحرر: متقدم"
-          }
-        }
-      }
-    },
-    "How do you want to write?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How do you want to write?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoe wil je schrijven?"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كيف تريد أن تكتب؟"
-          }
-        }
-      }
-    },
-    "Like a plain notes app. Buttons for headings, bold, lists and links; nothing to learn." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Like a plain notes app. Buttons for headings, bold, lists and links; nothing to learn."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zoals een gewone notitie-app. Knoppen voor koppen, vet, lijsten en links; niets te leren."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مثل تطبيق ملاحظات عادي. أزرار للعناوين والخط العريض والقوائم والروابط؛ لا شيء لتتعلمه."
-          }
-        }
-      }
-    },
-    "Markdown marks, Live, Source and Reading views, properties, templates and bases." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Markdown marks, Live, Source and Reading views, properties, templates and bases."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Markdown-tekens, de weergaven Live, Bron en Lezen, eigenschappen, sjablonen en bases."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامات ماركداون، وطرق العرض المباشر والمصدر والقراءة، والخصائص، والقوالب، والقواعد."
-          }
-        }
-      }
-    },
-    "Default" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standaard"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الافتراضي"
-          }
-        }
-      }
-    },
-    "Use for every note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use for every note"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voor elke notitie gebruiken"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استخدامه لكل الملاحظات"
-          }
-        }
-      }
-    },
-    "Every note opens in this editor." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every note opens in this editor."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elke notitie opent in deze editor."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُفتح كل الملاحظات في هذا المحرر."
-          }
-        }
-      }
-    },
-    "Only this note opens in this editor." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only this note opens in this editor."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alleen deze notitie opent in deze editor."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُفتح هذه الملاحظة وحدها في هذا المحرر."
-          }
-        }
-      }
-    },
-    "Both modes keep the same plain file." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Both modes keep the same plain file."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beide modi houden hetzelfde gewone bestand."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الوضعان يحتفظان بالملف النصي نفسه."
-          }
-        }
-      }
-    },
-    "Editor" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المحرر"
-          }
-        }
-      }
-    },
-    "Editor for new and opened notes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor for new and opened notes"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editor voor nieuwe en geopende notities"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المحرر للملاحظات الجديدة والمفتوحة"
-          }
-        }
-      }
-    },
-    "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eenvoudig werkt zoals een notitie-app; Geavanceerd toont Markdown met alle gereedschap. Een notitie die je los omzet via Meer › Editor houdt haar keuze."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "البسيط مثل تطبيق ملاحظات؛ والمتقدم يعرض Markdown مع كل الأدوات. الملاحظة التي غيّرتها وحدها من المزيد › المحرر تحتفظ باختيارها."
-          }
-        }
-      }
-    },
-    "Formatting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatting"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opmaak"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التنسيق"
-          }
-        }
-      }
-    },
-    "Text style" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text style"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tekststijl"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نمط النص"
-          }
-        }
-      }
-    },
-    "Bold" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bold"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vet"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عريض"
-          }
-        }
-      }
-    },
-    "Link" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رابط"
-          }
-        }
-      }
-    },
-    "Heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heading"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kop"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عنوان"
-          }
-        }
-      }
-    },
-    "Subheading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subheading"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subkop"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عنوان فرعي"
-          }
-        }
-      }
-    },
-    "Body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Body"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tekst"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نص"
-          }
-        }
-      }
-    },
-    "Quote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quote"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Citaat"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اقتباس"
-          }
-        }
-      }
-    },
-    "Handwriting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Handwriting"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Handschrift"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "خط اليد"
-          }
-        }
-      }
-    },
-    "More types…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More types…"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meer soorten…"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أنواع أخرى…"
-          }
-        }
-      }
-    },
-    "No note for %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No note for %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen notitie voor %@"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا ملاحظة ليوم %@"
-          }
-        }
-      }
-    },
-    "Make it from your Daily note template: plan, log and links." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Make it from your Daily note template: plan, log and links."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maak hem met je sjabloon voor dagnotities: plan, logboek en links."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أنشئها من قالب الملاحظة اليومية: خطة وسجل وروابط."
-          }
-        }
-      }
-    },
-    "Create daily note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create daily note"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dagnotitie maken"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إنشاء ملاحظة يومية"
-          }
-        }
-      }
-    },
-    "Renamed. 1 link updated." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renamed. 1 link updated."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hernoemd. 1 link bijgewerkt."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُعيدت التسمية. حُدّث رابط واحد."
-          }
-        }
-      }
-    },
-    "Renamed. %lld links in %lld notes updated." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renamed. %lld links in %lld notes updated."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hernoemd. %lld links in %lld notities bijgewerkt."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُعيدت التسمية. حُدّث %lld رابط في %lld ملاحظات."
-          }
-        }
-      }
-    },
-    "Start writing, or type / for blocks." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start writing, or type / for blocks."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Begin met schrijven, of typ / voor blokken."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ابدأ الكتابة، أو اكتب / للكتل."
-          }
-        }
-      }
-    },
-    "No blocks match" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No blocks match"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen blokken gevonden"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا توجد كتل مطابقة"
-          }
-        }
-      }
-    },
-    "New notebook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New notebook"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nieuw notitieboek"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "دفتر جديد"
           }
         }
       }

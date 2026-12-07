@@ -21,15 +21,18 @@ use ulid::Ulid;
 
 use super::{NoteVersion, VersionReason, checked_text, list_doc_id, name_in, versions_in};
 use crate::crdt::log::CrdtLog;
-use crate::doc::notebook::Notebook;
+use crate::doc::notebook::{NOTEBOOK_EXTENSION, Notebook};
 use crate::doc::page::{Page, page_doc_id};
 use crate::edit::PageEditor;
 use crate::error::{Error, Result};
-use crate::ids::{PageId, StrokeId};
+use crate::ids::{NotebookId, PageId, StrokeId};
 use crate::ink::inkj::InkjFile;
 use crate::ink::{Color, Stroke};
+use crate::library::{ChangeKind, Library};
 use crate::objects::{ObjectJson, id_of};
-use crate::util::now_ms;
+use crate::paths;
+use crate::tree::{ItemKind, LibraryItem};
+use crate::util::{now_ms, safe_file_stem, unique_name};
 
 /// Strokes added or changed in a version, when changes are shown.
 const ADDED: (u8, u8, u8) = (0x2E, 0x9E, 0x4F);
@@ -310,6 +313,98 @@ impl Notebook {
     }
 }
 
+impl Library {
+    /// Creates a new notebook next to the notebook at `path`, copying its live
+    /// pages with `page` set to `version`, and picking a free name
+    /// ("Biology (2).ink", "Biology (3).ink", ...). The original notebook and
+    /// its version history are left untouched. Encrypted or locked notebooks
+    /// fail closed with [`Error::Locked`] unless unlocked and open, and their
+    /// copies keep the same protection.
+    pub fn copy_notebook_version(
+        &self,
+        path: &str,
+        page: &PageId,
+        version: &str,
+    ) -> Result<LibraryItem> {
+        let rel = paths::normalize(path)?;
+        let item = self.item(&rel)?;
+        if item.kind != ItemKind::Notebook {
+            return Err(Error::InvalidArgument(format!("{rel} is not a notebook")));
+        }
+        let nb_id_str = item
+            .notebook_id
+            .as_deref()
+            .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
+        let nb_id =
+            NotebookId::parse(nb_id_str).map_err(|e| Error::InvalidArgument(e.to_string()))?;
+        let encrypt = item.encrypted || item.locked || self.in_encrypted_folder(&item.parent);
+        let lock_copy = item.locked;
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        self.check_notebook_open(&nb_id)?;
+        let source = self.open_notebook_shared(&nb_id)?;
+        let snapshot = {
+            let book = lock(&source);
+            let list = book.page_list(page)?;
+            let version_file = book.page_version_file(page, &list, version)?;
+            book.snapshot_for_copy(page, version_file)?
+        };
+        let _guard = self.lock_tree();
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let (parent, dir) = self.folder_dir(&item.parent)?;
+        let base_title = if snapshot.title.trim().is_empty() {
+            item.name.clone()
+        } else {
+            snapshot.title.clone()
+        };
+        let safe = safe_file_stem(&base_title);
+        let ext = format!(".{NOTEBOOK_EXTENSION}");
+        let folder_name = unique_name(&dir, &safe, &ext)?;
+        let folder_stem = folder_name.strip_suffix(&ext).unwrap_or(&folder_name);
+        let copy_title = match folder_stem.strip_prefix(&safe) {
+            Some(suffix) => format!("{base_title}{suffix}"),
+            None => folder_stem.to_owned(),
+        };
+        let new_rel = paths::join(&parent, &folder_name);
+        let new_dir = dir.join(&folder_name);
+        let new_nb_id = NotebookId::generate();
+        let new_page_ids: Vec<PageId> = (0..snapshot.pages.len())
+            .map(|_| PageId::generate())
+            .collect();
+        if encrypt {
+            self.prepare_sealed_notebook(&new_nb_id, &new_page_ids, &new_dir)?;
+        }
+        let created = Notebook::create_from_snapshot(
+            Arc::clone(self.log()),
+            new_nb_id.clone(),
+            new_dir.clone(),
+            &copy_title,
+            snapshot,
+            &new_page_ids,
+        );
+        let created = match created {
+            Ok(book) => book,
+            Err(err) => {
+                if encrypt {
+                    self.log().vault().remove_sealed_dir(&new_dir);
+                }
+                return Err(err);
+            }
+        };
+        drop(created);
+        self.register_new(&new_rel, ItemKind::Notebook, Some(new_nb_id.as_str()))?;
+        if encrypt {
+            self.register_sealed_notebook(&new_nb_id, lock_copy)?;
+        }
+        self.index_refresh(&[new_rel.as_str()]);
+        self.notify(ChangeKind::Tree, None);
+        self.item(&new_rel)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,5 +577,153 @@ mod tests {
         assert!(nb.restore_page_version(&page, "v-NOPE").is_err());
         drop(nb);
         drop(lib);
+    }
+
+    #[test]
+    fn copy_notebook_version_creates_sibling_without_touching_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        lib.create_folder("", "School").unwrap();
+        let orig = lib.create_notebook_in("School", "Biology").unwrap();
+        let orig_id = NotebookId::parse(orig.notebook_id.as_deref().unwrap()).unwrap();
+        let book = lib.open_notebook_shared(&orig_id).unwrap();
+        let (p1, p2) = {
+            let nb = lock(&book);
+            let p1 = nb.page_summaries()[0].id.clone();
+            let p2 = nb
+                .add_page(crate::ink::PaperSize::A4, crate::ink::Orientation::Portrait)
+                .unwrap();
+            nb.save().unwrap();
+            (p1, p2)
+        };
+        let ed1 = lock(&book).open_editor(&p1).unwrap();
+        let (v1_stroke_id, v1_points) = {
+            let mut ed = lock(&ed1);
+            let s = ed.add_stroke(pen(), line(100.0)).unwrap();
+            ed.save().unwrap();
+            let points = ed.page().stroke(&s.id).unwrap().points;
+            (s.id, points)
+        };
+        let v1 = lock(&book).page_versions().unwrap()[0].version.id.clone();
+        // Edit page 1 further and draw on page 2.
+        {
+            let mut ed = lock(&ed1);
+            ed.add_stroke(pen(), line(200.0)).unwrap();
+            ed.save().unwrap();
+        }
+        let ed2 = lock(&book).open_editor(&p2).unwrap();
+        {
+            let mut ed = lock(&ed2);
+            ed.add_stroke(pen(), line(300.0)).unwrap();
+            ed.save().unwrap();
+        }
+        lock(&book).checkpoint_pages().unwrap();
+        let before_versions = lock(&book).page_versions().unwrap();
+
+        let copy = lib.copy_notebook_version(&orig.path, &p1, &v1).unwrap();
+        assert_eq!(copy.parent, "School");
+        assert_eq!(copy.path, "School/Biology (2).ink");
+        assert_eq!(copy.name, "Biology (2)");
+        assert_eq!(copy.kind, ItemKind::Notebook);
+        let copy_id = NotebookId::parse(copy.notebook_id.as_deref().unwrap()).unwrap();
+        assert_ne!(copy_id, orig_id);
+
+        // Original notebook and its version history are untouched.
+        assert_eq!(lock(&ed1).page().strokes().len(), 2);
+        assert_eq!(lock(&book).page_versions().unwrap(), before_versions);
+
+        // Copy has 2 pages: page 1 matches v1 with fresh ids, page 2 keeps its stroke.
+        let copy_book = lib.open_notebook_shared(&copy_id).unwrap();
+        let copy_pages = lock(&copy_book).page_summaries();
+        assert_eq!(copy_pages.len(), 2);
+        assert_ne!(copy_pages[0].id, p1);
+        assert_ne!(copy_pages[1].id, p2);
+        let copy_p1 = lock(&copy_book).open_page(&copy_pages[0].id).unwrap();
+        assert_eq!(copy_p1.strokes().len(), 1);
+        assert_ne!(copy_p1.strokes()[0].id, v1_stroke_id);
+        assert_eq!(copy_p1.strokes()[0].points, v1_points);
+        let copy_p2 = lock(&copy_book).open_page(&copy_pages[1].id).unwrap();
+        assert_eq!(copy_p2.strokes().len(), 1);
+
+        // Conflict suffix increments on a second copy.
+        let copy2 = lib.copy_notebook_version(&orig.path, &p1, &v1).unwrap();
+        assert_eq!(copy2.path, "School/Biology (3).ink");
+        assert_eq!(copy2.name, "Biology (3)");
+    }
+
+    #[test]
+    fn copy_notebook_version_locked_fails_closed_and_keeps_protection() {
+        crate::set_work_factor_for_test(10);
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = Library::open_with(
+            dir.path(),
+            crate::OpenOptions {
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        lib.set_up_encryption("correct horse battery staple", false)
+            .unwrap();
+        let orig = lib.create_notebook_in("", "Secret").unwrap();
+        let orig_id = NotebookId::parse(orig.notebook_id.as_deref().unwrap()).unwrap();
+        let book = lib.open_notebook_shared(&orig_id).unwrap();
+        let page = lock(&book).page_summaries()[0].id.clone();
+        let ed = lock(&book).open_editor(&page).unwrap();
+        {
+            let mut e = lock(&ed);
+            e.add_stroke(pen(), line(100.0)).unwrap();
+            e.save().unwrap();
+        }
+        let v1 = lock(&book).page_versions().unwrap()[0].version.id.clone();
+        {
+            let mut e = lock(&ed);
+            e.add_stroke(pen(), line(200.0)).unwrap();
+            e.save().unwrap();
+        }
+        lock(&book).checkpoint_pages().unwrap();
+        drop(ed);
+        drop(book);
+
+        lib.lock_notebook(&orig.path).unwrap();
+        lib.lock_notebooks().unwrap();
+        // Library unlocked, but locked notebook closed -> fail closed.
+        assert!(matches!(
+            lib.copy_notebook_version(&orig.path, &page, &v1),
+            Err(Error::Locked)
+        ));
+        assert!(!lib.root().join("Secret (2).ink").exists());
+
+        // Library locked too -> fail closed.
+        lib.lock_encryption().unwrap();
+        assert!(matches!(
+            lib.copy_notebook_version(&orig.path, &page, &v1),
+            Err(Error::Locked)
+        ));
+
+        // Unlock and grant -> copy succeeds and stays encrypted and locked.
+        lib.unlock_encryption("correct horse battery staple")
+            .unwrap();
+        lib.grant_notebook(&orig.path).unwrap();
+        let copy = lib.copy_notebook_version(&orig.path, &page, &v1).unwrap();
+        assert_eq!(copy.path, "Secret (2).ink");
+        assert!(copy.encrypted);
+        assert!(copy.locked);
+        assert!(!lib.root().join("Secret (2).ink/book.json").exists());
+        let copy_id = NotebookId::parse(copy.notebook_id.as_deref().unwrap()).unwrap();
+        let copy_book = lib.open_notebook_shared(&copy_id).unwrap();
+        let copy_p1_id = lock(&copy_book).page_summaries()[0].id.clone();
+        let copy_p1 = lock(&copy_book).open_page(&copy_p1_id).unwrap();
+        assert_eq!(copy_p1.strokes().len(), 1);
+        drop(copy_p1);
+        drop(copy_book);
+
+        // Locking notebooks locks the copy too.
+        lib.lock_notebooks().unwrap();
+        assert!(matches!(
+            lib.open_notebook_shared(&copy_id),
+            Err(Error::Locked)
+        ));
     }
 }

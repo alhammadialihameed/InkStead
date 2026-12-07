@@ -252,6 +252,11 @@ object ScanBarRule {
     /** How many pages from the start are checked for text of their own. */
     const val SAMPLE = 3
 
-    fun asks(sampledPages: Int, pagesWithText: Int, ocrDone: Int, dismissed: Boolean): Boolean =
-        !dismissed && sampledPages > 0 && pagesWithText == 0 && ocrDone == 0
+    fun asks(
+        sampledPages: Int,
+        pagesWithText: Int,
+        ocrDone: Int,
+        dismissed: Boolean,
+        enabled: Boolean = true,
+    ): Boolean = enabled && !dismissed && sampledPages > 0 && pagesWithText == 0 && ocrDone == 0
 }

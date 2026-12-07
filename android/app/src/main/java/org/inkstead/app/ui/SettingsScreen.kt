@@ -577,14 +577,8 @@ private fun GroupContent(
             RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Documents -> {
-            SettingsSectionHeader(stringResource(R.string.settings_group_documents))
-            Card(mark(SettingsTarget.Documents)) {
-                SettingTitle(
-                    stringResource(R.string.settings_documents_books),
-                    Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-                    detail = stringResource(R.string.settings_documents_books_detail),
-                    scope = SettingScope.ThisDevice,
-                )
+            Column(mark(SettingsTarget.Documents)) {
+                org.inkstead.app.reader.DocumentSettingsSection(settings.documents)
             }
             RestoreDefaultsLink(group, onRestore)
         }
@@ -648,17 +642,8 @@ private fun GroupContent(
                     SettingsLinkRow(stringResource(R.string.a11y_text_size), openSystem, "settingsTextSize", value = stringResource(R.string.a11y_follows_system))
                 }
                 HorizontalDivider(color = ink.outline)
-                // Flow 8: stronger lines and muted text through the theme's tokens.
-                Column(mark(SettingsTarget.Contrast)) {
-                    SettingSwitchRow(
-                        stringResource(R.string.a11y_contrast),
-                        settings.contrast,
-                        settings::updateContrast,
-                        "settingsContrast",
-                        detail = stringResource(R.string.a11y_contrast_detail),
-                        scope = SettingScope.ThisDevice,
-                    )
-                }
+                // Flow 8 (spec 09 UI-22): System / On / Off for stronger lines and muted text.
+                Column(mark(SettingsTarget.Contrast)) { IncreaseContrastRow(settings) }
                 HorizontalDivider(color = ink.outline)
                 Column(mark(SettingsTarget.ReduceMotion)) { ReduceMotionRow(settings) }
                 HorizontalDivider(color = ink.outline)
@@ -685,6 +670,17 @@ private fun GroupContent(
                         settings::updateAnnounceRemoteChanges,
                         "settingsAnnounceRemote",
                         detail = stringResource(R.string.a11y_announce_remote_detail),
+                        scope = SettingScope.FollowsYou,
+                    )
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.ReadHandwriting)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.a11y_read_handwriting),
+                        settings.readHandwritingAloud,
+                        settings::updateReadHandwritingAloud,
+                        "settingsReadHandwriting",
+                        detail = stringResource(R.string.a11y_read_handwriting_detail),
                         scope = SettingScope.FollowsYou,
                     )
                 }
@@ -992,7 +988,7 @@ private fun Hint(text: String) {
 
 /** Language names are shown in their own language, except "System". */
 @Composable
-private fun languageLabel(choice: LanguageChoice): String = when (choice) {
+internal fun languageLabel(choice: LanguageChoice): String = when (choice) {
     LanguageChoice.System -> stringResource(R.string.language_system)
     LanguageChoice.English -> "English"
     LanguageChoice.Dutch -> "Nederlands"
@@ -1000,7 +996,7 @@ private fun languageLabel(choice: LanguageChoice): String = when (choice) {
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
+internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,

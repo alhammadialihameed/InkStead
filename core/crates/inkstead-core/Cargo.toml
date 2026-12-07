@@ -31,6 +31,7 @@ spake2.workspace = true
 pdfium-render = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
 zip.workspace = true
+tempfile.workspace = true
 flate2.workspace = true
 roxmltree.workspace = true
 quick-xml.workspace = true
@@ -75,5 +76,4 @@ whisper = []
 llama = []
 
 [dev-dependencies]
-tempfile.workspace = true
 axum.workspace = true

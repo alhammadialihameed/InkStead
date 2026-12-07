@@ -284,6 +284,8 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
 
     fun recent(limit: Int): List<Node> = recents.mapNotNull { nodes[it] }.take(limit)
 
+    fun clearRecent() = recents.clear()
+
     fun notes(): List<Node> = nodes.values.filter { it.kind == ItemKind.Note }
 
     fun all(): Collection<Node> = nodes.values

@@ -118,11 +118,20 @@ class InkSurfaceView(
         }
 
     /**
-     * Turns the page on a quick one-finger horizontal swipe: +1 for the next page (swipe to
-     * the left), -1 for the previous one. Null (the notebook editor) leaves swipes as scrolling.
-     * The PDF reader uses it for its single page with horizontal paging (DOC-01).
+     * Turns the page on a quick one-finger swipe: +1 for the next page, -1 for the previous one.
+     * Null (the notebook editor) leaves swipes as scrolling. The PDF reader sets [swipePageVertical]
+     * from Settings › PDF and ePub › Page turn (Scroll vs Page by page).
      */
     var onSwipePage: ((Int) -> Unit)? = null
+
+    /** True for vertical scroll-edge page turns (Scroll); false for horizontal page-by-page swipes. */
+    var swipePageVertical: Boolean = false
+
+    /**
+     * Optional override for a two-finger tap (PDF reader: Nothing / Undo / Show or hide the page
+     * strip). Return true when handled so the default undo tap does not run.
+     */
+    var onTwoFingerTap: (() -> Boolean)? = null
 
     /** Told when the page moves or zooms, for overlays that follow the page. */
     var onTransformChanged: ((ViewTransform) -> Unit)? = null
@@ -699,12 +708,13 @@ class InkSurfaceView(
         describe()
     }
 
-    // The page for TalkBack (UI-20): its number, and the handwriting the core recognized.
+    // The page for TalkBack (UI-20): its number, and the handwriting the core recognized when enabled.
     private fun describe() {
         val c = controller ?: return
         val state = c.state
         val label = PageDescription.label(context, state.currentIndex + 1, state.pages.size)
-        val what = PageDescription.state(context, c.scene.size, c.recognizedText())
+        val recognized = if (org.inkstead.app.ui.AppSettings.readsHandwritingAloud(context)) c.recognizedText() else null
+        val what = PageDescription.state(context, c.scene.size, recognized)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             contentDescription = label
             stateDescription = what
@@ -2475,13 +2485,31 @@ class InkSurfaceView(
             }
             val dx = lastCx - startCx
             val dy = lastCy - startCy
-            val swipe = gestureMoved && gestureMaxFingers == 1 &&
-                SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS &&
-                abs(dx) > SWIPE_MIN_DP * density && abs(dx) > 2 * abs(dy)
+            val quickSwipe = gestureMoved && gestureMaxFingers == 1 &&
+                SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS
+            val pageSummary = controller?.scene?.summary
+            val topMargin = TOP_MARGIN_DP * density
+            val bottomMargin = BOTTOM_MARGIN_DP * density
+            val pageH = (pageSummary?.turn?.height ?: 0f) * transform.scale
+            val fitsVertically = pageH <= height - topMargin - bottomMargin + 2f
+            val atTopEdge = fitsVertically || transform.offsetY >= topMargin - 2f
+            val atBottomEdge = fitsVertically || transform.offsetY + pageH <= height - bottomMargin + 2f
+            val swipeStep = if (quickSwipe && onSwipePage != null) {
+                org.inkstead.app.reader.PdfSwipeRule.step(
+                    pageTurn = if (swipePageVertical) org.inkstead.app.reader.PdfPageTurn.Scroll else org.inkstead.app.reader.PdfPageTurn.Pages,
+                    dx = dx,
+                    dy = dy,
+                    minDistancePx = SWIPE_MIN_DP * density,
+                    atTopEdge = atTopEdge,
+                    atBottomEdge = atBottomEdge,
+                )
+            } else {
+                0
+            }
             val f = flow
             val scrolled = gestureScrolled
-            if (swipe && onSwipePage != null) {
-                onSwipePage?.invoke(if (dx < 0) 1 else -1)
+            if (swipeStep != 0) {
+                onSwipePage?.invoke(swipeStep)
             } else if (f != null && f.isRow && scrolled) {
                 // Side by side: the page turns, springs back, or glides on inside a zoomed page (#199).
                 if (!snapRow(f, glide?.first ?: 0f) && glide != null) startFling(glide.first, glide.second)
@@ -2503,6 +2531,11 @@ class InkSurfaceView(
      * possible second tap when it can be the first of a double tap, so it never undoes twice.
      */
     private fun fingerTapped(c: EditorController, count: Int, now: Long) {
+        if (count == 2 && onTwoFingerTap?.invoke() == true) {
+            lastTap = null
+            cancelPendingUndo()
+            return
+        }
         val first = lastTap
         val second = first != null && first.fingers == count && now - first.at <= DOUBLE_TAP_MS &&
             hypot(startCx - first.x, startCy - first.y) <= DOUBLE_TAP_SLOP_DP * density

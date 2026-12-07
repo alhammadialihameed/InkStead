@@ -178,6 +178,7 @@ private fun SyncStatusDialog(
     onOpenSyncSettings: () -> Unit,
     onAddDevice: () -> Unit,
 ) {
+    if (org.inkstead.app.design.LocalAppLocked.current) return
     val ink = LocalInkColors.current
     val density = LocalDensity.current
     var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }

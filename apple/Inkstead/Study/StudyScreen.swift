@@ -200,7 +200,7 @@ struct StudyScreen: View {
             }, onClose: { cardsFromNote = nil })
         }
         .sheet(isPresented: $showsTimer) {
-            StudyTimerPanel()
+            StudyTimerPanel(library: model?.library)
                 .presentationDetents([.medium, .large])
                 .inkThemed()
         }
@@ -429,9 +429,7 @@ struct StudyScreen: View {
         }
         .disabled(model.overview.waiting == 0)
         .accessibilityIdentifier("study.start")
-        // Starts a focus block at once and opens the timer's panel (F2).
         InkButton(variant: .secondary) {
-            if !StudyTimer.shared.state.running { StudyTimer.shared.start("focus", subject: "") }
             showsTimer = true
         } label: {
             SLabel("Study timer", systemImage: "timer")

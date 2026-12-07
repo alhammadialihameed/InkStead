@@ -198,6 +198,59 @@ pub struct TagCount {
 }
 
 #[napi(object)]
+pub struct TagOperationReport {
+    pub changed_notes: u32,
+    /// Every locked note is counted because its tags cannot be checked.
+    pub skipped_locked_notes: u32,
+}
+
+impl From<core::TagOperationReport> for TagOperationReport {
+    fn from(report: core::TagOperationReport) -> Self {
+        Self {
+            changed_notes: report.changed_notes,
+            skipped_locked_notes: report.skipped_locked_notes,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct SavedSearch {
+    /// Empty to create a search. Keep the assigned id to update it.
+    pub id: String,
+    pub name: String,
+    pub query: String,
+    pub folder: Option<String>,
+    pub tag: Option<String>,
+    pub kind: Option<String>,
+}
+
+impl From<core::SavedSearch> for SavedSearch {
+    fn from(search: core::SavedSearch) -> Self {
+        Self {
+            id: search.id,
+            name: search.name,
+            query: search.query,
+            folder: search.folder,
+            tag: search.tag,
+            kind: search.kind,
+        }
+    }
+}
+
+impl From<SavedSearch> for core::SavedSearch {
+    fn from(search: SavedSearch) -> Self {
+        Self {
+            id: search.id,
+            name: search.name,
+            query: search.query,
+            folder: search.folder,
+            tag: search.tag,
+            kind: search.kind,
+        }
+    }
+}
+
+#[napi(object)]
 pub struct NoteProperty {
     pub key: String,
     pub value: String,
@@ -659,5 +712,57 @@ impl InkLibrary {
     #[napi]
     pub fn items_with_tag(&self, tag: String) -> Result<Vec<LibraryItem>> {
         self.with(|lib| lib.items_with_tag(&tag).map(items).map_err(to_js_error))
+    }
+
+    /// Renames a tag and its descendants in accessible Markdown notes.
+    #[napi]
+    pub fn rename_tag(&self, old_tag: String, new_tag: String) -> Result<TagOperationReport> {
+        self.with(|lib| {
+            lib.rename_tag(&old_tag, &new_tag)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Merges a tag and its descendants, deduplicating the resulting tags.
+    #[napi]
+    pub fn merge_tags(&self, source_tag: String, target_tag: String) -> Result<TagOperationReport> {
+        self.with(|lib| {
+            lib.merge_tags(&source_tag, &target_tag)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Removes the exact tag and returns whether the note changed.
+    #[napi]
+    pub fn remove_tag_from_note(&self, path: String, tag: String) -> Result<bool> {
+        self.with(|lib| lib.remove_tag_from_note(&path, &tag).map_err(to_js_error))
+    }
+
+    /// Lists the searches saved in this library.
+    #[napi]
+    pub fn list_saved_searches(&self) -> Result<Vec<SavedSearch>> {
+        self.with(|lib| {
+            lib.list_saved_searches()
+                .map(|searches| searches.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Creates a search with an empty id or saves it under its existing id.
+    #[napi]
+    pub fn save_search(&self, search: SavedSearch) -> Result<SavedSearch> {
+        self.with(|lib| {
+            lib.save_search(search.into())
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Deletes a saved search by id.
+    #[napi]
+    pub fn delete_saved_search(&self, id: String) -> Result<()> {
+        self.with(|lib| lib.delete_saved_search(&id).map_err(to_js_error))
     }
 }

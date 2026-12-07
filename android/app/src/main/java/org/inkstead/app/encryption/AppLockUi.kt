@@ -160,10 +160,47 @@ class AppLockController(private val prefs: SharedPreferences, private val rules:
 
     private var leftAtMs: Long? = null
     private var checking = false
+    private val pendingAfterUnlock = mutableListOf<() -> Unit>()
 
     val hidesInAppSwitcher: Boolean get() = rules.hidesInAppSwitcher(settings, lockedNotebookOpen)
 
     val capturesWhileLocked: Boolean get() = rules.capturesWhileLocked(settings)
+
+    /**
+     * Runs [action] now when unlocked, or queues it until the app unlocks.
+     * Exports that finish while locked wait here instead of opening the system share sheet over the lock screen.
+     */
+    fun runOrDeferWhileLocked(action: () -> Unit): Boolean {
+        if (!locked) {
+            action()
+            return true
+        }
+        synchronized(pendingAfterUnlock) {
+            pendingAfterUnlock.add(action)
+        }
+        return false
+    }
+
+    /** Runs actions queued while locked once unlocked; stops and re-queues if the lock engages again. */
+    fun flushDeferredIfUnlocked(): Int {
+        if (locked) return 0
+        val toRun = synchronized(pendingAfterUnlock) {
+            if (pendingAfterUnlock.isEmpty()) return 0
+            pendingAfterUnlock.toList().also { pendingAfterUnlock.clear() }
+        }
+        var ran = 0
+        for ((index, action) in toRun.withIndex()) {
+            if (locked) {
+                synchronized(pendingAfterUnlock) {
+                    pendingAfterUnlock.addAll(0, toRun.subList(index, toRun.size))
+                }
+                break
+            }
+            action()
+            ran++
+        }
+        return ran
+    }
 
     fun save(next: AppLockSettings) {
         settings = rules.parse(rules.json(next))
@@ -233,6 +270,9 @@ fun AppLockGate() {
     }
     val hide = lock.hidesInAppSwitcher
     LaunchedEffect(hide) { hideFromRecents(activity, hide) }
+    LaunchedEffect(lock.locked) {
+        if (!lock.locked) lock.flushDeferredIfUnlocked()
+    }
     if (!lock.locked) return
     val title = stringResource(R.string.applock_check_app)
     val scope = rememberCoroutineScope()
@@ -246,6 +286,7 @@ fun AppLockGate() {
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
+        allowWhileLocked = true,
     ) {
         // Back leaves the app instead of closing the lock.
         BackHandler { activity.moveTaskToBack(true) }

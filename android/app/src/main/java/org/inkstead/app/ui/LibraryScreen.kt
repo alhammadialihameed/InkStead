@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,7 +79,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.canvas.pick
-import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -106,6 +106,7 @@ private sealed interface FolderDialog {
     data class Rename(val item: LibraryItem) : FolderDialog
     data class Move(val item: LibraryItem) : FolderDialog
     data class MoveMany(val items: List<LibraryItem>) : FolderDialog
+    data object MoveHere : FolderDialog
 }
 
 /**
@@ -184,23 +185,30 @@ fun moveWithUndo(
     val moving = items.filter { it.parent != target }
     if (moving.isEmpty()) return
     scope.launch {
-        val moved = runCatching { repository.io { moving.map { moveItem(it.path, target) to it.parent } } }.getOrElse {
+        val moved = mutableListOf<Pair<LibraryItem, LibraryItem>>()
+        try {
+            repository.io {
+                moving.forEach { original -> moved.add(original to moveItem(original.path, target)) }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             onError()
+        } finally {
             repository.changed()
-            return@launch
         }
-        repository.changed()
+        if (moved.isEmpty()) return@launch
         val host = snackbar ?: return@launch
         val place = isolate(if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target))
-        val first = moving.first()
-        val message = if (moving.size == 1) {
+        val first = moved.first().first
+        val message = if (moved.size == 1) {
             context.getString(R.string.toast_moved_to, isolate(if (first.titleHidden) context.getString(R.string.applock_locked_notebook) else first.name), place)
         } else {
-            context.resources.getQuantityString(R.plurals.select_moved_to, moving.size, moving.size, place)
+            context.resources.getQuantityString(R.plurals.select_moved_to, moved.size, moved.size, place)
         }
         val result = host.showSnackbar(message, actionLabel = context.getString(R.string.undo), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) {
-            runCatching { repository.io { moved.forEach { (item, from) -> moveItem(item.path, from) } } }.onFailure { onError() }
+            runCatching { repository.io { moved.forEach { (original, item) -> moveItem(item.path, original.parent) } } }.onFailure { onError() }
             repository.changed()
         }
     }
@@ -241,7 +249,7 @@ fun LibraryScreen(
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
     var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
     var failed by remember(folder) { mutableStateOf(false) }
-    var dialog by remember { mutableStateOf<FolderDialog?>(null) }
+    var dialog by remember(repository, folder) { mutableStateOf<FolderDialog?>(null) }
     // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
     var allNotesFolders by remember { mutableStateOf(0) }
 
@@ -335,12 +343,8 @@ fun LibraryScreen(
     val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) }, onOpenItem = onOpen)
     val startImport = { importFlow.start(folder) }
     // Flow 1, Library A1: the Recent strip on the library's home.
-    var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
-    if (folder.isEmpty()) {
-        LaunchedEffect(repository.revision) {
-            recent = runCatching { repository.io { recent(RECENT_STRIP) } }.getOrDefault(emptyList())
-        }
-    }
+    val recent = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
+    val clearRecent = rememberClearRecent(repository, snackbar)
     // M8: export and import (SYN-21, SYN-22); null without the core API.
     val exchange = rememberExchange(repository, snackbar)
 
@@ -430,7 +434,7 @@ fun LibraryScreen(
             ListHeader(folder, list?.size ?: 0, view, compactWidth, ::setView)
         }
         val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty() && !selecting) {
-            { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }) }
+            { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) }
         } else {
             null
         }
@@ -474,6 +478,7 @@ fun LibraryScreen(
                 detail = stringResource(R.string.empty_folder_line),
                 primary = stringResource(R.string.new_in_folder) to { menuRequests++ },
                 secondary = stringResource(R.string.import_action) to startImport,
+                tertiary = stringResource(R.string.move_here) to { dialog = FolderDialog.MoveHere },
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
@@ -593,16 +598,14 @@ fun LibraryScreen(
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
     when (val d = dialog) {
         null -> Unit
-        FolderDialog.NewFolder -> NameDialog(
-            title = stringResource(R.string.new_folder),
-            initial = stringResource(R.string.new_folder_name),
-            confirmLabel = stringResource(R.string.create),
+        FolderDialog.NewFolder -> LibraryNameDialog(
+            repository = repository,
+            parent = folder,
             onDismiss = { dialog = null },
-            placeholder = stringResource(R.string.name_placeholder_folder),
-        ) { name ->
+            onError = ::showError,
+        ) { created ->
             dialog = null
-            // Flow 1 (`f1_new_folder`): Create opens the new folder.
-            mutate(open = true) { createFolder(folder, name) }
+            onOpen(created)
         }
         FolderDialog.NewNote -> NameDialog(
             title = stringResource(R.string.new_note),
@@ -628,23 +631,13 @@ fun LibraryScreen(
             dialog = null
             mutate(open = true) { createNotebookIn(folder, name) }
         }
-        is FolderDialog.Rename -> NameDialog(
-            // "Rename notebook" (flow 1, `f1_rename`).
-            title = stringResource(
-                when (d.item.kind) {
-                    ItemKind.Notebook -> R.string.rename_notebook
-                    ItemKind.Note -> R.string.rename_note
-                    ItemKind.Folder -> R.string.rename_folder
-                    else -> R.string.rename_file
-                },
-            ),
-            initial = d.item.name,
-            confirmLabel = stringResource(R.string.action_rename),
+        is FolderDialog.Rename -> LibraryNameDialog(
+            repository = repository,
+            parent = d.item.parent,
             onDismiss = { dialog = null },
-        ) { name ->
-            dialog = null
-            mutate { renameItem(d.item.path, name) }
-        }
+            onError = ::showError,
+            item = d.item,
+        ) { dialog = null }
         is FolderDialog.Move -> MoveDialog(repository, d.item, onDismiss = { dialog = null }) { target ->
             dialog = null
             moveWithUndo(repository, listOf(d.item), target, snackbar, scope, context, ::showError)
@@ -653,6 +646,10 @@ fun LibraryScreen(
             dialog = null
             selection = LibrarySelection()
             moveWithUndo(repository, d.items, target, snackbar, scope, context, ::showError)
+        }
+        FolderDialog.MoveHere -> MoveHereDialog(repository, folder, onDismiss = { dialog = null }) { picked ->
+            dialog = null
+            moveWithUndo(repository, picked, folder, snackbar, scope, context, ::showError)
         }
     }
 }
@@ -887,20 +884,21 @@ private fun ListHeader(folder: String, count: Int, view: FolderView, compact: Bo
 
 /** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
 @Composable
-private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit) {
+private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit, onClear: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.testTag("recentStrip")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.recent),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = ink.onSurface,
-                modifier = Modifier.weight(1f).semantics { heading() },
+                modifier = Modifier.padding(end = Spacing.s2).semantics { heading() },
             )
             // Library A1: "Show all" opens Recent.
             InkButton(stringResource(R.string.recent_show_all), onShowAll, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("recentShowAll"))
+            ClearRecentButton(onClear)
         }
         // Recent shelf (design/motion.md): flings, then settles on a card.
         val shelf = rememberLazyListState()

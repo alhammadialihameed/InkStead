@@ -443,9 +443,15 @@ private fun AppFrameBody(
     }
 
     // A new device asking to be added while Add a device is closed (own cloud, SYN-29).
+    // Waits until the app lock is unlocked before showing (UI-26).
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
     var askPairing by remember { mutableStateOf(false) }
-    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen) {
-        if (repository.pairingRequest != null && !repository.addDeviceOpen) askPairing = true
+    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen, appLocked) {
+        if (org.inkstead.app.encryption.AppLockGuards.canShowPairingRequest(appLocked, repository.pairingRequest != null, repository.addDeviceOpen)) {
+            askPairing = true
+        } else if (appLocked) {
+            askPairing = false
+        }
     }
 
     fun go(p: Place) {
@@ -466,7 +472,7 @@ private fun AppFrameBody(
     fun openNotebook(item: LibraryItem, pageId: String? = null) {
         val id = item.notebookId ?: return
         fun show() {
-            scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+            scope.launch { runCatching { repository.markRecent(item.path) } }
             fromTile(item.path) { workspace.open(OpenDoc.Notebook(id, item.path, pageId)) }
         }
         if (encryption != null && org.inkstead.app.encryption.EncryptionText.needsUnlockToOpen(item)) {
@@ -494,12 +500,12 @@ private fun AppFrameBody(
         when (item.kind) {
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
-                scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+                scope.launch { runCatching { repository.markRecent(item.path) } }
                 fromTile(item.path) { workspace.open(OpenDoc.Notebook(id, item.path)) }
             }
             ItemKind.Note -> fromTile(item.path) { workspace.open(OpenDoc.Note(item.path, line)) }
             ItemKind.File -> if (DocFiles.isDocument(item.path)) {
-                scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+                scope.launch { runCatching { repository.markRecent(item.path) } }
                 fromTile(item.path) { workspace.open(OpenDoc.Document(item.path)) }
             } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
@@ -1328,7 +1334,7 @@ private fun PlaceContent(
         )
         is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
         Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
-        Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) })
+        Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) }, snackbar = snackbar)
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
         Place.Pinned -> PinnedScreen(repository, onOpen = onOpen, snackbar = snackbar)

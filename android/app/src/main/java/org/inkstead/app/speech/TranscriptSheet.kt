@@ -352,7 +352,10 @@ private fun ColumnScope.TranscriptBody(
                                 } ?: return@launch show(uiResources.getString(R.string.toast_action_failed))
                                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                                 val send = Intent(Intent.ACTION_SEND).setType(f.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(Intent.createChooser(send, null))
+                                val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+                                    runCatching { context.startActivity(chooser) }
+                                }
                             }
                         })
                     }

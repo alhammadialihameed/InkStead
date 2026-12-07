@@ -128,6 +128,28 @@ final class TapeToolTests: XCTestCase {
         XCTAssertLessThan(closed - opened, 0.1, "closing 300 tapes took longer than 100 ms")
     }
 
+    func testCoverAllClosesPartlyPeeledTapeAndCanBeRepeated() {
+        let ids = tape(rows: 2)
+        canvas.pageView.toggleTape(ids[0])
+        XCTAssertEqual(canvas.pageView.openTapeCount, 1)
+        model.coverAllTape()
+        XCTAssertEqual(canvas.pageView.openTapeCount, 0)
+        model.coverAllTape()
+        XCTAssertEqual(canvas.pageView.openTapeCount, 0)
+    }
+
+    func testTapeColorChangesOnlyTheTapeWhenAnotherToolIsSelected() {
+        let oldColor = CanvasSettings.shared.tapeColor
+        defer { CanvasSettings.shared.tapeColor = oldColor }
+        model.selectTool(.pen(.ballpoint))
+        let penColor = model.styles[.ballpoint]?.color
+        model.setTapeColor("#BFE3FFFF")
+        XCTAssertEqual(model.styles[.tape]?.color, "#BFE3FFFF")
+        XCTAssertEqual(CanvasSettings.shared.tapeColor, "#BFE3FFFF")
+        XCTAssertEqual(model.styles[.ballpoint]?.color, penColor)
+        XCTAssertEqual(model.tool, .pen(.ballpoint))
+    }
+
     // MARK: T4 not saved
 
     func testReopeningClosesEveryTape() throws {

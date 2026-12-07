@@ -107,8 +107,7 @@ struct TapeOptions: View {
             ForEach(Self.swatches) { item in
                 let hex = item.id
                 InkTapArea {
-                    settings.tapeColor = hex
-                    model.setColor(hex)
+                    model.setTapeColor(hex)
                 } label: {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(InkColor(hex: hex)?.color ?? .yellow)
@@ -190,5 +189,41 @@ struct NibOptions: View {
         }
         .accessibilityLabel(CanvasL10n.tr("Nib angle"))
         .accessibilityIdentifier("pen.nib")
+    }
+}
+
+/// The tape card can change the drawing style while any canvas tool is selected.
+struct TapeStyleMenu: View {
+    let model: NotebookEditorModel
+    @Bindable private var settings = CanvasSettings.shared
+
+    var body: some View {
+        InkMenuButton {
+            InkPicker(selection: Binding(get: { settings.tapeColor }, set: model.setTapeColor), kind: .inline) {
+                ForEach(TapeOptions.swatches) { item in
+                    Text(verbatim: CanvasL10n.tr(item.name)).tag(item.id)
+                }
+            } label: {
+                Text(canvas: "Color")
+            }
+            InkPicker(selection: $settings.tapePattern, kind: .inline) {
+                ForEach(TapeOptions.patterns) { item in
+                    Text(verbatim: CanvasL10n.tr(item.name)).tag(item.id)
+                }
+            } label: {
+                Text(canvas: "Pattern")
+            }
+        } label: {
+            Text(s: "Color and pattern…")
+        }
+        .accessibilityIdentifier("tape.colorPattern")
+    }
+}
+
+extension NotebookEditorModel {
+    func setTapeColor(_ hex: String) {
+        CanvasSettings.shared.tapeColor = hex
+        styles[.tape]?.color = hex
+        if tool.pen == .tape { activePresetID = nil }
     }
 }

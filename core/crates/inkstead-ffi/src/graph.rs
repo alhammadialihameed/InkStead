@@ -19,6 +19,15 @@ pub struct GraphOptions {
     pub folders: Vec<String>,
     /// Most nodes; 0 for the default (300).
     pub max_nodes: u32,
+    /// Show daily notes.
+    #[uniffi(default = true)]
+    pub show_daily_notes: bool,
+    /// Show notebooks and handwriting pages.
+    #[uniffi(default = true)]
+    pub show_handwriting_pages: bool,
+    /// Show PDFs, EPUBs and other files.
+    #[uniffi(default = true)]
+    pub show_pdfs_and_files: bool,
 }
 
 impl From<GraphOptions> for core::GraphOptions {
@@ -29,6 +38,9 @@ impl From<GraphOptions> for core::GraphOptions {
             tags: o.tags,
             folders: o.folders,
             max_nodes: o.max_nodes,
+            show_daily_notes: o.show_daily_notes,
+            show_handwriting_pages: o.show_handwriting_pages,
+            show_pdfs_and_files: o.show_pdfs_and_files,
         }
     }
 }
@@ -135,5 +147,83 @@ impl InkLibrary {
         options: GraphOptions,
     ) -> Result<LocalGraph, InksteadError> {
         Ok(self.inner.local_graph(&path, &options.into())?.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options(daily: bool, handwriting: bool, files: bool) -> GraphOptions {
+        GraphOptions {
+            depth: 1,
+            show_missing: true,
+            tags: Vec::new(),
+            folders: Vec::new(),
+            max_nodes: 0,
+            show_daily_notes: daily,
+            show_handwriting_pages: handwriting,
+            show_pdfs_and_files: files,
+        }
+    }
+
+    #[test]
+    fn graph_type_filters_through_the_bindings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("Daily notes")).unwrap();
+        std::fs::write(
+            root.join("Hub.md"),
+            "[[Daily notes/2026-10-25]] [[Sketches.ink]] [[paper.pdf]] [[Regular]]\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("Daily notes/2026-10-25.md"), "Day.\n").unwrap();
+        std::fs::write(root.join("Regular.md"), "Regular.\n").unwrap();
+        std::fs::write(root.join("paper.pdf"), "%PDF-1.4").unwrap();
+        let lib = crate::open_library(root.to_string_lossy().into_owned()).unwrap();
+        lib.create_notebook("Sketches".into()).unwrap();
+        lib.reindex().unwrap();
+
+        fn paths(g: &LocalGraph) -> Vec<&str> {
+            g.nodes.iter().map(|n| n.path.as_str()).collect()
+        }
+
+        let all = lib
+            .local_graph("Hub.md".into(), options(true, true, true))
+            .unwrap();
+        assert_eq!(
+            paths(&all),
+            [
+                "Hub.md",
+                "Daily notes/2026-10-25.md",
+                "Regular.md",
+                "Sketches.ink",
+                "paper.pdf",
+            ]
+        );
+
+        let no_daily = lib
+            .local_graph("Hub.md".into(), options(false, true, true))
+            .unwrap();
+        assert!(!paths(&no_daily).contains(&"Daily notes/2026-10-25.md"));
+        assert!(paths(&no_daily).contains(&"Sketches.ink"));
+        assert!(paths(&no_daily).contains(&"paper.pdf"));
+
+        let no_ink = lib
+            .local_graph("Hub.md".into(), options(true, false, true))
+            .unwrap();
+        assert!(!paths(&no_ink).contains(&"Sketches.ink"));
+        assert!(paths(&no_ink).contains(&"Daily notes/2026-10-25.md"));
+
+        let no_files = lib
+            .local_graph("Hub.md".into(), options(true, true, false))
+            .unwrap();
+        assert!(!paths(&no_files).contains(&"paper.pdf"));
+        assert!(paths(&no_files).contains(&"Sketches.ink"));
+
+        let none = lib
+            .local_graph("Hub.md".into(), options(false, false, false))
+            .unwrap();
+        assert_eq!(paths(&none), ["Hub.md", "Regular.md"]);
     }
 }

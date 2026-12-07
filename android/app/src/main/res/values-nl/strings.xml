@@ -85,6 +85,14 @@
     <string name="action_trash">Naar prullenbak</string>
     <string name="move_title">“%1$s” verplaatsen</string>
     <string name="move_here">Hierheen verplaatsen</string>
+    <string name="move_title_to">Verplaatsen naar ‘%1$s’</string>
+    <string name="move_here_item">%1$s · %2$s · %3$s</string>
+    <string name="move_here_no_items">Er zijn geen items om hierheen te verplaatsen.</string>
+    <string name="library_loading">Items laden…</string>
+    <string name="recent_clear">Recent wissen</string>
+    <string name="library_name_used">‘%1$s’ is al in gebruik</string>
+    <string name="library_use_name">Gebruik ‘%1$s’</string>
+    <string name="library_choose_name">Kies een andere naam</string>
     <string name="move_up">Eén map omhoog</string>
     <string name="move_no_folders">Er zijn nog geen mappen.</string>
     <string name="toast_moved_to_trash">“%1$s” naar de prullenbak verplaatst</string>
@@ -543,6 +551,7 @@
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">Je notities, met de pen, in gewone bestanden.</string>
     <string name="onb_start">Aan de slag</string>
+    <string name="onb_language_current">Apptaal, %1$s</string>
     <string name="onb_place_title">Waar komen je notities?</string>
     <string name="onb_place_device">Op dit apparaat</string>
     <string name="onb_place_device_detail">Een nieuwe bibliotheek. Synchronisatie kan later.</string>
@@ -739,4 +748,26 @@
         <item quantity="other">%d items</item>
     </plurals>
     <string name="settings_language_footer">De app wisselt meteen van taal. Menu\'s van het systeem volgen na de volgende start.</string>
+    <!-- Flow 8: PDF en ePub-instellingen, zonsondergang tot zonsopgang en handschrift voorlezen -->
+    <string name="doc_set_book_text">Tekstgrootte voor nieuwe boeken</string>
+    <string name="doc_set_book_text_detail">Elk boek behoudt daarna zijn eigen tekstgrootte.</string>
+    <string name="doc_set_book_text_percent">%d%%</string>
+    <string name="doc_set_page_turn">Pagina omslaan in pdf\'s</string>
+    <string name="doc_set_page_turn_detail">Doorlopend scrollen of pagina voor pagina.</string>
+    <string name="doc_set_page_turn_scroll">Scrollen</string>
+    <string name="doc_set_page_turn_pages">Pagina voor pagina</string>
+    <string name="doc_set_show_page_strip">Paginastrip tonen</string>
+    <string name="doc_set_show_page_strip_detail">Toon de miniatuurstrip naast een pdf wanneer die opent.</string>
+    <string name="doc_set_offer_ocr">Aanbieden om tekst in scans te herkennen</string>
+    <string name="doc_set_offer_ocr_detail">Vraag om tekst te herkennen wanneer een pdf op een scan lijkt.</string>
+    <string name="doc_set_two_finger_tap">Tik met twee vingers in een pdf</string>
+    <string name="doc_set_tap_nothing">Niets</string>
+    <string name="doc_set_tap_undo">Ongedaan maken</string>
+    <string name="doc_set_tap_page_strip">Paginastrip tonen of verbergen</string>
+    <string name="display_schedule_times">Vaste tijden</string>
+    <string name="display_schedule_sunset">Zonsondergang tot zonsopgang</string>
+    <string name="display_sunset_detail">Vandaag van %1$s tot %2$s, geschat op basis van je tijdzone. Inkstead vraagt niet waar je bent.</string>
+    <string name="a11y_read_handwriting">Herkenbaar handschrift voorlezen</string>
+    <string name="a11y_read_handwriting_detail">TalkBack leest het herkende handschrift op een inktpagina voor.</string>
+    <string name="syn_read_handwriting">handschrift voorlezen talkback spraak herkennen</string>
 </resources>

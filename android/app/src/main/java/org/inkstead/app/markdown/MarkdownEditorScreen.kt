@@ -224,7 +224,7 @@ fun MarkdownEditorScreen(
         }
     }
     LaunchedEffect(session) {
-        runCatching { repository.io { markOpened(path) } }
+        runCatching { repository.markRecent(path) }
         repository.setPosition(path, null)
         repository.changed()
     }
@@ -940,7 +940,10 @@ private fun NoteEditor(
                         .setType("text/plain")
                         .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
                         .putExtra(android.content.Intent.EXTRA_TEXT, value.text)
-                    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                    val chooser = android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+                        runCatching { context.startActivity(chooser) }
+                    }
                 },
                 insert = {
                     if (view != NoteView.Reading && editorMode == EditorMode.Advanced) {

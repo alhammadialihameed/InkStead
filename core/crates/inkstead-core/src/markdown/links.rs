@@ -74,6 +74,31 @@ fn in_code_or_link<'a>(node: &'a AstNode<'a>) -> bool {
     })
 }
 
+fn tag_ranges_at<'a>(node: &'a AstNode<'a>, text: &str, lines: &Lines<'_>) -> Vec<Range<usize>> {
+    let data = node.data();
+    if matches!(data.value, NodeValue::Text(_)) && !in_code_or_link(node) {
+        find_tags(text, lines.range(data.sourcepos))
+    } else {
+        Vec::new()
+    }
+}
+
+/// Source ranges of inline tags in a Markdown body.
+pub(crate) fn tag_ranges(body: &str) -> Vec<Range<usize>> {
+    let arena = Arena::new();
+    let mut options = super::options();
+    options.extension.front_matter_delimiter = None;
+    let root = comrak::parse_document(&arena, body, &options);
+    let lines = Lines::new(body);
+    let mut ranges: Vec<_> = root
+        .descendants()
+        .flat_map(|node| tag_ranges_at(node, body, &lines))
+        .collect();
+    ranges.sort_unstable_by_key(|range| (range.start, range.end));
+    ranges.dedup();
+    ranges
+}
+
 /// Splits the inside of a wikilink (`target#anchor|alias`) and returns the
 /// byte range of `target` within `inner`, and the anchor.
 fn split_wiki(inner: &str) -> (Range<usize>, Option<String>) {
@@ -203,8 +228,8 @@ pub fn extract(text: &str) -> Extracted {
                     angle,
                 });
             }
-            NodeValue::Text(_) if !in_code_or_link(node) => {
-                for r in find_tags(text, range.clone()) {
+            NodeValue::Text(_) => {
+                for r in tag_ranges_at(node, text, &lines) {
                     out.tags.push(TagRef {
                         tag: text[r.start + 1..r.end].to_owned(),
                         line: lines.line_of(r.start) as u32,

@@ -1043,6 +1043,8 @@ private struct TaskPanel: View {
 
     @Environment(\.inkColors) private var colors
     @State private var rawLine: String?
+    @State private var checklist: ChecklistBatch?
+    @State private var confirmsChecklistDelete = false
     /// "Correct" under "Read as" is open.
     @State private var correcting = false
 
@@ -1079,6 +1081,9 @@ private struct TaskPanel: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(colors.surfaceSunken))
                         Spacer()
+                        if let checklist, checklist.hasItems {
+                            checklistMenu(checklist)
+                        }
                         InkTapArea(action: onClose) {
                             Image(systemName: "xmark").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         }
@@ -1190,6 +1195,73 @@ private struct TaskPanel: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: task.id + (task.reminder ?? "") + (task.due ?? "") + "\(task.priority)" + (task.recurrence ?? "")) {
             rawLine = model.rawLine(task)
+            checklist = (try? openChecklist()).map { checklistBatch($0.text()) }
+        }
+        .inkAlert(
+            Text(k: "Delete checked items"),
+            isPresented: $confirmsChecklistDelete,
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel),
+                InkAlertAction(Text(k: "Delete checked items"), role: .destructive) {
+                    editChecklist { $0.deleteChecked() }
+                },
+            ]
+        )
+    }
+
+    private func checklistMenu(_ checklist: ChecklistBatch) -> some View {
+        InkMenuButton {
+            InkMenuItemButton(Text(k: "Uncheck all"), systemImage: "square") {
+                editChecklist { $0.uncheckAll() }
+            }
+            .disabled(!checklist.hasCheckedItems)
+            InkMenuItemButton(Text(k: "Delete checked items"), systemImage: "trash", role: .destructive) {
+                confirmsChecklistDelete = true
+            }
+            .disabled(!checklist.hasCheckedItems)
+            InkMenuItemButton(Text(k: "Copy as text"), systemImage: "doc.on.doc") {
+                do {
+                    if let note = try openChecklist() { UIPasteboard.general.string = checklistBatch(note.text()).plainText }
+                } catch {
+                    model.errorMessage = error.userMessage
+                }
+            }
+            .disabled(checklist.plainText.isEmpty)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+        }
+        .accessibilityLabel(Text(k: "Checklist menu"))
+        .accessibilityIdentifier("tasks.checklist.menu")
+    }
+
+    private func openChecklist() throws -> NoteBackend? {
+        guard task.source == .markdown else { return nil }
+        let note = try model.library.openNote(task.path)
+        _ = note.takeRemoteEdits()
+        return note
+    }
+
+    private func checklistBatch(_ text: String) -> ChecklistBatch {
+        let isChecklist = model.library.noteProperties(text).contains { property in
+            let value = property.value.trimmingCharacters(in: .whitespaces).lowercased()
+            return (property.key == "checklist" && value == "true") || (property.key == "type" && value == "checklist")
+        }
+        return ChecklistBatch(text, around: isChecklist ? nil : task.line)
+    }
+
+    private func editChecklist(_ transform: (ChecklistBatch) -> String) {
+        do {
+            guard let note = try openChecklist() else { return }
+            let before = note.text()
+            let after = transform(checklistBatch(before))
+            guard after != before else { return }
+            try note.setTextInParts(after)
+            try note.save()
+            onClose()
+            Task { await model.load(); await ReminderScheduler.shared.reschedule(library: model.library) }
+        } catch {
+            model.errorMessage = error.userMessage
         }
     }
 

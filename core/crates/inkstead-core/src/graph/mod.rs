@@ -16,12 +16,14 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
+use crate::daily::{DailySettings, daily_note_date};
 use crate::error::Result;
 use crate::index::{Index, Row, link_key};
 use crate::library::Library;
 use crate::markdown::{links, tag_key};
 use crate::paths;
 use crate::resolve::Resolver;
+use crate::templates::format::Locale;
 use crate::text::{natural_cmp, nfc};
 use crate::tree::ItemKind;
 use crate::vault::is_encrypted_path;
@@ -49,6 +51,12 @@ pub struct GraphOptions {
     /// Most nodes shown; the nearest are kept. 0 for
     /// [`DEFAULT_MAX_NODES`].
     pub max_nodes: u32,
+    /// Show daily notes.
+    pub show_daily_notes: bool,
+    /// Show notebooks and handwriting pages.
+    pub show_handwriting_pages: bool,
+    /// Show PDFs, EPUBs and other files.
+    pub show_pdfs_and_files: bool,
 }
 
 impl Default for GraphOptions {
@@ -59,6 +67,9 @@ impl Default for GraphOptions {
             tags: Vec::new(),
             folders: Vec::new(),
             max_nodes: 0,
+            show_daily_notes: true,
+            show_handwriting_pages: true,
+            show_pdfs_and_files: true,
         }
     }
 }
@@ -139,10 +150,12 @@ struct Found {
     title_hidden: bool,
     /// Tag keys and spellings.
     tags: Vec<(String, String)>,
+    is_daily: bool,
+    is_handwriting: bool,
 }
 
 impl Found {
-    fn existing(row: &Row, depth: u32, locked: bool, tags: Vec<String>) -> Found {
+    fn existing(row: &Row, depth: u32, locked: bool, tags: Vec<String>, is_daily: bool) -> Found {
         let encrypted = is_encrypted_path(&row.path);
         Found {
             path: row.path.clone(),
@@ -153,6 +166,8 @@ impl Found {
             locked: encrypted && locked,
             title_hidden: false,
             tags: tags.into_iter().map(|t| (tag_key(&t), t)).collect(),
+            is_daily,
+            is_handwriting: matches!(row.kind, ItemKind::Notebook | ItemKind::InkBlock),
         }
     }
 }
@@ -194,6 +209,8 @@ struct Walk<'a> {
     closed_books: HashSet<String>,
     /// Titles of closed locked notebooks are hidden.
     hide_titles: bool,
+    daily: DailySettings,
+    daily_locale: Locale,
     found: Vec<Found>,
     by_key: HashMap<String, usize>,
     /// Directed: linking item, target.
@@ -212,7 +229,9 @@ impl Walk<'_> {
             return Ok(None);
         }
         let tags = self.index.tags_of(&row.path)?;
-        let mut found = Found::existing(row, depth, !self.unlocked, tags);
+        let is_daily = row.kind == ItemKind::Note
+            && daily_note_date(&row.path, &self.daily, self.daily_locale).is_some();
+        let mut found = Found::existing(row, depth, !self.unlocked, tags, is_daily);
         if self.closed_books.contains(&row.path) {
             // A locked notebook shows its name only, like a locked note.
             found.encrypted = true;
@@ -246,6 +265,8 @@ impl Walk<'_> {
             locked: false,
             title_hidden: false,
             tags: Vec::new(),
+            is_daily: false,
+            is_handwriting: false,
         });
         self.by_key.insert(key, self.found.len() - 1);
         Some(self.found.len() - 1)
@@ -325,6 +346,8 @@ pub(crate) fn local_graph(lib: &Library, path: &str, options: &GraphOptions) -> 
     let vault = lib.log().vault();
     let unlocked = vault.is_unlocked();
     let closed_books: HashSet<String> = lib.locked_notebook_paths(true).into_iter().collect();
+    let daily = lib.daily_settings();
+    let daily_locale = lib.daily_locale(&daily);
     let (found, edges, scan_truncated) = lib.with_index(|index| {
         let (index, resolver) = index.with_resolver()?;
         let row = index.row(&rel)?.unwrap_or_else(|| Row::of(&item));
@@ -336,6 +359,8 @@ pub(crate) fn local_graph(lib: &Library, path: &str, options: &GraphOptions) -> 
             unlocked,
             closed_books,
             hide_titles: !vault.shows_locked_titles(),
+            daily,
+            daily_locale,
             found: Vec::new(),
             by_key: HashMap::new(),
             edges: BTreeSet::new(),
@@ -396,6 +421,15 @@ fn build(
     let kept = |f: &Found| -> bool {
         if f.kind == GraphNodeKind::Missing {
             return options.show_missing;
+        }
+        if f.is_daily && !options.show_daily_notes {
+            return false;
+        }
+        if f.is_handwriting && !options.show_handwriting_pages {
+            return false;
+        }
+        if !f.is_handwriting && f.kind == GraphNodeKind::File && !options.show_pdfs_and_files {
+            return false;
         }
         let tag_ok = want_tags.is_empty()
             || f.tags.iter().any(|(k, _)| {

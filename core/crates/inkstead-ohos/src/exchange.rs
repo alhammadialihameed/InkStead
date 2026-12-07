@@ -7,9 +7,18 @@ use std::path::Path;
 use inkstead_core as core;
 use inkstead_core::exchange as ex;
 use napi_derive_ohos::napi;
-use napi_ohos::Result;
+use napi_ohos::{Error, Result, Status};
 
 use crate::{InkLibrary, ItemKind, to_js_error};
+
+fn archive_error(error: core::Error) -> Error<&'static str> {
+    let code = match error {
+        core::Error::PasswordRequired => "PasswordRequired",
+        core::Error::WrongPassword => "WrongPassword",
+        _ => Status::GenericFailure.as_ref(),
+    };
+    Error::new(code, error)
+}
 
 #[napi(string_enum = "lowercase")]
 pub enum ExportFormat {
@@ -188,12 +197,47 @@ impl InkLibrary {
         })
     }
 
+    /// Writes a `.zip.age` and returns its path. An empty password throws `PasswordRequired`.
     #[napi]
-    pub fn import_archive(&self, zip_path: String, parent: String) -> Result<ImportReport> {
+    pub fn export_encrypted_library(
+        &self,
+        dest_dir: String,
+        with_history: bool,
+        password: String,
+    ) -> Result<String, &'static str> {
+        self.with(|lib| {
+            lib.export_encrypted_library(Path::new(&dest_dir), with_history, &password)
+                .map(|path| path.to_string_lossy().into_owned())
+                .map_err(archive_error)
+        })
+    }
+
+    #[napi]
+    pub fn import_archive(
+        &self,
+        zip_path: String,
+        parent: String,
+    ) -> Result<ImportReport, &'static str> {
         self.with(|lib| {
             lib.import_archive(Path::new(&zip_path), &parent)
                 .map(Into::into)
-                .map_err(to_js_error)
+                .map_err(archive_error)
+        })
+    }
+
+    /// Imports a passphrase-encrypted age ZIP. Password errors have codes
+    /// `PasswordRequired` and `WrongPassword`.
+    #[napi]
+    pub fn import_encrypted_archive(
+        &self,
+        zip_path: String,
+        parent: String,
+        password: String,
+    ) -> Result<ImportReport, &'static str> {
+        self.with(|lib| {
+            lib.import_encrypted_archive(Path::new(&zip_path), &parent, &password)
+                .map(Into::into)
+                .map_err(archive_error)
         })
     }
 

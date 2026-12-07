@@ -77,6 +77,21 @@ object PlainAppLockRules : AppLockRules {
         settings.on || lockedNotebookOpen
 }
 
+/**
+ * Pure guards for UI flows affected by the app lock (M9, UI-26):
+ * - Requests to add a device or join a library wait for unlock and re-check the lock before answering.
+ * - External displays stay disconnected while locked.
+ */
+object AppLockGuards {
+    fun canShowPairingRequest(appLocked: Boolean, hasRequest: Boolean, addDeviceOpen: Boolean): Boolean =
+        !appLocked && hasRequest && !addDeviceOpen
+
+    fun canAnswerRequest(appLocked: Boolean): Boolean = !appLocked
+
+    fun canShowExternalDisplay(externalEnabled: Boolean, appLocked: Boolean): Boolean =
+        externalEnabled && !appLocked
+}
+
 /** What has to happen before a notebook (or an encrypted note) opens. */
 /**
  * True under a cover ([OpenNotebookCheck.Cover]): Android views in the content hide themselves with [coverView]. Every

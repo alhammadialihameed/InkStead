@@ -110,6 +110,7 @@ fun TaskDatePicker(
     /** Where "Other" starts: Settings › Notes and tasks › reminder time. */
     otherTime: LocalTime = LocalTime.of(16, 0),
 ) {
+    if (org.inkstead.app.design.LocalAppLocked.current) return
     val config = LocalConfiguration.current
     val wide = config.screenWidthDp >= 720
     val positioner = remember(anchor) { PickerPosition(anchor) }

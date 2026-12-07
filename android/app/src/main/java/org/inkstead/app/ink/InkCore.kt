@@ -281,6 +281,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 
     fun recent(limit: Int): List<LibraryItem>
 
+    /** Clears this device's open history for this library. */
+    fun clearRecent(cacheDir: String? = null)
+
     fun backlinks(path: String): List<LinkRef>
 
     fun unlinkedMentions(path: String): List<LinkRef>

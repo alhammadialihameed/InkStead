@@ -103,6 +103,7 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(ScanSavePlan.appending("![[Lab.pdf]]", to: ""), "![[Lab.pdf]]\n")
     }
 
+    #if canImport(InksteadCore)
     /// C5: "Automatic" asks with the device region ("nl-US"); the reader's own tag of that language is used.
     func testRecognitionLanguagesMatchByLanguage() {
         let supported = ["en-US", "fr-FR", "nl-NL", "ar-SA"]
@@ -110,6 +111,7 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(VisionTextReader.matching(["ar-NL", "en-GB"], supported: supported), ["ar-SA", "en-US"])
         XCTAssertEqual(VisionTextReader.matching(["ar-SA"], supported: ["en-US"]), [])
     }
+    #endif
 
     func testTheReviewAndSaveLinesReadAsThePrototype() {
         // C8: the count only.

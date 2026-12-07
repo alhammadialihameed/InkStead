@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -46,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.a11y.ItemA11yAction
@@ -95,11 +98,14 @@ import org.inkstead.app.encryption.EncryptionText
 import org.inkstead.app.encryption.LocalEncryption
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryNaming
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.moveHereCandidates
 import org.inkstead.app.reader.DocumentThumbnail
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckboxRow
 
 private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg")
 
@@ -595,8 +601,8 @@ fun ItemRow(
 }
 
 /**
- * An empty state (UI-16): an icon, one sentence (with an optional line under it) and at most two
- * actions, one primary, never an error tone. The same parts and sizes as the iPad's InkEmptyState
+ * An empty state (UI-16): an icon, one sentence (with an optional line under it) and actions,
+ * one primary, never an error tone. The same parts and sizes as the iPad's InkEmptyState
  * and HarmonyOS's EmptyState. E-ink mode leaves the icon out.
  */
 @Composable
@@ -607,6 +613,7 @@ fun EmptyState(
     detail: String? = null,
     primary: Pair<String, () -> Unit>? = null,
     secondary: Pair<String, () -> Unit>? = null,
+    tertiary: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -625,15 +632,105 @@ fun EmptyState(
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
             }
-            if (primary != null || secondary != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
+            if (primary != null || secondary != null || tertiary != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally), modifier = Modifier.padding(top = Spacing.s2)) {
                     primary?.let { (label, action) ->
                         InkButton(label, action)
                     }
                     secondary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet) }
+                    tertiary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet) }
                 }
             }
         }
+    }
+}
+
+/** Create or rename after checking the item's own folder, including when a suggestion is accepted. */
+@Composable
+internal fun LibraryNameDialog(
+    repository: InkRepository,
+    parent: String,
+    onDismiss: () -> Unit,
+    onError: () -> Unit,
+    item: LibraryItem? = null,
+    onSaved: (LibraryItem) -> Unit,
+) {
+    val initial = item?.name ?: stringResource(R.string.new_folder_name)
+    var draft by remember(repository, parent, item?.path) { mutableStateOf(initial) }
+    var suggestion by remember(repository, parent, item?.path) { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun submit(name: String) {
+        if (saving) return
+        draft = name
+        saving = true
+        scope.launch {
+            try {
+                val (alternative, saved) = repository.io {
+                    synchronized(this) {
+                        val siblings = listFolder(parent, SortOrder.Default)
+                        val free = LibraryNaming.clash(name, item?.kind ?: ItemKind.Folder, siblings, item?.path)
+                        free to if (free != null) null else if (item == null) createFolder(parent, name) else renameItem(item.path, name)
+                    }
+                }
+                suggestion = alternative
+                if (saved != null) {
+                    repository.changed()
+                    onSaved(saved)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                suggestion = null
+                onError()
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    val free = suggestion
+    if (free == null) {
+        NameDialog(
+            title = stringResource(when (item?.kind) {
+                null -> R.string.new_folder
+                ItemKind.Notebook -> R.string.rename_notebook
+                ItemKind.Note -> R.string.rename_note
+                ItemKind.Folder -> R.string.rename_folder
+                ItemKind.File -> R.string.rename_file
+            }),
+            initial = draft,
+            confirmLabel = stringResource(if (item == null) R.string.create else R.string.action_rename),
+            onDismiss = { if (!saving) onDismiss() },
+            placeholder = if (item == null) stringResource(R.string.name_placeholder_folder) else null,
+            enabled = !saving,
+            onConfirm = ::submit,
+        )
+    } else {
+        fun editName() { if (!saving) suggestion = null }
+        InkAlertDialog(
+            onDismissRequest = ::editName,
+            title = { Text(stringResource(R.string.library_name_used, isolate(draft))) },
+            confirmButton = {
+                InkButton(
+                    stringResource(R.string.library_use_name, isolate(free)),
+                    { submit(free) },
+                    style = InkButtonStyle.Quiet,
+                    enabled = !saving,
+                    modifier = Modifier.testTag("nameClashUse"),
+                )
+            },
+            dismissButton = {
+                InkButton(
+                    stringResource(R.string.library_choose_name),
+                    ::editName,
+                    style = InkButtonStyle.Quiet,
+                    enabled = !saving,
+                    modifier = Modifier.testTag("nameClashEdit"),
+                )
+            },
+        )
     }
 }
 
@@ -646,11 +743,12 @@ fun NameDialog(
     onDismiss: () -> Unit,
     /** What the field asks for while empty ("Folder name"); the title otherwise. */
     placeholder: String? = null,
+    enabled: Boolean = true,
     onConfirm: (String) -> Unit,
 ) {
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
-    val valid = LibraryPaths.cleanName(value.text) != null
+    val valid = enabled && LibraryPaths.cleanName(value.text) != null
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -693,6 +791,66 @@ fun ConfirmDialog(
         text = { Text(text) },
         confirmButton = {
             InkButton(confirmLabel, onConfirm, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("confirm"))
+        },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
+    )
+}
+
+/** Selects existing library items for the empty folder's Move here action. */
+@Composable
+internal fun MoveHereDialog(
+    repository: InkRepository,
+    target: String,
+    onDismiss: () -> Unit,
+    onMove: (List<LibraryItem>) -> Unit,
+) {
+    val context = LocalContext.current
+    var items by remember(repository, target) { mutableStateOf<List<LibraryItem>?>(null) }
+    var failed by remember(repository, target) { mutableStateOf(false) }
+    var selection by remember(repository, target) { mutableStateOf(LibrarySelection()) }
+    LaunchedEffect(repository, target, repository.revision) {
+        try {
+            items = repository.io { moveHereCandidates(target) }
+            failed = false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    val selected = items.orEmpty().filter { it.path in selection.picked }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.move_title_to, isolate(LibraryPaths.fileName(target)))) },
+        text = {
+            when {
+                failed -> Text(stringResource(R.string.library_error))
+                items == null -> Text(stringResource(R.string.library_loading))
+                items.orEmpty().isEmpty() -> Text(stringResource(R.string.move_here_no_items))
+                else -> LazyColumn(Modifier.heightIn(max = 360.dp).testTag("moveHereList")) {
+                    items(items.orEmpty(), key = { it.path }) { item ->
+                        val parent = item.parent.ifEmpty { folderLabel(context, "") }
+                        InkCheckboxRow(
+                            label = stringResource(
+                                R.string.move_here_item,
+                                isolate(shownName(item)),
+                                kindLabel(context, item.kind),
+                                isolate(parent),
+                            ),
+                            checked = item.path in selection.picked,
+                            onCheckedChange = { selection = selection.toggleForMove(item.path) },
+                            modifier = Modifier.testTag("moveHereItem-${item.path}"),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.move_here), { onMove(selected) },
+                style = InkButtonStyle.Quiet, enabled = !failed && selected.isNotEmpty(),
+                modifier = Modifier.testTag("moveHereConfirm"),
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )

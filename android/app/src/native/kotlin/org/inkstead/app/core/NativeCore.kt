@@ -205,6 +205,7 @@ private class NativeJoin(private val join: JoinPending) : PendingJoin {
 }
 
 internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
+    private val recentHistory = RecentHistory(lib.id())
     override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { it.toApp() }
 
     // UI-27: More fonts and the fonts in this library.
@@ -259,11 +260,25 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun createNotebookIn(parent: String, title: String): LibraryItem =
         lib.createNotebookIn(parent, title).toApp()
 
-    override fun renameItem(path: String, newName: String): LibraryItem = lib.renameItem(path, newName).toApp()
+    @Synchronized
+    override fun renameItem(path: String, newName: String): LibraryItem =
+        lib.renameItem(path, newName).toApp().also { rebaseRecent(path, it.path) }
 
-    override fun titleFromHeading(path: String, untitled: String): LibraryItem? = lib.titleFromHeading(path, untitled)?.toApp()
+    @Synchronized
+    override fun titleFromHeading(path: String, untitled: String): LibraryItem? =
+        lib.titleFromHeading(path, untitled)?.toApp()?.also { rebaseRecent(path, it.path) }
 
-    override fun moveItem(path: String, newParent: String): LibraryItem = lib.moveItem(path, newParent).toApp()
+    @Synchronized
+    override fun moveItem(path: String, newParent: String): LibraryItem =
+        lib.moveItem(path, newParent).toApp().also { rebaseRecent(path, it.path) }
+
+    private fun rebaseRecent(from: String, to: String) {
+        try {
+            recentHistory.relocate(from, to)
+        } catch (error: java.io.IOException) {
+            android.util.Log.w("Inkstead", "Could not update recent history", error)
+        }
+    }
 
     override fun importFile(sourcePath: String, parent: String): LibraryItem = lib.importFile(sourcePath, parent).toApp()
 
@@ -284,7 +299,9 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun openNote(path: String): NoteHandle = NativeNote(lib.openNote(path))
 
-    override fun attachIndex(cacheDir: String): IndexStatus = lib.attachIndex(cacheDir).toApp()
+    @Synchronized
+    override fun attachIndex(cacheDir: String): IndexStatus =
+        lib.attachIndex(cacheDir).toApp().also { recentHistory.attach(cacheDir) }
 
     override fun reindex(): IndexStatus = lib.reindex().toApp()
 
@@ -293,11 +310,20 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun search(query: String, limit: Int): List<SearchHit> = lib.search(query, limit.toLimit()).map { it.toApp() }
 
     override fun quickSwitch(query: String, limit: Int): List<LibraryItem> =
-        lib.quickSwitch(query, limit.toLimit()).map { it.toApp() }
+        if (query.isBlank()) recent(limit) else lib.quickSwitch(query, limit.toLimit()).map { it.toApp() }
 
-    override fun markOpened(path: String) = lib.markOpened(path)
+    @Synchronized
+    override fun markOpened(path: String) {
+        lib.markOpened(path)
+        recentHistory.markOpened(org.inkstead.app.library.LibraryPaths.nfc(path))
+    }
 
-    override fun recent(limit: Int): List<LibraryItem> = lib.recent(limit.toLimit()).map { it.toApp() }
+    @Synchronized
+    override fun recent(limit: Int): List<LibraryItem> =
+        recentHistory.items(limit) { lib.recent(it.toLimit()).map { item -> item.toApp() } }
+
+    @Synchronized
+    override fun clearRecent(cacheDir: String?) = recentHistory.clear(cacheDir)
 
     override fun backlinks(path: String): List<LinkRef> = lib.backlinks(path).map { it.toApp() }
 

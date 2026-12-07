@@ -114,6 +114,30 @@ enum class TapTimeout(val ms: Int) {
     }
 }
 
+/** Settings › Accessibility › Increase contrast (spec 09 UI-22): follow system, always on, or always off. */
+enum class ContrastChoice(val stored: String) {
+    System("system"),
+    On("on"),
+    Off("off"),
+    ;
+
+    /** Whether increased contrast is active given the system's own high-contrast state. */
+    fun effective(systemHighContrast: Boolean): Boolean = when (this) {
+        System -> systemHighContrast
+        On -> true
+        Off -> false
+    }
+
+    companion object {
+        /** Reads the stored choice, migrating older boolean values ("true" -> On, "false" -> System). */
+        fun fromStored(value: String?): ContrastChoice = when (value) {
+            "on", "true" -> On
+            "off" -> Off
+            else -> System
+        }
+    }
+}
+
 /** Settings › Appearance › Text size (flow 8): percent on top of the system's font size. */
 object TextScale {
     const val DEFAULT = 100

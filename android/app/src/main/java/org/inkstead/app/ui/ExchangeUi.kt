@@ -226,7 +226,10 @@ internal fun shareFiles(context: Context, files: List<File>) {
         clipData = ClipData.newRawUri(null, uris[0]).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+        runCatching { context.startActivity(chooser) }
+    }
 }
 
 internal fun mimeOf(name: String): String {

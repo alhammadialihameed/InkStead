@@ -103,6 +103,16 @@ export class InkLibrary {
   tags(): TagCount[];
   /** Items with the tag or one of its children. */
   itemsWithTag(tag: string): LibraryItem[];
+  /** Renames a tag and its descendants in accessible Markdown notes. */
+  renameTag(oldTag: string, newTag: string): TagOperationReport;
+  /** Merges a tag and its descendants, deduplicating the resulting tags. */
+  mergeTags(sourceTag: string, targetTag: string): TagOperationReport;
+  /** Removes the exact tag, returning whether the note changed. Throws when locked. */
+  removeTagFromNote(path: string, tag: string): boolean;
+  listSavedSearches(): SavedSearch[];
+  /** Creates a search with an empty id or saves it under its existing id. */
+  saveSearch(search: SavedSearch): SavedSearch;
+  deleteSavedSearch(id: string): void;
 
   // M2b: sync. Needs a library opened with openLibraryWith.
   /** Called on the JS thread; null removes it. */
@@ -535,6 +545,22 @@ export interface TagCount {
   /** Without '#'; nested tags use '/'. */
   tag: string;
   count: number;
+}
+
+export interface TagOperationReport {
+  changedNotes: number;
+  /** Every locked note is counted because its tags cannot be checked. */
+  skippedLockedNotes: number;
+}
+
+export interface SavedSearch {
+  /** Empty to create a search. Keep the assigned id to update it. */
+  id: string;
+  name: string;
+  query: string;
+  folder?: string;
+  tag?: string;
+  kind?: string;
 }
 
 export interface NoteProperty {
@@ -2549,6 +2575,10 @@ export interface InkLibrary {
   versionChanges(path: string, version: string): DiffSpan[];
   /** A normal edit that syncs and can be undone; an open editor reads the text again. */
   restoreVersion(path: string, version: string): void;
+  /** Creates a new note next to the original with the text of this version. */
+  copyVersion(path: string, version: string): LibraryItem;
+  /** Creates a new notebook next to the original with this page set to this version. */
+  copyNotebookVersion(path: string, pageId: string, version: string): LibraryItem;
   /** An empty name clears it. Named versions are never pruned. */
   nameVersion(path: string, version: string, name: string): void;
   /** Call when a note is closed. True when a version was saved. */
@@ -2842,6 +2872,12 @@ export interface GraphOptions {
   folders: string[];
   /** Most nodes; 300 when left out. */
   maxNodes?: number;
+  /** Show daily notes; true when left out. */
+  showDailyNotes?: boolean;
+  /** Show notebooks and handwriting pages; true when left out. */
+  showHandwritingPages?: boolean;
+  /** Show PDFs, EPUBs and other files; true when left out. */
+  showPdfsAndFiles?: boolean;
 }
 
 export type GraphNodeKind = 'note' | 'notebook' | 'file' | 'missing';
