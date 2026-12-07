@@ -627,6 +627,43 @@ private fun GroupContent(
                     Hint(stringResource(R.string.settings_not_available))
                 }
             }
+            val repository = org.inkstead.app.editor.LocalInkRepository.current
+            val appLocked = org.inkstead.app.design.LocalAppLocked.current
+            val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+            val exchange = repository?.let { rememberExchange(it, snackbar) }
+            var showEncryptedExport by remember { mutableStateOf(false) }
+            if (exchange != null) {
+                SettingsSectionHeader(stringResource(R.string.ex_settings_export))
+                Card {
+                    SettingsLinkRow(
+                        stringResource(R.string.ex_export_library),
+                        { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip) },
+                        "settingsExportZip",
+                    )
+                    HorizontalDivider(color = ink.outline)
+                    SettingsLinkRow(
+                        stringResource(R.string.ex_export_encrypted_zip_age),
+                        {
+                            val lock = org.inkstead.app.encryption.AppLockController.of(context)
+                            if (org.inkstead.app.encryption.AppLockGuards.canExportEncrypted(appLocked || lock.locked)) {
+                                showEncryptedExport = true
+                            }
+                        },
+                        "settingsExportEncrypted",
+                        detail = stringResource(R.string.ex_export_encrypted_detail),
+                    )
+                }
+                ExchangeDialogs(exchange)
+                if (showEncryptedExport) {
+                    EncryptedExportDialog(
+                        onDismiss = { showEncryptedExport = false },
+                        onExport = { password ->
+                            showEncryptedExport = false
+                            exchange.exportEncryptedLibrary(password)
+                        },
+                    )
+                }
+            }
             if (SettingsRestore.offered(group)) RestoreDefaultsLink(group, onRestore)
         }
         // M8 and M9: what keeps notes private, together (UI-03).

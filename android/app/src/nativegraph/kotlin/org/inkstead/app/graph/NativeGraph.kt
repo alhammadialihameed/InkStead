@@ -27,6 +27,9 @@ object NativeGraph : GraphFactory {
                     tags = options.tags,
                     folders = options.folders,
                     maxNodes = 0u,
+                    showDailyNotes = options.showDailyNotes,
+                    showHandwritingPages = options.showHandwritingPages,
+                    showPdfsAndFiles = options.showPdfsAndFiles,
                 ),
             )
             return NoteGraph(

@@ -59,12 +59,165 @@ interface ExchangeSupport {
     /** Writes into [destDir] and returns the files; [path] "" is the whole library. */
     fun export(library: InkLibraryHandle, path: String, format: ExportFormat, destDir: String, dpi: Int, withHistory: Boolean): List<String>
 
+    /** Writes a password-encrypted `.zip.age` archive of the whole library into [destDir]. */
+    fun exportEncryptedLibrary(
+        library: InkLibraryHandle,
+        destDir: String,
+        withHistory: Boolean,
+        password: String,
+    ): String
+
     fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport
+
+    /** Imports a password-encrypted `.zip.age` archive into [parent]. */
+    fun importEncryptedArchive(
+        library: InkLibraryHandle,
+        zipPath: String,
+        parent: String,
+        password: String,
+    ): ImportReport
 
     fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport
 
     /** An Evernote `.enex` or a OneNote `.mht` as a new folder of notes (ORG-19). */
     fun importAppExport(library: InkLibraryHandle, path: String, parent: String): ImportReport
+}
+
+/** Thrown when exporting or importing an encrypted `.zip.age` archive without a password. */
+class ArchivePasswordRequiredException(message: String = "an archive password is required", cause: Throwable? = null) :
+    RuntimeException(message, cause)
+
+/** Thrown when decrypting a `.zip.age` archive with the wrong password. */
+class ArchiveWrongPasswordException(message: String = "wrong password", cause: Throwable? = null) :
+    RuntimeException(message, cause)
+
+/** Validation result for choosing a password for an encrypted `.zip.age` library export. */
+enum class EncryptedExportPasswordError { EMPTY, MISMATCH }
+
+/** Pure rules for encrypted `.zip.age` export and import validation. */
+object EncryptedArchiveRules {
+    fun validateExportPassword(password: String, confirm: String): EncryptedExportPasswordError? = when {
+        password.isEmpty() -> EncryptedExportPasswordError.EMPTY
+        password != confirm -> EncryptedExportPasswordError.MISMATCH
+        else -> null
+    }
+
+    fun isEncryptedArchiveName(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".zip.age") || lower.endsWith(".age")
+    }
+
+    fun isPasswordRequiredError(error: Throwable): Boolean =
+        error is ArchivePasswordRequiredException ||
+            error.cause is ArchivePasswordRequiredException ||
+            error.message?.contains("archive password is required", ignoreCase = true) == true
+
+    fun isWrongPasswordError(error: Throwable): Boolean =
+        error is ArchiveWrongPasswordException ||
+            error.cause is ArchiveWrongPasswordException ||
+            error.message?.contains("wrong password", ignoreCase = true) == true
+}
+
+/**
+ * In-memory stub [ExchangeSupport] for builds and unit tests without the Rust core.
+ * Stores exported `.zip.age` payloads in [destDir] so encrypted export/import can be exercised on JVM.
+ */
+class StubExchange : ExchangeSupport {
+    private val archivePasswords = mutableMapOf<String, String>()
+
+    override fun export(
+        library: InkLibraryHandle,
+        path: String,
+        format: ExportFormat,
+        destDir: String,
+        dpi: Int,
+        withHistory: Boolean,
+    ): List<String> {
+        val dir = java.io.File(destDir).apply { mkdirs() }
+        val ext = when (format) {
+            ExportFormat.Pdf -> "pdf"
+            ExportFormat.Png -> "png"
+            ExportFormat.Markdown -> "md"
+            ExportFormat.Zip -> "zip"
+        }
+        val out = java.io.File(dir, "Library.$ext").apply { writeText("stub-export") }
+        return listOf(out.absolutePath)
+    }
+
+    override fun exportEncryptedLibrary(
+        library: InkLibraryHandle,
+        destDir: String,
+        withHistory: Boolean,
+        password: String,
+    ): String {
+        if (password.isEmpty()) throw ArchivePasswordRequiredException()
+        val dir = java.io.File(destDir).apply { mkdirs() }
+        val out = java.io.File(dir, "Library.zip.age")
+        out.writeText("age-stub:${password.hashCode()}")
+        archivePasswords[out.absolutePath] = password
+        return out.absolutePath
+    }
+
+    override fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport {
+        if (EncryptedArchiveRules.isEncryptedArchiveName(zipPath)) {
+            throw ArchivePasswordRequiredException()
+        }
+        val name = java.io.File(zipPath).nameWithoutExtension.ifEmpty { "Import" }
+        val folder = if (parent.isEmpty()) name else "$parent/$name"
+        return ImportReport(
+            source = ImportSource.Inkstead,
+            folder = folder,
+            notes = 1,
+            notebooks = 0,
+            files = 0,
+            folders = 1,
+            relinked = 0,
+            issues = emptyList(),
+            issueCount = 0,
+            unresolvedLinks = 0,
+            plugins = emptyList(),
+        )
+    }
+
+    override fun importEncryptedArchive(
+        library: InkLibraryHandle,
+        zipPath: String,
+        parent: String,
+        password: String,
+    ): ImportReport {
+        if (password.isEmpty()) throw ArchivePasswordRequiredException()
+        val expected = archivePasswords[zipPath]
+        if (expected != null && expected != password) {
+            throw ArchiveWrongPasswordException()
+        }
+        val base = java.io.File(zipPath).name.removeSuffix(".zip.age").removeSuffix(".age").ifEmpty { "Import" }
+        val folder = if (parent.isEmpty()) base else "$parent/$base"
+        return ImportReport(
+            source = ImportSource.Inkstead,
+            folder = folder,
+            notes = 1,
+            notebooks = 0,
+            files = 0,
+            folders = 1,
+            relinked = 0,
+            issues = emptyList(),
+            issueCount = 0,
+            unresolvedLinks = 0,
+            plugins = emptyList(),
+        )
+    }
+
+    override fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport {
+        val name = java.io.File(sourcePath).name.ifEmpty { "Vault" }
+        val folder = if (parent.isEmpty()) name else "$parent/$name"
+        return ImportReport(ImportSource.Folder, folder, 0, 0, 0, 1, 0, emptyList(), 0, 0, emptyList())
+    }
+
+    override fun importAppExport(library: InkLibraryHandle, path: String, parent: String): ImportReport {
+        val name = java.io.File(path).nameWithoutExtension.ifEmpty { "Import" }
+        val folder = if (parent.isEmpty()) name else "$parent/$name"
+        return ImportReport(ImportSource.Evernote, folder, 1, 0, 0, 1, 0, emptyList(), 0, 0, emptyList())
+    }
 }
 
 /**

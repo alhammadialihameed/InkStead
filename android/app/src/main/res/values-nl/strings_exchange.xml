@@ -60,4 +60,13 @@
     <string name="ex_finding_unsupported_detail">Frames en ingesloten objecten komen niet mee. De rest van de notitie wel.</string>
     <string name="ex_finding_app_links">Links naar notities buiten de export: %1$d</string>
     <string name="ex_finding_app_links_detail">Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen.</string>
+    <string name="ex_settings_export">Exporteren</string>
+    <string name="ex_export_encrypted_zip_age">Exporteren als versleuteld .zip.age</string>
+    <string name="ex_export_encrypted_detail">Beveiligd met een wachtwoord dat je kiest</string>
+    <string name="ex_export_encrypted_dialog_body">Kies een wachtwoord om deze bibliotheekexport te versleutelen. Je hebt het later nodig om het .zip.age-bestand te importeren.</string>
+    <string name="ex_export_action">Exporteren</string>
+    <string name="ex_encrypted_password_required">Vul een wachtwoord in.</string>
+    <string name="ex_encrypted_wrong_password">Onjuist wachtwoord. Probeer het opnieuw.</string>
+    <string name="ex_encrypted_import_title">Versleuteld archief</string>
+    <string name="ex_encrypted_import_body">Vul het wachtwoord voor %1$s in om het te importeren.</string>
 </resources>

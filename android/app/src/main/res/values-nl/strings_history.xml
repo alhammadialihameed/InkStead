@@ -37,4 +37,6 @@
     <string name="history_restore_text_annotations">De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard.</string>
     <string name="history_name_hint_item">Versies met een naam blijven bewaard tot je het verwijdert.</string>
     <string name="history_page_image">De pagina zoals hij was</string>
+    <string name="history_make_copy">Kopie maken</string>
+    <string name="history_copied_toast">Kopie opgeslagen als %1$s</string>
 </resources>

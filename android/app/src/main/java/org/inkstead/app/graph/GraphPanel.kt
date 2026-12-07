@@ -201,9 +201,19 @@ private fun GraphControls(
         )
         Box(Modifier.weight(1f))
         Box {
-            val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
+            val filtering = options.hasActiveFilters
             InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                MenuLabel(stringResource(R.string.graph_show))
+                CheckItem(stringResource(R.string.graph_show_daily_notes), options.showDailyNotes, "graphDailyNotes") {
+                    onOptions(options.copy(showDailyNotes = it), true)
+                }
+                CheckItem(stringResource(R.string.graph_show_handwriting_pages), options.showHandwritingPages, "graphHandwritingPages") {
+                    onOptions(options.copy(showHandwritingPages = it), true)
+                }
+                CheckItem(stringResource(R.string.graph_show_pdfs_and_files), options.showPdfsAndFiles, "graphPdfsAndFiles") {
+                    onOptions(options.copy(showPdfsAndFiles = it), true)
+                }
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
                 }
@@ -226,10 +236,11 @@ private fun GraphControls(
                         }
                     }
                 }
-                if (options.tags.isNotEmpty() || options.folders.isNotEmpty()) {
+                if (filtering) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.graph_clear_filters)) },
-                        onClick = { onOptions(options.copy(tags = emptyList(), folders = emptyList()), false) },
+                        onClick = { onOptions(options.clearFilters(), true) },
+                        modifier = Modifier.testTag("graphClearFilters"),
                     )
                 }
             }

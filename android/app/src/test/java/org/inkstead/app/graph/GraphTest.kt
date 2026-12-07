@@ -47,6 +47,72 @@ class GraphTest {
     }
 
     @Test
+    fun optionsPersistAndResetTypeFilters() {
+        val custom = GraphOptions(
+            depth = 2,
+            showMissing = false,
+            showDailyNotes = false,
+            showHandwritingPages = false,
+            showPdfsAndFiles = false,
+            tags = listOf("study"),
+            folders = listOf("Courses"),
+        )
+        assertTrue(custom.hasActiveFilters)
+        val roundTrip = GraphOptions.fromJson(custom.toJson())
+        assertEquals(
+            GraphOptions(
+                depth = 2,
+                showMissing = false,
+                showDailyNotes = false,
+                showHandwritingPages = false,
+                showPdfsAndFiles = false,
+            ),
+            roundTrip,
+        )
+        val cleared = custom.clearFilters()
+        assertFalse(cleared.hasActiveFilters)
+        assertEquals(2, cleared.depth)
+        assertTrue(cleared.showDailyNotes)
+        assertTrue(cleared.showHandwritingPages)
+        assertTrue(cleared.showPdfsAndFiles)
+        assertTrue(cleared.showMissing)
+    }
+
+    @Test
+    fun stubFiltersDailyNotesHandwritingAndFiles() {
+        lib.createFolder("", "Daily notes")
+        val daily = lib.createNote("Daily notes", "2026-10-25")
+        val regular = lib.createNote("", "Regular")
+        val book = lib.createNotebookIn("", "Sketches")
+        val tmpDir = java.nio.file.Files.createTempDirectory("inkstead-graph-test").toFile()
+        val pdfFile = java.io.File(tmpDir, "paper.pdf").apply { writeText("%PDF-1.4") }
+        try {
+            val pdf = lib.importFile(pdfFile.absolutePath, "")
+            val hub = lib.createNote("", "Hub")
+            lib.openNote(hub.path).apply {
+                setText("[[Daily notes/2026-10-25]] [[Sketches.ink]] [[paper.pdf]] [[Regular]]")
+                save()
+            }
+
+            fun paths(options: GraphOptions) = StubGraph(lib).localGraph(hub.path, options).nodes.map { it.path }.toSet()
+
+            assertEquals(setOf(hub.path, daily.path, regular.path, book.path, pdf.path), paths(GraphOptions()))
+            assertFalse(daily.path in paths(GraphOptions(showDailyNotes = false)))
+            assertTrue(book.path in paths(GraphOptions(showDailyNotes = false)))
+            assertFalse(book.path in paths(GraphOptions(showHandwritingPages = false)))
+            assertTrue(pdf.path in paths(GraphOptions(showHandwritingPages = false)))
+            assertFalse(pdf.path in paths(GraphOptions(showPdfsAndFiles = false)))
+            assertTrue(daily.path in paths(GraphOptions(showPdfsAndFiles = false)))
+            assertEquals(
+                setOf(hub.path, regular.path),
+                paths(GraphOptions(showDailyNotes = false, showHandwritingPages = false, showPdfsAndFiles = false)),
+            )
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun viewportFitsAndZoomsAroundTheFingers() {
         val nodes = listOf(
             GraphNode("a", "a", GraphNodeKind.Note, 0, false, false, 1, 0f, 0f),

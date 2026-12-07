@@ -116,7 +116,13 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
     BackHandler { back() }
     LaunchedEffect(model) { runCatching { model?.load() } }
 
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val exchange = org.inkstead.app.ui.rememberExchange(repository, snackbar)
+    var showEncryptedExport by remember { mutableStateOf(false) }
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
+
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -145,13 +151,79 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             ) {
-                if (model == null) return@Column
-                when {
-                    page == BackupPage.Restore && model.settings.isSetUp -> RestorePage(repository, model, onLibraryChanged)
-                    model.settings.isSetUp -> SetUp(model, onRestore = { page = BackupPage.Restore })
-                    else -> NotSetUp(model)
+                if (model != null) {
+                    when {
+                        page == BackupPage.Restore && model.settings.isSetUp -> RestorePage(repository, model, onLibraryChanged)
+                        model.settings.isSetUp -> SetUp(model, onRestore = { page = BackupPage.Restore })
+                        else -> NotSetUp(model)
+                    }
+                }
+                if (page == BackupPage.Main && exchange != null) {
+                    SectionTitle(stringResource(R.string.ex_settings_export))
+                    Card {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip)
+                                }
+                                .heightIn(min = Size.hitTarget)
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                                .testTag("backupExportZip"),
+                        ) {
+                            Text(
+                                stringResource(R.string.ex_export_library),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = ink.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+                        }
+                        HorizontalDivider(color = ink.outline)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    val lock = org.inkstead.app.encryption.AppLockController.of(context)
+                                    if (org.inkstead.app.encryption.AppLockGuards.canExportEncrypted(appLocked || lock.locked)) {
+                                        showEncryptedExport = true
+                                    }
+                                }
+                                .heightIn(min = Size.hitTarget)
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                                .testTag("backupExportEncrypted"),
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = Spacing.s3)) {
+                                Text(
+                                    stringResource(R.string.ex_export_encrypted_zip_age),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = ink.onSurface,
+                                )
+                                Text(
+                                    stringResource(R.string.ex_export_encrypted_detail),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ink.onSurfaceMuted,
+                                )
+                            }
+                            Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+                        }
+                    }
                 }
             }
+        }
+    }
+    if (exchange != null) {
+        org.inkstead.app.ui.ExchangeDialogs(exchange)
+        if (showEncryptedExport) {
+            org.inkstead.app.ui.EncryptedExportDialog(
+                onDismiss = { showEncryptedExport = false },
+                onExport = { password ->
+                    showEncryptedExport = false
+                    exchange.exportEncryptedLibrary(password)
+                },
+            )
         }
     }
 }

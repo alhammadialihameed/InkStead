@@ -67,16 +67,24 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkLoader
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.encryption.AppLockController
+import org.inkstead.app.encryption.AppLockGuards
+import org.inkstead.app.exchange.EncryptedArchiveRules
+import org.inkstead.app.exchange.EncryptedExportPasswordError
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ExportFormat
 import org.inkstead.app.exchange.ImportFinding
 import org.inkstead.app.exchange.ImportReport
 import org.inkstead.app.exchange.ImportSource
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
 import java.io.File
 
 /**
@@ -139,6 +147,34 @@ class Exchange internal constructor(
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
         }
     }
+
+    /**
+     * Writes a password-encrypted `.zip.age` archive of the whole library and hands it to the
+     * share sheet. Blocked while the app lock is active.
+     */
+    fun exportEncryptedLibrary(password: String, withHistory: Boolean = false) {
+        val support = support ?: return
+        if (busy != null) return
+        if (!AppLockGuards.canExportEncrypted(AppLockController.of(context).locked)) return
+        if (password.isEmpty()) return
+        busy = R.string.ex_exporting
+        scope.launch {
+            val file = runCatching {
+                withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
+                    File(support.exportEncryptedLibrary(repository.library, dir.absolutePath, withHistory, password))
+                }
+            }
+            busy = null
+            file
+                .onSuccess { out ->
+                    if (AppLockGuards.canExportEncrypted(AppLockController.of(context).locked)) {
+                        shareFiles(context, listOf(out))
+                    }
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
+        }
+    }
 }
 
 /** The library's [Exchange] for exports; null without the core API. Imports go through [ImportFlow]. */
@@ -188,6 +224,93 @@ fun ExchangeDialogs(exchange: Exchange) {
             modifier = Modifier.testTag("exchangeProgress"),
         )
     }
+}
+
+/**
+ * Password prompt for exporting the whole library as an encrypted `.zip.age` archive (flow 8).
+ * Validates non-empty and matching passwords and blocks export while the app is locked.
+ */
+@Composable
+fun EncryptedExportDialog(
+    onDismiss: () -> Unit,
+    onExport: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val appLocked = LocalAppLocked.current
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<EncryptedExportPasswordError?>(null) }
+
+    fun submit() {
+        if (!AppLockGuards.canExportEncrypted(appLocked)) return
+        val validation = EncryptedArchiveRules.validateExportPassword(password, confirm)
+        if (validation != null) {
+            error = validation
+            return
+        }
+        onExport(password)
+    }
+
+    val errorText = when (error) {
+        EncryptedExportPasswordError.EMPTY -> stringResource(R.string.ex_encrypted_password_required)
+        EncryptedExportPasswordError.MISMATCH -> stringResource(R.string.enc_mismatch)
+        null -> null
+    }
+
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ex_export_encrypted_zip_age)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                Text(
+                    stringResource(R.string.ex_export_encrypted_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                )
+                InkPasswordField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        error = null
+                    },
+                    label = stringResource(R.string.enc_password),
+                    showLabel = stringResource(R.string.password_show),
+                    hideLabel = stringResource(R.string.password_hide),
+                    error = if (error == EncryptedExportPasswordError.EMPTY) errorText else null,
+                    fieldModifier = Modifier.testTag("encryptedExportPassword"),
+                )
+                InkPasswordField(
+                    value = confirm,
+                    onValueChange = {
+                        confirm = it
+                        error = null
+                    },
+                    label = stringResource(R.string.enc_repeat_password),
+                    showLabel = stringResource(R.string.password_show),
+                    hideLabel = stringResource(R.string.password_hide),
+                    error = if (error == EncryptedExportPasswordError.MISMATCH) errorText else null,
+                    fieldModifier = Modifier.testTag("encryptedExportConfirm"),
+                )
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.ex_export_action),
+                ::submit,
+                enabled = !appLocked,
+                modifier = Modifier.testTag("encryptedExportConfirmButton"),
+            )
+        },
+        dismissButton = {
+            InkButton(
+                stringResource(R.string.cancel),
+                onDismiss,
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("encryptedExportCancelButton"),
+            )
+        },
+        modifier = Modifier.testTag("encryptedExportDialog"),
+    )
 }
 
 /** A finding of the core's import report as its title and the line under it. */

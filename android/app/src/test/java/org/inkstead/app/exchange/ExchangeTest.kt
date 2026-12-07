@@ -2,10 +2,17 @@
 
 package org.inkstead.app.exchange
 
+import org.inkstead.app.encryption.AppLockGuards
+import org.inkstead.app.ink.StubCore
+import org.inkstead.app.library.ImportApp
 import org.inkstead.app.library.ItemKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
 
 class ExchangeTest {
     private fun report(issues: List<ImportIssue> = emptyList(), unresolved: Int = 0, plugins: List<String> = emptyList()) = ImportReport(
@@ -69,5 +76,62 @@ class ExchangeTest {
     @Test
     fun noNativeAdapterWithoutTheCore() {
         assertEquals(null, ExchangeBridge.load("org.inkstead.app.core.Missing"))
+    }
+
+    @Test
+    fun encryptedExportPasswordValidationAndAppLockGuard() {
+        assertEquals(EncryptedExportPasswordError.EMPTY, EncryptedArchiveRules.validateExportPassword("", ""))
+        assertEquals(EncryptedExportPasswordError.EMPTY, EncryptedArchiveRules.validateExportPassword("", "secret"))
+        assertEquals(EncryptedExportPasswordError.MISMATCH, EncryptedArchiveRules.validateExportPassword("secret", "other"))
+        assertNull(EncryptedArchiveRules.validateExportPassword("secret", "secret"))
+
+        assertTrue(EncryptedArchiveRules.isEncryptedArchiveName("Library.zip.age"))
+        assertTrue(EncryptedArchiveRules.isEncryptedArchiveName("BACKUP.ZIP.AGE"))
+        assertTrue(EncryptedArchiveRules.isEncryptedArchiveName("archive.age"))
+        assertFalse(EncryptedArchiveRules.isEncryptedArchiveName("Library.zip"))
+        assertFalse(EncryptedArchiveRules.isEncryptedArchiveName("Notes.md"))
+
+        assertFalse(AppLockGuards.canExportEncrypted(appLocked = true))
+        assertTrue(AppLockGuards.canExportEncrypted(appLocked = false))
+        assertTrue("*/*" in ImportApp.Inkstead.types)
+    }
+
+    @Test
+    fun stubEncryptedExportAndImportRoundTrip() {
+        val lib = StubCore().openLibrary("test", null)
+        val exchange = StubExchange()
+        val dest = Files.createTempDirectory("inkstead-encrypted-export").toFile()
+        try {
+            val emptyErr = assertThrows(ArchivePasswordRequiredException::class.java) {
+                exchange.exportEncryptedLibrary(lib, dest.absolutePath, false, "")
+            }
+            assertTrue(EncryptedArchiveRules.isPasswordRequiredError(emptyErr))
+
+            val path = exchange.exportEncryptedLibrary(lib, dest.absolutePath, false, "correct-horse")
+            assertTrue(path.endsWith(".zip.age"))
+            assertTrue(java.io.File(path).exists())
+
+            val lockedErr = assertThrows(ArchivePasswordRequiredException::class.java) {
+                exchange.importArchive(lib, path, "")
+            }
+            assertTrue(EncryptedArchiveRules.isPasswordRequiredError(lockedErr))
+
+            val missingPwErr = assertThrows(ArchivePasswordRequiredException::class.java) {
+                exchange.importEncryptedArchive(lib, path, "", "")
+            }
+            assertTrue(EncryptedArchiveRules.isPasswordRequiredError(missingPwErr))
+
+            val wrongPwErr = assertThrows(ArchiveWrongPasswordException::class.java) {
+                exchange.importEncryptedArchive(lib, path, "", "wrong-password")
+            }
+            assertTrue(EncryptedArchiveRules.isWrongPasswordError(wrongPwErr))
+
+            val imported = exchange.importEncryptedArchive(lib, path, "Imports", "correct-horse")
+            assertEquals(ImportSource.Inkstead, imported.source)
+            assertEquals("Imports/Library", imported.folder)
+            assertEquals(1, imported.notes)
+        } finally {
+            dest.deleteRecursively()
+        }
     }
 }

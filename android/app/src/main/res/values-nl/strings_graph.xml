@@ -6,6 +6,10 @@
     <string name="graph_info_tab">Info</string>
     <string name="graph_depth">Diepte</string>
     <string name="graph_filter">Graaf filteren</string>
+    <string name="graph_show">Tonen</string>
+    <string name="graph_show_daily_notes">Dagelijkse notities</string>
+    <string name="graph_show_handwriting_pages">Handgeschreven pagina\'s</string>
+    <string name="graph_show_pdfs_and_files">PDF\'s en bestanden</string>
     <string name="graph_show_missing">Notities die nog niet bestaan</string>
     <string name="graph_folders">Mappen</string>
     <string name="graph_top_level">Bovenste niveau</string>

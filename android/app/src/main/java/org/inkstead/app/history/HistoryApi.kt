@@ -4,6 +4,8 @@ package org.inkstead.app.history
 
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -83,6 +85,13 @@ interface HistoryApi {
 
     /** A normal edit that syncs and can be undone; an open editor takes the note's text again. */
     fun restoreVersion(path: String, version: String)
+
+    /** Creates a new Markdown note next to [path] holding the text of [version]. */
+    fun copyVersion(path: String, version: String): LibraryItem
+
+    /** Creates a new notebook next to [path] with [pageId] set to [version]. */
+    fun copyNotebookVersion(path: String, pageId: String, version: String): LibraryItem =
+        throw UnsupportedOperationException("Copying notebook versions is not supported.")
 
     /** An empty name clears it. Named versions are never pruned. */
     fun nameVersion(path: String, version: String, name: String)
@@ -182,6 +191,23 @@ class StubHistory(private val library: InkLibraryHandle, private val clock: () -
         note.setText(old.text)
         note.save()
         save(path, old.text, VersionReason.RESTORED, old.info.timeMs)
+    }
+
+    override fun copyVersion(path: String, version: String): LibraryItem {
+        val old = find(path, version)
+        val parent = LibraryPaths.parentOf(path)
+        val title = LibraryPaths.fileName(path).removeSuffix(".md")
+        val copy = library.createNote(parent, title)
+        val note = library.openNote(copy.path)
+        note.setText(old.text)
+        note.save()
+        return copy
+    }
+
+    override fun copyNotebookVersion(path: String, pageId: String, version: String): LibraryItem {
+        val parent = LibraryPaths.parentOf(path)
+        val title = LibraryPaths.fileName(path).removeSuffix(".ink")
+        return library.createNotebookIn(parent, title)
     }
 
     @Synchronized

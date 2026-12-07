@@ -90,6 +90,8 @@ object AppLockGuards {
 
     fun canShowExternalDisplay(externalEnabled: Boolean, appLocked: Boolean): Boolean =
         externalEnabled && !appLocked
+
+    fun canExportEncrypted(appLocked: Boolean): Boolean = !appLocked
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */

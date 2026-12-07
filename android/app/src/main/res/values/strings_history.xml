@@ -37,4 +37,6 @@
     <string name="history_restore_text_annotations">The highlights, notes and bookmarks become this version. What they are now is kept as a version.</string>
     <string name="history_name_hint_item">Named versions are kept until you delete it.</string>
     <string name="history_page_image">The page as it was</string>
+    <string name="history_make_copy">Make a copy</string>
+    <string name="history_copied_toast">Saved a copy as %1$s</string>
 </resources>

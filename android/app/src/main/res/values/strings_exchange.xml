@@ -60,4 +60,13 @@
     <string name="ex_finding_unsupported_detail">Frames and embedded objects do not come over. The rest of the note does.</string>
     <string name="ex_finding_app_links">Links to notes outside the export: %1$d</string>
     <string name="ex_finding_app_links_detail">They still open the other app. Export those notes too to link them here.</string>
+    <string name="ex_settings_export">Export</string>
+    <string name="ex_export_encrypted_zip_age">Export as an encrypted .zip.age</string>
+    <string name="ex_export_encrypted_detail">Protected with a password you choose</string>
+    <string name="ex_export_encrypted_dialog_body">Choose a password to encrypt this library export. You will need it to import the .zip.age file later.</string>
+    <string name="ex_export_action">Export</string>
+    <string name="ex_encrypted_password_required">Enter a password.</string>
+    <string name="ex_encrypted_wrong_password">Wrong password. Try again.</string>
+    <string name="ex_encrypted_import_title">Encrypted archive</string>
+    <string name="ex_encrypted_import_body">Enter the password for %1$s to import it.</string>
 </resources>
