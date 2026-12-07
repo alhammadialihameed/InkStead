@@ -599,8 +599,44 @@ fn server_path(space_id: &[u8], bid: &[u8]) -> String {
     )
 }
 
+pub(crate) const ON_SERVER_PREFIX: &str = "blob_srv:";
+
 fn on_server_key(id: &str) -> String {
-    format!("blob_srv:{id}")
+    format!("{ON_SERVER_PREFIX}{id}")
+}
+
+/// Library-relative paths of files in the manifest that cannot be uploaded from
+/// this device right now (missing locally or over [`MAX_BLOB`]), sorted.
+pub(crate) fn unmovable_paths(lib: &Library) -> Vec<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let tree = lib.tree();
+    for (id, path) in &tree.paths {
+        let Some(entry) = tree.entry(id) else {
+            continue;
+        };
+        if entry.kind != ItemKind::File || entry.trashed_at.is_some() {
+            continue;
+        }
+        let Some(blob) = &entry.blob else { continue };
+        let missing =
+            !crate::paths::fs_path(lib.root(), path).is_file() && lib.blob_file(&blob.id).is_none();
+        if missing || blob.size > MAX_BLOB {
+            out.insert(path.clone());
+        }
+    }
+    for book in lib.notebook_assets() {
+        for (src, blob) in &book.refs {
+            if !is_notebook_blob(src) || !valid_id(&blob.id) {
+                continue;
+            }
+            let missing = !crate::vault::files::file_exists(&book.dir.join(src))
+                && lib.blob_file(&blob.id).is_none();
+            if missing || blob.size > MAX_BLOB {
+                out.insert(format!("{}/{src}", book.path));
+            }
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// One round: references for new files, then uploads to and downloads

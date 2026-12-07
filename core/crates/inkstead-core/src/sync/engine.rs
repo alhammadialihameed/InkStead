@@ -44,7 +44,7 @@ use crate::util::{b64_encode, now_ms};
 /// Key of the newest seq applied, in the cache.
 pub(crate) const LAST_SEQ_KEY: &str = "sync_last_seq";
 const MSG_COUNTER_KEY: &str = "sync_msg_counter";
-const DEVICES_KEY: &str = "sync_devices";
+pub(crate) const DEVICES_KEY: &str = "sync_devices";
 const PING_EVERY: Duration = Duration::from_secs(25);
 const PRESENCE: &[u8] = b"presence";
 /// Ephemeral plaintexts are padded to this size.
@@ -356,6 +356,7 @@ impl Engine {
     }
 
     fn set_state(&self, state: SyncState, message: Option<String>) {
+        let notice_msg = message.clone();
         let changed = {
             let mut inner = self.status.lock().unwrap_or_else(|e| e.into_inner());
             let changed = inner.state != state || inner.message != message;
@@ -364,6 +365,10 @@ impl Engine {
             changed
         };
         if changed {
+            if let Some(msg) = notice_msg.as_deref().filter(|m| !m.trim().is_empty()) {
+                let (level, code) = super::notices::classify_status(state, msg);
+                let _ = super::notices::record_deduped(&self.cache, level, code, msg, None);
+            }
             self.notify_status();
         }
     }
@@ -403,6 +408,8 @@ impl Engine {
                 platform: cfg.platform.clone(),
                 last_seen_ms: now_ms(),
                 this_device: true,
+                fingerprint: super::crypto::device_fingerprint(&me),
+                joined_ms: cfg.created_ms,
             }];
         };
         // Contact over the LAN or a cloud folder counts as well as the
@@ -411,20 +418,82 @@ impl Engine {
         list.active()
             .map(|d| {
                 let (name, platform) = open_meta(&meta_key, &d.sealed_meta);
+                let this_device = d.device_pk == me;
                 DeviceInfo {
                     id: b64_encode(&d.device_pk),
                     name,
                     platform,
-                    last_seen_ms: if d.device_pk == me {
+                    last_seen_ms: if this_device {
                         now_ms()
                     } else {
                         d.last_seen_ms
                             .max(self.mesh.seen_ms(&d.device_pk, &connected))
                     },
-                    this_device: d.device_pk == me,
+                    this_device,
+                    fingerprint: super::crypto::device_fingerprint(&d.device_pk),
+                    joined_ms: if d.added_ms > 0 {
+                        d.added_ms
+                    } else if this_device {
+                        cfg.created_ms
+                    } else {
+                        0
+                    },
                 }
             })
             .collect()
+    }
+
+    /// Full details for one active device, including its fingerprint, join
+    /// time, transports, pending count and online status (SYN-07).
+    pub(crate) fn device_details(&self, id: &str) -> Option<super::DeviceDetails> {
+        let devices = if self.has_server() {
+            self.devices()
+        } else {
+            self.mesh.devices(self)
+        };
+        let info = devices.into_iter().find(|d| d.id == id)?;
+        let status = self.status();
+        let lan_connected = self.mesh.lan_connected();
+        let pk = crate::util::b64_decode(&info.id).unwrap_or_default();
+        let transports = if info.this_device {
+            self.mesh.configured(self)
+        } else {
+            let mut via = Vec::new();
+            if self.has_server() {
+                via.push(super::transport::Transport::Server);
+            }
+            if lan_connected.contains(&pk) || (!self.has_server() && super::mesh::lan_enabled(self))
+            {
+                via.push(super::transport::Transport::Lan);
+            }
+            for cloud in self.mesh.clouds() {
+                let t = cloud.provider.transport();
+                if !via.contains(&t) {
+                    via.push(t);
+                }
+            }
+            via
+        };
+        let pending = if info.this_device { status.pending } else { 0 };
+        let online = if info.this_device {
+            status.state == SyncState::Online
+        } else {
+            lan_connected.contains(&pk)
+                || (info.last_seen_ms > 0
+                    && now_ms().saturating_sub(info.last_seen_ms) <= 5 * 60_000)
+        };
+        Some(super::DeviceDetails {
+            id: info.id,
+            name: info.name,
+            platform: info.platform,
+            last_seen_ms: info.last_seen_ms,
+            this_device: info.this_device,
+            fingerprint: info.fingerprint,
+            joined_ms: info.joined_ms,
+            transports,
+            pending,
+            online,
+        })
     }
 
     /// The server's last-seen times are as old as the list; a live message
@@ -1522,6 +1591,7 @@ fn encode_device_cache(list: &DeviceList) -> Vec<u8> {
                 "pk": b64_encode(&d.device_pk),
                 "box": b64_encode(&d.box_pk),
                 "meta": b64_encode(&d.sealed_meta),
+                "added": d.added_ms,
                 "seen": d.last_seen_ms,
                 "revoked": d.revoked,
             })
@@ -1547,6 +1617,7 @@ fn decode_device_cache(bytes: &[u8]) -> Option<DeviceList> {
                 device_pk: b64_decode(d["pk"].as_str()?)?,
                 box_pk: b64_decode(d["box"].as_str()?)?,
                 sealed_meta: b64_decode(d["meta"].as_str()?)?,
+                added_ms: d["added"].as_i64().unwrap_or(0),
                 last_seen_ms: d["seen"].as_i64().unwrap_or(0),
                 revoked: d["revoked"].as_bool().unwrap_or(false),
             })

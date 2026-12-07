@@ -201,10 +201,13 @@ impl Mesh {
                     device_pk: d.device_pk.clone(),
                     box_pk: d.box_pk.clone(),
                     sealed_meta: d.sealed_meta.clone(),
-                    at_ms: 0,
+                    at_ms: d.added_ms,
                     removed: false,
                 });
                 slot.removed |= d.revoked;
+                if slot.at_ms == 0 && d.added_ms > 0 {
+                    slot.at_ms = d.added_ms;
+                }
                 if slot.box_pk.is_empty() {
                     slot.box_pk = d.box_pk.clone();
                     slot.sealed_meta = d.sealed_meta.clone();
@@ -508,6 +511,14 @@ impl Mesh {
                         self.seen_ms(&m.device_pk, &connected)
                     },
                     this_device: this,
+                    fingerprint: super::crypto::device_fingerprint(&m.device_pk),
+                    joined_ms: if m.at_ms > 0 {
+                        m.at_ms
+                    } else if this {
+                        cfg.created_ms
+                    } else {
+                        0
+                    },
                 }
             })
             .collect();

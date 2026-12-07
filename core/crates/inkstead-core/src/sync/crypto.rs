@@ -377,6 +377,26 @@ pub(crate) fn pair_from_code(code: &[u8]) -> ([u8; 16], [u8; 32]) {
     (pair_id, blake3::derive_key("inkstead pair secret v1", code))
 }
 
+/// Deterministic human-verifiable fingerprint of a device's public key
+/// (SYN-07): the first 12 bytes (96 bits) of `BLAKE3(device_pk)` as 6 groups
+/// of 4 uppercase hex characters (`3F2A 9C10 77B4 E1D0 5A6C 0B93`).
+///
+/// The first 8 bytes match the pairing QR fingerprint `f` (`docs/sync-protocol.md`).
+pub(crate) fn device_fingerprint(device_pk: &[u8]) -> String {
+    use std::fmt::Write as _;
+
+    let hash = blake3::hash(device_pk);
+    let bytes = &hash.as_bytes()[..12];
+    let mut out = String::with_capacity(29);
+    for (i, chunk) in bytes.chunks_exact(2).enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let _ = write!(out, "{:02X}{:02X}", chunk[0], chunk[1]);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,5 +450,32 @@ mod tests {
         let typed = crockford_groups(&pair);
         assert_eq!(typed.len(), 8 * 4 + 7);
         assert_eq!(crockford_decode(&typed, 20).unwrap(), pair);
+    }
+
+    #[test]
+    fn device_fingerprint_is_deterministic_grouped_hex() {
+        let a = SignKey::from_seed(&[11; 32]);
+        let b = SignKey::from_seed(&[22; 32]);
+        let fp_a1 = device_fingerprint(&a.public);
+        let fp_a2 = device_fingerprint(&a.public);
+        let fp_b = device_fingerprint(&b.public);
+        assert_eq!(fp_a1, fp_a2);
+        assert_ne!(fp_a1, fp_b);
+        assert_eq!(fp_a1.len(), 29);
+        let groups: Vec<&str> = fp_a1.split(' ').collect();
+        assert_eq!(groups.len(), 6);
+        assert!(
+            groups
+                .iter()
+                .all(|g| g.len() == 4 && g.bytes().all(|c| matches!(c, b'0'..=b'9' | b'A'..=b'F')))
+        );
+        // Matches the first 12 bytes of BLAKE3(device_pk).
+        let digest = blake3::hash(&a.public);
+        let expected: String = digest.as_bytes()[..12]
+            .chunks_exact(2)
+            .map(|c| format!("{:02X}{:02X}", c[0], c[1]))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(fp_a1, expected);
     }
 }

@@ -1127,3 +1127,279 @@ fn restoring_a_version_reaches_the_other_device() {
     assert_ne!(first, note_a.text());
     settle(&[&a, &b]);
 }
+
+#[test]
+fn move_to_another_server_preserves_data_keys_and_deletes_old() {
+    let server_a = start_server();
+    let server_b = start_server();
+    let a = first_device(&server_a);
+
+    // Pair a second device on server A before moving.
+    let offer = a.lib.pairing_offer().unwrap();
+    let b = join(&a, &offer.qr_payload, None, "Galaxy Tab");
+
+    // Create a Markdown note and a binary attachment on A.
+    let note_item = a.lib.create_note("", "Migration").unwrap();
+    let note = a.lib.open_note(&note_item.path).unwrap();
+    note.set_text("# Migration\n\nStays intact across servers.\n");
+    note.save().unwrap();
+    let pdf_src = a._root.path().join("..").join("sample-move.pdf");
+    fs::write(&pdf_src, b"%PDF-1.4\nhello move blob\n").unwrap();
+    let imported = a.lib.import_file(pdf_src.to_str().unwrap(), "").unwrap();
+    let _ = fs::remove_file(&pdf_src);
+    settle(&[&a, &b]);
+    wait_until("note reaches B on server A", 10_000, || {
+        b.read(&note_item.path).as_deref() == Some("# Migration\n\nStays intact across servers.\n")
+    });
+
+    let recovery_before = a.lib.recovery_code().unwrap();
+
+    // Fail-closed checks: invalid URLs, same server, and unreachable server leave server A intact.
+    for bad in [
+        "",
+        "lan",
+        "not a url",
+        "ftp://bad.example",
+        "http://sync.example.com",
+    ] {
+        assert!(
+            a.lib.move_sync_server(bad, None, false).is_err(),
+            "accepted invalid url {bad:?}"
+        );
+    }
+    assert!(a.lib.move_sync_server(&server_a.url, None, false).is_err());
+    // Unreachable loopback port fails closed without mutating config.
+    let unused_port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    assert!(
+        a.lib
+            .move_sync_server(&format!("http://127.0.0.1:{unused_port}"), None, false)
+            .is_err()
+    );
+    assert_eq!(
+        a.lib.sync_status().server.as_deref(),
+        Some(server_a.url.as_str())
+    );
+    assert!(
+        a.lib
+            .sync_notices()
+            .iter()
+            .any(|n| n.code == "move_failed" && n.level == inkstead_core::SyncNoticeLevel::Error)
+    );
+
+    // Move device A to server B (keep old server for now to test explicit deletion next).
+    let moved = a.lib.move_sync_server(&server_b.url, None, false).unwrap();
+    assert_eq!(
+        moved.previous_server.as_deref(),
+        Some(server_a.url.as_str())
+    );
+    assert_eq!(moved.new_server, server_b.url);
+    assert!(moved.unmovable_files.is_empty());
+    assert!(!moved.old_server_deleted);
+    assert!(moved.old_server_delete_error.is_none());
+    assert_eq!(moved.status.server.as_deref(), Some(server_b.url.as_str()));
+    // Same recovery code / library keys are preserved.
+    assert_eq!(a.lib.recovery_code().unwrap(), recovery_before);
+    assert!(
+        a.lib.wait_synced_for_test(20_000),
+        "{:?}",
+        a.lib.sync_status()
+    );
+    assert!(
+        a.lib
+            .sync_notices()
+            .iter()
+            .any(|n| n.code == "server_moved" && n.level == inkstead_core::SyncNoticeLevel::Info)
+    );
+
+    // Recover onto a brand-new device C directly from server B using the same recovery code.
+    let c_root = tempfile::tempdir().unwrap();
+    let c_data = tempfile::tempdir().unwrap();
+    let c_lib = inkstead_core::recover_library(
+        &recovery_before,
+        &server_b.url,
+        c_root.path().to_str().unwrap(),
+        c_data.path().to_str().unwrap(),
+        "Recovered Mac",
+        "macos",
+    )
+    .unwrap();
+    wait_until("recovered note on server B", 15_000, || {
+        fs::read_to_string(c_root.path().join(&note_item.path))
+            .ok()
+            .as_deref()
+            == Some("# Migration\n\nStays intact across servers.\n")
+    });
+    wait_until("recovered blob on server B", 15_000, || {
+        fs::read(c_root.path().join(&imported.path)).ok().as_deref()
+            == Some(b"%PDF-1.4\nhello move blob\n".as_slice())
+    });
+
+    // Device B moves to server B too (idempotent registration) and syncs live with A.
+    let moved_b = b.lib.move_sync_server(&server_b.url, None, false).unwrap();
+    assert_eq!(moved_b.new_server, server_b.url);
+    assert!(
+        b.lib.wait_synced_for_test(20_000),
+        "{:?}",
+        b.lib.sync_status()
+    );
+    note.set_text("# Migration\n\nEdited on server B.\n");
+    note.save().unwrap();
+    wait_until("live edit reaches B on server B", 15_000, || {
+        b.read(&note_item.path).as_deref() == Some("# Migration\n\nEdited on server B.\n")
+    });
+
+    // Refuses to delete the current active server.
+    assert!(a.lib.delete_old_sync_server(&server_b.url).is_err());
+
+    // Deletes data from server A cleanly.
+    a.lib.delete_old_sync_server(&server_a.url).unwrap();
+    assert!(
+        a.lib
+            .sync_notices()
+            .iter()
+            .any(|n| n.code == "old_server_deleted"
+                && n.level == inkstead_core::SyncNoticeLevel::Info)
+    );
+    // Server A no longer has the recovery bundle.
+    let d_root = tempfile::tempdir().unwrap();
+    let d_data = tempfile::tempdir().unwrap();
+    assert!(
+        inkstead_core::recover_library(
+            &recovery_before,
+            &server_a.url,
+            d_root.path().to_str().unwrap(),
+            d_data.path().to_str().unwrap(),
+            "Too Late",
+            "android",
+        )
+        .is_err()
+    );
+
+    // Moving with delete_from_old_server = true succeeds even when the old server is unreachable.
+    let server_c = start_server();
+    drop(server_b);
+    let moved_again = a.lib.move_sync_server(&server_c.url, None, true).unwrap();
+    assert_eq!(moved_again.new_server, server_c.url);
+    assert!(!moved_again.old_server_deleted);
+    assert!(moved_again.old_server_delete_error.is_some());
+    assert!(
+        a.lib.wait_synced_for_test(20_000),
+        "{:?}",
+        a.lib.sync_status()
+    );
+    drop(c_lib);
+}
+
+#[test]
+fn device_details_and_fingerprints_match_across_devices() {
+    let server = start_server();
+    let a = first_device(&server);
+    let offer = a.lib.pairing_offer().unwrap();
+    let b = join(&a, &offer.qr_payload, None, "Galaxy Tab");
+
+    wait_until("both devices listed on A and B", 10_000, || {
+        a.lib.devices().len() == 2 && b.lib.devices().len() == 2
+    });
+
+    let a_devices = a.lib.devices();
+    let b_devices = b.lib.devices();
+    let a_self = a_devices.iter().find(|d| d.this_device).unwrap();
+    let a_sees_b = a_devices.iter().find(|d| !d.this_device).unwrap();
+    let b_self = b_devices.iter().find(|d| d.this_device).unwrap();
+    let b_sees_a = b_devices.iter().find(|d| !d.this_device).unwrap();
+
+    // Fingerprints are deterministic and match across both devices and standalone helper.
+    assert_eq!(a_self.id, b_sees_a.id);
+    assert_eq!(a_self.fingerprint, b_sees_a.fingerprint);
+    assert_eq!(
+        a_self.fingerprint,
+        inkstead_core::device_fingerprint(&a_self.id).unwrap()
+    );
+    assert_eq!(b_self.id, a_sees_b.id);
+    assert_eq!(b_self.fingerprint, a_sees_b.fingerprint);
+    assert_eq!(
+        b_self.fingerprint,
+        inkstead_core::device_fingerprint(&b_self.id).unwrap()
+    );
+    assert_ne!(a_self.fingerprint, b_self.fingerprint);
+    assert_eq!(a_self.fingerprint.split(' ').count(), 6);
+    assert!(a_self.joined_ms > 0);
+    assert!(a_sees_b.joined_ms > 0);
+
+    // Device details include transports, join date, online state and matching fingerprint.
+    let details_self = a.lib.device_details(&a_self.id).unwrap();
+    assert!(details_self.this_device);
+    assert_eq!(details_self.name, "Study iPad");
+    assert_eq!(details_self.platform, "ipados");
+    assert_eq!(details_self.fingerprint, a_self.fingerprint);
+    assert!(details_self.joined_ms > 0);
+    assert!(details_self.online);
+    assert!(
+        details_self
+            .transports
+            .contains(&inkstead_core::Transport::Server)
+    );
+
+    let details_other = a.lib.device_details(&a_sees_b.id).unwrap();
+    assert!(!details_other.this_device);
+    assert_eq!(details_other.name, "Galaxy Tab");
+    assert_eq!(details_other.platform, "android");
+    assert_eq!(details_other.fingerprint, b_self.fingerprint);
+    assert!(
+        details_other
+            .transports
+            .contains(&inkstead_core::Transport::Server)
+    );
+
+    assert!(a.lib.device_details("nonexistent").is_none());
+    assert!(inkstead_core::device_fingerprint("not-valid").is_err());
+}
+
+#[test]
+fn recent_sync_notices_cap_persist_and_clear() {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let opts = || OpenOptions {
+        device_id: None,
+        app_data_dir: Some(data.path().to_owned()),
+        ..Default::default()
+    };
+    {
+        let lib = Library::open_shared(root.path(), opts()).unwrap();
+        assert!(lib.sync_notices().is_empty());
+        for i in 0..115u32 {
+            lib.record_sync_notice_for_test(
+                inkstead_core::SyncNoticeLevel::Warning,
+                "test_notice",
+                &format!("Notice #{i}"),
+                Some("detail"),
+            )
+            .unwrap();
+        }
+        let notices = lib.sync_notices();
+        assert_eq!(notices.len(), inkstead_core::sync::MAX_NOTICES);
+        assert_eq!(notices[0].message, "Notice #114");
+        assert_eq!(
+            notices[inkstead_core::sync::MAX_NOTICES - 1].message,
+            "Notice #15"
+        );
+    }
+
+    // Reopening the library preserves the persisted notices.
+    let reopened = Library::open_shared(root.path(), opts()).unwrap();
+    let notices = reopened.sync_notices();
+    assert_eq!(notices.len(), inkstead_core::sync::MAX_NOTICES);
+    assert_eq!(notices[0].message, "Notice #114");
+    assert_eq!(notices[0].detail.as_deref(), Some("detail"));
+
+    reopened.clear_sync_notices().unwrap();
+    assert!(reopened.sync_notices().is_empty());
+    drop(reopened);
+
+    let reopened2 = Library::open_shared(root.path(), opts()).unwrap();
+    assert!(reopened2.sync_notices().is_empty());
+}
