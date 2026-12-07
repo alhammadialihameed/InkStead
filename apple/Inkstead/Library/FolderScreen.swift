@@ -110,6 +110,7 @@ struct FolderScreen: View {
     /// on an iPad (batch 3: "Create did not open Lab").
     @State private var createdFolder: LibraryEntry?
     @State private var moving: LibraryEntry?
+    @State private var movingHere = false
     @State private var importing = false
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
@@ -248,6 +249,11 @@ struct FolderScreen: View {
                 }
             }) {
                 NewFolderSheet(parent: path) { createdFolder = $0 }
+                    .environment(store)
+                    .inkThemed()
+            }
+            .sheet(isPresented: $movingHere) {
+                MoveHereSheet(destination: path)
                     .environment(store)
                     .inkThemed()
             }
@@ -395,10 +401,18 @@ struct FolderScreen: View {
             IndexBanner()
             if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                    Text("Recent")
-                        .font(.headline)
-                        .foregroundStyle(colors.onSurface)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack {
+                        Text("Recent")
+                            .font(.headline)
+                            .foregroundStyle(colors.onSurface)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        InkButton("Clear Recent", variant: .quiet) {
+                            RecentActivity.clear()
+                            recents = []
+                        }
+                        .accessibilityIdentifier("library.clearRecent")
+                    }
                     RecentShelf(entries: recents) { store.open($0, from: title) }
                 }
             }
@@ -446,16 +460,16 @@ struct FolderScreen: View {
                         onSync: { FirstRun.shared.requestedPage = .sync }
                     )
                 } else {
-                    // Flow 1 `folder-empty`: the line, "New in this folder" (New's menu) and Import.
-                    // The app's empty state for the picture, title and line (its own type hides InkDesign's), with
-                    // New's menu as the first action, which a plain button can't be.
                     VStack(spacing: Tokens.Spacing.s4) {
                         InkEmptyState(
                             systemImage: "folder",
                             title: Text("This folder is empty."),
                             message: Text("Add a notebook, bring files in, or move things here from your library.")
                         )
-                        HStack(spacing: Tokens.Spacing.s3) {
+                        let layout = sizeClass == .compact || typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s3))
+                            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+                        layout {
                             InkMenuButton {
                                 newMenuItems
                             } label: {
@@ -466,6 +480,8 @@ struct FolderScreen: View {
                             .accessibilityIdentifier("empty.new")
                             InkButton("Import", variant: .secondary) { store.openImport(into: path) }
                                 .accessibilityIdentifier("empty.import")
+                            InkButton("Move here", variant: .secondary) { movingHere = true }
+                                .accessibilityIdentifier("empty.moveHere")
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 360)
@@ -846,11 +862,12 @@ struct FolderScreen: View {
             let items = all?.notes ?? AllNotes.pinnedFirst(AllNotes.markPinned((try? backend.listFolder(path, sort: sort)) ?? [], backend), foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
-            let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
+            let recents = isRoot ? (try? backend.recent(limit: 50)) ?? [] : []
             return (items, recents, all?.hasFolders ?? false)
         }.value
+        guard !Task.isCancelled else { return }
         items = result.0
-        recents = result.1
+        recents = Array(RecentActivity.visible(result.1).prefix(8))
         hasFolders = result.2
         mounts = store.mounts(in: path)
         isLoaded = true

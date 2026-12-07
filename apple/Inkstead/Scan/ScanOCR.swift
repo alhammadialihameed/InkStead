@@ -112,7 +112,7 @@ final class DocumentOCR {
     var isRecognized: Bool { total > 0 && done >= total }
 
     /// Looks at the PDF once it is open.
-    func attach(_ model: PDFReaderModel) {
+    func attach(_ model: PDFReaderModel, defaults: UserDefaults = .standard) {
         guard self.model == nil else { return }
         self.model = model
         model.ocr = self
@@ -132,11 +132,18 @@ final class DocumentOCR {
         if let languages = request?.recognize {
             self.languages = languages
             start()
-        } else if ScanRules.looksScanned(pageTexts: texts), !isRecognized, !Self.wasDeclined(model.path) {
-            phase = .asking
-        } else if isRecognized {
-            phase = .done
+        } else {
+            phase = Self.initialPhase(
+                looksScanned: ScanRules.looksScanned(pageTexts: texts),
+                isRecognized: isRecognized, declined: Self.wasDeclined(model.path), defaults: defaults
+            )
         }
+    }
+
+    static func initialPhase(looksScanned: Bool, isRecognized: Bool, declined: Bool, defaults: UserDefaults) -> Phase {
+        if isRecognized { return .done }
+        let offer = defaults.flag(DocumentPreferences.offerOCRKey, default: DocumentPreferences.defaultOfferOCR)
+        return offer && looksScanned && !declined ? .asking : .none
     }
 
     /// Whether More offers "Recognize text".

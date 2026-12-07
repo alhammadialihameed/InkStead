@@ -77,6 +77,11 @@ enum SettingsRestore {
         case .documents:
             defaults.removeObject(forKey: "epub.themeChoice")
             defaults.removeObject(forKey: "epub.scroll")
+            defaults.removeObject(forKey: DocumentPreferences.bookTextKey)
+            defaults.removeObject(forKey: DocumentPreferences.pageTurnKey)
+            defaults.removeObject(forKey: DocumentPreferences.pageStripKey)
+            defaults.removeObject(forKey: DocumentPreferences.offerOCRKey)
+            defaults.removeObject(forKey: DocumentPreferences.twoFingerTapKey)
         case .study:
             defaults.removeObject(forKey: "study.showScratch")
             defaults.removeObject(forKey: "study.showIntervals")

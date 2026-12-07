@@ -110,6 +110,7 @@ struct RecentScreen: View {
     @Environment(\.inkColors) private var colors
     @State private var items: [LibraryEntry] = []
     @State private var isLoaded = false
+    @State private var activityRevision = 0
 
     var body: some View {
         Group {
@@ -127,10 +128,25 @@ struct RecentScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.surface)
         .navigationTitle(Text("Recent"))
-        .task(id: store.revision) {
+        .toolbar {
+            if !items.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    InkBarButton("Clear Recent") {
+                        RecentActivity.clear()
+                        items = []
+                    }
+                    .accessibilityIdentifier("recent.clear")
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
+            activityRevision += 1
+        }
+        .task(id: "\(store.revision)|\(activityRevision)") {
             guard let backend = store.backend else { return }
             let recents = await Task.detached(priority: .userInitiated) { (try? backend.recent(limit: 50)) ?? [] }.value
-            items = RecentActivity.ordered(recents)
+            guard !Task.isCancelled else { return }
+            items = RecentActivity.visible(recents)
             isLoaded = true
         }
     }

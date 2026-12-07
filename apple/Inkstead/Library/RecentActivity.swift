@@ -12,6 +12,7 @@ import Foundation
 /// is edited here. Recent is ordered by it and shows it.
 enum RecentActivity {
     static let key = "recent.activity"
+    private static let clearedKey = "recent.clearedAt"
     /// The core keeps 50 recents; a few more here covers renames in between.
     static let limit = 200
     /// Edits arrive per keystroke or stroke; one write per item this often is enough.
@@ -68,6 +69,19 @@ enum RecentActivity {
     /// items opened before this was kept.
     static func date(for entry: LibraryEntry, defaults: UserDefaults = .standard) -> Date {
         lastActive(entry.path, defaults: defaults) ?? entry.modified
+    }
+
+    static func clear(at date: Date = Date(), defaults: UserDefaults = .standard) {
+        defaults.set(date.timeIntervalSince1970, forKey: clearedKey)
+        NotificationCenter.default.post(name: changedNotification, object: nil)
+    }
+
+    /// The core's history also serves other features. Apply the clear only to the Recent views.
+    static func visible(_ entries: [LibraryEntry], defaults: UserDefaults = .standard) -> [LibraryEntry] {
+        let sorted = ordered(entries, defaults: defaults)
+        guard let clearedAt = defaults.object(forKey: clearedKey) as? Double else { return sorted }
+        let times = load(defaults)
+        return sorted.filter { (times[$0.path] ?? -.infinity) > clearedAt }
     }
 
     /// The core's recents, newest activity first. Items without a time here

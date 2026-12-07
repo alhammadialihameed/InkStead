@@ -31,6 +31,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     /// The app's accent, for the loops, the lasso and the page edge.
     nonisolated(unsafe) static var accent = UIColor.tintColor
     private let model: PDFReaderModel
+    private var pageTurn: DocumentPreferences.PageTurn
+    private let twoFingerRecognizer = TimedTapGestureRecognizer()
+    private let pageTouches = PageTouches.makeModel()
+    private var onTwoFingerTap: (() -> Void)?
     private var overlays: [ObjectIdentifier: PDFPageOverlayView] = [:]
     private var observers: [NSObjectProtocol] = []
     /// A line of a scanned page's recognized text is selected (flow 10).
@@ -65,9 +69,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private var readingPencil: ReadingPencilRecognizer?
     private weak var readingOverlay: PDFPageOverlayView?
 
-    init(model: PDFReaderModel, startPage: Int) {
+    init(model: PDFReaderModel, startPage: Int, pageTurn: DocumentPreferences.PageTurn = .defaultValue) {
         self.model = model
         self.startPage = startPage
+        self.pageTurn = pageTurn
         super.init(frame: .zero)
         setUp()
     }
@@ -91,8 +96,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             pdfView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         // DOC-01: continuous vertical by default; zoom 25 % to 800 %.
-        pdfView.displayMode = .singlePageContinuous
-        pdfView.displayDirection = .vertical
+        configurePageTurn()
         pdfView.displaysPageBreaks = true
         pdfView.pageBreakMargins = UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
         pdfView.autoScales = true
@@ -118,6 +122,14 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         tap.cancelsTouchesInView = false
         tap.delegate = self
         pdfView.addGestureRecognizer(tap)
+        twoFingerRecognizer.addTarget(self, action: #selector(twoFingerTapped(_:)))
+        twoFingerRecognizer.numberOfTouchesRequired = 2
+        twoFingerRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        twoFingerRecognizer.delaysTouchesEnded = true
+        twoFingerRecognizer.delegate = self
+        twoFingerRecognizer.isEnabled = false
+        pdfView.addGestureRecognizer(twoFingerRecognizer)
+        tap.require(toFail: twoFingerRecognizer)
         // P1: the Apple Pencil writes while reading; a finger still selects text and scrolls.
         let pencil = ReadingPencilRecognizer(target: nil, action: nil)
         pencil.handler = self
@@ -142,6 +154,35 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         setUpEdgePull()
         model.display = self
         applyToolMode()
+    }
+
+    private func configurePageTurn() {
+        let paged = pageTurn == .pages
+        pdfView.displayMode = paged ? .singlePage : .singlePageContinuous
+        pdfView.displayDirection = paged ? .horizontal : .vertical
+        pdfView.usePageViewController(paged)
+    }
+
+    func applyPreferences(pageTurn: DocumentPreferences.PageTurn, onTwoFingerTap: (() -> Void)?) {
+        self.onTwoFingerTap = onTwoFingerTap
+        twoFingerRecognizer.isEnabled = onTwoFingerTap != nil
+        guard pageTurn != self.pageTurn else { return }
+        let page = visiblePageIndex().flatMap(model.pdf.page(at:)) ?? pdfView.currentPage
+        scrollObservation = nil
+        self.pageTurn = pageTurn
+        configurePageTurn()
+        if let page { pdfView.go(to: page) }
+        stableAnchor = centerAnchor()
+        applyToolMode()
+        observeScrolling()
+    }
+
+    @objc private func twoFingerTapped(_ tap: TimedTapGestureRecognizer) {
+        let now = CACurrentMediaTime() * 1_000
+        guard !overlays.values.contains(where: \.hasActivePencil),
+              pageTouches.tap(fingers: tap.numberOfTouchesRequired, taps: tap.numberOfTapsRequired,
+                              startMS: (tap.began ?? now / 1_000) * 1_000, endMS: now) == .undo else { return }
+        onTwoFingerTap?()
     }
 
     // MARK: Page edge (Margin A2)
@@ -311,11 +352,15 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             guard let self else { return }
             self.stableAnchor = self.centerAnchor()
             self.pageChanged()
-            self.scrollObservation = self.pdfView.firstSubview(of: UIScrollView.self)?
-                .observe(\.contentOffset, options: []) { [weak self] _, _ in
-                    MainActor.assumeIsolated { self?.scrolled() }
-                }
+            self.observeScrolling()
         }
+    }
+
+    private func observeScrolling() {
+        scrollObservation = pdfView.firstSubview(of: UIScrollView.self)?
+            .observe(\.contentOffset, options: []) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scrolled() }
+            }
     }
 
     /// The page that takes most of the view and the middle of the part of
@@ -406,7 +451,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     /// the distance it is off (a destination clamps to its page's top, which
     /// put the next page in the middle when pages are shorter than the view).
     private func restore(_ anchor: (page: PDFPage, point: CGPoint)) {
-        guard let scrollView = pdfView.firstSubview(of: UIScrollView.self) else { return }
+        guard pageTurn == .scroll, let scrollView = pdfView.firstSubview(of: UIScrollView.self) else { return }
         let spot = pdfView.convert(anchor.point, from: anchor.page)
         let delta = spot.y - pdfView.bounds.midY
         let maxY = max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height,
@@ -440,6 +485,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     func visiblePageIndex() -> Int? {
         guard pdfView.bounds.height > 0, pdfView.document != nil else { return nil }
+        if pageTurn == .pages { return pdfView.currentPage.map(model.index(of:)) }
         let frames = pdfView.visiblePages.map { page in
             (model.index(of: page), pdfView.convert(page.bounds(for: pdfView.displayBox), from: page))
         }
@@ -798,11 +844,15 @@ extension UIView {
 struct PDFReaderRepresentable: View {
     @Bindable var model: PDFReaderModel
     let startPage: Int
+    let pageTurn: DocumentPreferences.PageTurn
+    let twoFingerTap: DocumentPreferences.TwoFingerTap
+    let onTwoFingerTap: () -> Void
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        PDFReaderCanvas(model: model, startPage: startPage)
+        PDFReaderCanvas(model: model, startPage: startPage, pageTurn: pageTurn,
+                        onTwoFingerTap: twoFingerTap == .nothing ? nil : onTwoFingerTap)
             .inkAlert(
                 Text("Open the link in Safari?"),
                 isPresented: Binding(get: { model.pendingLink != nil }, set: { if !$0 { model.pendingLink = nil } }),
@@ -822,16 +872,19 @@ struct PDFReaderRepresentable: View {
 struct PDFReaderCanvas: UIViewRepresentable {
     let model: PDFReaderModel
     let startPage: Int
+    let pageTurn: DocumentPreferences.PageTurn
+    let onTwoFingerTap: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
     func makeUIView(context: Context) -> PDFReaderContainer {
-        let view = PDFReaderContainer(model: model, startPage: startPage)
+        let view = PDFReaderContainer(model: model, startPage: startPage, pageTurn: pageTurn)
         view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
         return view
     }
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
+        view.applyPreferences(pageTurn: pageTurn, onTwoFingerTap: onTwoFingerTap)
         view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
     }
 }
@@ -950,14 +1003,16 @@ final class ReadingPencilRecognizer: UIGestureRecognizer {
 extension PDFReaderContainer: UIGestureRecognizerDelegate {
     /// The word fallback listens alongside PDFKit's own recognizers.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        gestureRecognizer !== twoFingerRecognizer && other !== twoFingerRecognizer
     }
 
     /// Presses on our overlays (highlights, notes, fields) are theirs.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === twoFingerRecognizer, overlays.values.contains(where: \.hasActivePencil) { return false }
         var view = touch.view
         while let v = view, v !== pdfView {
-            if v is PDFPageOverlayView { return false }
+            if v is UIControl, gestureRecognizer === twoFingerRecognizer { return false }
+            if v is PDFPageOverlayView { return gestureRecognizer === twoFingerRecognizer }
             view = v.superview
         }
         return true

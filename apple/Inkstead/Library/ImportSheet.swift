@@ -18,6 +18,7 @@ struct ImportSheet: View {
     @State private var path: [ImportApp] = []
     @State private var query = ""
     @State private var picking = false
+    @State private var fileChoice = ImportFileChoice.export
     @State private var picked: [URL] = []
     @State private var pickedMeta = ""
     @State private var choices = ImportChoices()
@@ -75,12 +76,18 @@ struct ImportSheet: View {
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
             isPresented: $picking,
-            allowedContentTypes: currentApp?.contentTypes ?? [],
-            allowsMultipleSelection: currentApp?.allowsMultiple ?? false
+            allowedContentTypes: fileChoice.contentTypes(for: currentApp),
+            allowsMultipleSelection: fileChoice.allowsMultiple(for: currentApp)
         ) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
-            picked = urls
-            pickedMeta = Self.meta(for: urls)
+            if let app = fileChoice.directImporter {
+                oneNote?.signOut()
+                oneNote = nil
+                start(app, files: urls)
+            } else {
+                picked = urls
+                pickedMeta = Self.meta(for: urls)
+            }
         }
         .onDisappear {
             // A finished run is forgotten once its report closes; one still
@@ -249,6 +256,10 @@ struct ImportSheet: View {
                             .accessibilityElement(children: .combine)
                         }
                     }
+                    if app != .other {
+                        InkButton("I only have PDFs", variant: .quiet) { pickFiles(.pdfOnly) }
+                            .accessibilityIdentifier("import.pdfOnly")
+                    }
                 }
                 if usesAccount(app) {
                     accountStep
@@ -256,7 +267,7 @@ struct ImportSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L10n.tr("2. Choose the export"))
                     if picked.isEmpty {
-                        InkTapArea { picking = true } label: {
+                        InkTapArea { pickFiles() } label: {
                             VStack(spacing: 6) {
                                 Image(systemName: "folder")
                                     .font(.title3)
@@ -331,7 +342,7 @@ struct ImportSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            InkTapArea { picking = true } label: {
+            InkTapArea { pickFiles() } label: {
                 Text("Change")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 10)
@@ -356,9 +367,14 @@ struct ImportSheet: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func start(_ app: ImportApp) {
-        guard canStart(app), store.backend != nil else { return }
-        let run = ImportRun(app: app, parent: request.folder, choices: choices)
+    private func pickFiles(_ choice: ImportFileChoice = .export) {
+        fileChoice = choice
+        picking = true
+    }
+
+    private func start(_ app: ImportApp, files: [URL]? = nil) {
+        guard files.map({ !$0.isEmpty }) ?? canStart(app), store.backend != nil else { return }
+        let run = ImportRun(app: app, parent: request.folder, choices: files == nil ? choices : ImportChoices())
         let folder = request.folder
         store.importRun = run
         let done: (ImportSummary) -> Void = { [weak store] summary in
@@ -371,7 +387,7 @@ struct ImportSheet: View {
             let ids = oneNoteBooks.map(\.id).filter { chosenBooks.contains($0) }
             run.startOneNote(oneNote, notebooks: ids, store: store, onFinish: done)
         } else {
-            run.start(picked, store: store, onFinish: done)
+            run.start(files ?? picked, store: store, onFinish: done)
         }
     }
 

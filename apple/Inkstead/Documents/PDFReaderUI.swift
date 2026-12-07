@@ -50,6 +50,10 @@ struct PDFReaderView: View {
     @State private var pagesSize: CGSize = .zero
     /// The hint that shows once, when a PDF first opens, and fades after 4 s.
     @AppStorage("pdf.readerHint.shown") private var readerHintShown = false
+    @AppStorage(DocumentPreferences.pageTurnKey) private var pageTurn = DocumentPreferences.PageTurn.defaultValue
+    @AppStorage(DocumentPreferences.pageStripKey) private var storedPageStrip: Bool?
+    @AppStorage(DocumentPreferences.twoFingerTapKey) private var twoFingerTap = DocumentPreferences.TwoFingerTap.defaultValue
+    @State private var pageStrip = PDFPageStripVisibility()
     @State private var showsReaderHint = false
     /// "2 of 6 filled" in the form bar (P8).
     @State private var formCount = FormCount()
@@ -75,7 +79,23 @@ struct PDFReaderView: View {
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
 
-    private var showsStrip: Bool { !isNarrow && !sidebarVisible && splitNote == nil && !barsHidden }
+    private var pageStripDefault: Bool {
+        DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
+    }
+
+    private var showsStrip: Bool {
+        pageStrip.isEnabled(default: pageStripDefault) && !sidebarVisible && splitNote == nil && !barsHidden
+    }
+
+    private func toggleStrip() {
+        withInkAnimation(Tokens.Motion.panel) {
+            pageStrip.setEnabled(!showsStrip)
+            if pageStrip.isEnabled(default: pageStripDefault) {
+                showsSidebar = false
+                barsHidden = false
+            }
+        }
+    }
 
     /// A left hand gets the sidebar and the page strip on the other side (flow 11).
     @State private var hand = WritingHandSetting.shared
@@ -273,6 +293,9 @@ struct PDFReaderView: View {
     private var readerBody: some View {
         VStack(spacing: 0) {
             DocumentOCRBar(ocr: ocr)
+            if isNarrow, showsStrip {
+                PDFPageStrip(model: model, horizontal: true)
+            }
             HStack(spacing: 0) {
                 if !isNarrow, !panelTrails, sidebarVisible || showsStrip {
                     sidePanel
@@ -317,7 +340,9 @@ struct PDFReaderView: View {
 
     private var pages: some View {
         ZStack(alignment: .bottom) {
-            PDFReaderRepresentable(model: model, startPage: startPage)
+            PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap) {
+                twoFingerTap.perform(undo: model.undo, toggleStrip: toggleStrip)
+            }
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
@@ -850,6 +875,16 @@ struct PDFReaderView: View {
                 Label("Go to page…", systemImage: ReaderIcons.goToPage)
             }
             .accessibilityIdentifier("pdf.more.goToPage")
+            if splitNote == nil {
+                InkMenuItemButton(action: toggleStrip) {
+                    if showsStrip {
+                        Label("Hide the page strip", systemImage: "rectangle.stack")
+                    } else {
+                        Label("Show the page strip", systemImage: "rectangle.stack")
+                    }
+                }
+                .accessibilityIdentifier("pdf.more.pageStrip")
+            }
             if !isNarrow {
                 InkMenuItemButton {
                     if splitNote != nil { closeSplit() } else { pickingNote = true }
