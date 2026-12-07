@@ -203,7 +203,7 @@ struct FolderScreen: View {
                     store.open(entry, from: title)
                 }
             }) {
-                WebPageImportSheet { savedWebPage = $0 }
+                WebPageImportSheet(folder: path.isEmpty ? nil : path) { savedWebPage = $0 }
                     .environment(store)
                     .inkThemed()
             }

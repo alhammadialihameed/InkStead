@@ -229,7 +229,138 @@ extension NotebookEditorModel {
 
 // MARK: - Lasso
 
+/// Flow 5: where recognized handwriting goes after "Convert to text".
+enum ConvertToTextDestination: Equatable {
+    case replaceWithTextBox
+    case insertIntoNote(String?)
+}
+
+/// Recognized lasso handwriting ready for "Replace with text box" or "Insert into note".
+struct PendingTextConversion: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
+    let bounds: CGRect
+    let notes: [LibraryEntry]
+    var selectedNotePath: String?
+}
+
+/// Pure note lookup and text appending helpers for "Convert to text › Insert into note".
+enum ConvertToTextHelper {
+    /// Lists Markdown notes in `library`, preferring notes in the same folder or with a matching stem to `notebookPath`.
+    static func candidateNotes(in library: LibraryBackend, near notebookPath: String) -> [LibraryEntry] {
+        let all = collectNotes(in: library, folder: "")
+        let notebookFolder = LibraryPath.parent(notebookPath)
+        let notebookStem = URL(fileURLWithPath: notebookPath).deletingPathExtension().lastPathComponent.lowercased()
+        return all.sorted { lhs, rhs in
+            let lMatch = lhs.name.lowercased() == notebookStem
+            let rMatch = rhs.name.lowercased() == notebookStem
+            if lMatch != rMatch { return lMatch }
+            let lSameFolder = LibraryPath.parent(lhs.path) == notebookFolder
+            let rSameFolder = LibraryPath.parent(rhs.path) == notebookFolder
+            if lSameFolder != rSameFolder { return lSameFolder }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+    }
+
+    /// Appends `insertion` to `existing` Markdown note content cleanly.
+    static func appendedText(existing: String, insertion: String) -> String {
+        let cleaned = insertion.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return existing }
+        let trimmedExisting = existing.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedExisting.isEmpty {
+            return cleaned + "\n"
+        }
+        if existing.hasSuffix("\n\n") {
+            return existing + cleaned + "\n"
+        }
+        if existing.hasSuffix("\n") {
+            return existing + "\n" + cleaned + "\n"
+        }
+        return existing + "\n\n" + cleaned + "\n"
+    }
+
+    private static func collectNotes(in library: LibraryBackend, folder: String) -> [LibraryEntry] {
+        guard let entries = try? library.listFolder(folder, sort: SortSpec()) else { return [] }
+        var out: [LibraryEntry] = []
+        for entry in entries {
+            if entry.kind == .folder {
+                out.append(contentsOf: collectNotes(in: library, folder: entry.path))
+            } else if entry.kind == .note {
+                out.append(entry)
+            }
+        }
+        return out
+    }
+}
+
 extension NotebookEditorModel {
+    /// "Convert to text": recognizes the selected handwriting and asks whether to
+    /// "Replace with text box" or "Insert into note" (flow 5, `to-text`).
+    @MainActor
+    func prepareConvertSelectionToText() async {
+        guard let box = selectionBounds, !canvasSelection.strokes.isEmpty else { return }
+        guard !selectionIsLocked else {
+            toast = EditorToast(message: CanvasL10n.tr("Unlock it first"))
+            return
+        }
+        guard let image = Self.snapshot(selectedStrokes) else { return }
+        let text = await Self.readText(image).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            toast = EditorToast(message: CanvasL10n.tr("No handwriting to read here"))
+            return
+        }
+        let notes = ConvertToTextHelper.candidateNotes(in: library, near: notebookPath)
+        pendingTextConversion = PendingTextConversion(
+            text: text,
+            bounds: box,
+            notes: notes,
+            selectedNotePath: notes.first?.path
+        )
+    }
+
+    /// Executes the chosen destination for "Convert to text".
+    /// - `.replaceWithTextBox` replaces the selected ink with a text box on the page.
+    /// - `.insertIntoNote` appends the text to the chosen Markdown note (or creates one) without deleting the ink.
+    @MainActor
+    @discardableResult
+    func applyTextConversion(_ conversion: PendingTextConversion, destination: ConvertToTextDestination) -> String? {
+        pendingTextConversion = nil
+        let text = conversion.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        switch destination {
+        case .replaceWithTextBox:
+            deleteSelection()
+            addTextBox(at: conversion.bounds.origin, width: max(120, conversion.bounds.width), text: text, edit: false)
+            toast = EditorToast(message: Self.convertedLine(text))
+            return nil
+        case .insertIntoNote(let requestedPath):
+            do {
+                let targetPath: String
+                let targetTitle: String
+                if let requestedPath, !requestedPath.isEmpty, let existing = try? library.item(requestedPath) {
+                    targetPath = existing.path
+                    targetTitle = existing.name
+                } else {
+                    let parent = notebookPath.isEmpty ? "" : LibraryPath.parent(notebookPath)
+                    let baseTitle = notebook.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let noteTitle = baseTitle.isEmpty ? CanvasL10n.tr("Converted notes") : baseTitle
+                    let created = try library.createNote(in: parent, title: noteTitle)
+                    targetPath = created.path
+                    targetTitle = created.name
+                }
+                let note = try library.openNote(targetPath)
+                let updated = ConvertToTextHelper.appendedText(existing: note.text(), insertion: text)
+                try note.setText(updated)
+                try note.save()
+                toast = EditorToast(message: CanvasL10n.format("Inserted into “%@”", targetTitle))
+                return targetPath
+            } catch {
+                report(error)
+                return nil
+            }
+        }
+    }
+
     /// "Convert to text": the handwriting read on the device replaces the ink
     /// as a text box in the same place (flow 2, Lasso A2). On the main actor:
     /// after reading, it changes the page, which lays out views.

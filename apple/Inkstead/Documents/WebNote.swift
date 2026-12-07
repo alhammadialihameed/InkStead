@@ -14,6 +14,7 @@ enum WebSaveChoice: String, CaseIterable {
     case note, pdf
 
     static let rememberKey = "web.saveAs"
+    static let alsoMarkdownKey = "web.alsoMarkdown"
 
     /// The choice kept with "Remember my choice"; nil when the sheet asks each time.
     static func remembered(_ defaults: UserDefaults = .standard) -> WebSaveChoice? {
@@ -22,6 +23,19 @@ enum WebSaveChoice: String, CaseIterable {
 
     static func remember(_ choice: WebSaveChoice?, _ defaults: UserDefaults = .standard) {
         if let choice { defaults.set(choice.rawValue, forKey: rememberKey) } else { defaults.removeObject(forKey: rememberKey) }
+    }
+
+    /// Whether "Also save as a Markdown note" was kept alongside "Save as PDF".
+    static func rememberedAlsoMarkdown(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: alsoMarkdownKey)
+    }
+
+    static func rememberAlsoMarkdown(_ value: Bool, _ defaults: UserDefaults = .standard) {
+        if value {
+            defaults.set(true, forKey: alsoMarkdownKey)
+        } else {
+            defaults.removeObject(forKey: alsoMarkdownKey)
+        }
     }
 }
 
@@ -89,25 +103,36 @@ enum WebNoteText {
 
 /// Saving and refreshing through the core, off the main thread.
 enum WebNoteSaver {
-    /// Save as note: the readable part as a Markdown note in the Web folder. Blocking work runs detached.
-    static func save(_ address: String, backend: LibraryBackend) async throws -> LibraryEntry {
+    /// Save as note: the readable part as a Markdown note in `folder` (or the Web folder when nil). Blocking work runs detached.
+    static func save(_ address: String, into folder: String? = nil, backend: LibraryBackend) async throws -> LibraryEntry {
         guard let url = DocumentImporter.normalizedURL(address), let documents = backend.documents else {
             throw DocumentImportError.invalidAddress
         }
         let urlString = url.absoluteString
         return try await Task.detached(priority: .userInitiated) {
-            let folder = try DocumentImporter.webFolder(in: backend)
-            let saved = try documents.saveWebNote(url: urlString, into: folder)
+            let destination: String
+            if let folder {
+                destination = folder
+            } else {
+                destination = try DocumentImporter.webFolder(in: backend)
+            }
+            let saved = try documents.saveWebNote(url: urlString, into: destination)
             return try backend.item(saved.path)
         }.value
     }
 
     /// No connection: keeps the link to save once the device is online again.
-    static func keepForLater(_ address: String, backend: LibraryBackend) async throws {
+    static func keepForLater(_ address: String, into folder: String? = nil, backend: LibraryBackend) async throws {
         guard let url = DocumentImporter.normalizedURL(address), let documents = backend.documents else { return }
         let urlString = url.absoluteString
         try await Task.detached(priority: .utility) {
-            try documents.queueWebPage(url: urlString, into: try DocumentImporter.webFolder(in: backend))
+            let destination: String
+            if let folder {
+                destination = folder
+            } else {
+                destination = try DocumentImporter.webFolder(in: backend)
+            }
+            try documents.queueWebPage(url: urlString, into: destination)
         }.value
     }
 

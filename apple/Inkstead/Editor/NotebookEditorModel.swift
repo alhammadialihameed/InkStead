@@ -317,6 +317,8 @@ final class NotebookEditorModel {
     var find = NotebookFindState()
     /// Flow 5: the recording moment of the lasso, worked out once per selection (SelectionAudio.swift).
     @ObservationIgnored var selectionMomentCache: (selection: InkSelection, recordings: [String], moment: SelectionMoment?)?
+    /// Flow 5: recognized lasso handwriting waiting for the user to choose "Replace with text box" or "Insert into note".
+    var pendingTextConversion: PendingTextConversion?
 
     @ObservationIgnored let library: LibraryBackend
     @ObservationIgnored let notebook: NotebookBackend

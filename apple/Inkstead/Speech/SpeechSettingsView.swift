@@ -7,14 +7,16 @@ import SwiftUI
 /// speech models (AUD-07 to AUD-09). The first row of Speech and AI.
 struct SpeechSettingsView: View {
     @Bindable private var settings = SpeechSettings.shared
+    @Bindable private var downloadManager = SpeechModelDownloadManager.shared
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.inkColors) private var colors
     @State private var models: [InkSpeechModel] = []
     @State private var speakerModels: [InkSpeakerModel] = []
     @State private var mathModels: [InkSpeakerModel] = []
-    @State private var downloads: [String: InkModelDownload] = [:]
     @State private var deleting: InkSpeechModel?
     @State private var message: String?
+    @State private var messageIsStorageError = false
+    @State private var showsStorageSheet = false
 
     private var library: SpeechLibraryBackend? { store?.backend as? SpeechLibraryBackend }
     private var ramMb: UInt64 { SpeechSettings.deviceRamMb }
@@ -93,8 +95,8 @@ struct SpeechSettingsView: View {
         .navigationTitle(Text(speech: "Speech"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load(refresh: true) }
-        .task(id: downloads.isEmpty) {
-            while !downloads.isEmpty, !Task.isCancelled {
+        .task(id: downloadManager.hasActiveDownloads) {
+            while downloadManager.hasActiveDownloads, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 poll()
             }
@@ -114,10 +116,26 @@ struct SpeechSettingsView: View {
         )
         .inkAlert(
             Text(speech: "Speech models"),
-            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; messageIsStorageError = false } }),
             message: Text(verbatim: message ?? ""),
-            actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+            actions: messageIsStorageError
+                ? [
+                    InkAlertAction(Text("Free up space")) {
+                        message = nil
+                        messageIsStorageError = false
+                        showsStorageSheet = true
+                    },
+                    InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel),
+                ]
+                : [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
         )
+        .sheet(isPresented: $showsStorageSheet) {
+            if let store {
+                StorageSheet()
+                    .environment(store)
+                    .inkThemed()
+            }
+        }
     }
 
     // MARK: Models
@@ -184,19 +202,20 @@ struct SpeechSettingsView: View {
     }
 
     private func mathRow(_ model: InkSpeakerModel) -> some View {
-        HStack(spacing: Tokens.Spacing.s3) {
+        let record = downloadManager.record(for: model.id)
+        return HStack(spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(speech: "Math model").foregroundStyle(colors.onSurface)
                 Text(verbatim: speakerDetail(model))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                if let download = downloads[model.id] {
-                    ProgressView(value: Double(download.bytes), total: Double(max(download.total, 1)))
-                }
+                downloadProgressView(record)
             }
             Spacer(minLength: 0)
-            if downloads[model.id] != nil {
-                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
+            if let record, record.isActive || record.isPaused {
+                downloadControls(for: record) {
+                    resumeMath(model)
+                }
             } else if model.installed {
                 InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteMath(model) }
             } else {
@@ -208,18 +227,40 @@ struct SpeechSettingsView: View {
     }
 
     private func downloadMath(_ model: InkSpeakerModel) {
-        guard let library, downloads[model.id] == nil else { return }
+        guard let library, downloadManager.record(for: model.id)?.isActive != true else { return }
         Task {
             if settings.wifiOnly, await Self.isExpensiveNetwork() {
+                messageIsStorageError = false
                 message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
                 return
             }
-            downloads[model.id] = InkModelDownload(id: model.id, bytes: 0, total: model.downloadBytes, state: .downloading, message: "")
-            let result = await Task.detached(priority: .utility) {
-                Result(catching: { try library.downloadMathModel(id: model.id, baseURL: nil) })
-            }.value
-            downloads[model.id] = nil
-            if case .failure(let error) = result { message = await Self.downloadFailure(error, library: library) }
+            downloadManager.startCoreDownload(
+                id: model.id,
+                kind: .math,
+                totalBytes: model.downloadBytes,
+                library: library,
+                ramMb: ramMb
+            ) { result in
+                if case .failure(let error) = result {
+                    Task {
+                        messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                        message = await Self.downloadFailure(error, library: library)
+                    }
+                }
+                mathModels = library.mathModels()
+            }
+        }
+    }
+
+    private func resumeMath(_ model: InkSpeakerModel) {
+        guard let library else { return }
+        downloadManager.resume(id: model.id, library: library, ramMb: ramMb) { result in
+            if case .failure(let error) = result {
+                Task {
+                    messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                    message = await Self.downloadFailure(error, library: library)
+                }
+            }
             mathModels = library.mathModels()
         }
     }
@@ -235,19 +276,20 @@ struct SpeechSettingsView: View {
     }
 
     private func speakerRow(_ model: InkSpeakerModel) -> some View {
-        HStack(spacing: Tokens.Spacing.s3) {
+        let record = downloadManager.record(for: model.id)
+        return HStack(spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(speech: "Speaker model").foregroundStyle(colors.onSurface)
                 Text(verbatim: speakerDetail(model))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                if let download = downloads[model.id] {
-                    ProgressView(value: Double(download.bytes), total: Double(max(download.total, 1)))
-                }
+                downloadProgressView(record)
             }
             Spacer(minLength: 0)
-            if downloads[model.id] != nil {
-                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
+            if let record, record.isActive || record.isPaused {
+                downloadControls(for: record) {
+                    resumeSpeaker(model)
+                }
             } else if model.installed {
                 InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteSpeaker(model) }
             } else {
@@ -272,18 +314,40 @@ struct SpeechSettingsView: View {
     }
 
     private func downloadSpeaker(_ model: InkSpeakerModel) {
-        guard let library, downloads[model.id] == nil else { return }
+        guard let library, downloadManager.record(for: model.id)?.isActive != true else { return }
         Task {
             if settings.wifiOnly, await Self.isExpensiveNetwork() {
+                messageIsStorageError = false
                 message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
                 return
             }
-            downloads[model.id] = InkModelDownload(id: model.id, bytes: 0, total: model.downloadBytes, state: .downloading, message: "")
-            let result = await Task.detached(priority: .utility) {
-                Result(catching: { try library.downloadSpeakerModel(id: model.id, baseURL: nil) })
-            }.value
-            downloads[model.id] = nil
-            if case .failure(let error) = result { message = await Self.downloadFailure(error, library: library) }
+            downloadManager.startCoreDownload(
+                id: model.id,
+                kind: .speaker,
+                totalBytes: model.downloadBytes,
+                library: library,
+                ramMb: ramMb
+            ) { result in
+                if case .failure(let error) = result {
+                    Task {
+                        messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                        message = await Self.downloadFailure(error, library: library)
+                    }
+                }
+                speakerModels = library.speakerModels()
+            }
+        }
+    }
+
+    private func resumeSpeaker(_ model: InkSpeakerModel) {
+        guard let library else { return }
+        downloadManager.resume(id: model.id, library: library, ramMb: ramMb) { result in
+            if case .failure(let error) = result {
+                Task {
+                    messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                    message = await Self.downloadFailure(error, library: library)
+                }
+            }
             speakerModels = library.speakerModels()
         }
     }
@@ -301,6 +365,7 @@ struct SpeechSettingsView: View {
 
     private func modelRow(id: String, title: String, detail: String, installed: Bool, model: InkSpeechModel?) -> some View {
         let chosen = effectiveModel == id
+        let record = downloadManager.record(for: id)
         return HStack(spacing: Tokens.Spacing.s3) {
             InkTapArea {
                 choose(id, model: model)
@@ -323,9 +388,7 @@ struct SpeechSettingsView: View {
                         Text(verbatim: detail)
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                        if let download = downloads[id] {
-                            ProgressView(value: Double(download.bytes), total: Double(max(download.total, 1)))
-                        }
+                        downloadProgressView(record)
                     }
                 }
                 .contentShape(Rectangle())
@@ -333,8 +396,10 @@ struct SpeechSettingsView: View {
             .accessibilityAddTraits(chosen ? .isSelected : [])
             Spacer(minLength: 0)
             if let model {
-                if downloads[id] != nil {
-                    InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: id) }
+                if let record, record.isActive || record.isPaused {
+                    downloadControls(for: record) {
+                        resumeSpeechModel(model)
+                    }
                 } else if model.installed {
                     InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleting = model }
                 } else {
@@ -343,6 +408,49 @@ struct SpeechSettingsView: View {
                         .accessibilityIdentifier("speech.download")
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func downloadProgressView(_ record: SpeechDownloadRecord?) -> some View {
+        if let record, record.isActive || record.isPaused {
+            VStack(alignment: .leading, spacing: 2) {
+                ProgressView(value: Double(record.bytes), total: Double(max(record.total, 1)))
+                if record.isPaused {
+                    Text(speech: "Paused")
+                        .font(.caption2)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+        } else if let record, record.phase == .failed, record.isStorageError {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Text(speech: "Not enough storage space")
+                    .font(.caption2)
+                    .foregroundStyle(colors.danger)
+                InkButton(L10n.tr("Free up space"), variant: .quiet) {
+                    showsStorageSheet = true
+                }
+                .accessibilityIdentifier("speech.freeUpSpace")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func downloadControls(for record: SpeechDownloadRecord, onResume: @escaping () -> Void) -> some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            if record.isPaused {
+                InkButton(SpeechL10n.tr("Resume"), variant: .quiet, action: onResume)
+                    .accessibilityIdentifier("speech.resume.\(record.id)")
+            } else {
+                InkButton(SpeechL10n.tr("Pause download"), variant: .quiet) {
+                    downloadManager.pause(id: record.id, library: library)
+                }
+                .accessibilityIdentifier("speech.pause.\(record.id)")
+            }
+            InkIconButton(Text(speech: "Stop"), systemImage: "xmark.circle") {
+                downloadManager.stop(id: record.id, library: library)
+            }
+            .accessibilityIdentifier("speech.stop.\(record.id)")
         }
     }
 
@@ -407,20 +515,45 @@ struct SpeechSettingsView: View {
     }
 
     private func download(_ model: InkSpeechModel) {
-        guard let library, downloads[model.id] == nil else { return }
+        guard let library, downloadManager.record(for: model.id)?.isActive != true else { return }
         Task {
             if settings.wifiOnly, await Self.isExpensiveNetwork() {
+                messageIsStorageError = false
                 message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
                 return
             }
-            downloads[model.id] = InkModelDownload(id: model.id, bytes: 0, total: UInt64(model.sizeMb) * 1_000_000, state: .downloading, message: "")
             let ram = ramMb
-            let result = await Task.detached(priority: .utility) {
-                Result(catching: { try library.downloadSpeechModel(id: model.id, ramMb: ram, baseURL: nil) })
-            }.value
-            downloads[model.id] = nil
+            downloadManager.startCoreDownload(
+                id: model.id,
+                kind: .speech,
+                totalBytes: UInt64(model.sizeMb) * 1_000_000,
+                library: library,
+                ramMb: ram
+            ) { result in
+                if case .failure(let error) = result {
+                    Task {
+                        messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                        message = await Self.downloadFailure(error, library: library)
+                    }
+                }
+                models = library.speechModels(ramMb: ram)
+                if models.contains(where: { $0.id == model.id && $0.installed }) {
+                    if settings.model.isEmpty { settings.model = model.id }
+                    SpeechQueue.shared.modelsChanged()
+                }
+            }
+        }
+    }
+
+    private func resumeSpeechModel(_ model: InkSpeechModel) {
+        guard let library else { return }
+        let ram = ramMb
+        downloadManager.resume(id: model.id, library: library, ramMb: ram) { result in
             if case .failure(let error) = result {
-                message = await Self.downloadFailure(error, library: library)
+                Task {
+                    messageIsStorageError = ModelStorageError.isStorageFailure(error)
+                    message = await Self.downloadFailure(error, library: library)
+                }
             }
             models = library.speechModels(ramMb: ram)
             if models.contains(where: { $0.id == model.id && $0.installed }) {
@@ -452,9 +585,7 @@ struct SpeechSettingsView: View {
 
     private func poll() {
         guard let library else { return }
-        for id in downloads.keys {
-            if let state = library.speechModelDownload(id: id) { downloads[id] = state }
-        }
+        downloadManager.poll(library: library)
     }
 
     private func delete(_ model: InkSpeechModel) {
