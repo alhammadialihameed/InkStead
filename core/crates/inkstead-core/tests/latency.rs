@@ -22,6 +22,9 @@ use inkstead_core::{
     Color, InkPoint, LanAdapter, Library, NotebookId, OpenOptions, StrokeStyle, Tool, Transport,
 };
 
+#[path = "common/server_command.rs"]
+mod server_command;
+
 /// Median bound for one edit to arrive (the M2b measurement was 0.25 to
 /// 0.5 s on devices; on loopback it is far below).
 const MEDIAN_BOUND: Duration = Duration::from_millis(1000);
@@ -79,9 +82,7 @@ fn start_server() -> Server {
         .local_addr()
         .unwrap()
         .port();
-    let child = Command::new(server_binary())
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+    let child = server_command::isolated_server_command(&server_binary())
         .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
         .env("INKSTEAD_DATA_DIR", dir.path())
         .env("INKSTEAD_REGISTRATION", "open")
