@@ -16,8 +16,9 @@
 //! rewritten to the imported item's path.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ffi::OsStr;
 use std::fs;
-use std::io::{self, Read as _};
+use std::io::{self, Read as _, Seek as _, Write as _};
 use std::path::{Component, Path, PathBuf};
 
 use super::EXPORT_MARKER;
@@ -166,20 +167,52 @@ impl Drop for Staging {
 impl Library {
     /// Imports a `.zip` into a new folder in `parent`: an Inkstead export
     /// (its top folder), an Obsidian vault or any zipped folder.
+    /// A `.zip.age` path requires a password.
     pub fn import_archive(&self, zip_path: &Path, parent: &str) -> Result<ImportReport> {
+        if encrypted_archive_stem(zip_path).is_some() {
+            return Err(Error::PasswordRequired);
+        }
+        let file = fs::File::open(zip_path).at(zip_path)?;
         let staging = self.staging()?;
+        self.import_zip(zip_path, file, parent, &staging)
+    }
+
+    /// Imports a passphrase-encrypted age ZIP as a copy into `parent`.
+    /// Verifies the entire age stream before unpacking it. An empty
+    /// password gives `PasswordRequired`, and a wrong one gives `WrongPassword`.
+    pub fn import_encrypted_archive(
+        &self,
+        zip_path: &Path,
+        parent: &str,
+        password: &str,
+    ) -> Result<ImportReport> {
+        if password.is_empty() {
+            return Err(Error::PasswordRequired);
+        }
+        let staging = self.staging()?;
+        let file = decrypt_zip(zip_path, password, &staging.0)?;
+        self.import_zip(zip_path, file, parent, &staging)
+    }
+
+    fn import_zip(
+        &self,
+        zip_path: &Path,
+        file: fs::File,
+        parent: &str,
+        staging: &Staging,
+    ) -> Result<ImportReport> {
         let mut report = ImportReport::new(ImportSource::Folder);
         let unpacked = staging.0.join("in");
         fs::create_dir_all(&unpacked).at(&unpacked)?;
-        unzip(zip_path, &unpacked, &mut report)?;
+        unzip_file(zip_path, file, &unpacked, &mut report)?;
         let marked = unpacked.join(EXPORT_MARKER).is_file();
         if marked {
             report.source = ImportSource::Inkstead;
             let _ = fs::remove_file(unpacked.join(EXPORT_MARKER));
             let _ = fs::remove_file(unpacked.join(EXPORT_README));
         }
-        let stem = zip_path
-            .file_stem()
+        let stem = encrypted_archive_stem(zip_path)
+            .or_else(|| zip_path.file_stem())
             .map(|s| nfc(&s.to_string_lossy()))
             .unwrap_or_default();
         let (top, name) = match single_folder(&unpacked) {
@@ -359,6 +392,56 @@ impl Library {
     }
 }
 
+fn encrypted_archive_stem(path: &Path) -> Option<&OsStr> {
+    let zip = Path::new(path.file_stem()?);
+    if path.extension()?.eq_ignore_ascii_case("age") && zip.extension()?.eq_ignore_ascii_case("zip")
+    {
+        zip.file_stem()
+    } else {
+        None
+    }
+}
+
+fn decrypt_zip(path: &Path, password: &str, scratch: &Path) -> Result<fs::File> {
+    let damaged = |e: &dyn std::fmt::Display| Error::Format {
+        path: path.to_owned(),
+        message: format!("invalid encrypted archive: {e}"),
+    };
+    let input = fs::File::open(path).at(path)?;
+    let reader = age::armor::ArmoredReader::new(input);
+    let decryptor = age::Decryptor::new_buffered(reader).map_err(|e| damaged(&e))?;
+    if !decryptor.is_scrypt() {
+        return Err(damaged(
+            &"expected an age archive encrypted with a password",
+        ));
+    }
+    let identity = crate::vault::passphrase_identity(password);
+    let mut stream = decryptor
+        .decrypt(std::iter::once(&identity as &dyn age::Identity))
+        .map_err(|e| match e {
+            age::DecryptError::DecryptionFailed
+            | age::DecryptError::NoMatchingKeys
+            | age::DecryptError::KeyDecryptionFailed => Error::WrongPassword,
+            other => damaged(&other),
+        })?;
+
+    // The ZIP reader needs a seekable input. The scratch file is removed
+    // by the OS when closed, including if reading or unpacking fails.
+    let mut zip = tempfile::tempfile_in(scratch).at(scratch)?;
+    let mut buf = [0; 64 * 1024];
+    loop {
+        let n = match stream.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(damaged(&e)),
+        };
+        zip.write_all(&buf[..n]).at(scratch)?;
+    }
+    zip.rewind().at(scratch)?;
+    Ok(zip)
+}
+
 /// The one folder that `dir` holds, when it holds nothing else.
 fn single_folder(dir: &Path) -> Option<PathBuf> {
     let entries: Vec<_> = fs::read_dir(dir).ok()?.filter_map(|e| e.ok()).collect();
@@ -384,6 +467,15 @@ fn safe_entry(path: &Path) -> bool {
 
 pub(super) fn unzip(zip_path: &Path, dest: &Path, report: &mut ImportReport) -> Result<()> {
     let file = fs::File::open(zip_path).at(zip_path)?;
+    unzip_file(zip_path, file, dest, report)
+}
+
+fn unzip_file(
+    zip_path: &Path,
+    file: fs::File,
+    dest: &Path,
+    report: &mut ImportReport,
+) -> Result<()> {
     let packed = file.metadata().at(zip_path)?.len();
     let limit = packed
         .saturating_mul(MAX_RATIO)

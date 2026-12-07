@@ -710,10 +710,21 @@ fn decrypt_with(identity: &dyn age::Identity, bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Wraps the identity with a passphrase (age scrypt), armored.
-pub(crate) fn wrap(identity: &age::x25519::Identity, passphrase: &str) -> Result<String> {
+pub(crate) fn passphrase_recipient(passphrase: &str) -> age::scrypt::Recipient {
     let mut recipient = age::scrypt::Recipient::new(SecretString::from(passphrase.to_owned()));
     recipient.set_work_factor(work_factor());
+    recipient
+}
+
+pub(crate) fn passphrase_identity(passphrase: &str) -> age::scrypt::Identity {
+    let mut identity = age::scrypt::Identity::new(SecretString::from(passphrase.to_owned()));
+    identity.set_max_work_factor(MAX_WORK_FACTOR);
+    identity
+}
+
+/// Wraps the identity with a passphrase (age scrypt), armored.
+pub(crate) fn wrap(identity: &age::x25519::Identity, passphrase: &str) -> Result<String> {
+    let recipient = passphrase_recipient(passphrase);
     let text = identity.to_string();
     let bytes = encrypt_with(&recipient, text.expose_secret().as_bytes(), true)?;
     String::from_utf8(bytes).map_err(age_err)
@@ -722,8 +733,7 @@ pub(crate) fn wrap(identity: &age::x25519::Identity, passphrase: &str) -> Result
 /// Unwraps an identity wrapped by [`wrap`]. A wrong passphrase gives
 /// `WrongPassword`.
 pub(crate) fn unwrap(wrapped: &str, passphrase: &str) -> Result<age::x25519::Identity> {
-    let mut identity = age::scrypt::Identity::new(SecretString::from(passphrase.to_owned()));
-    identity.set_max_work_factor(MAX_WORK_FACTOR);
+    let identity = passphrase_identity(passphrase);
     // A wrong passphrase fails to decrypt the file key.
     let plain = decrypt_with(&identity, wrapped.as_bytes()).map_err(|e| match e {
         Error::Format { message, .. }
