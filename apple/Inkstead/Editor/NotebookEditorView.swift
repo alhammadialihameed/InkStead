@@ -355,7 +355,14 @@ struct NotebookEditorView: View {
             Text("Something went wrong"),
             isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
             message: Text(model.errorMessage ?? ""),
-            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            actions: [
+                InkAlertAction(Text("Copy details")) {
+                    let details = ErrorDetails.format(message: model.errorMessage ?? "")
+                    ErrorDetails.copy(details)
+                    store?.show(L10n.tr("Details copied"))
+                },
+                InkAlertAction(Text("OK"), role: .cancel),
+            ]
         )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
@@ -369,11 +376,10 @@ struct NotebookEditorView: View {
             model.checkpointVersions()
             model.audioEditorClosed()
         }
-        // Free up space (A5-2): back to the library, on its Trash. The request waits until the open items have closed:
-        // set while the cover was still going, it could be lost.
+        // Free up space (A5-2 / Flow 13): opens the Free up space storage sheet once the cover closes.
         .modifier(EditorAudioModifiers(model: model, onFreeUpSpace: {
             if let store {
-                store.showAfterClosing(.trash, close: onClose)
+                store.openStorageSheetAfterClosing(close: onClose)
             } else {
                 onClose()
             }
@@ -985,9 +991,40 @@ private struct EditorTitleBar: View {
                 }
             }
             if model.hasCanvas, !isCompact, !narrow {
-                BarButton(label: "Share", id: "editor.share", action: onShare) {
-                    Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
+                InkMenuButton {
+                    InkMenuItemButton(action: onShare) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("editor.share.file")
+                    InkMenuItemButton {
+                        if ItemLink.copy(path: model.notebookPath, page: model.currentPage?.id) != nil {
+                            model.toast = EditorToast(message: L10n.tr("Link copied"))
+                        }
+                    } label: {
+                        Label("Copy link to this item", systemImage: "link")
+                    }
+                    .accessibilityIdentifier("editor.share.copyLink")
+                    InkMenuItemButton {
+                        model.canvasSheet = .exportPage
+                    } label: {
+                        Label("Export this page…", systemImage: "doc.badge.arrow.up")
+                    }
+                    .accessibilityIdentifier("editor.share.exportPage")
+                    InkMenuItemButton {
+                        model.canvasSheet = .export
+                    } label: {
+                        Label("Export…", systemImage: "arrow.up.doc")
+                    }
+                    .accessibilityIdentifier("editor.share.export")
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text("Share"))
+                .accessibilityIdentifier("editor.share")
             }
             if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
                 // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
@@ -1316,7 +1353,16 @@ private struct EditorTitleBar: View {
         if model.hasCanvas, isCompact || narrow {
             notebook.append(MoreRow(id: "editor.share", title: Text("Share"), symbol: "square.and.arrow.up.on.square", kind: .action(onShare)))
         }
+        if !model.notebookPath.isEmpty {
+            notebook.append(MoreRow(id: "editor.copyLink", title: Text("Copy link to this item"), symbol: "link", kind: .action {
+                if ItemLink.copy(path: model.notebookPath, page: model.currentPage?.id) != nil {
+                    model.toast = EditorToast(message: L10n.tr("Link copied"))
+                }
+            }))
+        }
         if model.hasCanvas {
+            notebook.append(MoreRow(id: "editor.exportThisPage", title: Text("Export this page…"), symbol: "doc.badge.arrow.up",
+                                    kind: .action { model.canvasSheet = .exportPage }))
             notebook.append(MoreRow(id: "editor.exportPDF", title: Text("Export…"), symbol: "square.and.arrow.up",
                                     kind: .action { model.canvasSheet = .export }))
         }
@@ -1527,14 +1573,28 @@ private struct EditorPageHooks: ViewModifier {
 
     func body(content: Content) -> some View {
         let _ = EditorBodies.ran(.pageHooks)
+        let synced: WorkspaceScrollSync? = pane?.syncedScroll
         content
             .onChange(of: model.currentPage?.id, initial: true) { _, id in
                 if let pane {
                     pane.onPage(id)
+                    if let id, let idx = model.pages.firstIndex(where: { $0.id == id }), model.pages.count > 1 {
+                        pane.onScrollFraction?(Double(idx) / Double(model.pages.count - 1))
+                    }
                 } else {
                     store?.notePosition(pageID: id)
                 }
                 model.reportPresence()
+            }
+            .onChange(of: synced) { _, sync in
+                guard let sync, let tabID = pane?.tabID, sync.sourceTabID != tabID, model.pages.count > 1 else { return }
+                let maxIndex = model.pages.count - 1
+                let scaled = (sync.fraction * Double(maxIndex)).rounded()
+                let targetIndex = min(max(Int(scaled), 0), maxIndex)
+                let targetID = model.pages[targetIndex].id
+                if model.currentPage?.id != targetID {
+                    model.canvasOpenPage(targetID)
+                }
             }
             .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
                 model.showAuthors(store?.showAuthors ?? false)

@@ -21,6 +21,7 @@ struct BackupSettingsView: View {
     @State private var confirmsDisconnect = false
     @State private var sheet: Sheet?
     @State private var picksFolder = false
+    @State private var showsStorage = false
     /// Export the whole library (flow 8, export-library): the library's exporter.
     @State private var exchange = ExchangeController()
 
@@ -46,6 +47,7 @@ struct BackupSettingsView: View {
                 encryptSection
                 if config.isFolder { folderSection }
                 restoreSection
+                storageSection
                 exportSection
                 disconnectSection
                 // Flow 8: the core's default is a backup every day; encryption
@@ -59,6 +61,7 @@ struct BackupSettingsView: View {
                 introSection
                 WebDavSignInForm(confirmTitle: "Connect", isBusy: isConnecting, error: message, onSignedIn: connect)
                 folderSection
+                storageSection
                 exportSection
             }
         }
@@ -81,6 +84,11 @@ struct BackupSettingsView: View {
                 InkAlertAction(config.isFolder ? Text("Stop backing up") : Text("Disconnect"), role: .destructive, action: disconnect),
             ]
         )
+        .sheet(isPresented: $showsStorage) {
+            StorageSheet()
+                .environment(store)
+                .inkThemed()
+        }
         .sheet(item: $sheet) { sheet in
             if let backend = store.backend {
                 switch sheet {
@@ -337,6 +345,29 @@ struct BackupSettingsView: View {
 
     /// Flow 8 (export-library): the whole library in one .zip, with each
     /// note's history, to the share sheet.
+    private var storageSection: some View {
+        Section {
+            InkTapArea(inList: true) {
+                showsStorage = true
+            } label: {
+                HStack {
+                    SettingLabel(
+                        Text("Free up space"),
+                        detail: Text("Inspect Inkstead's cache and largest items")
+                    )
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Image(systemName: "internaldrive")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("backup.freeUpSpace")
+        } header: {
+            Text("Storage")
+        }
+    }
+
     @ViewBuilder private var exportSection: some View {
         if store.backend is ExchangeBackend {
             Section {

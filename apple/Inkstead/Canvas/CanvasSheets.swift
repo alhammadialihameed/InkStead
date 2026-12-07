@@ -358,11 +358,16 @@ struct LinkedFromSheet: View {
 
 struct ExportSheet: View {
     let model: NotebookEditorModel
-    @State private var allPages = true
+    @State private var allPages: Bool
     @State private var chosenLayers: Set<String> = []
     @State private var tape = true
     @State private var result: URL?
     @Environment(\.dismiss) private var dismiss
+
+    init(model: NotebookEditorModel, initialAllPages: Bool = true) {
+        self.model = model
+        _allPages = State(initialValue: initialAllPages)
+    }
 
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
 

@@ -108,6 +108,9 @@ final class LibraryStore {
     /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
     /// closing.
     private(set) var sectionAfterClose: LibrarySection?
+    /// Flow 13: "Free up space" storage sheet (Inkstead's cache, Largest items).
+    var showsStorageSheet = false
+    private(set) var storageSheetAfterClose = false
     /// The import sheet of flow 1, while it shows.
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
@@ -709,8 +712,24 @@ final class LibraryStore {
         }
     }
 
+    /// Flow 13: opens the "Free up space" sheet once the open items cover has dismissed.
+    func openStorageSheetAfterClosing(close: () -> Void) {
+        let covered = presented != nil
+        if covered { storageSheetAfterClose = true }
+        close()
+        if covered {
+            closePresented()
+        } else {
+            showsStorageSheet = true
+        }
+    }
+
     /// The open items' cover has gone: a place asked for while it closed is shown now.
     func openItemsClosed() {
+        if storageSheetAfterClose {
+            storageSheetAfterClose = false
+            showsStorageSheet = true
+        }
         guard let section = sectionAfterClose else { return }
         sectionAfterClose = nil
         sectionRequest = section

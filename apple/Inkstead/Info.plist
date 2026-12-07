@@ -24,7 +24,26 @@
 	<array>
 		<string>_inkstead._tcp</string>
 	</array>
-	<!-- M6: links from the widgets and Shortcuts (inkstead://capture, inkstead://daily, inkstead://tasks). -->
+	<!-- M6: links from the widgets and Shortcuts (inkstead://capture, inkstead://daily, inkstead://tasks, inkstead://open). -->
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>org.inkstead.app.action.newHandwrittenNote</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>New handwritten note</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>pencil.tip.crop.circle</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>org.inkstead.app.action.newVoiceNote</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>New voice note</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>mic</string>
+		</dict>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

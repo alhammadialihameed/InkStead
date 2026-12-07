@@ -10,6 +10,12 @@ struct WorkspacePaneContext {
     /// More › Open side by side (flow 2 `e2-narrow`): choose what opens beside this tab. Nil when
     /// the window is too narrow for side by side.
     var onOpenBeside: (() -> Void)?
+    /// Flow 13 ("Scroll together"): report normalized scroll/page progress (0...1) to the split partner.
+    var onScrollFraction: ((Double) -> Void)?
+    /// Flow 13 ("Scroll together"): latest scroll progress broadcast by the split partner.
+    var syncedScroll: WorkspaceScrollSync?
+    /// The tab's id so an editor knows whether `syncedScroll` came from its partner.
+    var tabID: UUID?
 }
 
 private struct WorkspacePaneKey: EnvironmentKey {
@@ -71,7 +77,8 @@ struct WorkspaceScreen: View {
                     switcherBeside = beside
                     showsSwitcher = true
                 },
-                onClose: close
+                onClose: close,
+                onCloseAll: closeAll
             )
             GeometryReader { geo in
                 panes(in: geo.size)
@@ -115,6 +122,8 @@ struct WorkspaceScreen: View {
                         .clipped()
                     WorkspaceDivider(
                         width: dividerWidth,
+                        scrollTogether: workspace.scrollTogether,
+                        onToggleScrollTogether: workspace.toggleScrollTogether,
                         onSwap: workspace.swapSides,
                         onCloseSplit: workspace.closeSplit,
                         onDrag: { x in dragRatio = Self.ratio(x: x, width: size.width, divider: dividerWidth) },
@@ -141,12 +150,20 @@ struct WorkspaceScreen: View {
     }
 
     private func editor(_ tab: OpenTab) -> some View {
-        WorkspaceTabEditor(tab: tab, startPage: workspace.page(of: tab), onClose: { close(tab.id) },
-                           onOpenBeside: allowsSplit && workspace.split == nil ? {
-                               workspace.activate(tab.id)
-                               switcherBeside = true
-                               showsSwitcher = true
-                           } : nil) { page in
+        WorkspaceTabEditor(
+            tab: tab,
+            startPage: workspace.page(of: tab),
+            onClose: { close(tab.id) },
+            onOpenBeside: allowsSplit && workspace.split == nil ? {
+                workspace.activate(tab.id)
+                switcherBeside = true
+                showsSwitcher = true
+            } : nil,
+            onScrollFraction: { fraction in
+                workspace.reportScroll(from: tab.id, fraction: fraction)
+            },
+            syncedScroll: workspace.scrollTogether ? workspace.syncedScroll : nil
+        ) { page in
             workspace.notePage(tab.id, page: page)
             if tab.id == workspace.activeID { store.notePosition(pageID: page) }
         }
@@ -155,6 +172,11 @@ struct WorkspaceScreen: View {
 
     private func close(_ id: UUID) {
         if !workspace.close(id) { onEmpty() }
+    }
+
+    private func closeAll() {
+        workspace.closeAll()
+        onEmpty()
     }
 
     // MARK: The floating window
@@ -207,6 +229,8 @@ private struct WorkspaceTabEditor: View {
     let startPage: String?
     let onClose: () -> Void
     var onOpenBeside: (() -> Void)?
+    var onScrollFraction: ((Double) -> Void)?
+    var syncedScroll: WorkspaceScrollSync?
     let onPage: (String?) -> Void
 
     @Environment(LibraryStore.self) private var store
@@ -264,7 +288,14 @@ private struct WorkspaceTabEditor: View {
                 EmptyView()
             }
         }
-        .environment(\.workspacePane, WorkspacePaneContext(path: tab.path, onPage: onPage, onOpenBeside: onOpenBeside))
+        .environment(\.workspacePane, WorkspacePaneContext(
+            path: tab.path,
+            onPage: onPage,
+            onOpenBeside: onOpenBeside,
+            onScrollFraction: onScrollFraction,
+            syncedScroll: syncedScroll,
+            tabID: tab.id
+        ))
     }
 }
 
@@ -304,10 +335,13 @@ private struct WorkspaceTabStrip: View {
     /// Opens the quick switcher; true to show the choice beside the front tab.
     let onNew: (Bool) -> Void
     let onClose: (UUID) -> Void
+    let onCloseAll: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(LibraryStore.self) private var store
     @Environment(\.inksteadWindow) private var window
+    @State private var groupingTabIDs: [UUID]?
+    @State private var groupName = ""
 
     /// M9: moves a tab to a window of its own (like Android's "Open in New Window").
     private func openInNewWindow(_ tab: OpenTab) {
@@ -333,17 +367,81 @@ private struct WorkspaceTabStrip: View {
             if allowsSplit {
                 splitControls
             }
+            if workspace.tabs.count > 1 {
+                tabsMenu
+            }
             stripButton(WSL.tr("New tab"), symbol: "plus", id: "workspace.new") { onNew(false) }
         }
         .padding(.horizontal, Tokens.Spacing.s2)
         .frame(height: Tokens.Size.hitTarget + Tokens.Spacing.s1)
         .background(colors.surfaceSunken)
         .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+        .inkAlert(
+            Text(verbatim: WSL.tr("Group notes")),
+            isPresented: Binding(get: { groupingTabIDs != nil }, set: { if !$0 { groupingTabIDs = nil; groupName = "" } }),
+            message: Text(verbatim: WSL.tr("Give this group of open tabs a name.")),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { groupName = "" },
+                InkAlertAction(
+                    Text(verbatim: WSL.tr("Group notes")),
+                    isEnabled: !groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ) { [ids = groupingTabIDs, name = groupName] in
+                    if let ids { _ = workspace.groupTabs(ids, named: name) }
+                    groupName = ""
+                },
+            ],
+            field: AnyView(InkTextField(Text(verbatim: WSL.tr("Group name")), text: $groupName))
+        )
+    }
+
+    private var tabsMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton {
+                groupName = ""
+                groupingTabIDs = workspace.tabs.map(\.id)
+            } label: {
+                Label(WSL.tr("Group notes"), systemImage: "folder.badge.plus")
+            }
+            .accessibilityIdentifier("workspace.groupNotes")
+            if !workspace.groups.isEmpty {
+                Divider()
+                ForEach(workspace.groups) { group in
+                    InkMenuItemButton {
+                        workspace.ungroup(group.id)
+                    } label: {
+                        Label(WSL.tr("Ungroup") + " \(group.name)", systemImage: "folder.badge.minus")
+                    }
+                }
+            }
+            Divider()
+            InkMenuItemButton(role: .destructive, action: onCloseAll) {
+                Label(WSL.tr("Close all tabs"), systemImage: "xmark.circle")
+            }
+            .accessibilityIdentifier("workspace.closeAll")
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.body.weight(.medium))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(verbatim: WSL.tr("Tab options")))
+        .accessibilityIdentifier("workspace.tabsMenu")
     }
 
     @ViewBuilder
     private var splitControls: some View {
         if workspace.split != nil {
+            InkTapArea(action: workspace.toggleScrollTogether) {
+                Image(systemName: workspace.scrollTogether ? "link.circle.fill" : "link.circle")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(workspace.scrollTogether ? colors.accent : colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: WSL.tr("Scroll together")))
+            .accessibilityAddTraits(workspace.scrollTogether ? .isSelected : [])
+            .accessibilityIdentifier("workspace.scrollTogether")
             stripButton(WSL.tr("Swap sides"), symbol: "arrow.left.arrow.right", id: "workspace.swap", action: workspace.swapSides)
             stripButton(WSL.tr("Close split view"), symbol: "rectangle", id: "workspace.unsplit", action: workspace.closeSplit)
         } else {
@@ -369,9 +467,19 @@ private struct WorkspaceTabStrip: View {
         let isActive = tab.id == workspace.activeID
         let isBeside = tab.id == workspace.splitID
         let isFloating = tab.id == workspace.pipID
+        let group = workspace.group(for: tab.path)
         return HStack(spacing: Tokens.Spacing.s1) {
             InkTapArea { workspace.activate(tab.id) } label: {
                 HStack(spacing: Tokens.Spacing.s1) {
+                    if let group {
+                        Text(verbatim: group.name)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(colors.onAccentContainer)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(colors.accentContainer))
+                            .lineLimit(1)
+                    }
                     Image(systemName: tab.symbol)
                         .font(.footnote)
                         .foregroundStyle(isActive ? colors.accent : colors.onSurfaceMuted)
@@ -410,9 +518,17 @@ private struct WorkspaceTabStrip: View {
                 if InksteadWindows.canOpen {
                     InkMenuItemButton(WSL.tr("Open in New Window")) { openInNewWindow(tab) }
                 }
+                InkMenuItemButton(WSL.tr("Group notes")) {
+                    groupName = ""
+                    groupingTabIDs = [tab.id]
+                }
+                if group != nil {
+                    InkMenuItemButton(WSL.tr("Remove from group")) { workspace.removeTabFromGroup(tab.id) }
+                }
                 InkMenuItemButton(WSL.tr("Close tab")) { onClose(tab.id) }
                 if workspace.tabs.count > 1 {
                     InkMenuItemButton(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
+                    InkMenuItemButton(WSL.tr("Close all tabs")) { onCloseAll() }
                 }
             }
             // Close on the open tab only, as Safari's tabs (ws-tabs); the others close from their menu or VoiceOver.
@@ -452,9 +568,33 @@ private struct WorkspaceTabStrip: View {
                 }
                 .accessibilityIdentifier("workspace.tab.newWindow")
             }
+            InkMenuItemButton {
+                groupName = ""
+                groupingTabIDs = [tab.id]
+            } label: {
+                Label(WSL.tr("Group notes"), systemImage: "folder.badge.plus")
+            }
+            if !workspace.groups.isEmpty {
+                ForEach(workspace.groups) { existing in
+                    if existing.id != group?.id {
+                        InkMenuItemButton { workspace.addTab(tab.id, toGroup: existing.id) } label: {
+                            Label(existing.name, systemImage: "folder")
+                        }
+                    }
+                }
+            }
+            if group != nil {
+                InkMenuItemButton { workspace.removeTabFromGroup(tab.id) } label: {
+                    Label(WSL.tr("Remove from group"), systemImage: "folder.badge.minus")
+                }
+            }
+            Divider()
             InkMenuItemButton { onClose(tab.id) } label: { Label(WSL.tr("Close tab"), systemImage: "xmark") }
             if workspace.tabs.count > 1 {
                 InkMenuItemButton { workspace.closeOthers(tab.id) } label: { Label(WSL.tr("Close other tabs"), systemImage: "xmark.square") }
+                InkMenuItemButton(role: .destructive, action: onCloseAll) {
+                    Label(WSL.tr("Close all tabs"), systemImage: "xmark.circle")
+                }
             }
         }
         // M9: dragged to the edge of the screen, the tab moves to a new window.
@@ -480,6 +620,8 @@ private struct WorkspaceTabStrip: View {
 
 private struct WorkspaceDivider: View {
     let width: CGFloat
+    let scrollTogether: Bool
+    let onToggleScrollTogether: () -> Void
     let onSwap: () -> Void
     let onCloseSplit: () -> Void
     /// The finger's x in the panes' coordinates.
@@ -513,6 +655,9 @@ private struct WorkspaceDivider: View {
                 }
         )
         .contextMenu {
+            InkMenuItemButton(action: onToggleScrollTogether) {
+                Label(WSL.tr("Scroll together"), systemImage: scrollTogether ? "checkmark" : "link")
+            }
             InkMenuItemButton(action: onSwap) { Label(WSL.tr("Swap sides"), systemImage: "arrow.left.arrow.right") }
             InkMenuItemButton(action: onCloseSplit) { Label(WSL.tr("Close split view"), systemImage: "rectangle") }
         }

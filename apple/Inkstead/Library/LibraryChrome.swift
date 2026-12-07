@@ -312,6 +312,23 @@ private struct LibraryChrome: ViewModifier {
             }
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                ManyErrorsBanner(queue: AppErrorQueue.shared)
+            }
+            .sheet(isPresented: Binding(
+                get: { AppErrorQueue.shared.showsList },
+                set: { AppErrorQueue.shared.showsList = $0 }
+            )) {
+                ErrorListSheet(queue: AppErrorQueue.shared) {
+                    store.show(L10n.tr("Details copied"))
+                }
+                .inkThemed()
+            }
+            .sheet(isPresented: $store.showsStorageSheet) {
+                StorageSheet()
+                    .environment(store)
+                    .inkThemed()
+            }
             // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
             .inkAlert(
                 Text("Something went wrong"),
@@ -320,7 +337,14 @@ private struct LibraryChrome: ViewModifier {
                     set: { if !$0 { store.errorMessage = nil } }
                 ),
                 message: Text(verbatim: store.errorMessage ?? ""),
-                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+                actions: [
+                    InkAlertAction(Text("Copy details")) {
+                        let details = ErrorDetails.format(message: store.errorMessage ?? "")
+                        ErrorDetails.copy(details)
+                        store.show(L10n.tr("Details copied"))
+                    },
+                    InkAlertAction(Text("OK"), role: .cancel),
+                ]
             )
             .inkAlert(
                 Text(verbatim: NotebookImportL10n.tr("Notebook imported")),

@@ -930,6 +930,7 @@ private struct MarkdownTitleBar: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(LibraryStore.self) private var store: LibraryStore?
     @State private var aiState = AIState()
 
     /// The views as a menu on a phone and at the accessibility text sizes,
@@ -1018,12 +1019,34 @@ private struct MarkdownTitleBar: View {
                 barDivider
             }
             if !isCompact, let url = model.library.fileURL(for: model.path) {
-                ShareLink(item: url) {
+                InkMenuButton {
+                    ShareLink(item: url) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    InkMenuItemButton {
+                        if ItemLink.copy(path: model.path) != nil {
+                            ToastCenter.post(L10n.tr("Link copied"))
+                        }
+                    } label: {
+                        Label("Copy link to this item", systemImage: "link")
+                    }
+                    .accessibilityIdentifier("markdown.share.copyLink")
+                    InkMenuItemButton {
+                        model.saveNow()
+                        if let store {
+                            exchange.export(model.path, as: .pdf, withHistory: false, store: store)
+                        }
+                    } label: {
+                        Label("Export this page…", systemImage: "doc.badge.arrow.up")
+                    }
+                    .accessibilityIdentifier("markdown.share.exportPage")
+                } label: {
                     Image(systemName: "square.and.arrow.up")
                         .foregroundStyle(colors.onSurface)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 }
                 .accessibilityLabel(Text("Share"))
+                .accessibilityIdentifier("markdown.share")
             }
             InkMenuButton {
                 if isCompact && model.editorMode == .advanced {
@@ -1041,6 +1064,23 @@ private struct MarkdownTitleBar: View {
                 }
                 InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
                 InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
+                InkMenuItemButton {
+                    if ItemLink.copy(path: model.path) != nil {
+                        ToastCenter.post(L10n.tr("Link copied"))
+                    }
+                } label: {
+                    Label("Copy link to this item", systemImage: "link")
+                }
+                .accessibilityIdentifier("markdown.more.copyLink")
+                InkMenuItemButton {
+                    model.saveNow()
+                    if let store {
+                        exchange.export(model.path, as: .pdf, withHistory: false, store: store)
+                    }
+                } label: {
+                    Label("Export this page…", systemImage: "doc.badge.arrow.up")
+                }
+                .accessibilityIdentifier("markdown.more.exportPage")
                 ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
                 Divider()
                 InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
