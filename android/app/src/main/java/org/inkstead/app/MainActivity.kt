@@ -96,10 +96,12 @@ class MainActivity : AppCompatActivity() {
             val scaled = remember(density, settings.textScale) {
                 Density(density.density, org.inkstead.app.ui.TextScale.fontScale(density.fontScale, settings.textScale))
             }
+            val appLock = remember { org.inkstead.app.encryption.AppLockController.of(this) }
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
                 LocalActivityPhotoCapture provides camera,
                 LocalWindowTint provides tint,
+                org.inkstead.app.design.LocalAppLocked provides appLock.locked,
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
             ) {

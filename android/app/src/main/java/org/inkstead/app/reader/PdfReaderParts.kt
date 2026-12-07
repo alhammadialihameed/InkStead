@@ -207,6 +207,9 @@ internal object PageImages {
             putExtra(Intent.EXTRA_STREAM, uri(context, file))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+            runCatching { context.startActivity(chooser) }
+        }
     }
 }

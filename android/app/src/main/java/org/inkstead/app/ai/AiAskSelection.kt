@@ -79,7 +79,7 @@ fun AskSelectionCard(state: AskState, onClose: () -> Unit, onPutOnPage: (String)
     }
     if (compact) {
         InkBottomSheet(onDismissRequest = onClose) { card(Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4)) }
-    } else {
+    } else if (!org.inkstead.app.design.LocalAppLocked.current) {
         val offset = with(LocalDensity.current) { IntOffset(-24.dp.roundToPx(), 96.dp.roundToPx()) }
         Popup(
             alignment = Alignment.TopEnd,

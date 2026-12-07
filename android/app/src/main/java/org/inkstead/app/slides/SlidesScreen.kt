@@ -166,12 +166,17 @@ private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier)
 }
 
 /** The slide on an external display (MD-20): only the slide, full screen. */
-class SlidePresentation(context: Context, display: Display) : Presentation(context, display) {
+class SlidePresentation(
+    context: Context,
+    display: Display,
+    private val secure: Boolean = false,
+) : Presentation(context, display) {
     private var web: WebView? = null
     private var pending: Pair<SlideDeck, Int>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (secure) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val view = slideWebView(context)
         view.setBackgroundColor(SlidesDark.surfaceSunken.toArgb())
         setContentView(view)
@@ -244,14 +249,19 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     }
 
     // External display: a Presentation on the first presentation display.
+    // Follows the app lock (UI-26): dismissed while locked and never attached until unlocked.
     val presentation = remember { mutableStateOf<SlidePresentation?>(null) }
     val external = settings[KnowledgeSettings.PRESENT_ON_EXTERNAL] != "never"
-    DisposableEffect(external) {
+    val appLock = remember(context) { org.inkstead.app.encryption.AppLockController.of(context) }
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
+    val showExternal = org.inkstead.app.encryption.AppLockGuards.canShowExternalDisplay(external, appLocked)
+    val secureExternal = appLock.hidesInAppSwitcher
+    DisposableEffect(showExternal, secureExternal) {
         val displays = context.getSystemService(DisplayManager::class.java)
         fun attach() {
-            if (!external || presentation.value != null) return
+            if (!showExternal || presentation.value != null) return
             val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull() ?: return
-            val p = runCatching { SlidePresentation(context, display).also { it.show() } }.getOrNull()
+            val p = runCatching { SlidePresentation(context, display, secure = secureExternal).also { it.show() } }.getOrNull()
             presentation.value = p
         }
         val listener = object : DisplayManager.DisplayListener {
@@ -265,8 +275,10 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
             }
             override fun onDisplayChanged(displayId: Int) = Unit
         }
-        attach()
-        displays?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        if (showExternal) {
+            attach()
+            displays?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        }
         onDispose {
             displays?.unregisterDisplayListener(listener)
             presentation.value?.let { runCatching { it.dismiss() } }

@@ -919,7 +919,10 @@ fun shareFile(context: android.content.Context, file: File, mime: String): Boole
         putExtra(android.content.Intent.EXTRA_STREAM, uri)
         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(android.content.Intent.createChooser(send, null))
+    val chooser = android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+        runCatching { context.startActivity(chooser) }
+    }
 }.isSuccess
 
 /** A file name for an export from the notebook's title. */

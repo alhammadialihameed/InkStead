@@ -354,8 +354,9 @@ private fun SyncOn(
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
     var askPairing by remember { mutableStateOf(false) }
-    if (askPairing) PairingRequestDialog(repository) { askPairing = false }
+    if (askPairing && !appLocked) PairingRequestDialog(repository) { askPairing = false }
     // "Last seen" changes with every contact, over the server or the same Wi-Fi, and not every
     // contact announces a status change: read the list again on each status and every little while.
     LaunchedEffect(status, reload) {
@@ -380,9 +381,11 @@ private fun SyncOn(
                     SectionTitle(stringResource(R.string.sync_devices))
                     Card {
                         // A device that asked to join and still waits comes first; it opens the same question.
-                        repository.pairingRequest?.let { request ->
-                            WaitingDeviceRow(request.deviceName) { askPairing = true }
-                            HorizontalDivider(color = ink.outline)
+                        if (!appLocked) {
+                            repository.pairingRequest?.let { request ->
+                                WaitingDeviceRow(request.deviceName) { askPairing = true }
+                                HorizontalDivider(color = ink.outline)
+                            }
                         }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
