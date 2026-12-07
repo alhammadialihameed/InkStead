@@ -27,9 +27,9 @@ object SlidesPrinter {
     private const val TIMEOUT_MS = 20_000L
 
     @SuppressLint("SetJavaScriptEnabled")
-    suspend fun print(context: Context, deck: SlideDeck, out: File): Boolean {
+    suspend fun print(context: Context, deck: SlideDeck, out: File, scrolling: Boolean = false): Boolean {
         val math = deck.slides.any { it.html.contains("class=\"math") }
-        val html = SlideHtml.document(deck, READING_FONT_CSS, if (math) KATEX_CSS else null)
+        val html = SlideHtml.document(deck, READING_FONT_CSS, if (math) KATEX_CSS else null, scrolling)
         val (w, h) = SlideHtml.pageMils(deck.aspect)
         val attributes = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize("inkstead-slides", "Slides", w, h))

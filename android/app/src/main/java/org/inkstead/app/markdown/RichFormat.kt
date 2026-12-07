@@ -57,7 +57,9 @@ fun RichFormatButtons(
         BarDivider()
         Box {
             RichButton(R.drawable.ic_info, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
-            CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
+            CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type, folded ->
+                onAction { BlockInsert.callout(it, type, folded) }
+            }
         }
         RichButton(R.drawable.ic_code, stringResource(R.string.kb_insert_code), "insertCode") { onAction { BlockInsert.code(it, "") } }
         RichButton(R.drawable.ic_kb_math, stringResource(R.string.format_math), "insertMath") { onAction(BlockInsert::math) }
@@ -88,14 +90,21 @@ fun BarDivider() {
 }
 
 @Composable
-private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String, Boolean) -> Unit) {
     val ink = LocalInkColors.current
     // The design's six first, each with its syntax; the rest under "More types…" (Ali 2026-11-26, M6).
     val choices = calloutChoices(env)
     val firstSix = MAIN_CALLOUTS.mapNotNull { name -> choices.firstOrNull { it.name.equals(name, ignoreCase = true) } }
     var all by remember(expanded) { mutableStateOf(false) }
+    var folded by remember(expanded) { mutableStateOf(false) }
     val shown = if (all) firstSix + choices.filter { it !in firstSix } else firstSix
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.md_callout_foldable)) },
+            trailingIcon = { org.inkstead.inkdesign.InkSwitch(checked = folded, onCheckedChange = null) },
+            onClick = { folded = !folded },
+            modifier = Modifier.testTag("calloutFoldable").semantics { selected = folded },
+        )
         shown.forEach { type ->
             val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
             val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
@@ -107,7 +116,7 @@ private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit
                     androidx.compose.foundation.layout.Column {
                         Text(Callouts.defaultTitle(type.name))
                         Text(
-                            "> [!${type.name.lowercase()}]",
+                            "> [!${type.name.lowercase()}]${if (folded) "-" else ""}",
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                             color = ink.onSurfaceMuted,
                         )
@@ -115,7 +124,7 @@ private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit
                 },
                 onClick = {
                     onDismiss()
-                    onPick(type.name)
+                    onPick(type.name, folded)
                 },
                 modifier = Modifier.testTag("callout-${type.name}"),
             )
@@ -143,6 +152,7 @@ fun InsertMenuButton(
     notePath: String,
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTemplate: () -> Unit,
+    onEmbed: () -> Unit,
     /** Opens the menu as if tapped ("/" at the start of a line, M9); [onOpened] clears the request. */
     openNow: Boolean = false,
     onOpened: () -> Unit = {},
@@ -182,9 +192,12 @@ fun InsertMenuButton(
             item(R.drawable.ic_code, R.string.kb_insert_code, "menuCode") { onAction { BlockInsert.code(it, "") } }
             item(R.drawable.ic_kb_diagram, R.string.kb_insert_diagram, "menuDiagram") { onAction(BlockInsert::mermaid) }
             item(R.drawable.ic_kb_columns, R.string.kb_insert_columns, "menuColumns") { onAction { BlockInsert.columns(it, 2) } }
+            item(R.drawable.ic_link, R.string.md_insert_embed, "menuEmbed", onEmbed)
             item(R.drawable.ic_kb_template, R.string.kb_insert_template, "menuTemplate", onTemplate)
         }
-        CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
+        CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type, folded ->
+            onAction { BlockInsert.callout(it, type, folded) }
+        }
     }
 }
 

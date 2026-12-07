@@ -80,20 +80,30 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
-/** A template in the gallery; [item] is null for Blank. */
-class GalleryTemplate(val item: LibraryItem?, val source: String, val category: String?)
+internal class GalleryTemplate(
+    val item: LibraryItem?,
+    val source: String,
+    val category: String?,
+    val starter: BuiltInStarter? = null,
+) {
+    val key: String get() = item?.path ?: "\u0000${starter?.name.orEmpty()}"
+    val isBlank: Boolean get() = item == null && starter == null
+}
+
+@Composable
+private fun GalleryTemplate.label(): String = item?.name ?: stringResource(starter?.label ?: R.string.f3_gallery_blank)
 
 /**
  * "New note" (flow 3, Templates A1): category chips, a grid of template cards with a small
  * preview, and beside it the chosen template's source with its fields in the accent. [onUse]
- * gets the template (null for Blank) and whether it becomes the folder's default.
+ * gets the template and whether it becomes the folder's default.
  */
 @Composable
-fun NewNoteGallery(
+internal fun NewNoteGallery(
     repository: InkRepository,
     folder: String,
     onDismiss: () -> Unit,
-    onUse: (LibraryItem?, Boolean) -> Unit,
+    onUse: (GalleryTemplate, Boolean) -> Unit,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -101,6 +111,10 @@ fun NewNoteGallery(
     val templatesFolder = remember { settings[KnowledgeSettings.TEMPLATES_FOLDER] }
     val folderDefault = remember(folder) { settings.folderTemplate(folder) }
     val blank = remember { GalleryTemplate(null, "# {{title}}\n", null) }
+    val starters = BuiltInStarter.entries.map { starter ->
+        val source = starter.source("{{title}}", stringResource(starter.body))
+        remember(starter, source) { GalleryTemplate(null, source, null, starter) }
+    }
     var templates by remember { mutableStateOf<List<GalleryTemplate>?>(null) }
     LaunchedEffect(repository) {
         templates = runCatching {
@@ -110,16 +124,18 @@ fun NewNoteGallery(
             }
         }.getOrDefault(emptyList())
     }
-    val all = listOf(blank) + templates.orEmpty()
+    val all = listOf(blank) + templates.orEmpty() + starters
     val categories = remember(templates) { TemplateGallery.categories(templates.orEmpty().map { it.item!!.path }, templatesFolder) }
     var category by remember { mutableStateOf<String?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(templates) {
-        if (chosen == null) chosen = templates?.firstOrNull { it.item?.path == folderDefault }?.item?.path ?: ""
+        if (chosen == null && templates != null) {
+            chosen = templates?.firstOrNull { it.item?.path == folderDefault }?.key ?: blank.key
+        }
     }
-    val current = all.firstOrNull { (it.item?.path ?: "") == chosen } ?: blank
+    val current = all.firstOrNull { it.key == chosen } ?: blank
     var makeDefault by remember(current) { mutableStateOf(current.item != null && current.item.path == folderDefault) }
-    val shown = all.filter { category == null || it.item == null || it.category == category }
+    val shown = all.filter { category == null || it.isBlank || it.category == category }
 
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -176,8 +192,8 @@ fun NewNoteGallery(
                                 verticalArrangement = Arrangement.spacedBy(Spacing.s3),
                                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false).testTag("galleryGrid"),
                             ) {
-                                items(shown, key = { it.item?.path ?: "" }) { t ->
-                                    TemplateCard(t, selected = t === current) { chosen = t.item?.path ?: "" }
+                                items(shown, key = { it.key }) { t ->
+                                    TemplateCard(t, selected = t === current) { chosen = t.key }
                                 }
                             }
                         }
@@ -200,7 +216,7 @@ fun NewNoteGallery(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = Spacing.s3),
                     ) {
-                        if (folder.isNotEmpty() || folderDefault != null) {
+                        if (current.item != null && (folder.isNotEmpty() || folderDefault != null)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -220,7 +236,11 @@ fun NewNoteGallery(
                             Spacer(Modifier.weight(1f))
                         }
                         InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("galleryCancel"))
-                        InkButton(stringResource(R.string.f3_gallery_use), { onUse(current.item, makeDefault) }, modifier = Modifier.testTag("galleryUse"))
+                        InkButton(
+                            stringResource(if (current.isBlank) R.string.md_start_blank else R.string.f3_gallery_use),
+                            { onUse(current, makeDefault) },
+                            modifier = Modifier.testTag("galleryUse"),
+                        )
                     }
                 }
             }
@@ -250,8 +270,8 @@ private fun CategoryChip(text: String, selected: Boolean, tag: String, onClick: 
 @Composable
 private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    val name = t.item?.name ?: stringResource(R.string.f3_gallery_blank)
-    val line = if (t.item == null) stringResource(R.string.f3_gallery_blank_line) else TemplateGallery.summary(t.source)
+    val name = t.label()
+    val line = if (t.isBlank) stringResource(R.string.f3_gallery_blank_line) else TemplateGallery.summary(t.source)
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier
@@ -266,7 +286,7 @@ private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> U
                 .background(ink.surfaceRaised, shape)
                 .padding(12.dp),
         ) {
-            if (t.item == null) {
+            if (t.isBlank) {
                 Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(22.dp).align(Alignment.Center))
             } else {
                 MiniPreview(TemplateGallery.preview(t.source))
@@ -323,7 +343,7 @@ private fun MiniPreview(lines: List<PreviewLine>) {
 @Composable
 private fun SourcePanel(t: GalleryTemplate, templatesFolder: String, modifier: Modifier) {
     val ink = LocalInkColors.current
-    val name = t.item?.name ?: stringResource(R.string.f3_gallery_blank)
+    val name = t.label()
     val count = TemplateGallery.fieldCount(t.source)
     val accent = ink.accent
     val accentBg = ink.accentContainer

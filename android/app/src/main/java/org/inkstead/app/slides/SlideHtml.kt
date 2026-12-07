@@ -55,31 +55,43 @@ html, body { margin: 0; padding: 0; background: ${t.background}; }
 """
 
     /** One slide filling the page (the view sizes the page to the slide's aspect). */
-    fun page(deck: SlideDeck, index: Int, fontCss: String, katexCss: String?, showNumber: Boolean = true): String {
+    fun page(deck: SlideDeck, index: Int, fontCss: String, katexCss: String?, showNumber: Boolean = true, scrolling: Boolean = false): String {
         val t = theme(deck.theme)
         val slide = deck.slides.getOrNull(index) ?: Slide(0, 0, "", "")
         val dir = if (deck.rtl) "rtl" else "ltr"
+        val scrollCss = if (scrolling) """
+.slide { height: auto; min-height: 100vh; overflow-y: auto; }
+.slide .content { position: static; display: block; padding: 6cqw 7cqw; }
+""" else ""
         return """<!doctype html><html dir="$dir"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${css(deck, t, fontCss, katexCss)}
 html, body { width: 100%; height: 100%; }
 .slide { width: 100vw; height: 100vh; }
-</style></head><body><div class="slide"><div class="content">${slide.html}</div>${if (showNumber) "<div class=\"number\">${index + 1}</div>" else ""}</div></body></html>"""
+$scrollCss
+</style></head><body><div class="slide"><div class="content">${slide.html}</div>${if (showNumber && !scrolling) "<div class=\"number\">${index + 1}</div>" else ""}</div></body></html>"""
     }
 
     /** Every slide, one per printed page, for the PDF export. */
-    fun document(deck: SlideDeck, fontCss: String, katexCss: String?): String {
+    fun document(deck: SlideDeck, fontCss: String, katexCss: String?, scrolling: Boolean = false): String {
         val t = theme(deck.theme)
         val dir = if (deck.rtl) "rtl" else "ltr"
         val ratio = ratio(deck.aspect)
         val (w, h) = pageMils(deck.aspect)
+        val layout = if (scrolling) """
+.slide { width: 100vw; overflow: visible; }
+.slide .content { position: static; display: block; padding: 6cqw 7cqw; }
+.number { display: none; }
+""" else """
+.slide { width: 100vw; height: calc(100vw / $ratio); page-break-after: always; break-after: page; }
+.slide:last-child { page-break-after: auto; break-after: auto; }
+"""
         val slides = deck.slides.withIndex().joinToString("\n") { (i, s) ->
             "<section class=\"slide\"><div class=\"content\">${s.html}</div><div class=\"number\">${i + 1}</div></section>"
         }
         return """<!doctype html><html dir="$dir"><head><meta charset="utf-8"><style>${css(deck, t, fontCss, katexCss)}
 @page { size: ${w / 1000.0}in ${h / 1000.0}in; margin: 0; }
-.slide { width: 100vw; height: calc(100vw / $ratio); page-break-after: always; break-after: page; }
-.slide:last-child { page-break-after: auto; break-after: auto; }
+$layout
 </style></head><body>$slides</body></html>"""
     }
 }
