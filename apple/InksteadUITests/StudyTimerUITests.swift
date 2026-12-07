@@ -22,35 +22,22 @@ final class StudyTimerUITests: XCTestCase {
 
     @MainActor
     func testTimerAndFocus() throws {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
-        let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed"]
-        // UI-15: past the first run, in a new library.
-        app.launchArguments += UITestLaunch.fresh(language: language)
-        UITestLaunch.silenceLogs(app)
-        app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
-        if PhoneLibrary.usesTabletShell(app) {
-            let study = SidebarList.row(app, "sidebar.study")
-            study.tap()
-        } else {
-            PhoneTabs.tab(app, 2).tap()
-        }
-        let timerButton = app.buttons["study.timer"].firstMatch
-        XCTAssertTrue(timerButton.waitForExistence(timeout: 10), "Study timer button not shown")
-        timerButton.tap()
+        let app = openTimer(language: language)
+        tapPreset("focus", in: app)
         allowNotifications()
 
-        // Study timer starts a focus block and opens the timer's panel (flow 6, F2).
+        // The focus preset starts a block in the timer's panel (flow 6, F2).
         let pause = app.buttons["timer.pause"].firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: 10), "timer panel not shown")
         sleep(2)
         shot("timer-running", app)
+        let pauseLabel = pause.label
         pause.tap()
         sleep(1)
+        XCTAssertNotEqual(pause.label, pauseLabel, "timer did not offer to resume")
         shot("timer-paused", app)
         pause.tap()
+        XCTAssertEqual(pause.label, pauseLabel, "timer did not resume")
         app.buttons["timer.panel.done"].firstMatch.tap()
         // The timer stays in Study's title bar and opens the panel again (F1).
         let pill = app.buttons["study.timerPill"].firstMatch
@@ -76,6 +63,65 @@ final class StudyTimerUITests: XCTestCase {
         shot("focus-review", app)
         leave.tap()
         XCTAssertTrue(app.buttons["study.flip"].firstMatch.exists)
+    }
+
+    @MainActor
+    func testTimerPresetsStartTheirOwnPhase() {
+        let app = openTimer(language: "en")
+        let presets = [
+            ("focus", "Focus 25", "left, Block 1 of 4"),
+            ("short-break", "Break 5", "left, Short break"),
+            ("long-break", "Long 15", "left, Long break"),
+            ("stopwatch", "Stopwatch", "elapsed, Stopwatch"),
+        ]
+        let pause = app.buttons["timer.pause"].firstMatch
+        let stop = app.buttons["timer.stop"].firstMatch
+        let skip = app.buttons["timer.skip"].firstMatch
+        for (preset, title, phase) in presets {
+            tapPreset(preset, in: app, title: title)
+            if preset == "focus" { allowNotifications() }
+
+            XCTAssertTrue(pause.waitForExistence(timeout: 5), "\(title) did not start")
+            let timer = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2} \(phase)"))
+                .firstMatch
+            XCTAssertTrue(timer.waitForExistence(timeout: 5), "\(title) did not start its own phase")
+            XCTAssertEqual(skip.exists, preset != "stopwatch")
+            stop.tap()
+        }
+        XCTAssertTrue(app.buttons["timer.preset.focus"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func openTimer(language: String) -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo.seed"]
+        // UI-15: past the first run, in a new library.
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
+        if PhoneLibrary.usesTabletShell(app) {
+            SidebarList.row(app, "sidebar.study").tap()
+        } else {
+            PhoneTabs.tab(app, 2).tap()
+        }
+        let timer = app.buttons["study.timer"].firstMatch
+        XCTAssertTrue(timer.waitForExistence(timeout: 10), "Study timer button not shown")
+        timer.tap()
+        return app
+    }
+
+    @MainActor
+    private func tapPreset(_ preset: String, in app: XCUIApplication, title: String? = nil) {
+        let button = app.buttons["timer.preset.\(preset)"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing timer preset: \(preset)")
+        if let title { XCTAssertEqual(button.label, title) }
+        if !button.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        button.tap()
     }
 
     /// The system's question for notifications: allow.
