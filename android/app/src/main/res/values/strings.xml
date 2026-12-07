@@ -88,6 +88,14 @@
     <string name="action_trash">Move to trash</string>
     <string name="move_title">Move “%1$s”</string>
     <string name="move_here">Move here</string>
+    <string name="move_title_to">Move to “%1$s”</string>
+    <string name="move_here_item">%1$s · %2$s · %3$s</string>
+    <string name="move_here_no_items">There are no items to move here.</string>
+    <string name="library_loading">Loading items…</string>
+    <string name="recent_clear">Clear recent</string>
+    <string name="library_name_used">“%1$s” is already used</string>
+    <string name="library_use_name">Use “%1$s”</string>
+    <string name="library_choose_name">Choose another name</string>
     <string name="move_up">Up one folder</string>
     <string name="move_no_folders">There are no folders yet.</string>
     <string name="toast_moved_to_trash">“%1$s” moved to Trash</string>
@@ -546,6 +554,7 @@
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">Your notes, by pen, in plain files.</string>
     <string name="onb_start">Get started</string>
+    <string name="onb_language_current">App language, %1$s</string>
     <string name="onb_place_title">Where should your notes live?</string>
     <string name="onb_place_device">On this device</string>
     <string name="onb_place_device_detail">A new library. You can turn on sync later.</string>

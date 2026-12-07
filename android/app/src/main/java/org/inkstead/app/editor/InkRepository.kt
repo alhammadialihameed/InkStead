@@ -141,6 +141,10 @@ class InkRepository(
     var revision by mutableIntStateOf(0)
         private set
 
+    /** Open history lives on this device and does not change library files. */
+    var recentRevision by mutableIntStateOf(0)
+        private set
+
     /** The search index, or null before [prepare] has run. */
     var indexStatus by mutableStateOf<IndexStatus?>(null)
         private set
@@ -308,6 +312,16 @@ class InkRepository(
 
     /** Runs [block] on a background thread. Calls into the core can block on disk. */
     suspend fun <T> io(block: InkLibraryHandle.() -> T): T = withContext(Dispatchers.IO) { library.block() }
+
+    suspend fun markRecent(path: String) {
+        io { markOpened(path) }
+        recentRevision++
+    }
+
+    suspend fun clearRecent() {
+        io { clearRecent(indexDir()) }
+        recentRevision++
+    }
 
     /**
      * Reads the sync status again, for screens that show "last synced" while open: contact over

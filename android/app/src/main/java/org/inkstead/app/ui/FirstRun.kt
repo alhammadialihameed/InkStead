@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,16 +46,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
@@ -173,6 +178,7 @@ fun FirstRun(
                             Promise(R.string.onb_promise_bring)
                         }
                         PrimaryButton(R.string.onb_start, "onboardingStart") { step = FirstRunStep.Library }
+                        LocalAppSettings.current?.let { WelcomeLanguage(it) }
                     }
                     FirstRunStep.Library -> {
                         Heading(R.string.onb_place_title)
@@ -199,6 +205,52 @@ fun FirstRun(
                 }
             }
         }
+    }
+}
+
+/** Uses the same per-app setting as General, with each language named in itself. */
+@Composable
+private fun WelcomeLanguage(settings: AppSettings) {
+    val current = LanguageChoice.forWelcome(LocalConfiguration.current.locales[0]?.toLanguageTag())
+    val label = languageLabel(current)
+    val description = stringResource(R.string.onb_language_current, label)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    InkButton(
+        onClick = { choosing = true },
+        style = InkButtonStyle.Quiet,
+        modifier = Modifier.testTag("onboardingLanguage"),
+    ) {
+        Icon(painterResource(R.drawable.ic_globe), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        )
+    }
+    if (choosing) {
+        InkAlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.settings_language)) },
+            text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                    LanguageChoice.entries.filter { it != LanguageChoice.System }.forEach { choice ->
+                        ChoiceRow(
+                            label = languageLabel(choice),
+                            selected = choice == current,
+                            onClick = {
+                                choosing = false
+                                settings.updateLanguage(choice)
+                            },
+                            tag = "onboarding-language-${choice.name}",
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                InkButton(stringResource(R.string.cancel), { choosing = false }, style = InkButtonStyle.Quiet)
+            },
+        )
     }
 }
 

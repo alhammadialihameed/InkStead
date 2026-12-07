@@ -9,6 +9,14 @@ import org.junit.Test
 
 class SettingsChoicesTest {
     @Test
+    fun welcomeShowsTheActiveLanguageWithEnglishAsTheFallback() {
+        assertEquals(LanguageChoice.Dutch, LanguageChoice.forWelcome("nl-BE"))
+        assertEquals(LanguageChoice.Arabic, LanguageChoice.forWelcome("ar-EG"))
+        assertEquals(LanguageChoice.English, LanguageChoice.forWelcome("fr-BE"))
+        assertEquals(LanguageChoice.English, LanguageChoice.forWelcome(null))
+    }
+
+    @Test
     fun startupFollowsTheChoiceOnlyOncePerProcess() {
         assertEquals(StartupPlan(showTabs = true, keepPages = true, newNote = false), Startup.plan(StartupChoice.LastNotebook, resume = true, firstInProcess = true))
         assertEquals(StartupPlan(showTabs = false, keepPages = true, newNote = false), Startup.plan(StartupChoice.Library, resume = true, firstInProcess = true))

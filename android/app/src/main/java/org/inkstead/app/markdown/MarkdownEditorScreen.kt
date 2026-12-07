@@ -221,7 +221,7 @@ fun MarkdownEditorScreen(
         }
     }
     LaunchedEffect(session) {
-        runCatching { repository.io { markOpened(path) } }
+        runCatching { repository.markRecent(path) }
         repository.setPosition(path, null)
         repository.changed()
     }

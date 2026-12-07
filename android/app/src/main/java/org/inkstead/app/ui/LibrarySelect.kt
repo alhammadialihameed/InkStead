@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.LibraryPaths
 
 /*
  * Select in the library (#313, design f1 "Select", Android tablet `f1_select`): "Select" in the
@@ -51,6 +52,13 @@ import org.inkstead.app.design.LocalInkColors
 /** What is picked in a folder; paths, so a picked item survives a reload of the listing. */
 data class LibrarySelection(val active: Boolean = false, val picked: Set<String> = emptySet()) {
     fun toggle(path: String) = copy(picked = if (path in picked) picked - path else picked + path)
+
+    /** A folder carries its contents with it, so each move covers a different part of the tree. */
+    fun toggleForMove(path: String): LibrarySelection {
+        if (path in picked) return toggle(path)
+        val remaining = picked.filterNot { LibraryPaths.isInside(it, path) || LibraryPaths.isInside(path, it) }
+        return copy(picked = remaining.toSet() + path)
+    }
 }
 
 /** "Select" at the end of the folder's toolbar: a quiet text button. */

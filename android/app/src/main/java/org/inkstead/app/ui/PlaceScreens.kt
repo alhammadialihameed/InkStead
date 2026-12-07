@@ -51,10 +51,21 @@ import org.inkstead.inkdesign.InkButtonStyle
 
 /** Loads a list off the main thread whenever the library changes. Null while loading. */
 @Composable
-private fun <T> rememberLoaded(repository: InkRepository, vararg keys: Any?, load: suspend () -> List<T>): List<T>? {
-    var value by remember(*keys) { mutableStateOf<List<T>?>(null) }
-    LaunchedEffect(repository.revision, *keys) {
-        value = runCatching { load() }.getOrDefault(emptyList())
+private fun <T> rememberLoaded(
+    repository: InkRepository,
+    vararg keys: Any?,
+    refresh: Int = 0,
+    load: suspend () -> List<T>,
+): List<T>? {
+    var value by remember(repository, *keys) { mutableStateOf<List<T>?>(null) }
+    LaunchedEffect(repository, repository.revision, refresh, *keys) {
+        value = try {
+            load()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
     return value
 }
@@ -64,8 +75,16 @@ private fun <T> rememberLoaded(repository: InkRepository, vararg keys: Any?, loa
  * Go to All notes (`f1_recent_empty`).
  */
 @Composable
-fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier, onAllNotes: (() -> Unit)? = null) {
-    val items = rememberLoaded(repository) { repository.io { recent(RECENT_LIMIT) } } ?: return
+fun RecentScreen(
+    repository: InkRepository,
+    onOpen: (LibraryItem) -> Unit,
+    modifier: Modifier = Modifier,
+    onAllNotes: (() -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
+) {
+    val items = rememberRecent(repository, RECENT_LIMIT)
+    val clearRecent = rememberClearRecent(repository, snackbar)
+    if (items == null) return
     if (items.isEmpty()) {
         EmptyState(
             stringResource(R.string.empty_recent),
@@ -77,12 +96,52 @@ fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("recentList")) {
-        item(key = "intro") { PlaceIntro(stringResource(R.string.recent_intro)) }
+        item(key = "intro") {
+            PlaceIntro(stringResource(R.string.recent_intro))
+            Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4), contentAlignment = Alignment.CenterEnd) {
+                ClearRecentButton(clearRecent)
+            }
+        }
         items(items, key = { it.path }) { item ->
             ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
             HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
         }
     }
+}
+
+@Composable
+internal fun rememberRecent(repository: InkRepository, limit: Int): List<LibraryItem>? =
+    rememberLoaded(repository, refresh = repository.recentRevision) { repository.io { recent(limit) } }
+
+@Composable
+internal fun rememberClearRecent(repository: InkRepository, snackbar: SnackbarHostState?): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val failed = stringResource(R.string.toast_action_failed)
+    var clearing by remember(repository) { mutableStateOf(false) }
+    return {
+        if (!clearing) {
+            clearing = true
+            scope.launch {
+                try {
+                    repository.clearRecent()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    snackbar?.showSnackbar(failed)
+                } finally {
+                    clearing = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ClearRecentButton(onClear: () -> Unit) {
+    InkButton(
+        stringResource(R.string.recent_clear), onClear, style = InkButtonStyle.Quiet,
+        modifier = Modifier.testTag("clearRecent"),
+    )
 }
 
 /**
@@ -141,15 +200,13 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
     when (val d = dialog) {
         null -> Unit
         else -> if (d.first == "rename") {
-            NameDialog(
-                title = stringResource(R.string.action_rename),
-                initial = d.second.name,
-                confirmLabel = stringResource(R.string.action_rename),
+            LibraryNameDialog(
+                repository = repository,
+                parent = d.second.parent,
                 onDismiss = { dialog = null },
-            ) { name ->
-                dialog = null
-                scope.launch { runCatching { repository.io { renameItem(d.second.path, name) } }; repository.changed() }
-            }
+                onError = failed,
+                item = d.second,
+            ) { dialog = null }
         } else {
             MoveDialog(repository, d.second, onDismiss = { dialog = null }) { target ->
                 dialog = null

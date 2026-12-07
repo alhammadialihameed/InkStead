@@ -181,7 +181,7 @@ fun SearchScreen(
     // "still being recognized" count goes down.
     val queue = org.inkstead.app.search.HandwritingQueue
     var searched by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, repository.revision, queue.finished) {
+    LaunchedEffect(query, repository.revision, repository.recentRevision, queue.finished) {
         if (query.isBlank()) {
             results = null
             searched = null
@@ -508,7 +508,7 @@ fun QuickSwitcher(
     val focus = remember { FocusRequester() }
     val query = field.text.trim()
 
-    LaunchedEffect(query, repository.revision) {
+    LaunchedEffect(query, repository.revision, repository.recentRevision) {
         if (query.isNotEmpty()) delay(DEBOUNCE_MS)
         results = runCatching { repository.io { quickSwitch(query, 20) } }.getOrDefault(emptyList())
         selected = 0
