@@ -69,6 +69,15 @@ interface StudyLibrary {
     /** The preset trained last on the user's own reviews, if any. */
     fun trainedPreset(): TrainedPreset?
 
+    /** All study presets in the library, including `Default`. */
+    fun presets(): List<StudyPresetInfo>
+
+    /** Saves a study preset by name (creates or updates). */
+    fun setPreset(preset: StudyPresetInfo)
+
+    /** Removes a non-default study preset by name. */
+    fun removePreset(name: String)
+
     // Cards from handwriting and occlusion cards (LRN-06, LRN-07)
 
     /** The deck file a notebook's cards go to by default (`Flashcards/<notebook>.md`). */

@@ -2,6 +2,10 @@
 
 package org.inkstead.app.knowledge
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
@@ -44,7 +48,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.planner.CalendarEvents
+import org.inkstead.app.planner.PlannerEvent
 import org.inkstead.app.ui.FabClearance
 import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
@@ -62,14 +71,18 @@ import org.inkstead.app.tasks.Reminders
 import org.inkstead.app.tasks.TaskGroups
 import org.inkstead.app.tasks.TaskRow
 import org.inkstead.app.tasks.setTaskDone
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonRow
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Daily notes (MD-12) and the Today place: today's note, what is due, today's calendar.txt
@@ -83,19 +96,59 @@ fun dailyDateOf(path: String, folder: String): LocalDate? {
     return runCatching { LocalDate.parse(name.take(10)) }.getOrNull()
 }
 
+/** Formats a system calendar event's time span for the Today screen. */
+internal object TodayCalendarEvents {
+    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+    fun dayRangeMs(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> {
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return start to end
+    }
+
+    fun timeLabel(event: PlannerEvent, zone: ZoneId, allDayLabel: String): String {
+        if (event.allDay) return allDayLabel
+        val start = Instant.ofEpochMilli(event.startMs).atZone(zone).toLocalTime().format(timeFormat)
+        val end = Instant.ofEpochMilli(event.endMs).atZone(zone).toLocalTime().format(timeFormat)
+        return if (event.endMs > event.startMs) "$start–$end" else start
+    }
+}
+
 /** Today: the daily note, what is due or overdue, the agenda, and the month. */
 @Composable
 fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settings = remember { KnowledgeSettings.forApp(context) }
     val locale = LocalConfiguration.current.locales[0]
     val today = LocalDate.now()
+    val zone = ZoneId.systemDefault()
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var agenda by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
+    var showSystemCalendar by remember { mutableStateOf(settings.bool(KnowledgeSettings.TODAY_SHOW_CALENDAR)) }
+    var systemEvents by remember { mutableStateOf<List<PlannerEvent>>(emptyList()) }
+    var calendarPermissionTick by remember { mutableIntStateOf(0) }
+    var todayMenu by remember { mutableStateOf(false) }
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var dates by remember { mutableStateOf<Set<LocalDate>>(emptySet()) }
     var revision by remember { mutableIntStateOf(0) }
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        calendarPermissionTick++
+    }
+
+    fun toggleSystemCalendar(enable: Boolean) {
+        showSystemCalendar = enable
+        settings.set(KnowledgeSettings.TODAY_SHOW_CALENDAR, enable)
+        if (enable && !CalendarEvents.hasPermission(context)) {
+            calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+        }
+    }
+
+    fun openCalendarTxt() {
+        onOpenPath(settings[KnowledgeSettings.CALENDAR_PATH], null)
+    }
+
     LaunchedEffect(repository.revision, revision) {
         runCatching {
             repository.know {
@@ -105,6 +158,16 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         }.onSuccess { (t, a) ->
             tasks = t
             agenda = a
+        }
+    }
+    LaunchedEffect(showSystemCalendar, today, calendarPermissionTick) {
+        if (!showSystemCalendar || !CalendarEvents.hasPermission(context)) {
+            systemEvents = emptyList()
+            return@LaunchedEffect
+        }
+        val (fromMs, toMs) = TodayCalendarEvents.dayRangeMs(today, zone)
+        systemEvents = withContext(Dispatchers.IO) {
+            CalendarEvents.events(context, fromMs, toMs)
         }
     }
     LaunchedEffect(month, repository.revision) {
@@ -132,12 +195,39 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 .padding(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s4)
                 .testTag("todayScreen"),
         ) {
-            Text(
-                today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont),
-                color = ink.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+            ) {
+                Text(
+                    today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont),
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                Box {
+                    KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "todayMenu") { todayMenu = true }
+                    InkDropdownMenu(expanded = todayMenu, onDismissRequest = { todayMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.kb_today_show_calendar)) },
+                            trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                            onClick = {
+                                todayMenu = false
+                                toggleSystemCalendar(!showSystemCalendar)
+                            },
+                            modifier = Modifier.testTag("todayShowCalendar"),
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.kb_open_calendar_txt)) },
+                            onClick = {
+                                todayMenu = false
+                                openCalendarTxt()
+                            },
+                            modifier = Modifier.testTag("todayOpenCalendar"),
+                        )
+                    }
+                }
+            }
             // T9 (Ali 2026-11-27): this week as a strip at the top; a day opens its daily note.
             WeekStrip(today, locale, dates, onPick = ::openDaily)
             // Today's note.
@@ -189,9 +279,10 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                     )
                 }
             }
-            if (agenda.isNotEmpty()) {
+            if (agenda.isNotEmpty() || systemEvents.isNotEmpty()) {
+                val allDayLabel = stringResource(R.string.kb_all_day)
                 Column(Modifier.widthIn(max = 720.dp)) {
-                    KbSectionHeader(stringResource(R.string.kb_calendar_today), agenda.size)
+                    KbSectionHeader(stringResource(R.string.kb_calendar_today), agenda.size + systemEvents.size)
                     agenda.forEach { a ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -201,7 +292,7 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                         ) {
                             Text(
-                                listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { stringResource(R.string.kb_all_day) },
+                                listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { allDayLabel },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ink.accent,
                                 modifier = Modifier.widthIn(min = 88.dp),
@@ -209,16 +300,58 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                             Text(a.title, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
                         }
                     }
+                    systemEvents.forEach { event ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                .testTag("todaySystemEvent:${event.id}"),
+                        ) {
+                            Text(
+                                TodayCalendarEvents.timeLabel(event, zone, allDayLabel),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ink.accent,
+                                modifier = Modifier.widthIn(min = 88.dp),
+                            )
+                            Text(event.title, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                        }
+                    }
                 }
             }
-            // The month of daily notes, behind "Go to a date…" (T9).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = Spacing.s2),
+            ) {
+                Text(
+                    stringResource(R.string.kb_today_show_calendar),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                InkSwitch(
+                    checked = showSystemCalendar,
+                    onCheckedChange = ::toggleSystemCalendar,
+                    modifier = Modifier.testTag("todayShowCalendarSwitch"),
+                )
+            }
+            // The month of daily notes behind "Go to a date…", and "Open calendar.txt".
             var monthOpen by remember { mutableStateOf(false) }
-            org.inkstead.inkdesign.InkButton(
-                stringResource(R.string.kb_go_to_date),
-                { monthOpen = true },
-                style = org.inkstead.inkdesign.InkButtonStyle.Quiet,
-                modifier = Modifier.testTag("todayGoToDate"),
-            )
+            InkButtonRow {
+                InkButton(
+                    stringResource(R.string.kb_go_to_date),
+                    { monthOpen = true },
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag("todayGoToDate"),
+                )
+                InkButton(
+                    stringResource(R.string.kb_open_calendar_txt),
+                    ::openCalendarTxt,
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag("todayOpenCalendarButton"),
+                )
+            }
             if (monthOpen) {
                 org.inkstead.app.design.InkAlertDialog(
                     onDismissRequest = { monthOpen = false },

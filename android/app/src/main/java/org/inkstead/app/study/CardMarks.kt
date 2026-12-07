@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,12 +65,24 @@ fun rememberCardMarks(repository: InkRepository, path: String, text: String): Li
 /** The room kept at the end of a note with cards, so an icon fits after a full line. */
 val CardMarkGutter = 24.dp
 
+/** Builds a single-card review session request for [mark] in [path]. */
+fun reviewRequestFor(path: String, mark: CardMarkInfo): StudySessionRequest =
+    StudySessionRequest(
+        deck = mark.deck,
+        title = StudyFormat.deckTitle(mark.deck),
+        only = MadeCards(path, mark.id, mark.sides),
+    )
+
 /**
  * Draws the icons over a text field's [layout]; goes in the field's decoration box, whose inner
  * field leaves [CardMarkGutter] free at its end.
  */
 @Composable
-fun BoxScope.CardMarkIcons(marks: List<CardMarkInfo>, layout: TextLayoutResult?) {
+fun BoxScope.CardMarkIcons(
+    marks: List<CardMarkInfo>,
+    layout: TextLayoutResult?,
+    onReviewNow: ((CardMarkInfo) -> Unit)? = null,
+) {
     if (marks.isEmpty() || layout == null) return
     val text = layout.layoutInput.text.text
     val density = LocalDensity.current
@@ -94,12 +108,16 @@ fun BoxScope.CardMarkIcons(marks: List<CardMarkInfo>, layout: TextLayoutResult?)
             (maxOf(layout.getLineRight(line), glyph.right) + gap).coerceAtMost(width + gutter - inset - icon)
         }
         val y = top + (height - icon) / 2
-        CardMarkIcon(mark, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) })
+        CardMarkIcon(
+            mark = mark,
+            onReviewNow = onReviewNow,
+            modifier = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) },
+        )
     }
 }
 
 @Composable
-private fun CardMarkIcon(mark: CardMarkInfo, modifier: Modifier) {
+private fun CardMarkIcon(mark: CardMarkInfo, onReviewNow: ((CardMarkInfo) -> Unit)?, modifier: Modifier) {
     val ink = LocalInkColors.current
     var open by remember { mutableStateOf(false) }
     val lines = listOfNotNull(
@@ -130,6 +148,18 @@ private fun CardMarkIcon(mark: CardMarkInfo, modifier: Modifier) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurface,
                     modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = Spacing.s4, vertical = Spacing.s1),
+                )
+            }
+            if (onReviewNow != null && mark.warning != "no-answer") {
+                HorizontalDivider(color = ink.outline)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.study_review_now)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        open = false
+                        onReviewNow(mark)
+                    },
+                    modifier = Modifier.testTag("cardMarkReview:${mark.line}"),
                 )
             }
         }

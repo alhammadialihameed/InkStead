@@ -236,7 +236,13 @@ fun DeckCounts(deck: DeckInfo) {
 
 /** A deck on the shelf: a small stack of cards showing one of its questions. */
 @Composable
-fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modifier: Modifier = Modifier) {
+fun DeckTile(
+    deck: DeckInfo,
+    sample: Flashcard?,
+    repository: InkRepository,
+    modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Radius.l)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
@@ -277,7 +283,24 @@ fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modi
                 )
             }
         }
-        Text(deck.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                deck.name,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (onSettings != null) {
+                org.inkstead.inkdesign.InkIconButton(
+                    painterResource(R.drawable.ic_more),
+                    stringResource(R.string.study_deck_settings),
+                    onClick = onSettings,
+                    modifier = Modifier.testTag("deckSettings:${deck.deck}"),
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val parent = deck.parent?.substringAfterLast('/')?.let { "$it · " }.orEmpty()
             Text(

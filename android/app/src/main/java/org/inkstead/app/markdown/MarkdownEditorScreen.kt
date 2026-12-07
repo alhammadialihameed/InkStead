@@ -328,6 +328,7 @@ private fun NoteEditor(
     }
     val blockEnv = rememberBlockEnv(repository, path, dark, value.text) { navigation.onOpenPath(it, null) }
     val cardMarks = org.inkstead.app.study.rememberCardMarks(repository, path, value.text)
+    var reviewingCard by remember(session) { mutableStateOf<org.inkstead.app.study.StudySessionRequest?>(null) }
     val focus = remember { FocusRequester() }
     val title = session.title
 
@@ -1196,7 +1197,9 @@ private fun NoteEditor(
                                         }
                                         Box(Modifier.padding(end = if (cardMarks.isEmpty()) 0.dp else CardMarkGutter).inlineFormulas(formulas) { textLayout }) { inner() }
                                         // M7: the card icon after each flashcard's first line.
-                                        CardMarkIcons(cardMarks, textLayout)
+                                        CardMarkIcons(cardMarks, textLayout) { mark ->
+                                            reviewingCard = org.inkstead.app.study.reviewRequestFor(path, mark)
+                                        }
                                     }
                                 },
                                 modifier = Modifier
@@ -1356,6 +1359,17 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+        reviewingCard?.let { request ->
+            org.inkstead.app.study.ReviewSessionDialog(
+                repository = repository,
+                request = request,
+                onDismiss = { reviewingCard = null },
+                onOpen = { targetPath, targetLine ->
+                    reviewingCard = null
+                    navigation.onOpenPath(targetPath, targetLine)
+                },
+            )
+        }
         SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
         webRefresh?.let { refresh ->
             WebNoteChangesSheet(

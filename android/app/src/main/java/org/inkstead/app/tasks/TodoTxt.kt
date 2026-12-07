@@ -38,10 +38,71 @@ data class TodoTask(
         }.joinToString(" ")
 }
 
+/** Sort order for the todo.txt list (`9:todotxt-filter`). */
+enum class TodoSort { Priority, DueDate, FileOrder }
+
+/** Grouping mode for the todo.txt list (`9:todotxt-filter`). */
+enum class TodoGroupBy { None, Priority, Project, Context, DueDate }
+
+/** One group of tasks in the todo.txt list; empty [key] means ungrouped or no value. */
+data class TodoSection(val key: String, val tasks: List<TodoTask>)
+
 object TodoTxt {
     private val date = Regex("\\d{4}-\\d{2}-\\d{2}")
     internal val keyValue = Regex("([^\\s:]+):(\\S+)")
     private val priority = Regex("^\\(([A-Z])\\) ")
+
+    /** Joins [folder] with `todo.txt` for library-relative paths. */
+    fun pathInFolder(folder: String): String =
+        folder.trim('/').let { if (it.isEmpty()) "todo.txt" else "$it/todo.txt" }
+
+    /** Filters, sorts, and groups [tasks] for the todo.txt list view. */
+    fun organize(
+        tasks: List<TodoTask>,
+        sort: TodoSort = TodoSort.Priority,
+        groupBy: TodoGroupBy = TodoGroupBy.None,
+        project: String? = null,
+        context: String? = null,
+        showDone: Boolean = false,
+        hideFuture: Boolean = false,
+        today: LocalDate = LocalDate.now(),
+    ): List<TodoSection> {
+        val todayStr = today.toString()
+        val filtered = tasks
+            .filter { showDone || !it.done }
+            .filter { !it.hidden }
+            .filter { !hideFuture || it.threshold == null || it.threshold!! <= todayStr }
+            .filter { project == null || project in it.projects }
+            .filter { context == null || context in it.contexts }
+
+        val comparator: Comparator<TodoTask> = when (sort) {
+            TodoSort.Priority -> compareBy({ it.done }, { it.priority ?: '[' }, { it.due ?: "9999" }, { it.line })
+            TodoSort.DueDate -> compareBy({ it.done }, { it.due ?: "9999" }, { it.priority ?: '[' }, { it.line })
+            TodoSort.FileOrder -> compareBy({ it.line })
+        }
+        val sorted = filtered.sortedWith(comparator)
+        if (sorted.isEmpty()) return emptyList()
+
+        return when (groupBy) {
+            TodoGroupBy.None -> listOf(TodoSection("", sorted))
+            TodoGroupBy.Priority -> groupOrdered(sorted) { listOf(it.priority?.let { p -> "($p)" } ?: "") }
+            TodoGroupBy.Project -> groupOrdered(sorted) { t -> t.projects.map { "+$it" }.ifEmpty { listOf("") } }
+            TodoGroupBy.Context -> groupOrdered(sorted) { t -> t.contexts.map { "@$it" }.ifEmpty { listOf("") } }
+            TodoGroupBy.DueDate -> groupOrdered(sorted) { listOf(it.due ?: "") }
+        }
+    }
+
+    private fun groupOrdered(tasks: List<TodoTask>, keysOf: (TodoTask) -> List<String>): List<TodoSection> {
+        val buckets = LinkedHashMap<String, MutableList<TodoTask>>()
+        for (task in tasks) {
+            for (k in keysOf(task)) {
+                buckets.getOrPut(k) { mutableListOf() }.add(task)
+            }
+        }
+        return buckets.entries
+            .sortedWith(compareBy({ it.key.isEmpty() }, { it.key }))
+            .map { (k, v) -> TodoSection(k, v) }
+    }
 
     fun parse(text: String): List<TodoTask> =
         text.removePrefix("\uFEFF").split('\n').mapIndexedNotNull { i, l ->

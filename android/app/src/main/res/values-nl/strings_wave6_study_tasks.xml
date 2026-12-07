@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 6: Study deck presets, card marks, handwriting fallback, timer presets -->
+    <string name="study_deck_settings">Kaartsetinstellingen</string>
+    <string name="study_preset">Voorinstelling</string>
+    <string name="study_order">Volgorde</string>
+    <string name="study_order_reviews_first">Herhalingen eerst</string>
+    <string name="study_order_new_first">Nieuw eerst</string>
+    <string name="study_order_mixed">Gemengd</string>
+    <string name="study_rating_buttons">Beoordelingsknoppen</string>
+    <string name="study_rating_buttons_two">Twee</string>
+    <string name="study_rating_buttons_four">Vier</string>
+    <string name="study_revert_defaults">Standaardwaarden herstellen</string>
+    <string name="study_revert_defaults_title">Standaardwaarden herstellen?</string>
+    <string name="study_revert_defaults_body">Zet %1$s terug naar de standaard volgorde, beoordelingsknoppen en planningsinstellingen.</string>
+    <string name="study_review_now">Nu oefenen</string>
+    <string name="study_convert_question">Vraag omzetten naar tekst</string>
+    <string name="study_handwriting_unread">Handschrift kan niet worden gelezen</string>
+    <string name="study_question_as_text">Vraag als tekst</string>
+    <string name="study_question">Vraag</string>
+    <string name="timer_preset_focus">Focus %1$d</string>
+    <string name="timer_preset_break">Pauze %1$d</string>
+    <string name="timer_preset_long">Lang %1$d</string>
+
+    <!-- Flow 9: todo.txt sort/group/change file/create, calendar.txt jump, Today calendar -->
+    <string name="kb_todo_sort_chip">Sorteren: %1$s</string>
+    <string name="kb_todo_sort_priority">Prioriteit</string>
+    <string name="kb_todo_sort_due">Vervaldatum</string>
+    <string name="kb_todo_sort_file">Bestandsvolgorde</string>
+    <string name="kb_todo_group_chip">Groeperen: %1$s</string>
+    <string name="kb_todo_group_none">Geen</string>
+    <string name="kb_todo_group_priority">Prioriteit</string>
+    <string name="kb_todo_group_project">Project</string>
+    <string name="kb_todo_group_context">Context</string>
+    <string name="kb_todo_group_due">Vervaldatum</string>
+    <string name="kb_todo_no_priority">Geen prioriteit</string>
+    <string name="kb_todo_no_project">Geen project</string>
+    <string name="kb_todo_no_context">Geen context</string>
+    <string name="kb_todo_no_due">Geen vervaldatum</string>
+    <string name="kb_todo_missing">Nog geen todo.txt</string>
+    <string name="kb_todo_missing_body">Maak %1$s hier aan of kies een andere map in je bibliotheek.</string>
+    <string name="kb_create_todo">todo.txt aanmaken</string>
+    <string name="kb_use_another_folder">Andere map gebruiken</string>
+    <string name="kb_use_this_folder">Deze map gebruiken</string>
+    <string name="kb_change_file">Bestand wijzigen…</string>
+    <string name="kb_parent_folder">Bovenliggende map</string>
+    <string name="kb_all_notes">Alle notities</string>
+    <string name="kb_go_to_today">Ga naar vandaag</string>
+    <string name="kb_today_show_calendar">Afspraken uit Agenda tonen</string>
+    <string name="kb_open_calendar_txt">calendar.txt openen</string>
+</resources>

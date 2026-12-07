@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 6: Study deck presets, card marks, handwriting fallback, timer presets -->
+    <string name="study_deck_settings">Deck settings</string>
+    <string name="study_preset">Preset</string>
+    <string name="study_order">Order</string>
+    <string name="study_order_reviews_first">Reviews first</string>
+    <string name="study_order_new_first">New first</string>
+    <string name="study_order_mixed">Mixed</string>
+    <string name="study_rating_buttons">Rating buttons</string>
+    <string name="study_rating_buttons_two">Two</string>
+    <string name="study_rating_buttons_four">Four</string>
+    <string name="study_revert_defaults">Revert to defaults</string>
+    <string name="study_revert_defaults_title">Revert to defaults?</string>
+    <string name="study_revert_defaults_body">Reset %1$s to the default order, rating buttons, and schedule settings.</string>
+    <string name="study_review_now">Review now</string>
+    <string name="study_convert_question">Convert question to text</string>
+    <string name="study_handwriting_unread">Handwriting can\’t be read</string>
+    <string name="study_question_as_text">Question as text</string>
+    <string name="study_question">Question</string>
+    <string name="timer_preset_focus">Focus %1$d</string>
+    <string name="timer_preset_break">Break %1$d</string>
+    <string name="timer_preset_long">Long %1$d</string>
+
+    <!-- Flow 9: todo.txt sort/group/change file/create, calendar.txt jump, Today calendar -->
+    <string name="kb_todo_sort_chip">Sort: %1$s</string>
+    <string name="kb_todo_sort_priority">Priority</string>
+    <string name="kb_todo_sort_due">Due date</string>
+    <string name="kb_todo_sort_file">File order</string>
+    <string name="kb_todo_group_chip">Group: %1$s</string>
+    <string name="kb_todo_group_none">None</string>
+    <string name="kb_todo_group_priority">Priority</string>
+    <string name="kb_todo_group_project">Project</string>
+    <string name="kb_todo_group_context">Context</string>
+    <string name="kb_todo_group_due">Due date</string>
+    <string name="kb_todo_no_priority">No priority</string>
+    <string name="kb_todo_no_project">No project</string>
+    <string name="kb_todo_no_context">No context</string>
+    <string name="kb_todo_no_due">No due date</string>
+    <string name="kb_todo_missing">No todo.txt yet</string>
+    <string name="kb_todo_missing_body">Create %1$s here, or pick another folder in your library.</string>
+    <string name="kb_create_todo">Create todo.txt</string>
+    <string name="kb_use_another_folder">Use another folder</string>
+    <string name="kb_use_this_folder">Use this folder</string>
+    <string name="kb_change_file">Change file…</string>
+    <string name="kb_parent_folder">Parent folder</string>
+    <string name="kb_all_notes">All notes</string>
+    <string name="kb_go_to_today">Go to today</string>
+    <string name="kb_today_show_calendar">Show events from Calendar</string>
+    <string name="kb_open_calendar_txt">Open calendar.txt</string>
+</resources>
