@@ -992,7 +992,7 @@ private fun Hint(text: String) {
 
 /** Language names are shown in their own language, except "System". */
 @Composable
-private fun languageLabel(choice: LanguageChoice): String = when (choice) {
+internal fun languageLabel(choice: LanguageChoice): String = when (choice) {
     LanguageChoice.System -> stringResource(R.string.language_system)
     LanguageChoice.English -> "English"
     LanguageChoice.Dutch -> "Nederlands"
@@ -1000,7 +1000,7 @@ private fun languageLabel(choice: LanguageChoice): String = when (choice) {
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
+internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,

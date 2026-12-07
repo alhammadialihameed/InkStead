@@ -57,6 +57,10 @@ enum class LanguageChoice(val tag: String?) {
             val language = tag.substringBefore('-').substringBefore('_').lowercase()
             return entries.firstOrNull { it.tag == language } ?: System
         }
+
+        /** The welcome names the language shown, including when the app follows the device. */
+        fun forWelcome(localeTag: String?): LanguageChoice =
+            fromTag(localeTag).takeUnless { it == System } ?: English
     }
 }
 

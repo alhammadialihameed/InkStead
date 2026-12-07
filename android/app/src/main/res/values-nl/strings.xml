@@ -85,6 +85,14 @@
     <string name="action_trash">Naar prullenbak</string>
     <string name="move_title">“%1$s” verplaatsen</string>
     <string name="move_here">Hierheen verplaatsen</string>
+    <string name="move_title_to">Verplaatsen naar ‘%1$s’</string>
+    <string name="move_here_item">%1$s · %2$s · %3$s</string>
+    <string name="move_here_no_items">Er zijn geen items om hierheen te verplaatsen.</string>
+    <string name="library_loading">Items laden…</string>
+    <string name="recent_clear">Recent wissen</string>
+    <string name="library_name_used">‘%1$s’ is al in gebruik</string>
+    <string name="library_use_name">Gebruik ‘%1$s’</string>
+    <string name="library_choose_name">Kies een andere naam</string>
     <string name="move_up">Eén map omhoog</string>
     <string name="move_no_folders">Er zijn nog geen mappen.</string>
     <string name="toast_moved_to_trash">“%1$s” naar de prullenbak verplaatst</string>
@@ -543,6 +551,7 @@
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">Je notities, met de pen, in gewone bestanden.</string>
     <string name="onb_start">Aan de slag</string>
+    <string name="onb_language_current">Apptaal, %1$s</string>
     <string name="onb_place_title">Waar komen je notities?</string>
     <string name="onb_place_device">Op dit apparaat</string>
     <string name="onb_place_device_detail">Een nieuwe bibliotheek. Synchronisatie kan later.</string>

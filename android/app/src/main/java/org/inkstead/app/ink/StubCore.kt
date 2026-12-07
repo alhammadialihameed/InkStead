@@ -369,6 +369,9 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
     override fun recent(limit: Int): List<LibraryItem> = tree.recent(limit).map(::itemOf)
 
     @Synchronized
+    override fun clearRecent(cacheDir: String?) = tree.clearRecent()
+
+    @Synchronized
     override fun backlinks(path: String): List<LinkRef> = search.backlinks(path)
 
     @Synchronized

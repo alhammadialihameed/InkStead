@@ -2,6 +2,8 @@
 
 package org.inkstead.app.library
 
+import org.inkstead.app.ink.InkLibraryHandle
+
 /**
  * All notes (flow 1, decided by Ali on 2026-11-26): every notebook, note and file in the library, from every folder,
  * not the top folder's listing. The core has no flat listing, so this walks the folders, bounded so that a huge
@@ -16,7 +18,7 @@ object AllNotes {
     /** The notes, and how many folders the library has (an All notes with folders but no notes is not "empty"). */
     class Listing(val items: List<LibraryItem>, val folders: Int)
 
-    fun collect(sort: SortOrder, list: (String) -> List<LibraryItem>): Listing {
+    fun collect(sort: SortOrder, includeFolders: Boolean = false, list: (String) -> List<LibraryItem>): Listing {
         val items = mutableListOf<LibraryItem>()
         val queue = ArrayDeque(listOf(""))
         var visited = 0
@@ -28,9 +30,8 @@ object AllNotes {
                 if (entry.kind == ItemKind.Folder) {
                     folders++
                     queue.addLast(entry.path)
-                } else {
-                    items.add(entry)
                 }
+                if (includeFolders || entry.kind != ItemKind.Folder) items.add(entry)
             }
         }
         return Listing(items.sortedWith(comparator(sort)), folders)
@@ -49,3 +50,8 @@ object AllNotes {
         return compareByDescending<LibraryItem> { it.pinned }.then(directed)
     }
 }
+
+/** Move here also offers folders, except those that already contain the destination. */
+internal fun InkLibraryHandle.moveHereCandidates(target: String): List<LibraryItem> =
+    AllNotes.collect(SortOrder.Default, includeFolders = true) { listFolder(it, SortOrder.Default) }.items
+        .filter { it.parent != target && !LibraryPaths.isInside(target, it.path) }
