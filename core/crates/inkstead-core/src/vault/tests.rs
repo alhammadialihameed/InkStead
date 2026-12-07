@@ -3561,5 +3561,99 @@ fn notebook_strays_are_sealed_when_the_book_file_is_already_encrypted() {
     assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
 }
 
+#[test]
+fn existing_encrypted_notebook_with_plain_crdt_segment_reseals_on_unlock() {
+    let book_canary = "CANARY-LEGACY-NOTEBOOK-BOOK-PLAIN";
+    let page_canary = "CANARY-LEGACY-NOTEBOOK-PAGE-PLAIN";
+    let (d, id, _) = with_notebook();
+    let book = d.lib.open_notebook(&id).unwrap();
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    let expected_pages = book.pages().len();
+    drop(book);
+
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+
+    let book_doc = crate::doc::notebook::book_doc_id(&id);
+    let page_doc = crate::doc::page::page_doc_id(&page);
+    d.lib
+        .log()
+        .append_plain_for_test(&book_doc, &update_with(book_canary))
+        .unwrap();
+    d.lib
+        .log()
+        .append_plain_for_test(&page_doc, &update_with(page_canary))
+        .unwrap();
+
+    let device_id = d.lib.device_id().to_owned();
+    let root = d._dir;
+    let data = d._data;
+    drop(d.lib);
+
+    let notebook_dir = root.path().join("Private/Lab.ink");
+    let crdt_dir = root.path().join(crate::library::INKSTEAD_DIR).join("crdt");
+    let pre_unlock_seg =
+        std::fs::read(crdt_dir.join(device_id.as_str()).join("seg-000001.log")).unwrap();
+    assert!(plain_files(&notebook_dir).is_empty());
+    assert!(readable_anywhere(&crdt_dir, book_canary));
+    assert!(readable_anywhere(&crdt_dir, page_canary));
+
+    let reopened = Library::open_with(
+        root.path(),
+        OpenOptions {
+            device_id: Some(device_id.clone()),
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(matches!(reopened.open_notebook(&id), Err(Error::Locked)));
+    assert!(reopened.log().needs_reseal().unwrap());
+
+    reopened.unlock_encryption(PASSWORD).unwrap();
+
+    assert!(!reopened.log().needs_reseal().unwrap());
+    assert!(plain_files(&notebook_dir).is_empty());
+    assert!(!readable_anywhere(reopened.root(), INK_SECRET));
+    assert!(!readable_anywhere(reopened.root(), book_canary));
+    assert!(!readable_anywhere(reopened.root(), page_canary));
+    assert!(!readable_anywhere(data.path(), INK_SECRET));
+    assert!(!readable_anywhere(data.path(), book_canary));
+    assert!(!readable_anywhere(data.path(), page_canary));
+
+    let own_dir = crdt_dir.join(device_id.as_str());
+    let own_files: Vec<String> = std::fs::read_dir(&own_dir)
+        .unwrap()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    assert!(
+        own_files.iter().any(|name| name.starts_with("pack-")),
+        "expected sealed pack file: {own_files:?}"
+    );
+    if let Ok(post_unlock_seg) = std::fs::read(own_dir.join("seg-000001.log")) {
+        assert_ne!(
+            post_unlock_seg, pre_unlock_seg,
+            "old plaintext segment was not replaced"
+        );
+    }
+    assert!(!reopened.log().sealed_records(&book_doc).unwrap().is_empty());
+    assert!(!reopened.log().sealed_records(&page_doc).unwrap().is_empty());
+
+    let book = reopened.open_notebook(&id).unwrap();
+    assert!(book.title().contains(INK_SECRET));
+    assert_eq!(book.pages().len(), expected_pages);
+    drop(book);
+
+    reopened.lock_encryption().unwrap();
+    assert!(matches!(reopened.open_notebook(&id), Err(Error::Locked)));
+    assert!(!readable_anywhere(reopened.root(), INK_SECRET));
+    assert!(!readable_anywhere(reopened.root(), book_canary));
+    assert!(!readable_anywhere(reopened.root(), page_canary));
+}
+
 #[path = "notebook_writes.rs"]
 mod notebook_writes;
