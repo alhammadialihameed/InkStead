@@ -26,6 +26,7 @@ pub(crate) mod lan;
 pub(crate) mod memberlog;
 pub(crate) mod mesh;
 pub(crate) mod mount;
+pub(crate) mod notices;
 pub(crate) mod pairing;
 pub(crate) mod presence;
 pub(crate) mod roster;
@@ -41,6 +42,7 @@ pub use collab::{
 };
 pub use follow::FollowTarget;
 pub use mount::{Mount, MountKind, resolve_mount};
+pub use notices::{MAX_NOTICES, RETENTION_DAYS, SyncNotice, SyncNoticeLevel};
 pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
 pub use words::is_pairing_word;
 
@@ -105,6 +107,62 @@ pub struct DeviceInfo {
     pub platform: String,
     pub last_seen_ms: i64,
     pub this_device: bool,
+    /// Deterministic cryptographic fingerprint of the device public key
+    /// (SYN-07): 6 groups of 4 uppercase hex characters.
+    pub fingerprint: String,
+    /// When this device joined sync (Unix ms; 0 when unknown).
+    pub joined_ms: i64,
+}
+
+/// Detailed view of one paired device, including its verification fingerprint,
+/// join time, transports, pending count and online status (SYN-07).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceDetails {
+    /// The device key, base64url.
+    pub id: String,
+    pub name: String,
+    /// `ipados`, `ios`, `android`, `harmonyos`.
+    pub platform: String,
+    pub last_seen_ms: i64,
+    pub this_device: bool,
+    /// Deterministic cryptographic fingerprint of the device public key
+    /// (SYN-07): 6 groups of 4 uppercase hex characters.
+    pub fingerprint: String,
+    /// When this device joined sync (Unix ms; 0 when unknown).
+    pub joined_ms: i64,
+    /// Transports this device syncs through.
+    pub transports: Vec<transport::Transport>,
+    /// Local updates waiting to upload (for this device; 0 for remote peers).
+    pub pending: u32,
+    /// Whether this device is currently connected or recently seen.
+    pub online: bool,
+}
+
+/// Outcome of moving a synced library to another inkstead-sync server (SYN-27).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MoveServerResult {
+    /// Previous server URL, or `None` when the library synced without a server.
+    pub previous_server: Option<String>,
+    /// Normalized URL of the new server.
+    pub new_server: String,
+    /// Library-relative paths of files not present locally that could not be
+    /// uploaded to the new server from this device.
+    pub unmovable_files: Vec<String>,
+    /// Whether data on the previous server was deleted during the move.
+    pub old_server_deleted: bool,
+    /// Error while deleting data from the previous server, if requested and it failed.
+    pub old_server_delete_error: Option<String>,
+    /// Sync status on the new server right after the switch.
+    pub status: SyncStatus,
+}
+
+/// Deterministic human-verifiable fingerprint of a device's base64url public
+/// key (SYN-07): 6 groups of 4 uppercase hex characters.
+pub fn device_fingerprint(device_id: &str) -> Result<String> {
+    let pk = crate::util::b64_decode(device_id)
+        .filter(|b| b.len() == 32)
+        .ok_or_else(|| Error::InvalidArgument(format!("{device_id:?} is not a device id")))?;
+    Ok(crypto::device_fingerprint(&pk))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -375,9 +433,27 @@ impl Library {
             Ok(None) => SecretsState::Readable,
             // The keystore lost this device's keys (ADR 0002): the library opens without sync, and the status and
             // `sync_secrets_missing` tell the app to offer the recovery code. No new keys are made.
-            Err(Error::SecretsMissing) => SecretsState::Missing,
+            Err(Error::SecretsMissing) => {
+                let _ = notices::record_deduped(
+                    &self.cache,
+                    SyncNoticeLevel::Error,
+                    "secrets_missing",
+                    &Error::SecretsMissing.to_string(),
+                    None,
+                );
+                SecretsState::Missing
+            }
             // Not readable yet (before the first unlock): no sync now, and `retry_sync_if_unavailable` tries again.
-            Err(Error::SecretsUnavailable) => SecretsState::Unavailable,
+            Err(Error::SecretsUnavailable) => {
+                let _ = notices::record_deduped(
+                    &self.cache,
+                    SyncNoticeLevel::Warning,
+                    "secrets_unavailable",
+                    &Error::SecretsUnavailable.to_string(),
+                    None,
+                );
+                SecretsState::Unavailable
+            }
             Err(e) => return Err(e),
         };
         self.set_secrets_state(state);
@@ -615,6 +691,245 @@ impl Library {
         }
     }
 
+    /// Detailed information for one paired device (SYN-07), including its
+    /// deterministic fingerprint, join timestamp, transports, pending count and
+    /// online status. Returns `None` when sync is off or `id` is unknown.
+    pub fn device_details(&self, id: &str) -> Option<DeviceDetails> {
+        self.sync_engine().and_then(|e| e.device_details(id))
+    }
+
+    /// Recent sync notices for Diagnostics › Recent notices (newest first, up
+    /// to [`MAX_NOTICES`] from the last [`RETENTION_DAYS`] days).
+    pub fn sync_notices(&self) -> Vec<SyncNotice> {
+        notices::list(&self.cache)
+    }
+
+    /// Clears all stored recent sync notices for this library.
+    pub fn clear_sync_notices(&self) -> Result<()> {
+        notices::clear(&self.cache)?;
+        self.notify(ChangeKind::Status, None);
+        Ok(())
+    }
+
+    /// Test hook: records a sync notice directly for Diagnostics tests.
+    #[doc(hidden)]
+    pub fn record_sync_notice_for_test(
+        &self,
+        level: SyncNoticeLevel,
+        code: &str,
+        message: &str,
+        detail: Option<&str>,
+    ) -> Result<SyncNotice> {
+        let notice = notices::record(&self.cache, level, code, message, detail)?;
+        self.notify(ChangeKind::Status, None);
+        Ok(notice)
+    }
+
+    /// Moves a synced library to another inkstead-sync server (SYN-27) while
+    /// keeping all local notes, CRDT history, vault keys and sync keys intact.
+    ///
+    /// Fails closed before changing local config or stopping the current sync
+    /// engine if the target URL is invalid, sync is off/misconfigured, this
+    /// person is not the library owner, or registration on the new server fails.
+    /// Waits for the network: call it off the main thread.
+    pub fn move_sync_server(
+        self: &Arc<Self>,
+        server_url: &str,
+        invite_token: Option<&str>,
+        delete_from_old_server: bool,
+    ) -> Result<MoveServerResult> {
+        let dir = self.data_dir().ok_or_else(|| {
+            Error::InvalidArgument("sync needs the app data folder (open_library_with)".into())
+        })?;
+        if self.sync_secrets_missing() {
+            return Err(Error::SecretsMissing);
+        }
+        if self.sync_secrets_unavailable() {
+            return Err(Error::SecretsUnavailable);
+        }
+        let old_engine = self.engine_or_err()?;
+        if old_engine.collab.is_non_owner() {
+            return Err(Error::InvalidArgument(
+                "only the owner of a shared library can move it to another server".into(),
+            ));
+        }
+
+        let (raw_url, url_invite) = split_invite(server_url);
+        let new_url = http::normalize_server_url(&raw_url)?;
+        let invite = invite_token
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or(url_invite);
+
+        let old_cfg = old_engine.config();
+        validate_config_for_move(&old_cfg)?;
+        if old_cfg.shared.server_url == new_url {
+            return Err(Error::InvalidArgument(
+                "this library already syncs with that server".into(),
+            ));
+        }
+
+        let new_api = Api::new(&new_url)?;
+        let previous_server =
+            (!old_cfg.shared.server_url.is_empty()).then(|| old_cfg.shared.server_url.clone());
+
+        let me = old_cfg.device().public;
+        let other_devices: Vec<roster::Member> = old_engine
+            .mesh
+            .active_members(&old_engine)
+            .into_values()
+            .filter(|m| m.device_pk != me && m.device_pk.len() == 32 && m.box_pk.len() == 32)
+            .collect();
+
+        let mut new_cfg = old_cfg.clone();
+        new_cfg.shared.server_url = new_url.clone();
+        new_cfg.invite = invite;
+        new_cfg.registered = false;
+
+        // Register person, space, devices, keyboxes and recovery bundle on the
+        // new server BEFORE changing local config or stopping the old engine.
+        if let Err(e) = runtime().block_on(register_moved(&new_api, &new_cfg, &other_devices)) {
+            let _ = notices::record(
+                &self.cache,
+                SyncNoticeLevel::Error,
+                "move_failed",
+                "Moving sync to another server failed.",
+                Some(&e.to_string()),
+            );
+            self.notify(ChangeKind::Status, None);
+            return Err(e);
+        }
+
+        new_cfg.registered = true;
+        new_cfg.invite = None;
+        let unmovable_files = blobs::unmovable_paths(self);
+
+        // Persist the updated config before stopping the old engine so a disk
+        // failure never leaves the library half-migrated.
+        new_cfg.save(&dir)?;
+
+        // Stop the old engine before resetting server cursors and blob markers,
+        // so background tasks on the old server cannot write stale state back.
+        let taken = self
+            .sync
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(engine) = taken {
+            engine.stop();
+            let _ = engine.mesh.store.remove_prefix(blobs::ON_SERVER_PREFIX);
+            drop(engine);
+        }
+        drop(old_engine);
+
+        self.cache.clear_outbox()?;
+        self.cache.remove(engine::LAST_SEQ_KEY)?;
+        self.cache.remove(engine::DEVICES_KEY)?;
+        enqueue_everything(self)?;
+
+        self.start_engine(dir, new_cfg)?;
+
+        let _ = notices::record(
+            &self.cache,
+            SyncNoticeLevel::Info,
+            "server_moved",
+            "Moved sync to another server.",
+            Some(&new_url),
+        );
+        if !unmovable_files.is_empty() {
+            let _ = notices::record(
+                &self.cache,
+                SyncNoticeLevel::Warning,
+                "move_missing_files",
+                &format!(
+                    "{} file(s) were not on this device and could not be uploaded to the new server.",
+                    unmovable_files.len()
+                ),
+                None,
+            );
+        }
+
+        let mut old_server_deleted = false;
+        let mut old_server_delete_error = None;
+        if delete_from_old_server && let Some(old_url) = &previous_server {
+            match runtime().block_on(delete_server_data(old_url, &old_cfg)) {
+                Ok(()) => {
+                    old_server_deleted = true;
+                    let _ = notices::record(
+                        &self.cache,
+                        SyncNoticeLevel::Info,
+                        "old_server_deleted",
+                        "Deleted library data from the previous sync server.",
+                        Some(old_url),
+                    );
+                }
+                Err(e) => {
+                    let msg = e.to_string();
+                    old_server_delete_error = Some(msg.clone());
+                    let _ = notices::record(
+                        &self.cache,
+                        SyncNoticeLevel::Warning,
+                        "old_server_delete_failed",
+                        "Could not delete library data from the previous sync server.",
+                        Some(&msg),
+                    );
+                }
+            }
+        }
+
+        self.notify(ChangeKind::Status, None);
+        Ok(MoveServerResult {
+            previous_server,
+            new_server: new_url,
+            unmovable_files,
+            old_server_deleted,
+            old_server_delete_error,
+            status: self.sync_status(),
+        })
+    }
+
+    /// Deletes this library's space and recovery bundle from a previous sync
+    /// server after moving (SYN-27 step 6). Refuses to delete the current
+    /// active server. Waits for the network: call it off the main thread.
+    pub fn delete_old_sync_server(&self, old_server_url: &str) -> Result<()> {
+        let engine = self.engine_or_err()?;
+        let (raw_url, _) = split_invite(old_server_url);
+        let old_url = http::normalize_server_url(&raw_url)?;
+        let cfg = engine.config();
+        validate_config_for_move(&cfg)?;
+        if cfg.shared.server_url == old_url {
+            return Err(Error::InvalidArgument(
+                "cannot delete data from the current sync server".into(),
+            ));
+        }
+        match runtime().block_on(delete_server_data(&old_url, &cfg)) {
+            Ok(()) => {
+                let _ = notices::record(
+                    &self.cache,
+                    SyncNoticeLevel::Info,
+                    "old_server_deleted",
+                    "Deleted library data from the previous sync server.",
+                    Some(&old_url),
+                );
+                self.notify(ChangeKind::Status, None);
+                Ok(())
+            }
+            Err(e) => {
+                let _ = notices::record(
+                    &self.cache,
+                    SyncNoticeLevel::Warning,
+                    "old_server_delete_failed",
+                    "Could not delete library data from the previous sync server.",
+                    Some(&e.to_string()),
+                );
+                self.notify(ChangeKind::Status, None);
+                Err(e)
+            }
+        }
+    }
+
     /// Removes a device from sync and rotates the library key (SYN-08).
     /// Runs in the background; the status reports a failure.
     pub fn revoke_device(&self, id: &str) -> Result<()> {
@@ -838,6 +1153,163 @@ impl Library {
         }
         false
     }
+}
+
+fn validate_config_for_move(cfg: &SyncConfig) -> Result<()> {
+    let epoch = cfg.shared.current_epoch();
+    if cfg.shared.identity_seed.len() != 32
+        || cfg.shared.space_id.len() != 16
+        || cfg.device_seed.len() != 32
+        || cfg.box_seed.len() != 32
+        || epoch == 0
+        || cfg.shared.key(epoch).is_none()
+    {
+        return Err(Error::Sync(
+            "sync configuration is incomplete and cannot be moved".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn is_transport_failure(err: &Error) -> bool {
+    matches!(err, Error::Sync(m) if m.starts_with("cannot reach") || m.starts_with("the connection broke"))
+}
+
+/// Registers the person, this device, the space, active peer devices, keyboxes
+/// and recovery bundle on the target server (SYN-27). Idempotent: succeeds
+/// cleanly when another device of the same person already moved the library
+/// there.
+async fn register_moved(
+    api: &Api,
+    cfg: &SyncConfig,
+    other_devices: &[roster::Member],
+) -> Result<()> {
+    let device = cfg.device();
+    let identity = cfg.shared.identity();
+    let meta_key = person_meta_key(&cfg.shared.identity_seed());
+
+    let token = match api.login(&device).await {
+        Ok((tok, exp)) => {
+            api.set_token(tok.clone(), exp);
+            tok
+        }
+        Err(e) if is_transport_failure(&e) => return Err(e),
+        Err(_) => match api.login(&identity).await {
+            Ok((id_token, _)) => {
+                let list = api.device_list(&id_token, &identity.public).await?;
+                if !list.is_active(&device.public) {
+                    let meta = seal_meta(&meta_key, &cfg.device_name, &cfg.platform)?;
+                    api.append_device_entry(
+                        &id_token,
+                        &identity,
+                        &list,
+                        DeviceAction::Add,
+                        &device.public,
+                        &cfg.boxes().public,
+                        meta,
+                    )
+                    .await?;
+                }
+                api.device_token(&device).await?
+            }
+            Err(e) if is_transport_failure(&e) => return Err(e),
+            Err(_) => register_person(api, cfg, None).await?,
+        },
+    };
+
+    let space_path = format!("/v1/spaces/{}", b64_encode(&cfg.shared.space_id));
+    if api
+        .json(Method::GET, &space_path, Some(&token), None)
+        .await
+        .is_err()
+    {
+        let member = MembershipEntry {
+            idx: 0,
+            prev_hash: Vec::new(),
+            action: MemberAction::Add as i32,
+            person_id: identity.public.to_vec(),
+            role: Role::Owner as i32,
+            at_ms: cfg.created_ms,
+            signer: identity.public.to_vec(),
+        };
+        let member_bytes = member.encode_to_vec();
+        api.json(
+            Method::POST,
+            "/v1/spaces",
+            Some(&token),
+            Some(json!({
+                "space_id": b64_encode(&cfg.shared.space_id),
+                "kind": "library",
+                "membership": {
+                    "entry": b64_encode(&member_bytes),
+                    "sig": b64_encode(&identity.sign(&membership_entry_signing_bytes(&member_bytes))),
+                },
+            })),
+        )
+        .await?;
+    }
+
+    for epoch in cfg.shared.keys.keys() {
+        if let Some(key) = cfg.shared.key(*epoch) {
+            let sealed = seal(&key, &cfg.boxes().public)?;
+            api.put_keybox(
+                &token,
+                &cfg.shared.space_id,
+                &device.public,
+                *epoch,
+                &sealed,
+            )
+            .await?;
+        }
+    }
+
+    if !other_devices.is_empty() {
+        let mut list = api.device_list(&token, &identity.public).await?;
+        for m in other_devices {
+            if !list.is_active(&m.device_pk) {
+                api.append_device_entry(
+                    &token,
+                    &identity,
+                    &list,
+                    DeviceAction::Add,
+                    &m.device_pk,
+                    &m.box_pk,
+                    m.sealed_meta.clone(),
+                )
+                .await?;
+                list = api.device_list(&token, &identity.public).await?;
+            }
+            for epoch in cfg.shared.keys.keys() {
+                if let Some(key) = cfg.shared.key(*epoch) {
+                    let sealed = seal(&key, &m.box_pk)?;
+                    api.put_keybox(&token, &cfg.shared.space_id, &m.device_pk, *epoch, &sealed)
+                        .await?;
+                }
+            }
+        }
+    }
+
+    if cfg.shared.recovery_secret().is_some() {
+        upload_recovery(api, &token, &cfg.shared).await?;
+    }
+    Ok(())
+}
+
+/// Deletes this library's space and recovery bundle from a previous server.
+async fn delete_server_data(old_server_url: &str, cfg: &SyncConfig) -> Result<()> {
+    let api = Api::new(old_server_url)?;
+    let token = api.device_token(&cfg.device()).await?;
+    api.delete_if_present(
+        &format!("/v1/spaces/{}", b64_encode(&cfg.shared.space_id)),
+        &token,
+    )
+    .await?;
+    if let Some(secret) = cfg.shared.recovery_secret() {
+        let (rid, _) = recovery_keys(&secret);
+        api.delete_if_present(&format!("/v1/recovery/{}", b64_encode(&rid)), &token)
+            .await?;
+    }
+    Ok(())
 }
 
 async fn revoke(engine: &Arc<Engine>, device_pk: &[u8]) -> Result<()> {

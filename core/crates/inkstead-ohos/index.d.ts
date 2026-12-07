@@ -122,9 +122,19 @@ export class InkLibrary {
   enableSync(serverUrl: string, deviceName: string, platform: string): SyncStatus;
   /** Stops syncing on this device and forgets its keys; files stay. */
   disableSync(): void;
+  /** Moves a synced library to another inkstead-sync server (SYN-27). */
+  moveSyncServer(serverUrl: string, inviteToken: string | null, deleteFromOldServer: boolean): Promise<MoveServerResult>;
+  /** Deletes this library's data from a previous sync server after moving (SYN-27). */
+  deleteOldSyncServer(oldServerUrl: string): Promise<void>;
   /** Valid for a few minutes; show qrPayload as a QR code and code as text. */
   pairingOffer(): PairingOffer;
   devices(): DeviceInfo[];
+  /** Detailed information for one paired device (SYN-07), or null when unknown. */
+  deviceDetails(id: string): DeviceDetails | null;
+  /** Recent sync notices for Diagnostics › Recent notices, newest first. */
+  syncNotices(): SyncNotice[];
+  /** Clears all stored recent sync notices for this library. */
+  clearSyncNotices(): void;
   revokeDevice(id: string): void;
   /** 12 groups; show once. */
   recoveryCode(): string;
@@ -246,6 +256,46 @@ export interface DeviceInfo {
   platform: string;
   lastSeenMs: number;
   thisDevice: boolean;
+  /** Deterministic cryptographic fingerprint: 6 groups of 4 uppercase hex characters (SYN-07). */
+  fingerprint: string;
+  /** Unix milliseconds when this device joined sync; 0 when unknown. */
+  joinedMs: number;
+}
+
+export interface DeviceDetails {
+  id: string;
+  name: string;
+  platform: string;
+  lastSeenMs: number;
+  thisDevice: boolean;
+  /** Deterministic cryptographic fingerprint: 6 groups of 4 uppercase hex characters (SYN-07). */
+  fingerprint: string;
+  /** Unix milliseconds when this device joined sync; 0 when unknown. */
+  joinedMs: number;
+  transports: Transport[];
+  pending: number;
+  online: boolean;
+}
+
+export interface MoveServerResult {
+  previousServer: string | null;
+  newServer: string;
+  /** Library-relative paths of files missing locally that could not be uploaded. */
+  unmovableFiles: string[];
+  oldServerDeleted: boolean;
+  oldServerDeleteError: string | null;
+  status: SyncStatus;
+}
+
+export type SyncNoticeLevel = 'info' | 'warning' | 'error';
+
+export interface SyncNotice {
+  id: number;
+  timestampMs: number;
+  level: SyncNoticeLevel;
+  code: string;
+  message: string;
+  detail: string | null;
 }
 
 export interface PairingOffer {
@@ -651,6 +701,8 @@ export interface PairingRequest {
 /** Starts joining with a QR payload (server or LAN) or a typed code plus serverUrl. */
 export const startJoin: (offer: string, serverUrl: string | null, targetDir: string, appDataDir: string,
   deviceName: string, platform: string) => Promise<JoinPending>;
+/** Deterministic cryptographic fingerprint of a device's base64url public key (SYN-07). */
+export const deviceFingerprint: (deviceId: string) => string;
 export const cloudAuthStartForJoin: (provider: CloudProvider, clientId: string, redirectUri: string) => CloudAuthRequest;
 export const startJoinFromCloud: (provider: CloudProvider, clientId: string, redirectUrl: string, targetDir: string,
   appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;

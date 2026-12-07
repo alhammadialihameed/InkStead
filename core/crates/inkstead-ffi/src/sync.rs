@@ -80,6 +80,11 @@ pub struct DeviceInfo {
     pub platform: String,
     pub last_seen_ms: i64,
     pub this_device: bool,
+    /// Deterministic cryptographic fingerprint of the device public key
+    /// (SYN-07): 6 groups of 4 uppercase hex characters.
+    pub fingerprint: String,
+    /// Unix milliseconds when this device joined sync; 0 when unknown.
+    pub joined_ms: i64,
 }
 
 impl From<core::DeviceInfo> for DeviceInfo {
@@ -90,6 +95,115 @@ impl From<core::DeviceInfo> for DeviceInfo {
             platform: d.platform,
             last_seen_ms: d.last_seen_ms,
             this_device: d.this_device,
+            fingerprint: d.fingerprint,
+            joined_ms: d.joined_ms,
+        }
+    }
+}
+
+/// Detailed view of one paired device (SYN-07).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct DeviceDetails {
+    pub id: String,
+    pub name: String,
+    /// `ios`, `ipados`, `android` or `harmonyos`.
+    pub platform: String,
+    pub last_seen_ms: i64,
+    pub this_device: bool,
+    /// Deterministic cryptographic fingerprint of the device public key:
+    /// 6 groups of 4 uppercase hex characters.
+    pub fingerprint: String,
+    /// Unix milliseconds when this device joined sync; 0 when unknown.
+    pub joined_ms: i64,
+    /// Transports this device syncs through.
+    pub transports: Vec<crate::transport::Transport>,
+    /// Local changes waiting to upload (for this device; 0 for remote peers).
+    pub pending: u32,
+    /// Whether this device is currently connected or recently seen.
+    pub online: bool,
+}
+
+impl From<core::DeviceDetails> for DeviceDetails {
+    fn from(d: core::DeviceDetails) -> Self {
+        DeviceDetails {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            last_seen_ms: d.last_seen_ms,
+            this_device: d.this_device,
+            fingerprint: d.fingerprint,
+            joined_ms: d.joined_ms,
+            transports: d.transports.into_iter().map(Into::into).collect(),
+            pending: d.pending,
+            online: d.online,
+        }
+    }
+}
+
+/// Outcome of moving a synced library to another inkstead-sync server (SYN-27).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MoveServerResult {
+    pub previous_server: Option<String>,
+    pub new_server: String,
+    /// Library-relative paths of files not present locally that could not be
+    /// uploaded to the new server from this device.
+    pub unmovable_files: Vec<String>,
+    pub old_server_deleted: bool,
+    pub old_server_delete_error: Option<String>,
+    pub status: SyncStatus,
+}
+
+impl From<core::MoveServerResult> for MoveServerResult {
+    fn from(r: core::MoveServerResult) -> Self {
+        MoveServerResult {
+            previous_server: r.previous_server,
+            new_server: r.new_server,
+            unmovable_files: r.unmovable_files,
+            old_server_deleted: r.old_server_deleted,
+            old_server_delete_error: r.old_server_delete_error,
+            status: r.status.into(),
+        }
+    }
+}
+
+/// Severity of a recent sync notice shown in Diagnostics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SyncNoticeLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+impl From<core::SyncNoticeLevel> for SyncNoticeLevel {
+    fn from(l: core::SyncNoticeLevel) -> Self {
+        match l {
+            core::SyncNoticeLevel::Info => SyncNoticeLevel::Info,
+            core::SyncNoticeLevel::Warning => SyncNoticeLevel::Warning,
+            core::SyncNoticeLevel::Error => SyncNoticeLevel::Error,
+        }
+    }
+}
+
+/// One recent sync notice shown in Diagnostics › Recent notices.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SyncNotice {
+    pub id: u64,
+    pub timestamp_ms: i64,
+    pub level: SyncNoticeLevel,
+    pub code: String,
+    pub message: String,
+    pub detail: Option<String>,
+}
+
+impl From<core::SyncNotice> for SyncNotice {
+    fn from(n: core::SyncNotice) -> Self {
+        SyncNotice {
+            id: n.id,
+            timestamp_ms: n.timestamp_ms,
+            level: n.level.into(),
+            code: n.code,
+            message: n.message,
+            detail: n.detail,
         }
     }
 }
@@ -280,6 +394,13 @@ pub fn is_pairing_word(word: String) -> bool {
     core::is_pairing_word(&word)
 }
 
+/// Deterministic cryptographic fingerprint of a device's base64url public key
+/// (SYN-07): 6 groups of 4 uppercase hex characters.
+#[uniffi::export]
+pub fn device_fingerprint(device_id: String) -> Result<String, InksteadError> {
+    Ok(core::device_fingerprint(&device_id)?)
+}
+
 /// Starts joining a library from another device with the QR payload, the
 /// typed code or the six words (then `server_url` is needed), into the
 /// empty folder `target_dir`. Wrong words fail with a message saying so.
@@ -376,6 +497,28 @@ impl InkLibrary {
         Ok(self.inner.disable_sync()?)
     }
 
+    /// Moves a synced library to another inkstead-sync server (SYN-27) without
+    /// losing local notes, CRDT history or encryption keys. Waits for the
+    /// network: call it off the main thread.
+    pub fn move_sync_server(
+        &self,
+        server_url: String,
+        invite_token: Option<String>,
+        delete_from_old_server: bool,
+    ) -> Result<MoveServerResult, InksteadError> {
+        Ok(self
+            .inner
+            .move_sync_server(&server_url, invite_token.as_deref(), delete_from_old_server)?
+            .into())
+    }
+
+    /// Deletes this library's data from a previous sync server after moving
+    /// (SYN-27). Refuses to delete the current active server. Waits for the
+    /// network: call it off the main thread.
+    pub fn delete_old_sync_server(&self, old_server_url: String) -> Result<(), InksteadError> {
+        Ok(self.inner.delete_old_sync_server(&old_server_url)?)
+    }
+
     /// A one-time offer for adding a device, valid for a few minutes.
     pub fn pairing_offer(&self) -> Result<PairingOffer, InksteadError> {
         Ok(self.inner.pairing_offer()?.into())
@@ -394,6 +537,26 @@ impl InkLibrary {
 
     pub fn devices(&self) -> Vec<DeviceInfo> {
         self.inner.devices().into_iter().map(Into::into).collect()
+    }
+
+    /// Detailed information for one paired device (SYN-07), including its
+    /// fingerprint, join time, transports, pending count and online status.
+    pub fn device_details(&self, id: String) -> Option<DeviceDetails> {
+        self.inner.device_details(&id).map(Into::into)
+    }
+
+    /// Recent sync notices for Diagnostics › Recent notices (newest first).
+    pub fn sync_notices(&self) -> Vec<SyncNotice> {
+        self.inner
+            .sync_notices()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Clears all stored recent sync notices for this library.
+    pub fn clear_sync_notices(&self) -> Result<(), InksteadError> {
+        Ok(self.inner.clear_sync_notices()?)
     }
 
     /// Removes a device; the library gets a new key the device never sees.
@@ -515,5 +678,90 @@ mod tests {
             open_library_with("/tmp".into(), "/tmp".into(), Some("bad".into())),
             Err(InksteadError::InvalidArgument { .. })
         ));
+    }
+
+    #[test]
+    fn flow7_device_details_move_validation_and_notices() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = open_library_with(
+            dir.path().to_string_lossy().into_owned(),
+            data.path().to_string_lossy().into_owned(),
+            Some(crate::new_device_id()),
+        )
+        .unwrap();
+
+        // Sync off: move and delete fail closed, details/notices empty.
+        assert!(matches!(
+            lib.move_sync_server("https://sync.example.com".into(), None, false),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+        assert!(matches!(
+            lib.delete_old_sync_server("https://sync.example.com".into()),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+        assert!(lib.device_details("anything".into()).is_none());
+        assert!(lib.sync_notices().is_empty());
+        assert!(matches!(
+            device_fingerprint("not-a-key".into()),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+
+        // Enable LAN-only sync and inspect this device's details and fingerprint.
+        lib.enable_sync(String::new(), "Study iPad".into(), "ipados".into())
+            .unwrap();
+        let devices = lib.devices();
+        assert_eq!(devices.len(), 1);
+        let me = &devices[0];
+        assert!(me.this_device);
+        assert_eq!(me.name, "Study iPad");
+        assert_eq!(me.platform, "ipados");
+        assert!(me.joined_ms > 0);
+        assert_eq!(me.fingerprint.split(' ').count(), 6);
+        assert_eq!(device_fingerprint(me.id.clone()).unwrap(), me.fingerprint);
+
+        let details = lib.device_details(me.id.clone()).unwrap();
+        assert_eq!(details.id, me.id);
+        assert_eq!(details.fingerprint, me.fingerprint);
+        assert_eq!(details.joined_ms, me.joined_ms);
+        assert!(details.this_device);
+        assert!(lib.device_details("unknown".into()).is_none());
+
+        // Invalid URL fails closed without recording a move or changing sync state.
+        assert!(matches!(
+            lib.move_sync_server("http://public.example.com".into(), None, false),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+        assert_eq!(lib.sync_status().server, None);
+
+        // Unreachable loopback server fails closed and records a SyncNotice.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let err = lib
+            .move_sync_server(format!("http://127.0.0.1:{port}"), None, false)
+            .unwrap_err();
+        assert!(matches!(err, InksteadError::Sync { .. }));
+        assert_eq!(lib.sync_status().server, None);
+
+        let notices = lib.sync_notices();
+        assert!(!notices.is_empty());
+        assert_eq!(notices[0].code, "move_failed");
+        assert_eq!(notices[0].level, SyncNoticeLevel::Error);
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        lib.set_observer(Some(Box::new(Recorder(Arc::clone(&seen)))));
+        lib.clear_sync_notices().unwrap();
+        assert!(lib.sync_notices().is_empty());
+        assert!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .any(|c| c.kind == ChangeKind::Status)
+        );
+        lib.set_observer(None);
+        lib.disable_sync().unwrap();
     }
 }

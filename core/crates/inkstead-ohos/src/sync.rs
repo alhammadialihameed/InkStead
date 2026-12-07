@@ -70,6 +70,96 @@ pub struct DeviceInfo {
     pub platform: String,
     pub last_seen_ms: i64,
     pub this_device: bool,
+    pub fingerprint: String,
+    pub joined_ms: i64,
+}
+
+#[napi(object)]
+pub struct DeviceDetails {
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub last_seen_ms: i64,
+    pub this_device: bool,
+    pub fingerprint: String,
+    pub joined_ms: i64,
+    pub transports: Vec<crate::transport::Transport>,
+    pub pending: u32,
+    pub online: bool,
+}
+
+impl From<core::DeviceDetails> for DeviceDetails {
+    fn from(d: core::DeviceDetails) -> Self {
+        DeviceDetails {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            last_seen_ms: d.last_seen_ms,
+            this_device: d.this_device,
+            fingerprint: d.fingerprint,
+            joined_ms: d.joined_ms,
+            transports: d.transports.into_iter().map(Into::into).collect(),
+            pending: d.pending,
+            online: d.online,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct MoveServerResult {
+    pub previous_server: Option<String>,
+    pub new_server: String,
+    pub unmovable_files: Vec<String>,
+    pub old_server_deleted: bool,
+    pub old_server_delete_error: Option<String>,
+    pub status: SyncStatus,
+}
+
+impl From<core::MoveServerResult> for MoveServerResult {
+    fn from(r: core::MoveServerResult) -> Self {
+        MoveServerResult {
+            previous_server: r.previous_server,
+            new_server: r.new_server,
+            unmovable_files: r.unmovable_files,
+            old_server_deleted: r.old_server_deleted,
+            old_server_delete_error: r.old_server_delete_error,
+            status: r.status.into(),
+        }
+    }
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum SyncNoticeLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+#[napi(object)]
+pub struct SyncNotice {
+    pub id: i64,
+    pub timestamp_ms: i64,
+    pub level: SyncNoticeLevel,
+    pub code: String,
+    pub message: String,
+    pub detail: Option<String>,
+}
+
+impl From<core::SyncNotice> for SyncNotice {
+    fn from(n: core::SyncNotice) -> Self {
+        SyncNotice {
+            id: n.id as i64,
+            timestamp_ms: n.timestamp_ms,
+            level: match n.level {
+                core::SyncNoticeLevel::Info => SyncNoticeLevel::Info,
+                core::SyncNoticeLevel::Warning => SyncNoticeLevel::Warning,
+                core::SyncNoticeLevel::Error => SyncNoticeLevel::Error,
+            },
+            code: n.code,
+            message: n.message,
+            detail: n.detail,
+        }
+    }
 }
 
 #[napi(object)]
@@ -243,10 +333,57 @@ impl Task for StartJoinTask {
     }
 }
 
+/// Runs `move_sync_server` on a worker thread.
+pub struct MoveServerTask(Option<Box<dyn FnOnce() -> core::Result<core::MoveServerResult> + Send>>);
+
+impl Task for MoveServerTask {
+    type Output = core::MoveServerResult;
+    type JsValue = MoveServerResult;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let run = self
+            .0
+            .take()
+            .ok_or_else(|| Error::from_reason("already run"))?;
+        run().map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.into())
+    }
+}
+
+/// Runs a network sync action returning `()` on a worker thread.
+pub struct SyncUnitTask(Option<Box<dyn FnOnce() -> core::Result<()> + Send>>);
+
+impl Task for SyncUnitTask {
+    type Output = ();
+    type JsValue = ();
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let run = self
+            .0
+            .take()
+            .ok_or_else(|| Error::from_reason("already run"))?;
+        run().map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, _output: Self::Output) -> Result<Self::JsValue> {
+        Ok(())
+    }
+}
+
 /// Whether `word` is one of the six-word pairing words.
 #[napi]
 pub fn is_pairing_word(word: String) -> bool {
     core::is_pairing_word(&word)
+}
+
+/// Deterministic cryptographic fingerprint of a device's base64url public key
+/// (SYN-07): 6 groups of 4 uppercase hex characters.
+#[napi]
+pub fn device_fingerprint(device_id: String) -> Result<String> {
+    core::device_fingerprint(&device_id).map_err(to_js_error)
 }
 
 /// Starts joining a library from another device (QR payload, or the typed
@@ -332,6 +469,31 @@ impl InkLibrary {
         self.inner.disable_sync().map_err(to_js_error)
     }
 
+    /// Moves a synced library to another inkstead-sync server (SYN-27) without
+    /// losing local notes, CRDT history or encryption keys.
+    #[napi(ts_return_type = "Promise<MoveServerResult>")]
+    pub fn move_sync_server(
+        &self,
+        server_url: String,
+        invite_token: Option<String>,
+        delete_from_old_server: bool,
+    ) -> AsyncTask<MoveServerTask> {
+        let lib = Arc::clone(&self.inner);
+        AsyncTask::new(MoveServerTask(Some(Box::new(move || {
+            lib.move_sync_server(&server_url, invite_token.as_deref(), delete_from_old_server)
+        }))))
+    }
+
+    /// Deletes this library's data from a previous sync server after moving
+    /// (SYN-27). Refuses to delete the current active server.
+    #[napi(ts_return_type = "Promise<void>")]
+    pub fn delete_old_sync_server(&self, old_server_url: String) -> AsyncTask<SyncUnitTask> {
+        let lib = Arc::clone(&self.inner);
+        AsyncTask::new(SyncUnitTask(Some(Box::new(move || {
+            lib.delete_old_sync_server(&old_server_url)
+        }))))
+    }
+
     #[napi]
     pub fn pairing_offer(&self) -> Result<PairingOffer> {
         self.inner
@@ -373,8 +535,29 @@ impl InkLibrary {
                 platform: d.platform,
                 last_seen_ms: d.last_seen_ms,
                 this_device: d.this_device,
+                fingerprint: d.fingerprint,
+                joined_ms: d.joined_ms,
             })
             .collect()
+    }
+
+    #[napi]
+    pub fn device_details(&self, id: String) -> Option<DeviceDetails> {
+        self.inner.device_details(&id).map(Into::into)
+    }
+
+    #[napi]
+    pub fn sync_notices(&self) -> Vec<SyncNotice> {
+        self.inner
+            .sync_notices()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn clear_sync_notices(&self) -> Result<()> {
+        self.inner.clear_sync_notices().map_err(to_js_error)
     }
 
     #[napi]

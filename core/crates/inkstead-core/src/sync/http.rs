@@ -86,6 +86,7 @@ pub(crate) struct ListedDevice {
     pub device_pk: Vec<u8>,
     pub box_pk: Vec<u8>,
     pub sealed_meta: Vec<u8>,
+    pub added_ms: i64,
     pub last_seen_ms: i64,
     pub revoked: bool,
 }
@@ -251,6 +252,30 @@ impl Api {
             }
             Err(_) => false,
         }
+    }
+
+    /// Sends `DELETE` and treats `404 Not Found` as already gone.
+    pub async fn delete_if_present(&self, path: &str, token: &str) -> Result<()> {
+        let resp = self
+            .client
+            .request(Method::DELETE, format!("{}{path}", self.base))
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|e| sync_err(format!("cannot reach the server: {}", short_error(&e))))?;
+        let status = resp.status();
+        if status.is_success() || status == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| sync_err(format!("the connection broke: {}", short_error(&e))))?;
+        let message = serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .and_then(|v| v["error"]["message"].as_str().map(str::to_owned))
+            .unwrap_or_else(|| format!("the server answered {status}"));
+        Err(Error::Sync(message))
     }
 
     /// A fresh challenge for `public_key`.
@@ -447,6 +472,7 @@ pub(crate) fn parse_device_list(person_id: &[u8], v: &Value) -> Result<DeviceLis
             Ok(DeviceAction::Add) => {
                 list.devices.retain(|d| d.device_pk != entry.device_pk);
                 list.devices.push(ListedDevice {
+                    added_ms: entry.at_ms,
                     last_seen_ms: seen.get(&entry.device_pk).copied().unwrap_or(0),
                     device_pk: entry.device_pk,
                     box_pk: entry.box_pk,

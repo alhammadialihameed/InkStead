@@ -364,6 +364,37 @@ impl Cache {
         self.set(key, value.to_string().as_bytes())
     }
 
+    /// Reads and updates a `meta` entry while holding the cache lock, so
+    /// concurrent threads never lose each other's updates. Returning `Some`
+    /// writes the new bytes; `None` removes the key.
+    pub(crate) fn update_meta<R>(
+        &self,
+        key: &str,
+        f: impl FnOnce(Option<&[u8]>) -> Result<(Option<Vec<u8>>, R)>,
+    ) -> Result<R> {
+        let conn = self.conn();
+        let current: Option<Vec<u8>> = conn
+            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()
+            .map_err(sql)?;
+        let (next, out) = f(current.as_deref())?;
+        match next {
+            Some(bytes) => {
+                conn.execute(
+                    "INSERT INTO meta (key, value) VALUES (?1, ?2)
+                     ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    params![key, bytes],
+                )
+                .map_err(sql)?;
+            }
+            None => {
+                conn.execute("DELETE FROM meta WHERE key = ?1", [key])
+                    .map_err(sql)?;
+            }
+        }
+        Ok(out)
+    }
+
     // Authors: which device made the changes of a Yrs client id.
 
     /// Records that `device` made the changes of these client ids. The

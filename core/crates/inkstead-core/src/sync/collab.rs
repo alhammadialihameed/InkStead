@@ -388,6 +388,13 @@ impl Collab {
         self.space_role.load(Ordering::SeqCst) == Role::Reader as i32
     }
 
+    /// True when the server reported a non-owner role for this shared library
+    /// (SYN-27: only owners may move a shared space to another server).
+    pub(crate) fn is_non_owner(&self) -> bool {
+        let role = self.space_role.load(Ordering::SeqCst);
+        role != 0 && role != Role::Owner as i32
+    }
+
     fn members(&self) -> Option<Members> {
         self.members
             .lock()
