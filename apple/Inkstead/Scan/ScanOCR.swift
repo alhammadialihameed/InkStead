@@ -43,7 +43,23 @@ protocol ScanTextBackend: AnyObject {
 /// What the save sheet asks the reader to do once the PDF opens.
 struct ScanOpenRequest {
     var toast: String
-    var recognize: ScanLanguages?
+    var recognize: [String]?
+}
+
+/// Battery status provider for pausing scan OCR on low battery; overridable in tests.
+struct ScanBatteryMonitor: Sendable {
+    var isLowBattery: @Sendable () -> Bool
+
+    static let system = ScanBatteryMonitor {
+        if ProcessInfo.processInfo.isLowPowerModeEnabled, !isCharging { return true }
+        let level = UIDevice.current.batteryLevel
+        return level >= 0 && level < 0.2 && !isCharging
+    }
+
+    private static var isCharging: Bool {
+        let state = UIDevice.current.batteryState
+        return state == .charging || state == .full
+    }
 }
 
 enum ScanOpenRequests {
@@ -96,26 +112,46 @@ final class DocumentOCR {
         case done
     }
 
+    enum PauseReason: Equatable {
+        case user
+        case lowBattery
+    }
+
     private(set) var phase = Phase.none
+    private(set) var pauseReason: PauseReason?
+    private(set) var ignoreLowBatteryForSession = false
     private(set) var done = 0
     /// Pages this run could not read, 0-based.
     private(set) var unread: [Int] = []
     private(set) var total = 0
-    var languages = ScanLanguages.stored
+    var languages: [String] = DocumentPreferences.recognitionLanguages()
 
+    @ObservationIgnored var batteryMonitor: ScanBatteryMonitor = .system
     @ObservationIgnored nonisolated let words = ScanWordCache()
     @ObservationIgnored private weak var model: PDFReaderModel?
     @ObservationIgnored private var backend: ScanTextBackend?
+    @ObservationIgnored private var defaults: UserDefaults = .standard
     @ObservationIgnored private var textLayer: [Int] = []
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var batteryObservers: [NSObjectProtocol] = []
 
     var isRecognized: Bool { total > 0 && done >= total }
+    var isPausedForLowBattery: Bool { phase == .paused && pauseReason == .lowBattery }
+    var languagesSummary: String { DocumentPreferences.recognitionLanguagesSummary(languages) }
+
+    func toggleLanguage(_ code: String) {
+        languages = DocumentPreferences.toggledRecognitionLanguage(code, in: languages)
+        DocumentPreferences.setRecognitionLanguages(languages, in: defaults)
+    }
 
     /// Looks at the PDF once it is open.
     func attach(_ model: PDFReaderModel, defaults: UserDefaults = .standard) {
         guard self.model == nil else { return }
         self.model = model
+        self.defaults = defaults
+        self.languages = DocumentPreferences.recognitionLanguages(in: defaults)
         model.ocr = self
+        observeBattery()
         let request = ScanOpenRequests.pending.removeValue(forKey: model.path)
         if let request, !request.toast.isEmpty { model.toast = request.toast }
         guard let backend = model.library as? ScanTextBackend else { return }
@@ -129,7 +165,7 @@ final class DocumentOCR {
         let progress = (try? backend.ocrProgress(path: model.path, pageCount: count, textLayer: textLayer)) ?? (done: 0, total: 0)
         done = progress.done
         total = progress.total
-        if let languages = request?.recognize {
+        if let languages = request?.recognize, !languages.isEmpty {
             self.languages = languages
             start()
         } else {
@@ -138,6 +174,38 @@ final class DocumentOCR {
                 isRecognized: isRecognized, declined: Self.wasDeclined(model.path), defaults: defaults
             )
         }
+    }
+
+    private func observeBattery() {
+        guard batteryObservers.isEmpty else { return }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let center = NotificationCenter.default
+        for name in [
+            Notification.Name.NSProcessInfoPowerStateDidChange,
+            UIDevice.batteryStateDidChangeNotification,
+            UIDevice.batteryLevelDidChangeNotification,
+        ] {
+            batteryObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.handleBatteryChange() }
+            })
+        }
+    }
+
+    /// Reacts to battery state changes: pauses running OCR on low battery, and resumes once charging/recovered.
+    func handleBatteryChange() {
+        if phase == .running, !ignoreLowBatteryForSession, batteryMonitor.isLowBattery() {
+            pauseForLowBattery()
+        } else if isPausedForLowBattery, !batteryMonitor.isLowBattery() {
+            pauseReason = nil
+            start()
+        }
+    }
+
+    private func pauseForLowBattery() {
+        task?.cancel()
+        task = nil
+        phase = .paused
+        pauseReason = .lowBattery
     }
 
     static func initialPhase(looksScanned: Bool, isRecognized: Bool, declined: Bool, defaults: UserDefaults) -> Phase {
@@ -151,14 +219,19 @@ final class DocumentOCR {
 
     func start() {
         guard let model, let backend else { return }
-        ScanLanguages.stored = languages
+        DocumentPreferences.setRecognitionLanguages(languages, in: defaults)
+        if !ignoreLowBatteryForSession, batteryMonitor.isLowBattery() {
+            pauseForLowBattery()
+            return
+        }
+        pauseReason = nil
         phase = .running
         unread = []
         task?.cancel()
         let path = model.path
         let count = model.pdf.pageCount
         let layer = textLayer
-        let langs = languages.tags
+        let langs = languages
         let open = model.currentPage
         guard let url = model.library.fileURL(for: path) else { return }
         let box = UncheckedSendable(backend)
@@ -168,6 +241,10 @@ final class DocumentOCR {
             }.value
             for page in plan {
                 guard let self, !Task.isCancelled, self.phase == .running else { return }
+                if !self.ignoreLowBatteryForSession, self.batteryMonitor.isLowBattery() {
+                    self.pauseForLowBattery()
+                    return
+                }
                 let read = await Task.detached(priority: .utility) { () -> Bool in
                     guard let document = PDFDocument(url: url), let pdfPage = document.page(at: page),
                           let image = Self.grayImage(pdfPage) else { return false }
@@ -185,11 +262,25 @@ final class DocumentOCR {
     func pause() {
         guard phase == .running else { return }
         task?.cancel()
+        task = nil
         phase = .paused
+        pauseReason = .user
     }
 
     func resume() {
         guard phase == .paused else { return }
+        if pauseReason == .lowBattery {
+            resumeNow()
+        } else {
+            pauseReason = nil
+            start()
+        }
+    }
+
+    /// Overrides the low-battery pause for this OCR session and resumes immediately.
+    func resumeNow() {
+        ignoreLowBatteryForSession = true
+        pauseReason = nil
         start()
     }
 
@@ -276,6 +367,7 @@ final class DocumentOCR {
 /// Result A1 and A2: the offer to recognize a scan, then the progress.
 struct DocumentOCRBar: View {
     @Bindable var ocr: DocumentOCR
+    @State private var pickingLanguages = false
 
     @Environment(\.inkColors) private var colors
 
@@ -288,6 +380,12 @@ struct DocumentOCRBar: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .sheet(isPresented: $pickingLanguages) {
+            ScanRecognitionLanguagesSheet(selected: ocr.languages) { code in
+                ocr.toggleLanguage(code)
+            }
+            .inkThemed()
+        }
     }
 
     private var asking: some View {
@@ -329,16 +427,11 @@ struct DocumentOCRBar: View {
     }
 
     private var languagesMenu: some View {
-        InkMenuButton {
-            InkPicker(selection: $ocr.languages, kind: .inline) {
-                ForEach(ScanLanguages.allCases) { Text(verbatim: $0.title).tag($0) }
-            } label: {
-                Text(scan: "Languages")
-            }
-        } label: {
+        InkTapArea { pickingLanguages = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "character.bubble").accessibilityHidden(true)
-                Text(verbatim: ocr.languages.title)
+                Text(verbatim: ocr.languagesSummary)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
             }
             .font(.footnote.weight(.medium))
@@ -347,8 +440,9 @@ struct DocumentOCRBar: View {
             .frame(minHeight: 32)
             .background(Capsule().fill(colors.surfaceRaised))
             .overlay(Capsule().strokeBorder(colors.outline))
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text(verbatim: ScanL10n.tr("Languages") + ", " + ocr.languages.title))
+        .accessibilityLabel(Text(verbatim: ScanL10n.tr("Recognition languages") + ", " + ocr.languagesSummary))
         .accessibilityIdentifier("scan.ocr.languages")
     }
 
@@ -380,43 +474,67 @@ struct DocumentOCRBar: View {
 
     private var progress: some View {
         let paused = ocr.phase == .paused
+        let lowBattery = ocr.isPausedForLowBattery
         return HStack(spacing: Tokens.Spacing.s3) {
-            ProgressView(value: ScanRules.ocrFraction(done: ocr.done, total: ocr.total, paused: paused))
-                .progressViewStyle(.linear)
-                .tint(colors.accent)
-                .frame(width: 120)
-                .opacity(paused ? 0.5 : 1)
-                .accessibilityHidden(true)
+            if lowBattery {
+                Image(systemName: "battery.25")
+                    .font(.title3)
+                    .foregroundStyle(colors.warning)
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView(value: ScanRules.ocrFraction(done: ocr.done, total: ocr.total, paused: paused))
+                    .progressViewStyle(.linear)
+                    .tint(colors.accent)
+                    .frame(width: 120)
+                    .opacity(paused ? 0.5 : 1)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: ScanRules.ocrTitle(done: ocr.done, total: ocr.total, paused: paused))
+                Text(verbatim: ScanRules.ocrTitle(done: ocr.done, total: ocr.total, paused: paused, lowBattery: lowBattery))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityIdentifier("scan.ocr.title")
-                Text(verbatim: ScanRules.ocrNote(done: ocr.done))
+                Text(verbatim: ScanRules.ocrNote(done: ocr.done, lowBattery: lowBattery))
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             Spacer(minLength: Tokens.Spacing.s2)
-            InkTapArea {
-                paused ? ocr.resume() : ocr.pause()
-            } label: {
-                Label { Text(scan: paused ? "Resume" : "Pause") } icon: { Image(systemName: paused ? "play.fill" : "pause.fill") }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+            if lowBattery {
+                InkTapArea {
+                    ocr.resumeNow()
+                } label: {
+                    Text(scan: "Resume now")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onAccent)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.accent))
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("scan.ocr.resumeNow")
+            } else {
+                InkTapArea {
+                    paused ? ocr.resume() : ocr.pause()
+                } label: {
+                    Label { Text(scan: paused ? "Resume" : "Pause") } icon: { Image(systemName: paused ? "play.fill" : "pause.fill") }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("scan.ocr.pause")
             }
-            .accessibilityIdentifier("scan.ocr.pause")
         }
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, 8)
-        .background(colors.surface)
+        .background(lowBattery ? colors.warningContainer : colors.surface)
         .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scan.ocr.progress")

@@ -24,8 +24,10 @@ final class ScanSession {
 
     let origin: ScanOrigin
     let library: LibraryBackend
+    @ObservationIgnored private let defaults: UserDefaults
 
     var screen = Screen.starting
+    var captureMode: ScanCaptureMode
     private(set) var pages: [ScanPage] = []
     var selected = 0
     /// The corners being moved, while Crop is on.
@@ -45,7 +47,7 @@ final class ScanSession {
     var folder: String
     var notePath: String?
     var recognize = true
-    var languages = ScanLanguages.stored
+    var recognitionLanguages: [String]
     var isSaving = false
     var saveError: String?
     /// "4 pages, 2.4 MB", once worked out.
@@ -55,12 +57,34 @@ final class ScanSession {
     private(set) var previews: [UUID: UIImage] = [:]
     @ObservationIgnored private var previewTasks: [UUID: Task<Void, Never>] = [:]
 
-    init(origin: ScanOrigin, library: LibraryBackend) {
+    init(origin: ScanOrigin, library: LibraryBackend, defaults: UserDefaults = .standard) {
         self.origin = origin
         self.library = library
+        self.defaults = defaults
         folder = origin.folder
+        captureMode = ScanCaptureMode.stored(in: defaults)
+        recognitionLanguages = DocumentPreferences.recognitionLanguages(in: defaults)
         if case .notebook = origin { destination = .notebook } else { destination = .pdf }
     }
+
+    func setCaptureMode(_ mode: ScanCaptureMode) {
+        captureMode = mode
+        ScanCaptureMode.setStored(mode, in: defaults)
+    }
+
+    /// Raw manual camera photos need Vision edge detection; VisionKit returns pre-cropped pages.
+    var usesManualCamera: Bool { captureMode == .manual && ScanCamera.canCaptureManually }
+
+    var recognitionLanguagesSummary: String {
+        DocumentPreferences.recognitionLanguagesSummary(recognitionLanguages)
+    }
+
+    func toggleRecognitionLanguage(_ code: String) {
+        recognitionLanguages = DocumentPreferences.toggledRecognitionLanguage(code, in: recognitionLanguages)
+        DocumentPreferences.setRecognitionLanguages(recognitionLanguages, in: defaults)
+    }
+
+    var canPickAnotherFolder: Bool { plan.canPickAnotherFolder }
 
     var current: ScanPage? { pages.indices.contains(selected) ? pages[selected] : nil }
 
@@ -318,16 +342,23 @@ final class ScanSession {
             let (saved, pictures) = try await Task.detached(priority: .userInitiated) {
                 try ScanSaver.saveWithPictures(pages, plan: plan, library: box.value)
             }.value
-            ScanLanguages.stored = languages
+            DocumentPreferences.setRecognitionLanguages(recognitionLanguages, in: defaults)
             // Notebook pages: their scans are read now, as a saved PDF is.
             if recognize, let path = ScanSession.notebookPath(saved, origin: origin) {
-                ScanPictureOCR.shared.start(notebookPath: path, srcs: pictures, languages: languages.tags, library: library)
+                ScanPictureOCR.shared.start(notebookPath: path, srcs: pictures, languages: recognitionLanguages, library: library)
             }
             return saved
         } catch {
             saveError = error.userMessage
             return nil
         }
+    }
+
+    /// Recovers from a failed save by switching to `folder` and saving again immediately.
+    func retrySave(in newFolder: String) async -> ScanSaved? {
+        folder = newFolder
+        saveError = nil
+        return await save()
     }
 
     /// The notebook a save put pages in, by its library path.

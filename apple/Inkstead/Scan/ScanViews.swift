@@ -21,19 +21,38 @@ struct ScanFlowView: View {
             case .starting:
                 colors.surfaceSunken.ignoresSafeArea()
             case .camera:
-                DocumentScannerView { photos in
-                    Task { await session.add(photos, findEdges: false); session.screen = .review }
-                } onCancel: {
-                    session.retaking = nil
-                    if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
+                ZStack(alignment: .top) {
+                    Group {
+                        if session.usesManualCamera {
+                            ManualDocumentCameraView { photos in
+                                Task { await session.add(photos, findEdges: true); session.screen = .review }
+                            } onCancel: {
+                                session.retaking = nil
+                                if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
+                            }
+                        } else {
+                            DocumentScannerView(captureMode: session.captureMode) { photos in
+                                Task { await session.add(photos, findEdges: false); session.screen = .review }
+                            } onCancel: {
+                                session.retaking = nil
+                                if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
+                            }
+                        }
+                    }
+                    .id(session.captureMode)
+                    .ignoresSafeArea()
+                    ScanCaptureModeBar(selection: session.captureMode) { mode in
+                        session.setCaptureMode(mode)
+                    }
+                    .padding(.top, Tokens.Spacing.s3)
                 }
-                .ignoresSafeArea()
             case .review:
                 ScanReviewView(session: session, onClose: close)
             case .denied:
                 CameraOffView(onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
             case .start:
-                CameraOffView(asking: true, onContinue: { Task { await session.continueToCamera() } },
+                CameraOffView(asking: true, captureMode: session.captureMode, onCaptureMode: { session.setCaptureMode($0) },
+                              onContinue: { Task { await session.continueToCamera() } },
                               onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
             case .unavailable:
                 CameraOffView(unavailable: true, onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
@@ -127,6 +146,33 @@ struct ScanReviewView: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: Tokens.Spacing.s2)
             if ScanCamera.isAvailable {
+                InkMenuButton {
+                    ForEach(ScanCaptureMode.allCases) { mode in
+                        InkMenuItemButton {
+                            session.setCaptureMode(mode)
+                        } label: {
+                            if session.captureMode == mode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(verbatim: mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: session.captureMode.symbol).accessibilityHidden(true)
+                        Text(verbatim: session.captureMode.title)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .accessibilityLabel(Text(verbatim: ScanL10n.tr("Capture") + ", " + session.captureMode.title))
+                .accessibilityIdentifier("scan.review.captureMode")
                 InkTapArea(action: session.addPages) {
                     Label { Text(scan: "Add pages") } icon: { Image(systemName: "plus") }
                         .font(.subheadline.weight(.semibold))
@@ -555,6 +601,8 @@ struct CameraOffView: View {
     var unavailable = false
     /// Start a scan: what the camera is for, before iOS asks (S1).
     var asking = false
+    var captureMode: ScanCaptureMode? = nil
+    var onCaptureMode: ((ScanCaptureMode) -> Void)? = nil
     var onContinue: () -> Void = {}
     let onImport: (() -> Void)?
     let onClose: () -> Void
@@ -592,6 +640,15 @@ struct CameraOffView: View {
                             point("magnifyingglass", phone ? "Text is recognized on this iPhone, so search finds it"
                                                            : "Text is recognized on this iPad, so search finds it")
                             point("lock", phone ? "Pages stay on this iPhone until you sync them" : "Pages stay on this iPad until you sync them")
+                        }
+                        if let captureMode, let onCaptureMode {
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                                Text(scan: "Capture")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(colors.onSurface)
+                                ScanCaptureModePicker(selection: captureMode, onSelect: onCaptureMode)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     } else if !unavailable {
                         // "this iPhone" / "this iPad", as Apple's design says it.
@@ -669,7 +726,7 @@ enum ScanResult {
     /// recognized at once.
     @MainActor
     static func prepare(_ saved: ScanSaved, session: ScanSession) {
-        let recognize = session.recognize ? session.languages : nil
+        let recognize = session.recognize ? session.recognitionLanguages : nil
         switch saved {
         case .pdf(let entry):
             ScanOpenRequests.pending[entry.path] = ScanOpenRequest(
@@ -738,5 +795,95 @@ private struct ScanDiscardQuestion: ViewModifier {
                 Text(scan: "They are not saved anywhere yet.")
             }
         }
+    }
+}
+
+/// Floating Automatic / Manual capture mode switcher shown over the camera screen.
+struct ScanCaptureModeBar: View {
+    let selection: ScanCaptureMode
+    let onSelect: (ScanCaptureMode) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            ForEach(ScanCaptureMode.allCases) { mode in
+                let isSelected = selection == mode
+                InkTapArea {
+                    withInkAnimation(Tokens.Motion.select) { onSelect(mode) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: mode.symbol)
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                        Text(verbatim: mode.title)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(isSelected ? colors.onAccent : colors.onSurface)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(isSelected ? colors.accent : Color.clear))
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("scan.capture.\(mode.rawValue)")
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(colors.surfaceRaised))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(scan: "Capture"))
+        .accessibilityIdentifier("scan.capture.mode")
+    }
+}
+
+/// Inline Automatic / Manual capture mode selector used on the Start a scan screen.
+struct ScanCaptureModePicker: View {
+    let selection: ScanCaptureMode
+    let onSelect: (ScanCaptureMode) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            ForEach(ScanCaptureMode.allCases) { mode in
+                let isSelected = selection == mode
+                InkTapArea {
+                    withInkAnimation(Tokens.Motion.select) { onSelect(mode) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Image(systemName: mode.symbol)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(isSelected ? colors.accent : colors.onSurfaceMuted)
+                                .accessibilityHidden(true)
+                            Text(verbatim: mode.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(colors.onSurface)
+                        }
+                        Text(verbatim: mode.detail)
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: 12, style: .continuous), unselectedFill: colors.surface)
+                    .overlay {
+                        if !isSelected {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("scan.start.capture.\(mode.rawValue)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(scan: "Capture"))
+        .accessibilityIdentifier("scan.start.capture")
     }
 }

@@ -271,11 +271,12 @@ final class LiveMathLayer: CALayer {
 
     /// Draws a reading. `hidden` lines show no answer; `flash` lines and the
     /// `changed` names flash once in a warm tint.
-    func show(_ reading: LiveMathReading, hidden: Set<Int>, flash: Bool) {
+    func show(_ reading: LiveMathReading, hidden: Set<Int>, flash: Bool, answerColor: UIColor? = nil) {
         self.reading = reading
         sublayers?.forEach { $0.removeFromSuperlayer() }
         answerRects = []
         guard reading.on else { return }
+        let resolvedAnswerColor = answerColor ?? Self.answerBlue
         let scale = UIScreen.main.scale * 3
         let names = CAShapeLayer()
         names.fillColor = Self.accentTint.cgColor
@@ -304,7 +305,7 @@ final class LiveMathLayer: CALayer {
             let height = max(line.bbox.height, 14)
             let font = Self.font(size: height * 0.78)
             let text = line.shown
-            let color = line.isError ? Self.warning : Self.answerBlue
+            let color = line.isError ? Self.warning : resolvedAnswerColor
             let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
             let size = attributed.size()
             let origin = line.showsAnswer ? CGPoint(x: line.answerAt.x + 6, y: line.bbox.minY)
@@ -353,7 +354,7 @@ final class LiveMathLayer: CALayer {
             let updated = CAShapeLayer()
             updated.path = updatedPath
             updated.fillColor = nil
-            updated.strokeColor = Self.answerBlue.cgColor
+            updated.strokeColor = resolvedAnswerColor.cgColor
             updated.lineWidth = 1.5
             rings.addSublayer(changed)
             rings.addSublayer(updated)
@@ -452,6 +453,14 @@ struct LiveMathCard: View {
     var position: (index: Int, count: Int)? = nil
     /// Moves the card to the previous (-1) or next (+1) answer on the page.
     var step: (Int) -> Void = { _ in }
+    /// Tappable recognized values on this page that can be corrected (e.g. "Value of t").
+    var editableValues: [LiveMathCorrection.EditableValue] = []
+    /// Applies a corrected value for a recognized symbol.
+    var correctValue: ((String, String) -> Void)? = nil
+
+    @State private var editingSymbol: String?
+    @State private var draftValue = ""
+    @FocusState private var correctionFocused: Bool
 
     @Environment(\.inkColors) private var colors
 
@@ -509,6 +518,82 @@ struct LiveMathCard: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10))
+                if !editableValues.isEmpty, correctValue != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(math: "Tap a value to correct it")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Tokens.Spacing.s2) {
+                                ForEach(editableValues) { item in
+                                    let isEditing = editingSymbol == item.symbol
+                                    InkTapArea {
+                                        editingSymbol = item.symbol
+                                        draftValue = item.currentValue
+                                        correctionFocused = true
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(verbatim: "\(item.symbol) = \(item.currentValue)")
+                                                .font(.footnote.monospacedDigit().weight(.medium))
+                                                .environment(\.layoutDirection, .leftToRight)
+                                            Image(systemName: "pencil")
+                                                .font(.caption2.weight(.semibold))
+                                                .accessibilityHidden(true)
+                                        }
+                                        .foregroundStyle(colors.onSurface)
+                                        .padding(.horizontal, 10)
+                                        .frame(minHeight: 34)
+                                        .inkSelected(isEditing, in: Capsule(), unselectedFill: colors.surfaceSunken)
+                                        .contentShape(Capsule())
+                                    }
+                                    .accessibilityLabel(Text(verbatim: MathL10n.format("Value of %@", item.symbol) + ": " + item.currentValue))
+                                    .accessibilityIdentifier("livemath.value.\(item.symbol)")
+                                }
+                            }
+                        }
+                    }
+                }
+                if let symbol = editingSymbol {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(verbatim: MathL10n.format("Value of %@", symbol))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .accessibilityIdentifier("livemath.correct.title")
+                        InkTextField(
+                            Text(verbatim: MathL10n.format("Value of %@", symbol)),
+                            text: $draftValue,
+                            prompt: Text(verbatim: "0"),
+                            leftToRight: true,
+                            focus: $correctionFocused,
+                            labelHidden: true
+                        )
+                        .keyboardType(.numbersAndPunctuation)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("livemath.correct.field")
+                        HStack(spacing: 8) {
+                            InkButton(variant: .secondary) {
+                                editingSymbol = nil
+                                draftValue = ""
+                            } label: {
+                                Text(math: "Cancel").frame(maxWidth: .infinity)
+                            }
+                            .accessibilityIdentifier("livemath.correct.cancel")
+                            InkButton(variant: .primary) {
+                                let value = draftValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !value.isEmpty else { return }
+                                editingSymbol = nil
+                                correctValue?(symbol, value)
+                            } label: {
+                                Text(math: "Apply").frame(maxWidth: .infinity)
+                            }
+                            .disabled(draftValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityIdentifier("livemath.correct.apply")
+                        }
+                    }
+                    .padding(10)
+                    .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
                 if !line.uses.isEmpty {
                     Text(MathL10n.format("Uses %@", ListFormatter.localizedString(byJoining: line.uses)))
                         .font(.footnote).foregroundStyle(colors.onSurfaceMuted)

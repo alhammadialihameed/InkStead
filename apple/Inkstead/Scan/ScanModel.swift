@@ -36,6 +36,49 @@ extension Text {
     }
 }
 
+/// How each page is captured in the scanner (flow 10: Automatic vs Manual).
+enum ScanCaptureMode: String, CaseIterable, Identifiable, Codable {
+    case automatic, manual
+
+    static let storageKey = "scan.captureMode"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: ScanL10n.tr("Automatic")
+        case .manual: ScanL10n.tr("Manual")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .automatic: ScanL10n.tr("Captures each page when it is steady")
+        case .manual: ScanL10n.tr("Take each page by hand")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .automatic: "viewfinder"
+        case .manual: "camera.shutter.button"
+        }
+    }
+
+    static func stored(in defaults: UserDefaults = .standard) -> ScanCaptureMode {
+        ScanCaptureMode(rawValue: defaults.string(forKey: storageKey) ?? "") ?? .automatic
+    }
+
+    static func setStored(_ mode: ScanCaptureMode, in defaults: UserDefaults = .standard) {
+        defaults.set(mode.rawValue, forKey: storageKey)
+    }
+
+    static var stored: ScanCaptureMode {
+        get { stored(in: .standard) }
+        set { setStored(newValue, in: .standard) }
+    }
+}
+
 /// Original, Greyscale or Black and white (Review A1's bottom bar).
 enum ScanFilter: String, CaseIterable, Identifiable, Codable {
     case original, greyscale, blackAndWhite
@@ -287,15 +330,21 @@ enum ScanRules {
         ScanL10n.format("Scan %@", date.formatted(.iso8601.year().month().day()))
     }
 
-    /// "Recognizing text · page 2 of 4", or "Paused · 1 of 4 pages ready" (Result A2).
-    static func ocrTitle(done: Int, total: Int, paused: Bool) -> String {
+    /// "Recognizing text · page 2 of 4", "Paused · 1 of 4 pages ready", or "Recognition paused on low battery" (Result A2).
+    static func ocrTitle(done: Int, total: Int, paused: Bool, lowBattery: Bool = false) -> String {
+        if paused && lowBattery { return ScanL10n.tr("Recognition paused on low battery") }
         if paused { return ScanL10n.format("Paused · %lld of %lld pages ready", done, total) }
         return ScanL10n.format("Recognizing text · page %lld of %lld", min(done + 1, max(total, 1)), max(total, 1))
     }
 
     /// The line under it.
-    static func ocrNote(done: Int) -> String {
-        done == 0 ? ScanL10n.tr("Keep reading or writing. Pages are ready one by one.")
+    static func ocrNote(done: Int, lowBattery: Bool = false) -> String {
+        if lowBattery {
+            return done == 0
+                ? ScanL10n.tr("Plug in to continue, or resume now.")
+                : ScanL10n.format("%lld pages ready to search. Plug in to continue, or resume now.", done)
+        }
+        return done == 0 ? ScanL10n.tr("Keep reading or writing. Pages are ready one by one.")
             : ScanL10n.format("%lld pages ready to search. Keep reading or writing.", done)
     }
 

@@ -243,7 +243,7 @@ extension NotebookEditorModel {
         }.value
         guard !waiting.isEmpty, find.isOpen else { return }
         find.readingScans = waiting.count
-        let languages = ScanLanguages.stored.tags
+        let languages = DocumentPreferences.recognitionLanguages()
         for src in waiting {
             guard find.isOpen else { break }
             _ = await Task.detached(priority: .userInitiated) {

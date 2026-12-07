@@ -69,14 +69,34 @@ extension NotebookEditorModel {
         }
     }
 
+    /// The resolved UIColor for live-math answers on the page from Math settings.
+    var liveMathAnswerUIColor: UIColor {
+        InkMathSettings.current.answerColor.resolvedUIColor(
+            penHex: styles[tool.pen ?? lastPen]?.color,
+            highContrast: UIAccessibility.isDarkerSystemColorsEnabled
+        )
+    }
+
+    /// The resolved `#RRGGBBFF` hex for Keep as ink strokes from Math settings.
+    var liveMathAnswerHex: String {
+        InkMathSettings.current.answerColor.resolvedHex(penHex: styles[tool.pen ?? lastPen]?.color)
+    }
+
+    /// Redraws live-math answers after a Math settings change (such as answer pen color).
+    func refreshLiveMathAppearance() {
+        canvas?.pageView.liveMathLayer.show(liveMath, hidden: hiddenAnswers, flash: false, answerColor: liveMathAnswerUIColor)
+    }
+
     /// The page changed or the switch moved: read the page again, without a
     /// flash or toast. After the switch, a page that can't be read says so (T1).
     func refreshLiveMath(pageChanged: Bool, fromSwitch: Bool = false) {
         if pageChanged {
             hiddenAnswers = []
+            liveMathCorrections = [:]
+            rawLiveMath = LiveMathReading()
             liveMath = LiveMathReading()
             canvas?.closeCard()
-            canvas?.pageView.liveMathLayer.show(liveMath, hidden: [], flash: false)
+            canvas?.pageView.liveMathLayer.show(liveMath, hidden: [], flash: false, answerColor: liveMathAnswerUIColor)
         }
         guard liveMathMode != .off else { return }
         readLiveMath(after: 0, announce: false, fromSwitch: fromSwitch)
@@ -153,21 +173,38 @@ extension NotebookEditorModel {
     }
 
     private func showLiveMath(_ reading: LiveMathReading, announce: Bool) {
-        let flash = announce && !reading.changed.isEmpty
-        liveMath = reading
-        canvas?.pageView.liveMathLayer.show(reading, hidden: hiddenAnswers, flash: flash)
+        rawLiveMath = reading
+        let effective = LiveMathCorrection.apply(liveMathCorrections, to: reading, settings: InkMathSettings.current)
+        let flash = announce && !effective.changed.isEmpty
+        liveMath = effective
+        canvas?.pageView.liveMathLayer.show(effective, hidden: hiddenAnswers, flash: flash, answerColor: liveMathAnswerUIColor)
         if announce, !flash {
             // A new answer is read out when it appears (HIG Accessibility).
-            let spoken = LiveMathNotice.newAnswers(in: reading, hidden: hiddenAnswers)
+            let spoken = LiveMathNotice.newAnswers(in: effective, hidden: hiddenAnswers)
             if !spoken.isEmpty { UIAccessibility.post(notification: .announcement, argument: spoken.joined(separator: ", ")) }
         }
-        guard flash, let name = reading.changed.first else { return }
-        let count = reading.updated.count
+        guard flash, let name = effective.changed.first else { return }
+        let count = effective.updated.count
         let message = count > 0
             ? MathL10n.format("%1$@ changed · %2$@", name, MathL10n.format("%lld answers updated", count))
             : MathL10n.format("%@ changed", name)
         toast = EditorToast(message: message, actionTitle: MathL10n.tr("Undo"), perform: { [weak self] in self?.undo() })
         UIAccessibility.post(notification: .announcement, argument: message)
+    }
+
+    /// Applies a user correction for a misread symbol (e.g. "Value of t") and updates live-math answers immediately.
+    func correctLiveMathValue(symbol: String, to newValue: String, reopeningLine lineNumber: Int? = nil) {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        liveMathCorrections[symbol] = trimmed
+        let source = rawLiveMath.lines.isEmpty ? liveMath : rawLiveMath
+        let updated = LiveMathCorrection.apply(liveMathCorrections, to: source, settings: InkMathSettings.current)
+        liveMath = updated
+        canvas?.pageView.liveMathLayer.show(updated, hidden: hiddenAnswers, flash: true, answerColor: liveMathAnswerUIColor)
+        if let lineNumber,
+           let target = canvas?.pageView.liveMathLayer.answerRects.first(where: { $0.line.line == lineNumber }) {
+            canvasLiveMathTapped(target.line, rect: target.rect)
+        }
     }
 
     /// A tap on an answer, "?" or "Loop": the card under it.
@@ -194,6 +231,10 @@ extension NotebookEditorModel {
             typeInstead: { [weak self] in
                 self?.closeLiveMathCard()
                 self?.canvasSheet = .math(.typed)
+            },
+            editableValues: LiveMathCorrection.editableValues(for: line, in: liveMath.lines, corrections: liveMathCorrections),
+            correctValue: { [weak self] symbol, value in
+                self?.correctLiveMathValue(symbol: symbol, to: value, reopeningLine: line.line)
             }
         )
         // Answers on this page, in reading order: the card steps through them (card A1, "1 / 8").
@@ -218,7 +259,7 @@ extension NotebookEditorModel {
     func closeLiveMathCard() {
         canvas?.closeCard()
         canvas?.pageView.liveMathLayer.ring(nil)
-        canvas?.pageView.liveMathLayer.show(liveMath, hidden: hiddenAnswers, flash: false)
+        canvas?.pageView.liveMathLayer.show(liveMath, hidden: hiddenAnswers, flash: false, answerColor: liveMathAnswerUIColor)
     }
 
     /// Keep as ink: the answer becomes normal strokes in the answer color,
@@ -228,8 +269,8 @@ extension NotebookEditorModel {
         guard let board, ensureWritableLayer() else { return }
         let width: Float = 0.9
         let strokes = LiveMathInk.strokes(line.answer, at: .zero, height: rect.height, step: CGFloat(width))
-        // The ink blue of the answers (#1F5FBF), so the kept ink looks like the answer it replaces.
-        guard let fragment = Self.fragment(strokes, color: "#1F5FBFFF", width: width) else { return }
+        // Uses the configured answer pen color so kept ink matches the live-math answer it replaces.
+        guard let fragment = Self.fragment(strokes, color: liveMathAnswerHex, width: width) else { return }
         do {
             let change = try board.paste(fragment, x: Float(rect.minX), y: Float(rect.minY))
             hiddenAnswers.insert(line.line)
