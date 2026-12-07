@@ -19,6 +19,7 @@ struct InkMathSettings: Equatable, Hashable {
     var degrees = false
     /// `.`, `,` or `٫`.
     var separator = "."
+    var answerColor: InkMathAnswerColor = .inkBlue
 
     private static let decimalsKey = "math.decimals"
     private static let degreesKey = "math.degrees"
@@ -32,6 +33,7 @@ struct InkMathSettings: Equatable, Hashable {
         }
         settings.degrees = defaults.bool(forKey: degreesKey)
         settings.separator = AppSettings.shared.locale.decimalSeparator ?? "."
+        settings.answerColor = InkMathAnswerColor.stored(in: defaults)
         return settings
     }
 
@@ -41,6 +43,10 @@ struct InkMathSettings: Equatable, Hashable {
 
     static func setDegrees(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: degreesKey)
+    }
+
+    static func setAnswerColor(_ color: InkMathAnswerColor, in defaults: UserDefaults = .standard) {
+        InkMathAnswerColor.setStored(color, in: defaults)
     }
 }
 

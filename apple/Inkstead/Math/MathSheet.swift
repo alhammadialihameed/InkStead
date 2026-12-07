@@ -352,6 +352,59 @@ struct MathSheet: View {
             } label: {
                 Text(verbatim: MathL10n.tr("Angles"))
             }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                HStack {
+                    Text(math: "Answer pen color")
+                        .font(.body)
+                        .foregroundStyle(colors.onSurface)
+                    Spacer()
+                    Text(verbatim: settings.answerColor.title)
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        ForEach(InkMathAnswerColor.allCases) { choice in
+                            let isSelected = settings.answerColor == choice
+                            InkTapArea {
+                                settings.answerColor = choice
+                                InkMathSettings.setAnswerColor(choice)
+                                model.refreshLiveMathAppearance()
+                            } label: {
+                                ZStack {
+                                    if choice == .penColor {
+                                        Circle()
+                                            .fill(colors.surfaceSunken)
+                                            .frame(width: 32, height: 32)
+                                        Image(systemName: "pencil.tip")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(colors.onSurface)
+                                            .accessibilityHidden(true)
+                                    } else {
+                                        Circle()
+                                            .fill(Color(choice.resolvedUIColor(penHex: nil, highContrast: false)))
+                                            .frame(width: 32, height: 32)
+                                    }
+                                    if isSelected {
+                                        Image(systemName: "checkmark")
+                                            .font(.caption2.weight(.bold))
+                                            .foregroundStyle(choice == .penColor ? colors.accent : .white)
+                                            .offset(y: choice == .penColor ? 11 : 0)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                                .inkSelected(isSelected, in: Circle(), unselectedFill: .clear)
+                                .contentShape(Circle())
+                            }
+                            .accessibilityLabel(Text(verbatim: MathL10n.tr("Answer pen color") + ", " + choice.title))
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            .accessibilityIdentifier("math.answerColor.\(choice.rawValue)")
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 4)
         } header: {
             Text(math: "Settings")
         }

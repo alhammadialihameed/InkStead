@@ -67,6 +67,11 @@ struct ScanSavePlan: Equatable {
 
     /// Whether the saved scan is a PDF the core can recognize.
     var makesPDF: Bool { destination != .notebook }
+
+    /// Whether a save failure can be recovered by choosing a different folder.
+    var canPickAnotherFolder: Bool {
+        destination == .pdf || (destination == .notebook && notebook == nil)
+    }
     /// The embed that goes into the note.
     static func embed(_ fileName: String) -> String { "![[\(fileName)]]" }
 

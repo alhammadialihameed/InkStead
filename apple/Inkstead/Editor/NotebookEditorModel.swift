@@ -208,6 +208,8 @@ final class NotebookEditorModel {
     /// The page menu's Live math switch for the current page (AUD-21).
     var liveMathMode: LiveMathMode = .off
     var liveMath = LiveMathReading()
+    @ObservationIgnored var rawLiveMath = LiveMathReading()
+    @ObservationIgnored var liveMathCorrections: [String: String] = [:]
     @ObservationIgnored var hiddenAnswers: Set<Int> = []
     @ObservationIgnored var liveMathTask: Task<Void, Never>?
     /// When the page was last read for the one-time live math tip (at most every five seconds).

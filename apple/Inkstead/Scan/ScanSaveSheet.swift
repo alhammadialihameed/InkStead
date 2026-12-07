@@ -12,6 +12,8 @@ struct ScanSaveSheet: View {
 
     @State private var folders: [String] = []
     @State private var pickingNote = false
+    @State private var pickingLanguages = false
+    @State private var pickingRecoveryFolder = false
     @FocusState private var nameFocused: Bool
 
     @Environment(\.inkColors) private var colors
@@ -34,10 +36,7 @@ struct ScanSaveSheet: View {
                     // Notebook pages too: the scans they carry are read for search.
                     recognizeCard
                     if let error = session.saveError {
-                        Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
-                            .font(.footnote)
-                            .foregroundStyle(colors.danger)
-                            .accessibilityIdentifier("scan.save.error")
+                        saveErrorCard(error)
                     }
                 }
                 .padding(.horizontal, Tokens.Spacing.s6)
@@ -59,6 +58,21 @@ struct ScanSaveSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         InkBarButton { pickingNote = false } label: { Text(scan: "Cancel") }
                     }
+                }
+            }
+            .inkThemed()
+        }
+        .sheet(isPresented: $pickingLanguages) {
+            ScanRecognitionLanguagesSheet(selected: session.recognitionLanguages) { code in
+                session.toggleRecognitionLanguage(code)
+            }
+            .inkThemed()
+        }
+        .sheet(isPresented: $pickingRecoveryFolder) {
+            ScanFolderPickerSheet(folders: folders, current: session.folder) { chosen in
+                pickingRecoveryFolder = false
+                Task {
+                    if let saved = await session.retrySave(in: chosen) { onSaved(saved) }
                 }
             }
             .inkThemed()
@@ -269,19 +283,14 @@ struct ScanSaveSheet: View {
             .accessibilityIdentifier("scan.save.recognize")
             if session.recognize {
                 HStack {
-                    Text(scan: "Languages")
+                    Text(scan: "Recognition languages")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    InkMenuButton {
-                        InkPicker(selection: $session.languages, kind: .inline) {
-                            ForEach(ScanLanguages.allCases) { Text(verbatim: $0.title).tag($0) }
-                        } label: {
-                            Text(scan: "Languages")
-                        }
-                    } label: {
+                    InkTapArea { pickingLanguages = true } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "character.bubble").accessibilityHidden(true)
-                            Text(verbatim: session.languages.title)
+                            Text(verbatim: session.recognitionLanguagesSummary)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                             Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                         }
                         .font(.footnote.weight(.medium))
@@ -289,8 +298,9 @@ struct ScanSaveSheet: View {
                         .padding(.horizontal, 10)
                         .frame(minHeight: 32)
                         .background(Capsule().fill(colors.surfaceSunken))
+                        .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(Text(verbatim: ScanL10n.tr("Languages") + ", " + session.languages.title))
+                    .accessibilityLabel(Text(verbatim: ScanL10n.tr("Recognition languages") + ", " + session.recognitionLanguagesSummary))
                     .accessibilityIdentifier("scan.save.languages")
                     Spacer()
                     Text(verbatim: ScanL10n.format("About %lld s", ScanRules.seconds(pages: session.pages.count)))
@@ -303,6 +313,30 @@ struct ScanSaveSheet: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surface))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
+    }
+
+    private func saveErrorCard(_ error: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(colors.danger)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("scan.save.error")
+            if session.canPickAnotherFolder {
+                InkButton(variant: .secondary) {
+                    folders = session.folders()
+                    pickingRecoveryFolder = true
+                } label: {
+                    Label { Text(scan: "Pick another folder") } icon: { Image(systemName: "folder") }
+                }
+                .disabled(session.isSaving)
+                .accessibilityIdentifier("scan.save.pickAnotherFolder")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.danger))
     }
 
     private var footer: some View {
@@ -339,5 +373,106 @@ struct ScanSaveSheet: View {
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s4)
         .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+    }
+}
+
+/// Multi-select recognition languages sheet shared by Save scan and PDF OCR bar (flow 8 & flow 10).
+struct ScanRecognitionLanguagesSheet: View {
+    let selected: [String]
+    let onToggle: (String) -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(DocumentPreferences.availableRecognitionLanguages) { language in
+                        let isSelected = selected.contains(language.code)
+                        InkTapArea(inList: true) {
+                            onToggle(language.code)
+                        } label: {
+                            HStack {
+                                Text(verbatim: language.title())
+                                    .foregroundStyle(colors.onSurface)
+                                Spacer()
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(colors.accent)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("scan.languages.\(language.code)")
+                    }
+                } footer: {
+                    Text(scan: "Pick one or more languages to recognize in this scan.")
+                }
+            }
+            .navigationTitle(Text(scan: "Recognition languages"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton(ScanL10n.tr("Done")) { dismiss() }
+                        .accessibilityIdentifier("scan.languages.done")
+                }
+            }
+        }
+    }
+}
+
+/// Folder picker for recovering from a failed scan save ("Pick another folder").
+struct ScanFolderPickerSheet: View {
+    let folders: [String]
+    let current: String
+    let onPick: (String) -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(folders, id: \.self) { folder in
+                    let isCurrent = folder == current
+                    let title = folder.isEmpty ? ScanRules.folderName(folder) : folder
+                    InkTapArea(inList: true) {
+                        onPick(folder)
+                    } label: {
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            Image(systemName: "folder")
+                                .foregroundStyle(colors.accent)
+                                .accessibilityHidden(true)
+                            Text(verbatim: title)
+                                .foregroundStyle(colors.onSurface)
+                            Spacer()
+                            if isCurrent {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(colors.accent)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(isCurrent ? .isSelected : [])
+                    .accessibilityIdentifier("scan.recovery.folder.\(folder.isEmpty ? "root" : folder)")
+                }
+            }
+            .navigationTitle(Text(scan: "Pick another folder"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton(ScanL10n.tr("Cancel")) { dismiss() }
+                        .accessibilityIdentifier("scan.recovery.cancel")
+                }
+            }
+        }
     }
 }

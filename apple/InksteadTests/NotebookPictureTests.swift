@@ -166,7 +166,7 @@ final class NotebookPictureTests: XCTestCase {
         await session.add(Array(ScanSamples.photos().prefix(2)), findEdges: false)
         session.destination = .notebook
         session.name = "Lab scans"
-        session.languages = .english
+        session.recognitionLanguages = ["en-US"]
         XCTAssertTrue(session.recognize, "on by default")
         guard case .notebook(let entry, _) = await session.save() else { return XCTFail("no notebook") }
         XCTAssertTrue(entry.cover?.hasPrefix("image:") ?? false, "its tile shows the first scanned page: \(entry.cover ?? "none")")

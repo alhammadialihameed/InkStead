@@ -14,6 +14,9 @@ enum ScanCamera {
     /// Whether the system scanner can run here; false in the simulator.
     static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
 
+    /// Whether a manual camera shutter capture can run here; false in the simulator.
+    static var canCaptureManually: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
     enum Access { case allowed, denied, notAsked }
 
     static var access: Access {
@@ -38,6 +41,7 @@ enum ScanCamera {
 
 /// VisionKit's document camera. Its pages arrive straightened and cropped.
 struct DocumentScannerView: UIViewControllerRepresentable {
+    var captureMode: ScanCaptureMode = .automatic
     let onFinish: ([UIImage]) -> Void
     let onCancel: () -> Void
 
@@ -65,6 +69,43 @@ struct DocumentScannerView: UIViewControllerRepresentable {
         }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+            parent.onCancel()
+        }
+    }
+}
+
+/// Manual page capture using the system camera shutter: takes one page by hand,
+/// then lets `ScanSession` find edges and straighten it in Review.
+struct ManualDocumentCameraView: UIViewControllerRepresentable {
+    let onFinish: ([UIImage]) -> Void
+    let onCancel: () -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.cameraCaptureMode = .photo
+        picker.allowsEditing = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: ManualDocumentCameraView
+        init(_ parent: ManualDocumentCameraView) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage {
+                parent.onFinish([ScanImaging.upright(image)])
+            } else {
+                parent.onCancel()
+            }
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
             parent.onCancel()
         }
     }

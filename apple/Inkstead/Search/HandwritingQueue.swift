@@ -419,7 +419,7 @@ final class HandwritingQueue {
         }.value
         let order = NotebookPictureRules.toRead(waiting, on: onPages)
         for src in Set(waiting).subtracting(order) { skip(prefix + src) }
-        let languages = ScanLanguages.stored.tags
+        let languages = DocumentPreferences.recognitionLanguages()
         for src in order {
             guard !Task.isCancelled, self.backend === backend, HandwritingQueueRules.pause(conditions) == nil,
                   queue.first?.path == book.path else { return false }
