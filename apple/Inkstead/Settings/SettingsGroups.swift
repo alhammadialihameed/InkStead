@@ -360,7 +360,7 @@ private struct GroupSections: View {
     @AppStorage("epub.themeChoice") private var epubTheme = EpubTheme.auto.rawValue
     @AppStorage(DocumentPreferences.bookTextKey) private var bookTextSize = DocumentPreferences.defaultBookTextSize
     @AppStorage(DocumentPreferences.pageTurnKey) private var pdfPageTurn = DocumentPreferences.PageTurn.defaultValue
-    @AppStorage(DocumentPreferences.pageStripKey) private var pdfPageStrip = DocumentPreferences.defaultPageStrip
+    @AppStorage(DocumentPreferences.pageStripKey) private var storedPageStrip: Bool?
     @AppStorage(DocumentPreferences.offerOCRKey) private var offerScanOCR = DocumentPreferences.defaultOfferOCR
     @AppStorage(DocumentPreferences.twoFingerTapKey) private var pdfTwoFingerTap = DocumentPreferences.TwoFingerTap.defaultValue
     @State private var lock = AppLockController.shared
@@ -827,7 +827,10 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.pdfPageTurn")
             .settingsRow("settings.pdfPageTurn")
-            InkToggle(isOn: $pdfPageStrip) {
+            InkToggle(isOn: Binding(
+                get: { DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: !DeviceName.isPad) },
+                set: { storedPageStrip = $0 }
+            )) {
                 SettingLabel("Show the page strip", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.pdfPageStrip")

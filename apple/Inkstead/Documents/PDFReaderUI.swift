@@ -51,7 +51,7 @@ struct PDFReaderView: View {
     /// The hint that shows once, when a PDF first opens, and fades after 4 s.
     @AppStorage("pdf.readerHint.shown") private var readerHintShown = false
     @AppStorage(DocumentPreferences.pageTurnKey) private var pageTurn = DocumentPreferences.PageTurn.defaultValue
-    @AppStorage(DocumentPreferences.pageStripKey) private var pageStripDefault = DocumentPreferences.defaultPageStrip
+    @AppStorage(DocumentPreferences.pageStripKey) private var storedPageStrip: Bool?
     @AppStorage(DocumentPreferences.twoFingerTapKey) private var twoFingerTap = DocumentPreferences.TwoFingerTap.defaultValue
     @State private var pageStrip = PDFPageStripVisibility()
     @State private var showsReaderHint = false
@@ -78,6 +78,10 @@ struct PDFReaderView: View {
 
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
+
+    private var pageStripDefault: Bool {
+        DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
+    }
 
     private var showsStrip: Bool {
         pageStrip.isEnabled(default: pageStripDefault) && !sidebarVisible && splitNote == nil && !barsHidden

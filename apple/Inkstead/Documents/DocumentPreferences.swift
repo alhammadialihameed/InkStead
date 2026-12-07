@@ -11,8 +11,19 @@ enum DocumentPreferences {
 
     static let bookTextSizes = [90, 100, 115, 130]
     static let defaultBookTextSize = 100
-    static let defaultPageStrip = false
     static let defaultOfferOCR = true
+
+    /// Wide layouts show the strip by default; narrow layouts keep it closed until asked.
+    static func defaultPageStrip(isNarrow: Bool) -> Bool { !isNarrow }
+
+    static func pageStripDefault(stored: Bool?, isNarrow: Bool) -> Bool {
+        stored ?? defaultPageStrip(isNarrow: isNarrow)
+    }
+
+    static func pageStripDefault(isNarrow: Bool, in defaults: UserDefaults) -> Bool {
+        let stored = defaults.object(forKey: pageStripKey) != nil ? defaults.bool(forKey: pageStripKey) : nil
+        return pageStripDefault(stored: stored, isNarrow: isNarrow)
+    }
 
     enum PageTurn: String {
         case scroll, pages

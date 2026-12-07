@@ -33,6 +33,24 @@ final class DocumentPreferencesTests: XCTestCase {
         XCTAssertTrue(PDFPageStripVisibility().isEnabled(default: true))
     }
 
+    func testPageStripDefaultsToVisibleOnWideLayoutsAndHonorsStoredChoice() throws {
+        let suite = "page-strip-preferences-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertTrue(DocumentPreferences.pageStripDefault(stored: nil, isNarrow: false))
+        XCTAssertFalse(DocumentPreferences.pageStripDefault(stored: nil, isNarrow: true))
+        XCTAssertFalse(DocumentPreferences.pageStripDefault(stored: false, isNarrow: false))
+        XCTAssertTrue(DocumentPreferences.pageStripDefault(stored: true, isNarrow: true))
+
+        XCTAssertTrue(DocumentPreferences.pageStripDefault(isNarrow: false, in: defaults))
+        XCTAssertFalse(DocumentPreferences.pageStripDefault(isNarrow: true, in: defaults))
+        defaults.set(false, forKey: DocumentPreferences.pageStripKey)
+        XCTAssertFalse(DocumentPreferences.pageStripDefault(isNarrow: false, in: defaults))
+        defaults.set(true, forKey: DocumentPreferences.pageStripKey)
+        XCTAssertTrue(DocumentPreferences.pageStripDefault(isNarrow: true, in: defaults))
+    }
+
     func testScanPromptHonorsPreferenceAndPriorRecognition() throws {
         let suite = "scan-preferences-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
