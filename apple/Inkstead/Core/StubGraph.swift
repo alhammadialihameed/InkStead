@@ -16,7 +16,19 @@ extension StubLibraryBackend: LinkGraphBackend {
             }
         }
         let wantTags = options.tags.map { $0.lowercased() }
+        func isDailyNote(_ entry: LibraryEntry) -> Bool {
+            guard entry.kind == .note else { return false }
+            let stem = entry.name
+            guard stem.count == 10 else { return false }
+            let chars = Array(stem)
+            guard chars[4] == "-", chars[7] == "-" else { return false }
+            let digits = [0, 1, 2, 3, 5, 6, 8, 9]
+            return digits.allSatisfy { chars[$0].isASCII && chars[$0].isNumber }
+        }
         func kept(_ entry: LibraryEntry) -> Bool {
+            if isDailyNote(entry), !options.showDailyNotes { return false }
+            if entry.kind == .notebook, !options.showHandwritingPages { return false }
+            if entry.kind == .file, !options.showPDFsAndFiles { return false }
             let tagOK = wantTags.isEmpty || (tagsOf[entry.path] ?? []).contains { tag in
                 wantTags.contains { tag.lowercased() == $0 || tag.lowercased().hasPrefix($0 + "/") }
             }

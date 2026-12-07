@@ -28,6 +28,8 @@ final class ExchangeController {
     var picking: Picking?
     var share: SharedFiles?
     var report: ImportReport?
+    var showingEncryptedExport = false
+    var encryptedImport: PendingEncryptedImport?
     /// Where a pick from `picking` goes, and what it is; kept after the
     /// picker clears `picking`.
     private var parent = ""
@@ -36,7 +38,7 @@ final class ExchangeController {
     nonisolated static func contentTypes(_ kind: Picking) -> [UTType] {
         switch kind {
         case .vault, .niman: [.folder]
-        case .archive: [.zip]
+        case .archive: [.zip] + ["age"].compactMap { UTType(filenameExtension: $0) }
         // The type the system gives the extension; without an app that
         // declares it, a dynamic type that the picker matches by extension.
         case .evernote: ["enex"].compactMap { UTType(filenameExtension: $0) }
@@ -80,6 +82,46 @@ final class ExchangeController {
         }
     }
 
+    /// Exports the whole library as a password-encrypted `.zip.age` archive
+    /// (flow 8) and opens the share sheet when App Lock allows it.
+    func exportEncrypted(withHistory: Bool = true, password: String, store: LibraryStore) {
+        guard AppLockController.shared.allowsSensitiveUI,
+              let backend = store.backend as? ExchangeBackend,
+              busy == nil else { return }
+        if let invalid = EncryptedArchiveHelper.validate(password: password, confirmation: password) {
+            store.errorMessage = invalid.message
+            return
+        }
+        busy = "Exporting…"
+        let token = UUID()
+        exporting = token
+        Task {
+            let result: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
+                do {
+                    let dir = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let file = try backend.exportEncryptedLibrary(
+                        to: dir.path(percentEncoded: false), withHistory: withHistory, password: password
+                    )
+                    return .success([URL(fileURLWithPath: file)])
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+            guard exporting == token else { return }
+            exporting = nil
+            busy = nil
+            switch result {
+            case .success(let urls):
+                guard AppLockController.shared.allowsSensitiveUI else { return }
+                share = SharedFiles(urls: urls)
+            case .failure(let error):
+                store.errorMessage = EncryptionFailure(error).message
+            }
+        }
+    }
+
     /// Stops waiting for the export: the card goes and nothing is shared.
     func cancel() {
         guard exporting != nil else { return }
@@ -91,6 +133,10 @@ final class ExchangeController {
         guard let backend = store.backend as? ExchangeBackend else { return }
         let parent = parent
         let kind = pending
+        if kind == .archive, EncryptedArchiveHelper.isEncryptedArchive(url) {
+            encryptedImport = PendingEncryptedImport(url: url, parent: parent)
+            return
+        }
         busy = "Importing…"
         Task {
             let result: Result<ImportReport, Error> = await Task.detached(priority: .userInitiated) {
@@ -110,11 +156,56 @@ final class ExchangeController {
             busy = nil
             store.changed()
             switch result {
-            case .success(let report): self.report = report
-            case .failure(let error): store.errorMessage = error.localizedDescription
+            case .success(let report):
+                self.report = report
+            case .failure(let error):
+                if kind == .archive, EncryptionFailure(error) == .locked {
+                    encryptedImport = PendingEncryptedImport(url: url, parent: parent)
+                } else {
+                    store.errorMessage = error.userMessage
+                }
             }
         }
     }
+
+    /// Imports an encrypted `.zip.age` archive with the entered password.
+    /// Returns a user-facing error message when the password is wrong or
+    /// empty; returns `nil` after a successful import.
+    func importEncrypted(_ pending: PendingEncryptedImport, password: String, store: LibraryStore) async -> String? {
+        guard let backend = store.backend as? ExchangeBackend else { return nil }
+        if password.isEmpty { return EncryptedArchiveHelper.ValidationError.empty.message }
+        let url = pending.url
+        let parent = pending.parent
+        let result: Result<ImportReport, Error> = await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return Result {
+                try backend.importEncryptedArchive(
+                    at: url.path(percentEncoded: false), into: parent, password: password
+                )
+            }
+        }.value
+        switch result {
+        case .success(let report):
+            encryptedImport = nil
+            store.changed()
+            self.report = report
+            return nil
+        case .failure(let error):
+            switch EncryptionFailure(error) {
+            case .wrongPassword: return EncryptionFailure.wrongPassword.message
+            case .locked: return EncryptedArchiveHelper.ValidationError.empty.message
+            case .weakPassword: return EncryptionFailure.weakPassword.message
+            case .other(let text): return text
+            }
+        }
+    }
+}
+
+struct PendingEncryptedImport: Identifiable {
+    let id = UUID()
+    let url: URL
+    let parent: String
 }
 
 struct SharedFiles: Identifiable {
@@ -195,6 +286,25 @@ struct ExchangeHost: View {
                     .environment(store)
                     .inkThemed()
                     .presentationSizing(.form)
+            }
+            .sheet(isPresented: $controller.showingEncryptedExport) {
+                EncryptedExportPasswordSheet { password in
+                    controller.showingEncryptedExport = false
+                    controller.exportEncrypted(withHistory: true, password: password, store: store)
+                } onCancel: {
+                    controller.showingEncryptedExport = false
+                }
+                .inkThemed()
+                .presentationSizing(.form)
+            }
+            .sheet(item: $controller.encryptedImport) { pending in
+                EncryptedArchivePasswordSheet(fileName: pending.url.lastPathComponent) { password in
+                    await controller.importEncrypted(pending, password: password, store: store)
+                } onCancel: {
+                    controller.encryptedImport = nil
+                }
+                .inkThemed()
+                .presentationSizing(.form)
             }
             // The host sits behind the screen's content, so the card goes
             // on the window, at the bottom, over the content.
@@ -464,5 +574,193 @@ struct ImportFinding: Identifiable {
             ))
         }
         return out
+    }
+}
+
+/// Asks for a password and confirmation before writing an encrypted `.zip.age`
+/// library export (flow 8).
+struct EncryptedExportPasswordSheet: View {
+    let onExport: (String) -> Void
+    let onCancel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var error: String?
+    @FocusState private var focused: Field?
+
+    private enum Field { case password, confirmation }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "lock.doc")
+                            .font(.title2)
+                            .foregroundStyle(colors.accent)
+                            .frame(width: badge, height: badge)
+                            .background(Circle().fill(colors.accentContainer))
+                        Text("Export as an encrypted .zip.age")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                        Text("Choose a password to protect the exported library. You will need this password to import it later.")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                }
+                Section {
+                    InkTextField(Text("Password"), text: $password, kind: .password, leftToRight: true)
+                        .textContentType(.newPassword)
+                        .focused($focused, equals: .password)
+                        .submitLabel(.next)
+                        .onSubmit { focused = .confirmation }
+                        .accessibilityIdentifier("export.encrypted.password")
+                    InkTextField(Text("Confirm password"), text: $confirmation, kind: .password, leftToRight: true)
+                        .textContentType(.newPassword)
+                        .focused($focused, equals: .confirmation)
+                        .submitLabel(.done)
+                        .onSubmit(submit)
+                        .accessibilityIdentifier("export.encrypted.confirm")
+                } footer: {
+                    if let error {
+                        Text(verbatim: error)
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("export.encrypted.error")
+                    }
+                }
+            }
+            .navigationTitle(Text("Encrypted export"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton("Cancel", action: onCancel)
+                        .accessibilityIdentifier("export.encrypted.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton("Export", action: submit)
+                        .accessibilityIdentifier("export.encrypted.submit")
+                }
+            }
+            .onAppear { focused = .password }
+            .onChange(of: password) { _, _ in error = nil }
+            .onChange(of: confirmation) { _, _ in error = nil }
+        }
+    }
+
+    private func submit() {
+        if let invalid = EncryptedArchiveHelper.validate(password: password, confirmation: confirmation) {
+            error = invalid.message
+            return
+        }
+        onExport(password)
+    }
+}
+
+/// Asks for the password of an encrypted `.zip.age` archive before importing it
+/// (flow 1 & flow 8). Stays open with an error message when the password is wrong.
+struct EncryptedArchivePasswordSheet: View {
+    let fileName: String
+    var initialError: String? = nil
+    let onSubmit: (String) async -> String?
+    let onCancel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
+    @State private var password = ""
+    @State private var isChecking = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "lock.fill")
+                            .font(.title2)
+                            .foregroundStyle(colors.accent)
+                            .frame(width: badge, height: badge)
+                            .background(Circle().fill(colors.accentContainer))
+                        Text("This archive is encrypted")
+                            .font(.headline)
+                        Text(verbatim: fileName)
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                }
+                Section {
+                    InkTextField(Text("Password"), text: $password, kind: .password, leftToRight: true)
+                        .textContentType(.password)
+                        .focused($focused)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                        .accessibilityIdentifier("import.encrypted.password")
+                } footer: {
+                    if let error {
+                        Text(verbatim: error)
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("import.encrypted.error")
+                    }
+                }
+            }
+            .navigationTitle(Text("Encrypted archive"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton("Cancel", action: onCancel)
+                        .disabled(isChecking)
+                        .accessibilityIdentifier("import.encrypted.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton(action: submit) {
+                        if isChecking {
+                            HStack(spacing: Tokens.Spacing.s2) {
+                                ProgressView()
+                                Text("Importing…")
+                            }
+                        } else {
+                            Text("Import")
+                        }
+                    }
+                    .disabled(password.isEmpty || isChecking)
+                    .accessibilityIdentifier("import.encrypted.submit")
+                }
+            }
+            .onAppear {
+                error = initialError
+                focused = true
+            }
+            .onChange(of: password) { _, _ in
+                if !password.isEmpty { error = nil }
+            }
+        }
+    }
+
+    private func submit() {
+        guard !isChecking else { return }
+        if password.isEmpty {
+            error = EncryptedArchiveHelper.ValidationError.empty.message
+            return
+        }
+        isChecking = true
+        error = nil
+        let secret = password
+        Task {
+            let failure = await onSubmit(secret)
+            isChecking = false
+            if let failure {
+                error = failure
+                password = ""
+                focused = true
+            }
+        }
     }
 }

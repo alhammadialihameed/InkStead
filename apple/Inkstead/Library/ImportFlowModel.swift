@@ -516,10 +516,42 @@ final class ImportRun {
         }
     }
 
+    /// A password prompt waiting on the user for an encrypted `.zip.age` archive.
+    struct PasswordRequest: Identifiable {
+        let id = UUID()
+        let fileName: String
+        var error: String?
+    }
+
+    var passwordRequest: PasswordRequest?
+    private var passwordContinuation: CheckedContinuation<String?, Never>?
+
+    func requestPassword(for fileName: String, error: String?) async -> String? {
+        passwordRequest = PasswordRequest(fileName: fileName, error: error)
+        return await withCheckedContinuation { continuation in
+            passwordContinuation = continuation
+        }
+    }
+
+    func submitPassword(_ password: String) {
+        let continuation = passwordContinuation
+        passwordContinuation = nil
+        passwordRequest = nil
+        continuation?.resume(returning: password)
+    }
+
+    func cancelPassword() {
+        let continuation = passwordContinuation
+        passwordContinuation = nil
+        passwordRequest = nil
+        continuation?.resume(returning: nil)
+    }
+
     /// What one picked item becomes, and the folder inside a picked backup
     /// folder it was in ("" for the top).
     private enum Work {
         case notebook(URL, String), file(URL, String), pdfExport(URL, String), backup(URL, String)
+        case encryptedArchive(URL, String)
         case appExport(URL), folder(URL)
 
         var name: String { url.lastPathComponent }
@@ -527,13 +559,14 @@ final class ImportRun {
         var url: URL {
             switch self {
             case .notebook(let url, _), .file(let url, _), .pdfExport(let url, _), .backup(let url, _),
-                 .appExport(let url), .folder(let url): url
+                 .encryptedArchive(let url, _), .appExport(let url), .folder(let url): url
             }
         }
 
         var subfolder: String {
             switch self {
-            case .notebook(_, let sub), .file(_, let sub), .pdfExport(_, let sub), .backup(_, let sub): sub
+            case .notebook(_, let sub), .file(_, let sub), .pdfExport(_, let sub), .backup(_, let sub),
+                 .encryptedArchive(_, let sub): sub
             case .appExport, .folder: ""
             }
         }
@@ -567,7 +600,12 @@ final class ImportRun {
             case .pdfs: out.append(BackupFileTypes.isBackup(url) ? .backup(url, "") : .pdfExport(url, ""))
             case .appExport: out.append(.appExport(url))
             case .folder: out.append(.folder(url))
-            case .files: out.append(NotebookFileTypes.isNotebook(url) ? .notebook(url, "") : .file(url, ""))
+            case .files:
+                if EncryptedArchiveHelper.isEncryptedArchive(url) {
+                    out.append(.encryptedArchive(url, ""))
+                } else {
+                    out.append(NotebookFileTypes.isNotebook(url) ? .notebook(url, "") : .file(url, ""))
+                }
             }
         }
         return out
@@ -681,6 +719,43 @@ final class ImportRun {
                         if let entry = try? backend.item(report.folder) { arrived.append(entry) }
                     case .failure:
                         failed.append(item.name)
+                    }
+                case .encryptedArchive(let url, _):
+                    let path = url.path(percentEncoded: false)
+                    var lastError: String?
+                    while true {
+                        guard let password = await requestPassword(for: url.lastPathComponent, error: lastError) else {
+                            failed.append(item.name)
+                            break
+                        }
+                        if password.isEmpty {
+                            lastError = EncryptedArchiveHelper.ValidationError.empty.message
+                            continue
+                        }
+                        let result: Result<ImportReport, Error> = await Task.detached(priority: .userInitiated) {
+                            guard let exchanger = box.value as? ExchangeBackend else {
+                                return .failure(CocoaError(.featureUnsupported))
+                            }
+                            return Result { try exchanger.importEncryptedArchive(at: path, into: target, password: password) }
+                        }.value
+                        switch result {
+                        case .success(let report):
+                            exchange.append(report)
+                            if let entry = try? backend.item(report.folder) { arrived.append(entry) }
+                            lastError = nil
+                        case .failure(let error):
+                            switch EncryptionFailure(error) {
+                            case .wrongPassword:
+                                lastError = EncryptionFailure.wrongPassword.message
+                                continue
+                            case .locked:
+                                lastError = EncryptedArchiveHelper.ValidationError.empty.message
+                                continue
+                            case .weakPassword, .other:
+                                failed.append(item.name)
+                            }
+                        }
+                        break
                     }
                 }
                 done += 1

@@ -73,6 +73,11 @@ protocol HistoryBackend: AnyObject {
     /// A normal edit that syncs and can be undone; an open editor takes the
     /// note's text again afterwards.
     func restoreVersion(_ path: String, version: String) throws
+    /// Creates a new Markdown note next to `path` holding the text of `version`.
+    func copyVersion(_ path: String, version: String) throws -> LibraryEntry
+    /// Creates a new notebook next to the notebook at `path`, copying its live
+    /// pages with `pageID` set to `version`.
+    func copyNotebookVersion(_ path: String, pageID: String, version: String) throws -> LibraryEntry
     /// An empty name clears it. Named versions are never pruned.
     func nameVersion(_ path: String, version: String, name: String) throws
     /// Call when a note is closed. True when a version was saved.
@@ -162,10 +167,19 @@ enum VersionSourceKind {
 /// Every method may be called from a background thread.
 protocol VersionSource: AnyObject {
     var kind: VersionSourceKind { get }
+    var canCopy: Bool { get }
     func versions() throws -> [NoteVersionInfo]
     func content(of version: NoteVersionInfo, changes: Bool) throws -> VersionContent
     func restore(_ version: NoteVersionInfo) throws
+    func copy(_ version: NoteVersionInfo) throws -> LibraryEntry
     func name(_ version: NoteVersionInfo, as name: String) throws
+}
+
+extension VersionSource {
+    var canCopy: Bool { false }
+    func copy(_ version: NoteVersionInfo) throws -> LibraryEntry {
+        throw CocoaError(.featureUnsupported)
+    }
 }
 
 /// Pixels per point of page previews.
@@ -183,6 +197,7 @@ final class NoteVersionSource: VersionSource {
     }
 
     var kind: VersionSourceKind { .note }
+    var canCopy: Bool { true }
 
     func versions() throws -> [NoteVersionInfo] { try history.noteVersions(path) }
 
@@ -194,6 +209,10 @@ final class NoteVersionSource: VersionSource {
 
     func restore(_ version: NoteVersionInfo) throws { try history.restoreVersion(path, version: version.id) }
 
+    func copy(_ version: NoteVersionInfo) throws -> LibraryEntry {
+        try history.copyVersion(path, version: version.id)
+    }
+
     func name(_ version: NoteVersionInfo, as name: String) throws {
         try history.nameVersion(path, version: version.id, name: name)
     }
@@ -202,13 +221,18 @@ final class NoteVersionSource: VersionSource {
 /// The versions of a notebook's pages.
 final class NotebookVersionSource: VersionSource {
     let history: NotebookHistoryBackend
+    let libraryHistory: HistoryBackend?
+    let path: String?
 
-    init?(notebook: NotebookBackend) {
+    init?(notebook: NotebookBackend, library: LibraryBackend? = nil, path: String? = nil) {
         guard let history = notebook.history else { return nil }
         self.history = history
+        self.libraryHistory = library?.history
+        self.path = path.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     var kind: VersionSourceKind { .notebook }
+    var canCopy: Bool { libraryHistory != nil && path != nil }
 
     func versions() throws -> [NoteVersionInfo] { try history.pageVersions() }
 
@@ -220,6 +244,13 @@ final class NotebookVersionSource: VersionSource {
     func restore(_ version: NoteVersionInfo) throws {
         guard let page = version.part.pageID else { return }
         try history.restorePageVersion(pageID: page, version: version.id)
+    }
+
+    func copy(_ version: NoteVersionInfo) throws -> LibraryEntry {
+        guard let libraryHistory, let path, let page = version.part.pageID else {
+            throw CocoaError(.featureUnsupported)
+        }
+        return try libraryHistory.copyNotebookVersion(path, pageID: page, version: version.id)
     }
 
     func name(_ version: NoteVersionInfo, as name: String) throws {

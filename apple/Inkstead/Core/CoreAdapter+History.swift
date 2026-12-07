@@ -111,6 +111,14 @@ extension CoreLibraryBackend: HistoryBackend {
         try library.restoreVersion(path: path, version: version)
     }
 
+    func copyVersion(_ path: String, version: String) throws -> LibraryEntry {
+        LibraryEntry(try library.copyVersion(path: path, version: version))
+    }
+
+    func copyNotebookVersion(_ path: String, pageID: String, version: String) throws -> LibraryEntry {
+        LibraryEntry(try library.copyNotebookVersion(path: path, pageId: pageID, version: version))
+    }
+
     func nameVersion(_ path: String, version: String, name: String) throws {
         try library.nameVersion(path: path, version: version, name: name)
     }

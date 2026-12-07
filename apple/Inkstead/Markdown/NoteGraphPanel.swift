@@ -46,7 +46,7 @@ struct NoteGraphPanel: View {
                     .accessibilityIdentifier("graph.hidden")
             }
         }
-        .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.tags)|\(options.folders)") {
+        .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.showDailyNotes)|\(options.showHandwritingPages)|\(options.showPDFsAndFiles)|\(options.tags)|\(options.folders)") {
             await load()
         }
         .accessibilityElement(children: .contain)
@@ -112,12 +112,28 @@ struct NoteGraphPanel: View {
 
     private var filtering: Bool {
         !options.tags.isEmpty || !options.folders.isEmpty || !options.showMissing
+            || !options.showDailyNotes || !options.showHandwritingPages || !options.showPDFsAndFiles
     }
 
     private var filterMenu: some View {
         InkMenuButton {
-            InkToggle(isOn: Binding(get: { options.showMissing }, set: { on in setOptions { $0.showMissing = on } }), kind: .menuItem) {
-                Label("Notes that don't exist yet", systemImage: "circle.dashed")
+            Section("Show") {
+                InkToggle(isOn: Binding(get: { options.showDailyNotes }, set: { on in setOptions { $0.showDailyNotes = on } }), kind: .menuItem) {
+                    Label("Daily notes", systemImage: "calendar")
+                }
+                .accessibilityIdentifier("graph.filter.dailyNotes")
+                InkToggle(isOn: Binding(get: { options.showHandwritingPages }, set: { on in setOptions { $0.showHandwritingPages = on } }), kind: .menuItem) {
+                    Label("Handwriting pages", systemImage: "pencil.and.outline")
+                }
+                .accessibilityIdentifier("graph.filter.handwritingPages")
+                InkToggle(isOn: Binding(get: { options.showPDFsAndFiles }, set: { on in setOptions { $0.showPDFsAndFiles = on } }), kind: .menuItem) {
+                    Label("PDFs and files", systemImage: "doc")
+                }
+                .accessibilityIdentifier("graph.filter.pdfsAndFiles")
+                InkToggle(isOn: Binding(get: { options.showMissing }, set: { on in setOptions { $0.showMissing = on } }), kind: .menuItem) {
+                    Label("Notes that don't exist yet", systemImage: "circle.dashed")
+                }
+                .accessibilityIdentifier("graph.filter.missing")
             }
             if let tags = graph?.tags, !tags.isEmpty {
                 Section("Tags") {
@@ -141,10 +157,16 @@ struct NoteGraphPanel: View {
                     }
                 }
             }
-            if !options.tags.isEmpty || !options.folders.isEmpty {
+            if filtering {
                 InkMenuItemButton("Clear filters", systemImage: "xmark.circle") {
-                    options.tags = []
-                    options.folders = []
+                    setOptions {
+                        $0.tags = []
+                        $0.folders = []
+                        $0.showMissing = true
+                        $0.showDailyNotes = true
+                        $0.showHandwritingPages = true
+                        $0.showPDFsAndFiles = true
+                    }
                 }
             }
         } label: {

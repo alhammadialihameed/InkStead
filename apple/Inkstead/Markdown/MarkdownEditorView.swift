@@ -353,10 +353,14 @@ struct MarkdownEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .sheet(isPresented: $showsHistory) {
-            VersionHistorySheet(library: model.library, path: model.path) { version in
+            VersionHistorySheet(library: model.library, path: model.path, onRestored: { version in
                 model.takeRestoredText()
                 store.show(HL.tr("Restored the version from \(version.time.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"), undo: { model.undo() })
-            }
+            }, onCopied: { entry in
+                store.changed()
+                store.open(entry)
+                store.show(HL.tr("Saved a copy as \(entry.name)"))
+            })
             .presentationSizing(.page)
             .inkThemed()
         }

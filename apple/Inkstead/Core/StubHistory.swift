@@ -61,6 +61,22 @@ extension StubLibraryBackend: HistoryBackend {
         save(path, text: old, reason: .restored, from: from)
     }
 
+    func copyVersion(_ path: String, version: String) throws -> LibraryEntry {
+        let old = try versionText(path, version: version)
+        let entry = try item(path)
+        let created = try createNote(in: entry.parent, title: entry.name)
+        let note = try openNote(created.path)
+        try note.setText(old)
+        try note.save()
+        return created
+    }
+
+    func copyNotebookVersion(_ path: String, pageID: String, version: String) throws -> LibraryEntry {
+        let entry = try item(path)
+        guard entry.kind == .notebook else { throw StubError.invalid("not a notebook") }
+        return try createNotebook(in: entry.parent, title: entry.name)
+    }
+
     func nameVersion(_ path: String, version: String, name: String) throws {
         try locked {
             guard let at = stubVersions[key(path)]?.firstIndex(where: { $0.info.id == version }) else {

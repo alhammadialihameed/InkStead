@@ -13,15 +13,31 @@ struct VersionHistorySheet: View {
     /// Called after a restore, so the editor reads the note, page or
     /// annotations again.
     let onRestored: (NoteVersionInfo) -> Void
+    /// Called after "Make a copy" creates a new note or notebook from a version.
+    let onCopied: ((LibraryEntry) -> Void)?
 
-    init(source: VersionSource, onRestored: @escaping (NoteVersionInfo) -> Void) {
+    init(
+        source: VersionSource,
+        onRestored: @escaping (NoteVersionInfo) -> Void,
+        onCopied: ((LibraryEntry) -> Void)? = nil
+    ) {
         self.source = source
         self.onRestored = onRestored
+        self.onCopied = onCopied
     }
 
     /// The versions of a note.
-    init(library: LibraryBackend, path: String, onRestored: @escaping (NoteVersionInfo) -> Void) {
-        self.init(source: NoteVersionSource(library: library, path: path) ?? NoVersions(), onRestored: onRestored)
+    init(
+        library: LibraryBackend,
+        path: String,
+        onRestored: @escaping (NoteVersionInfo) -> Void,
+        onCopied: ((LibraryEntry) -> Void)? = nil
+    ) {
+        self.init(
+            source: NoteVersionSource(library: library, path: path) ?? NoVersions(),
+            onRestored: onRestored,
+            onCopied: onCopied
+        )
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -140,6 +156,7 @@ struct VersionHistorySheet: View {
             source: source, version: version,
             isNewest: version.id == versions.first(where: { $0.part == version.part })?.id,
             onRestore: { restore(version) },
+            onCopy: source.canCopy ? { copy(version) } : nil,
             onRename: { name in rename(version, to: name) }
         )
     }
@@ -174,6 +191,22 @@ struct VersionHistorySheet: View {
             dismiss()
         } catch {
             failure = error.userMessage
+        }
+    }
+
+    private func copy(_ version: NoteVersionInfo) {
+        let source = source
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<LibraryEntry, Error> in
+                Result { try source.copy(version) }
+            }.value
+            switch result {
+            case .success(let entry):
+                onCopied?(entry)
+                dismiss()
+            case .failure(let error):
+                failure = error.userMessage
+            }
         }
     }
 
@@ -317,6 +350,7 @@ private struct VersionPreview: View {
     let version: NoteVersionInfo
     let isNewest: Bool
     let onRestore: () -> Void
+    let onCopy: (() -> Void)?
     let onRename: (String) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -402,6 +436,10 @@ private struct VersionPreview: View {
                     .fixedSize()
                     .accessibilityIdentifier("history.showChanges")
                 InkMenuButton {
+                    if let onCopy {
+                        InkMenuItemButton(Text(history: "Make a copy"), systemImage: "doc.on.doc", action: onCopy)
+                            .accessibilityIdentifier("history.makeCopy")
+                    }
                     InkMenuItemButton(Text(history: "Name version…"), systemImage: "tag") {
                         nameText = version.name ?? ""
                         naming = true

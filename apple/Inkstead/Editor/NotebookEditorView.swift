@@ -339,10 +339,14 @@ struct NotebookEditorView: View {
             })
         }
         .sheet(isPresented: $showsHistory) {
-            if let source = NotebookVersionSource(notebook: model.notebook) {
-                VersionHistorySheet(source: source) { version in
+            if let source = NotebookVersionSource(notebook: model.notebook, library: model.library, path: model.notebookPath) {
+                VersionHistorySheet(source: source, onRestored: { version in
                     model.pageRestored(version.part.pageID)
-                }
+                }, onCopied: { entry in
+                    store?.changed()
+                    store?.open(entry)
+                    store?.show(HL.tr("Saved a copy as \(entry.name)"))
+                })
                 .inkThemed()
             }
         }

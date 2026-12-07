@@ -353,6 +353,23 @@ struct BackupSettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("backup.export")
+                InkTapArea(inList: true) {
+                    guard AppLockController.shared.allowsSensitiveUI else { return }
+                    exchange.showingEncryptedExport = true
+                } label: {
+                    HStack {
+                        SettingLabel(
+                            Text("Export as an encrypted .zip.age"),
+                            detail: Text("Protected with a password you choose")
+                        )
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        Image(systemName: "lock.doc")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("backup.exportEncrypted")
             } header: {
                 SettingsSectionHeader("Export")
             }

@@ -99,6 +99,19 @@ struct ImportSheet: View {
         .sheet(isPresented: $showHowTo) {
             HowToExportView().inkThemed()
         }
+        .sheet(item: Binding(
+            get: { store.importRun?.passwordRequest },
+            set: { if $0 == nil { store.importRun?.cancelPassword() } }
+        )) { request in
+            EncryptedArchivePasswordSheet(fileName: request.fileName, initialError: request.error) { password in
+                store.importRun?.submitPassword(password)
+                return nil
+            } onCancel: {
+                store.importRun?.cancelPassword()
+            }
+            .inkThemed()
+            .presentationSizing(.form)
+        }
         // An error while the sheet is up shows on it, not under it.
         .storeErrorAlert(store)
     }
