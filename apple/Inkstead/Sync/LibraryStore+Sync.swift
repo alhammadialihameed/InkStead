@@ -478,5 +478,89 @@ extension LibraryStore {
             handoff = nil
         }
     }
+
+    // MARK: Flow 7 — Move server, device details & notices
+
+    enum SyncActionError: LocalizedError {
+        case locked
+        case noLibrary
+
+        var errorDescription: String? {
+            switch self {
+            case .locked: L10n.tr("Unlock Inkstead first.")
+            case .noLibrary: L10n.tr("No library is open.")
+            }
+        }
+    }
+
+    /// Moves a synced library to another inkstead-sync server (SYN-27) off the main thread.
+    func moveSyncServer(
+        serverURL: String,
+        inviteToken: String?,
+        deleteFromOldServer: Bool,
+        lock: AppLockController? = nil
+    ) async throws -> MoveSyncServerResult {
+        let lock = lock ?? AppLockController.shared
+        guard lock.allowsSensitiveUI else { throw SyncActionError.locked }
+        guard let backend else { throw SyncActionError.noLibrary }
+        let normalizedInvite = inviteToken?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let invite = (normalizedInvite?.isEmpty ?? true) ? nil : normalizedInvite
+        let box = UncheckedSendable(backend)
+        let result = try await Task.detached(priority: .userInitiated) {
+            try box.value.moveSyncServer(
+                serverURL: serverURL,
+                inviteToken: invite,
+                deleteFromOldServer: deleteFromOldServer
+            )
+        }.value
+        await updateSyncStatus()
+        return result
+    }
+
+    /// Retries deleting this library's copy from a previous sync server (SYN-27).
+    func deleteOldSyncServer(oldServerURL: String, lock: AppLockController? = nil) async throws {
+        let lock = lock ?? AppLockController.shared
+        guard lock.allowsSensitiveUI else { throw SyncActionError.locked }
+        guard let backend else { throw SyncActionError.noLibrary }
+        let box = UncheckedSendable(backend)
+        try await Task.detached(priority: .userInitiated) {
+            try box.value.deleteOldSyncServer(oldServerURL: oldServerURL)
+        }.value
+        await updateSyncStatus()
+    }
+
+    /// Reads detailed device info (including fingerprint) off the main thread (SYN-07).
+    func deviceDetails(id: String) async -> SyncDeviceDetails? {
+        guard let backend else { return nil }
+        let box = UncheckedSendable(backend)
+        return await Self.onCoreQueue {
+            box.value.deviceDetails(id: id)
+        }
+    }
+
+    /// Reads recent sync notices for Diagnostics › Recent notices off the main thread.
+    func syncNotices() async -> [SyncNoticeInfo] {
+        guard let backend else { return [] }
+        let box = UncheckedSendable(backend)
+        return await Self.onCoreQueue {
+            box.value.syncNotices()
+        }
+    }
+
+    /// Clears recent sync notices and refreshes status.
+    func clearSyncNotices() async throws {
+        guard let backend else { throw SyncActionError.noLibrary }
+        let box = UncheckedSendable(backend)
+        let failure = await Self.onCoreQueue { () -> UncheckedSendable<Error>? in
+            do {
+                try box.value.clearSyncNotices()
+                return nil
+            } catch {
+                return UncheckedSendable(error)
+            }
+        }
+        if let failure { throw failure.value }
+        await updateSyncStatus()
+    }
 }
 

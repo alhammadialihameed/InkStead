@@ -43,6 +43,17 @@ struct StubSyncState {
     var otherDevicePosition: HandoffInfo?
     /// Front matter the app recorded for PDFs it made (setDocumentMeta).
     var documentMeta: [String: [String: String]] = [:]
+    /// Recent sync notices shown in Diagnostics (Flow 7).
+    var notices: [SyncNoticeInfo] = []
+    var nextNoticeID: UInt64 = 1
+    /// Tests: optional failure injected into `moveSyncServer`.
+    var moveServerError: String?
+    /// Tests: optional failure injected into `deleteOldSyncServer` (and the post-move delete step).
+    var oldServerDeleteError: String?
+    /// Tests: library-relative paths reported as unmovable by `moveSyncServer`.
+    var unmovableFiles: [String] = []
+    /// Tests: pending uploads count reported for this device in `deviceDetails`.
+    var pendingCount = 0
 }
 
 extension StubLibraryBackend {
@@ -68,9 +79,14 @@ extension StubLibraryBackend {
         guard SyncCodes.isValidServerURL(serverURL) else { throw StubError.invalid("server address \(serverURL)") }
         locked {
             if !syncState.enabled {
+                let id = SyncIdentity.deviceID
+                let joined = nowMs()
                 syncState.recoveryCode = Self.makeCode(groups: 12)
                 syncState.devices = [
-                    SyncDevice(id: SyncIdentity.deviceID, name: deviceName, platform: platform, lastSeenMs: nowMs(), isThisDevice: true)
+                    SyncDevice(
+                        id: id, name: deviceName, platform: platform, lastSeenMs: joined,
+                        isThisDevice: true, fingerprint: Self.stubFingerprint(for: id), joinedMs: joined
+                    )
                 ]
             }
             syncState.enabled = true
@@ -89,6 +105,87 @@ extension StubLibraryBackend {
             syncState.request = nil
             syncState.clouds = []
             syncState.webDav = nil
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+    }
+
+    func moveSyncServer(serverURL: String, inviteToken: String?, deleteFromOldServer: Bool) throws -> MoveSyncServerResult {
+        _ = inviteToken
+        let trimmed = SyncCodes.serverURL(serverURL)
+        guard SyncCodes.isValidServerURL(trimmed) else {
+            throw StubError.invalid("server address \(serverURL)")
+        }
+        if let url = URL(string: trimmed), url.scheme?.lowercased() == "http",
+           let host = url.host()?.lowercased(),
+           host != "localhost" && host != "127.0.0.1" && host != "::1" {
+            throw StubError.invalid("Sync servers must use https://")
+        }
+        let outcome: Result<MoveSyncServerResult, Error> = locked {
+            guard syncState.enabled else {
+                return .failure(StubError.invalid("sync is off"))
+            }
+            if let failure = syncState.moveServerError {
+                appendStubNotice(level: .error, code: "move_failed", message: "Could not move to \(trimmed).", detail: failure)
+                return .failure(StubError.invalid(failure))
+            }
+            let previous = syncState.server
+            syncState.server = trimmed
+            syncState.lastSyncedMs = nowMs()
+            let deleted: Bool
+            let deleteError: String?
+            if deleteFromOldServer, let previous, !previous.isEmpty, previous != trimmed {
+                if let err = syncState.oldServerDeleteError {
+                    deleted = false
+                    deleteError = err
+                    appendStubNotice(level: .warning, code: "old_server_delete_failed", message: "Moved to \(trimmed), but could not remove data from \(previous).", detail: err)
+                } else {
+                    deleted = true
+                    deleteError = nil
+                }
+            } else {
+                deleted = false
+                deleteError = nil
+            }
+            let unmovable = syncState.unmovableFiles
+            let status = SyncInfo(
+                phase: syncState.online && !syncState.paused ? .online : .offline,
+                server: syncState.server,
+                pending: syncState.pendingCount,
+                lastSyncedMs: syncState.lastSyncedMs,
+                deviceCount: syncState.devices.count,
+                message: nil,
+                transports: Self.stubTransports(syncState),
+                lanPeers: Self.stubLanPeers(syncState).count
+            )
+            appendStubNotice(level: .info, code: "server_moved", message: "Moved sync server to \(trimmed).", detail: nil)
+            return .success(MoveSyncServerResult(
+                previousServer: previous,
+                newServer: trimmed,
+                unmovableFiles: unmovable,
+                oldServerDeleted: deleted,
+                oldServerDeleteError: deleteError,
+                status: status
+            ))
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+        return try outcome.get()
+    }
+
+    func deleteOldSyncServer(oldServerURL: String) throws {
+        let trimmed = SyncCodes.serverURL(oldServerURL)
+        guard SyncCodes.isValidServerURL(trimmed) else {
+            throw StubError.invalid("server address \(oldServerURL)")
+        }
+        try locked {
+            guard syncState.enabled else { throw StubError.invalid("sync is off") }
+            if syncState.server == trimmed {
+                throw StubError.invalid("Cannot delete the active sync server.")
+            }
+            if let err = syncState.oldServerDeleteError {
+                appendStubNotice(level: .error, code: "old_server_delete_failed", message: "Could not remove data from \(trimmed).", detail: err)
+                throw StubError.invalid(err)
+            }
+            appendStubNotice(level: .info, code: "old_server_deleted", message: "Removed copy on old server \(trimmed).", detail: nil)
         }
         events.post(LibraryEvent(kind: .status, path: nil))
     }
@@ -148,9 +245,12 @@ extension StubLibraryBackend {
             // The offer works once, either way.
             syncState.offerNumber += 1
             if accept {
+                let id = "d-" + UUID().uuidString.lowercased()
+                let joined = nowMs()
                 syncState.devices.append(SyncDevice(
-                    id: "d-" + UUID().uuidString.lowercased(), name: request.deviceName, platform: request.platform,
-                    lastSeenMs: nowMs(), isThisDevice: false
+                    id: id, name: request.deviceName, platform: request.platform,
+                    lastSeenMs: joined, isThisDevice: false,
+                    fingerprint: Self.stubFingerprint(for: id), joinedMs: joined
                 ))
             }
         }
@@ -181,9 +281,72 @@ extension StubLibraryBackend {
             syncState.devices.map { device in
                 var device = device
                 if device.isThisDevice { device.lastSeenMs = nowMs() }
+                if device.fingerprint.isEmpty { device.fingerprint = Self.stubFingerprint(for: device.id) }
                 return device
             }
         }
+    }
+
+    func deviceDetails(id: String) -> SyncDeviceDetails? {
+        locked {
+            guard let found = syncState.devices.first(where: { $0.id == id }) else { return nil }
+            let lastSeenMs = found.isThisDevice ? nowMs() : found.lastSeenMs
+            let fingerprint = found.fingerprint.isEmpty ? Self.stubFingerprint(for: found.id) : found.fingerprint
+            let transports = Self.stubTransports(syncState)
+            let online = found.isThisDevice ? (syncState.online && !syncState.paused) : found.isRecent()
+            return SyncDeviceDetails(
+                id: found.id,
+                name: found.name,
+                platform: found.platform,
+                lastSeenMs: lastSeenMs,
+                isThisDevice: found.isThisDevice,
+                fingerprint: fingerprint,
+                joinedMs: found.joinedMs,
+                transports: transports,
+                pending: found.isThisDevice ? syncState.pendingCount : 0,
+                online: online
+            )
+        }
+    }
+
+    func syncNotices() -> [SyncNoticeInfo] {
+        locked {
+            syncState.notices.sorted { $0.id > $1.id }
+        }
+    }
+
+    func clearSyncNotices() throws {
+        locked {
+            syncState.notices.removeAll()
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+    }
+
+    private func appendStubNotice(level: SyncNoticeSeverity, code: String, message: String, detail: String?) {
+        let id = syncState.nextNoticeID
+        syncState.nextNoticeID += 1
+        syncState.notices.append(SyncNoticeInfo(
+            id: id, timestampMs: nowMs(), level: level, code: code, message: message, detail: detail
+        ))
+    }
+
+    /// Deterministic 6x4 uppercase hex fingerprint for stub mode and tests.
+    static func stubFingerprint(for deviceID: String) -> String {
+        var bytes = [UInt8](repeating: 0, count: 12)
+        let input = Array(deviceID.utf8)
+        var state: UInt64 = 0xcbf29ce484222325
+        for i in 0..<bytes.count {
+            let b = input.isEmpty ? UInt8(i) : input[i % input.count]
+            state ^= UInt64(b) &+ UInt64(i)
+            state = state &* 0x100000001b3
+            bytes[i] = UInt8(truncatingIfNeeded: state >> 24)
+        }
+        let hex = bytes.map { String(format: "%02X", $0) }.joined()
+        return stride(from: 0, to: hex.count, by: 4).map { offset in
+            let start = hex.index(hex.startIndex, offsetBy: offset)
+            let end = hex.index(start, offsetBy: 4)
+            return String(hex[start..<end])
+        }.joined(separator: " ")
     }
 
     func revokeDevice(id: String) throws {

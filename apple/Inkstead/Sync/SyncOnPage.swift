@@ -15,6 +15,8 @@ struct SyncOnPage: View {
     let onAddDevice: () -> Void
     let onRevoke: (SyncDevice) -> Void
     let onTurnOff: () -> Void
+    var onSelectDevice: (SyncDevice) -> Void = { _ in }
+    var onMoveServer: () -> Void = {}
     /// After Restore defaults, so the switches read their values again.
     var onRestored: () -> Void = {}
 
@@ -100,19 +102,25 @@ struct SyncOnPage: View {
             }
             ForEach(devices) { device in
                 if device.isThisDevice {
-                    SyncDeviceLine(device: device)
+                    InkTapArea(inList: true) { onSelectDevice(device) } label: {
+                        SyncDeviceLine(device: device)
+                    }
+                    .accessibilityIdentifier("sync.device.row.\(device.id)")
                 } else {
-                    SyncDeviceLine(device: device)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            InkBarButton(role: .destructive) { onRevoke(device) } label: {
-                                Label("Revoke", systemImage: "xmark.shield")
-                            }
+                    InkTapArea(inList: true) { onSelectDevice(device) } label: {
+                        SyncDeviceLine(device: device)
+                    }
+                    .accessibilityIdentifier("sync.device.row.\(device.id)")
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        InkBarButton(role: .destructive) { onRevoke(device) } label: {
+                            Label("Revoke", systemImage: "xmark.shield")
                         }
-                        .contextMenu {
-                            InkMenuItemButton(role: .destructive) { onRevoke(device) } label: {
-                                Label("Revoke", systemImage: "xmark.shield")
-                            }
+                    }
+                    .contextMenu {
+                        InkMenuItemButton(role: .destructive) { onRevoke(device) } label: {
+                            Label("Revoke", systemImage: "xmark.shield")
                         }
+                    }
                 }
             }
             InkTapArea(inList: true, action: onAddDevice) {
@@ -154,9 +162,28 @@ struct SyncOnPage: View {
             NavigationLink {
                 DiagnosticsView()
             } label: {
-                SyncOptionLine(title: "Diagnostics", detail: "Connection test, export a log without content")
+                SyncOptionLine(title: "Diagnostics", detail: "Connection test, recent notices, export a log")
             }
             .accessibilityIdentifier("sync.diagnostics")
+            if AppLockController.shared.allowsSensitiveUI {
+                InkTapArea(inList: true, action: onMoveServer) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        SyncOptionLine(
+                            title: "Move to another server",
+                            detail: "Switch to another inkstead-sync server without losing notes"
+                        )
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .disabled(isWorking)
+                .accessibilityIdentifier("sync.moveServer")
+            }
             InkTapArea(role: .destructive, inList: true, action: onTurnOff) {
                 Text("Turn off sync on this device")
                     .font(.subheadline.weight(.medium))
@@ -187,6 +214,10 @@ private struct SyncDeviceLine: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
             }
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
         }
         .frame(minHeight: Tokens.Size.hitTarget)
         .contentShape(Rectangle())
