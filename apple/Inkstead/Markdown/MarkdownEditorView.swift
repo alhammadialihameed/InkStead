@@ -134,6 +134,7 @@ struct MarkdownEditorView: View {
     @State private var showsInfo = false
     @State private var renaming = false
     @State private var renameText = ""
+    @State private var pendingRename: MarkdownEditorModel.PendingRename?
     @State private var moving: LibraryEntry?
     @State private var tagSheet: String?
     // M6
@@ -291,6 +292,22 @@ struct MarkdownEditorView: View {
                 InkAlertAction(Text("Rename")) { rename() },
             ],
             field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("markdown.renameField"))
+        )
+        .inkAlert(
+            Text(k: "Update links?"),
+            isPresented: Binding(get: { pendingRename != nil }, set: { if !$0 { pendingRename = nil } }),
+            message: Text(verbatim: pendingRename.map(MarkdownEditorModel.renameLinksPrompt) ?? ""),
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel) { pendingRename = nil },
+                InkAlertAction(Text(k: "Don't update")) { [pendingRename] in
+                    self.pendingRename = nil
+                    if let pendingRename { performRename(pendingRename.newName, updateLinks: false) }
+                },
+                InkAlertAction(Text(k: "Update links")) { [pendingRename] in
+                    self.pendingRename = nil
+                    if let pendingRename { performRename(pendingRename.newName, updateLinks: true) }
+                },
+            ]
         )
         .inkAlert(
             Text("Something went wrong"),
@@ -737,14 +754,21 @@ struct MarkdownEditorView: View {
         store.open(path: pdf, from: folder.isEmpty ? nil : LibraryPath.lastComponent(folder))
     }
 
-    /// Renames the note and says how many links followed (flow 3, M11), with Undo. The core
-    /// updates the links itself; asking first ("Update 12 links in 9 notes?") waits for a core
-    /// option to rename without them.
+    /// Renames the note; when other notes link to it, asks whether to update those links (`3:md-rename-links`).
     private func rename() {
-        guard let outcome = model.rename(to: renameText) else { return }
+        guard let pending = model.pendingRename(to: renameText) else { return }
+        if pending.links > 0 {
+            pendingRename = pending
+        } else {
+            performRename(pending.newName, updateLinks: true)
+        }
+    }
+
+    private func performRename(_ newName: String, updateLinks: Bool) {
+        guard let outcome = model.rename(to: newName, updateLinks: updateLinks) else { return }
         store.changed()
         store.show(MarkdownEditorModel.renameMessage(outcome)) { [model, store] in
-            if model.rename(to: outcome.oldName) != nil { store.changed() }
+            if model.rename(to: outcome.oldName, updateLinks: outcome.updatedLinks) != nil { store.changed() }
         }
     }
 
@@ -1373,9 +1397,15 @@ private struct LinkPicker: View {
             }
 
             HStack(spacing: Tokens.Spacing.s3) {
-                Text("Tap a note to link it")
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                Group {
+                    if model.isEmbedLinkQuery {
+                        Text(k: "Tap a note or file to embed it")
+                    } else {
+                        Text("Tap a note to link it")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
                 Spacer(minLength: 0)
                 InkTapArea {
                     withInkAnimation(Tokens.Motion.bar) { model.dismissLinkPicker() }

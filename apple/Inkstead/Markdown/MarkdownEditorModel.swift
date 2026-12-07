@@ -603,39 +603,81 @@ final class MarkdownEditorModel {
 
     // MARK: Rename
 
-    /// What a rename did: the name before, and the links to the note the core updated.
-    struct RenameOutcome: Equatable {
-        let oldName: String
+    /// Incoming links found before a rename (`3:md-rename-links`), so the editor can ask whether to update them.
+    struct PendingRename: Equatable {
+        let newName: String
         let links: Int
         let notes: Int
     }
 
-    /// Renames the note's file; links to it are updated by the core (MD-07). The links are
-    /// counted from the note's backlinks before the rename (flow 3, M11), so the toast can say
-    /// how many changed; nil when nothing was renamed.
+    /// What a rename did: the name before, the incoming links, and whether they were updated.
+    struct RenameOutcome: Equatable {
+        let oldName: String
+        let links: Int
+        let notes: Int
+        let updatedLinks: Bool
+    }
+
+    /// Inspects a requested rename before applying it, returning the incoming link count when valid.
+    func pendingRename(to newName: String) -> PendingRename? {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != title else { return nil }
+        let mentions = (try? library.backlinks(path)) ?? []
+        return PendingRename(newName: name, links: mentions.count, notes: Set(mentions.map(\.sourcePath)).count)
+    }
+
+    /// Renames the note's file, optionally leaving incoming links untouched when `updateLinks` is false (`3:md-rename-links`).
     @discardableResult
-    func rename(to newName: String) -> RenameOutcome? {
+    func rename(to newName: String, updateLinks: Bool = true) -> RenameOutcome? {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != title else { return nil }
         saveNow()
-        let oldName = LibraryPath.stem(path)
-        let mentions = (try? library.backlinks(path)) ?? []
+        let oldPath = path
+        let oldName = LibraryPath.stem(oldPath)
+        let mentions = (try? library.backlinks(oldPath)) ?? []
+        let sourcePaths = Set(mentions.map(\.sourcePath))
+        var preservedTexts: [String: String] = [:]
+        if !updateLinks {
+            for sourcePath in sourcePaths {
+                if let content = try? library.openNote(sourcePath).text() {
+                    preservedTexts[sourcePath] = content
+                }
+            }
+        }
         do {
-            let entry = try library.rename(path, to: name)
-            Self.moveStoredModes(from: path, to: entry.path)
-            RecentActivity.move(from: path, to: entry.path)
+            let entry = try library.rename(oldPath, to: name)
+            if !updateLinks {
+                for (sourcePath, originalText) in preservedTexts {
+                    let targetPath = sourcePath == oldPath ? entry.path : sourcePath
+                    if let sourceNote = try? library.openNote(targetPath), sourceNote.text() != originalText {
+                        try? sourceNote.setText(originalText)
+                        try? sourceNote.save()
+                    }
+                }
+            }
+            Self.moveStoredModes(from: oldPath, to: entry.path)
+            RecentActivity.move(from: oldPath, to: entry.path)
             try reopen(at: entry)
-            return RenameOutcome(oldName: oldName, links: mentions.count, notes: Set(mentions.map(\.sourcePath)).count)
+            return RenameOutcome(oldName: oldName, links: mentions.count, notes: sourcePaths.count, updatedLinks: updateLinks)
         } catch {
             errorMessage = error.userMessage
             return nil
         }
     }
 
-    /// The toast after a rename (M11): how many links the core updated.
+    /// The prompt asking whether to update incoming links after choosing a new name (`3:md-rename-links`).
+    static func renameLinksPrompt(_ pending: PendingRename) -> String {
+        if pending.links == 1 {
+            return KL.tr("1 link in 1 note points to this note. Update it to the new name?")
+        }
+        return KL.tr("\(pending.links) links in \(pending.notes) notes point to this note. Update them to the new name?")
+    }
+
+    /// The toast after a rename (M11 / `3:md-rename-links`).
     static func renameMessage(_ outcome: RenameOutcome) -> String {
-        switch outcome.links {
-        case 0: L10n.tr("Renamed")
+        guard outcome.links > 0 else { return L10n.tr("Renamed") }
+        if !outcome.updatedLinks { return KL.tr("Renamed. Links were not updated.") }
+        return switch outcome.links {
         case 1: KL.tr("Renamed. 1 link updated.")
         default: KL.tr("Renamed. \(outcome.links) links in \(outcome.notes) notes updated.")
         }
@@ -663,6 +705,14 @@ final class MarkdownEditorModel {
     }
 
     // MARK: Links
+
+    /// True when the open `[[` query is an embed (`![[`).
+    var isEmbedLinkQuery: Bool {
+        guard let open = linkQuery, open.start >= 3 else { return false }
+        let ns = text as NSString
+        guard open.start <= ns.length else { return false }
+        return ns.character(at: open.start - 3) == 0x21
+    }
 
     /// Called on every selection or text change: is the cursor inside `[[...`?
     func updateLinkQuery() {

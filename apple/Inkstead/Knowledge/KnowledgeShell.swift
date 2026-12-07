@@ -480,6 +480,7 @@ private struct KnowledgeChrome: ViewModifier {
                                  set: { templateParent = $0?.parent; if $0 == nil { templatePreselected = nil } })) { item in
                 TemplateGallerySheet(library: store.backend ?? StubLibraryBackend.shared, folder: item.parent,
                                      preselected: templatePreselected,
+                                     currentNotePath: store.presentedPath.flatMap { $0.lowercased().hasSuffix(".md") ? $0 : nil },
                                      onBlank: { createBlank(in: item.parent) }) { choice in
                     createFromTemplate(choice, in: item.parent)
                 }
@@ -594,7 +595,17 @@ private struct KnowledgeChrome: ViewModifier {
                 // questions shows the sheet, to ask them.
                 let context = NoteTemplateContext(title: KL.tr("Untitled"), folder: parent, nowMs: Date().epochMs,
                                                   lang: KL.lang, clipboard: "", answers: [:])
-                if let result = try? knowledge.expandTemplate(template, context: context), result.prompts.isEmpty,
+                if TemplateGallery.isBuiltIn(template),
+                   let result = TemplateGallery.expandBuiltIn(template, context: context),
+                   result.prompts.isEmpty,
+                   let backend = store.backend {
+                    let entry = try backend.createNote(in: parent, title: KL.tr("Untitled"))
+                    let note = try backend.openNote(entry.path)
+                    try note.setText(result.text)
+                    try note.save()
+                    store.changed()
+                    store.open(entry)
+                } else if let result = try? knowledge.expandTemplate(template, context: context), result.prompts.isEmpty,
                    !template.isEmpty {
                     let entry = try knowledge.createNoteFromTemplate(in: parent, title: KL.tr("Untitled"),
                                                                     templatePath: template, context: context)
@@ -629,10 +640,20 @@ private struct KnowledgeChrome: ViewModifier {
     }
 
     private func createFromTemplate(_ choice: TemplateChoice, in parent: String) {
-        guard let knowledge = store.backend?.knowledge else { return }
         do {
             let title = choice.context.answers["title"] ?? KL.tr("Untitled")
-            let entry = try knowledge.createNoteFromTemplate(in: parent, title: title, templatePath: choice.path, context: choice.context)
+            let entry: LibraryEntry
+            if TemplateGallery.isBuiltIn(choice.path) {
+                guard let backend = store.backend else { return }
+                let created = try backend.createNote(in: parent, title: title)
+                let note = try backend.openNote(created.path)
+                try note.setText(choice.result.text)
+                try note.save()
+                entry = created
+            } else {
+                guard let knowledge = store.backend?.knowledge else { return }
+                entry = try knowledge.createNoteFromTemplate(in: parent, title: title, templatePath: choice.path, context: choice.context)
+            }
             store.changed()
             // The picker sheet slides away first; then the editor can cover the screen.
             Task {

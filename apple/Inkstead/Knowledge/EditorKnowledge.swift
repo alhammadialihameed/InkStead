@@ -44,6 +44,7 @@ struct InsertBlockMenu: View {
             InsertBlockItem(id: "diagram", title: "Diagram", systemImage: "point.3.connected.trianglepath.dotted", kind: .diagram),
             InsertBlockItem(id: "columns2", title: "Two columns", systemImage: "rectangle.split.2x1", kind: .columns(2)),
             InsertBlockItem(id: "columns3", title: "Three columns", systemImage: "rectangle.split.3x1", kind: .columns(3)),
+            InsertBlockItem(id: "embed", title: "Embed a note or file", systemImage: "doc.badge.plus", kind: .embed),
             InsertBlockItem(id: "template", title: "Insert template", systemImage: "doc.on.doc", kind: .template),
         ]
         return items
@@ -55,13 +56,12 @@ struct InsertBlockMenu: View {
         switch item.kind {
         case .handwriting: model.insertInkBlock()
         case .table: insertTable(model)
-        case .callout:
-            let snippet = "> [!note]\n> \n"
-            model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+        case .callout: insertCallout("note", foldable: false, model: model)
         case .math: insertMath(model)
         case .code: insertCode(model)
         case .diagram: model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24)
         case .columns(let count): insertColumns(count, model)
+        case .embed: insertEmbed(model)
         case .template: onTemplate()
         }
     }
@@ -99,27 +99,59 @@ struct InsertBlockMenu: View {
     @ViewBuilder
     static func calloutButtons(_ model: MarkdownEditorModel) -> some View {
         ForEach(callouts, id: \.self) { type in
-            calloutButton(type, model)
+            calloutButton(type, foldable: false, model)
         }
         InkMenuButton {
             ForEach(moreCallouts, id: \.self) { type in
-                calloutButton(type, model)
+                calloutButton(type, foldable: false, model)
             }
         } label: {
             Text(k: "More types…")
         }
         .accessibilityIdentifier("format.calloutMore")
+        Divider()
+        InkMenuButton {
+            ForEach(callouts, id: \.self) { type in
+                calloutButton(type, foldable: true, model)
+            }
+            InkMenuButton {
+                ForEach(moreCallouts, id: \.self) { type in
+                    calloutButton(type, foldable: true, model)
+                }
+            } label: {
+                Text(k: "More types…")
+            }
+        } label: {
+            KLabel("Foldable", systemImage: "chevron.right.square")
+        }
+        .accessibilityIdentifier("format.calloutFoldable")
+    }
+
+    /// The Markdown snippet for a callout of `type`, starting folded (`> [!type]-`) when `foldable`.
+    static func calloutSnippet(_ type: String, foldable: Bool = false) -> String {
+        "> [!\(type)]\(foldable ? "-" : "")\n> \n"
+    }
+
+    static func insertCallout(_ type: String, foldable: Bool = false, model: MarkdownEditorModel) {
+        let snippet = calloutSnippet(type, foldable: foldable)
+        model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+    }
+
+    /// Inserts `![[]]` and leaves the cursor between the brackets so the note and file picker opens (`3:md-insert`).
+    static func insertEmbed(_ model: MarkdownEditorModel) {
+        if model.mode == .reading { model.setMode(.live) }
+        model.insertBlock("![[]]\n", caret: 3)
+        model.updateLinkQuery()
     }
 
     /// One callout type, with the syntax it writes under its name.
-    private static func calloutButton(_ type: String, _ model: MarkdownEditorModel) -> some View {
+    private static func calloutButton(_ type: String, foldable: Bool, _ model: MarkdownEditorModel) -> some View {
         InkMenuItemButton {
-            let snippet = "> [!\(type)]\n> \n"
-            model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+            insertCallout(type, foldable: foldable, model: model)
         } label: {
             Label {
                 Text(verbatim: CalloutCatalog.builtIn.resolve(type).defaultTitle)
-                Text(verbatim: "> [!\(type)]")
+                Text(verbatim: "> [!\(type)]\(foldable ? "-" : "")")
             } icon: {
                 Image(systemName: CalloutCatalog.builtIn.resolve(type).style.icon)
             }
@@ -149,7 +181,7 @@ struct InsertBlockMenu: View {
 /// One block of the Insert menu and the "/" popover.
 struct InsertBlockItem: Identifiable, Equatable {
     enum Kind: Equatable {
-        case handwriting, table, callout, math, code, diagram, columns(Int), template
+        case handwriting, table, callout, math, code, diagram, columns(Int), embed, template
     }
 
     let id: String

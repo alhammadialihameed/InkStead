@@ -233,4 +233,155 @@ final class MarkdownFlow3Tests: XCTestCase {
         XCTAssertEqual(NoteProperties.yaml("a: b"), "\"a: b\"")
         XCTAssertEqual(NoteProperties.yaml("true"), "\"true\"")
     }
+
+    // MARK: Flow 3 parity items
+
+    @MainActor
+    func testInsertEmbedOpensPickerAndCompletes() throws {
+        let backend = StubLibraryBackend()
+        let entry = try backend.createNote(in: "", title: "Draft")
+        let note = try backend.openNote(entry.path)
+        try note.setText("")
+        try note.save()
+        let model = try MarkdownEditorModel(library: backend, path: entry.path)
+
+        InsertBlockMenu.insertEmbed(model)
+        XCTAssertEqual(model.text, "![[]]\n")
+        XCTAssertEqual(model.selection, NSRange(location: 3, length: 0))
+        XCTAssertNotNil(model.linkQuery)
+        XCTAssertTrue(model.isEmbedLinkQuery)
+
+        model.completeLink(with: "Diagram.png")
+        XCTAssertEqual(model.text, "![[Diagram.png]]\n")
+        XCTAssertNil(model.linkQuery)
+    }
+
+    @MainActor
+    func testFoldableCalloutSnippetAndInsertion() throws {
+        XCTAssertEqual(InsertBlockMenu.calloutSnippet("note", foldable: false), "> [!note]\n> \n")
+        XCTAssertEqual(InsertBlockMenu.calloutSnippet("tip", foldable: true), "> [!tip]-\n> \n")
+
+        let backend = StubLibraryBackend()
+        let entry = try backend.createNote(in: "", title: "Callouts")
+        let note = try backend.openNote(entry.path)
+        try note.setText("")
+        try note.save()
+        let model = try MarkdownEditorModel(library: backend, path: entry.path)
+
+        InsertBlockMenu.insertCallout("warning", foldable: true, model: model)
+        XCTAssertEqual(model.text, "> [!warning]-\n> \n")
+        XCTAssertEqual(model.selection, NSRange(location: (model.text as NSString).length - 1, length: 0))
+    }
+
+    func testBuiltInTemplateStartersAndSaveAsTemplate() throws {
+        let names = TemplateGallery.builtIns.map(\.name)
+        XCTAssertEqual(names, ["Daily note", "Lecture notes (Cornell)", "Meeting", "Book notes", "Weekly review", "Project"])
+
+        let backend = StubLibraryBackend()
+        let existingMeeting = try backend.createNote(in: "", title: "Meeting")
+        let remaining = TemplateGallery.availableBuiltIns(excluding: [existingMeeting]).map(\.name)
+        XCTAssertFalse(remaining.contains("Meeting"))
+        XCTAssertTrue(remaining.contains("Daily note"))
+        XCTAssertTrue(remaining.contains("Book notes"))
+
+        // Expanding a built-in with a prompt asks for the prompt first, then fills it in.
+        let initialContext = NoteTemplateContext(title: "Waves", folder: "School", nowMs: 1_762_387_200_000,
+                                                 lang: "en", clipboard: "", answers: [:])
+        let askResult = try XCTUnwrap(TemplateGallery.expandBuiltIn("builtin:lecture-cornell", context: initialContext))
+        XCTAssertEqual(askResult.prompts.map(\.question), ["Course"])
+
+        let answeredContext = NoteTemplateContext(title: "Waves", folder: "School", nowMs: 1_762_387_200_000,
+                                                  lang: "en", clipboard: "", answers: ["course": "Physics 2"])
+        let expanded = try XCTUnwrap(TemplateGallery.expandBuiltIn("builtin:lecture-cornell", context: answeredContext))
+        XCTAssertTrue(expanded.prompts.isEmpty)
+        XCTAssertTrue(expanded.text.contains("course: Physics 2"))
+        XCTAssertTrue(expanded.text.contains("# Waves"))
+        XCTAssertNotNil(expanded.cursor)
+
+        // Saving a note as a template copies it into the templates folder, creating the folder if needed.
+        let source = try backend.createNote(in: "", title: "Sprint retro")
+        let sourceNote = try backend.openNote(source.path)
+        try sourceNote.setText("# {{title}}\n\n## Went well\n")
+        try sourceNote.save()
+
+        let saved = try TemplateGallery.saveNoteAsTemplate(from: source.path, in: backend, templatesFolder: "Templates")
+        XCTAssertEqual(saved.parent, "Templates")
+        XCTAssertEqual(saved.name, "Sprint retro")
+        XCTAssertEqual(try backend.openNote(saved.path).text(), "# {{title}}\n\n## Went well\n")
+    }
+
+    @MainActor
+    func testRenameLinkUpdateChoice() throws {
+        let backend = StubLibraryBackend()
+        let target = try backend.createNote(in: "", title: "Alpha")
+        let linker = try backend.createNote(in: "", title: "Index")
+        let linkerNote = try backend.openNote(linker.path)
+        try linkerNote.setText("See [[Alpha]] for details.\n")
+        try linkerNote.save()
+
+        let model = try MarkdownEditorModel(library: backend, path: target.path)
+
+        let pending = try XCTUnwrap(model.pendingRename(to: "Beta"))
+        XCTAssertEqual(pending.links, 1)
+        XCTAssertEqual(pending.notes, 1)
+
+        // Choosing "Don't update" renames the note while keeping incoming links untouched.
+        let kept = try XCTUnwrap(model.rename(to: "Beta", updateLinks: false))
+        XCTAssertEqual(model.title, "Beta")
+        XCTAssertFalse(kept.updatedLinks)
+        XCTAssertEqual(try backend.openNote(linker.path).text(), "See [[Alpha]] for details.\n")
+
+        // Restore link to Beta, then rename with "Update links".
+        let relink = try backend.openNote(linker.path)
+        try relink.setText("See [[Beta]] for details.\n")
+        try relink.save()
+
+        let updated = try XCTUnwrap(model.rename(to: "Gamma", updateLinks: true))
+        XCTAssertEqual(model.title, "Gamma")
+        XCTAssertTrue(updated.updatedLinks)
+        XCTAssertEqual(try backend.openNote(linker.path).text(), "See [[Gamma]] for details.\n")
+    }
+
+    func testSlideSplitModes() throws {
+        let markdown = """
+            ---
+            theme: dark
+            ---
+            # Intro
+            Welcome
+
+            ## First part
+            ```python
+            # not a heading
+            print("hi")
+            ```
+
+            ## Second part
+            Details
+
+            # Outro
+            Thanks
+            """
+        XCTAssertFalse(SlideSplitter.hasDividers(in: markdown))
+        XCTAssertTrue(SlideSplitter.hasDividers(in: "# One\n\n---\n\n# Two\n"))
+
+        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .heading1).count, 2)
+        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .heading2).count, 3)
+        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .singleScrolling).count, 1)
+
+        let backend = StubLibraryBackend()
+        let knowledge = try XCTUnwrap(backend.knowledge)
+
+        let h1Deck = try SlideSplitter.deck(notePath: "Talk.md", text: markdown, mode: .heading1, knowledge: knowledge)
+        XCTAssertEqual(h1Deck.slides.count, 2)
+
+        let h2Deck = try SlideSplitter.deck(notePath: "Talk.md", text: markdown, mode: .heading2, knowledge: knowledge)
+        XCTAssertEqual(h2Deck.slides.count, 3)
+
+        let singleDeck = try SlideSplitter.deck(notePath: "Talk.md", text: markdown, mode: .singleScrolling, knowledge: knowledge)
+        XCTAssertEqual(singleDeck.slides.count, 1)
+
+        let scrollingHTML = SlidePage.document(singleDeck.slides[0], deck: singleDeck, colors: Tokens.light, scrolling: true)
+        XCTAssertTrue(scrollingHTML.contains("overflow-y: auto"))
+    }
 }
