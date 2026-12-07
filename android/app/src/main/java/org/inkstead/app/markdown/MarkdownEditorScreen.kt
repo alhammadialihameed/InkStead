@@ -124,6 +124,10 @@ import org.inkstead.app.history.VersionHistoryDialog
 import org.inkstead.app.history.versionMoment
 import org.inkstead.app.knowledge.DailyNoteHeader
 import org.inkstead.app.knowledge.InsertTemplateFlow
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 import org.inkstead.app.knowledge.KnowledgeNav
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
@@ -150,7 +154,6 @@ import org.inkstead.app.selection.SelectionToolCall
 import org.inkstead.app.selection.SelectionToolsHost
 import org.inkstead.app.selection.rememberSelectionMenuLabels
 import org.inkstead.app.selection.selectionTools
-import org.inkstead.app.slides.SlidesPdf
 import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
 import org.inkstead.app.tasks.ChecklistView
@@ -296,6 +299,8 @@ private fun NoteEditor(
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
+    var embedding by remember(path) { mutableStateOf(false) }
+    var pendingRename by remember(path) { mutableStateOf<NoteRename?>(null) }
     var showsHistory by remember { mutableStateOf(false) }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
@@ -541,27 +546,18 @@ private fun NoteEditor(
         value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
     }
 
-    /**
-     * Rename (Ali 2026-11-26, M11): the links to the note follow its name; the toast says how many, from the note's
-     * backlinks, with Undo, which puts the old name back (and the links with it). The question before it waits for
-     * the core's link count.
-     */
-    fun renameNote(name: String) {
-        val oldName = LibraryPaths.stem(path)
-        if (name == oldName) return
+    fun renameNote(rename: NoteRename) {
         scope.launch {
-            val refs = runCatching { repository.io { backlinks(path) } }.getOrDefault(emptyList())
-            runCatching { repository.io { renameItem(path, name) } }
+            runCatching { repository.io { renameItem(path, rename.newName) } }
                 .onSuccess { item ->
                     repository.changed()
-                    val notes = refs.map { it.sourcePath }.distinct().size
-                    val text = if (refs.isEmpty()) {
+                    val text = if (rename.links == 0) {
                         uiResources.getString(R.string.md_renamed)
                     } else {
-                        context.resources.getQuantityString(R.plurals.md_renamed_links, refs.size, refs.size, notes)
+                        context.resources.getQuantityString(R.plurals.md_renamed_links, rename.links, rename.links, rename.sourceNotes)
                     }
                     NoteNotices.post(Notice(item.path, text, uiResources.getString(R.string.undo)) {
-                        runCatching { repository.io { renameItem(item.path, oldName) } }.onSuccess { back ->
+                        runCatching { repository.io { renameItem(item.path, rename.oldName) } }.onSuccess { back ->
                             repository.changed()
                             navigation.onOpenPath(back.path, null)
                         }
@@ -956,6 +952,7 @@ private fun NoteEditor(
                             notePath = path,
                             onAction = { action -> apply(action(current())) },
                             onTemplate = { insertingTemplate = true },
+                            onEmbed = { embedding = true },
                             openNow = slashInsert,
                             onOpened = { slashInsert = false },
                         )
@@ -975,7 +972,10 @@ private fun NoteEditor(
                     }
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
-                        onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
+                        onPresent = {
+                            session.saveNow()
+                            KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path))
+                        },
                         // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
                         aiItems = { close ->
                             org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close)
@@ -1257,6 +1257,7 @@ private fun NoteEditor(
                                         notePath = path,
                                         onAction = { action -> apply(action(current())) },
                                         onTemplate = { insertingTemplate = true },
+                                        onEmbed = { embedding = true },
                                         openNow = slashInsert,
                                         onOpened = { slashInsert = false },
                                     )
@@ -1361,8 +1362,14 @@ private fun NoteEditor(
                 },
             )
         }
+        if (embedding) {
+            EmbedPicker(repository, path, onDismiss = { embedding = false }) { item ->
+                embedding = false
+                apply(BlockInsert.embed(current(), item.path))
+            }
+        }
         if (insertingTemplate) {
-            InsertTemplateFlow(repository, path, title, onDismiss = { insertingTemplate = false }) { result ->
+            InsertTemplateFlow(repository, path, title, noteText = { value.text }, onDismiss = { insertingTemplate = false }) { result ->
                 insertingTemplate = false
                 val edit = current()
                 val at = edit.selMin
@@ -1373,14 +1380,38 @@ private fun NoteEditor(
         if (renaming) {
             org.inkstead.app.ui.NameDialog(
                 title = stringResource(R.string.rename_note),
-                initial = LibraryPaths.stem(path),
+                initial = noteRenameName(path),
                 confirmLabel = stringResource(R.string.action_rename),
                 onDismiss = { renaming = false },
                 placeholder = stringResource(R.string.name_placeholder_note),
             ) { name ->
                 renaming = false
-                renameNote(name)
+                scope.launch {
+                    runCatching { repository.io { prepareNoteRename(path, name) { backlinks(path) } } }
+                        .onSuccess { rename ->
+                            if (rename != null) {
+                                if (rename.requiresConfirmation) pendingRename = rename else renameNote(rename)
+                            }
+                        }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                }
             }
+        }
+        pendingRename?.let { rename ->
+            InkAlertDialog(
+                onDismissRequest = { pendingRename = null },
+                title = { Text(stringResource(R.string.md_update_links)) },
+                text = { Text(stringResource(R.string.md_update_links_body)) },
+                confirmButton = {
+                    InkButton(stringResource(R.string.md_update_links), {
+                        pendingRename = null
+                        renameNote(rename)
+                    }, style = InkButtonStyle.Quiet)
+                },
+                dismissButton = {
+                    InkButton(stringResource(R.string.cancel), { pendingRename = null }, style = InkButtonStyle.Quiet)
+                },
+            )
         }
         moving?.let { item ->
             org.inkstead.app.ui.MoveDialog(repository, item, onDismiss = { moving = null }) { target ->
@@ -1696,17 +1727,68 @@ private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: B
 }
 
 /**
- * The note picker for `[[`, as flow 3 draws it: the count, the typed part of each name in bold
- * accent, the first match marked, "Create note" with its folder, and Cancel.
+ * The embed picker shares the editor's link suggestions and inserts only after a selection.
  */
+@Composable
+private fun EmbedPicker(
+    repository: InkRepository,
+    path: String,
+    onDismiss: () -> Unit,
+    onPick: (LibraryItem) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var matches by remember { mutableStateOf<List<LibraryItem>?>(null) }
+    val folder = LibraryPaths.parentOf(path)
+    LaunchedEffect(query, repository, path) {
+        delay(60)
+        matches = runCatching {
+            repository.io {
+                val found = if (query.isBlank()) {
+                    quickSwitch("", 20) + listFolder(folder, org.inkstead.app.library.SortOrder.Default)
+                } else {
+                    quickSwitch(query, 20)
+                }
+                found.asSequence().filter {
+                    it.path != path && (it.kind == ItemKind.Note || it.kind == ItemKind.File)
+                }.distinctBy { it.path }.take(8).toList()
+            }
+        }.getOrDefault(emptyList())
+    }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.md_insert_embed)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkTextField(
+                    query,
+                    onValueChange = { input ->
+                        query = input
+                        matches = null
+                    },
+                    label = stringResource(R.string.md_embed_search),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                matches?.let { items ->
+                    if (items.isEmpty()) {
+                        Text(stringResource(R.string.md_embed_no_matches))
+                    } else {
+                        LinkSuggestions(query, folder, items, onPick, onCreate = null, onCancel = null)
+                    }
+                }
+            }
+        },
+        confirmButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
+    )
+}
+
 @Composable
 private fun LinkSuggestions(
     query: String,
     folder: String,
     items: List<LibraryItem>,
     onPick: (LibraryItem) -> Unit,
-    onCreate: (String) -> Unit,
-    onCancel: () -> Unit,
+    onCreate: ((String) -> Unit)?,
+    onCancel: (() -> Unit)?,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -1746,7 +1828,7 @@ private fun LinkSuggestions(
                         Text(folderLabel(context, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
-                if (name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
+                if (onCreate != null && name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
                     HorizontalDivider(color = ink.outline, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1774,7 +1856,7 @@ private fun LinkSuggestions(
                         )
                     }
                 }
-                Row(
+                if (onCancel != null) Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
                 ) {

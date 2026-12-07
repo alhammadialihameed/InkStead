@@ -8,6 +8,22 @@ import org.junit.Test
 
 class BlockInsertTest {
     @Test
+    fun embedReplacesTheSelectionWithTheSelectedLibraryPath() {
+        val edit = BlockInsert.embed(TextEdit("Before target after", 7, 13), "Books/Notes.md")
+        assertEquals("Before \n![[Books/Notes.md]]\n after", edit.text)
+        assertEquals(edit.text.indexOf("\n after"), edit.selStart)
+    }
+
+    @Test
+    fun foldableCalloutStartsClosedAndPreservesSelectedLines() {
+        val edit = BlockInsert.callout(TextEdit("one\ntwo", 0, 7), "tip", folded = true)
+        assertEquals("> [!tip]-\n> one\n> two", edit.text)
+        assertEquals(-1, StubBlocks.blocks(edit.text).single().fold)
+        val empty = BlockInsert.callout(TextEdit("", 0), "note", folded = true)
+        assertEquals("> [!note]-\n> ", empty.text)
+        assertEquals(empty.text.length, empty.selStart)
+    }
+    @Test
     fun calloutOnItsOwnLine() {
         val r = BlockInsert.callout(TextEdit("Intro", 5), "tip")
         assertEquals("Intro\n> [!tip]\n> ", r.text)

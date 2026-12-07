@@ -7,6 +7,25 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TemplateGalleryTest {
+    @Test
+    fun savesTheCurrentTextAsASeparateTemplateInTheConfiguredFolder() {
+        val library = org.inkstead.app.ink.StubCore().openLibrary("test", null)
+        val note = library.createNote("", "Notes")
+        val copy = library.saveNoteAsTemplate("School/Templates", note.name, "# Current draft\n{{date}}")
+        assertEquals("School/Templates/Notes.md", copy.path)
+        assertEquals("# Current draft\n{{date}}", library.openNote(copy.path).text())
+        assertEquals("# Notes\n", library.openNote(note.path).text())
+    }
+
+    @Test
+    fun builtInStartersHaveDistinctNamesAndInsertTheNoteTitleLiterally() {
+        assertEquals(
+            listOf("Daily", "Cornell", "Meeting", "Book", "Weekly", "Project"),
+            BuiltInStarter.entries.map { it.name },
+        )
+        assertEquals(6, BuiltInStarter.entries.map { it.label }.toSet().size)
+        assertEquals("# A {{date}} note\n\n## Plan\n", BuiltInStarter.Daily.source("A {{date}} note", "## Plan"))
+    }
     private val lab = """
         ---
         course: {{prompt:Course}}

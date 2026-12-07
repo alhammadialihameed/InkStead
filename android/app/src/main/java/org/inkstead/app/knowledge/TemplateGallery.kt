@@ -2,6 +2,19 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.R
+
+internal enum class BuiltInStarter(val label: Int, val body: Int) {
+    Daily(R.string.md_starter_daily, R.string.md_starter_daily_body),
+    Cornell(R.string.md_starter_cornell, R.string.md_starter_cornell_body),
+    Meeting(R.string.md_starter_meeting, R.string.md_starter_meeting_body),
+    Book(R.string.md_starter_book, R.string.md_starter_book_body),
+    Weekly(R.string.md_starter_weekly, R.string.md_starter_weekly_body),
+    Project(R.string.md_starter_project, R.string.md_starter_project_body);
+
+    fun source(title: String, body: String): String = "# $title\n\n$body\n"
+}
+
 /*
  * The new note gallery (flow 3, Templates A1): what each template card and the source beside the
  * grid show. Templates are the notes of the templates folder; a subfolder of it is a category.

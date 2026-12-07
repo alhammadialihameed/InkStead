@@ -90,6 +90,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.LaserTrail
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.READING_FONT_CSS
@@ -106,13 +107,31 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.markdown.KATEX_CSS
 import org.inkstead.app.markdown.ReadingRender
+import org.inkstead.app.library.MarkdownEditing
 import kotlin.math.abs
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.PresenterBarTokens
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
-internal suspend fun loadDeck(context: Context, repository: InkRepository, path: String, text: String?): SlideDeck? {
+internal suspend fun loadDeck(
+    context: Context,
+    repository: InkRepository,
+    path: String,
+    text: String?,
+    split: PresentationSplit = PresentationSplit.Manual,
+): SlideDeck? {
     val body = text ?: runCatching { repository.io { openNote(path).text() } }.getOrNull() ?: return null
-    val deck = runCatching { repository.know { slides(path, body) } }.getOrNull() ?: return null
+    val deck = runCatching {
+        repository.know {
+            val headings = if (split == PresentationSplit.H1 || split == PresentationSplit.H2) {
+                MarkdownEditing.outline(body, repository.core.markdownSpans(body))
+            } else {
+                emptyList()
+            }
+            split.apply(slides(path, body), body, headings) { slides(path, it) }
+        }
+    }.getOrNull() ?: return null
     val settings = KnowledgeSettings.forApp(context)
     val library = runCatching { repository.knowledge }.getOrNull()
     val macros = runCatching { repository.know { katexMacros() } }.getOrDefault("{}")
@@ -148,19 +167,20 @@ internal fun slideWebView(context: Context): WebView = WebView(context).apply {
     }
 }
 
-internal fun WebView.showSlide(deck: SlideDeck, index: Int) {
-    val html = SlideHtml.page(deck, index, READING_FONT_CSS, if (deck.slides.getOrNull(index)?.html?.contains("class=\"math") == true) KATEX_CSS else null)
+internal fun WebView.showSlide(deck: SlideDeck, index: Int, scrolling: Boolean = false) {
+    val html = SlideHtml.page(deck, index, READING_FONT_CSS, if (deck.slides.getOrNull(index)?.html?.contains("class=\"math") == true) KATEX_CSS else null, scrolling = scrolling)
     if (tag != html) {
         tag = html
+        isVerticalScrollBarEnabled = scrolling
         loadDataWithBaseURL("file:///android_asset/", html, "text/html", "utf-8", null)
     }
 }
 
 @Composable
-private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier) {
+private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
     AndroidView(
         factory = { slideWebView(it) },
-        update = { it.showSlide(deck, index) },
+        update = { it.showSlide(deck, index, scrolling) },
         modifier = modifier.aspectRatio(SlideHtml.ratio(deck.aspect)),
     )
 }
@@ -169,6 +189,7 @@ private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier)
 class SlidePresentation(
     context: Context,
     display: Display,
+    private val scrolling: Boolean = false,
     private val secure: Boolean = false,
 ) : Presentation(context, display) {
     private var web: WebView? = null
@@ -181,12 +202,12 @@ class SlidePresentation(
         view.setBackgroundColor(SlidesDark.surfaceSunken.toArgb())
         setContentView(view)
         web = view
-        pending?.let { (d, i) -> view.showSlide(d, i) }
+        pending?.let { (d, i) -> view.showSlide(d, i, scrolling) }
     }
 
     fun show(deck: SlideDeck, index: Int) {
         pending = deck to index
-        web?.showSlide(deck, index)
+        web?.showSlide(deck, index, scrolling)
     }
 }
 
@@ -202,6 +223,48 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
  */
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    var split by remember(path) { mutableStateOf<PresentationSplit?>(null) }
+    val selected = split
+    if (selected == null) {
+        InkAlertDialog(
+            onDismissRequest = onClose,
+            title = { Text(stringResource(R.string.md_present_split)) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                ) {
+                    val choices = listOf(
+                        PresentationSplit.Manual to R.string.md_present_manual,
+                        PresentationSplit.H1 to R.string.md_present_h1,
+                        PresentationSplit.H2 to R.string.md_present_h2,
+                        PresentationSplit.Scrolling to R.string.md_present_scrolling,
+                    )
+                    choices.forEach { (mode, label) ->
+                        InkButton(
+                            stringResource(label),
+                            { split = mode },
+                            modifier = Modifier.fillMaxWidth().testTag("presentSplit${mode.name}"),
+                            style = InkButtonStyle.Secondary,
+                        )
+                    }
+                }
+            },
+            confirmButton = { InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet) },
+        )
+    } else {
+        PresentationStage(repository, path, selected, onClose, modifier)
+    }
+}
+
+@Composable
+private fun PresentationStage(
+    repository: InkRepository,
+    path: String,
+    split: PresentationSplit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
@@ -224,9 +287,10 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     val focus = remember { FocusRequester() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val fade = settings.int(KnowledgeSettings.SLIDES_INK_FADE).coerceAtLeast(1) * 1000L
+    val scrolling = split == PresentationSplit.Scrolling
 
-    LaunchedEffect(path) {
-        val d = loadDeck(context, repository, path, null)
+    LaunchedEffect(path, split) {
+        val d = loadDeck(context, repository, path, null, split)
         if (d == null || d.slides.isEmpty()) failed = true else deck = d
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -261,7 +325,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
         fun attach() {
             if (!showExternal || presentation.value != null) return
             val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull() ?: return
-            val p = runCatching { SlidePresentation(context, display, secure = secureExternal).also { it.show() } }.getOrNull()
+            val p = runCatching { SlidePresentation(context, display, scrolling = scrolling, secure = secureExternal).also { it.show() } }.getOrNull()
             presentation.value = p
         }
         val listener = object : DisplayManager.DisplayListener {
@@ -328,6 +392,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
             .focusable()
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (scrolling && e.key != Key.Escape) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionRight -> { go(if (deckRtl) -1 else 1); true }
                     Key.DirectionLeft -> { go(if (deckRtl) 1 else -1); true }
@@ -354,24 +419,32 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                 elapsedMs = now - started,
                 notesVisible = showNotes && !recorded,
                 recorded = recorded,
+                scrolling = scrolling,
                 onStep = ::go,
                 onClose = onClose,
             )
             else -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
-                        .then(if (maxWidth / maxHeight > SlideHtml.ratio(d.aspect)) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
-                        .aspectRatio(SlideHtml.ratio(d.aspect))
+                        .then(
+                            if (scrolling) {
+                                Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = Spacing.s12)
+                            } else {
+                                val widthLimited = maxWidth / maxHeight <= SlideHtml.ratio(d.aspect)
+                                (if (widthLimited) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(SlideHtml.ratio(d.aspect))
+                            },
+                        )
                         .semantics {
                             contentDescription = uiResources.getString(R.string.kb_slide_of, index + 1, count)
                             liveRegion = LiveRegionMode.Polite
                         },
                 ) {
-                    SlideBox(d, index, Modifier.fillMaxSize())
+                    SlideBox(d, index, Modifier.fillMaxSize(), scrolling)
                     // Taps, swipes and the pen, over the slide.
                     Canvas(
                         Modifier
                             .fillMaxSize()
+                            .then(if (scrolling && !penOn && !laserOn) Modifier else Modifier
                             .pointerInput(penOn, laserOn, deckRtl, count) {
                                 if (laserOn) {
                                     detectDragGestures(
@@ -414,7 +487,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                                         }
                                     }
                                 }
-                            },
+                            }),
                     ) {
                         val penColor = InkTokens.Ink.inkRed
                         fun draw(points: List<Offset>, alpha: Float) {
@@ -471,7 +544,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                             if (laserOn) penOn = false
                         }
                         KbIconButton(R.drawable.ic_kb_export, stringResource(R.string.kb_export_slides)) {
-                            scope.launch { SlidesPdf.export(context, repository, path, null) }
+                            scope.launch { SlidesPdf.share(context, path, d, scrolling) }
                         }
                     }
                     }
@@ -489,6 +562,7 @@ private fun PresenterView(
     elapsedMs: Long,
     notesVisible: Boolean,
     recorded: Boolean,
+    scrolling: Boolean,
     onStep: (Int) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -515,7 +589,7 @@ private fun PresenterView(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = Modifier.weight(1f)) {
             Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Text(stringResource(R.string.kb_current_slide), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
-                SlideBox(deck, index, Modifier.fillMaxWidth())
+                SlideBox(deck, index, Modifier.fillMaxWidth(), scrolling)
                 if (index + 1 < count) {
                     Text(stringResource(R.string.kb_next_slide), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
                     SlideBox(deck, index + 1, Modifier.width(260.dp))
@@ -549,9 +623,13 @@ object SlidesPdf {
             Toast.makeText(context, R.string.kb_no_slides, Toast.LENGTH_SHORT).show()
             return
         }
+        share(context, path, deck)
+    }
+
+    internal suspend fun share(context: Context, path: String, deck: SlideDeck, scrolling: Boolean = false) {
         val name = path.substringAfterLast('/').removeSuffix(".md") + ".pdf"
         val out = org.inkstead.app.markdown.exportFile(context, name)
-        val ok = withContext(Dispatchers.Main) { SlidesPrinter.print(context, deck, out) }
+        val ok = withContext(Dispatchers.Main) { SlidesPrinter.print(context, deck, out, scrolling) }
         if (!ok) {
             Toast.makeText(context, R.string.kb_export_failed, Toast.LENGTH_SHORT).show()
             return

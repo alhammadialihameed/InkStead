@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +56,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import java.util.Locale
@@ -72,7 +76,13 @@ import org.inkstead.inkdesign.InkButtonStyle
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder: String? = null, onPick: (LibraryItem) -> Unit) {
+fun TemplatePickerSheet(
+    repository: InkRepository,
+    onDismiss: () -> Unit,
+    folder: String? = null,
+    onSave: (() -> Unit)? = null,
+    onPick: (LibraryItem) -> Unit,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val settings = remember { KnowledgeSettings.forApp(context) }
@@ -106,11 +116,26 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder
             }
             when {
                 list == null -> Unit
-                list.isEmpty() -> KbEmpty(
-                    stringResource(R.string.kb_no_templates),
-                    stringResource(R.string.kb_no_templates_body, KnowledgeSettings.forApp(context)[KnowledgeSettings.TEMPLATES_FOLDER]),
-                    Modifier.heightIn(max = 260.dp),
-                )
+                list.isEmpty() -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    KbEmpty(
+                        stringResource(R.string.kb_no_templates),
+                        stringResource(R.string.kb_no_templates_body, settings[KnowledgeSettings.TEMPLATES_FOLDER]),
+                        Modifier.heightIn(max = 260.dp),
+                    )
+                    InkButton(
+                        stringResource(R.string.md_start_blank),
+                        onDismiss,
+                        style = InkButtonStyle.Secondary,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).testTag("templateStartBlank"),
+                    )
+                    if (onSave != null) {
+                        InkButton(
+                            stringResource(R.string.md_save_note_as_template),
+                            onSave,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("templateSaveNote"),
+                        )
+                    }
+                }
                 else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
                     items(list, key = { it.first.path }) { (item, preview) ->
                         val isDefault = item.path == folderDefault
@@ -277,21 +302,24 @@ fun NewFromTemplateFlow(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(template) }
+    var starter by remember { mutableStateOf<BuiltInStarter?>(null) }
     var title by remember { mutableStateOf(noteTitle) }
     val t = picked
     when {
         // Flow 3, Templates A1: the gallery, with Blank first and the folder default switch.
-        t == null -> NewNoteGallery(repository, folder, onDismiss = onDismiss) { item, makeDefault ->
+        t == null -> NewNoteGallery(repository, folder, onDismiss = onDismiss) { selection, makeDefault ->
+            val item = selection.item
             val settings = KnowledgeSettings.forApp(context)
             val current = settings.folderTemplate(folder)
             when {
                 makeDefault && item?.path != current -> settings.setFolderTemplate(folder, item?.path)
                 !makeDefault && item != null && item.path == current -> settings.setFolderTemplate(folder, null)
             }
+            starter = selection.starter
             picked = item?.path ?: BLANK
         }
         title == null -> TextPromptDialog(
-            title = stringResource(if (t == BLANK) R.string.f3_gallery_title else R.string.kb_new_from_template),
+            title = stringResource(if (t == BLANK && starter == null) R.string.f3_gallery_title else R.string.kb_new_from_template),
             label = stringResource(R.string.kb_title),
             initial = if (t == BLANK) "" else LibraryPaths.stem(t),
             confirm = stringResource(R.string.create),
@@ -300,8 +328,9 @@ fun NewFromTemplateFlow(
         )
         t == BLANK -> {
             val name = title!!
-            LaunchedEffect(name) {
-                val created = runCatching { repository.io { createNote(folder, name) } }.getOrNull()
+            val source = starter?.let { it.source(name, stringResource(it.body)) }
+            LaunchedEffect(name, source) {
+                val created = runCatching { repository.io { createMarkdownNote(folder, name, source) } }.getOrNull()
                 if (created == null) {
                     Toast.makeText(context, R.string.kb_action_failed, Toast.LENGTH_SHORT).show()
                     onDismiss()
@@ -334,16 +363,68 @@ fun NewFromTemplateFlow(
     }
 }
 
-/** Blank in the gallery: a plain note, not from a template. */
+/** A gallery entry without a template file. */
 private const val BLANK = "\u0000blank"
+
+private fun InkLibraryHandle.createMarkdownNote(folder: String, title: String, source: String?): LibraryItem {
+    val created = createNote(folder, title)
+    if (source != null) {
+        val note = openNote(created.path)
+        note.setText(source)
+        note.save()
+    }
+    return created
+}
+
+internal fun InkLibraryHandle.saveNoteAsTemplate(folder: String, title: String, text: String): LibraryItem {
+    val destinationFolder = folder.trim().trim('/')
+    for (path in LibraryPaths.ancestry(destinationFolder).drop(1)) {
+        val existing = runCatching { item(path) }.getOrNull()
+        val destination = existing ?: createFolder(LibraryPaths.parentOf(path), LibraryPaths.fileName(path))
+        require(destination.path == path && destination.kind == ItemKind.Folder)
+    }
+    return createMarkdownNote(destinationFolder, title, text)
+}
 
 /** "Insert template" in the editor: the expanded text goes to [onInsert], for the editor to place. */
 @Composable
-fun InsertTemplateFlow(repository: InkRepository, notePath: String, noteTitle: String, onDismiss: () -> Unit, onInsert: (TemplateResult) -> Unit) {
+fun InsertTemplateFlow(
+    repository: InkRepository,
+    notePath: String,
+    noteTitle: String,
+    noteText: () -> String,
+    onDismiss: () -> Unit,
+    onInsert: (TemplateResult) -> Unit,
+) {
     var template by remember { mutableStateOf<LibraryItem?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val t = template
     if (t == null) {
-        TemplatePickerSheet(repository, onDismiss = onDismiss, folder = LibraryPaths.parentOf(notePath), onPick = { template = it })
+        TemplatePickerSheet(
+            repository,
+            onDismiss = { if (!saving) onDismiss() },
+            folder = LibraryPaths.parentOf(notePath),
+            onSave = {
+                if (!saving) {
+                    saving = true
+                    val text = noteText()
+                    val folder = KnowledgeSettings.forApp(context)[KnowledgeSettings.TEMPLATES_FOLDER]
+                    scope.launch {
+                        runCatching { repository.io { saveNoteAsTemplate(folder, noteTitle, text) } }
+                            .onSuccess {
+                                repository.changed()
+                                Toast.makeText(context, R.string.md_template_saved, Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            }
+                            .onFailure { Toast.makeText(context, R.string.kb_template_failed, Toast.LENGTH_SHORT).show() }
+                        saving = false
+                    }
+                }
+            },
+            onPick = { template = it },
+        )
     } else {
         TemplateRunner(repository, t.path, noteTitle, LibraryPaths.parentOf(notePath)) { result, _ ->
             if (result == null) onDismiss() else onInsert(result)
