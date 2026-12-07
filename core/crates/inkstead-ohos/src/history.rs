@@ -11,6 +11,7 @@ use napi_ohos::bindgen_prelude::Buffer;
 
 use crate::document::InkDocument;
 use crate::ink::{InkNotebook, lock, page_id};
+use crate::library::LibraryItem;
 use crate::{InkLibrary, to_js_error};
 
 #[napi(string_enum = "kebab-case")]
@@ -252,6 +253,30 @@ impl InkLibrary {
     #[napi]
     pub fn restore_version(&self, path: String, version: String) -> Result<()> {
         self.with(|lib| lib.restore_version(&path, &version).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn copy_version(&self, path: String, version: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.copy_version(&path, &version)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn copy_notebook_version(
+        &self,
+        path: String,
+        page_id: String,
+        version: String,
+    ) -> Result<LibraryItem> {
+        let page = crate::ink::page_id(&page_id)?;
+        self.with(|lib| {
+            lib.copy_notebook_version(&path, &page, &version)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
     }
 
     #[napi]

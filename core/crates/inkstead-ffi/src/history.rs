@@ -7,7 +7,7 @@
 use inkstead_core as core;
 
 use crate::ink::lock;
-use crate::{InkDocument, InkLibrary, InkNotebook, InksteadError};
+use crate::{InkDocument, InkLibrary, InkNotebook, InksteadError, LibraryItem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum VersionReason {
@@ -279,6 +279,29 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.restore_version(&path, &version)?))
     }
 
+    /// Creates a new Markdown note next to `path` holding the text of
+    /// `version`, without changing the original note or its history.
+    pub fn copy_version(
+        &self,
+        path: String,
+        version: String,
+    ) -> Result<LibraryItem, InksteadError> {
+        self.with(|lib| Ok(lib.copy_version(&path, &version)?.into()))
+    }
+
+    /// Creates a new notebook next to the notebook at `path`, copying its live
+    /// pages with `page_id` set to `version`, without changing the original
+    /// notebook or its history.
+    pub fn copy_notebook_version(
+        &self,
+        path: String,
+        page_id: String,
+        version: String,
+    ) -> Result<LibraryItem, InksteadError> {
+        let page = crate::ink::page_id(&page_id)?;
+        self.with(|lib| Ok(lib.copy_notebook_version(&path, &page, &version)?.into()))
+    }
+
     /// Names a version, or clears the name with an empty one.
     pub fn name_version(
         &self,
@@ -323,6 +346,11 @@ mod tests {
         assert_eq!(note.text(), first);
         lib.name_version(item.path.clone(), versions[1].id.clone(), "Start".into())
             .unwrap();
+        let copy = lib
+            .copy_version(item.path.clone(), versions[1].id.clone())
+            .unwrap();
+        assert_eq!(copy.path, "Plan (2).md");
+        assert_eq!(lib.open_note(copy.path).unwrap().text(), first);
         let versions = lib.note_versions(item.path).unwrap();
         assert_eq!(versions[0].reason, VersionReason::Restored);
         assert_eq!(versions.last().unwrap().name.as_deref(), Some("Start"));
@@ -360,6 +388,20 @@ mod tests {
         assert_eq!(versions.len(), 2);
         assert_eq!(versions[0].page_id.as_deref(), Some(first.as_str()));
         assert_eq!(versions[0].page, Some(0));
+        let copy = lib
+            .copy_notebook_version(
+                "Physics.ink".into(),
+                first.clone(),
+                versions[1].version.id.clone(),
+            )
+            .unwrap();
+        assert_eq!(copy.path, "Physics (2).ink");
+        let copy_book = lib.open_notebook(copy.notebook_id.unwrap()).unwrap();
+        let copy_page = copy_book
+            .open_page(copy_book.pages()[0].id.clone())
+            .unwrap();
+        assert_eq!(copy_page.strokes().len(), 1);
+        assert_eq!(page.strokes().len(), 2);
         let png = book
             .page_version_png(first.clone(), versions[0].version.id.clone(), 1.0, true)
             .unwrap();

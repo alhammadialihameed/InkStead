@@ -1389,6 +1389,60 @@ impl Library {
         Ok(sealed_strays)
     }
 
+    /// Prepares vault state and sealing marks for a brand-new encrypted
+    /// notebook before any of its files are written to disk or the log.
+    pub(crate) fn prepare_sealed_notebook(
+        &self,
+        nb: &crate::ids::NotebookId,
+        pages: &[crate::ids::PageId],
+        dir: &Path,
+    ) -> Result<()> {
+        let vault = self.log().vault();
+        if !vault.is_unlocked() {
+            return Err(Error::Locked);
+        }
+        self.require_setting()?;
+        let mut marked: Vec<&str> = Vec::with_capacity(1 + pages.len());
+        marked.push(nb.as_str());
+        marked.extend(pages.iter().map(|p| p.as_str()));
+        super::marks::mark_sealed(self.log(), &marked)?;
+        vault.add_sealed_book_key(nb.as_str());
+        for p in pages {
+            vault.add_sealed_book_key(p.as_str());
+        }
+        vault.add_sealed_dir(dir);
+        Ok(())
+    }
+
+    /// Records a newly created sealed notebook in the synced encryption
+    /// setting (and, when `locked`, in the locked-notebook list with an
+    /// active grant on this device).
+    pub(crate) fn register_sealed_notebook(
+        &self,
+        nb: &crate::ids::NotebookId,
+        locked: bool,
+    ) -> Result<()> {
+        let vault = self.log().vault();
+        let nb_str = nb.to_string();
+        let mut setting = self.require_setting()?;
+        if !setting.notebooks.contains(&nb_str) {
+            setting.notebooks.push(nb_str.clone());
+        }
+        let mut ids = vault.notebooks();
+        ids.insert(nb_str.clone());
+        vault.set_notebooks(ids);
+        if locked {
+            if !setting.locked.contains(&nb_str) {
+                setting.locked.push(nb_str.clone());
+            }
+            vault.set_locked_books(setting.locked.iter().cloned().collect());
+            vault.grant(&nb_str)?;
+        }
+        self.save_encryption_setting(&setting)?;
+        self.notify_encryption();
+        Ok(())
+    }
+
     /// Encrypts or decrypts one notebook; the tree lock is held.
     fn switch_notebook(&self, rel: &str, encrypt: bool) -> Result<()> {
         let id = self
