@@ -15,10 +15,13 @@ struct FirstSpeechModelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
     @Bindable private var settings = SpeechSettings.shared
+    @Bindable private var downloadManager = SpeechModelDownloadManager.shared
 
     @State private var models: [InkSpeechModel] = []
     @State private var chosen: String?
     @State private var message: String?
+    @State private var isStorageError = false
+    @State private var showsStorageSheet = false
 
     private var library: SpeechLibraryBackend? { store?.backend as? SpeechLibraryBackend }
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -59,11 +62,44 @@ struct FirstSpeechModelSheet: View {
                         dismiss()
                         onMoreModels()
                     }
+                    if let chosen, let record = downloadManager.record(for: chosen), record.isActive || record.isPaused {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            ProgressView(value: Double(record.bytes), total: Double(max(record.total, 1)))
+                            HStack(spacing: Tokens.Spacing.s2) {
+                                if record.isPaused {
+                                    Text(speech: "Paused")
+                                        .font(.caption)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                    Spacer(minLength: 0)
+                                    InkButton(SpeechL10n.tr("Resume"), variant: .quiet) {
+                                        resumeDownload(record.id)
+                                    }
+                                    .accessibilityIdentifier("speech.first.resume")
+                                } else {
+                                    Spacer(minLength: 0)
+                                    InkButton(SpeechL10n.tr("Pause download"), variant: .quiet) {
+                                        downloadManager.pause(id: record.id, library: library)
+                                    }
+                                    .accessibilityIdentifier("speech.first.pause")
+                                }
+                            }
+                        }
+                        .padding(Tokens.Spacing.s3)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                    }
                     if let message {
-                        Text(verbatim: message)
-                            .font(.footnote)
-                            .foregroundStyle(colors.danger)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            Text(verbatim: message)
+                                .font(.footnote)
+                                .foregroundStyle(colors.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if isStorageError {
+                                InkButton(L10n.tr("Free up space"), variant: .secondary) {
+                                    showsStorageSheet = true
+                                }
+                                .accessibilityIdentifier("speech.first.freeUpSpace")
+                            }
+                        }
                     }
                 }
                 .padding(Tokens.Spacing.s4)
@@ -85,6 +121,13 @@ struct FirstSpeechModelSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { load() }
+        .sheet(isPresented: $showsStorageSheet) {
+            if let store {
+                StorageSheet()
+                    .environment(store)
+                    .inkThemed()
+            }
+        }
     }
 
     private var chosenModel: InkSpeechModel? { models.first { $0.id == chosen } }
@@ -104,17 +147,43 @@ struct FirstSpeechModelSheet: View {
         guard let library, let model = chosenModel else { return }
         Task {
             if settings.wifiOnly, await SpeechSettingsView.isExpensiveNetwork() {
+                isStorageError = false
                 message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
                 return
             }
-            dismiss()
             let ram = SpeechSettings.deviceRamMb
-            let result = await Task.detached(priority: .utility) {
-                Result(catching: { try library.downloadSpeechModel(id: model.id, ramMb: ram, baseURL: nil) })
-            }.value
-            if case .success = result {
-                if SpeechSettings.shared.model.isEmpty { SpeechSettings.shared.model = model.id }
+            downloadManager.startCoreDownload(
+                id: model.id,
+                kind: .speech,
+                totalBytes: UInt64(model.sizeMb) * 1_000_000,
+                library: library,
+                ramMb: ram
+            ) { result in
+                switch result {
+                case .success:
+                    if SpeechSettings.shared.model.isEmpty { SpeechSettings.shared.model = model.id }
+                    SpeechQueue.shared.modelsChanged()
+                    dismiss()
+                case .failure(let error):
+                    isStorageError = ModelStorageError.isStorageFailure(error)
+                    message = error.userMessage
+                }
+            }
+        }
+    }
+
+    private func resumeDownload(_ id: String) {
+        guard let library else { return }
+        let ram = SpeechSettings.deviceRamMb
+        downloadManager.resume(id: id, library: library, ramMb: ram) { result in
+            switch result {
+            case .success:
+                if SpeechSettings.shared.model.isEmpty { SpeechSettings.shared.model = id }
                 SpeechQueue.shared.modelsChanged()
+                dismiss()
+            case .failure(let error):
+                isStorageError = ModelStorageError.isStorageFailure(error)
+                message = error.userMessage
             }
         }
     }

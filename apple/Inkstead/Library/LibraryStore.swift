@@ -117,6 +117,13 @@ final class LibraryStore {
     var importRun: ImportRun?
     /// Flow 10: New › Scan, into this folder.
     var scanRequest: ScanRequest?
+    /// Flow 4: Office document import choice (PDF to read and write on, or Markdown note).
+    var officeImportPrompt: OfficeImportPrompt?
+    /// Flow 4: Duplicate PDF detected during import (Open existing or Import a copy).
+    var duplicatePDFPrompt: DuplicatePDFPrompt?
+    @ObservationIgnored var duplicatePDFQueue: [DuplicatePDFPrompt] = []
+    /// Flow 13: Shared item waiting for the user to pick a note to append to.
+    var pendingShareToNote: SharedInboxItem?
 
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 

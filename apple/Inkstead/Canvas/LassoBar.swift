@@ -79,6 +79,14 @@ struct LassoBar: View {
                 if done { model.toast = EditorToast(message: CanvasL10n.tr("Shared as an image")) }
             }
         }
+        .sheet(item: $model.pendingTextConversion) { conversion in
+            LassoConvertToTextSheet(conversion: conversion) { updated, destination in
+                model.applyTextConversion(updated, destination: destination)
+            } onCancel: {
+                model.pendingTextConversion = nil
+            }
+            .inkThemed()
+        }
     }
 
     private var aiService: AIService? { libraryAI(model.library) }
@@ -333,7 +341,7 @@ private struct LassoMoreMenu: View {
         if hasStrokes {
             row(CanvasL10n.tr("Straighten lines"), "line.diagonal") { model.straightenSelection() }
             row(CanvasL10n.tr("Convert to text"), "character.textbox", id: "selection.toText") {
-                Task { await model.convertSelectionToText() }
+                Task { await model.prepareConvertSelectionToText() }
             }
             row(CanvasL10n.tr("Convert to shapes"), "square.on.circle") { model.convertSelectionToShapes() }
         }
@@ -492,5 +500,95 @@ extension NotebookEditorModel {
         } catch {
             report(error)
         }
+    }
+}
+
+/// Flow 5 (`to-text`): lets the user choose between "Replace with text box" and "Insert into note".
+private struct LassoConvertToTextSheet: View {
+    @State var conversion: PendingTextConversion
+    let onApply: (PendingTextConversion, ConvertToTextDestination) -> Void
+    let onCancel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @State private var selectedNotePath: String
+
+    init(
+        conversion: PendingTextConversion,
+        onApply: @escaping (PendingTextConversion, ConvertToTextDestination) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        _conversion = State(initialValue: conversion)
+        _selectedNotePath = State(initialValue: conversion.selectedNotePath ?? "")
+        self.onApply = onApply
+        self.onCancel = onCancel
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        Text(canvas: "Recognized text")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        Text(verbatim: conversion.text)
+                            .font(.body)
+                            .foregroundStyle(colors.onSurface)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Tokens.Spacing.s3)
+                            .background(
+                                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                                    .fill(colors.surfaceRaised)
+                            )
+                            .accessibilityIdentifier("lasso.convert.preview")
+                    }
+
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        Text(canvas: "Note")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        InkPicker(selection: $selectedNotePath) {
+                            ForEach(conversion.notes) { note in
+                                Text(verbatim: note.name).tag(note.path)
+                            }
+                            Text(canvas: "New note").tag("")
+                        } label: {
+                            Text(canvas: "Insert into")
+                        }
+                        .accessibilityIdentifier("lasso.convert.notePicker")
+                    }
+
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        InkButton(variant: .primary) {
+                            onApply(conversion, .insertIntoNote(selectedNotePath.isEmpty ? nil : selectedNotePath))
+                        } label: {
+                            Text(canvas: "Insert into note")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("lasso.convert.insertNote")
+
+                        InkButton(variant: .secondary) {
+                            onApply(conversion, .replaceWithTextBox)
+                        } label: {
+                            Text(canvas: "Replace with text box")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("lasso.convert.replace")
+                    }
+                }
+                .padding(Tokens.Spacing.s4)
+            }
+            .background(colors.surface)
+            .navigationTitle(Text(canvas: "Convert to text"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton(L10n.tr("Cancel"), action: onCancel)
+                        .accessibilityIdentifier("lasso.convert.cancel")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

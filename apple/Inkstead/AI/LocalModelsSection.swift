@@ -14,12 +14,15 @@ struct LocalModelsSection: View {
     /// local model is loaded now.
     var onChange: (AILocalStatus) -> Void = { _ in }
 
+    @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.inkColors) private var colors
     @State private var models: [AILocalModel] = []
     @State private var downloads: [String: InkModelDownload] = [:]
     @State private var status = AILocalStatus()
     @State private var deleting: AILocalModel?
     @State private var message: String?
+    @State private var messageIsStorageError = false
+    @State private var showsStorageSheet = false
 
     var body: some View {
         Section {
@@ -75,10 +78,26 @@ struct LocalModelsSection: View {
         )
         .inkAlert(
             Text(ai: "Something went wrong"),
-            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; messageIsStorageError = false } }),
             message: Text(verbatim: message ?? ""),
-            actions: [InkAlertAction(Text(ai: "OK"), role: .cancel)]
+            actions: messageIsStorageError && store != nil
+                ? [
+                    InkAlertAction(Text("Free up space")) {
+                        message = nil
+                        messageIsStorageError = false
+                        showsStorageSheet = true
+                    },
+                    InkAlertAction(Text(ai: "OK"), role: .cancel),
+                ]
+                : [InkAlertAction(Text(ai: "OK"), role: .cancel)]
         )
+        .sheet(isPresented: $showsStorageSheet) {
+            if let store {
+                StorageSheet()
+                    .environment(store)
+                    .inkThemed()
+            }
+        }
     }
 
     private func inUse(_ model: AILocalModel) -> Bool {
@@ -184,6 +203,7 @@ struct LocalModelsSection: View {
             }.value
             downloads[model.id] = nil
             if case .failure(let error) = result {
+                messageIsStorageError = ModelStorageError.isStorageFailure(error)
                 message = AIWork.message(error)
             }
             reload()

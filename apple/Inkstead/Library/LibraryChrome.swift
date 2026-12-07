@@ -19,10 +19,11 @@ private struct LibraryChrome: ViewModifier {
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
-    /// DOC-16: links shared to Inkstead from other apps, waiting for "Save this web page".
-    @State private var sharedPages: [String] = []
+    /// DOC-16 / Flow 13: links shared to Inkstead from other apps, waiting for "Save this web page".
+    @State private var sharedPages: [SharedPage] = []
     @State private var sharedPage: SharedPage?
     @State private var savedShared: LibraryEntry?
+    @State private var pendingShareQueue: [SharedInboxItem] = []
 
     /// The tabs of this device (M9).
     @State private var workspace = WorkspaceModel()
@@ -122,40 +123,80 @@ private struct LibraryChrome: ViewModifier {
         )
     }
 
-    /// DOC-16: the links the share extension left. The page is fetched only on Save, or at once when the person chose
-    /// "Remember my choice" before.
+    /// DOC-16 & Flow 13: takes items the share extension left, only once App Lock is unlocked.
     private func takeSharedPages() {
         // The first window takes them, once; the environment's default window is that one.
         guard window.id == WorkspaceState.mainWindow else { return }
+        guard AppLockController.shared.allowsSensitiveUI else { return }
+        guard let backend = store.backend else { return }
+
+        // Legacy URL-only handoff (DOC-16).
         let taken = SharedWebPages.take()
-        guard !taken.isEmpty else { return }
-        sharedPages += taken
+        if !taken.isEmpty {
+            sharedPages += taken.map { SharedPage(address: $0, folder: nil) }
+        }
+
+        // Flow 13 Share Extension handoff (Save to folder / Add to a note…).
+        let inboxItems = SharedInbox.takeAll()
+        for item in inboxItems {
+            switch ShareInboxHandler.process(item, backend: backend) {
+            case .openWebPage(let address, let folder):
+                sharedPages.append(SharedPage(address: address, folder: folder.isEmpty ? nil : folder))
+            case .savedNote(let entry):
+                store.changed()
+                store.show(L10n.tr("Saved “\(entry.name)”"))
+            case .appendedToNote(let entry):
+                store.changed()
+                store.show(L10n.tr("Added to “\(entry.name)”"))
+            case .importFile(let url, let folder, let relativePath):
+                store.importDocuments([url], into: folder)
+                SharedInbox.removeStagedFile(relativePath: relativePath)
+            case .needsNotePicker(let pending):
+                pendingShareQueue.append(pending)
+            case .skipped:
+                break
+            }
+        }
+
+        if store.pendingShareToNote == nil, !pendingShareQueue.isEmpty {
+            store.pendingShareToNote = pendingShareQueue.removeFirst()
+        }
         if sharedPage == nil { showNextSharedPage() }
+    }
+
+    private func publishShareCatalog() {
+        guard window.id == WorkspaceState.mainWindow, let backend = store.backend else { return }
+        let locked = !AppLockController.shared.allowsSensitiveUI
+        ShareInboxHandler.publishCatalog(from: backend, locked: locked)
     }
 
     private func showNextSharedPage() {
         guard !sharedPages.isEmpty, let backend = store.backend else { return }
-        let address = sharedPages.removeFirst()
+        let next = sharedPages.removeFirst()
         guard let choice = WebSaveChoice.remembered() else {
-            sharedPage = SharedPage(address: address)
+            sharedPage = next
             return
         }
+        let alsoMarkdown = WebSaveChoice.rememberedAlsoMarkdown()
         Task { @MainActor in
             do {
                 if choice == .note {
-                    _ = try await WebNoteSaver.save(address, backend: backend)
+                    _ = try await WebNoteSaver.save(next.address, into: next.folder, backend: backend)
+                    store.show(L10n.tr("Web page saved as a note."))
                 } else {
-                    _ = try await DocumentImporter.saveWebPage(address, paper: PaperSize.forLocale, readerView: false, backend: backend)
+                    let saved = try await DocumentImporter.saveWebPageWithOptions(
+                        next.address, paper: PaperSize.forLocale, alsoSaveMarkdown: alsoMarkdown, into: next.folder, backend: backend
+                    )
+                    store.show(saved.note != nil ? L10n.tr("Saved as PDF and Markdown note.") : L10n.tr("Web page saved as a PDF."))
                 }
                 store.changed()
-                store.show(choice == .note ? L10n.tr("Web page saved as a note.") : L10n.tr("Web page saved as a PDF."))
             } catch {
                 if choice == .note, WebNoteText.failure("\(error) \(error.userMessage)") == .offline {
-                    try? await WebNoteSaver.keepForLater(address, backend: backend)
+                    try? await WebNoteSaver.keepForLater(next.address, into: next.folder, backend: backend)
                     store.show(L10n.tr("No connection. The page is saved as a note once you're online."))
                 } else {
                     // Asked instead: the sheet says what went wrong and offers the other way.
-                    sharedPage = SharedPage(address: address)
+                    sharedPage = next
                     return
                 }
             }
@@ -180,10 +221,18 @@ private struct LibraryChrome: ViewModifier {
             .environment(store)
             .task {
                 store.load()
+                publishShareCatalog()
                 takeSharedPages()
                 AppLockController.shared.store = store
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
+            }
+            .onChange(of: AppLockController.shared.isLocked) { _, isLocked in
+                publishShareCatalog()
+                if !isLocked { takeSharedPages() }
+            }
+            .onChange(of: store.revision) { _, _ in
+                publishShareCatalog()
             }
             // Flow 11: what the first run left to say, once the library is there.
             .onChange(of: FirstRun.shared.pendingToast, initial: true) { _, message in
@@ -193,6 +242,7 @@ private struct LibraryChrome: ViewModifier {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
+                    publishShareCatalog()
                     takeSharedPages()
                     store.reindex()
                     BackupScheduler.shared.runIfDue()
@@ -298,7 +348,7 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .importSheet(store)
-            // DOC-16 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
+            // DOC-16 / Flow 13 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
             .sheet(item: $sharedPage, onDismiss: {
                 if let entry = savedShared {
                     savedShared = nil
@@ -306,10 +356,60 @@ private struct LibraryChrome: ViewModifier {
                 }
                 showNextSharedPage()
             }) { page in
-                WebPageImportSheet(address: page.address) { savedShared = $0 }
+                WebPageImportSheet(address: page.address, folder: page.folder) { savedShared = $0 }
                     .environment(store)
                     .inkThemed()
             }
+            // Flow 4: Office documents choice ("A PDF to read and write on" or "A Markdown note").
+            .sheet(item: $store.officeImportPrompt) { prompt in
+                OfficeImportChoiceSheet(
+                    prompt: prompt,
+                    onImport: { choice in store.completeOfficeImport(prompt, choice: choice) },
+                    onCancel: { store.cancelOfficeImport() }
+                )
+                .inkThemed()
+            }
+            // Flow 13: Share Extension "Add to a note…" picker when no note was preselected.
+            .sheet(item: $store.pendingShareToNote, onDismiss: {
+                if store.pendingShareToNote == nil, !pendingShareQueue.isEmpty {
+                    store.pendingShareToNote = pendingShareQueue.removeFirst()
+                }
+            }) { item in
+                ShareAddToNoteSheet(
+                    item: item,
+                    onPicked: { note in
+                        store.pendingShareToNote = nil
+                        if let backend = store.backend, ShareInboxHandler.append(item.content, to: note, backend: backend) {
+                            store.changed()
+                            store.show(L10n.tr("Added to “\(note.name)”"))
+                        }
+                    },
+                    onCancel: {
+                        if case .file(let relativePath, _) = item.content {
+                            SharedInbox.removeStagedFile(relativePath: relativePath)
+                        }
+                        store.pendingShareToNote = nil
+                    }
+                )
+                .environment(store)
+                .inkThemed()
+            }
+            // Flow 4: Duplicate PDF detected on import ("Open existing" or "Import a copy").
+            .inkAlert(
+                Text("This PDF is already in your library"),
+                isPresented: Binding(
+                    get: { store.duplicatePDFPrompt != nil },
+                    set: { if !$0 { store.cancelDuplicatePDFImport() } }
+                ),
+                message: Text(verbatim: store.duplicatePDFPrompt.map {
+                    L10n.tr("“\($0.existing.name)” is already here. Open the existing PDF or import a copy.")
+                } ?? ""),
+                actions: [
+                    InkAlertAction(Text("Open existing")) { store.openExistingDuplicatePDF() },
+                    InkAlertAction(Text("Import a copy")) { _ = store.importDuplicatePDFCopy() },
+                    InkAlertAction(Text("Cancel"), role: .cancel) { store.cancelDuplicatePDFImport() },
+                ]
+            )
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -408,4 +508,5 @@ struct LibraryCover: Equatable {
 struct SharedPage: Identifiable {
     let id = UUID()
     var address: String
+    var folder: String? = nil
 }
