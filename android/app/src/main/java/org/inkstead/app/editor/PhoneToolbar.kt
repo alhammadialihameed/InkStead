@@ -288,7 +288,7 @@ private fun PenFanButton(
             .testTag("phonePen"),
     ) {
         Icon(painterResource(toolIcon(penTool)), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-        if (fan) {
+        if (fan && !org.inkstead.app.design.LocalAppLocked.current) {
             // The popup is placed so that a point FAN_MARGIN in from its bottom start corner is the button's centre; the
             // items sit on the arc around that point. Start and offsets follow the layout direction.
             val margin = FAN_ITEM

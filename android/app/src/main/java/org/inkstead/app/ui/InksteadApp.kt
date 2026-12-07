@@ -443,9 +443,15 @@ private fun AppFrameBody(
     }
 
     // A new device asking to be added while Add a device is closed (own cloud, SYN-29).
+    // Waits until the app lock is unlocked before showing (UI-26).
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
     var askPairing by remember { mutableStateOf(false) }
-    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen) {
-        if (repository.pairingRequest != null && !repository.addDeviceOpen) askPairing = true
+    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen, appLocked) {
+        if (org.inkstead.app.encryption.AppLockGuards.canShowPairingRequest(appLocked, repository.pairingRequest != null, repository.addDeviceOpen)) {
+            askPairing = true
+        } else if (appLocked) {
+            askPairing = false
+        }
     }
 
     fun go(p: Place) {

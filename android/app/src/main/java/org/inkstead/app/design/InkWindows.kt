@@ -42,6 +42,9 @@ import androidx.compose.ui.window.DialogProperties
 /** The eye comfort tint of the moment, transparent when off. MainActivity provides it. */
 val LocalWindowTint = compositionLocalOf { Color.Transparent }
 
+/** True while the app lock covers MainActivity (UI-26). Sheets, dialogs and menus stay closed while true. */
+val LocalAppLocked = compositionLocalOf { false }
+
 /** The colors every sheet, dialog and menu uses; internal for the contrast test. */
 internal data class SheetColors(
     val container: Color,
@@ -125,6 +128,7 @@ fun InkAlertDialog(
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
 ) {
+    if (LocalAppLocked.current) return
     val colors = currentSheetColors()
     AlertDialog( // ink-native: dialog.json names Material 3 AlertDialog as Android's step; the app's one wrapper
         onDismissRequest = onDismissRequest,
@@ -150,8 +154,10 @@ fun InkAlertDialog(
 fun InkDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
+    allowWhileLocked: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    if (!allowWhileLocked && LocalAppLocked.current) return
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         Box(Modifier.comfortTint()) { InWindowTextScale(content) }
     }
@@ -166,6 +172,7 @@ fun InkBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalAppLocked.current) return
     val colors = currentSheetColors()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -212,6 +219,7 @@ fun InkDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalAppLocked.current) return
     val colors = currentSheetColors()
     DropdownMenu( // ink-native: list-menu.json names Material 3 DropdownMenu as Android's step; the app's one wrapper
         expanded = expanded,

@@ -330,6 +330,102 @@ class AppLockTest {
         model.confirm()
         assertTrue(model.status.lockedNotebooks.contains(book.path))
     }
+
+    @Test
+    fun pairingAndJoinRequestsWaitForUnlockAndRecheckBeforeAnswering() {
+        assertFalse(AppLockGuards.canShowPairingRequest(appLocked = true, hasRequest = true, addDeviceOpen = false))
+        assertTrue(AppLockGuards.canShowPairingRequest(appLocked = false, hasRequest = true, addDeviceOpen = false))
+        assertFalse(AppLockGuards.canShowPairingRequest(appLocked = false, hasRequest = true, addDeviceOpen = true))
+        assertFalse(AppLockGuards.canShowPairingRequest(appLocked = false, hasRequest = false, addDeviceOpen = false))
+
+        assertFalse(AppLockGuards.canAnswerRequest(appLocked = true))
+        assertTrue(AppLockGuards.canAnswerRequest(appLocked = false))
+    }
+
+    @Test
+    fun externalDisplayFollowsTheAppLock() {
+        assertFalse(AppLockGuards.canShowExternalDisplay(externalEnabled = true, appLocked = true))
+        assertTrue(AppLockGuards.canShowExternalDisplay(externalEnabled = true, appLocked = false))
+        assertFalse(AppLockGuards.canShowExternalDisplay(externalEnabled = false, appLocked = false))
+    }
+
+    @Test
+    fun exportsDeferredWhileLockedRunOnlyAfterUnlock() {
+        val prefs = FakePrefs()
+        val controller = AppLockController(prefs, rules)
+        controller.save(AppLockSettings(on = true, afterMinutes = 0))
+        controller.left(nowMs = 0)
+        controller.returned(nowMs = 1_000)
+        assertTrue(controller.locked)
+
+        val ran = mutableListOf<String>()
+        assertFalse(controller.runOrDeferWhileLocked { ran += "pdf" })
+        assertFalse(controller.runOrDeferWhileLocked { ran += "zip" })
+        assertTrue(ran.isEmpty())
+        assertEquals(0, controller.flushDeferredIfUnlocked())
+        assertTrue(ran.isEmpty())
+
+        runBlocking { controller.unlock { true } }
+        assertFalse(controller.locked)
+        assertEquals(2, controller.flushDeferredIfUnlocked())
+        assertEquals(listOf("pdf", "zip"), ran)
+
+        // When already unlocked, an export launches immediately.
+        assertTrue(controller.runOrDeferWhileLocked { ran += "png" })
+        assertEquals(listOf("pdf", "zip", "png"), ran)
+    }
+
+    @Test
+    fun reLockingMidFlushKeepsRemainingDeferredExportsHeld() {
+        val prefs = FakePrefs()
+        val controller = AppLockController(prefs, rules)
+        controller.save(AppLockSettings(on = true, afterMinutes = 0))
+        controller.left(nowMs = 0)
+        controller.returned(nowMs = 1_000)
+        assertTrue(controller.locked)
+
+        val ran = mutableListOf<String>()
+        controller.runOrDeferWhileLocked {
+            ran += "first"
+            controller.left(nowMs = 2_000)
+            controller.returned(nowMs = 3_000)
+        }
+        controller.runOrDeferWhileLocked { ran += "second" }
+
+        runBlocking { controller.unlock { true } }
+        assertEquals(1, controller.flushDeferredIfUnlocked())
+        assertEquals(listOf("first"), ran)
+        assertTrue(controller.locked)
+
+        runBlocking { controller.unlock { true } }
+        assertEquals(1, controller.flushDeferredIfUnlocked())
+        assertEquals(listOf("first", "second"), ran)
+    }
+
+    @Test
+    fun everyOverlayWindowRespectsLocalAppLocked() {
+        val mainDir = java.io.File("src/main/java")
+        val inkWindows = java.io.File(mainDir, "org/inkstead/app/design/InkWindows.kt").readText()
+        assertTrue(inkWindows.contains("val LocalAppLocked"))
+        val windowFns = listOf("fun InkAlertDialog(", "fun InkDialog(", "fun InkBottomSheet(", "fun InkDropdownMenu(")
+        for (fn in windowFns) {
+            val start = inkWindows.indexOf(fn)
+            assertTrue("Missing $fn in InkWindows.kt", start >= 0)
+            val body = inkWindows.substring(start, (start + 900).coerceAtMost(inkWindows.length))
+            assertTrue("$fn must check LocalAppLocked", body.contains("LocalAppLocked.current"))
+        }
+
+        val rawPopup = Regex("""\bPopup\(""")
+        val unguarded = mainDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { file ->
+                val text = file.readText()
+                rawPopup.containsMatchIn(text) && !text.contains("LocalAppLocked")
+            }
+            .map { it.path }
+            .toList()
+        assertTrue("Raw Popup windows must guard against LocalAppLocked: $unguarded", unguarded.isEmpty())
+    }
 }
 
 /** In-memory SharedPreferences for the controller. */

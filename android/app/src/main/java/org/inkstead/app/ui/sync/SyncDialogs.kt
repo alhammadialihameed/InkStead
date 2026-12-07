@@ -159,6 +159,8 @@ private enum class Answer { None, Sending, Added, TurnedAway }
 @Composable
 fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appLock = remember(context) { org.inkstead.app.encryption.AppLockController.of(context) }
     val scope = rememberCoroutineScope()
     var offer by remember { mutableStateOf<PairingOffer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -197,9 +199,14 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     }
 
     fun reply(to: PairingRequest, accept: Boolean) {
+        if (!org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) return
         answer = Answer.Sending
         error = null
         scope.launch {
+            if (!org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                answer = Answer.None
+                return@launch
+            }
             runCatching { repository.io { answerPairing(accept) } }
                 .onSuccess {
                     answered = to
@@ -214,7 +221,9 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     }
 
     fun close() {
-        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        if (answer == Answer.None && repository.pairingRequest != null && org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+            repository.turnAwayPairing()
+        }
         onDismiss()
     }
 
@@ -526,6 +535,8 @@ internal fun DigitBoxes(code: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appLock = remember(context) { org.inkstead.app.encryption.AppLockController.of(context) }
     val scope = rememberCoroutineScope()
     var answered by remember { mutableStateOf<PairingRequest?>(null) }
     var answer by remember { mutableStateOf(Answer.None) }
@@ -539,10 +550,12 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
     LaunchedEffect(request) {
         if (request == null) onDismiss()
     }
-    if (request == null) return
+    if (request == null || !org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) return
 
     fun close() {
-        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        if (answer == Answer.None && repository.pairingRequest != null && org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+            repository.turnAwayPairing()
+        }
         onDismiss()
     }
 
@@ -552,9 +565,14 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
             answer = answer,
             error = error,
             onAnswer = { accept ->
+                if (!org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) return@PairingRequestBody
                 answer = Answer.Sending
                 error = null
                 scope.launch {
+                    if (!org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                        answer = Answer.None
+                        return@launch
+                    }
                     runCatching { repository.io { answerPairing(accept) } }
                         .onSuccess {
                             answered = request

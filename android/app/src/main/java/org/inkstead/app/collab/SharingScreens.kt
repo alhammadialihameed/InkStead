@@ -526,6 +526,8 @@ private fun Sheet(onDismiss: () -> Unit, tag: String, content: @Composable () ->
 fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val appLock = remember(context) { org.inkstead.app.encryption.AppLockController.of(context) }
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
     val scope = rememberCoroutineScope()
     val service = rememberCollabService(repository)
     var name by remember { mutableStateOf("") }
@@ -633,7 +635,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
             Text(stringResource(R.string.collab_reader_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
 
-        if (manage && requests.isNotEmpty()) {
+        if (manage && requests.isNotEmpty() && !appLocked) {
             SheetSection(stringResource(R.string.collab_requests))
             Text(stringResource(R.string.collab_request_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             requests.forEach { r ->
@@ -647,8 +649,34 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        InkButton(stringResource(R.string.collab_decline), { run { answerJoinRequest(r.id, false) } }, style = InkButtonStyle.Quiet, enabled = !busy)
-                        InkButton(stringResource(R.string.collab_accept), { run { answerJoinRequest(r.id, true) } }, enabled = !busy, modifier = Modifier.testTag("accept-${r.name}"))
+                        InkButton(
+                            stringResource(R.string.collab_decline),
+                            {
+                                if (org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                                    run {
+                                        if (org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                                            answerJoinRequest(r.id, false)
+                                        }
+                                    }
+                                }
+                            },
+                            style = InkButtonStyle.Quiet,
+                            enabled = !busy,
+                        )
+                        InkButton(
+                            stringResource(R.string.collab_accept),
+                            {
+                                if (org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                                    run {
+                                        if (org.inkstead.app.encryption.AppLockGuards.canAnswerRequest(appLock.locked)) {
+                                            answerJoinRequest(r.id, true)
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.testTag("accept-${r.name}"),
+                        )
                     }
                 }
             }
@@ -831,7 +859,10 @@ private fun shareLink(context: Context, link: String, libraryName: String?) {
         putExtra(Intent.EXTRA_TEXT, link)
         if (libraryName != null) putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.collab_invite_subject, libraryName))
     }
-    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    org.inkstead.app.encryption.AppLockController.of(context).runOrDeferWhileLocked {
+        runCatching { context.startActivity(chooser) }
+    }
 }
 
 /**
