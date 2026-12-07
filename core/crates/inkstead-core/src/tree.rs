@@ -460,7 +460,7 @@ impl Library {
         self.make_item(&rel, &abs, kind)
     }
 
-    fn folder_dir(&self, path: &str) -> Result<(String, std::path::PathBuf)> {
+    pub(crate) fn folder_dir(&self, path: &str) -> Result<(String, std::path::PathBuf)> {
         let item = self.item(path)?;
         if item.kind != ItemKind::Folder {
             return Err(Error::InvalidArgument(format!(
@@ -641,10 +641,27 @@ impl Library {
         stem: &str,
         content: &[u8],
     ) -> Result<String> {
-        let id = ItemId::generate();
+        self.write_new_note_with(parent, dir, stem, content, false)
+    }
+
+    /// Like [`Library::write_new_note`], encrypting the new note when
+    /// `force_encrypt` is true or `parent` is an encrypted folder.
+    pub(crate) fn write_new_note_with(
+        &self,
+        parent: &str,
+        dir: &Path,
+        stem: &str,
+        content: &[u8],
+        force_encrypt: bool,
+    ) -> Result<String> {
         let log = self.log();
+        let encrypt = force_encrypt || self.in_encrypted_folder(parent);
+        if encrypt && !log.vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let id = ItemId::generate();
         let doc = crate::doc::note::note_doc_id(&id);
-        let suffix = if self.in_encrypted_folder(parent) {
+        let suffix = if encrypt {
             log.vault().add_sealed(id.as_str());
             log.require_document_write(&doc)?;
             crate::vault::marks::mark_sealed(log, &[id.as_str()])?;

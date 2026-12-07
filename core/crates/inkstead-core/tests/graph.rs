@@ -380,3 +380,200 @@ fn a_locked_notebook_shows_its_name_only_until_it_opens() {
     let g = lib.local_graph("Reading.md", &depth(2)).unwrap();
     assert!(!g.nodes[1].locked);
 }
+
+#[test]
+fn type_filters_exclude_daily_notes_handwriting_and_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "Hub.md",
+        "[[Daily notes/2026-10-25]] [[Daily notes/NotADate]] [[Regular]] [[Sketches.ink]] [[paper.pdf]] [[book.epub]] [[list.txt]] [[Unwritten]]\n",
+    );
+    write(root, "Daily notes/2026-10-25.md", "See [[BehindDaily]].\n");
+    write(root, "BehindDaily.md", "Only linked from the daily note.\n");
+    write(
+        root,
+        "Daily notes/NotADate.md",
+        "Regular note in daily folder.\n",
+    );
+    write(root, "Regular.md", "Normal note.\n");
+    write(root, "paper.pdf", "%PDF-1.4");
+    write(root, "book.epub", "epub");
+    write(root, "list.txt", "item\n");
+    let lib = Library::open(root).unwrap();
+    lib.create_notebook("Sketches").unwrap();
+    lib.reindex().unwrap();
+
+    // Defaults keep everything (backwards-compatible behavior).
+    let all = lib.local_graph("Hub.md", &depth(2)).unwrap();
+    assert!(paths(&all).contains(&"Daily notes/2026-10-25.md"));
+    assert!(paths(&all).contains(&"BehindDaily.md"));
+    assert!(paths(&all).contains(&"Daily notes/NotADate.md"));
+    assert!(paths(&all).contains(&"Regular.md"));
+    assert!(paths(&all).contains(&"Sketches.ink"));
+    assert!(paths(&all).contains(&"paper.pdf"));
+    assert!(paths(&all).contains(&"book.epub"));
+    assert!(paths(&all).contains(&"list.txt"));
+    assert!(paths(&all).contains(&"Unwritten"));
+
+    // Excluding daily notes hides the daily note, its edges, and any orphan
+    // only reachable through it, while keeping non-daily notes in the same folder.
+    let no_daily = lib
+        .local_graph(
+            "Hub.md",
+            &GraphOptions {
+                show_daily_notes: false,
+                ..depth(2)
+            },
+        )
+        .unwrap();
+    assert!(!paths(&no_daily).contains(&"Daily notes/2026-10-25.md"));
+    assert!(!paths(&no_daily).contains(&"BehindDaily.md"));
+    assert!(paths(&no_daily).contains(&"Daily notes/NotADate.md"));
+    assert!(paths(&no_daily).contains(&"Sketches.ink"));
+    assert!(paths(&no_daily).contains(&"paper.pdf"));
+    assert_eq!(no_daily.nodes[0].links as usize, no_daily.edges.len());
+
+    // Excluding handwriting pages hides notebooks only.
+    let no_ink = lib
+        .local_graph(
+            "Hub.md",
+            &GraphOptions {
+                show_handwriting_pages: false,
+                ..depth(2)
+            },
+        )
+        .unwrap();
+    assert!(!paths(&no_ink).contains(&"Sketches.ink"));
+    assert!(paths(&no_ink).contains(&"Daily notes/2026-10-25.md"));
+    assert!(paths(&no_ink).contains(&"paper.pdf"));
+    assert!(paths(&no_ink).contains(&"book.epub"));
+
+    // Excluding PDFs and files hides PDF, EPUB and text files, keeping notebooks and notes.
+    let no_files = lib
+        .local_graph(
+            "Hub.md",
+            &GraphOptions {
+                show_pdfs_and_files: false,
+                ..depth(2)
+            },
+        )
+        .unwrap();
+    assert!(!paths(&no_files).contains(&"paper.pdf"));
+    assert!(!paths(&no_files).contains(&"book.epub"));
+    assert!(!paths(&no_files).contains(&"list.txt"));
+    assert!(paths(&no_files).contains(&"Sketches.ink"));
+    assert!(paths(&no_files).contains(&"Daily notes/2026-10-25.md"));
+    assert!(paths(&no_files).contains(&"Regular.md"));
+
+    // Combining all type filters + show_missing: false leaves regular notes only.
+    let combined = lib
+        .local_graph(
+            "Hub.md",
+            &GraphOptions {
+                show_missing: false,
+                show_daily_notes: false,
+                show_handwriting_pages: false,
+                show_pdfs_and_files: false,
+                ..depth(2)
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        paths(&combined),
+        ["Hub.md", "Daily notes/NotADate.md", "Regular.md"]
+    );
+    assert_eq!(combined.edges.len(), 2);
+}
+
+#[test]
+fn focus_item_stays_visible_when_filtered_out_by_type() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "Daily notes/2026-10-25.md",
+        "[[Daily notes/2026-10-26]] [[Regular]] [[Sketches.ink]] [[paper.pdf]]\n",
+    );
+    write(root, "Daily notes/2026-10-26.md", "Next day.\n");
+    write(root, "Regular.md", "Normal.\n");
+    write(root, "paper.pdf", "%PDF-1.4");
+    let lib = Library::open(root).unwrap();
+    lib.create_notebook("Sketches").unwrap();
+    lib.reindex().unwrap();
+
+    // Daily note as focus stays visible even when show_daily_notes is false;
+    // other daily notes are hidden.
+    let g = lib
+        .local_graph(
+            "Daily notes/2026-10-25.md",
+            &GraphOptions {
+                show_daily_notes: false,
+                ..depth(1)
+            },
+        )
+        .unwrap();
+    assert_eq!(g.nodes[0].path, "Daily notes/2026-10-25.md");
+    assert_eq!(g.nodes[0].depth, 0);
+    assert!(!paths(&g).contains(&"Daily notes/2026-10-26.md"));
+    assert!(paths(&g).contains(&"Regular.md"));
+
+    // Notebook as focus stays visible when show_handwriting_pages is false.
+    let g = lib
+        .local_graph(
+            "Sketches.ink",
+            &GraphOptions {
+                show_handwriting_pages: false,
+                ..depth(1)
+            },
+        )
+        .unwrap();
+    assert_eq!(g.nodes[0].path, "Sketches.ink");
+    assert!(paths(&g).contains(&"Daily notes/2026-10-25.md"));
+
+    // PDF as focus stays visible when show_pdfs_and_files is false.
+    let g = lib
+        .local_graph(
+            "paper.pdf",
+            &GraphOptions {
+                show_pdfs_and_files: false,
+                ..depth(1)
+            },
+        )
+        .unwrap();
+    assert_eq!(g.nodes[0].path, "paper.pdf");
+    assert!(paths(&g).contains(&"Daily notes/2026-10-25.md"));
+}
+
+#[test]
+fn daily_note_filter_follows_custom_daily_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    lib.set_setting("daily.folder", "\"Journal\"").unwrap();
+    lib.set_setting("daily.format", "\"YYYY/MM/YYYY-MM-DD\"")
+        .unwrap();
+    let daily = lib.daily_note("2026-11-03").unwrap();
+    assert_eq!(daily.path, "Journal/2026/11/2026-11-03.md");
+    let hub = lib.create_note("", "Hub").unwrap();
+    let note = lib.open_note(&hub.path).unwrap();
+    note.set_text("[[Journal/2026/11/2026-11-03]] [[Other]]\n");
+    note.save().unwrap();
+    lib.create_note("", "Other").unwrap();
+    lib.reindex().unwrap();
+
+    let shown = lib.local_graph(&hub.path, &depth(1)).unwrap();
+    assert!(paths(&shown).contains(&daily.path.as_str()));
+
+    let hidden = lib
+        .local_graph(
+            &hub.path,
+            &GraphOptions {
+                show_daily_notes: false,
+                ..depth(1)
+            },
+        )
+        .unwrap();
+    assert!(!paths(&hidden).contains(&daily.path.as_str()));
+    assert!(paths(&hidden).contains(&"Other.md"));
+}

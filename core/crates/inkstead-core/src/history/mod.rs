@@ -45,8 +45,9 @@ use crate::crdt::{DocState, load_plain, origin};
 use crate::doc::note::note_doc_id;
 use crate::doc::{any_string, get_str};
 use crate::error::{Error, Result};
-use crate::library::{DEVICE_NAME_KEY, Library};
+use crate::library::{ChangeKind, DEVICE_NAME_KEY, Library};
 use crate::paths;
+use crate::tree::{ItemKind, LibraryItem};
 use crate::util::now_ms;
 
 pub mod pages;
@@ -841,6 +842,33 @@ impl Library {
         Ok(())
     }
 
+    /// Creates a new Markdown note next to `path` holding the text of
+    /// `version`, picking a free name ("Plan (2).md", "Plan (3).md", ...).
+    /// The original note and its version history are left untouched.
+    /// Encrypted notes fail closed with [`Error::Locked`] while the vault is
+    /// locked, and their copies stay encrypted.
+    pub fn copy_version(&self, path: &str, version: &str) -> Result<LibraryItem> {
+        let rel = paths::normalize(path)?;
+        let item = self.item(&rel)?;
+        if item.kind != ItemKind::Note {
+            return Err(Error::InvalidArgument(format!("{rel} is not a note")));
+        }
+        let encrypt = item.encrypted
+            || crate::vault::is_encrypted_path(&rel)
+            || self.in_encrypted_folder(&item.parent);
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let text = self.version_text(&rel, version)?;
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(&item.parent)?;
+        let new_rel =
+            self.write_new_note_with(&parent, &dir, &item.name, text.as_bytes(), encrypt)?;
+        self.index_refresh(&[new_rel.as_str()]);
+        self.notify(ChangeKind::Tree, None);
+        self.item(&new_rel)
+    }
+
     /// Names a version ("Before the exam"), or clears its name with an
     /// empty one. Named versions are never pruned.
     pub fn name_version(&self, path: &str, version: &str, name: &str) -> Result<()> {
@@ -1156,5 +1184,107 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn copy_version_creates_sibling_note_without_touching_original() {
+        let (_dir, lib) = setup();
+        lib.create_folder("", "School").unwrap();
+        let item = lib.create_note("School", "Plan").unwrap();
+        let note = lib.open_note(&item.path).unwrap();
+        let v1_text = "# Plan\n\nFirst draft 😀 مرحبا\n";
+        note.set_text(v1_text);
+        lib.checkpoint_note(&item.path).unwrap();
+        let v1 = lib.note_versions(&item.path).unwrap()[0].id.clone();
+
+        let v2_text = "# Plan\n\nCurrent draft\n";
+        note.set_text(v2_text);
+        lib.checkpoint_note(&item.path).unwrap();
+        let before_versions = lib.note_versions(&item.path).unwrap();
+
+        let copy = lib.copy_version(&item.path, &v1).unwrap();
+        assert_eq!(copy.parent, "School");
+        assert_eq!(copy.path, "School/Plan (2).md");
+        assert_eq!(copy.name, "Plan (2)");
+        assert_eq!(copy.kind, ItemKind::Note);
+        assert!(!copy.encrypted);
+        assert_eq!(
+            std::fs::read_to_string(lib.root().join(&copy.path)).unwrap(),
+            v1_text
+        );
+        // Original note and its history are untouched.
+        assert_eq!(note.text(), v2_text);
+        assert_eq!(lib.note_versions(&item.path).unwrap(), before_versions);
+
+        // Second copy gets the next free suffix.
+        let copy2 = lib.copy_version(&item.path, &v1).unwrap();
+        assert_eq!(copy2.path, "School/Plan (3).md");
+        assert_eq!(copy2.name, "Plan (3)");
+
+        // Error cases: missing version, non-note item.
+        assert!(matches!(
+            lib.copy_version(&item.path, "v-01ZZZZZZZZZZZZZZZZZZZZZZ"),
+            Err(Error::NotFound(_))
+        ));
+        let book = lib.create_notebook_in("School", "Lab").unwrap();
+        assert!(matches!(
+            lib.copy_version(&book.path, &v1),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+
+    #[test]
+    fn copy_version_encrypted_note_fails_closed_when_locked_and_stays_encrypted() {
+        crate::set_work_factor_for_test(10);
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = Library::open_with(
+            dir.path(),
+            crate::OpenOptions {
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        lib.set_up_encryption("correct horse battery staple", false)
+            .unwrap();
+        let item = lib.create_note("", "Diary").unwrap();
+        let diary = lib.encrypt_item(&item.path).unwrap();
+        assert_eq!(diary.path, "Diary.md.age");
+        let note = lib.open_note(&diary.path).unwrap();
+        note.set_text("Secret draft one\n");
+        lib.checkpoint_note(&diary.path).unwrap();
+        let v1 = lib.note_versions(&diary.path).unwrap()[0].id.clone();
+        note.set_text("Secret draft two\n");
+        lib.checkpoint_note(&diary.path).unwrap();
+        drop(note);
+
+        // Locked: fails closed for both real and bogus version ids without writing files.
+        lib.lock_encryption().unwrap();
+        assert!(matches!(
+            lib.copy_version(&diary.path, &v1),
+            Err(Error::Locked)
+        ));
+        assert!(matches!(
+            lib.copy_version(&diary.path, "v-NOPE"),
+            Err(Error::Locked)
+        ));
+        assert!(!lib.root().join("Diary (2).md").exists());
+        assert!(!lib.root().join("Diary (2).md.age").exists());
+
+        // Unlocked: copy succeeds and remains encrypted.
+        lib.unlock_encryption("correct horse battery staple")
+            .unwrap();
+        let copy = lib.copy_version(&diary.path, &v1).unwrap();
+        assert_eq!(copy.path, "Diary (2).md.age");
+        assert!(copy.encrypted);
+        assert!(!lib.root().join("Diary (2).md").exists());
+        let opened = lib.open_note(&copy.path).unwrap();
+        assert_eq!(opened.text(), "Secret draft one\n");
+        drop(opened);
+
+        // Re-locking protects the copy too.
+        lib.lock_encryption().unwrap();
+        assert!(matches!(lib.open_note(&copy.path), Err(Error::Locked)));
     }
 }

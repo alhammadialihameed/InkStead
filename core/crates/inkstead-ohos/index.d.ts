@@ -2549,6 +2549,10 @@ export interface InkLibrary {
   versionChanges(path: string, version: string): DiffSpan[];
   /** A normal edit that syncs and can be undone; an open editor reads the text again. */
   restoreVersion(path: string, version: string): void;
+  /** Creates a new note next to the original with the text of this version. */
+  copyVersion(path: string, version: string): LibraryItem;
+  /** Creates a new notebook next to the original with this page set to this version. */
+  copyNotebookVersion(path: string, pageId: string, version: string): LibraryItem;
   /** An empty name clears it. Named versions are never pruned. */
   nameVersion(path: string, version: string, name: string): void;
   /** Call when a note is closed. True when a version was saved. */
@@ -2842,6 +2846,12 @@ export interface GraphOptions {
   folders: string[];
   /** Most nodes; 300 when left out. */
   maxNodes?: number;
+  /** Show daily notes; true when left out. */
+  showDailyNotes?: boolean;
+  /** Show notebooks and handwriting pages; true when left out. */
+  showHandwritingPages?: boolean;
+  /** Show PDFs, EPUBs and other files; true when left out. */
+  showPdfsAndFiles?: boolean;
 }
 
 export type GraphNodeKind = 'note' | 'notebook' | 'file' | 'missing';

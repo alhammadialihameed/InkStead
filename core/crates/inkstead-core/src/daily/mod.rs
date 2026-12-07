@@ -135,7 +135,7 @@ impl Library {
         }
     }
 
-    fn daily_locale(&self, s: &DailySettings) -> Locale {
+    pub(crate) fn daily_locale(&self, s: &DailySettings) -> Locale {
         self.template_locale(&s.lang)
     }
 
@@ -317,15 +317,7 @@ impl Library {
             .into_iter()
             .filter(|x| x.kind == ItemKind::Note)
             .filter_map(|x| {
-                let inner = if folder.is_empty() {
-                    x.path.as_str()
-                } else {
-                    x.path.strip_prefix(folder.as_str())?.strip_prefix('/')?
-                };
-                let stem = inner
-                    .strip_suffix(".md.age")
-                    .or_else(|| inner.strip_suffix(".md"))?;
-                let day = crate::templates::parse_date(stem, &s.format, locale)?;
+                let day = daily_note_date(&x.path, s, locale)?;
                 Some((day, x.path))
             })
             .collect();
@@ -383,6 +375,21 @@ impl Library {
         }
         Ok(self.item(&notes[target as usize].1).ok())
     }
+}
+
+/// Parses the date of `path` when it matches the library's daily note folder
+/// and date format.
+pub(crate) fn daily_note_date(path: &str, s: &DailySettings, locale: Locale) -> Option<NaiveDate> {
+    let folder = s.folder.as_str();
+    let inner = if folder.is_empty() {
+        path
+    } else {
+        path.strip_prefix(folder)?.strip_prefix('/')?
+    };
+    let stem = inner
+        .strip_suffix(".md.age")
+        .or_else(|| inner.strip_suffix(".md"))?;
+    crate::templates::parse_date(stem, &s.format, locale)
 }
 
 fn local_midnight(day: NaiveDate) -> chrono::DateTime<chrono::FixedOffset> {

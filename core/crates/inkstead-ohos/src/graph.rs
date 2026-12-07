@@ -15,6 +15,9 @@ pub struct GraphOptions {
     pub tags: Vec<String>,
     pub folders: Vec<String>,
     pub max_nodes: Option<u32>,
+    pub show_daily_notes: Option<bool>,
+    pub show_handwriting_pages: Option<bool>,
+    pub show_pdfs_and_files: Option<bool>,
 }
 
 #[napi(string_enum = "lowercase")]
@@ -108,6 +111,9 @@ impl InkLibrary {
             tags: options.tags,
             folders: options.folders,
             max_nodes: options.max_nodes.unwrap_or(0),
+            show_daily_notes: options.show_daily_notes.unwrap_or(true),
+            show_handwriting_pages: options.show_handwriting_pages.unwrap_or(true),
+            show_pdfs_and_files: options.show_pdfs_and_files.unwrap_or(true),
         };
         self.inner
             .local_graph(&path, &options)

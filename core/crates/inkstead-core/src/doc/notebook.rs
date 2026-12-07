@@ -125,7 +125,191 @@ pub struct Notebook {
     replaced_last: Mutex<Option<(PageId, PageId)>>,
 }
 
+/// Read-only snapshot of a notebook used to materialize a new independent copy.
+pub(crate) struct NotebookCopySnapshot {
+    pub(crate) title: String,
+    pub(crate) direction: Direction,
+    pub(crate) layers: Vec<Layer>,
+    pub(crate) pages: Vec<(PageEntry, crate::ink::inkj::InkjFile)>,
+    pub(crate) assets: Vec<(String, Vec<u8>)>,
+}
+
 impl Notebook {
+    /// Captures the notebook's live pages with `page` replaced by
+    /// `version_file`, without mutating this notebook or its history.
+    pub(crate) fn snapshot_for_copy(
+        &self,
+        page: &PageId,
+        version_file: crate::ink::inkj::InkjFile,
+    ) -> Result<NotebookCopySnapshot> {
+        let live_pages = self.pages();
+        let mut pages = Vec::with_capacity(live_pages.len());
+        let mut seen_assets = std::collections::HashSet::new();
+        let mut assets = Vec::new();
+        for entry in live_pages {
+            let file = if entry.id == *page {
+                version_file.clone()
+            } else if let Some(editor) = self.cached_editor(&entry.id) {
+                editor
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .page()
+                    .to_inkj()
+            } else {
+                Page::open(
+                    Arc::clone(&self.log),
+                    entry.id.clone(),
+                    self.page_path(&entry.id),
+                )?
+                .to_inkj()
+            };
+            for object in &file.objects {
+                for src in asset_srcs(&serde_json::Value::Object(object.clone())) {
+                    if seen_assets.insert(src.clone())
+                        && let Some(bytes) = self.asset_bytes(&src)
+                    {
+                        let ext = src.rsplit('.').next().unwrap_or("png").to_owned();
+                        assets.push((ext, bytes));
+                    }
+                }
+            }
+            pages.push((entry, file));
+        }
+        Ok(NotebookCopySnapshot {
+            title: self.title(),
+            direction: self.direction(),
+            layers: self.layers(),
+            pages,
+            assets,
+        })
+    }
+
+    /// Creates a new notebook at `dir` with `id` from `snapshot`, using
+    /// `new_page_ids` (same length as `snapshot.pages`) and fresh stroke and
+    /// object ids.
+    pub(crate) fn create_from_snapshot(
+        log: Arc<CrdtLog>,
+        id: NotebookId,
+        dir: PathBuf,
+        title: &str,
+        snapshot: NotebookCopySnapshot,
+        new_page_ids: &[PageId],
+    ) -> Result<Self> {
+        if snapshot.pages.len() != new_page_ids.len() {
+            return Err(Error::InvalidArgument(
+                "page id count does not match snapshot pages".into(),
+            ));
+        }
+        let page_map: HashMap<String, String> = snapshot
+            .pages
+            .iter()
+            .zip(new_page_ids.iter())
+            .map(|((entry, _), new_id)| (entry.id.to_string(), new_id.to_string()))
+            .collect();
+        let used_layers: std::collections::HashSet<LayerId> = snapshot
+            .pages
+            .iter()
+            .flat_map(|(_, file)| file.strokes.iter().map(|s| s.layer.clone()))
+            .collect();
+        let mut layers: Vec<Layer> = snapshot
+            .layers
+            .into_iter()
+            .filter_map(|mut layer| {
+                let deleted = layer.extra.contains_key("deletedAt");
+                if deleted {
+                    if !used_layers.contains(&layer.id) {
+                        return None;
+                    }
+                    layer.extra.remove("deletedAt");
+                }
+                if let Some(serde_json::Value::Array(hidden)) = layer.extra.remove("hiddenOn") {
+                    let remapped: Vec<serde_json::Value> = hidden
+                        .into_iter()
+                        .filter_map(|v| {
+                            v.as_str()
+                                .and_then(|old| page_map.get(old))
+                                .map(|new_id| serde_json::Value::String(new_id.clone()))
+                        })
+                        .collect();
+                    if !remapped.is_empty() {
+                        layer
+                            .extra
+                            .insert("hiddenOn".into(), serde_json::Value::Array(remapped));
+                    }
+                }
+                Some(layer)
+            })
+            .collect();
+        if layers.is_empty() {
+            layers.push(Layer::main());
+        }
+        let book = BookFile {
+            id: id.clone(),
+            title: title.to_owned(),
+            direction: snapshot.direction,
+            created: now_ms(),
+            layers,
+            pages: Vec::new(),
+            extra: serde_json::Map::new(),
+        };
+        let notebook = Self::load(log, id, dir.clone())?;
+        notebook.prepare_document_write(&notebook.state.doc_id)?;
+        fs::create_dir(&dir).at(&dir)?;
+        let write = || -> Result<()> {
+            notebook.import(&book);
+            for (ext, bytes) in &snapshot.assets {
+                notebook.add_asset(bytes, ext)?;
+            }
+            for ((entry, file), new_id) in snapshot.pages.into_iter().zip(new_page_ids.iter()) {
+                let (strokes, objects) =
+                    crate::edit::fragment::renumber(file.strokes, file.objects);
+                let new_file = crate::ink::inkj::InkjFile {
+                    generator: file.generator,
+                    page: crate::ink::inkj::PageHeader {
+                        id: new_id.clone(),
+                        width: file.page.width,
+                        height: file.page.height,
+                        extra: file.page.extra,
+                    },
+                    strokes,
+                    objects,
+                    extra: file.extra,
+                };
+                notebook.prepare_page_creation(new_id)?;
+                let page = Page::create_from(
+                    Arc::clone(&notebook.log),
+                    &new_file,
+                    notebook.page_path(new_id),
+                )?;
+                let copy_entry = PageEntry {
+                    id: new_id.clone(),
+                    deleted_at: None,
+                    ..entry
+                };
+                {
+                    let mut txn = notebook.state.doc.transact_mut_with(origin::LOCAL_UI);
+                    insert_page(&notebook.pages, &mut txn, &copy_entry);
+                }
+                let mut editor = PageEditor::new(
+                    page,
+                    copy_entry.template.as_deref().unwrap_or(""),
+                    notebook.is_rtl(),
+                );
+                editor.set_layers(notebook.layer_states(new_id));
+                editor.set_paper_color(crate::paper::color_of(&copy_entry));
+                editor.set_rotation(crate::turn::rotation_of(&copy_entry));
+                editor.save()?;
+            }
+            notebook.save()?;
+            Ok(())
+        };
+        if let Err(err) = write() {
+            let _ = fs::remove_dir_all(&dir);
+            return Err(err);
+        }
+        Ok(notebook)
+    }
+
     fn load(log: Arc<CrdtLog>, id: NotebookId, dir: PathBuf) -> Result<Self> {
         if log.vault().in_encrypted_folder(&dir) {
             log.vault().add_sealed_book_key(id.as_str());
