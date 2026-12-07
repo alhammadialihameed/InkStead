@@ -123,17 +123,19 @@ private fun minuteNow(): Int = Calendar.getInstance().let { it.get(Calendar.HOUR
 @Composable
 fun rememberComfortTint(display: DisplaySettings, resumed: Int, rules: DisplayRules = DisplayBridge.rules): Color {
     val comfort = display.eyeComfort
+    val sunset = display.eyeComfortSunset
     var minute by remember { mutableIntStateOf(minuteNow()) }
+    val effective = display.effectiveEyeComfort()
     // Back from the background the time may have passed an edge of the schedule.
-    LaunchedEffect(comfort, resumed) {
+    LaunchedEffect(comfort, sunset, resumed) {
         while (true) {
             minute = minuteNow()
-            val wait = rules.minutesToChange(comfort, minute) ?: break
+            val wait = rules.minutesToChange(display.effectiveEyeComfort(), minute) ?: break
             val second = Calendar.getInstance().get(Calendar.SECOND)
             delay((wait * 60L - second).coerceAtLeast(1) * 1000L)
         }
     }
-    return rules.tint(comfort, minute).color()
+    return rules.tint(effective, minute).color()
 }
 
 /** The core's tint as a Compose color. */

@@ -61,6 +61,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
@@ -99,8 +100,40 @@ fun DisplaySettingsSection(
                     display.updateEyeComfort(comfort.copy(scheduled = it))
                 }
                 if (comfort.scheduled) {
-                    TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
-                    TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
+                    // Flow 8 (`8:pick-schedule`): fixed times or sunset to sunrise estimated from the time zone.
+                    InkSegmented(
+                        options = listOf(
+                            stringResource(R.string.display_schedule_times),
+                            stringResource(R.string.display_schedule_sunset),
+                        ),
+                        selected = if (display.eyeComfortSunset) 1 else 0,
+                        onSelect = { display.updateEyeComfortSunset(it == 1) },
+                        tags = listOf("eyeComfortScheduleTimes", "eyeComfortScheduleSunset"),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                            .testTag("eyeComfortScheduleMode"),
+                    )
+                    HorizontalDivider(color = LocalInkColors.current.outline)
+                    if (display.eyeComfortSunset) {
+                        val sun = remember(display.eyeComfortSunset) { SunTimes.forCalendar() }
+                        Text(
+                            stringResource(
+                                R.string.display_sunset_detail,
+                                "%02d:%02d".format(sun.sunset / 60, sun.sunset % 60),
+                                "%02d:%02d".format(sun.sunrise / 60, sun.sunrise % 60),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalInkColors.current.onSurfaceMuted,
+                            modifier = Modifier
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                                .testTag("eyeComfortSunTimes"),
+                        )
+                        HorizontalDivider(color = LocalInkColors.current.outline)
+                    } else {
+                        TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
+                        TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
+                    }
                 }
             }
             Hint(stringResource(R.string.display_eye_comfort_hint))

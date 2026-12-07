@@ -256,8 +256,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     val ink = LocalInkColors.current
     val controller = session.controller
     val state = session.editorState
+    val fallbackDocs = remember { DocumentSettings(null) }
+    val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents ?: fallbackDocs
     var sidebar by rememberSaveable { mutableStateOf(false) }
     var sidebarTab by rememberSaveable { mutableStateOf(PdfPanel.Contents) }
+    var showPageStrip by rememberSaveable(item.path) { mutableStateOf(docSettings.showPageStrip) }
+    LaunchedEffect(docSettings.showPageStrip) { showPageStrip = docSettings.showPageStrip }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var marginOpen by remember { mutableStateOf(false) }
     // Margin A3 and A4: how the excerpt pen catches, and the collection beside the page.
@@ -449,11 +453,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     val pageNumber = session.currentPage
-    val penSettings = remember(context) {
+    val penSettings = remember(context, docSettings) {
         val base = PenPrefs(context) { show(uiResources.getString(R.string.toast_pen_only)) }
         // While reading (P1) a finger never draws; the stylus writes as always.
         object : org.inkstead.app.editor.InkSurfaceView.InputSettings by base {
             override val fingerWrites: Boolean get() = base.fingerWrites && !session.reading
+            override val twoFingerUndo: Boolean get() = docSettings.twoFingerTap == PdfTwoFingerTap.Undo
         }
     }
     val canvasColors = CanvasColors(
@@ -658,7 +663,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         }
                     }
                     // Read A1: the page strip on the sidebar's side while the sidebar is closed.
-                    if (!compact && !sidebar && session.pageCount > 1) {
+                    if (!compact && !sidebar && showPageStrip && session.pageCount > 1) {
                         if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         PageStrip(session, item, onMessage = ::show)
                         if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
@@ -683,7 +688,25 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 InkSurfaceView(ctx, penSettings).apply {
                                     this.backdrop = backdrop
                                     onTransformChanged = { transform = it }
+                                    swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
                                     onSwipePage = { step -> session.goToPage(session.currentPage + step) }
+                                    onTwoFingerTap = {
+                                        when (docSettings.twoFingerTap) {
+                                            PdfTwoFingerTap.Nothing -> true
+                                            PdfTwoFingerTap.Undo -> false
+                                            PdfTwoFingerTap.TogglePageStrip -> {
+                                                if (compact) {
+                                                    sidebar = !sidebar
+                                                } else if (sidebar) {
+                                                    sidebar = false
+                                                    showPageStrip = true
+                                                } else {
+                                                    showPageStrip = !showPageStrip
+                                                }
+                                                true
+                                            }
+                                        }
+                                    }
                                     // P1: a finger long press on words selects them, in reading and in Annotate.
                                     onFingerLongPress = { x, y ->
                                         val t = session.pageText
@@ -717,6 +740,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             update = { v ->
                                 v.bind(controller)
                                 v.setColors(canvasColors)
+                                v.swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
                             },
                             onRelease = { v ->
                                 session.tiles.onReady = {}
