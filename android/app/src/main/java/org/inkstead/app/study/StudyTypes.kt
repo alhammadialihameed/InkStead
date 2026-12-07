@@ -156,6 +156,55 @@ data class StudyStatsInfo(
 /** A preset's training result, for the note under the statistics. */
 data class TrainedPreset(val name: String, val trainedAtMs: Long, val errorBefore: Float?, val errorAfter: Float?)
 
+/** A deck study preset, mirroring the core's `StudyPreset` record. */
+data class StudyPresetInfo(
+    val name: String = DEFAULT_PRESET,
+    val w: List<Float> = emptyList(),
+    val retention: Float = 0.9f,
+    val decks: List<String> = emptyList(),
+    val newPerDay: Int = 20,
+    val reviewsPerDay: Int = 200,
+    val learningSteps: List<Int> = listOf(1, 10),
+    val relearningSteps: List<Int> = listOf(10),
+    val maxInterval: Int = 36_500,
+    /** `reviews-first`, `new-first`, or `mixed`. */
+    val order: String = ORDER_REVIEWS_FIRST,
+    /** 4 or 2 rating buttons. */
+    val buttons: Int = 4,
+    val autoTrain: Boolean = true,
+    val trainedAtMs: Long = 0,
+    val errorBefore: Float? = null,
+    val errorAfter: Float? = null,
+) {
+    /** Reverts configurable study fields to core defaults while preserving identity and deck assignment. */
+    fun withDefaults(): StudyPresetInfo = StudyPresetInfo(
+        name = name,
+        decks = decks,
+        trainedAtMs = trainedAtMs,
+        errorBefore = errorBefore,
+        errorAfter = errorAfter,
+    )
+
+    val isDefaultConfig: Boolean
+        get() = order == ORDER_REVIEWS_FIRST &&
+            buttons == 4 &&
+            newPerDay == 20 &&
+            reviewsPerDay == 200 &&
+            retention == 0.9f &&
+            learningSteps == listOf(1, 10) &&
+            relearningSteps == listOf(10) &&
+            maxInterval == 36_500 &&
+            autoTrain &&
+            w.isEmpty()
+
+    companion object {
+        const val DEFAULT_PRESET = "Default"
+        const val ORDER_REVIEWS_FIRST = "reviews-first"
+        const val ORDER_NEW_FIRST = "new-first"
+        const val ORDER_MIXED = "mixed"
+    }
+}
+
 /** Part of a page picked with the lasso: what the core needs to draw it. */
 data class InkSelectionInfo(
     val notebook: String,

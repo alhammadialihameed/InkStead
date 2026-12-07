@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 6: Study deck presets, card marks, handwriting fallback, timer presets -->
+    <string name="study_deck_settings">إعدادات المجموعة</string>
+    <string name="study_preset">الإعداد المسبق</string>
+    <string name="study_order">الترتيب</string>
+    <string name="study_order_reviews_first">المراجعات أولًا</string>
+    <string name="study_order_new_first">الجديدة أولًا</string>
+    <string name="study_order_mixed">مختلط</string>
+    <string name="study_rating_buttons">أزرار التقييم</string>
+    <string name="study_rating_buttons_two">زران</string>
+    <string name="study_rating_buttons_four">أربعة</string>
+    <string name="study_revert_defaults">العودة إلى الافتراضي</string>
+    <string name="study_revert_defaults_title">العودة إلى الإعدادات الافتراضية؟</string>
+    <string name="study_revert_defaults_body">إعادة %1$s إلى الترتيب وأزرار التقييم وإعدادات الجدولة الافتراضية.</string>
+    <string name="study_review_now">مراجعة الآن</string>
+    <string name="study_convert_question">تحويل السؤال إلى نص</string>
+    <string name="study_handwriting_unread">تعذّرت قراءة خط اليد</string>
+    <string name="study_question_as_text">السؤال كنص</string>
+    <string name="study_question">السؤال</string>
+    <string name="timer_preset_focus">تركيز %1$d</string>
+    <string name="timer_preset_break">استراحة %1$d</string>
+    <string name="timer_preset_long">طويلة %1$d</string>
+
+    <!-- Flow 9: todo.txt sort/group/change file/create, calendar.txt jump, Today calendar -->
+    <string name="kb_todo_sort_chip">الترتيب: %1$s</string>
+    <string name="kb_todo_sort_priority">الأولوية</string>
+    <string name="kb_todo_sort_due">تاريخ الاستحقاق</string>
+    <string name="kb_todo_sort_file">ترتيب الملف</string>
+    <string name="kb_todo_group_chip">التجميع: %1$s</string>
+    <string name="kb_todo_group_none">بدون</string>
+    <string name="kb_todo_group_priority">الأولوية</string>
+    <string name="kb_todo_group_project">المشروع</string>
+    <string name="kb_todo_group_context">السياق</string>
+    <string name="kb_todo_group_due">تاريخ الاستحقاق</string>
+    <string name="kb_todo_no_priority">بدون أولوية</string>
+    <string name="kb_todo_no_project">بدون مشروع</string>
+    <string name="kb_todo_no_context">بدون سياق</string>
+    <string name="kb_todo_no_due">بدون تاريخ استحقاق</string>
+    <string name="kb_todo_missing">لا يوجد ملف todo.txt بعد</string>
+    <string name="kb_todo_missing_body">أنشئ %1$s هنا أو اختر مجلدًا آخر في مكتبتك.</string>
+    <string name="kb_create_todo">إنشاء todo.txt</string>
+    <string name="kb_use_another_folder">استخدام مجلد آخر</string>
+    <string name="kb_use_this_folder">استخدام هذا المجلد</string>
+    <string name="kb_change_file">تغيير الملف…</string>
+    <string name="kb_parent_folder">المجلد الأعلى</string>
+    <string name="kb_all_notes">كل الملاحظات</string>
+    <string name="kb_go_to_today">الانتقال إلى اليوم</string>
+    <string name="kb_today_show_calendar">إظهار أحداث التقويم</string>
+    <string name="kb_open_calendar_txt">فتح calendar.txt</string>
+</resources>

@@ -50,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -97,6 +99,8 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
     val ink = LocalInkColors.current
     val density = LocalDensity.current.density
     val written = remember { ScratchModel() }
+    val questionFocus = remember { FocusRequester() }
+    var focusQuestionField by remember { mutableStateOf(false) }
     var decks by remember { mutableStateOf<List<String>>(emptyList()) }
     var deckMenu by remember { mutableStateOf(false) }
     val saved = stringResource(R.string.study_saved)
@@ -145,6 +149,78 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
             if (draft.quick) QuickHint(draft, cards.quickMade)
             Section(stringResource(R.string.study_question_from_lasso)) {
                 SidePicture(draft.question, stringResource(R.string.study_lasso_question), note = stringResource(R.string.study_ink_kept))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(R.string.study_convert_question),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InkSwitch(
+                        checked = draft.convertQuestion,
+                        onCheckedChange = { on ->
+                            update { current ->
+                                if (on) {
+                                    current.copy(convertQuestion = true).acceptQuestionRecognition("")
+                                } else {
+                                    current.copy(convertQuestion = false, questionUnread = false)
+                                }
+                            }
+                        },
+                        modifier = Modifier.testTag("cardConvertQuestion"),
+                    )
+                }
+                if (draft.convertQuestion) {
+                    if (draft.questionUnread && draft.questionText.isBlank()) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ink.surfaceRaised, RoundedCornerShape(Radius.m))
+                                .border(1.dp, ink.outline, RoundedCornerShape(Radius.m))
+                                .padding(Spacing.s3)
+                                .testTag("cardQuestionUnread"),
+                        ) {
+                            Text(
+                                stringResource(R.string.study_handwriting_unread),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurfaceMuted,
+                            )
+                            InkButton(
+                                stringResource(R.string.study_question_as_text),
+                                onClick = {
+                                    update { it.useQuestionAsText() }
+                                    focusQuestionField = true
+                                },
+                                style = InkButtonStyle.Secondary,
+                                icon = painterResource(R.drawable.ic_kb_keyboard),
+                                modifier = Modifier.testTag("cardQuestionAsText"),
+                            )
+                        }
+                    }
+                    InkTextField(
+                        draft.questionText,
+                        { text -> update { it.copy(questionText = text, questionUnread = false) } },
+                        stringResource(R.string.study_question),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(questionFocus)
+                            .testTag("cardQuestionText"),
+                        lines = 2,
+                        minLines = 2,
+                        maxLines = 6,
+                    )
+                    LaunchedEffect(focusQuestionField) {
+                        if (focusQuestionField) {
+                            focusQuestionField = false
+                            runCatching { questionFocus.requestFocus() }
+                        }
+                    }
+                }
             }
             Section(stringResource(R.string.study_answer)) {
                 // Type, Write and Select on page on one track, as the prototype draws them.
@@ -452,14 +528,39 @@ private fun fitted(w: Int, h: Int, boxW: Float, boxH: Float): Rect {
     return Rect((boxW - fw) / 2, (boxH - fh) / 2, (boxW + fw) / 2, (boxH + fh) / 2)
 }
 
-/** The page menu's card items: how many cards came from the page, and cards from its tape. */
+/** The page menu's card items: how many cards came from the page, Review now, and cards from its tape. */
 @Composable
-fun PageCardItems(cards: NotebookCards, scope: CoroutineScope, close: () -> Unit, onToast: (String) -> Unit) {
+fun PageCardItems(
+    cards: NotebookCards,
+    scope: CoroutineScope,
+    close: () -> Unit,
+    onToast: (String) -> Unit,
+    onReviewNow: ((StudySessionRequest) -> Unit)? = null,
+) {
     val resources = LocalContext.current.resources
     val failed = stringResource(R.string.study_card_failed)
-    val made = cards.pageMarks.map { it.block }.distinct().size
+    val pageMarks = cards.pageMarks.distinctBy { it.block }
+    val made = pageMarks.size
     if (made > 0) {
         DropdownMenuItem(text = { Text(pluralStringResource(R.plurals.study_page_cards, made, made)) }, enabled = false, onClick = {})
+        if (onReviewNow != null) {
+            val first = pageMarks.first()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.study_review_now)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("pageCardReviewNow"),
+                onClick = {
+                    close()
+                    onReviewNow(
+                        StudySessionRequest(
+                            deck = "",
+                            title = OnlyMade.deckName(first.deckFile),
+                            only = MadeCards(first.deckFile, first.block, made),
+                        ),
+                    )
+                },
+            )
+        }
     }
     val tape = cards.tapeStrips
     if (tape > 0) {

@@ -35,6 +35,10 @@ class LassoSide(val selection: InkSelectionInfo, val image: ImageBitmap?)
 /** The card being made in the panel. */
 data class CardDraft(
     val question: LassoSide? = null,
+    val convertQuestion: Boolean = false,
+    val questionText: String = "",
+    /** True when handwriting recognition could not read the question strokes (`6:card-maker-unread`). */
+    val questionUnread: Boolean = false,
     val answerMode: AnswerMode = AnswerMode.Type,
     val answer: LassoSide? = null,
     val answerText: String = "",
@@ -47,11 +51,29 @@ data class CardDraft(
 ) {
     enum class AnswerMode { Select, Type, Write }
 
-    fun ready(written: Boolean): Boolean = question != null && when (answerMode) {
-        AnswerMode.Select -> answer != null
-        AnswerMode.Type -> answerText.isNotBlank()
-        AnswerMode.Write -> written
+    fun ready(written: Boolean): Boolean {
+        val questionReady = if (convertQuestion) questionText.isNotBlank() else question != null
+        val answerReady = when (answerMode) {
+            AnswerMode.Select -> answer != null
+            AnswerMode.Type -> answerText.isNotBlank()
+            AnswerMode.Write -> written
+        }
+        return questionReady && answerReady
     }
+
+    /** Applies recognized text for the lassoed question; marks unread when empty. */
+    fun acceptQuestionRecognition(recognized: String?): CardDraft {
+        if (!convertQuestion || questionText.isNotBlank()) return this
+        val cleaned = recognized.orEmpty().trim()
+        return if (cleaned.isEmpty()) {
+            copy(questionUnread = true)
+        } else {
+            copy(questionText = cleaned, questionUnread = false)
+        }
+    }
+
+    /** Switches to manual typed question entry after handwriting couldn't be read. */
+    fun useQuestionAsText(): CardDraft = copy(convertQuestion = true, questionUnread = false)
 }
 
 /** The occlusion card being made over a lassoed picture. */
@@ -144,18 +166,25 @@ class NotebookCards(private val repository: InkRepository, private val controlle
     /** Saves the card; returns null, or the error's message. */
     suspend fun save(written: List<WrittenInk>): String? {
         val d = draft ?: return null
-        val question = d.question ?: return null
+        val questionSide = when {
+            d.convertQuestion && d.questionText.isNotBlank() -> {
+                val typed = d.questionText.trim()
+                d.question?.let { InkCardSide.Selection(it.selection, text = typed) } ?: InkCardSide.Text(typed)
+            }
+            d.question != null -> InkCardSide.Selection(d.question.selection)
+            else -> return null
+        }
         val answer = when (d.answerMode) {
             CardDraft.AnswerMode.Select -> InkCardSide.Selection(d.answer?.selection ?: return null)
             CardDraft.AnswerMode.Type -> InkCardSide.Text(d.answerText.trim())
             CardDraft.AnswerMode.Write -> InkCardSide.Written(written)
         }
         draft = d.copy(saving = true)
-        val card = NewInkCardInfo(InkCardSide.Selection(question.selection), answer, d.deckFile, d.bothWays)
+        val card = NewInkCardInfo(questionSide, answer, d.deckFile, d.bothWays)
         return runCatching { repository.studying { makeInkCard(card) } }.fold(
             onSuccess = {
                 quickMade++
-                if (d.quick) madeHere = QuickSteps.add(madeHere, MadeHere(question.image, d.answer?.image))
+                if (d.quick) madeHere = QuickSteps.add(madeHere, MadeHere(d.question?.image, d.answer?.image))
                 draft = if (d.quick) CardDraft(answerMode = CardDraft.AnswerMode.Select, deckFile = d.deckFile, bothWays = d.bothWays, quick = true) else null
                 refreshMarks()
                 null

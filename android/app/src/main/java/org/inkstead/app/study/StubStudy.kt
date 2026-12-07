@@ -47,6 +47,14 @@ internal class StubStudyLibrary : StudyLibrary {
     private val suspended = mutableSetOf<String>()
     private val starred = mutableSetOf<String>()
     private val ratings = mutableListOf<Triple<String, Int, Long>>()
+    private val presetStore = linkedMapOf(StudyPresetInfo.DEFAULT_PRESET to StudyPresetInfo())
+
+    private fun presetForDeck(deck: String): StudyPresetInfo {
+        val matching = presetStore.values.firstOrNull { p ->
+            p.name != StudyPresetInfo.DEFAULT_PRESET && p.decks.any { d -> deck.equals(d, ignoreCase = true) || deck.startsWith("$d/", ignoreCase = true) }
+        }
+        return matching ?: presetStore[StudyPresetInfo.DEFAULT_PRESET] ?: StudyPresetInfo()
+    }
 
     private fun waiting(deck: String) = cards.filter { (deck.isEmpty() || it.deck == deck || it.deck.startsWith("$deck/")) && it.id !in rated && it.id !in suspended }
 
@@ -59,7 +67,7 @@ internal class StubStudyLibrary : StudyLibrary {
         return StudyOverviewInfo(
             decks = all.map { d ->
                 val inDeck = cards.filter { it.deck == d || it.deck.startsWith("$d/") }
-                DeckInfo(d, d.substringAfterLast('/'), d.count { it == '/' }, waiting(d).size, 0, 0, inDeck.size, "Default")
+                DeckInfo(d, d.substringAfterLast('/'), d.count { it == '/' }, waiting(d).size, 0, 0, inDeck.size, presetForDeck(d).name)
             },
             streak = if (ratings.isEmpty()) 0 else 1,
             bestStreak = 1,
@@ -77,8 +85,12 @@ internal class StubStudyLibrary : StudyLibrary {
     override fun practice(deck: String, count: Int, nowMs: Long): List<Flashcard> =
         cards.filter { deck.isEmpty() || it.deck == deck || it.deck.startsWith("$deck/") }.take(count)
 
-    override fun preview(card: String, nowMs: Long): List<RatingPreviewInfo> =
-        listOf(MINUTE_MS, 6 * MINUTE_MS, 10 * MINUTE_MS, 4 * DAY_MS).mapIndexed { i, ms -> RatingPreviewInfo(i + 1, nowMs + ms, ms) }
+    override fun preview(card: String, nowMs: Long): List<RatingPreviewInfo> {
+        val deck = cards.firstOrNull { it.id == card }?.deck.orEmpty()
+        val two = presetForDeck(deck).buttons == 2
+        val all = listOf(MINUTE_MS, 6 * MINUTE_MS, 10 * MINUTE_MS, 4 * DAY_MS).mapIndexed { i, ms -> RatingPreviewInfo(i + 1, nowMs + ms, ms) }
+        return if (two) listOf(all[0], all[2]) else all
+    }
 
     override fun cardState(card: String, nowMs: Long): CardStateInfo {
         val r = rated[card] ?: return CardStateInfo("new", dueMs = nowMs, starred = card in starred)
@@ -131,6 +143,26 @@ internal class StubStudyLibrary : StudyLibrary {
     )
 
     override fun trainedPreset(): TrainedPreset? = null
+
+    override fun presets(): List<StudyPresetInfo> = presetStore.values.toList()
+
+    override fun setPreset(preset: StudyPresetInfo) {
+        val key = preset.name.ifBlank { StudyPresetInfo.DEFAULT_PRESET }
+        val normalized = preset.copy(
+            name = key,
+            order = when (preset.order) {
+                StudyPresetInfo.ORDER_NEW_FIRST, StudyPresetInfo.ORDER_MIXED -> preset.order
+                else -> StudyPresetInfo.ORDER_REVIEWS_FIRST
+            },
+            buttons = if (preset.buttons == 2) 2 else 4,
+        )
+        presetStore[key] = normalized
+    }
+
+    override fun removePreset(name: String) {
+        require(name != StudyPresetInfo.DEFAULT_PRESET) { "Cannot remove Default preset" }
+        presetStore.remove(name)
+    }
 
     private val made = mutableListOf<Pair<MadeCardInfo, PageCardMarkInfo?>>()
 

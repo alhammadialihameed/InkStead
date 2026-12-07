@@ -94,8 +94,11 @@ import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.TxtSpan
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteHandle
+import org.inkstead.app.library.SortOrder
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -339,35 +342,61 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val snackbar = remember { SnackbarHostState() }
+    var activePath by remember(path) { mutableStateOf(path) }
     var textView by remember { mutableStateOf(settings[KnowledgeSettings.TODO_VIEW] == "text") }
-    var text by remember(path) { mutableStateOf<String?>(null) }
+    var text by remember(activePath) { mutableStateOf<String?>(null) }
+    var missing by remember(activePath) { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     var project by remember { mutableStateOf<String?>(null) }
     var contextFilter by remember { mutableStateOf<String?>(null) }
+    var sort by remember { mutableStateOf(TodoSort.Priority) }
+    var groupBy by remember { mutableStateOf(TodoGroupBy.None) }
+    var sortMenu by remember { mutableStateOf(false) }
+    var groupMenu by remember { mutableStateOf(false) }
     var showDone by remember { mutableStateOf(false) }
+    var choosingFile by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TodoTask?>(null) }
     // The edit dialog stays open with what was typed until the write worked.
     var editNotSaved by remember { mutableStateOf(false) }
-    var unreadable by remember(path) { mutableStateOf(false) }
+    var unreadable by remember(activePath) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val failed = stringResource(R.string.kb_action_failed)
-    LaunchedEffect(path, revision, repository.revision, textView) {
-        if (textView) return@LaunchedEffect
-        // A file that can't be read shows an error with Try again, never an empty list.
-        val read = withContext(Dispatchers.IO) { runCatching { TextFiles.textOrNull(repository, path) }.getOrNull() }
-        unreadable = read == null
-        text = read
+    LaunchedEffect(activePath, revision, repository.revision, textView) {
+        if (textView && !missing) return@LaunchedEffect
+        // Distinguish a certainly missing todo.txt (Create / Use another folder) from an unreadable file.
+        when (val r = withContext(Dispatchers.IO) { runCatching { TextFiles.read(repository, activePath) }.getOrElse { TextFiles.Read.Unreadable(it) } }) {
+            is TextFiles.Read.Text -> {
+                missing = false
+                unreadable = false
+                text = r.text
+            }
+            TextFiles.Read.Missing -> {
+                missing = true
+                unreadable = false
+                text = null
+            }
+            is TextFiles.Read.Unreadable -> {
+                missing = false
+                unreadable = true
+                text = null
+            }
+        }
     }
     val all = remember(text) { TodoTxt.parse(text.orEmpty()) }
     val hideFuture = settings.bool(KnowledgeSettings.TODO_HIDE_FUTURE)
-    val shown = all
-        .filter { showDone || !it.done }
-        .filter { !it.hidden }
-        .filter { !hideFuture || it.threshold == null || it.threshold!! <= today.toString() }
-        .filter { project == null || project in it.projects }
-        .filter { contextFilter == null || contextFilter in it.contexts }
-        .sortedWith(compareBy({ it.done }, { it.priority ?: '[' }, { it.due ?: "9999" }, { it.line }))
+    val sections = remember(all, sort, groupBy, project, contextFilter, showDone, hideFuture, today) {
+        TodoTxt.organize(
+            tasks = all,
+            sort = sort,
+            groupBy = groupBy,
+            project = project,
+            context = contextFilter,
+            showDone = showDone,
+            hideFuture = hideFuture,
+            today = today,
+        )
+    }
 
     /** Runs [block]; [onResult] says whether it worked. A refused write changed nothing. */
     fun change(onResult: (Boolean) -> Unit = {}, block: suspend () -> Unit) {
@@ -381,83 +410,195 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
         }
     }
 
+    fun selectPath(newPath: String) {
+        activePath = newPath
+        settings.set(KnowledgeSettings.TODO_PATH, newPath)
+        project = null
+        contextFilter = null
+        revision++
+    }
+
     Box(modifier.fillMaxSize().background(ink.surface).testTag("todoScreen")) {
         Column(Modifier.fillMaxSize()) {
             if (onBack != null) {
-                KbTopBar(LibraryPaths.fileName(path), stringResource(R.string.kb_todo_subtitle), onBack = onBack) {
-                    ViewToggle(textView) { textView = !textView }
-                    TodoMenu(menu, { menu = it }) {
-                        change {
-                            withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
-                            val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
-                        }
-                    }
+                KbTopBar(LibraryPaths.fileName(activePath), stringResource(R.string.kb_todo_subtitle), onBack = onBack) {
+                    if (!missing) ViewToggle(textView) { textView = !textView }
+                    TodoMenu(
+                        open = menu,
+                        onOpen = { menu = it },
+                        canArchive = !missing && !unreadable,
+                        onArchive = {
+                            change {
+                                withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, activePath) }
+                                val n = repository.know { todoArchive(activePath, settings[KnowledgeSettings.TODO_DONE_PATH]) }
+                                snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
+                            }
+                        },
+                        onChangeFile = { choosingFile = true },
+                    )
                 }
                 HorizontalDivider(color = ink.outline)
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.s2), horizontalArrangement = Arrangement.End) {
-                    ViewToggle(textView) { textView = !textView }
-                    TodoMenu(menu, { menu = it }) {
-                        change {
-                            withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
-                            val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
-                        }
-                    }
+                    if (!missing) ViewToggle(textView) { textView = !textView }
+                    TodoMenu(
+                        open = menu,
+                        onOpen = { menu = it },
+                        canArchive = !missing && !unreadable,
+                        onArchive = {
+                            change {
+                                withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, activePath) }
+                                val n = repository.know { todoArchive(activePath, settings[KnowledgeSettings.TODO_DONE_PATH]) }
+                                snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
+                            }
+                        },
+                        onChangeFile = { choosingFile = true },
+                    )
                 }
             }
-            if (textView) {
+            if (missing) {
+                TodoMissingState(
+                    path = activePath,
+                    onCreate = {
+                        change {
+                            withContext(Dispatchers.IO) { TextFiles.openForEditing(repository, activePath) }
+                        }
+                    },
+                    onUseFolder = { choosingFile = true },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            } else if (textView) {
                 Box(Modifier.weight(1f)) {
-                    TxtTextView(repository, path, { KnowledgeBridge.core.todoSpans(it, today.toString()) }) { repository.changed() }
+                    TxtTextView(repository, activePath, { KnowledgeBridge.core.todoSpans(it, today.toString()) }) { repository.changed() }
                 }
             } else {
                 val projects = all.flatMap { it.projects }.distinct().sorted()
                 val contexts = all.flatMap { it.contexts }.distinct().sorted()
+                val sortLabel = when (sort) {
+                    TodoSort.Priority -> stringResource(R.string.kb_todo_sort_priority)
+                    TodoSort.DueDate -> stringResource(R.string.kb_todo_sort_due)
+                    TodoSort.FileOrder -> stringResource(R.string.kb_todo_sort_file)
+                }
+                val groupLabel = when (groupBy) {
+                    TodoGroupBy.None -> stringResource(R.string.kb_todo_group_none)
+                    TodoGroupBy.Priority -> stringResource(R.string.kb_todo_group_priority)
+                    TodoGroupBy.Project -> stringResource(R.string.kb_todo_group_project)
+                    TodoGroupBy.Context -> stringResource(R.string.kb_todo_group_context)
+                    TodoGroupBy.DueDate -> stringResource(R.string.kb_todo_group_due)
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
+                    Box {
+                        KbChip(stringResource(R.string.kb_todo_sort_chip, sortLabel), selected = sort != TodoSort.Priority, tag = "todoSort") { sortMenu = true }
+                        InkDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            listOf(
+                                TodoSort.Priority to R.string.kb_todo_sort_priority,
+                                TodoSort.DueDate to R.string.kb_todo_sort_due,
+                                TodoSort.FileOrder to R.string.kb_todo_sort_file,
+                            ).forEach { (mode, res) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(res)) },
+                                    trailingIcon = { if (sort == mode) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                    onClick = {
+                                        sortMenu = false
+                                        sort = mode
+                                    },
+                                    modifier = Modifier.testTag("todoSort:${mode.name}"),
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        KbChip(stringResource(R.string.kb_todo_group_chip, groupLabel), selected = groupBy != TodoGroupBy.None, tag = "todoGroup") { groupMenu = true }
+                        InkDropdownMenu(expanded = groupMenu, onDismissRequest = { groupMenu = false }) {
+                            listOf(
+                                TodoGroupBy.None to R.string.kb_todo_group_none,
+                                TodoGroupBy.Priority to R.string.kb_todo_group_priority,
+                                TodoGroupBy.Project to R.string.kb_todo_group_project,
+                                TodoGroupBy.Context to R.string.kb_todo_group_context,
+                                TodoGroupBy.DueDate to R.string.kb_todo_group_due,
+                            ).forEach { (mode, res) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(res)) },
+                                    trailingIcon = { if (groupBy == mode) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                    onClick = {
+                                        groupMenu = false
+                                        groupBy = mode
+                                    },
+                                    modifier = Modifier.testTag("todoGroup:${mode.name}"),
+                                )
+                            }
+                        }
+                    }
                     projects.forEach { p -> KbChip(isolate("+$p"), selected = project == p) { project = if (project == p) null else p } }
                     contexts.forEach { c -> KbChip(isolate("@$c"), selected = contextFilter == c) { contextFilter = if (contextFilter == c) null else c } }
                     KbChip(stringResource(R.string.kb_show_done), selected = showDone) { showDone = !showDone }
                 }
                 if (unreadable) {
                     TxtUnreadable(Modifier.weight(1f).fillMaxWidth()) { revision++ }
-                } else if (text != null && shown.isEmpty()) {
+                } else if (text != null && sections.isEmpty()) {
                     KbEmpty(stringResource(R.string.kb_todo_empty), stringResource(R.string.kb_todo_empty_body), Modifier.weight(1f))
                 } else {
                     LazyColumn(Modifier.weight(1f).testTag("todoList")) {
-                        items(shown, key = { "${it.line}:${it.raw}" }) { task ->
-                            TodoRow(
-                                task = task,
-                                today = today,
-                                onToggle = {
-                                    change {
-                                        if (task.done) {
-                                            // Reopening: the line loses its "x" and completion date.
-                                            withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, task.line, task.raw, task.raw.removePrefix("x ").replace(Regex("^\\d{4}-\\d{2}-\\d{2} "), "")) }
-                                        } else {
-                                            repository.know { todoComplete(path, task.line) }
+                        sections.forEach { section ->
+                            if (groupBy != TodoGroupBy.None) {
+                                item(key = "header:${section.key}") {
+                                    val headerTitle = section.key.ifEmpty {
+                                        when (groupBy) {
+                                            TodoGroupBy.Priority -> stringResource(R.string.kb_todo_no_priority)
+                                            TodoGroupBy.Project -> stringResource(R.string.kb_todo_no_project)
+                                            TodoGroupBy.Context -> stringResource(R.string.kb_todo_no_context)
+                                            TodoGroupBy.DueDate -> stringResource(R.string.kb_todo_no_due)
+                                            TodoGroupBy.None -> ""
                                         }
                                     }
-                                },
-                                onEdit = { editing = task },
-                            )
-                            HorizontalDivider(color = TaskRowTokens.divider(ink))
+                                    KbSectionHeader(headerTitle, section.tasks.size)
+                                }
+                            }
+                            items(section.tasks, key = { "${section.key}:${it.line}:${it.raw}" }) { task ->
+                                TodoRow(
+                                    task = task,
+                                    today = today,
+                                    onToggle = {
+                                        change {
+                                            if (task.done) {
+                                                // Reopening: the line loses its "x" and completion date.
+                                                withContext(Dispatchers.IO) { TextFiles.setLine(repository, activePath, task.line, task.raw, task.raw.removePrefix("x ").replace(Regex("^\\d{4}-\\d{2}-\\d{2} "), "")) }
+                                            } else {
+                                                repository.know { todoComplete(activePath, task.line) }
+                                            }
+                                        }
+                                    },
+                                    onEdit = { editing = task },
+                                )
+                                HorizontalDivider(color = TaskRowTokens.divider(ink))
+                            }
                         }
                     }
                 }
                 // Only on a file that was read, or that is certainly not there yet: never one that couldn't be read.
                 TodoInputBar(projects, contexts, enabled = text != null && !unreadable) { line, done ->
                     change(onResult = done) {
-                        withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, path) }
-                        repository.know { todoAdd(path, line) }
+                        withContext(Dispatchers.IO) { TextFiles.requireReadable(repository, activePath) }
+                        repository.know { todoAdd(activePath, line) }
                     }
                 }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+    }
+    if (choosingFile) {
+        TodoFilePickerDialog(
+            repository = repository,
+            initialFolder = LibraryPaths.parentOf(activePath),
+            onDismiss = { choosingFile = false },
+            onSelectPath = { chosen ->
+                choosingFile = false
+                selectPath(chosen)
+            },
+        )
     }
     editing?.let { task ->
         // The dialog closes only after the write worked; a refused one keeps what was typed, marked "Not saved".
@@ -479,29 +620,162 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                 editNotSaved = false
             },
             onDelete = { at, from ->
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, at, from, null) } }
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, activePath, at, from, null) } }
             },
             onSave = { at, from, line ->
-                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, path, at, from, line) } }
+                change(onResult = ::closeIfSaved) { withContext(Dispatchers.IO) { TextFiles.setLine(repository, activePath, at, from, line) } }
             },
-            reload = { at, from -> withContext(Dispatchers.IO) { TextFiles.locateLine(repository, path, at, from) } },
+            reload = { at, from -> withContext(Dispatchers.IO) { TextFiles.locateLine(repository, activePath, at, from) } },
         )
     }
 }
 
+/** Empty state when no todo.txt exists at [path] yet (`9:todotxt-create`). */
 @Composable
-private fun TodoMenu(open: Boolean, onOpen: (Boolean) -> Unit, onArchive: () -> Unit) {
+private fun TodoMissingState(
+    path: String,
+    onCreate: () -> Unit,
+    onUseFolder: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier.padding(Spacing.s6).testTag("todoMissing"),
+    ) {
+        Text(stringResource(R.string.kb_todo_missing), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+        Text(
+            stringResource(R.string.kb_todo_missing_body, path),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s2, bottom = Spacing.s4),
+        )
+        InkButtonRow {
+            InkButton(
+                stringResource(R.string.kb_create_todo),
+                onCreate,
+                style = InkButtonStyle.Primary,
+                modifier = Modifier.testTag("todoCreate"),
+            )
+            InkButton(
+                stringResource(R.string.kb_use_another_folder),
+                onUseFolder,
+                style = InkButtonStyle.Secondary,
+                modifier = Modifier.testTag("todoUseFolder"),
+            )
+        }
+    }
+}
+
+/** Library folder and .txt file picker for `Change file…` and `Use another folder`. */
+@Composable
+private fun TodoFilePickerDialog(
+    repository: InkRepository,
+    initialFolder: String,
+    onDismiss: () -> Unit,
+    onSelectPath: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var folder by remember(initialFolder) { mutableStateOf(initialFolder) }
+    var items by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+
+    LaunchedEffect(folder) {
+        items = withContext(Dispatchers.IO) {
+            runCatching { repository.io { listFolder(folder, SortOrder.Default) } }.getOrDefault(emptyList())
+                .filter { !it.name.startsWith(".") && (it.kind == ItemKind.Folder || it.path.endsWith(".txt", ignoreCase = true)) }
+        }
+    }
+
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(folder.ifEmpty { stringResource(R.string.kb_all_notes) })
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("todoFilePicker"),
+            ) {
+                if (folder.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { folder = LibraryPaths.parentOf(folder) }
+                            .padding(vertical = Spacing.s2),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.kb_parent_folder), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+                    }
+                }
+                for (item in items) {
+                    val isFolder = item.kind == ItemKind.Folder
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) {
+                                if (isFolder) folder = item.path else onSelectPath(item.path)
+                            }
+                            .padding(vertical = Spacing.s2),
+                    ) {
+                        Icon(
+                            painterResource(if (isFolder) R.drawable.ic_folder else R.drawable.ic_text),
+                            contentDescription = null,
+                            tint = if (isFolder) ink.onSurfaceMuted else ink.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(item.name, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.kb_use_this_folder),
+                { onSelectPath(TodoTxt.pathInFolder(folder)) },
+                style = InkButtonStyle.Primary,
+                modifier = Modifier.testTag("todoUseThisFolder"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
+}
+
+@Composable
+private fun TodoMenu(
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    canArchive: Boolean,
+    onArchive: () -> Unit,
+    onChangeFile: () -> Unit,
+) {
     Box {
         KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "todoMenu") { onOpen(true) }
         InkDropdownMenu(expanded = open, onDismissRequest = { onOpen(false) }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.kb_archive_done)) },
+                text = { Text(stringResource(R.string.kb_change_file)) },
                 onClick = {
                     onOpen(false)
-                    onArchive()
+                    onChangeFile()
                 },
-                modifier = Modifier.testTag("todoArchive"),
+                modifier = Modifier.testTag("todoChangeFile"),
             )
+            if (canArchive) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.kb_archive_done)) },
+                    onClick = {
+                        onOpen(false)
+                        onArchive()
+                    },
+                    modifier = Modifier.testTag("todoArchive"),
+                )
+            }
         }
     }
 }
@@ -737,13 +1011,14 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
     var editing by remember { mutableStateOf<CalendarDay?>(null) }
     var editNotSaved by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(today) }
+    var pickJumpDate by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val failed = stringResource(R.string.kb_action_failed)
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val range = when (view) {
         "week" -> anchor.with(java.time.temporal.TemporalAdjusters.previousOrSame(firstDay)).let { it to it.plusDays(6) }
         "month" -> YearMonth.from(anchor).let { it.atDay(1) to it.atEndOfMonth() }
-        else -> today.minusDays(7) to today.plusDays(90)
+        else -> anchor.minusDays(7) to anchor.plusDays(90)
     }
     LaunchedEffect(path, range, revision, repository.revision, view) {
         if (view == "text") return@LaunchedEffect
@@ -771,6 +1046,25 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             Box {
                 KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "calendarMenu") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.kb_go_to_today)) },
+                        onClick = {
+                            menu = false
+                            anchor = today
+                            picked = today
+                            if (view == "text") view = "month"
+                        },
+                        modifier = Modifier.testTag("calendarGoToToday"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.kb_go_to_date)) },
+                        onClick = {
+                            menu = false
+                            pickJumpDate = true
+                        },
+                        modifier = Modifier.testTag("calendarGoToDate"),
+                    )
+                    HorizontalDivider()
                     // T8 (Ali 2026-11-27): List, Week and Month are the segments; the file as text stays a More item.
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.kb_text_view)) },
@@ -838,7 +1132,8 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     }
                     Text(label, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f).padding(start = Spacing.s2))
                     KbIconButton(R.drawable.ic_chevron_left, stringResource(if (view == "month") R.string.kb_previous_month else R.string.kb_previous_week)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
-                    KbChip(stringResource(R.string.kb_today)) { anchor = today; picked = today }
+                    KbChip(stringResource(R.string.kb_today), tag = "calendarTodayChip") { anchor = today; picked = today }
+                    KbIconButton(R.drawable.ic_kb_calendar, stringResource(R.string.kb_go_to_date), tag = "calendarPickDateBar") { pickJumpDate = true }
                     KbIconButton(R.drawable.ic_chevron_right, stringResource(if (view == "month") R.string.kb_next_month else R.string.kb_next_week)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
                 }
             }
@@ -881,6 +1176,51 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+    }
+    if (pickJumpDate) {
+        var jumpMonth by remember(anchor) { mutableStateOf(YearMonth.from(anchor)) }
+        InkAlertDialog(
+            onDismissRequest = { pickJumpDate = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(jumpMonth.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), modifier = Modifier.weight(1f))
+                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { jumpMonth = jumpMonth.minusMonths(1) }
+                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { jumpMonth = jumpMonth.plusMonths(1) }
+                }
+            },
+            text = {
+                MonthGrid(
+                    month = jumpMonth,
+                    firstDay = firstDay,
+                    locale = locale,
+                    selected = picked,
+                    today = today,
+                    marked = emptySet(),
+                    onPick = { chosen ->
+                        anchor = chosen
+                        picked = chosen
+                        if (view == "text") view = "month"
+                        pickJumpDate = false
+                    },
+                )
+            },
+            confirmButton = {
+                InkButton(
+                    stringResource(R.string.kb_go_to_today),
+                    {
+                        anchor = today
+                        picked = today
+                        if (view == "text") view = "month"
+                        pickJumpDate = false
+                    },
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag("calendarJumpToday"),
+                )
+            },
+            dismissButton = {
+                InkButton(stringResource(R.string.cancel), { pickJumpDate = false }, style = InkButtonStyle.Quiet)
+            },
+        )
     }
     editing?.let { day ->
         val raw = remember(day) { mutableStateOf<String?>(null) }

@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -68,6 +69,7 @@ import org.inkstead.app.design.inkPopIn
 import org.inkstead.app.design.inkPopOut
 import kotlin.math.abs
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The small floating timer (flow 6 "Review" A4) in a corner of [this] box. Drag it to another
@@ -276,18 +278,89 @@ fun FocusBanner(modifier: Modifier = Modifier) {
     }
 }
 
-/** "Start study timer" for [subject] and "Focus mode", for the editors' menus. */
+/** The four study timer presets (`6:timer`): Focus 25, Break 5, Long 15, Stopwatch. */
+enum class StudyTimerPreset(val phase: String) {
+    Focus("focus"),
+    ShortBreak("short-break"),
+    LongBreak("long-break"),
+    Stopwatch("stopwatch");
+
+    fun label(context: android.content.Context, settings: TimerSettingsInfo = currentTimerSettings()): String = when (this) {
+        Focus -> context.getString(R.string.timer_preset_focus, settings.focusMin)
+        ShortBreak -> context.getString(R.string.timer_preset_break, settings.shortMin)
+        LongBreak -> context.getString(R.string.timer_preset_long, settings.longMin)
+        Stopwatch -> context.getString(R.string.timer_stopwatch)
+    }
+
+    fun label(settings: TimerSettingsInfo = currentTimerSettings()): String = when (this) {
+        Focus -> "Focus ${settings.focusMin}"
+        ShortBreak -> "Break ${settings.shortMin}"
+        LongBreak -> "Long ${settings.longMin}"
+        Stopwatch -> "Stopwatch"
+    }
+}
+
+internal fun currentTimerSettings(): TimerSettingsInfo = TimerSettingsInfo(
+    focusMin = TimerPrefs.minutes(TimerPrefs.FOCUS_MIN, 25),
+    shortMin = TimerPrefs.minutes(TimerPrefs.SHORT_MIN, 5),
+    longMin = TimerPrefs.minutes(TimerPrefs.LONG_MIN, 15),
+    longEvery = TimerPrefs.minutes(TimerPrefs.LONG_EVERY, 4),
+)
+
+/** Preset picker dialog for starting a study timer (`6:timer`). */
 @Composable
-fun TimerMenuItems(subject: String, close: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.timer_start_study)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, modifier = Modifier.size(20.dp)) },
-        modifier = Modifier.testTag("editorStudyTimer"),
-        onClick = {
-            close()
-            StudyTimer.start("focus", subject)
+fun StudyTimerPresetDialog(
+    subject: String,
+    settings: TimerSettingsInfo = currentTimerSettings(),
+    onDismiss: () -> Unit,
+    onStart: (StudyTimerPreset) -> Unit = { preset -> StudyTimer.start(preset.phase, subject) },
+) {
+    val context = LocalContext.current
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.timer_study_timer)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth().testTag("timerPresetDialog")) {
+                for (preset in StudyTimerPreset.entries) {
+                    InkButton(
+                        preset.label(context, settings),
+                        onClick = {
+                            onDismiss()
+                            onStart(preset)
+                        },
+                        style = if (preset == StudyTimerPreset.Focus) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                        modifier = Modifier.fillMaxWidth().testTag("timerPreset:${preset.phase}"),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
         },
     )
+}
+
+/** Study timer presets for [subject] and "Focus mode", for the editors' menus. */
+@Composable
+fun TimerMenuItems(subject: String, close: () -> Unit) {
+    val context = LocalContext.current
+    val settings = currentTimerSettings()
+    for (preset in StudyTimerPreset.entries) {
+        DropdownMenuItem(
+            text = { Text(preset.label(context, settings)) },
+            leadingIcon = if (preset == StudyTimerPreset.Focus) {
+                { Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, modifier = Modifier.size(20.dp)) }
+            } else {
+                null
+            },
+            modifier = Modifier.testTag(if (preset == StudyTimerPreset.Focus) "editorStudyTimer" else "editorStudyTimer:${preset.phase}"),
+            onClick = {
+                close()
+                StudyTimer.start(preset.phase, subject)
+            },
+        )
+    }
     DropdownMenuItem(
         text = { Text(stringResource(R.string.focus_mode)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_focus), contentDescription = null, modifier = Modifier.size(20.dp)) },

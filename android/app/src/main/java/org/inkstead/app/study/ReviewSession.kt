@@ -200,7 +200,17 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
         val now = System.currentTimeMillis()
         val (queue, preview, cardState) = repository.studying {
             val q = runCatching { queue(request.deck, extraNew, now) }.getOrDefault(StudyQueueInfo())
-                .let { all -> request.only?.let { all.copy(cards = OnlyMade.filter(all.cards, it)) } ?: all }
+                .let { all ->
+                    request.only?.let { target ->
+                        val filtered = OnlyMade.filter(all.cards, target)
+                        val resolved = if (filtered.isEmpty() && done == 0) {
+                            OnlyMade.filter(runCatching { practice(request.deck, OnlyMade.EXTRA_NEW, now) }.getOrDefault(emptyList()), target)
+                        } else {
+                            filtered
+                        }
+                        all.copy(cards = resolved)
+                    } ?: all
+                }
             val first = q.cards.firstOrNull()
             Triple(
                 q,

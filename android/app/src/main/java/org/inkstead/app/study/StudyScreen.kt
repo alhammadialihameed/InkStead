@@ -160,6 +160,8 @@ fun StudyScreen(
     var naming by remember { mutableStateOf(false) }
     var settingUpQuiz by remember { mutableStateOf(false) }
     var quiz by remember { mutableStateOf<Pair<QuizInfo, Boolean>?>(null) }
+    var deckSettings by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var timerPicker by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     // + in the title bar (#185): each new request opens the New flashcard sheet.
     var newCard by remember { mutableStateOf(false) }
@@ -224,11 +226,11 @@ fun StudyScreen(
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onTimer = { timerPicker = true }, onDeckSettings = { deckSettings = StudyPresetInfo.DEFAULT_PRESET to null }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onTimer = { timerPicker = true }, onDeckSettings = { deckSettings = StudyPresetInfo.DEFAULT_PRESET to null }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -253,6 +255,7 @@ fun StudyScreen(
                                             .weight(1f)
                                             .clickable(role = Role.Button) { session = StudySessionRequest(deck.deck, StudyFormat.deckTitle(deck.deck)) }
                                             .testTag("studyDeck:${deck.deck}"),
+                                        onSettings = { deckSettings = deck.preset to StudyFormat.deckTitle(deck.deck) },
                                     )
                                 }
                                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -317,6 +320,21 @@ fun StudyScreen(
             quiz = null
             reload++
         }
+    }
+    deckSettings?.let { (presetName, label) ->
+        DeckSettingsDialog(
+            repository = repository,
+            initialPresetName = presetName,
+            deckLabel = label,
+            onDismiss = { deckSettings = null },
+            onSaved = { reload++ },
+        )
+    }
+    if (timerPicker) {
+        StudyTimerPresetDialog(
+            subject = "",
+            onDismiss = { timerPicker = false },
+        )
     }
     if (naming) {
         TextPromptDialog(
@@ -408,6 +426,8 @@ private fun Today(
     home: StudyHome,
     modifier: Modifier,
     onStudy: (StudySessionRequest) -> Unit,
+    onTimer: () -> Unit,
+    onDeckSettings: () -> Unit,
     onQuiz: () -> Unit,
     onNewDeck: () -> Unit,
     onMakeCards: () -> Unit,
@@ -457,7 +477,7 @@ private fun Today(
                     onStudy(StudySessionRequest("", allDecks))
                 }
             }
-            StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
+            StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer", onClick = onTimer)
             if (onFromNote == null) {
                 StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
             } else {
@@ -511,6 +531,12 @@ private fun Today(
                         leadingIcon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp)) },
                         onClick = { more = false; onNewDeck() },
                         modifier = Modifier.testTag("studyNewDeck"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_deck_settings)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = { more = false; onDeckSettings() },
+                        modifier = Modifier.testTag("studyDeckSettings"),
                     )
                 }
             }

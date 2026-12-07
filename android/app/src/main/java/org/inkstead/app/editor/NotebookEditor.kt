@@ -1089,7 +1089,9 @@ fun NotebookEditorScreen(
                         // On a phone the study pills of the bar live here (flow 6).
                         if (compact) {
                             MoreItem(R.drawable.ic_lasso, stringResource(R.string.study_lasso_picks), "lassoPicksCards", close, switch = c.picking) { pickCards(!c.picking) }
-                            org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show)
+                            org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show) { req ->
+                                tapeSession = req.copy(title = req.title.ifEmpty { state.notebookTitle })
+                            }
                         }
                     }
                 },

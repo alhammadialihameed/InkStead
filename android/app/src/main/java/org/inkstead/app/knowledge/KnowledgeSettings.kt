@@ -158,6 +158,7 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
         const val EXACT_ALARMS_ASKED = "local.exactAlarmsAsked"
         const val SAVED_TASK_FILTERS = "local.savedTaskFilters"
         const val SAVED_TODO_FILTERS = "local.savedTodoFilters"
+        const val TODAY_SHOW_CALENDAR = "local.todayShowCalendar"
 
         private val NUMBERS = setOf(CODE_TAB_WIDTH, CALENDAR_LEAD, SLIDES_INK_FADE)
 
@@ -216,6 +217,7 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
             EXACT_ALARMS_ASKED to "false",
             SAVED_TASK_FILTERS to "[]",
             SAVED_TODO_FILTERS to "[]",
+            TODAY_SHOW_CALENDAR to "false",
         )
 
         @Volatile

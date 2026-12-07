@@ -17,6 +17,7 @@ import org.inkstead.core.OcclusionImage as FfiOcclusionImage
 import org.inkstead.core.OcclusionMask as FfiOcclusionMask
 import org.inkstead.core.WrittenStroke as FfiWrittenStroke
 import org.inkstead.core.StudyCard as FfiStudyCard
+import org.inkstead.core.StudyPreset as FfiStudyPreset
 import org.inkstead.core.Quiz as FfiQuiz
 import org.inkstead.core.QuizAnswer as FfiQuizAnswer
 import org.inkstead.core.QuizOptions as FfiQuizOptions
@@ -119,6 +120,12 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
         .filter { it.trainedAtMs > 0 && it.errorAfter != null }
         .maxByOrNull { it.trainedAtMs }
         ?.let { TrainedPreset(it.name, it.trainedAtMs, it.errorBefore, it.errorAfter) }
+
+    override fun presets(): List<StudyPresetInfo> = lib.studyPresets().map { it.toApp() }
+
+    override fun setPreset(preset: StudyPresetInfo) = lib.setStudyPreset(preset.toFfi())
+
+    override fun removePreset(name: String) = lib.removeStudyPreset(name)
 
     override fun defaultDeckFile(notebook: String): String = lib.defaultDeckFile(notebook)
 
@@ -289,6 +296,42 @@ private fun FfiCardState.toApp() = CardStateInfo(
     suspended = suspended,
     buriedUntilMs = buriedUntilMs,
     starred = starred,
+)
+
+private fun FfiStudyPreset.toApp() = StudyPresetInfo(
+    name = name,
+    w = w,
+    retention = retention,
+    decks = decks,
+    newPerDay = newPerDay.toInt(),
+    reviewsPerDay = reviewsPerDay.toInt(),
+    learningSteps = learningSteps.map(UInt::toInt),
+    relearningSteps = relearningSteps.map(UInt::toInt),
+    maxInterval = maxInterval.toInt(),
+    order = order,
+    buttons = buttons.toInt(),
+    autoTrain = autoTrain,
+    trainedAtMs = trainedAtMs,
+    errorBefore = errorBefore,
+    errorAfter = errorAfter,
+)
+
+private fun StudyPresetInfo.toFfi() = FfiStudyPreset(
+    name = name,
+    w = w,
+    retention = retention,
+    decks = decks,
+    newPerDay = newPerDay.u(),
+    reviewsPerDay = reviewsPerDay.u(),
+    learningSteps = learningSteps.map { it.u() },
+    relearningSteps = relearningSteps.map { it.u() },
+    maxInterval = maxInterval.u(),
+    order = order,
+    buttons = buttons.coerceIn(2, 4).toUByte(),
+    autoTrain = autoTrain,
+    trainedAtMs = trainedAtMs,
+    errorBefore = errorBefore,
+    errorAfter = errorAfter,
 )
 
 private fun Int.u(): UInt = coerceAtLeast(0).toUInt()
