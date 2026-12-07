@@ -474,6 +474,16 @@ fn scan_file(file: &mut File, path: &Path, known: Option<&FileCursor>) -> Result
         if stamp != FileStamp::from_metadata(&file.metadata().at(path)?) {
             continue;
         }
+        // Without Unix file identity, only a byte-for-byte match can confirm
+        // that a complete scan still describes the same generation.
+        if from == 0
+            && let Some(known) = known
+            && known.stamp == stamp
+            && known.done == stamp.len
+            && known.hash == *blake3::hash(&bytes).as_bytes()
+        {
+            return Ok(None);
+        }
         let (records, done) = if from == 0 {
             parse_located(&bytes, path, HEADER_LEN)?
         } else {
