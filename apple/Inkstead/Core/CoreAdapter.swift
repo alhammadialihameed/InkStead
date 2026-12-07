@@ -605,6 +605,65 @@ extension CoreLibraryBackend {
         try library.itemsWithTag(tag: tag).map(LibraryEntry.init)
     }
 
+    func renameTag(_ oldTag: String, to newTag: String) throws -> TagOperationResult {
+        let report = try library.renameTag(oldTag: oldTag, newTag: newTag)
+        return TagOperationResult(
+            changedNotes: Int(report.changedNotes),
+            skippedLockedNotes: Int(report.skippedLockedNotes)
+        )
+    }
+
+    func mergeTags(from sourceTag: String, into targetTag: String) throws -> TagOperationResult {
+        let report = try library.mergeTags(sourceTag: sourceTag, targetTag: targetTag)
+        return TagOperationResult(
+            changedNotes: Int(report.changedNotes),
+            skippedLockedNotes: Int(report.skippedLockedNotes)
+        )
+    }
+
+    @discardableResult
+    func removeTag(_ tag: String, fromNote path: String) throws -> Bool {
+        try library.removeTagFromNote(path: path, tag: tag)
+    }
+
+    func listSavedSearches() throws -> [SavedSearchEntry] {
+        try library.listSavedSearches().map { search in
+            SavedSearchEntry(
+                id: search.id,
+                name: search.name,
+                query: search.query,
+                folder: search.folder,
+                tag: search.tag,
+                kind: search.kind
+            )
+        }
+    }
+
+    func saveSearch(_ search: SavedSearchEntry) throws -> SavedSearchEntry {
+        let saved = try library.saveSearch(
+            search: SavedSearch(
+                id: search.id,
+                name: search.name,
+                query: search.query,
+                folder: search.folder,
+                tag: search.tag,
+                kind: search.kind
+            )
+        )
+        return SavedSearchEntry(
+            id: saved.id,
+            name: saved.name,
+            query: saved.query,
+            folder: saved.folder,
+            tag: saved.tag,
+            kind: saved.kind
+        )
+    }
+
+    func deleteSavedSearch(id: String) throws {
+        try library.deleteSavedSearch(id: id)
+    }
+
     func preview(of path: String) -> String? {
         guard path.lowercased().hasSuffix(".md") else { return nil }
         let url = root.appendingPathComponent(path)

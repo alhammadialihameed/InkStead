@@ -692,6 +692,15 @@ final class MarkdownEditorModel {
         }
     }
 
+    /// Re-reads the note after a core-level edit (such as renaming, merging or removing a tag).
+    func reloadFromNote() {
+        do {
+            try reopen(at: try library.item(path))
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
     private func reopen(at entry: LibraryEntry) throws {
         let reopened = try library.openNote(entry.path)
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))

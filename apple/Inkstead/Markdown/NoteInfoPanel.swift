@@ -29,6 +29,9 @@ struct NoteInfoPanel: View {
     @State private var newKey = ""
     @State private var newValue = ""
     @State private var newTag = ""
+    @State private var renamingTag: String?
+    @State private var renameTagText = ""
+    @State private var mergingTag: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -84,6 +87,41 @@ struct NoteInfoPanel: View {
             ],
             field: AnyView(InkTextField(Text("Tag"), text: $newTag).textInputAutocapitalization(.never))
         )
+        .inkAlert(
+            Text("Rename tag"),
+            isPresented: Binding(get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } }),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { renamingTag = nil },
+                InkAlertAction(Text("Rename")) {
+                    guard let oldTag = renamingTag else { return }
+                    renamingTag = nil
+                    model.saveNow()
+                    if store.renameTag(oldTag, to: renameTagText) != nil {
+                        model.reloadFromNote()
+                        reload += 1
+                    }
+                },
+            ],
+            field: AnyView(
+                InkTextField(Text("Tag"), text: $renameTagText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            )
+        )
+        .sheet(isPresented: Binding(get: { mergingTag != nil }, set: { if !$0 { mergingTag = nil } })) {
+            if let sourceTag = mergingTag {
+                MergeTagSheet(sourceTag: sourceTag) { destination in
+                    mergingTag = nil
+                    model.saveNow()
+                    if store.mergeTags(from: sourceTag, into: destination) != nil {
+                        model.reloadFromNote()
+                        reload += 1
+                    }
+                }
+                .environment(store)
+                .inkThemed()
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown.infoPanel")
     }
@@ -273,7 +311,33 @@ struct NoteInfoPanel: View {
             .padding(.top, Tokens.Spacing.s1)
         WordFlow(spacing: 6, lineSpacing: 6) {
             ForEach(tags, id: \.self) { tag in
+                let cleanTag = TagActions.clean(tag)
                 TagChip(tag: tag)
+                    .contextMenu {
+                        InkMenuItemButton {
+                            renameTagText = cleanTag
+                            renamingTag = cleanTag
+                        } label: {
+                            Label("Rename tag…", systemImage: "pencil")
+                        }
+                        if !TagActions.mergeTargets(for: cleanTag, from: store.tags).isEmpty {
+                            InkMenuItemButton {
+                                mergingTag = cleanTag
+                            } label: {
+                                Label("Merge tags…", systemImage: "arrow.triangle.merge")
+                            }
+                        }
+                        Divider()
+                        InkMenuItemButton(role: .destructive) {
+                            model.saveNow()
+                            if store.removeTag(cleanTag, fromNote: model.path) {
+                                model.reloadFromNote()
+                                reload += 1
+                            }
+                        } label: {
+                            Label("Remove from this note", systemImage: "minus.circle")
+                        }
+                    }
             }
             addButton(Text("Add tag"), id: "info.addTag") { addingTag = true }
         }

@@ -183,6 +183,24 @@ struct TagInfo: Hashable, Identifiable {
     var id: String { tag }
 }
 
+/// Result of renaming or merging a tag across accessible Markdown notes.
+struct TagOperationResult: Hashable {
+    var changedNotes: Int
+    /// Every locked note is counted because its tags cannot be checked.
+    var skippedLockedNotes: Int
+}
+
+/// A saved search (smart folder) persisted in the library settings CRDT.
+struct SavedSearchEntry: Identifiable, Hashable {
+    /// Empty when creating a search; keep the assigned id when updating it.
+    var id: String
+    var name: String
+    var query: String
+    var folder: String?
+    var tag: String?
+    var kind: String?
+}
+
 // MARK: - Backends
 
 /// The library API of M2. Every method may be called from a background thread.
@@ -222,6 +240,12 @@ protocol FolderBackend: AnyObject {
     func resolveLink(_ target: String, from path: String) throws -> String?
     func tags() throws -> [TagInfo]
     func items(withTag tag: String) throws -> [LibraryEntry]
+    func renameTag(_ oldTag: String, to newTag: String) throws -> TagOperationResult
+    func mergeTags(from sourceTag: String, into targetTag: String) throws -> TagOperationResult
+    @discardableResult func removeTag(_ tag: String, fromNote path: String) throws -> Bool
+    func listSavedSearches() throws -> [SavedSearchEntry]
+    func saveSearch(_ search: SavedSearchEntry) throws -> SavedSearchEntry
+    func deleteSavedSearch(id: String) throws
 
     /// The first lines of a note's text, for its tile. Nil for other kinds.
     func preview(of path: String) -> String?
