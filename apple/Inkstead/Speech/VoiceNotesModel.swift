@@ -14,7 +14,12 @@ final class VoiceNotesModel {
     /// Transcripts with word times, by audio path, loaded on play.
     private(set) var transcripts: [String: InkTranscript] = [:]
     private(set) var isLoaded = false
+    var searchQuery = ""
     var notice: String?
+
+    var trimmedSearchQuery: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     @ObservationIgnored let library: SpeechLibraryBackend
     @ObservationIgnored let backend: LibraryBackend
@@ -173,11 +178,66 @@ final class VoiceNotesModel {
 
     // MARK: Days
 
+    /// The messages filtered by `searchQuery` across transcript text, date, conversation title, and folder.
+    var filteredMessages: [InkVoiceMessage] {
+        let title = currentConversation.map { $0.isInbox ? SpeechL10n.tr("Inbox") : $0.title } ?? ""
+        return Self.filter(
+            messages: messages,
+            query: searchQuery,
+            conversationTitle: title,
+            conversationPath: current
+        )
+    }
+
+    /// Pure voice-note search filter: matches transcript/body text, localized date/day label,
+    /// conversation title, and folder path.
+    static func filter(
+        messages: [InkVoiceMessage],
+        query: String,
+        conversationTitle: String,
+        conversationPath: String,
+        now: Date = Date()
+    ) -> [InkVoiceMessage] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return messages }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        if conversationTitle.range(of: needle, options: options) != nil
+            || conversationPath.range(of: needle, options: options) != nil {
+            return messages
+        }
+        let calendar = Calendar.current
+        let isoFormatter = DateFormatter()
+        isoFormatter.calendar = calendar
+        isoFormatter.locale = Locale(identifier: "en_US_POSIX")
+        isoFormatter.dateFormat = "yyyy-MM-dd"
+        let displayFormatter = DateFormatter()
+        displayFormatter.locale = AppSettings.shared.locale
+        displayFormatter.dateStyle = .medium
+        displayFormatter.timeStyle = .none
+        return messages.filter { message in
+            if message.text.range(of: needle, options: options) != nil { return true }
+            let day = calendar.startOfDay(for: message.date)
+            if dayTitle(day, now: now).range(of: needle, options: options) != nil { return true }
+            if isoFormatter.string(from: message.date).range(of: needle, options: options) != nil { return true }
+            if displayFormatter.string(from: message.date).range(of: needle, options: options) != nil { return true }
+            return false
+        }
+    }
+
     /// The messages grouped by local day, oldest first.
     var days: [(day: Date, messages: [InkVoiceMessage])] {
+        Self.groupedByDay(messages)
+    }
+
+    /// The search-filtered messages grouped by local day, oldest first.
+    var filteredDays: [(day: Date, messages: [InkVoiceMessage])] {
+        Self.groupedByDay(filteredMessages)
+    }
+
+    private static func groupedByDay(_ list: [InkVoiceMessage]) -> [(day: Date, messages: [InkVoiceMessage])] {
         let calendar = Calendar.current
         var out: [(day: Date, messages: [InkVoiceMessage])] = []
-        for message in messages.sorted(by: { $0.atMs < $1.atMs }) {
+        for message in list.sorted(by: { $0.atMs < $1.atMs }) {
             let day = calendar.startOfDay(for: message.date)
             if out.last?.day == day {
                 out[out.count - 1].messages.append(message)
@@ -190,8 +250,11 @@ final class VoiceNotesModel {
 
     static func dayTitle(_ day: Date, now: Date = Date()) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return SpeechL10n.tr("Today") }
-        if calendar.isDateInYesterday(day) { return SpeechL10n.tr("Yesterday") }
+        if calendar.isDate(day, inSameDayAs: now) { return SpeechL10n.tr("Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(day, inSameDayAs: yesterday) {
+            return SpeechL10n.tr("Yesterday")
+        }
         let formatter = DateFormatter()
         formatter.locale = AppSettings.shared.locale
         formatter.setLocalizedDateFormatFromTemplate(calendar.isDate(day, equalTo: now, toGranularity: .year) ? "EEEEMMMMd" : "yMMMMd")

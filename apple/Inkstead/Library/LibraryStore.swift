@@ -98,6 +98,12 @@ final class LibraryStore {
     var sectionRequest: LibrarySection?
     /// A saved search to open in Search (flow 5).
     var searchRequest: SavedSearchEntry?
+    /// A command triggered from the Quick switcher for the active editor (flow 5).
+    struct QuickCommandRequest: Equatable {
+        let id = UUID()
+        let command: QuickSwitcherCommand
+    }
+    var quickCommandRequest: QuickCommandRequest?
     /// A place asked for while the open items cover the library (A5-2: Free up space leaves a notebook for the
     /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
     /// closing.
@@ -551,6 +557,41 @@ final class LibraryStore {
     func openSavedSearch(_ search: SavedSearchEntry) {
         searchRequest = search
         sectionRequest = .search
+    }
+
+    /// Opens the full Search view pre-filled with `query` (from Quick switcher, flow 5).
+    func openSearch(query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        searchRequest = SavedSearchEntry(id: "", name: "", query: trimmed, folder: nil, tag: nil, kind: nil)
+        showAfterClosing(.search) {}
+    }
+
+    /// Executes a Quick switcher command (flow 5).
+    func runQuickCommand(_ command: QuickSwitcherCommand) {
+        switch command {
+        case .darkTheme:
+            let next: AppTheme = AppSettings.shared.theme == .dark ? .light : .dark
+            AppSettings.shared.setTheme(next)
+            show(next == .dark ? L10n.tr("Dark theme on.") : L10n.tr("Light theme on."))
+        case .startRecording:
+            if presented != nil {
+                quickCommandRequest = QuickCommandRequest(command: .startRecording)
+            } else {
+                sectionRequest = .voiceNotes
+            }
+        case .exportPDF:
+            if presented != nil {
+                quickCommandRequest = QuickCommandRequest(command: .exportPDF)
+            } else {
+                show(L10n.tr("Open a notebook or note first to export as PDF."))
+            }
+        case .summarizeNotebook:
+            if presented != nil {
+                quickCommandRequest = QuickCommandRequest(command: .summarizeNotebook)
+            } else {
+                show(L10n.tr("Open a notebook or note first to summarize it."))
+            }
+        }
     }
 
     nonisolated static func cleanTagInput(_ raw: String) -> String {

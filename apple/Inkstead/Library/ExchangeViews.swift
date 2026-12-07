@@ -668,6 +668,7 @@ struct EncryptedArchivePasswordSheet: View {
     var initialError: String? = nil
     let onSubmit: (String) async -> String?
     let onCancel: () -> Void
+    var onSkip: (() -> Void)? = nil
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
@@ -708,6 +709,19 @@ struct EncryptedArchivePasswordSheet: View {
                         Text(verbatim: error)
                             .foregroundStyle(colors.danger)
                             .accessibilityIdentifier("import.encrypted.error")
+                    }
+                }
+                if let onSkip {
+                    Section {
+                        InkButton("I don't know it", variant: .quiet) {
+                            onSkip()
+                        }
+                        .disabled(isChecking)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("import.encrypted.skip")
+                    } footer: {
+                        Text("Skips this archive and continues importing the rest.")
+                            .foregroundStyle(colors.onSurfaceMuted)
                     }
                 }
             }

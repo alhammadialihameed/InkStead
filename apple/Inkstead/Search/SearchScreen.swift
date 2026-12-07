@@ -57,8 +57,220 @@ enum SearchKindFilter: String, CaseIterable, Identifiable {
     }
 }
 
+/// Date filter for Search (flow 5): presets plus a custom date range.
+enum SearchDateFilter: Equatable, Hashable {
+    case any
+    case openedLast7Days
+    case createdLast7Days
+    case createdLast30Days
+    case custom(start: Date, end: Date)
+
+    var isActive: Bool { self != .any }
+
+    var title: String {
+        switch self {
+        case .any: return SearchL10n.tr("Date")
+        case .openedLast7Days: return SearchL10n.tr("Opened in the last 7 days")
+        case .createdLast7Days: return SearchL10n.tr("Created in the last 7 days")
+        case .createdLast30Days: return SearchL10n.tr("Created in the last 30 days")
+        case .custom(let start, let end):
+            let formatter = DateFormatter()
+            formatter.locale = AppSettings.shared.locale
+            formatter.dateStyle = .short
+            formatter.timeStyle = .none
+            return "\(formatter.string(from: min(start, end))) – \(formatter.string(from: max(start, end)))"
+        }
+    }
+
+    var token: String? {
+        switch self {
+        case .any: return nil
+        case .openedLast7Days: return "opened-7d"
+        case .createdLast7Days: return "created-7d"
+        case .createdLast30Days: return "created-30d"
+        case .custom(let start, let end):
+            let low = Self.isoString(min(start, end))
+            let high = Self.isoString(max(start, end))
+            return "\(low)..\(high)"
+        }
+    }
+
+    init?(token: String) {
+        switch token {
+        case "opened-7d": self = .openedLast7Days
+        case "created-7d": self = .createdLast7Days
+        case "created-30d": self = .createdLast30Days
+        default:
+            let parts = token.components(separatedBy: "..")
+            guard parts.count == 2,
+                  let start = Self.parseISO(parts[0]),
+                  let end = Self.parseISO(parts[1]) else { return nil }
+            self = .custom(start: start, end: end)
+        }
+    }
+
+    func matches(entry: LibraryEntry, now: Date = .now, calendar: Calendar = .current) -> Bool {
+        switch self {
+        case .any:
+            return true
+        case .openedLast7Days:
+            guard let cutoff = calendar.date(byAdding: .day, value: -7, to: now) else { return true }
+            return entry.modified >= cutoff
+        case .createdLast7Days:
+            guard let cutoff = calendar.date(byAdding: .day, value: -7, to: now) else { return true }
+            return entry.created >= cutoff
+        case .createdLast30Days:
+            guard let cutoff = calendar.date(byAdding: .day, value: -30, to: now) else { return true }
+            return entry.created >= cutoff
+        case .custom(let start, let end):
+            let low = calendar.startOfDay(for: min(start, end))
+            let highStart = calendar.startOfDay(for: max(start, end))
+            guard let high = calendar.date(byAdding: .day, value: 1, to: highStart) else { return true }
+            let modInRange = entry.modified >= low && entry.modified < high
+            let createdInRange = entry.created >= low && entry.created < high
+            return modInRange || createdInRange
+        }
+    }
+
+    static func isoString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    static func parseISO(_ raw: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: raw.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// Pure client-side filtering for Date, Color, and Titles only on search hits (flow 5).
+struct SearchFilterSet: Equatable {
+    var folder: String?
+    var tag: String?
+    var kind: SearchKindFilter = .all
+    var date: SearchDateFilter = .any
+    var color: FolderColor?
+    var titlesOnly = false
+
+    var hasAnyFilter: Bool {
+        folder != nil || tag != nil || kind != .all || date.isActive || color != nil || titlesOnly
+    }
+
+    var hasClientOnlyFilter: Bool {
+        date.isActive || color != nil || titlesOnly
+    }
+
+    func filterHits(
+        _ hits: [InkSourceHit],
+        query: String,
+        entriesByPath: [String: LibraryEntry],
+        folderColors: [String: String],
+        now: Date = .now
+    ) -> [InkSourceHit] {
+        var current = hits
+        if titlesOnly {
+            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let directTitle = current.filter { $0.source == .title }
+            if !directTitle.isEmpty || trimmed.isEmpty {
+                current = directTitle
+            } else {
+                var seen: Set<String> = []
+                current = current.filter { hit in
+                    guard seen.insert(hit.path).inserted else { return false }
+                    return hit.title.range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                }
+            }
+        }
+        if date.isActive {
+            current = current.filter { hit in
+                guard let entry = entriesByPath[hit.path] else { return false }
+                return date.matches(entry: entry, now: now)
+            }
+        }
+        if let color {
+            current = current.filter { hit in
+                Self.resolvedColor(for: hit.path, entriesByPath: entriesByPath, folderColors: folderColors) == color.rawValue
+            }
+        }
+        return current
+    }
+
+    /// Resolves an item's color directly or from its nearest colored ancestor folder.
+    static func resolvedColor(
+        for path: String,
+        entriesByPath: [String: LibraryEntry],
+        folderColors: [String: String]
+    ) -> String? {
+        if let own = entriesByPath[path]?.color, !own.isEmpty {
+            return own
+        }
+        let parent = LibraryPath.parent(path)
+        guard !parent.isEmpty else { return nil }
+        for ancestor in LibraryPath.ancestors(parent).reversed() where !ancestor.isEmpty {
+            if let folderColor = folderColors[ancestor], !folderColor.isEmpty {
+                return folderColor
+            }
+        }
+        return nil
+    }
+}
+
 /// Pure helpers for building, summarizing and applying saved searches (smart folders, flow 5).
 enum SavedSearchQuery {
+    struct ParsedQuery: Equatable {
+        var baseQuery: String
+        var date: SearchDateFilter
+        var color: FolderColor?
+        var titlesOnly: Bool
+    }
+
+    static func extractExtendedFilters(from rawQuery: String) -> ParsedQuery {
+        var date: SearchDateFilter = .any
+        var color: FolderColor?
+        var titlesOnly = false
+        var remaining: [String] = []
+        for token in rawQuery.split(whereSeparator: \.isWhitespace).map(String.init) {
+            if token.lowercased() == "in:title" {
+                titlesOnly = true
+            } else if token.lowercased().hasPrefix("date:"),
+                      let parsed = SearchDateFilter(token: String(token.dropFirst(5))) {
+                date = parsed
+            } else if token.lowercased().hasPrefix("color:"),
+                      let parsed = FolderColor(rawValue: String(token.dropFirst(6)).lowercased()) {
+                color = parsed
+            } else {
+                remaining.append(token)
+            }
+        }
+        return ParsedQuery(
+            baseQuery: remaining.joined(separator: " "),
+            date: date,
+            color: color,
+            titlesOnly: titlesOnly
+        )
+    }
+
+    static func encodeQuery(
+        baseQuery: String,
+        date: SearchDateFilter = .any,
+        color: FolderColor? = nil,
+        titlesOnly: Bool = false
+    ) -> String {
+        var parts: [String] = []
+        let trimmed = baseQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { parts.append(trimmed) }
+        if let dateToken = date.token { parts.append("date:\(dateToken)") }
+        if let color { parts.append("color:\(color.rawValue)") }
+        if titlesOnly { parts.append("in:title") }
+        return parts.joined(separator: " ")
+    }
+
     static func coreQuery(
         query: String,
         kind: SearchKindFilter,
@@ -66,7 +278,8 @@ enum SavedSearchQuery {
         tag: String? = nil
     ) -> String {
         var parts: [String] = []
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsed = extractExtendedFilters(from: query)
+        let trimmed = parsed.baseQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { parts.append(trimmed) }
         if let folder = cleanOptional(folder) {
             let escaped = folder.contains(" ") ? "\"\(folder)\"" : folder
@@ -96,12 +309,15 @@ enum SavedSearchQuery {
         query: String,
         kind: SearchKindFilter,
         folder: String? = nil,
-        tag: String? = nil
+        tag: String? = nil,
+        date: SearchDateFilter = .any,
+        color: FolderColor? = nil,
+        titlesOnly: Bool = false
     ) -> SavedSearchEntry {
         SavedSearchEntry(
             id: id,
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            query: query.trimmingCharacters(in: .whitespacesAndNewlines),
+            query: encodeQuery(baseQuery: query, date: date, color: color, titlesOnly: titlesOnly),
             folder: cleanOptional(folder),
             tag: cleanOptional(tag.map(TagActions.clean)),
             kind: kindValue(for: kind)
@@ -110,13 +326,17 @@ enum SavedSearchQuery {
 
     static func summary(for search: SavedSearchEntry) -> String {
         var parts: [String] = []
-        let trimmed = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsed = extractExtendedFilters(from: search.query)
+        let trimmed = parsed.baseQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { parts.append(trimmed) }
         if let folder = cleanOptional(search.folder) { parts.append(folder) }
         if let tag = cleanOptional(search.tag.map(TagActions.clean)) { parts.append("#" + tag) }
         if let rawKind = search.kind, let filter = SearchKindFilter(rawValue: rawKind), filter != .all {
             parts.append(filter.summaryTitle)
         }
+        if parsed.date.isActive { parts.append(parsed.date.title) }
+        if let color = parsed.color { parts.append(color.title) }
+        if parsed.titlesOnly { parts.append(SearchL10n.tr("Titles only")) }
         return parts.joined(separator: " · ")
     }
 
@@ -227,6 +447,13 @@ struct SearchScreen: View {
     @State private var kind = SearchKindFilter.all
     @State private var folderFilter: String?
     @State private var tagFilter: String?
+    @State private var dateFilter = SearchDateFilter.any
+    @State private var colorFilter: FolderColor?
+    @State private var titlesOnly = false
+    @State private var showsCustomDates = false
+    @State private var availableFolders: [LibraryEntry] = []
+    @State private var entriesByPath: [String: LibraryEntry] = [:]
+    @State private var folderColors: [String: String] = [:]
     @State private var tab = SearchSourceTab.all
     @State private var results = InkSearchResults.empty
     @State private var searchedQuery = ""
@@ -242,13 +469,32 @@ struct SearchScreen: View {
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var filterSet: SearchFilterSet {
+        SearchFilterSet(
+            folder: folderFilter,
+            tag: tagFilter,
+            kind: kind,
+            date: dateFilter,
+            color: colorFilter,
+            titlesOnly: titlesOnly
+        )
+    }
+
     private var effectiveQuery: String {
         SavedSearchQuery.coreQuery(query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter)
     }
 
-    private var hasActiveSearch: Bool { !effectiveQuery.isEmpty }
+    private var searchKey: String {
+        SavedSearchQuery.encodeQuery(baseQuery: effectiveQuery, date: dateFilter, color: colorFilter, titlesOnly: titlesOnly)
+    }
 
-    private var shownHits: [InkSourceHit] { results.hits.filter { tab.contains($0.source) } }
+    private var hasActiveSearch: Bool { !trimmed.isEmpty || filterSet.hasAnyFilter }
+
+    private var filteredHits: [InkSourceHit] {
+        filterSet.filterHits(results.hits, query: trimmed, entriesByPath: entriesByPath, folderColors: folderColors)
+    }
+
+    private var shownHits: [InkSourceHit] { filteredHits.filter { tab.contains($0.source) } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -262,13 +508,24 @@ struct SearchScreen: View {
         // The page shows "Search" itself, large, with the count beside it.
         .toolbar(removing: .title)
         // Pages the background queue reads (HandwritingQueue.swift) fill in as they finish.
-        .task(id: "\(query)|\(kind.rawValue)|\(folderFilter ?? "")|\(tagFilter ?? "")|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
+        .task(id: "\(searchKey)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
             await runSearch()
+        }
+        .task(id: store.revision) {
+            await loadFolders()
         }
         .onChange(of: store.searchRequest, initial: true) { _, requested in
             guard let requested else { return }
             store.searchRequest = nil
             applySavedSearch(requested)
+        }
+        .sheet(isPresented: $showsCustomDates) {
+            CustomDateRangeSheet(current: dateFilter) { chosen in
+                dateFilter = chosen
+                showsCustomDates = false
+            }
+            .inkThemed()
+            .presentationSizing(.form)
         }
         .inkAlert(
             Text(search: "Save search"),
@@ -281,7 +538,10 @@ struct SearchScreen: View {
                         query: trimmed,
                         kind: kind,
                         folder: folderFilter,
-                        tag: tagFilter
+                        tag: tagFilter,
+                        date: dateFilter,
+                        color: colorFilter,
+                        titlesOnly: titlesOnly
                     )
                     if store.saveSearch(entry) != nil {
                         saveSearchName = ""
@@ -324,14 +584,19 @@ struct SearchScreen: View {
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if hasActiveSearch, searchedQuery == effectiveQuery {
+                if hasActiveSearch, searchedQuery == searchKey {
                     Text(verbatim: SearchL10n.format("%lld results", shownHits.count) + " " + SearchL10n.format("in %lld items", SearchGroup.group(shownHits).count))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
                 if hasActiveSearch {
                     InkButton(SearchL10n.tr("Save search"), variant: .secondary) {
-                        saveSearchName = trimmed.isEmpty ? SavedSearchQuery.summary(for: SavedSearchQuery.entry(name: "", query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter)) : trimmed
+                        saveSearchName = trimmed.isEmpty
+                            ? SavedSearchQuery.summary(for: SavedSearchQuery.entry(
+                                name: "", query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter,
+                                date: dateFilter, color: colorFilter, titlesOnly: titlesOnly
+                            ))
+                            : trimmed
                         savingSearch = true
                     }
                     .controlSize(.small)
@@ -350,21 +615,13 @@ struct SearchScreen: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
 
-            // Kind beside the source tabs when both fit; else on its own row under the tabs, which scroll
-            // sideways, so it isn't carried off the screen with them (batch 11, largest size and Arabic).
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    sourceTabs
-                    kindMenu
-                }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        sourceTabs
-                    }
-                    kindMenu
-                }
+            ScrollView(.horizontal, showsIndicators: false) {
+                sourceTabs
             }
-            if folderFilter != nil || tagFilter != nil {
+            ScrollView(.horizontal, showsIndicators: false) {
+                filterBar
+            }
+            if filterSet.hasAnyFilter {
                 activeFilterChips
             }
             IndexBanner()
@@ -386,10 +643,10 @@ struct SearchScreen: View {
     private var sourceTabs: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             ForEach(SearchSourceTab.allCases) { source in
-                let count = source.count(in: results.hits)
+                let count = source.count(in: filteredHits)
                 FilterChip(
-                    title: source.title, count: trimmed.isEmpty ? nil : count,
-                    isOn: tab == source, isDimmed: source != .all && count == 0 && !trimmed.isEmpty
+                    title: source.title, count: !hasActiveSearch ? nil : count,
+                    isOn: tab == source, isDimmed: source != .all && count == 0 && hasActiveSearch
                 ) {
                     tab = source
                 }
@@ -398,6 +655,183 @@ struct SearchScreen: View {
         }
         .padding(Tokens.Spacing.s1)
         .background(RoundedRectangle(cornerRadius: 13).fill(colors.surfaceSunken))
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            kindMenu
+            folderMenu
+            tagMenu
+            dateMenu
+            colorMenu
+            titlesOnlyChip
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var folderMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton {
+                folderFilter = nil
+            } label: {
+                Label(SearchL10n.tr("All folders"), systemImage: folderFilter == nil ? "checkmark" : "folder")
+            }
+            if !availableFolders.isEmpty { Divider() }
+            ForEach(availableFolders) { folder in
+                InkMenuItemButton {
+                    folderFilter = folder.path
+                } label: {
+                    Label {
+                        Text(verbatim: folder.path.split(separator: "/").joined(separator: " › "))
+                    } icon: {
+                        Image(systemName: folderFilter == folder.path ? "checkmark" : "folder")
+                    }
+                }
+            }
+        } label: {
+            filterPillLabel(
+                title: folderFilter.map { LibraryPath.lastComponent($0) } ?? SearchL10n.tr("Folder"),
+                systemImage: "folder",
+                isActive: folderFilter != nil
+            )
+        }
+        .accessibilityIdentifier("search.filter.folderMenu")
+    }
+
+    private var tagMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton {
+                tagFilter = nil
+            } label: {
+                Label(SearchL10n.tr("All tags"), systemImage: tagFilter == nil ? "checkmark" : "tag")
+            }
+            if !store.tags.isEmpty { Divider() }
+            ForEach(store.tags) { tag in
+                InkMenuItemButton {
+                    tagFilter = tag.tag
+                } label: {
+                    Label {
+                        Text(verbatim: "#" + tag.tag)
+                    } icon: {
+                        Image(systemName: tagFilter == tag.tag ? "checkmark" : "tag")
+                    }
+                }
+            }
+        } label: {
+            filterPillLabel(
+                title: tagFilter.map { "#" + TagActions.clean($0) } ?? SearchL10n.tr("Tag"),
+                systemImage: "tag",
+                isActive: tagFilter != nil
+            )
+        }
+        .accessibilityIdentifier("search.filter.tagMenu")
+    }
+
+    private var dateMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton { dateFilter = .any } label: {
+                Label(SearchL10n.tr("Any date"), systemImage: dateFilter == .any ? "checkmark" : "calendar")
+            }
+            InkMenuItemButton { dateFilter = .openedLast7Days } label: {
+                Label(SearchL10n.tr("Opened in the last 7 days"), systemImage: dateFilter == .openedLast7Days ? "checkmark" : "clock")
+            }
+            InkMenuItemButton { dateFilter = .createdLast7Days } label: {
+                Label(SearchL10n.tr("Created in the last 7 days"), systemImage: dateFilter == .createdLast7Days ? "checkmark" : "calendar.badge.plus")
+            }
+            InkMenuItemButton { dateFilter = .createdLast30Days } label: {
+                Label(SearchL10n.tr("Created in the last 30 days"), systemImage: dateFilter == .createdLast30Days ? "checkmark" : "calendar")
+            }
+            Divider()
+            InkMenuItemButton { showsCustomDates = true } label: {
+                Label(SearchL10n.tr("Choose dates…"), systemImage: "calendar.badge.clock")
+            }
+        } label: {
+            filterPillLabel(
+                title: dateFilter.title,
+                systemImage: "calendar",
+                isActive: dateFilter.isActive
+            )
+        }
+        .accessibilityIdentifier("search.filter.dateMenu")
+    }
+
+    private var colorMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton { colorFilter = nil } label: {
+                Label(SearchL10n.tr("Any color"), systemImage: colorFilter == nil ? "checkmark" : "paintpalette")
+            }
+            Divider()
+            ForEach(FolderColor.allCases) { color in
+                InkMenuItemButton { colorFilter = color } label: {
+                    Label {
+                        Text(verbatim: color.title)
+                    } icon: {
+                        Image(systemName: colorFilter == color ? "checkmark.circle.fill" : "circle.fill")
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: Tokens.Spacing.s1) {
+                if let colorFilter {
+                    Circle()
+                        .fill(colorFilter.color)
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                    Text(verbatim: colorFilter.title)
+                } else {
+                    Image(systemName: "paintpalette")
+                        .font(.caption)
+                    Text(search: "Color")
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(colorFilter == nil ? colors.onSurface : colors.onAccentContainer)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(colorFilter == nil ? colors.surfaceRaised : colors.accentContainer))
+            .overlay(Capsule().strokeBorder(colorFilter == nil ? colors.outlineStrong : colors.accent, lineWidth: 1))
+        }
+        .accessibilityIdentifier("search.filter.colorMenu")
+    }
+
+    private var titlesOnlyChip: some View {
+        InkTapArea {
+            titlesOnly.toggle()
+        } label: {
+            HStack(spacing: Tokens.Spacing.s1) {
+                Image(systemName: "textformat")
+                    .font(.caption)
+                Text(search: "Titles only")
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(titlesOnly ? colors.onAccentContainer : colors.onSurface)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(titlesOnly ? colors.accentContainer : colors.surfaceRaised))
+            .overlay(Capsule().strokeBorder(titlesOnly ? colors.accent : colors.outlineStrong, lineWidth: 1))
+        }
+        .accessibilityAddTraits(titlesOnly ? .isSelected : [])
+        .accessibilityIdentifier("search.filter.titlesOnly")
+    }
+
+    private func filterPillLabel(title: String, systemImage: String, isActive: Bool) -> some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            Image(systemName: systemImage)
+                .font(.caption)
+            Text(verbatim: title)
+                .lineLimit(1)
+            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s1)
+        .frame(minHeight: 32)
+        .background(Capsule().fill(isActive ? colors.accentContainer : colors.surfaceRaised))
+        .overlay(Capsule().strokeBorder(isActive ? colors.accent : colors.outlineStrong, lineWidth: 1))
     }
 
     private var kindMenu: some View {
@@ -425,7 +859,7 @@ struct SearchScreen: View {
             .padding(.vertical, Tokens.Spacing.s1)
             .frame(minHeight: 32)
             .background(Capsule().fill(kind == .all ? colors.surfaceRaised : colors.accentContainer))
-            .overlay(Capsule().strokeBorder(kind == .all ? colors.outline : Color.clear, lineWidth: 1))
+            .overlay(Capsule().strokeBorder(kind == .all ? colors.outlineStrong : colors.accent, lineWidth: 1))
         }
         .accessibilityIdentifier("search.kind")
     }
@@ -482,15 +916,37 @@ struct SearchScreen: View {
     }
 
     private var activeFilterChips: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            if let folder = folderFilter {
-                removableFilterChip(title: folder, systemImage: "folder", id: "search.filter.folder") {
-                    folderFilter = nil
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                if kind != .all {
+                    removableFilterChip(title: kind.summaryTitle, systemImage: "doc", id: "search.filter.kind") {
+                        kind = .all
+                    }
                 }
-            }
-            if let tag = tagFilter {
-                removableFilterChip(title: "#" + TagActions.clean(tag), systemImage: "tag", id: "search.filter.tag") {
-                    tagFilter = nil
+                if let folder = folderFilter {
+                    removableFilterChip(title: folder, systemImage: "folder", id: "search.filter.folder") {
+                        folderFilter = nil
+                    }
+                }
+                if let tag = tagFilter {
+                    removableFilterChip(title: "#" + TagActions.clean(tag), systemImage: "tag", id: "search.filter.tag") {
+                        tagFilter = nil
+                    }
+                }
+                if dateFilter.isActive {
+                    removableFilterChip(title: dateFilter.title, systemImage: "calendar", id: "search.filter.date") {
+                        dateFilter = .any
+                    }
+                }
+                if let color = colorFilter {
+                    removableFilterChip(title: color.title, systemImage: "paintpalette", id: "search.filter.color") {
+                        colorFilter = nil
+                    }
+                }
+                if titlesOnly {
+                    removableFilterChip(title: SearchL10n.tr("Titles only"), systemImage: "textformat", id: "search.filter.titles") {
+                        titlesOnly = false
+                    }
                 }
             }
         }
@@ -512,6 +968,7 @@ struct SearchScreen: View {
             .padding(.vertical, Tokens.Spacing.s1)
             .frame(minHeight: 32)
             .background(Capsule().fill(colors.accentContainer))
+            .overlay(Capsule().strokeBorder(colors.accent, lineWidth: 1))
         }
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier(id)
@@ -521,10 +978,10 @@ struct SearchScreen: View {
     private var content: some View {
         if !hasActiveSearch {
             recentList
-        } else if shownHits.isEmpty, !isSearching, searchedQuery == effectiveQuery {
+        } else if shownHits.isEmpty, !isSearching, searchedQuery == searchKey {
             InkEmptyState(
                 systemImage: "magnifyingglass",
-                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", effectiveQuery)),
+                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", trimmed.isEmpty ? searchKey : effectiveQuery)),
                 message: Text(search: "Check the spelling, try another source tab, or remove a filter.")
             )
         } else {
@@ -658,10 +1115,14 @@ struct SearchScreen: View {
     }
 
     private func applySavedSearch(_ saved: SavedSearchEntry) {
-        query = saved.query
+        let parsed = SavedSearchQuery.extractExtendedFilters(from: saved.query)
+        query = parsed.baseQuery
         kind = SavedSearchQuery.kindFilter(for: saved.kind)
         folderFilter = saved.folder
         tagFilter = saved.tag
+        dateFilter = parsed.date
+        colorFilter = parsed.color
+        titlesOnly = parsed.titlesOnly
         tab = .all
         fieldFocused = false
     }
@@ -704,10 +1165,52 @@ struct SearchScreen: View {
         }
     }
 
+    private func loadFolders() async {
+        guard let backend = store.backend else {
+            availableFolders = []
+            return
+        }
+        let box = UncheckedSendable(backend)
+        let folders = await Task.detached(priority: .utility) { () -> [LibraryEntry] in
+            Self.collectFolders(in: "", backend: box.value)
+        }.value
+        guard !Task.isCancelled else { return }
+        availableFolders = folders
+    }
+
+    private nonisolated static func collectFolders(in folder: String, backend: LibraryBackend) -> [LibraryEntry] {
+        let entries = (try? backend.listFolder(folder, sort: SortSpec())) ?? []
+        var result: [LibraryEntry] = []
+        for entry in entries where entry.kind == .folder {
+            result.append(entry)
+            result.append(contentsOf: collectFolders(in: entry.path, backend: backend))
+        }
+        return result
+    }
+
+    private nonisolated static func collectAllItems(in folder: String, backend: LibraryBackend) -> ([LibraryEntry], [String: String]) {
+        let entries = (try? backend.listFolder(folder, sort: SortSpec())) ?? []
+        var items: [LibraryEntry] = []
+        var colors: [String: String] = [:]
+        for entry in entries {
+            if entry.kind == .folder {
+                if let c = entry.color, !c.isEmpty { colors[entry.path] = c }
+                let (childItems, childColors) = collectAllItems(in: entry.path, backend: backend)
+                items.append(contentsOf: childItems)
+                colors.merge(childColors) { _, new in new }
+            } else {
+                items.append(entry)
+            }
+        }
+        return (items, colors)
+    }
+
     private func runSearch() async {
         let coreQuery = effectiveQuery
-        guard !coreQuery.isEmpty, let backend = store.backend else {
+        let key = searchKey
+        guard hasActiveSearch, let backend = store.backend else {
             results = .empty
+            entriesByPath = [:]
             searchedQuery = ""
             return
         }
@@ -715,18 +1218,40 @@ struct SearchScreen: View {
         try? await Task.sleep(for: .milliseconds(80))
         guard !Task.isCancelled else { return }
         isSearching = true
-        let found = await Task.detached(priority: .userInitiated) { () -> InkSearchResults in
-            if let sources = backend as? SourceSearchBackend {
+        let box = UncheckedSendable(backend)
+        let (found, meta, fColors) = await Task.detached(priority: .userInitiated) { () -> (InkSearchResults, [String: LibraryEntry], [String: String]) in
+            let (allItems, folderColorMap) = Self.collectAllItems(in: "", backend: box.value)
+            var byPath: [String: LibraryEntry] = [:]
+            for item in allItems { byPath[item.path] = item }
+            if coreQuery.isEmpty {
+                let titleHits = allItems.map { item in
+                    InkSourceHit(
+                        path: item.path, title: item.shownName, kind: item.kind, source: .title,
+                        snippet: item.shownName, line: 0, page: nil, pageID: nil, target: nil,
+                        atMs: nil, endMs: nil, speaker: nil, boxes: [], likely: false
+                    )
+                }
+                return (InkSearchResults(hits: titleHits, pendingPages: 0), byPath, folderColorMap)
+            }
+            let searchResult: InkSearchResults
+            if let sources = box.value as? SourceSearchBackend {
                 var found = (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
                 // Words on a notebook's scans: on the page that carries them.
-                found.hits = NotebookPictureReader.place(found.hits, library: backend)
-                return found
+                found.hits = NotebookPictureReader.place(found.hits, library: box.value)
+                searchResult = found
+            } else {
+                searchResult = InkSearchResults(textHits: (try? box.value.search(coreQuery, limit: 200)) ?? [])
             }
-            return InkSearchResults(textHits: (try? backend.search(coreQuery, limit: 200)) ?? [])
+            for hit in searchResult.hits where byPath[hit.path] == nil {
+                if let entry = try? box.value.item(hit.path) { byPath[hit.path] = entry }
+            }
+            return (searchResult, byPath, folderColorMap)
         }.value
         guard !Task.isCancelled else { return }
         results = found
-        searchedQuery = coreQuery
+        entriesByPath = meta
+        folderColors = fColors
+        searchedQuery = key
         isSearching = false
     }
 }
@@ -909,5 +1434,89 @@ struct HighlightedSnippet: View {
             result.append(piece)
         }
         return result
+    }
+}
+
+/// Custom date range picker for Search (flow 5), using design-system inputs.
+private struct CustomDateRangeSheet: View {
+    let current: SearchDateFilter
+    let onApply: (SearchDateFilter) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
+    @State private var fromText = ""
+    @State private var toText = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    InkTextField(Text(search: "From (YYYY-MM-DD)"), text: $fromText, leftToRight: true)
+                        .accessibilityIdentifier("search.date.from")
+                    InkTextField(Text(search: "To (YYYY-MM-DD)"), text: $toText, leftToRight: true)
+                        .accessibilityIdentifier("search.date.to")
+                } header: {
+                    Text(search: "Date range")
+                } footer: {
+                    if let error {
+                        Text(verbatim: error)
+                            .foregroundStyle(colors.danger)
+                    } else {
+                        Text(search: "Enter dates as YYYY-MM-DD.")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                Section {
+                    InkButton(SearchL10n.tr("Last 14 days"), variant: .secondary) {
+                        applyPreset(days: 14)
+                    }
+                    .frame(maxWidth: .infinity)
+                    InkButton(SearchL10n.tr("Last 90 days"), variant: .secondary) {
+                        applyPreset(days: 90)
+                    }
+                    .frame(maxWidth: .infinity)
+                } header: {
+                    Text(search: "Quick ranges")
+                }
+            }
+            .navigationTitle(Text(search: "Choose dates"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton(SearchL10n.tr("Apply")) { submit() }
+                        .accessibilityIdentifier("search.date.apply")
+                }
+            }
+            .onAppear {
+                let now = Date()
+                if case .custom(let start, let end) = current {
+                    fromText = SearchDateFilter.isoString(start)
+                    toText = SearchDateFilter.isoString(end)
+                } else {
+                    let start = Calendar.current.date(byAdding: .day, value: -30, to: now) ?? now
+                    fromText = SearchDateFilter.isoString(start)
+                    toText = SearchDateFilter.isoString(now)
+                }
+            }
+        }
+    }
+
+    private func applyPreset(days: Int) {
+        let now = Date()
+        let start = Calendar.current.date(byAdding: .day, value: -days, to: now) ?? now
+        onApply(.custom(start: start, end: now))
+    }
+
+    private func submit() {
+        guard let start = SearchDateFilter.parseISO(fromText),
+              let end = SearchDateFilter.parseISO(toText) else {
+            error = SearchL10n.tr("Use the format YYYY-MM-DD for both dates.")
+            return
+        }
+        onApply(.custom(start: start, end: end))
     }
 }

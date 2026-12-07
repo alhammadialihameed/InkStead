@@ -78,10 +78,46 @@ protocol ExchangeBackend: AnyObject {
     func importAppExport(at path: String, into parent: String) throws -> ImportReport
 }
 
-/// Pure helpers for encrypted `.zip.age` library exports and imports.
+/// Pure helpers for encrypted `.zip.age` and password-protected `.zip` archives.
 enum EncryptedArchiveHelper {
     static func isEncryptedArchive(_ url: URL) -> Bool {
         url.lastPathComponent.lowercased().hasSuffix(".zip.age")
+    }
+
+    /// Detects a standard password-protected `.zip` archive by inspecting the
+    /// general-purpose bit flag (bit 0) of its local file headers.
+    static func isPasswordProtectedZip(_ url: URL) -> Bool {
+        guard url.pathExtension.lowercased() == "zip",
+              let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 4096), data.count >= 30 else { return false }
+        return isPasswordProtectedZipData(data)
+    }
+
+    /// Pure header check on raw ZIP bytes (for unit tests and file inspection).
+    static func isPasswordProtectedZipData(_ data: Data) -> Bool {
+        let bytes = [UInt8](data)
+        guard bytes.count >= 30 else { return false }
+        // Local file header signature: 0x04034b50 ("PK\x03\x04").
+        var offset = 0
+        while offset + 30 <= bytes.count {
+            guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
+                  bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
+                break
+            }
+            let flags = UInt16(bytes[offset + 6]) | (UInt16(bytes[offset + 7]) << 8)
+            if (flags & 0x0001) != 0 { return true }
+            let compressedSize = Int(UInt32(bytes[offset + 18])
+                | (UInt32(bytes[offset + 19]) << 8)
+                | (UInt32(bytes[offset + 20]) << 16)
+                | (UInt32(bytes[offset + 21]) << 24))
+            let nameLen = Int(UInt16(bytes[offset + 26]) | (UInt16(bytes[offset + 27]) << 8))
+            let extraLen = Int(UInt16(bytes[offset + 28]) | (UInt16(bytes[offset + 29]) << 8))
+            let next = offset + 30 + nameLen + extraLen + compressedSize
+            guard next > offset else { break }
+            offset = next
+        }
+        return false
     }
 
     enum ValidationError: Equatable {

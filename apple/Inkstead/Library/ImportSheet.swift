@@ -97,7 +97,13 @@ struct ImportSheet: View {
             if store.importRun == nil { oneNote?.signOut() }
         }
         .sheet(isPresented: $showHowTo) {
-            HowToExportView().inkThemed()
+            HowToExportView(onPDFOnly: {
+                showHowTo = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    pickFiles(.pdfOnly)
+                }
+            }).inkThemed()
         }
         .sheet(item: Binding(
             get: { store.importRun?.passwordRequest },
@@ -108,6 +114,18 @@ struct ImportSheet: View {
                 return nil
             } onCancel: {
                 store.importRun?.cancelPassword()
+            } onSkip: {
+                store.importRun?.skipPassword()
+            }
+            .inkThemed()
+            .presentationSizing(.form)
+        }
+        .sheet(item: Binding(
+            get: { store.importRun?.duplicateRequest },
+            set: { if $0 == nil { store.importRun?.resolveDuplicate(.skip, applyToRemaining: false) } }
+        )) { request in
+            ImportDuplicateSheet(request: request) { choice, applyToRemaining in
+                store.importRun?.resolveDuplicate(choice, applyToRemaining: applyToRemaining)
             }
             .inkThemed()
             .presentationSizing(.form)
@@ -1155,12 +1173,21 @@ private struct ImportSheetModifier: ViewModifier {
 
 /// "How to export from each app": every app of the sheet with its steps.
 struct HowToExportView: View {
+    var onPDFOnly: (() -> Void)? = nil
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         NavigationStack {
             List {
+                if let onPDFOnly {
+                    Section {
+                        InkButton("I only have PDFs", variant: .secondary, action: onPDFOnly)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("howTo.pdfOnly")
+                    }
+                }
                 ForEach(ImportApp.allCases) { app in
                     Section {
                         ForEach(Array(app.steps.enumerated()), id: \.offset) { index, line in
@@ -1194,5 +1221,80 @@ struct HowToExportView: View {
             }
         }
         .accessibilityIdentifier("import.howToSheet")
+    }
+}
+
+/// Flow 1: asks whether to skip or keep a copy when an imported item matches
+/// one already in the folder, with an option to apply the choice to remaining duplicates.
+private struct ImportDuplicateSheet: View {
+    let request: ImportRun.DuplicateRequest
+    let onDecide: (ImportDuplicateChoice, Bool) -> Void
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
+    @State private var applyToRemaining = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "doc.on.doc")
+                            .font(.title2)
+                            .foregroundStyle(colors.accent)
+                            .frame(width: badge, height: badge)
+                            .background(Circle().fill(colors.accentContainer))
+                            .accessibilityHidden(true)
+                        Text("“\(request.itemName)” is already here")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                        Text("A copy is already in “\(request.folderName)”. You can skip it or import a copy anyway.")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                }
+                if request.remainingDuplicates > 0 {
+                    Section {
+                        InkToggle(isOn: $applyToRemaining) {
+                            Text("Do the same for the other \(request.remainingDuplicates)")
+                                .font(.body)
+                                .foregroundStyle(colors.onSurface)
+                        }
+                        .tint(colors.accent)
+                        .accessibilityIdentifier("import.duplicate.applyAll")
+                    }
+                }
+                Section {
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        InkButton("Import anyway", variant: .primary) {
+                            onDecide(.importAnyway, applyToRemaining)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("import.duplicate.importAnyway")
+
+                        InkButton("Skip", variant: .secondary) {
+                            onDecide(.skip, applyToRemaining)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("import.duplicate.skip")
+                    }
+                    .padding(.vertical, Tokens.Spacing.s1)
+                }
+            }
+            .navigationTitle(Text("Duplicate item"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton("Skip") {
+                        onDecide(.skip, applyToRemaining)
+                    }
+                    .accessibilityIdentifier("import.duplicate.cancel")
+                }
+            }
+        }
+        .interactiveDismissDisabled(true)
     }
 }

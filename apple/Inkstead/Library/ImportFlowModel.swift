@@ -342,7 +342,9 @@ struct ImportSummary: Identifiable {
     /// From Goodnotes or Notability notebooks, PDFs and other files.
     static func make(
         app: ImportApp, folder: String, notebooks: [NotebookImportReport], files: [LibraryEntry],
-        exchange: [ImportReport], failed: [String]
+        exchange: [ImportReport], failed: [String],
+        skippedDuplicates: [String] = [],
+        skippedPassword: [String] = []
     ) -> ImportSummary {
         var tiles: [Tile] = []
         var issues: [Issue] = []
@@ -415,6 +417,24 @@ struct ImportSummary: Identifiable {
                 ))
             }
         }
+        if !skippedDuplicates.isEmpty {
+            let n = skippedDuplicates.count
+            issues.append(Issue(
+                id: "duplicates", icon: "doc.on.doc",
+                title: Text(verbatim: L10n.tr("Already in your library: \(n)")),
+                detail: Text(verbatim: skippedDuplicates.joined(separator: ", ")),
+                lines: [L10n.tr("Already in your library: \(n)")] + skippedDuplicates.map { "  " + $0 }
+            ))
+        }
+        if !skippedPassword.isEmpty {
+            let n = skippedPassword.count
+            issues.append(Issue(
+                id: "passwordSkipped", icon: "lock",
+                title: Text(verbatim: L10n.tr("Skipped password-protected archives: \(n)")),
+                detail: Text(verbatim: skippedPassword.joined(separator: ", ")),
+                lines: [L10n.tr("Skipped password-protected archives: \(n)")] + skippedPassword.map { "  " + $0 }
+            ))
+        }
         if !failed.isEmpty {
             let n = failed.count
             issues.append(Issue(
@@ -442,6 +462,26 @@ struct ImportSummary: Identifiable {
         case .folder: summary.appName = nil
         }
         return summary
+    }
+}
+
+/// What to do when an imported item matches one already in the target folder (flow 1).
+enum ImportDuplicateChoice: Equatable {
+    case skip
+    case importAnyway
+}
+
+/// Applies a user's duplicate decision to the current item and optionally to the rest of the batch.
+struct ImportDuplicateBatchState {
+    private(set) var rememberedChoice: ImportDuplicateChoice?
+
+    mutating func decision(
+        prompt: () async -> (ImportDuplicateChoice, Bool)
+    ) async -> ImportDuplicateChoice {
+        if let rememberedChoice { return rememberedChoice }
+        let (choice, applyToRemaining) = await prompt()
+        if applyToRemaining { rememberedChoice = choice }
+        return choice
     }
 }
 
@@ -516,17 +556,50 @@ final class ImportRun {
         }
     }
 
-    /// A password prompt waiting on the user for an encrypted `.zip.age` archive.
-    struct PasswordRequest: Identifiable {
+    /// A password prompt waiting on the user for an encrypted `.zip.age` or password-protected `.zip` archive.
+    struct PasswordRequest: Identifiable, Equatable {
         let id = UUID()
         let fileName: String
         var error: String?
     }
 
-    var passwordRequest: PasswordRequest?
-    private var passwordContinuation: CheckedContinuation<String?, Never>?
+    /// A duplicate prompt waiting on the user when an imported item already exists in the folder.
+    struct DuplicateRequest: Identifiable, Equatable {
+        let id = UUID()
+        let itemName: String
+        let folderName: String
+        let remainingDuplicates: Int
+    }
 
-    func requestPassword(for fileName: String, error: String?) async -> String? {
+    enum PasswordOutcome: Equatable {
+        case password(String)
+        case skipped
+        case cancelled
+    }
+
+    var passwordRequest: PasswordRequest?
+    private var passwordContinuation: CheckedContinuation<PasswordOutcome, Never>?
+
+    var duplicateRequest: DuplicateRequest?
+    private var duplicateContinuation: CheckedContinuation<(ImportDuplicateChoice, Bool), Never>?
+
+    private(set) var skippedDuplicates: [String] = []
+    private(set) var skippedPasswordArchives: [String] = []
+
+    /// True while the import is paused mid-way waiting for a duplicate or password decision.
+    var needsDecision: Bool { duplicateRequest != nil || passwordRequest != nil }
+
+    /// The active import banner's status text.
+    var bannerLabel: String {
+        needsDecision ? L10n.tr("Waiting for your choice") : Self.sidebarLabel(percent: percent)
+    }
+
+    /// The active import banner's button label: "Decide" when paused for input, "Show progress" otherwise.
+    var bannerActionTitle: String {
+        needsDecision ? L10n.tr("Decide") : L10n.tr("Show progress")
+    }
+
+    func requestPassword(for fileName: String, error: String?) async -> PasswordOutcome {
         passwordRequest = PasswordRequest(fileName: fileName, error: error)
         return await withCheckedContinuation { continuation in
             passwordContinuation = continuation
@@ -537,14 +610,65 @@ final class ImportRun {
         let continuation = passwordContinuation
         passwordContinuation = nil
         passwordRequest = nil
-        continuation?.resume(returning: password)
+        continuation?.resume(returning: .password(password))
+    }
+
+    func skipPassword() {
+        let continuation = passwordContinuation
+        passwordContinuation = nil
+        passwordRequest = nil
+        continuation?.resume(returning: .skipped)
     }
 
     func cancelPassword() {
         let continuation = passwordContinuation
         passwordContinuation = nil
         passwordRequest = nil
-        continuation?.resume(returning: nil)
+        continuation?.resume(returning: .cancelled)
+    }
+
+    func requestDuplicateDecision(
+        for itemName: String,
+        folderName: String,
+        remainingDuplicates: Int
+    ) async -> (ImportDuplicateChoice, Bool) {
+        duplicateRequest = DuplicateRequest(
+            itemName: itemName,
+            folderName: folderName,
+            remainingDuplicates: max(0, remainingDuplicates)
+        )
+        return await withCheckedContinuation { continuation in
+            duplicateContinuation = continuation
+        }
+    }
+
+    func resolveDuplicate(_ choice: ImportDuplicateChoice, applyToRemaining: Bool) {
+        let continuation = duplicateContinuation
+        duplicateContinuation = nil
+        duplicateRequest = nil
+        continuation?.resume(returning: (choice, applyToRemaining))
+    }
+
+    nonisolated static func candidateNames(for url: URL) -> [String] {
+        let full = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let stem = url.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return full == stem ? [full] : [full, stem]
+    }
+
+    nonisolated static func isDuplicate(_ url: URL, existingNames: Set<String>) -> Bool {
+        candidateNames(for: url).contains { !$0.isEmpty && existingNames.contains($0) }
+    }
+
+    nonisolated static func existingNames(in folder: String, backend: LibraryBackend) -> Set<String> {
+        let entries = (try? backend.listFolder(folder, sort: SortSpec())) ?? []
+        var names: Set<String> = []
+        for entry in entries where entry.kind != .folder {
+            let display = entry.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let file = entry.fileName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !display.isEmpty { names.insert(display) }
+            if !file.isEmpty { names.insert(file) }
+        }
+        return names
     }
 
     /// What one picked item becomes, and the folder inside a picked backup
@@ -587,6 +711,9 @@ final class ImportRun {
                         .sorted { $0.path < $1.path }
                     out += found.map { file in
                         let sub = subfolder(of: file, in: url)
+                        if EncryptedArchiveHelper.isEncryptedArchive(file) || EncryptedArchiveHelper.isPasswordProtectedZip(file) {
+                            return .encryptedArchive(file, sub)
+                        }
                         if BackupFileTypes.isBackup(file) { return .backup(file, sub) }
                         return app.importer == .notebooks ? .notebook(file, sub) : .pdfExport(file, sub)
                     }
@@ -597,11 +724,16 @@ final class ImportRun {
             }
             switch app.importer {
             case .notebooks: out.append(.notebook(url, ""))
-            case .pdfs: out.append(BackupFileTypes.isBackup(url) ? .backup(url, "") : .pdfExport(url, ""))
+            case .pdfs:
+                if EncryptedArchiveHelper.isEncryptedArchive(url) || EncryptedArchiveHelper.isPasswordProtectedZip(url) {
+                    out.append(.encryptedArchive(url, ""))
+                } else {
+                    out.append(BackupFileTypes.isBackup(url) ? .backup(url, "") : .pdfExport(url, ""))
+                }
             case .appExport: out.append(.appExport(url))
             case .folder: out.append(.folder(url))
             case .files:
-                if EncryptedArchiveHelper.isEncryptedArchive(url) {
+                if EncryptedArchiveHelper.isEncryptedArchive(url) || EncryptedArchiveHelper.isPasswordProtectedZip(url) {
                     out.append(.encryptedArchive(url, ""))
                 } else {
                     out.append(NotebookFileTypes.isNotebook(url) ? .notebook(url, "") : .file(url, ""))
@@ -630,8 +762,13 @@ final class ImportRun {
             total = work.count
             canStop = work.count > 1
             var folder = parent
+            var priorAppFolder: String?
             if app.makesFolder, !work.isEmpty {
                 let name = L10n.tr("Imported from \(app.name)")
+                let candidate = LibraryPath.join(parent, name)
+                if (try? backend.item(candidate)) != nil {
+                    priorAppFolder = candidate
+                }
                 if let made = try? backend.createFolder(in: parent, name: name) { folder = made.path }
             }
             var notebooks: [NotebookImportReport] = []
@@ -640,13 +777,59 @@ final class ImportRun {
             var failed: [String] = []
             let choices = choices
             var made: [String: String] = [:]
-            for item in work {
+            var existingByFolder: [String: Set<String>] = [:]
+            func knownNames(for targetFolder: String, subfolder: String) -> Set<String> {
+                if let cached = existingByFolder[targetFolder] { return cached }
+                var names = Self.existingNames(in: targetFolder, backend: backend)
+                if let priorAppFolder {
+                    let priorTarget = subfolder.isEmpty ? priorAppFolder : LibraryPath.join(priorAppFolder, subfolder)
+                    names.formUnion(Self.existingNames(in: priorTarget, backend: backend))
+                }
+                existingByFolder[targetFolder] = names
+                return names
+            }
+            var duplicateBatch = ImportDuplicateBatchState()
+            for (index, item) in work.enumerated() {
                 if isStopping { break }
                 var into = folder
                 if choices.keepFolders, !item.subfolder.isEmpty {
                     into = Self.folder(item.subfolder, in: folder, made: &made, backend: backend)
                 }
                 let target = into
+                let checksDuplicate: Bool
+                switch item {
+                case .notebook, .pdfExport, .file: checksDuplicate = true
+                case .appExport, .folder, .backup, .encryptedArchive: checksDuplicate = false
+                }
+                if checksDuplicate {
+                    let existing = knownNames(for: target, subfolder: item.subfolder)
+                    if Self.isDuplicate(item.url, existingNames: existing) {
+                        let remainingDuplicates = work[(index + 1)...].filter { next in
+                            switch next {
+                            case .notebook, .pdfExport, .file:
+                                let nextTarget = (choices.keepFolders && !next.subfolder.isEmpty)
+                                    ? LibraryPath.join(folder, next.subfolder)
+                                    : folder
+                                return Self.isDuplicate(next.url, existingNames: knownNames(for: nextTarget, subfolder: next.subfolder))
+                            case .appExport, .folder, .backup, .encryptedArchive:
+                                return false
+                            }
+                        }.count
+                        let displayFolder = target.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(target)
+                        let choice = await duplicateBatch.decision {
+                            await requestDuplicateDecision(
+                                for: item.url.deletingPathExtension().lastPathComponent,
+                                folderName: displayFolder,
+                                remainingDuplicates: remainingDuplicates
+                            )
+                        }
+                        if choice == .skip {
+                            skippedDuplicates.append(item.name)
+                            done += 1
+                            continue
+                        }
+                    }
+                }
                 switch item {
                 case .notebook(let url, _), .pdfExport(let url, _):
                     let path = url.path(percentEncoded: false)
@@ -724,10 +907,19 @@ final class ImportRun {
                     let path = url.path(percentEncoded: false)
                     var lastError: String?
                     while true {
-                        guard let password = await requestPassword(for: url.lastPathComponent, error: lastError) else {
+                        let outcome = await requestPassword(for: url.lastPathComponent, error: lastError)
+                        let password: String
+                        switch outcome {
+                        case .password(let value):
+                            password = value
+                        case .skipped:
+                            skippedPasswordArchives.append(item.name)
+                            password = ""
+                        case .cancelled:
                             failed.append(item.name)
-                            break
+                            password = ""
                         }
+                        if outcome != .password(password) { break }
                         if password.isEmpty {
                             lastError = EncryptedArchiveHelper.ValidationError.empty.message
                             continue
@@ -758,11 +950,15 @@ final class ImportRun {
                         break
                     }
                 }
+                if checksDuplicate {
+                    existingByFolder[target, default: []].formUnion(Self.candidateNames(for: item.url))
+                }
                 done += 1
                 store.changed()
             }
             let summary = ImportSummary.make(
-                app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed
+                app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed,
+                skippedDuplicates: skippedDuplicates, skippedPassword: skippedPasswordArchives
             )
             finish(summary, store: store, onFinish: onFinish)
         }
@@ -861,6 +1057,12 @@ extension LibraryStore {
     func openImport(into folder: String) {
         if importRun?.isFinished == true { importRun = nil }
         importSheet = ImportSheetRequest(folder: folder)
+    }
+
+    /// Reopens the import sheet for an import that is running or waiting on a choice in the background.
+    func reopenImportProgress() {
+        guard let run = importRun, !run.isFinished else { return }
+        importSheet = ImportSheetRequest(folder: run.parent)
     }
 
     /// The toast after an import that finished with the sheet closed.
