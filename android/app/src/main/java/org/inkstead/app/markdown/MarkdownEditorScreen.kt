@@ -180,6 +180,7 @@ class NoteNavigation(
     /** Opens a library item (note, notebook) from a link or a backlink; [line] for notes. */
     val onOpenPath: (path: String, line: Int?) -> Unit,
     val onTag: (String) -> Unit,
+    val onTagBoard: ((String) -> Unit)? = null,
 )
 
 /**
@@ -885,6 +886,33 @@ private fun NoteEditor(
         setProperty("tags", (now + tag).joinToString(",", "[", "]") { "\"" + it.replace("\"", "\\\"") + "\"" })
     }
 
+    var tagSheetTag by remember { mutableStateOf<String?>(null) }
+    var renamingTag by remember { mutableStateOf<String?>(null) }
+    var mergingTag by remember { mutableStateOf<String?>(null) }
+    var allTags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
+    LaunchedEffect(tagSheetTag, mergingTag, repository.revision) {
+        if (tagSheetTag != null || mergingTag != null) {
+            allTags = runCatching { repository.io { tags() } }.getOrDefault(emptyList())
+        }
+    }
+
+    fun reloadNoteAfterTagEdit() {
+        scope.launch {
+            val reloaded = if (session.takeCoreEdit()) {
+                session.text
+            } else {
+                runCatching { repository.io { openNote(session.path).text() } }.getOrNull()
+            }
+            if (reloaded != null && reloaded != value.text) {
+                value = TextFieldValue(
+                    reloaded,
+                    TextRange(value.selection.start.coerceAtMost(reloaded.length), value.selection.end.coerceAtMost(reloaded.length)),
+                )
+            }
+            repository.changed()
+        }
+    }
+
     /** Flow 3: the status chip goes Planned, Draft, In review, Done, and says so ("Status: Draft"). */
     fun cycleStatus(current: String) {
         val next = BaseLook.nextStatus(current)
@@ -1318,6 +1346,7 @@ private fun NoteEditor(
                                 onEditYaml = ::editYaml,
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
+                                onTagSheet = { tagSheetTag = it },
                                 modifier = Modifier.weight(1f),
                                 section = infoTab,
                             )
@@ -1506,6 +1535,7 @@ private fun NoteEditor(
                         onEditYaml = ::editYaml,
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
+                                onTagSheet = { tagSheetTag = it },
                         modifier = Modifier.heightIn(max = 560.dp),
                         section = infoTab,
                     )
@@ -1514,6 +1544,84 @@ private fun NoteEditor(
         }
         if (graphFullScreen) {
             GraphDialog(repository, path, title, onOpen = ::openGraphNode, onClose = { graphFullScreen = false })
+        }
+        tagSheetTag?.let { activeTag ->
+            val canMerge = org.inkstead.app.library.TagActions.mergeTargets(activeTag, allTags).isNotEmpty()
+            org.inkstead.app.ui.TagActionSheet(
+                tag = activeTag,
+                canMerge = canMerge,
+                onDismiss = { tagSheetTag = null },
+                onViewNotes = {
+                    tagSheetTag = null
+                    infoOpen = false
+                    navigation.onTag(activeTag)
+                },
+                onBoardView = {
+                    tagSheetTag = null
+                    infoOpen = false
+                    navigation.onTagBoard?.invoke(activeTag) ?: navigation.onTag(activeTag)
+                },
+                onRename = {
+                    tagSheetTag = null
+                    renamingTag = activeTag
+                },
+                onMerge = {
+                    tagSheetTag = null
+                    mergingTag = activeTag
+                },
+                onRemoveFromNote = {
+                    tagSheetTag = null
+                    scope.launch {
+                        session.flush()
+                        runCatching { repository.io { removeTagFromNote(session.path, activeTag) } }
+                            .onSuccess { changed ->
+                                if (changed) reloadNoteAfterTagEdit()
+                            }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                    }
+                },
+            )
+        }
+        renamingTag?.let { oldTag ->
+            org.inkstead.app.ui.RenameTagDialog(
+                initialTag = oldTag,
+                onDismiss = { renamingTag = null },
+                onConfirm = { newTag ->
+                    renamingTag = null
+                    scope.launch {
+                        session.flush()
+                        runCatching { repository.io { renameTag(oldTag, newTag) } }
+                            .onSuccess { report ->
+                                reloadNoteAfterTagEdit()
+                                if (report.skippedLockedNotes > 0) {
+                                    snackbar.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                                }
+                            }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                    }
+                },
+            )
+        }
+        mergingTag?.let { sourceTag ->
+            org.inkstead.app.ui.MergeTagSheet(
+                sourceTag = sourceTag,
+                allTags = allTags,
+                onDismiss = { mergingTag = null },
+                onMerge = { targetTag ->
+                    mergingTag = null
+                    scope.launch {
+                        session.flush()
+                        runCatching { repository.io { mergeTags(sourceTag, targetTag) } }
+                            .onSuccess { report ->
+                                reloadNoteAfterTagEdit()
+                                if (report.skippedLockedNotes > 0) {
+                                    snackbar.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                                }
+                            }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                    }
+                },
+            )
         }
         org.inkstead.app.ai.AiSheetsHost(
             aiSheets,

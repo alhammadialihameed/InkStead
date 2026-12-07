@@ -22,6 +22,7 @@ import org.inkstead.app.library.ChangeKind
 import org.inkstead.app.library.InsecureTransportException
 import org.inkstead.app.library.CloudAuthRequest
 import org.inkstead.app.library.CloudProvider
+import org.inkstead.app.library.DeviceDetails
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
@@ -34,17 +35,22 @@ import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
+import org.inkstead.app.library.MoveServerResult
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.PairingOffer
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.RemoteTextEdit
+import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortField
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.SyncNotice
+import org.inkstead.app.library.SyncNoticeLevel
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TagOperationReport
 import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TrashEntry
 import org.inkstead.core.InkLibrary
@@ -57,6 +63,7 @@ import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.deviceFingerprint as ffiDeviceFingerprint
 import org.inkstead.core.fontName as ffiFontName
 import org.inkstead.core.setSecretStore as ffiSetSecretStore
 import org.inkstead.core.SecretRead as FfiSecretRead
@@ -81,6 +88,7 @@ import org.inkstead.core.CloudAuthRequest as FfiCloudAuthRequest
 import org.inkstead.core.CloudProvider as FfiCloudProvider
 import org.inkstead.core.LanAdapter as FfiLanAdapter
 import org.inkstead.core.Transport as FfiTransport
+import org.inkstead.core.DeviceDetails as FfiDeviceDetails
 import org.inkstead.core.DeviceInfo as FfiDeviceInfo
 import org.inkstead.core.Handoff as FfiHandoff
 import org.inkstead.core.IndexStatus as FfiIndexStatus
@@ -91,11 +99,16 @@ import org.inkstead.core.LibraryObserver as FfiLibraryObserver
 import org.inkstead.core.LinkRef as FfiLinkRef
 import org.inkstead.core.MdSpan as FfiMdSpan
 import org.inkstead.core.MdSpanKind as FfiMdSpanKind
+import org.inkstead.core.MoveServerResult as FfiMoveServerResult
+import org.inkstead.core.SavedSearch as FfiSavedSearch
 import org.inkstead.core.SearchHit as FfiSearchHit
 import org.inkstead.core.SortField as FfiSortField
 import org.inkstead.core.SortOrder as FfiSortOrder
+import org.inkstead.core.SyncNotice as FfiSyncNotice
+import org.inkstead.core.SyncNoticeLevel as FfiSyncNoticeLevel
 import org.inkstead.core.SyncState as FfiSyncState
 import org.inkstead.core.SyncStatus as FfiSyncStatus
+import org.inkstead.core.TagOperationReport as FfiTagOperationReport
 import org.inkstead.core.TrashEntry as FfiTrashEntry
 import org.inkstead.core.InkPoint as FfiInkPoint
 import org.inkstead.core.PageChange as FfiPageChange
@@ -129,6 +142,8 @@ object NativeCore : InkCore {
         NativeLibrary(ffiOpenLibraryWith(path, appDataDir, deviceId ?: ffiNewDeviceId()))
 
     override fun isPairingWord(word: String): Boolean = ffiIsPairingWord(word.trim())
+
+    override fun deviceFingerprint(deviceId: String): String = ffiDeviceFingerprint(deviceId)
 
     override fun startJoin(
         offer: String,
@@ -335,6 +350,24 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun itemsWithTag(tag: String): List<LibraryItem> = lib.itemsWithTag(tag).map { it.toApp() }
 
+    override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
+        lib.renameTag(oldTag, newTag).toApp()
+
+    override fun mergeTags(sourceTag: String, targetTag: String): TagOperationReport =
+        lib.mergeTags(sourceTag, targetTag).toApp()
+
+    override fun removeTagFromNote(path: String, tag: String): Boolean =
+        lib.removeTagFromNote(path, tag)
+
+    override fun savedSearches(): List<SavedSearch> =
+        lib.listSavedSearches().map { it.toApp() }
+
+    override fun saveSearch(search: SavedSearch): SavedSearch =
+        lib.saveSearch(search.toFfi()).toApp()
+
+    override fun deleteSavedSearch(id: String) =
+        lib.deleteSavedSearch(id)
+
     // Sync (M2b)
 
     override fun setObserver(observer: LibraryObserver?) {
@@ -358,6 +391,12 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun disableSync() = lib.disableSync()
 
+    override fun moveSyncServer(serverUrl: String, inviteToken: String?, deleteFromOldServer: Boolean): MoveServerResult =
+        lib.moveSyncServer(serverUrl, inviteToken, deleteFromOldServer).toApp()
+
+    override fun deleteOldSyncServer(oldServerUrl: String) =
+        lib.deleteOldSyncServer(oldServerUrl)
+
     override fun pairingOffer(): PairingOffer = lib.pairingOffer().toApp()
 
     override fun pairingRequest(): PairingRequest? = lib.pairingRequest()?.toApp()
@@ -365,6 +404,12 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun answerPairing(accept: Boolean) = lib.answerPairing(accept)
 
     override fun devices(): List<DeviceInfo> = lib.devices().map { it.toApp() }
+
+    override fun deviceDetails(id: String): DeviceDetails? = lib.deviceDetails(id)?.toApp()
+
+    override fun syncNotices(): List<SyncNotice> = lib.syncNotices().map { it.toApp() }
+
+    override fun clearSyncNotices() = lib.clearSyncNotices()
 
     override fun revokeDevice(id: String) = lib.revokeDevice(id)
 
@@ -739,6 +784,68 @@ private fun FfiDeviceInfo.toApp() = DeviceInfo(
     platform = platform,
     lastSeenMs = lastSeenMs,
     thisDevice = thisDevice,
+    fingerprint = fingerprint,
+    joinedMs = joinedMs,
+)
+
+private fun FfiDeviceDetails.toApp() = DeviceDetails(
+    id = id,
+    name = name,
+    platform = platform,
+    lastSeenMs = lastSeenMs,
+    thisDevice = thisDevice,
+    fingerprint = fingerprint,
+    joinedMs = joinedMs,
+    transports = transports.mapNotNull { it.toApp() },
+    pending = pending.toInt(),
+    online = online,
+)
+
+private fun FfiMoveServerResult.toApp() = MoveServerResult(
+    previousServer = previousServer,
+    newServer = newServer,
+    unmovableFiles = unmovableFiles,
+    oldServerDeleted = oldServerDeleted,
+    oldServerDeleteError = oldServerDeleteError,
+    status = status.toApp(),
+)
+
+private fun FfiSyncNoticeLevel.toApp(): SyncNoticeLevel = when (this) {
+    FfiSyncNoticeLevel.INFO -> SyncNoticeLevel.Info
+    FfiSyncNoticeLevel.WARNING -> SyncNoticeLevel.Warning
+    FfiSyncNoticeLevel.ERROR -> SyncNoticeLevel.Error
+}
+
+private fun FfiSyncNotice.toApp() = SyncNotice(
+    id = id.toLong(),
+    timestampMs = timestampMs,
+    level = level.toApp(),
+    code = code,
+    message = message,
+    detail = detail,
+)
+
+private fun FfiTagOperationReport.toApp() = TagOperationReport(
+    changedNotes = changedNotes.toInt(),
+    skippedLockedNotes = skippedLockedNotes.toInt(),
+)
+
+private fun FfiSavedSearch.toApp() = SavedSearch(
+    id = id,
+    name = name,
+    query = query,
+    folder = folder,
+    tag = tag,
+    kind = kind,
+)
+
+private fun SavedSearch.toFfi() = FfiSavedSearch(
+    id = id,
+    name = name,
+    query = query,
+    folder = folder,
+    tag = tag,
+    kind = kind,
 )
 
 private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs, words = words)

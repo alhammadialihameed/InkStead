@@ -351,7 +351,9 @@ private fun SyncOn(
     val status = repository.syncStatus
     val now = rememberNow()
     var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }
+    var selectedDevice by remember { mutableStateOf<DeviceInfo?>(null) }
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
+    var moveServer by remember { mutableStateOf(false) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     val appLocked = org.inkstead.app.design.LocalAppLocked.current
@@ -389,7 +391,7 @@ private fun SyncOn(
                         }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
-                            DeviceListRow(device, now) {
+                            DeviceListRow(device, now, onClick = { selectedDevice = device }) {
                                 if (!device.thisDevice) {
                                     InkButton(stringResource(R.string.sync_revoke), { revoke = device }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("revoke-${device.id}"))
                                 }
@@ -423,6 +425,8 @@ private fun SyncOn(
                             HorizontalDivider(color = ink.outline)
                         }
                         NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery")
+                        HorizontalDivider(color = ink.outline)
+                        NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer")
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics")
                     }
@@ -471,6 +475,24 @@ private fun SyncOn(
         }
     }
 
+    selectedDevice?.let { device ->
+        DeviceDetailsDialog(
+            repository = repository,
+            device = device,
+            now = now,
+            onDismiss = { selectedDevice = null },
+            onRevoke = if (!device.thisDevice) { target -> revoke = target } else null,
+        )
+    }
+    if (moveServer && !appLocked) {
+        MoveSyncServerDialog(
+            repository = repository,
+            onDismiss = {
+                moveServer = false
+                reload++
+            },
+        )
+    }
     revoke?.let { device ->
         ConfirmDialog(
             title = stringResource(R.string.sync_revoke_title, isolate(device.name)),

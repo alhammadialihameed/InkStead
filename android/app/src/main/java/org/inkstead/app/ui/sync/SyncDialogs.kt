@@ -4,6 +4,7 @@ package org.inkstead.app.ui.sync
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -73,6 +75,9 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.PairingOffer
 import org.inkstead.app.library.PairingRequest
+import org.inkstead.app.library.SyncNotice
+import org.inkstead.app.library.SyncNoticeFormatting
+import org.inkstead.app.library.SyncNoticeLevel
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncTiming
@@ -766,8 +771,8 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
 }
 
 /**
- * Diagnostics (SYN-12): state, server, counts and times, a connection test, and a copy of all
- * of it without any note name, text or key.
+ * Diagnostics (SYN-12, Flow 7): state, server, counts and times, recent sync notices,
+ * a connection test, and a copy/share of all of it without any note name, text or key.
  */
 @Composable
 fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit) {
@@ -779,7 +784,16 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
     val now = rememberNow(1000)
     var testing by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    DialogCard(onDismiss) {
+    var copiedNotices by remember { mutableStateOf(false) }
+    var clearingNotices by remember { mutableStateOf(false) }
+    var notices by remember { mutableStateOf<List<SyncNotice>>(emptyList()) }
+    var selectedNotice by remember { mutableStateOf<SyncNotice?>(null) }
+
+    LaunchedEffect(status) {
+        notices = runCatching { repository.io { syncNotices() } }.getOrDefault(emptyList())
+    }
+
+    DialogCard(onDismiss, wide = true) {
         Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
         Spacer(Modifier.height(Spacing.s3))
         DetailRow(stringResource(R.string.diag_state), syncStateName(status.state))
@@ -798,6 +812,70 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
         Spacer(Modifier.height(Spacing.s4))
         HorizontalDivider(color = ink.outline)
         Spacer(Modifier.height(Spacing.s3))
+
+        // Flow 7: Diagnostics › Recent notices (newest first)
+        Text(
+            stringResource(R.string.diag_recent_notices),
+            style = MaterialTheme.typography.titleMedium,
+            color = ink.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            stringResource(R.string.diag_recent_notices_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s1, bottom = Spacing.s2),
+        )
+        if (notices.isEmpty()) {
+            Text(
+                stringResource(R.string.diag_recent_notices_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.testTag("diagNoticesEmpty"),
+            )
+        } else {
+            Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    notices.forEachIndexed { i, notice ->
+                        if (i > 0) HorizontalDivider(color = ink.outline)
+                        SyncNoticeRow(notice, now) { selectedNotice = notice }
+                    }
+                }
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+                InkButton(
+                    text = stringResource(if (copiedNotices) R.string.diag_copied else R.string.diag_copy_notices),
+                    onClick = {
+                        DeviceAuth.copy(context, uiResources.getString(R.string.diag_recent_notices), SyncNoticeFormatting.plainText(notices))
+                        copiedNotices = true
+                    },
+                    style = InkButtonStyle.Quiet,
+                    icon = painterResource(if (copiedNotices) R.drawable.ic_check else R.drawable.ic_copy),
+                    modifier = Modifier.testTag("diagCopyNotices"),
+                )
+                Spacer(Modifier.weight(1f))
+                InkButton(
+                    text = stringResource(R.string.diag_clear_notices),
+                    onClick = {
+                        if (clearingNotices) return@InkButton
+                        clearingNotices = true
+                        scope.launch {
+                            runCatching { repository.io { clearSyncNotices() } }
+                            notices = runCatching { repository.io { syncNotices() } }.getOrDefault(emptyList())
+                            clearingNotices = false
+                        }
+                    },
+                    style = InkButtonStyle.QuietDanger,
+                    enabled = !clearingNotices,
+                    modifier = Modifier.testTag("diagClearNotices"),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(Spacing.s4))
+        HorizontalDivider(color = ink.outline)
+        Spacer(Modifier.height(Spacing.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
             InkButton(stringResource(if (testing) R.string.diag_testing else R.string.diag_test), {
                     testing = true
@@ -805,11 +883,12 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                     scope.launch {
                         delay(1500)
                         repository.refreshSync()
+                        notices = runCatching { repository.io { syncNotices() } }.getOrDefault(emptyList())
                         testing = false
                     }
                 }, style = InkButtonStyle.Secondary, enabled = !testing && status.isOn, modifier = Modifier.weight(1f).testTag("diagTest"))
             InkButton(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy), {
-                    DeviceAuth.copy(context, uiResources.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
+                    DeviceAuth.copy(context, uiResources.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now, notices))
                     copied = true
                 }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f))
         }
@@ -818,7 +897,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(android.content.Intent.EXTRA_SUBJECT, uiResources.getString(R.string.diag_title))
-                    .putExtra(android.content.Intent.EXTRA_TEXT, diagnosticsText(status, coreVersion, now))
+                    .putExtra(android.content.Intent.EXTRA_TEXT, diagnosticsText(status, coreVersion, now, notices))
                 runCatching { context.startActivity(android.content.Intent.createChooser(send, uiResources.getString(R.string.diag_share))) }
             }, style = InkButtonStyle.Quiet, modifier = Modifier.padding(top = Spacing.s2).testTag("diagShare"))
         Text(
@@ -831,10 +910,130 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
             InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet)
         }
     }
+
+    selectedNotice?.let { notice ->
+        SyncNoticeDetailDialog(notice = notice, onDismiss = { selectedNotice = null })
+    }
+}
+
+@Composable
+private fun SyncNoticeRow(notice: SyncNotice, now: Long, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val tint = when (notice.level) {
+        SyncNoticeLevel.Info -> ink.accent
+        SyncNoticeLevel.Warning -> ink.warning
+        SyncNoticeLevel.Error -> ink.danger
+    }
+    val levelLabel = when (notice.level) {
+        SyncNoticeLevel.Info -> stringResource(R.string.diag_notice_level_info)
+        SyncNoticeLevel.Warning -> stringResource(R.string.diag_notice_level_warning)
+        SyncNoticeLevel.Error -> stringResource(R.string.diag_notice_level_error)
+    }
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Spacing.s3)
+            .testTag("diagNotice-${notice.id}"),
+    ) {
+        Icon(
+            painterResource(if (notice.level == SyncNoticeLevel.Info) R.drawable.ic_info else R.drawable.ic_alert),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text(levelLabel, style = MaterialTheme.typography.labelSmall, color = tint)
+                Text(
+                    notice.code,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(relativeTime(notice.timestampMs, now), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            }
+            Text(notice.message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+            notice.detail?.takeIf { it.isNotBlank() }?.let { detail ->
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncNoticeDetailDialog(notice: SyncNotice, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    var copied by remember(notice.id) { mutableStateOf(false) }
+    val levelLabel = when (notice.level) {
+        SyncNoticeLevel.Info -> stringResource(R.string.diag_notice_level_info)
+        SyncNoticeLevel.Warning -> stringResource(R.string.diag_notice_level_warning)
+        SyncNoticeLevel.Error -> stringResource(R.string.diag_notice_level_error)
+    }
+    val timeText = remember(notice.timestampMs) {
+        if (notice.timestampMs <= 0L) {
+            ""
+        } else {
+            Instant.ofEpochMilli(notice.timestampMs)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT))
+        }
+    }
+    DialogCard(onDismiss) {
+        Text(stringResource(R.string.diag_notice_detail_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        Spacer(Modifier.height(Spacing.s3))
+        DetailRow(stringResource(R.string.diag_notice_level), levelLabel)
+        DetailRow(stringResource(R.string.diag_notice_code), notice.code, ltr = true)
+        if (timeText.isNotEmpty()) DetailRow(stringResource(R.string.diag_notice_time), timeText)
+        Spacer(Modifier.height(Spacing.s2))
+        Text(stringResource(R.string.diag_message), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        Text(notice.message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(top = Spacing.s1))
+        notice.detail?.takeIf { it.isNotBlank() }?.let { detail ->
+            Spacer(Modifier.height(Spacing.s3))
+            Text(stringResource(R.string.diag_notice_details_label), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1)) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                    color = ink.onSurface,
+                    modifier = Modifier.padding(Spacing.s3),
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.s4))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+            InkButton(
+                text = stringResource(if (copied) R.string.diag_copied else R.string.diag_notice_copy_detail),
+                onClick = {
+                    DeviceAuth.copy(context, uiResources.getString(R.string.diag_notice_detail_title), SyncNoticeFormatting.plainText(listOf(notice)))
+                    copied = true
+                },
+                style = InkButtonStyle.Secondary,
+                icon = painterResource(if (copied) R.drawable.ic_check else R.drawable.ic_copy),
+                modifier = Modifier.weight(1f).testTag("diagNoticeCopyDetail"),
+            )
+            InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet)
+        }
+    }
 }
 
 /** The copied diagnostics, in English for whoever reads the report. No content, names or keys. */
-internal fun diagnosticsText(status: SyncStatus, coreVersion: String, now: Long): String = buildString {
+internal fun diagnosticsText(
+    status: SyncStatus,
+    coreVersion: String,
+    now: Long,
+    notices: List<SyncNotice> = emptyList(),
+): String = buildString {
     appendLine("Inkstead diagnostics")
     appendLine("time: ${Instant.ofEpochMilli(now)}")
     appendLine("app: ${BuildConfig.VERSION_NAME} (android)")
@@ -845,4 +1044,9 @@ internal fun diagnosticsText(status: SyncStatus, coreVersion: String, now: Long)
     appendLine("last synced: ${if (status.lastSyncedMs > 0) Instant.ofEpochMilli(status.lastSyncedMs) else "never"}")
     appendLine("devices: ${status.deviceCount}")
     append("message: ${status.message ?: "none"}")
+    if (notices.isNotEmpty()) {
+        appendLine()
+        appendLine("recent notices:")
+        append(SyncNoticeFormatting.plainText(notices))
+    }
 }

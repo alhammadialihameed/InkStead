@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tag actions, saved searches, and Flow 7 sync UI strings. -->
+<resources>
+    <!-- Common actions -->
+    <string name="more_actions">More actions</string>
+    <string name="rename">Rename</string>
+    <string name="save">Save</string>
+
+    <!-- Flow 3: Tag actions & Board view -->
+    <string name="tag_actions">Tag actions</string>
+    <string name="tag_rename_action">Rename tag…</string>
+    <string name="tag_rename_title">Rename tag</string>
+    <string name="tag_field_label">Tag</string>
+    <string name="tag_rename_hint">Use / for nested tags, without #.</string>
+    <string name="tag_merge_action">Merge tags…</string>
+    <string name="tag_merge_title">Merge tags</string>
+    <string name="tag_merge_subtitle">Move all notes tagged %1$s into another tag.</string>
+    <string name="tag_merge_empty">No other tags to merge into.</string>
+    <string name="tag_remove_from_note">Remove from this note</string>
+    <string name="tag_view_notes">View notes</string>
+    <string name="tag_list_view">List</string>
+    <string name="tag_board_view">Board view</string>
+    <string name="tag_op_skipped_locked">Skipped %1$d locked notes.</string>
+
+    <!-- Flow 5: Saved searches (smart folders) -->
+    <string name="search_save_action">Save search</string>
+    <string name="search_save_title">Save search</string>
+    <string name="saved_searches">Saved searches</string>
+    <string name="saved_search_rename_title">Rename saved search</string>
+    <string name="saved_search_name_label">Name</string>
+
+    <!-- Flow 7: Move to another server (SYN-27) -->
+    <string name="sync_move_server">Move to another server</string>
+    <string name="sync_move_server_detail">Switch this library to a different inkstead-sync server</string>
+    <string name="sync_move_server_intro">Your local notes, history and encryption keys stay intact. Your other devices switch automatically once the move finishes.</string>
+    <string name="sync_move_current_server">Current server</string>
+    <string name="sync_move_failed_title">Could not move to this server</string>
+    <string name="sync_move_new_server_label">New server address</string>
+    <string name="sync_move_new_server_hint">Enter the HTTPS address of the new inkstead-sync server.</string>
+    <string name="sync_move_same_server_error">This is already your current sync server.</string>
+    <string name="sync_move_invite_label">Invite code (optional)</string>
+    <string name="sync_move_invite_placeholder">Server invite token</string>
+    <string name="sync_move_invite_hint">Leave empty if the new server does not require an invite.</string>
+    <string name="sync_move_delete_old">Remove copy on old server after moving</string>
+    <string name="sync_move_delete_old_detail">Deletes the encrypted copy from the previous server once the new one has everything.</string>
+    <string name="sync_move_asks_lock">Moving asks for your fingerprint, face or screen lock first.</string>
+    <string name="sync_move_success_title">Moved to new server</string>
+    <string name="sync_move_success_message">Now syncing with %1$s.</string>
+    <string name="sync_move_new_server_short">New server</string>
+    <string name="sync_move_previous_server">Previous server</string>
+    <string name="sync_move_unmovable_title">Some files were not on this device</string>
+    <string name="sync_move_unmovable_detail">These files could not be uploaded from this device. Open them on a device that has them to upload them.</string>
+    <string name="sync_move_delete_old_failed_title">Could not remove copy on old server</string>
+    <string name="sync_move_retry_delete_old">Try removing old copy again</string>
+    <string name="sync_move_old_deleted_title">Removed copy on old server</string>
+    <string name="sync_move_working">Moving library…</string>
+    <string name="sync_move_submit">Move to this server</string>
+
+    <!-- Flow 7: Device details with fingerprint (SYN-07) -->
+    <string name="sync_device_details_title">Device details</string>
+    <string name="sync_device_unknown">Unknown</string>
+    <string name="sync_device_now">Now</string>
+    <string name="sync_device_fingerprint_title">Device fingerprint</string>
+    <string name="sync_device_fingerprint_unavailable">Fingerprint unavailable</string>
+    <string name="sync_device_fingerprint_copied">Copied</string>
+    <string name="sync_device_copy_fingerprint">Copy fingerprint</string>
+    <string name="sync_device_fingerprint_hint">Compare this fingerprint on your other device to verify its identity.</string>
+    <string name="sync_device_platform">Platform</string>
+    <string name="sync_device_added">Added</string>
+    <string name="sync_device_last_seen">Last seen</string>
+    <string name="sync_device_transports">Syncs through</string>
+    <string name="sync_revoke_device">Revoke device</string>
+    <string name="sync_way_lan">Same Wi-Fi</string>
+
+    <!-- Flow 7: Diagnostics › Recent notices -->
+    <string name="diag_recent_notices">Recent notices</string>
+    <string name="diag_recent_notices_hint">Recent sync events and warnings from this device.</string>
+    <string name="diag_recent_notices_empty">No recent sync notices.</string>
+    <string name="diag_copy_notices">Copy notices</string>
+    <string name="diag_clear_notices">Clear notices</string>
+    <string name="diag_notice_level_info">Info</string>
+    <string name="diag_notice_level_warning">Warning</string>
+    <string name="diag_notice_level_error">Error</string>
+    <string name="diag_notice_detail_title">Sync notice</string>
+    <string name="diag_notice_level">Level</string>
+    <string name="diag_notice_code">Code</string>
+    <string name="diag_notice_time">Time</string>
+    <string name="diag_notice_details_label">Details</string>
+    <string name="diag_notice_copy_detail">Copy details</string>
+</resources>

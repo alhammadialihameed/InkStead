@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tag actions, saved searches, and Flow 7 sync UI strings (Arabic). -->
+<resources>
+    <!-- Common actions -->
+    <string name="more_actions">مزيد من الإجراءات</string>
+    <string name="rename">إعادة التسمية</string>
+    <string name="save">حفظ</string>
+
+    <!-- Flow 3: Tag actions & Board view -->
+    <string name="tag_actions">إجراءات الوسم</string>
+    <string name="tag_rename_action">إعادة تسمية الوسم…</string>
+    <string name="tag_rename_title">إعادة تسمية الوسم</string>
+    <string name="tag_field_label">الوسم</string>
+    <string name="tag_rename_hint">استخدم / للوسوم المتداخلة بدون #.</string>
+    <string name="tag_merge_action">دمج الوسوم…</string>
+    <string name="tag_merge_title">دمج الوسوم</string>
+    <string name="tag_merge_subtitle">نقل جميع الملاحظات الموسومة بـ %1$s إلى وسم آخر.</string>
+    <string name="tag_merge_empty">لا توجد وسوم أخرى للدمج إليها.</string>
+    <string name="tag_remove_from_note">إزالة من هذه الملاحظة</string>
+    <string name="tag_view_notes">عرض الملاحظات</string>
+    <string name="tag_list_view">قائمة</string>
+    <string name="tag_board_view">عرض اللوحة</string>
+    <string name="tag_op_skipped_locked">تم تخطي %1$d من الملاحظات المقفلة.</string>
+
+    <!-- Flow 5: Saved searches (smart folders) -->
+    <string name="search_save_action">حفظ البحث</string>
+    <string name="search_save_title">حفظ البحث</string>
+    <string name="saved_searches">عمليات البحث المحفوظة</string>
+    <string name="saved_search_rename_title">إعادة تسمية البحث المحفوظ</string>
+    <string name="saved_search_name_label">الاسم</string>
+
+    <!-- Flow 7: Move to another server (SYN-27) -->
+    <string name="sync_move_server">النقل إلى خادم آخر</string>
+    <string name="sync_move_server_detail">نقل هذه المكتبة إلى خادم inkstead-sync آخر</string>
+    <string name="sync_move_server_intro">تبقى ملاحظاتك المحلية وسجلك ومفاتيح التشفير سليمة. تنتقل أجهزتك الأخرى تلقائياً بعد اكتمال النقل.</string>
+    <string name="sync_move_current_server">الخادم الحالي</string>
+    <string name="sync_move_failed_title">تعذر النقل إلى هذا الخادم</string>
+    <string name="sync_move_new_server_label">عنوان الخادم الجديد</string>
+    <string name="sync_move_new_server_hint">أدخل عنوان HTTPS لخادم inkstead-sync الجديد.</string>
+    <string name="sync_move_same_server_error">هذا هو خادم المزامنة الحالي بالفعل.</string>
+    <string name="sync_move_invite_label">رمز الدعوة (اختياري)</string>
+    <string name="sync_move_invite_placeholder">رمز دعوة الخادم</string>
+    <string name="sync_move_invite_hint">اتركه فارغاً إذا لم يتطلب الخادم الجديد دعوة.</string>
+    <string name="sync_move_delete_old">إزالة النسخة على الخادم القديم بعد النقل</string>
+    <string name="sync_move_delete_old_detail">يحذف النسخة المشفرة من الخادم السابق بعد نقل كل شيء إلى الخادم الجديد.</string>
+    <string name="sync_move_asks_lock">يتطلب النقل التحقق ببصمة الإصبع أو الوجه أو قفل الشاشة أولاً.</string>
+    <string name="sync_move_success_title">تم النقل إلى الخادم الجديد</string>
+    <string name="sync_move_success_message">تتم المزامنة الآن مع %1$s.</string>
+    <string name="sync_move_new_server_short">الخادم الجديد</string>
+    <string name="sync_move_previous_server">الخادم السابق</string>
+    <string name="sync_move_unmovable_title">بعض الملفات غير موجودة على هذا الجهاز</string>
+    <string name="sync_move_unmovable_detail">تعذر رفع هذه الملفات من هذا الجهاز. افتحها على جهاز يحتوي عليها لرفعها.</string>
+    <string name="sync_move_delete_old_failed_title">تعذرت إزالة النسخة من الخادم القديم</string>
+    <string name="sync_move_retry_delete_old">إعادة محاولة إزالة النسخة القديمة</string>
+    <string name="sync_move_old_deleted_title">تمت إزالة النسخة من الخادم القديم</string>
+    <string name="sync_move_working">جارٍ نقل المكتبة…</string>
+    <string name="sync_move_submit">النقل إلى هذا الخادم</string>
+
+    <!-- Flow 7: Device details with fingerprint (SYN-07) -->
+    <string name="sync_device_details_title">تفاصيل الجهاز</string>
+    <string name="sync_device_unknown">غير معروف</string>
+    <string name="sync_device_now">الآن</string>
+    <string name="sync_device_fingerprint_title">بصمة الجهاز</string>
+    <string name="sync_device_fingerprint_unavailable">البصمة غير متوفرة</string>
+    <string name="sync_device_fingerprint_copied">تم النسخ</string>
+    <string name="sync_device_copy_fingerprint">نسخ البصمة</string>
+    <string name="sync_device_fingerprint_hint">قارن هذه البصمة على جهازك الآخر للتحقق من هويته.</string>
+    <string name="sync_device_platform">المنصة</string>
+    <string name="sync_device_added">تاريخ الإضافة</string>
+    <string name="sync_device_last_seen">آخر ظهور</string>
+    <string name="sync_device_transports">يتزامن عبر</string>
+    <string name="sync_revoke_device">إلغاء وصول الجهاز</string>
+    <string name="sync_way_lan">نفس شبكة Wi-Fi</string>
+
+    <!-- Flow 7: Diagnostics › Recent notices -->
+    <string name="diag_recent_notices">الإشعارات الأخيرة</string>
+    <string name="diag_recent_notices_hint">أحداث وتحذيرات المزامنة الأخيرة من هذا الجهاز.</string>
+    <string name="diag_recent_notices_empty">لا توجد إشعارات مزامنة حديثة.</string>
+    <string name="diag_copy_notices">نسخ الإشعارات</string>
+    <string name="diag_clear_notices">مسح الإشعارات</string>
+    <string name="diag_notice_level_info">معلومات</string>
+    <string name="diag_notice_level_warning">تحذير</string>
+    <string name="diag_notice_level_error">خطأ</string>
+    <string name="diag_notice_detail_title">إشعار المزامنة</string>
+    <string name="diag_notice_level">المستوى</string>
+    <string name="diag_notice_code">الرمز</string>
+    <string name="diag_notice_time">الوقت</string>
+    <string name="diag_notice_details_label">التفاصيل</string>
+    <string name="diag_notice_copy_detail">نسخ التفاصيل</string>
+</resources>

@@ -15,12 +15,14 @@ import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.RemoteTextEdit
+import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.StubMarkdown
 import org.inkstead.app.library.StubSearch
 import org.inkstead.app.library.StubTree
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TagOperationReport
 import org.inkstead.app.library.TrashEntry
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -170,6 +172,7 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
     private var presets: List<PenPreset> = PenDefaults.presets
     internal val tree = StubTree()
     private val search = StubSearch(tree) { id -> notebooks[id]?.title }
+    private val savedSearchMap = LinkedHashMap<String, SavedSearch>()
 
     private fun itemOf(n: StubTree.Node): LibraryItem = tree.toItem(n) { id -> notebooks[id]?.title }
 
@@ -385,6 +388,40 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
 
     @Synchronized
     override fun itemsWithTag(tag: String): List<LibraryItem> = search.itemsWithTag(tag).map(::itemOf)
+
+    @Synchronized
+    override fun renameTag(oldTag: String, newTag: String): TagOperationReport = search.renameTag(oldTag, newTag)
+
+    @Synchronized
+    override fun mergeTags(sourceTag: String, targetTag: String): TagOperationReport = search.mergeTags(sourceTag, targetTag)
+
+    @Synchronized
+    override fun removeTagFromNote(path: String, tag: String): Boolean = search.removeTagFromNote(path, tag)
+
+    @Synchronized
+    override fun savedSearches(): List<SavedSearch> = savedSearchMap.values.toList()
+
+    @Synchronized
+    override fun saveSearch(search: SavedSearch): SavedSearch {
+        val name = search.name.trim()
+        require(name.isNotEmpty()) { "Saved search name cannot be empty." }
+        val id = search.id.trim().ifEmpty { StubCore.newId("ss") }
+        val saved = search.copy(
+            id = id,
+            name = name,
+            query = search.query.trim(),
+            folder = search.folder?.trim()?.takeIf { it.isNotEmpty() },
+            tag = search.tag?.trim()?.removePrefix("#")?.takeIf { it.isNotEmpty() },
+            kind = search.kind?.trim()?.takeIf { it.isNotEmpty() },
+        )
+        savedSearchMap[id] = saved
+        return saved
+    }
+
+    @Synchronized
+    override fun deleteSavedSearch(id: String) {
+        savedSearchMap.remove(id)
+    }
 
     private companion object {
         val TEXT_EXTENSIONS = setOf("md", "markdown", "txt")

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tag actions, saved searches, and Flow 7 sync UI strings (Dutch). -->
+<resources>
+    <!-- Common actions -->
+    <string name="more_actions">Meer acties</string>
+    <string name="rename">Hernoemen</string>
+    <string name="save">Opslaan</string>
+
+    <!-- Flow 3: Tag actions & Board view -->
+    <string name="tag_actions">Tag-acties</string>
+    <string name="tag_rename_action">Tag hernoemen…</string>
+    <string name="tag_rename_title">Tag hernoemen</string>
+    <string name="tag_field_label">Tag</string>
+    <string name="tag_rename_hint">Gebruik / voor geneste tags, zonder #.</string>
+    <string name="tag_merge_action">Tags samenvoegen…</string>
+    <string name="tag_merge_title">Tags samenvoegen</string>
+    <string name="tag_merge_subtitle">Verplaats alle notities met %1$s naar een andere tag.</string>
+    <string name="tag_merge_empty">Geen andere tags om mee samen te voegen.</string>
+    <string name="tag_remove_from_note">Uit deze notitie verwijderen</string>
+    <string name="tag_view_notes">Notities bekijken</string>
+    <string name="tag_list_view">Lijst</string>
+    <string name="tag_board_view">Bordweergave</string>
+    <string name="tag_op_skipped_locked">%1$d vergrendelde notities overgeslagen.</string>
+
+    <!-- Flow 5: Saved searches (smart folders) -->
+    <string name="search_save_action">Zoekopdracht opslaan</string>
+    <string name="search_save_title">Zoekopdracht opslaan</string>
+    <string name="saved_searches">Opgeslagen zoekopdrachten</string>
+    <string name="saved_search_rename_title">Opgeslagen zoekopdracht hernoemen</string>
+    <string name="saved_search_name_label">Naam</string>
+
+    <!-- Flow 7: Move to another server (SYN-27) -->
+    <string name="sync_move_server">Verplaatsen naar een andere server</string>
+    <string name="sync_move_server_detail">Zet deze bibliotheek over naar een andere inkstead-sync-server</string>
+    <string name="sync_move_server_intro">Je lokale notities, geschiedenis en versleutelingssleutels blijven behouden. Je andere apparaten schakelen automatisch over zodra de verhuizing klaar is.</string>
+    <string name="sync_move_current_server">Huidige server</string>
+    <string name="sync_move_failed_title">Verplaatsen naar deze server mislukt</string>
+    <string name="sync_move_new_server_label">Nieuw serveradres</string>
+    <string name="sync_move_new_server_hint">Voer het HTTPS-adres van de nieuwe inkstead-sync-server in.</string>
+    <string name="sync_move_same_server_error">Dit is al je huidige synchronisatieserver.</string>
+    <string name="sync_move_invite_label">Uitnodigingscode (optioneel)</string>
+    <string name="sync_move_invite_placeholder">Server-uitnodigingstoken</string>
+    <string name="sync_move_invite_hint">Laat leeg als de nieuwe server geen uitnodiging vereist.</string>
+    <string name="sync_move_delete_old">Kopie op oude server verwijderen na verplaatsen</string>
+    <string name="sync_move_delete_old_detail">Verwijdert de versleutelde kopie van de vorige server zodra alles op de nieuwe staat.</string>
+    <string name="sync_move_asks_lock">Verplaatsen vraagt eerst om je vingerafdruk, gezicht of schermvergrendeling.</string>
+    <string name="sync_move_success_title">Verplaatst naar nieuwe server</string>
+    <string name="sync_move_success_message">Synchroniseert nu met %1$s.</string>
+    <string name="sync_move_new_server_short">Nieuwe server</string>
+    <string name="sync_move_previous_server">Vorige server</string>
+    <string name="sync_move_unmovable_title">Sommige bestanden stonden niet op dit apparaat</string>
+    <string name="sync_move_unmovable_detail">Deze bestanden konden niet vanaf dit apparaat worden geüpload. Open ze op een apparaat dat ze wel heeft om ze te uploaden.</string>
+    <string name="sync_move_delete_old_failed_title">Kon kopie op oude server niet verwijderen</string>
+    <string name="sync_move_retry_delete_old">Opnieuw proberen oude kopie te verwijderen</string>
+    <string name="sync_move_old_deleted_title">Kopie op oude server verwijderd</string>
+    <string name="sync_move_working">Bibliotheek verplaatsen…</string>
+    <string name="sync_move_submit">Naar deze server verplaatsen</string>
+
+    <!-- Flow 7: Device details with fingerprint (SYN-07) -->
+    <string name="sync_device_details_title">Apparaatdetails</string>
+    <string name="sync_device_unknown">Onbekend</string>
+    <string name="sync_device_now">Nu</string>
+    <string name="sync_device_fingerprint_title">Apparaatvingerafdruk</string>
+    <string name="sync_device_fingerprint_unavailable">Vingerafdruk niet beschikbaar</string>
+    <string name="sync_device_fingerprint_copied">Gekopieerd</string>
+    <string name="sync_device_copy_fingerprint">Vingerafdruk kopiëren</string>
+    <string name="sync_device_fingerprint_hint">Vergelijk deze vingerafdruk op je andere apparaat om de identiteit te controleren.</string>
+    <string name="sync_device_platform">Platform</string>
+    <string name="sync_device_added">Toegevoegd</string>
+    <string name="sync_device_last_seen">Laatst gezien</string>
+    <string name="sync_device_transports">Synchroniseert via</string>
+    <string name="sync_revoke_device">Apparaat intrekken</string>
+    <string name="sync_way_lan">Zelfde wifi</string>
+
+    <!-- Flow 7: Diagnostics › Recent notices -->
+    <string name="diag_recent_notices">Recente meldingen</string>
+    <string name="diag_recent_notices_hint">Recente synchronisatiegebeurtenissen en waarschuwingen van dit apparaat.</string>
+    <string name="diag_recent_notices_empty">Geen recente synchronisatiemeldingen.</string>
+    <string name="diag_copy_notices">Meldingen kopiëren</string>
+    <string name="diag_clear_notices">Meldingen wissen</string>
+    <string name="diag_notice_level_info">Info</string>
+    <string name="diag_notice_level_warning">Waarschuwing</string>
+    <string name="diag_notice_level_error">Fout</string>
+    <string name="diag_notice_detail_title">Synchronisatiemelding</string>
+    <string name="diag_notice_level">Niveau</string>
+    <string name="diag_notice_code">Code</string>
+    <string name="diag_notice_time">Tijdstip</string>
+    <string name="diag_notice_details_label">Details</string>
+    <string name="diag_notice_copy_detail">Details kopiëren</string>
+</resources>

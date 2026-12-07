@@ -102,6 +102,48 @@ data class LinkRef(val sourcePath: String, val sourceTitle: String, val line: In
 /** [tag] is "a/b", without the "#". */
 data class TagCount(val tag: String, val count: Int)
 
+/** Outcome of renaming or merging a tag across accessible Markdown notes. */
+data class TagOperationReport(
+    val changedNotes: Int,
+    /** Every locked note is counted because its tags cannot be checked. */
+    val skippedLockedNotes: Int = 0,
+)
+
+/** A saved search (smart folder) stored in the library. */
+data class SavedSearch(
+    /** Empty when creating a new saved search; keep the assigned id to update it. */
+    val id: String,
+    val name: String,
+    val query: String,
+    val folder: String? = null,
+    val tag: String? = null,
+    val kind: String? = null,
+)
+
+/** Pure helpers for tag rename and merge UI validation. */
+object TagActions {
+    fun clean(raw: String): String =
+        LibraryPaths.nfc(raw.trim().removePrefix("#").trim('/'))
+
+    fun isValid(raw: String): Boolean {
+        val cleaned = clean(raw)
+        if (cleaned.isEmpty() || cleaned.any { it.isWhitespace() || it == '#' }) return false
+        return cleaned.split('/').all { it.isNotEmpty() }
+    }
+
+    /** Tags that [sourceTag] can be merged into (excludes itself and its descendants). */
+    fun mergeTargets(sourceTag: String, tags: List<TagCount>): List<TagCount> {
+        val sourceKey = clean(sourceTag).lowercase()
+        if (sourceKey.isEmpty()) return emptyList()
+        return tags
+            .filter { info ->
+                val key = clean(info.tag).lowercase()
+                key.isNotEmpty() && key != sourceKey && !key.startsWith("$sourceKey/")
+            }
+            .sortedWith { a, b -> NaturalOrder.compare(a.tag, b.tag) }
+    }
+}
+
 /**
  * One open Markdown note. Every edit is one undo step; the history lives as long as the handle.
  * [save] writes the file atomically and updates the search index.

@@ -54,6 +54,7 @@ import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.ui.sync.SyncStatusCard
@@ -90,12 +91,15 @@ fun ColumnScope.Sidebar(
     onOpenLibraries: (() -> Unit)? = null,
     /** M8: the share sheet of the open library. */
     onShareLibrary: (() -> Unit)? = null,
+    /** Flow 5: opens a saved search (smart folder) in Search. */
+    onOpenSavedSearch: ((SavedSearch) -> Unit)? = null,
     /** #253: the rail header (the open library and New) above the places; it names the library itself. */
     header: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
+    var savedSearches by remember { mutableStateOf<List<SavedSearch>>(emptyList()) }
     // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
     var allCount by remember { mutableStateOf<Int?>(null) }
     var pinnedCount by remember { mutableStateOf(0) }
@@ -110,6 +114,7 @@ fun ColumnScope.Sidebar(
             allCount = notes
             tags = t
         }
+        savedSearches = runCatching { repository.io { savedSearches() } }.getOrDefault(emptyList())
         pinnedCount = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull()
         } ?: 0
@@ -143,6 +148,19 @@ fun ColumnScope.Sidebar(
             shown.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace) }
         }
         Spacer(Modifier.size(Spacing.s2))
+        if (savedSearches.isNotEmpty() && onOpenSavedSearch != null) {
+            SectionHeader(stringResource(R.string.saved_searches))
+            savedSearches.forEach { saved ->
+                DrawerRow(
+                    label = saved.name,
+                    icon = R.drawable.ic_search,
+                    selected = false,
+                    onClick = { onOpenSavedSearch(saved) },
+                    modifier = Modifier.testTag("sidebarSavedSearch-${saved.id}"),
+                )
+            }
+            Spacer(Modifier.size(Spacing.s2))
+        }
 
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))

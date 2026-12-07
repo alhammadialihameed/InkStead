@@ -92,6 +92,8 @@ object AppLockGuards {
         externalEnabled && !appLocked
 
     fun canExportEncrypted(appLocked: Boolean): Boolean = !appLocked
+
+    fun canMoveSyncServer(appLocked: Boolean): Boolean = !appLocked
 }
 
 /** What has to happen before a notebook (or an encrypted note) opens. */

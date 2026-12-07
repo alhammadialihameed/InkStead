@@ -43,11 +43,17 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.TagActions
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.library.TrashEntry
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkListMenu
+import org.inkstead.inkdesign.InkMenuItem
+import org.inkstead.inkdesign.InkSegmented
 
 /** Loads a list off the main thread whenever the library changes. Null while loading. */
 @Composable
@@ -216,9 +222,14 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
     }
 }
 
-/** Every tag with its count; nested tags indent under their parent (MD-09). */
+/** Every tag with its count; nested tags indent under their parent (MD-09, Flow 3). */
 @Composable
-fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TagsScreen(
+    repository: InkRepository,
+    onTag: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState? = null,
+) {
     val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
     if (tags.isEmpty()) {
         EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
@@ -226,17 +237,24 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
     }
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val scope = rememberCoroutineScope()
+    var renamingTag by remember { mutableStateOf<String?>(null) }
+    var mergingTag by remember { mutableStateOf<String?>(null) }
+    var menuTag by remember { mutableStateOf<String?>(null) }
+
     LazyColumn(modifier.fillMaxSize().testTag("tagList")) {
         item(key = "intro") { PlaceIntro(stringResource(R.string.tags_intro)) }
         items(tags, key = { it.tag }) { t ->
             val depth = t.tag.count { it == '/' }
+            val canMerge = remember(t.tag, tags) { TagActions.mergeTargets(t.tag, tags).isNotEmpty() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { onTag(t.tag) }
-                    .padding(start = (16 + depth * 20).dp, end = Spacing.s4),
+                    .padding(start = (16 + depth * 20).dp, end = Spacing.s2),
             ) {
                 Icon(painterResource(R.drawable.ic_tag), contentDescription = null, tint = ink.onSurfaceMuted)
                 Text(
@@ -252,26 +270,266 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
                     t.count.toString(),
                     style = MaterialTheme.typography.labelLarge,
                     color = ink.onSurfaceMuted,
-                    modifier = Modifier.semantics { contentDescription = context.resources.getQuantityString(R.plurals.note_count, t.count, t.count) },
+                    modifier = Modifier
+                        .padding(end = Spacing.s1)
+                        .semantics { contentDescription = context.resources.getQuantityString(R.plurals.note_count, t.count, t.count) },
                 )
+                Box {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_more),
+                        stringResource(R.string.tag_actions),
+                        { menuTag = t.tag },
+                        modifier = Modifier.testTag("tagActions-${t.tag}"),
+                    )
+                    InkListMenu(
+                        expanded = menuTag == t.tag,
+                        onDismiss = { menuTag = null },
+                        items = buildList {
+                            add(
+                                InkMenuItem.Action(
+                                    label = stringResource(R.string.tag_rename_action),
+                                    icon = painterResource(R.drawable.ic_pencil),
+                                    onClick = {
+                                        menuTag = null
+                                        renamingTag = t.tag
+                                    },
+                                ),
+                            )
+                            if (canMerge) {
+                                add(
+                                    InkMenuItem.Action(
+                                        label = stringResource(R.string.tag_merge_action),
+                                        icon = painterResource(R.drawable.ic_tag),
+                                        onClick = {
+                                            menuTag = null
+                                            mergingTag = t.tag
+                                        },
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }
+
+    renamingTag?.let { oldTag ->
+        RenameTagDialog(
+            initialTag = oldTag,
+            onDismiss = { renamingTag = null },
+            onConfirm = { newTag ->
+                renamingTag = null
+                scope.launch {
+                    runCatching { repository.io { renameTag(oldTag, newTag) } }
+                        .onSuccess { report ->
+                            repository.changed()
+                            if (report.skippedLockedNotes > 0) {
+                                snackbar?.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                            }
+                        }
+                        .onFailure { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                }
+            },
+        )
+    }
+    mergingTag?.let { sourceTag ->
+        MergeTagSheet(
+            sourceTag = sourceTag,
+            allTags = tags,
+            onDismiss = { mergingTag = null },
+            onMerge = { targetTag ->
+                mergingTag = null
+                scope.launch {
+                    runCatching { repository.io { mergeTags(sourceTag, targetTag) } }
+                        .onSuccess { report ->
+                            repository.changed()
+                            if (report.skippedLockedNotes > 0) {
+                                snackbar?.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                            }
+                        }
+                        .onFailure { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                }
+            },
+        )
+    }
 }
 
-/** Notes with one tag, including the tags nested below it. */
+/** Notes with one tag, including nested tags, with List / Board view and tag actions (Flow 3). */
 @Composable
-fun TagItemsScreen(repository: InkRepository, tag: String, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+fun TagItemsScreen(
+    repository: InkRepository,
+    tag: String,
+    onOpen: (LibraryItem) -> Unit,
+    modifier: Modifier = Modifier,
+    initialBoardView: Boolean = false,
+    onTagChanged: ((String) -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
+) {
     val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
-    if (items.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
-        return
-    }
-    LazyColumn(modifier.fillMaxSize().testTag("tagItems")) {
-        items(items, key = { it.path }) { item ->
-            ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
-            HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
+    val allTags = rememberLoaded<TagCount>(repository) { repository.io { tags() } }.orEmpty()
+    val ink = LocalInkColors.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val scope = rememberCoroutineScope()
+    var boardView by remember(tag, initialBoardView) { mutableStateOf(initialBoardView) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var merging by remember { mutableStateOf(false) }
+    var itemMenuPath by remember { mutableStateOf<String?>(null) }
+    val canMerge = remember(tag, allTags) { TagActions.mergeTargets(tag, allTags).isNotEmpty() }
+
+    fun removeFrom(item: LibraryItem) {
+        scope.launch {
+            runCatching { repository.io { removeTagFromNote(item.path, tag) } }
+                .onSuccess { changed ->
+                    if (changed) repository.changed()
+                }
+                .onFailure { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
+    }
+
+    Column(modifier.fillMaxSize()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        ) {
+            Box(Modifier.weight(1f)) {
+                InkSegmented(
+                    options = listOf(stringResource(R.string.tag_list_view), stringResource(R.string.tag_board_view)),
+                    selected = if (boardView) 1 else 0,
+                    onSelect = { boardView = it == 1 },
+                    tags = listOf("tagViewList", "tagViewBoard"),
+                )
+            }
+            Box {
+                InkIconButton(
+                    painterResource(R.drawable.ic_more),
+                    stringResource(R.string.tag_actions),
+                    { menuOpen = true },
+                    modifier = Modifier.testTag("tagHeaderActions"),
+                )
+                InkListMenu(
+                    expanded = menuOpen,
+                    onDismiss = { menuOpen = false },
+                    items = buildList {
+                        add(
+                            InkMenuItem.Action(
+                                label = stringResource(R.string.tag_rename_action),
+                                icon = painterResource(R.drawable.ic_pencil),
+                                onClick = {
+                                    menuOpen = false
+                                    renaming = true
+                                },
+                            ),
+                        )
+                        if (canMerge) {
+                            add(
+                                InkMenuItem.Action(
+                                    label = stringResource(R.string.tag_merge_action),
+                                    icon = painterResource(R.drawable.ic_tag),
+                                    onClick = {
+                                        menuOpen = false
+                                        merging = true
+                                    },
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        HorizontalDivider(color = ink.outline)
+        if (items.isEmpty()) {
+            EmptyState(stringResource(R.string.empty_tags), Modifier.weight(1f), icon = R.drawable.ic_tag)
+        } else if (boardView) {
+            TagBoardView(
+                items = items,
+                onOpen = onOpen,
+                onRemoveTag = ::removeFrom,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("tagItems")) {
+                items(items, key = { it.path }) { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Box(Modifier.weight(1f)) {
+                            ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
+                        }
+                        if (item.kind == ItemKind.Note) {
+                            Box(Modifier.padding(end = Spacing.s2)) {
+                                InkIconButton(
+                                    painterResource(R.drawable.ic_more),
+                                    stringResource(R.string.more_actions),
+                                    { itemMenuPath = item.path },
+                                    modifier = Modifier.testTag("tagItemMore-${item.path}"),
+                                )
+                                InkListMenu(
+                                    expanded = itemMenuPath == item.path,
+                                    onDismiss = { itemMenuPath = null },
+                                    items = listOf(
+                                        InkMenuItem.Action(
+                                            label = stringResource(R.string.tag_remove_from_note),
+                                            icon = painterResource(R.drawable.ic_trash),
+                                            danger = true,
+                                            onClick = {
+                                                itemMenuPath = null
+                                                removeFrom(item)
+                                            },
+                                        ),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+                }
+            }
+        }
+    }
+
+    if (renaming) {
+        RenameTagDialog(
+            initialTag = tag,
+            onDismiss = { renaming = false },
+            onConfirm = { newTag ->
+                renaming = false
+                scope.launch {
+                    runCatching { repository.io { renameTag(tag, newTag) } }
+                        .onSuccess { report ->
+                            repository.changed()
+                            onTagChanged?.invoke(newTag)
+                            if (report.skippedLockedNotes > 0) {
+                                snackbar?.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                            }
+                        }
+                        .onFailure { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                }
+            },
+        )
+    }
+    if (merging) {
+        MergeTagSheet(
+            sourceTag = tag,
+            allTags = allTags,
+            onDismiss = { merging = false },
+            onMerge = { targetTag ->
+                merging = false
+                scope.launch {
+                    runCatching { repository.io { mergeTags(tag, targetTag) } }
+                        .onSuccess { report ->
+                            repository.changed()
+                            onTagChanged?.invoke(targetTag)
+                            if (report.skippedLockedNotes > 0) {
+                                snackbar?.showSnackbar(uiResources.getString(R.string.tag_op_skipped_locked, report.skippedLockedNotes))
+                            }
+                        }
+                        .onFailure { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                }
+            },
+        )
     }
 }
 

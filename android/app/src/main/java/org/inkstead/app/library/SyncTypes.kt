@@ -53,6 +53,47 @@ data class DeviceInfo(
     val platform: String,
     val lastSeenMs: Long,
     val thisDevice: Boolean,
+    /** Deterministic cryptographic fingerprint: 6 groups of 4 uppercase hex characters (SYN-07). */
+    val fingerprint: String = "",
+    /** Unix milliseconds when this device joined sync; 0 when unknown. */
+    val joinedMs: Long = 0L,
+)
+
+/** Detailed view of one paired device (SYN-07). */
+data class DeviceDetails(
+    val id: String,
+    val name: String,
+    val platform: String,
+    val lastSeenMs: Long,
+    val thisDevice: Boolean,
+    val fingerprint: String,
+    val joinedMs: Long,
+    val transports: List<Transport>,
+    val pending: Int,
+    val online: Boolean,
+)
+
+/** Outcome of moving a synced library to another inkstead-sync server (SYN-27). */
+data class MoveServerResult(
+    val previousServer: String?,
+    val newServer: String,
+    val unmovableFiles: List<String>,
+    val oldServerDeleted: Boolean,
+    val oldServerDeleteError: String?,
+    val status: SyncStatus,
+)
+
+/** Severity of a recent sync notice shown in Diagnostics. */
+enum class SyncNoticeLevel { Info, Warning, Error }
+
+/** One recent sync notice shown in Diagnostics › Recent notices. */
+data class SyncNotice(
+    val id: Long,
+    val timestampMs: Long,
+    val level: SyncNoticeLevel,
+    val code: String,
+    val message: String,
+    val detail: String? = null,
 )
 
 /** What "Add a device" shows: [qrPayload] goes into the QR code as is, [code] is for typing. */
@@ -112,6 +153,14 @@ interface LibrarySync {
     /** Stops syncing on this device. The files stay. */
     fun disableSync()
 
+    /** Moves a synced library to another inkstead-sync server (SYN-27). Blocks on the network. */
+    fun moveSyncServer(serverUrl: String, inviteToken: String?, deleteFromOldServer: Boolean): MoveServerResult =
+        throw UnsupportedOperationException("Moving sync server is not available in this build.")
+
+    /** Deletes this library's data from a previous sync server after moving (SYN-27). Blocks on the network. */
+    fun deleteOldSyncServer(oldServerUrl: String): Unit =
+        throw UnsupportedOperationException("Deleting old sync server is not available in this build.")
+
     fun pairingOffer(): PairingOffer
 
     /** The device waiting to be added after [pairingOffer], or null. Status changes announce it. */
@@ -121,6 +170,15 @@ interface LibrarySync {
     fun answerPairing(accept: Boolean)
 
     fun devices(): List<DeviceInfo>
+
+    /** Detailed information for one paired device (SYN-07). */
+    fun deviceDetails(id: String): DeviceDetails? = null
+
+    /** Recent sync notices for Diagnostics › Recent notices (newest first). */
+    fun syncNotices(): List<SyncNotice> = emptyList()
+
+    /** Clears all stored recent sync notices for this library. */
+    fun clearSyncNotices() = Unit
 
     /** Removes the device and rotates the library key (SYN-08). */
     fun revokeDevice(id: String)
