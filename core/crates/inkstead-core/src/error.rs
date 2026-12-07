@@ -47,7 +47,11 @@ pub enum Error {
     #[error("locked: unlock the encrypted notes first")]
     Locked,
 
-    /// The password or recovery code for encrypted notes is wrong.
+    /// An encrypted archive needs a password.
+    #[error("an archive password is required")]
+    PasswordRequired,
+
+    /// A password or recovery code is wrong.
     #[error("wrong password")]
     WrongPassword,
 

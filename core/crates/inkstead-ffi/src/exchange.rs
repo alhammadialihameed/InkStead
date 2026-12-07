@@ -207,9 +207,22 @@ impl InkLibrary {
             .collect())
     }
 
-    /// Imports a `.zip` (an Inkstead export, a zipped vault or any zipped
-    /// folder) into a new folder in `parent`. Nothing is left behind when
-    /// it fails.
+    /// Writes a password-encrypted library export and returns its `.zip.age`
+    /// path. An empty password gives `Locked`.
+    pub fn export_encrypted_library(
+        &self,
+        dest_dir: String,
+        with_history: bool,
+        password: String,
+    ) -> Result<String, InksteadError> {
+        Ok(self
+            .inner
+            .export_encrypted_library(Path::new(&dest_dir), with_history, &password)?
+            .to_string_lossy()
+            .into_owned())
+    }
+
+    /// Imports a ZIP into a new folder in `parent`. A `.zip.age` path gives `Locked`.
     pub fn import_archive(
         &self,
         zip_path: String,
@@ -218,6 +231,21 @@ impl InkLibrary {
         Ok(self
             .inner
             .import_archive(Path::new(&zip_path), &parent)?
+            .into())
+    }
+
+    /// Imports a passphrase-encrypted age ZIP as a copy into `parent`.
+    /// An empty password gives `Locked`, a wrong password `WrongPassword`,
+    /// and malformed age or ZIP data `Format`.
+    pub fn import_encrypted_archive(
+        &self,
+        zip_path: String,
+        parent: String,
+        password: String,
+    ) -> Result<ImportReport, InksteadError> {
+        Ok(self
+            .inner
+            .import_encrypted_archive(Path::new(&zip_path), &parent, &password)?
             .into())
     }
 
@@ -248,5 +276,44 @@ impl InkLibrary {
             .inner
             .import_app_export(Path::new(&path), &parent)?
             .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encrypted_library_export_and_import_report_password_errors() {
+        core::set_work_factor_for_test(10);
+        let tmp = tempfile::tempdir().unwrap();
+        let source =
+            crate::open_library(tmp.path().join("Source").to_string_lossy().into()).unwrap();
+        source.create_note(String::new(), "A note".into()).unwrap();
+        let target =
+            crate::open_library(tmp.path().join("Target").to_string_lossy().into()).unwrap();
+        let dest = tmp.path().join("exports").to_string_lossy().into_owned();
+        assert!(matches!(
+            source.export_encrypted_library(dest.clone(), false, String::new()),
+            Err(InksteadError::Locked { detail }) if detail == "an archive password is required"
+        ));
+        let path = source
+            .export_encrypted_library(dest, false, "export password".into())
+            .unwrap();
+        assert!(path.ends_with(".zip.age"));
+        assert!(matches!(
+            target.import_archive(path.clone(), String::new()),
+            Err(InksteadError::Locked { detail }) if detail == "an archive password is required"
+        ));
+        assert!(matches!(
+            target.import_encrypted_archive(path.clone(), String::new(), "wrong password".into()),
+            Err(InksteadError::WrongPassword { .. })
+        ));
+        let report = target
+            .import_encrypted_archive(path, String::new(), "export password".into())
+            .unwrap();
+        assert_eq!(report.source, ImportSource::Inkstead);
+        assert_eq!(report.folder, "Source");
+        assert_eq!(report.notes, 1);
     }
 }

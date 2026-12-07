@@ -5,8 +5,9 @@
 //! Export writes new files outside the library: a notebook or a note as
 //! PDF, a notebook's pages as PNG, a note or notebook as Markdown with its
 //! pictures and handwriting as images, and a folder or the whole library as
-//! a `.zip`. Import takes a `.zip` (an Inkstead export or any zipped folder)
-//! or a folder (an Obsidian vault) into a new folder of the library, keeps
+//! a `.zip`. The library can also be exported as a password-protected
+//! `.zip.age`. Import takes either archive format or a folder (an Obsidian
+//! vault) into a new folder of the library, keeps
 //! links and attachments working, and reports what it could not take over.
 //! Exports of other note apps (an Evernote `.enex`, a OneNote `.one`,
 //! `.onepkg` or `.mht`) come in the same way, converted to Markdown notes

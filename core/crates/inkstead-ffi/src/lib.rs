@@ -96,10 +96,10 @@ pub enum InksteadError {
     /// pairing or recovery).
     #[error("{detail}")]
     Sync { detail: String },
-    /// An encrypted note was opened while the library is locked (SYN-23).
+    /// An encrypted note is locked (SYN-23), or an encrypted archive needs a password.
     #[error("{detail}")]
     Locked { detail: String },
-    /// The password or recovery code for encrypted notes is wrong.
+    /// A password or recovery code is wrong.
     #[error("{detail}")]
     WrongPassword { detail: String },
     /// A new password for encrypted notes is too easy to guess.
@@ -132,7 +132,7 @@ impl From<core::Error> for InksteadError {
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
             core::Error::Crdt { .. } | core::Error::Sync(_) => InksteadError::Sync { detail },
             core::Error::Index(_) => InksteadError::Io { detail },
-            core::Error::Locked => InksteadError::Locked { detail },
+            core::Error::Locked | core::Error::PasswordRequired => InksteadError::Locked { detail },
             core::Error::WrongPassword => InksteadError::WrongPassword { detail },
             core::Error::WeakPassword => InksteadError::WeakPassword { detail },
             core::Error::SecretsMissing => InksteadError::SecretsMissing { detail },

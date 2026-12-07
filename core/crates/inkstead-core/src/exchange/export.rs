@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{self, Write as _};
+use std::io::{self, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use comrak::Arena;
@@ -74,8 +74,8 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
 }
 
 /// Files of the zip being written, with their name in the archive.
-struct ZipOut {
-    zip: zip::ZipWriter<fs::File>,
+struct ZipOut<W: Write + Seek> {
+    zip: zip::ZipWriter<W>,
     path: PathBuf,
 }
 
@@ -83,13 +83,19 @@ fn zip_err(e: zip::result::ZipError) -> Error {
     Error::InvalidArgument(format!("zip: {e}"))
 }
 
-impl ZipOut {
-    fn create(path: &Path) -> Result<ZipOut> {
+impl ZipOut<fs::File> {
+    fn create(path: &Path) -> Result<Self> {
         let file = fs::File::create(path).at(path)?;
-        Ok(ZipOut {
-            zip: zip::ZipWriter::new(file),
+        Ok(Self::new(zip::ZipWriter::new(file), path))
+    }
+}
+
+impl<W: Write + Seek> ZipOut<W> {
+    fn new(zip: zip::ZipWriter<W>, path: &Path) -> Self {
+        Self {
+            zip,
             path: path.to_owned(),
-        })
+        }
     }
 
     fn options(size: u64) -> zip::write::SimpleFileOptions {
@@ -127,9 +133,8 @@ impl ZipOut {
             .map_err(zip_err)
     }
 
-    fn finish(self) -> Result<()> {
-        self.zip.finish().map_err(zip_err)?;
-        Ok(())
+    fn finish(self) -> Result<W> {
+        self.zip.finish().map_err(zip_err)
     }
 }
 
@@ -329,9 +334,48 @@ impl Library {
         Ok((out, files))
     }
 
-    /// A folder (or the library for `""`) as `<name>.zip`, with every
-    /// readable file under one top folder.
-    fn export_zip(&self, rel: &str, dest_dir: &Path, options: &ExportOptions) -> Result<PathBuf> {
+    /// Exports the whole library as a binary age v1 archive encrypted with
+    /// a non-empty password (scrypt). The ZIP streams directly into age.
+    /// Encrypted notes stay sealed and library key files are excluded, as in a plain export.
+    pub fn export_encrypted_library(
+        &self,
+        dest_dir: &Path,
+        with_history: bool,
+        password: &str,
+    ) -> Result<PathBuf> {
+        if password.is_empty() {
+            return Err(Error::PasswordRequired);
+        }
+        fs::create_dir_all(dest_dir).at(dest_dir)?;
+        self.save_for_zip_export("")?;
+        let (top, stem) = self.zip_export_names("");
+        let dest = dest_dir.join(unique_name(dest_dir, &stem, ".zip.age")?);
+        let mut tmp = tempfile::Builder::new()
+            .prefix("export-")
+            .suffix(".inkstead-tmp")
+            .tempfile_in(dest_dir)
+            .at(dest_dir)?;
+
+        let recipient = crate::vault::passphrase_recipient(password);
+        let encryptor =
+            age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
+                .map_err(|e| Error::Format {
+                    path: dest.clone(),
+                    message: format!("could not encrypt the archive: {e}"),
+                })?;
+        let writer = encryptor.wrap_output(tmp.as_file_mut()).at(&dest)?;
+        let mut zip = ZipOut::new(zip::ZipWriter::new_stream(writer), &dest);
+        self.write_zip_tree(&mut zip, "", &top, with_history)?;
+        zip.finish()?.into_inner().finish().at(&dest)?;
+        tmp.as_file().sync_all().at(&dest)?;
+
+        tmp.persist_noclobber(&dest)
+            .map_err(|e| e.error)
+            .at(&dest)?;
+        Ok(dest)
+    }
+
+    fn save_for_zip_export(&self, rel: &str) -> Result<()> {
         // Edits still in memory go to disk first.
         for (path, note) in self.open_notes() {
             if paths::is_within(&path, rel) || rel.is_empty() {
@@ -341,6 +385,10 @@ impl Library {
         for book in self.open_notebooks() {
             book.lock().unwrap_or_else(|e| e.into_inner()).save()?;
         }
+        Ok(())
+    }
+
+    fn zip_export_names(&self, rel: &str) -> (String, String) {
         let top = if rel.is_empty() {
             safe_file_stem(self.name())
         } else {
@@ -352,6 +400,14 @@ impl Library {
         } else {
             top.clone()
         };
+        (top, file_stem)
+    }
+
+    /// A folder (or the library for `""`) as `<name>.zip`, with every
+    /// readable file under one top folder.
+    fn export_zip(&self, rel: &str, dest_dir: &Path, options: &ExportOptions) -> Result<PathBuf> {
+        self.save_for_zip_export(rel)?;
+        let (top, file_stem) = self.zip_export_names(rel);
         let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ".zip")?);
         // A temporary file of this export's own: a new name with a random part, made only where nothing is,
         // so no other file (or another export of the same folder) is ever written over or removed.
@@ -366,25 +422,7 @@ impl Library {
             .at(&tmp)?;
         let result = (|| {
             let mut zip = ZipOut::create(&tmp)?;
-            zip.bytes(EXPORT_README, README.as_bytes())?;
-            let source = paths::fs_path(self.root(), rel);
-            zip.dir(&format!("{top}/"))?;
-            let history = self.zip_tree(
-                &mut zip,
-                &source,
-                &top,
-                rel.is_empty(),
-                options.with_history,
-            )?;
-            // Written after the walk, so it says whether the history really is in the export.
-            let marker = serde_json::json!({
-                "format": "inkstead-export",
-                "version": 1,
-                "library": self.name(),
-                "root": top,
-                "history": rel.is_empty() && history,
-            });
-            zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
+            self.write_zip_tree(&mut zip, rel, &top, options.with_history)?;
             zip.finish()?;
             // A file that appeared under this name since it was chosen is never replaced.
             place_new_file(&tmp, &dest)
@@ -394,12 +432,34 @@ impl Library {
         result.map(|()| dest)
     }
 
+    fn write_zip_tree<W: Write + Seek>(
+        &self,
+        zip: &mut ZipOut<W>,
+        rel: &str,
+        top: &str,
+        with_history: bool,
+    ) -> Result<()> {
+        zip.bytes(EXPORT_README, README.as_bytes())?;
+        let source = paths::fs_path(self.root(), rel);
+        zip.dir(&format!("{top}/"))?;
+        let history = self.zip_tree(zip, &source, top, rel.is_empty(), with_history)?;
+        // Written after the walk, so it says whether the history really is in the export.
+        let marker = serde_json::json!({
+            "format": "inkstead-export",
+            "version": 1,
+            "library": self.name(),
+            "root": top,
+            "history": rel.is_empty() && history,
+        });
+        zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())
+    }
+
     /// Adds the folder `dir` to `zip`. Fails when any entry under it
     /// couldn't be read, so an export never leaves something out silently.
     /// True when the library's history went in too.
-    fn zip_tree(
+    fn zip_tree<W: Write + Seek>(
         &self,
-        zip: &mut ZipOut,
+        zip: &mut ZipOut<W>,
         dir: &Path,
         prefix: &str,
         library_root: bool,
@@ -431,9 +491,9 @@ impl Library {
     /// it couldn't read, and goes on so the count is complete. Sets
     /// `history` when the library's history went in.
     #[allow(clippy::too_many_arguments)]
-    fn zip_tree_in(
+    fn zip_tree_in<W: Write + Seek>(
         &self,
-        zip: &mut ZipOut,
+        zip: &mut ZipOut<W>,
         dir: &Path,
         prefix: &str,
         library_root: bool,
@@ -642,7 +702,7 @@ fn write_markdown(
         for (name, bytes) in files {
             zip.bytes(name, bytes)?;
         }
-        zip.finish()
+        zip.finish().map(drop)
     })();
     if result.is_err() {
         let _ = fs::remove_file(&dest);
@@ -1009,5 +1069,30 @@ mod zip_tree_tests {
         assert!(zip.is_file());
         assert_eq!(fs::read(&other).unwrap(), b"CANARY-TEXT someone else's");
         assert_eq!(files_in(out.path()).len(), 2, "{:?}", files_in(out.path()));
+    }
+
+    #[test]
+    fn encrypted_export_cleans_up_on_error_and_preserves_existing_exports() {
+        let (_root, lib) = library();
+        let out = tempfile::tempdir().unwrap();
+        let password = "export password";
+        let first = lib
+            .export_encrypted_library(out.path(), false, password)
+            .unwrap();
+        let original = fs::read(&first).unwrap();
+        {
+            let _fails = TypeFails::at(&lib.root().join("Biology/Cells/Membrane.md"));
+            assert!(
+                lib.export_encrypted_library(out.path(), false, password)
+                    .is_err()
+            );
+        }
+        assert_eq!(files_in(out.path()).len(), 1);
+        assert_eq!(fs::read(&first).unwrap(), original);
+        let second = lib
+            .export_encrypted_library(out.path(), false, password)
+            .unwrap();
+        assert!(second.to_str().unwrap().ends_with(" (2).zip.age"));
+        assert_eq!(files_in(out.path()).len(), 2);
     }
 }
