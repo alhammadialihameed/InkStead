@@ -170,6 +170,19 @@ final class ReaderFlow4Tests: XCTestCase {
         XCTAssertNil(model.lassoSelection)
     }
 
+    func testPDFPageTurnSwitchesBetweenContinuousScrollAndSinglePages() throws {
+        let model = try stubReader()
+        let reader = PDFReaderContainer(model: model, startPage: 0)
+        XCTAssertEqual(reader.pdfView.displayMode, .singlePageContinuous)
+        XCTAssertEqual(reader.pdfView.displayDirection, .vertical)
+        reader.applyPreferences(pageTurn: .pages, onTwoFingerTap: nil)
+        XCTAssertEqual(reader.pdfView.displayMode, .singlePage)
+        XCTAssertEqual(reader.pdfView.displayDirection, .horizontal)
+        reader.applyPreferences(pageTurn: .scroll, onTwoFingerTap: nil)
+        XCTAssertEqual(reader.pdfView.displayMode, .singlePageContinuous)
+        XCTAssertEqual(reader.pdfView.displayDirection, .vertical)
+    }
+
     // MARK: Helpers
 
     private func stubReader() throws -> PDFReaderModel {

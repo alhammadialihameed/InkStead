@@ -70,6 +70,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
     /// The theme the page is drawn in (never `auto`).
     var pageTheme: EpubTheme { theme.resolved(appDark: appDark, darkPages: darkPages) }
 
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored weak var navigator: EpubNavigating?
     @ObservationIgnored private var lastPositionWrite = Date.distantPast
     @ObservationIgnored private var lastSave = Date()
@@ -78,13 +79,13 @@ final class EpubReaderModel: EpubNavigatorEvents {
     init(library: LibraryBackend, backend: DocumentBackend, fileURL: URL, appDark: Bool, darkPages: Bool, defaults: UserDefaults = .standard) {
         self.library = library
         self.backend = backend
+        self.defaults = defaults
         self.fileURL = fileURL
         path = backend.path
         title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
         initialPosition = backend.epubPosition()
         let book = Self.settingsKey(backend.path)
-        let scale = defaults.object(forKey: book + ".font") as? Double ?? defaults.object(forKey: "epub.font") as? Double ?? 1
-        fontScale = min(max(scale, 0.5), 3)
+        fontScale = Self.initialFontScale(book: book, defaults: defaults)
         // DOC-08: the theme follows the app's until the reader picks one.
         theme = Self.storedTheme(book: book, defaults: defaults)
         self.appDark = appDark
@@ -198,11 +199,20 @@ final class EpubReaderModel: EpubNavigatorEvents {
         return stored.flatMap(EpubTheme.init(rawValue:)) ?? .auto
     }
 
+    static func initialFontScale(book: String, defaults: UserDefaults) -> Double {
+        let key = book + ".font"
+        if let stored = defaults.object(forKey: key) as? Double, stored.isFinite {
+            return min(max(stored, 0.5), 3)
+        }
+        let initial = DocumentPreferences.bookFontScale(in: defaults)
+        defaults.set(initial, forKey: key)
+        return initial
+    }
+
     private func remember() {
-        let defaults = UserDefaults.standard
         let book = Self.settingsKey(path)
+        defaults.set(fontScale, forKey: book + ".font")
         for prefix in [book, "epub"] {
-            defaults.set(fontScale, forKey: prefix + ".font")
             defaults.set(scroll, forKey: prefix + ".scroll")
         }
     }

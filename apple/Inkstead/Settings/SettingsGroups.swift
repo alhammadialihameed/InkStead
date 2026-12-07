@@ -358,6 +358,11 @@ private struct GroupSections: View {
     @AppStorage("study.showIntervals") private var showIntervals = true
     @AppStorage("epub.scroll") private var epubScroll = false
     @AppStorage("epub.themeChoice") private var epubTheme = EpubTheme.auto.rawValue
+    @AppStorage(DocumentPreferences.bookTextKey) private var bookTextSize = DocumentPreferences.defaultBookTextSize
+    @AppStorage(DocumentPreferences.pageTurnKey) private var pdfPageTurn = DocumentPreferences.PageTurn.defaultValue
+    @AppStorage(DocumentPreferences.pageStripKey) private var pdfPageStrip = DocumentPreferences.defaultPageStrip
+    @AppStorage(DocumentPreferences.offerOCRKey) private var offerScanOCR = DocumentPreferences.defaultOfferOCR
+    @AppStorage(DocumentPreferences.twoFingerTapKey) private var pdfTwoFingerTap = DocumentPreferences.TwoFingerTap.defaultValue
     @State private var lock = AppLockController.shared
     @State private var tips = Tips.shared
     @State private var previewsLock = false
@@ -794,6 +799,15 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.epubTheme")
             .settingsRow("settings.epubTheme")
+            InkPicker(selection: $bookTextSize) {
+                ForEach(DocumentPreferences.bookTextSizes, id: \.self) { size in
+                    Text(Double(size) / 100, format: .percent).tag(size)
+                }
+            } label: {
+                SettingLabel("Text size for new books", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.bookTextSize")
+            .settingsRow("settings.bookTextSize")
             InkToggle(isOn: $epubScroll) {
                 SettingLabel("Scroll instead of pages", scope: .thisDevice)
             }
@@ -802,7 +816,38 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("ePub")
         } footer: {
-            Text("For books you open for the first time. Each book keeps the theme and page turn you chose in it.")
+            Text("For books you open for the first time. Each book keeps the text size, theme and page turn you chose in it.")
+        }
+        Section {
+            InkPicker(selection: $pdfPageTurn) {
+                Text("Scroll").tag(DocumentPreferences.PageTurn.scroll)
+                Text("Page by page").tag(DocumentPreferences.PageTurn.pages)
+            } label: {
+                SettingLabel("Page turn", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.pdfPageTurn")
+            .settingsRow("settings.pdfPageTurn")
+            InkToggle(isOn: $pdfPageStrip) {
+                SettingLabel("Show the page strip", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.pdfPageStrip")
+            .settingsRow("settings.pdfPageStrip")
+            InkToggle(isOn: $offerScanOCR) {
+                SettingLabel("Offer to recognize text in scans", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.offerScanOCR")
+            .settingsRow("settings.offerScanOCR")
+            InkPicker(selection: $pdfTwoFingerTap) {
+                Text("Nothing").tag(DocumentPreferences.TwoFingerTap.nothing)
+                Text("Undo").tag(DocumentPreferences.TwoFingerTap.undo)
+                Text("Show or hide the page strip").tag(DocumentPreferences.TwoFingerTap.pages)
+            } label: {
+                SettingLabel("Two-finger tap in a PDF", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.pdfTwoFingerTap")
+            .settingsRow("settings.pdfTwoFingerTap")
+        } header: {
+            SettingsSectionHeader("PDF")
         }
     }
 

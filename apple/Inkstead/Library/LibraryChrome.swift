@@ -260,8 +260,8 @@ private struct LibraryChrome: ViewModifier {
                 guard let closed = note.object as? [String], let backend = store.backend else { return }
                 for id in closed where id != window.id { backend.closeWorkspaceWindow(id) }
             }
-            .onChange(of: store.lastMove) { _, move in
-                if let move { workspace.moved(from: move.from, to: move.to) }
+            .onChange(of: store.lastMoves) { _, moves in
+                for move in moves { workspace.moved(from: move.from, to: move.to) }
             }
             .overlay(alignment: .bottomTrailing) {
                 if store.presented == nil, !store.hidesTabsPill, let tab = workspace.active {

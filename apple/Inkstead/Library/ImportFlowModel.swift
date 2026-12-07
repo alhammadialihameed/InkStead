@@ -215,6 +215,21 @@ enum ImportApp: String, CaseIterable, Identifiable {
     }
 }
 
+/// The PDF shortcut uses the plain-file importer and the current destination.
+enum ImportFileChoice {
+    case export, pdfOnly
+
+    var directImporter: ImportApp? { self == .pdfOnly ? .other : nil }
+
+    func contentTypes(for app: ImportApp?) -> [UTType] {
+        self == .pdfOnly ? [.pdf] : (app?.contentTypes ?? [])
+    }
+
+    func allowsMultiple(for app: ImportApp?) -> Bool {
+        self == .pdfOnly || app?.allowsMultiple == true
+    }
+}
+
 /// What a finished import brought in, as the report shows it.
 struct ImportSummary: Identifiable {
     enum Noun: Equatable {

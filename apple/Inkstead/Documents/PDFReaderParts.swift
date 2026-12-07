@@ -10,27 +10,24 @@ import UIKit
 
 // MARK: - Page strip (Read A1)
 
-/// The pages down the leading side while the sidebar is closed.
+/// The thumbnails beside a wide reader, or above the page in a narrow reader.
 struct PDFPageStrip: View {
     @Bindable var model: PDFReaderModel
+    var horizontal = false
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: Tokens.Spacing.s4) {
-                    ForEach(model.pageEntries) { entry in
-                        switch entry {
-                        case .pdf(let index): pdfTile(index).id(index)
-                        case .inserted(let id, let after, _):
-                            InsertedPageTile(model: model, id: id, after: after, width: 64).id(id)
-                        }
-                    }
-                    // Main: "Insert a page after this one".
-                    InsertPageButton(model: model)
+            ScrollView(horizontal ? .horizontal : .vertical) {
+                if horizontal {
+                    LazyHStack(spacing: Tokens.Spacing.s3) { tiles }
+                        .padding(.horizontal, Tokens.Spacing.s4)
+                        .padding(.vertical, Tokens.Spacing.s2)
+                } else {
+                    LazyVStack(spacing: Tokens.Spacing.s4) { tiles }
+                        .padding(.vertical, Tokens.Spacing.s4)
                 }
-                .padding(.vertical, Tokens.Spacing.s4)
             }
             .scrollIndicators(.hidden)
             .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
@@ -44,6 +41,19 @@ struct PDFPageStrip: View {
         .accessibilityIdentifier("pdf.strip")
     }
 
+    @ViewBuilder
+    private var tiles: some View {
+        ForEach(model.pageEntries) { entry in
+            switch entry {
+            case .pdf(let index):
+                pdfTile(index).id(index)
+            case .inserted(let id, let after, _):
+                InsertedPageTile(model: model, id: id, after: after, width: horizontal ? 44 : 64).id(id)
+            }
+        }
+        InsertPageButton(model: model)
+    }
+
     private func pdfTile(_ index: Int) -> some View {
         let current = index == model.currentPage && model.insertedPageShown == nil
         return InkTapArea {
@@ -52,7 +62,7 @@ struct PDFPageStrip: View {
         } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 PDFPageThumbnail(pdf: model.pdf, index: index)
-                    .frame(width: 64)
+                    .frame(width: horizontal ? 44 : 64, height: horizontal ? 60 : nil)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)

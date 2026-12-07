@@ -77,7 +77,8 @@ final class LibraryStore {
     /// "Recent"); the editor's Back button shows it.
     private(set) var presentedOrigin: String?
     /// The last move or rename made from the library, so an open editor can follow its note.
-    private(set) var lastMove: PathChange?
+    private(set) var lastMoves: [PathChange] = []
+    var lastMove: PathChange? { lastMoves.last }
     var toast: LibraryToast?
     var errorMessage: String?
     /// The latest WebDAV sync setup was refused for a plain http:// address
@@ -660,26 +661,47 @@ final class LibraryStore {
         MarkdownEditorModel.moveStoredModes(from: path, to: renamed.path)
         RecentActivity.move(from: path, to: renamed.path)
         if presentedPath == path { presentedPath = renamed.path }
-        lastMove = PathChange(from: path, to: renamed.path)
+        lastMoves = [PathChange(from: path, to: renamed.path)]
         changed()
     }
 
     @discardableResult
     func move(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
         guard entry.parent != folder else { return entry }
+        guard let moved = relocate(entry, to: folder) else { return nil }
+        lastMoves = [PathChange(from: entry.path, to: moved.path)]
+        showMove(to: folder, undoing: [(moved, entry.parent)])
+        return moved
+    }
+
+    func move(_ entries: [LibraryEntry], to folder: String) {
+        var changes: [PathChange] = []
+        let moved = entries.compactMap { entry -> (LibraryEntry, String)? in
+            guard entry.parent != folder, let moved = relocate(entry, to: folder) else { return nil }
+            changes.append(PathChange(from: entry.path, to: moved.path))
+            return (moved, entry.parent)
+        }
+        guard !moved.isEmpty else { return }
+        lastMoves = changes
+        showMove(to: folder, undoing: moved)
+    }
+
+    private func relocate(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
         guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
         MarkdownEditorModel.moveStoredModes(from: entry.path, to: moved.path)
         RecentActivity.move(from: entry.path, to: moved.path)
-        lastMove = PathChange(from: entry.path, to: moved.path)
-        let origin = entry.parent
+        return moved
+    }
+
+    private func showMove(to folder: String, undoing moves: [(entry: LibraryEntry, origin: String)]) {
         let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
         show(L10n.tr("Moved to \(folderName)")) { [weak self] in
-            guard let restored = self?.perform({ try $0.move(moved.path, to: origin) }) else { return }
-            MarkdownEditorModel.moveStoredModes(from: moved.path, to: restored.path)
-            RecentActivity.move(from: moved.path, to: restored.path)
-            self?.lastMove = PathChange(from: moved.path, to: restored.path)
+            guard let self else { return }
+            lastMoves = moves.reversed().compactMap { entry, origin in
+                guard let restored = self.relocate(entry, to: origin) else { return nil }
+                return PathChange(from: entry.path, to: restored.path)
+            }
         }
-        return moved
     }
 
     func trash(_ entry: LibraryEntry) {

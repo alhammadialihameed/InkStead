@@ -472,6 +472,8 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         strokeFromReader = false
     }
 
+    var hasActivePencil: Bool { activeTouch?.type == .pencil }
+
     /// A tap of the Pencil, or the system took the touch: nothing is kept.
     func cancelReadingStroke() {
         guard strokeFromReader, activeTouch != nil else { return }
