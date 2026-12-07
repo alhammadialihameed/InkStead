@@ -163,6 +163,7 @@ final class StudyTimer {
 
     /// "Biology" for `Courses/Biology.ink`.
     static func subjectName(_ subject: String) -> String {
+        if subject.hasPrefix("#") { return subject }
         let name = (subject as NSString).lastPathComponent
         for ext in [".ink", ".md", ".pdf", ".epub"] where name.hasSuffix(ext) {
             return String(name.dropLast(ext.count))

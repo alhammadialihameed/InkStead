@@ -3,6 +3,10 @@
 import SwiftUI
 import UIKit
 
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
+
 // todo.txt (LRN-13) and calendar.txt (LRN-14): plain text files with their
 // own screens. Both have a text view with highlighting from the core and a
 // structured view; every change goes through the core so the file stays in
@@ -223,6 +227,47 @@ struct TodoLine: Identifiable, Hashable {
     }
 }
 
+enum TodoFile {
+    static func path(in folder: String) -> String {
+        LibraryPath.join(folder, "todo.txt")
+    }
+
+    static func exists(_ path: String, in library: LibraryBackend) throws -> Bool {
+        if library.isStub { return StubKnowledgeState.shared.text(path) != nil }
+        do {
+            _ = try library.item(path)
+            return true
+        } catch {
+            #if canImport(InksteadCore)
+            if let coreError = error as? InksteadError, case .NotFound = coreError { return false }
+            #endif
+            throw error
+        }
+    }
+
+    static func create(_ path: String, in library: LibraryBackend) throws {
+        guard try !exists(path, in: library) else { return }
+        if library.isStub {
+            _ = try KnowledgeText.open(library, path: path)
+            return
+        }
+        guard let knowledge = library.knowledge else { throw CocoaError(.featureUnsupported) }
+        // The core's add operation creates the text document. Remove only the
+        // seed line, so tasks added by another client remain in the file.
+        let seed = UUID().uuidString
+        try knowledge.todoAdd(path, text: seed)
+        let note = try KnowledgeText.open(library, path: path)
+        _ = note.takeRemoteEdits()
+        let text = note.text() as NSString
+        let seedRange = text.range(of: seed)
+        if seedRange.location != NSNotFound {
+            let line = text.lineRange(for: seedRange)
+            try note.replace(start: line.location, length: line.length, with: "")
+            try note.save()
+        }
+    }
+}
+
 struct TodoTxtScreen: View {
     let library: LibraryBackend
     let path: String
@@ -233,45 +278,114 @@ struct TodoTxtScreen: View {
     @State private var asText = KnowledgeSettings.shared.todoDefaultView == "text"
     @State private var newText = ""
     @State private var showsDone = false
+    @State private var alternatePath: String?
+    @State private var missingPath: String?
+    @State private var choosingFolder = false
+    @State private var fileError: String?
+
+    private var activePath: String { alternatePath ?? path }
 
     var body: some View {
         VStack(spacing: 0) {
             // At the accessibility sizes the file name gets the row; the view choice and More go under it (UI-21 item 2).
             textFileHeaderLayout(typeSize).callAsFunction {
-                Text(verbatim: LibraryPath.lastComponent(path))
+                Text(verbatim: LibraryPath.lastComponent(activePath))
                     .font(.reading(.title, weight: .semibold))
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                InkSegmentedControl(Text(k: "View"), selection: $asText, segments: [
-                    InkSegment(false, Text(k: "List")), InkSegment(true, Text(k: "Text")),
-                ])
-                .fixedSize()
-                InkMenuButton {
-                    InkToggle(isOn: $showsDone, kind: .menuItem) { Text(k: "Show done") }
-                    InkMenuItemButton {
-                        model?.change { _ = try $0.todoArchive(path, donePath: KnowledgeSettings.shared.donePath) }
-                    } label: { KLabel("Move done tasks to done.txt", systemImage: "archivebox") }
-                } label: {
-                    Image(systemName: "ellipsis.circle").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                if model?.path == activePath {
+                    fileControls
                 }
-                .accessibilityLabel(Text(k: "More"))
             }
             .padding(.horizontal, Tokens.Spacing.s6)
             .padding(.vertical, Tokens.Spacing.s3)
             Divider()
-            if let model {
+            if let model, model.path == activePath {
                 if asText {
                     HighlightedTextEditor(model: model, spans: { KnowledgeCore.todoSpans($0, today: DayString.today) }, colors: colors)
+                        .id(activePath)
                 } else {
                     list(model)
                 }
+            } else if missingPath == activePath {
+                InkEmptyState(
+                    systemImage: "text.badge.checkmark",
+                    title: Text(k: "No todo.txt in this folder"),
+                    primary: .init(label: Text(k: "Create todo.txt"), identifier: "todo.create") { createFile() },
+                    secondary: .init(label: Text(k: "Use another folder"), identifier: "todo.chooseFolder") {
+                        choosingFolder = true
+                    }
+                )
+            } else if fileError == nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(colors.surface)
-        .task {
-            if model == nil { model = TextFileModel(library: library, path: path) }
-        }
+        .task(id: activePath) { loadFile() }
         .onDisappear { model?.save() }
+        .sheet(isPresented: $choosingFolder) {
+            TodoFolderPicker(library: library) { folder in
+                let newPath = TodoFile.path(in: folder)
+                if alternatePath == nil, path == KnowledgeSettings.shared.todoPath {
+                    KnowledgeSettings.shared.set("todo.path", newPath)
+                } else {
+                    alternatePath = newPath
+                }
+                choosingFolder = false
+            }
+            .inkThemed()
+        }
+        .inkAlert(
+            Text(k: "Something went wrong"),
+            isPresented: Binding(
+                get: { fileError != nil || model?.errorMessage != nil },
+                set: { if !$0 { fileError = nil; model?.errorMessage = nil } }
+            ),
+            message: Text(verbatim: fileError ?? model?.errorMessage ?? ""),
+            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+        )
+    }
+
+    @ViewBuilder
+    private var fileControls: some View {
+        InkSegmentedControl(Text(k: "View"), selection: $asText, segments: [
+            InkSegment(false, Text(k: "List")), InkSegment(true, Text(k: "Text")),
+        ])
+        .fixedSize()
+        InkMenuButton {
+            InkToggle(isOn: $showsDone, kind: .menuItem) { Text(k: "Show done") }
+            InkMenuItemButton {
+                model?.change { _ = try $0.todoArchive(activePath, donePath: KnowledgeSettings.shared.donePath) }
+            } label: { KLabel("Move done tasks to done.txt", systemImage: "archivebox") }
+        } label: {
+            Image(systemName: "ellipsis.circle").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+        }
+        .accessibilityLabel(Text(k: "More"))
+    }
+
+    private func loadFile() {
+        model?.save()
+        model = nil
+        missingPath = nil
+        fileError = nil
+        do {
+            if try TodoFile.exists(activePath, in: library) {
+                model = TextFileModel(library: library, path: activePath)
+            } else {
+                missingPath = activePath
+            }
+        } catch {
+            fileError = error.userMessage
+        }
+    }
+
+    private func createFile() {
+        do {
+            try TodoFile.create(activePath, in: library)
+            loadFile()
+        } catch {
+            fileError = error.userMessage
+        }
     }
 
     @ViewBuilder
@@ -299,7 +413,7 @@ struct TodoTxtScreen: View {
                 HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
                     // The design system's Checkbox (InkDesign); a done line stays done here, so its box is dimmed.
                     InkCheckbox(
-                        isOn: Binding(get: { line.done }, set: { _ in model.change { try $0.todoComplete(path, line: line.line) } }),
+                        isOn: Binding(get: { line.done }, set: { _ in model.change { try $0.todoComplete(model.path, line: line.line) } }),
                         label: Text(k: "Mark as done")
                     )
                     .disabled(line.done)
@@ -322,20 +436,68 @@ struct TodoTxtScreen: View {
             }
         }
         .listStyle(.plain)
-        .inkAlert(
-            Text(k: "Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
-            message: Text(verbatim: model.errorMessage ?? ""),
-            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
-        )
     }
 
     private func add() {
         let text = newText.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty, let model else { return }
         let line = KnowledgeSettings.shared.todoCreationDate && !text.hasPrefix("(") ? DayString.today + " " + text : text
-        model.change { try $0.todoAdd(path, text: line) }
+        model.change { try $0.todoAdd(model.path, text: line) }
         newText = ""
+    }
+}
+
+/// Chooses a folder inside the library, where the core can manage the file.
+private struct TodoFolderPicker: View {
+    let library: LibraryBackend
+    let onSelect: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var folder = ""
+    @State private var children: [LibraryEntry] = []
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !folder.isEmpty {
+                    InkTapArea(inList: true) { navigate(to: LibraryPath.parent(folder)) } label: {
+                        KLabel("Parent folder", systemImage: "arrow.up")
+                    }
+                }
+                ForEach(children) { child in
+                    InkTapArea(inList: true) { navigate(to: child.path) } label: {
+                        Label(child.shownName, systemImage: "folder")
+                    }
+                }
+            }
+            .navigationTitle(folder.isEmpty ? KL.tr("All notes") : LibraryPath.lastComponent(folder))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkBarButton(Text(k: "Cancel")) { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                InkButton(Text(k: "Use this folder")) { onSelect(folder) }
+                    .padding(Tokens.Spacing.s3)
+                    .accessibilityIdentifier("todo.useFolder")
+            }
+            .task { navigate(to: folder) }
+            .inkAlert(Text(k: "Something went wrong"),
+                      isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+                      message: Text(verbatim: errorMessage ?? ""),
+                      actions: [InkAlertAction(Text(k: "OK"), role: .cancel)])
+        }
+    }
+
+    private func navigate(to path: String) {
+        do {
+            children = try library.listFolder(path, sort: SortSpec()).filter { $0.kind == .folder }
+            folder = path
+        } catch {
+            errorMessage = error.userMessage
+        }
     }
 }
 

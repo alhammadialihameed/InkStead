@@ -1755,6 +1755,29 @@
         }
       }
     },
+    "All notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الملاحظات"
+          }
+        }
+      }
+    },
     "All sources" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2307,6 +2330,29 @@
         }
       }
     },
+    "Checklist menu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklist menu"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklistmenu"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة خيارات المهام"
+          }
+        }
+      }
+    },
     "Checklists" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2652,6 +2698,29 @@
         }
       }
     },
+    "Copy as text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy as text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieer als tekst"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انسخ كنص"
+          }
+        }
+      }
+    },
     "Copy code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2740,6 +2809,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إنشاء الملاحظة"
+          }
+        }
+      }
+    },
+    "Create todo.txt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create todo.txt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak todo.txt aan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ todo.txt"
           }
         }
       }
@@ -3085,6 +3177,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "وقت التذكير الافتراضي"
+          }
+        }
+      }
+    },
+    "Delete checked items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete checked items"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder afgevinkte items"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احذف العناصر المحددة"
           }
         }
       }
@@ -6415,6 +6530,29 @@
         }
       }
     },
+    "No todo.txt in this folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No todo.txt in this folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen todo.txt in deze map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ملف todo.txt في هذا المجلد"
+          }
+        }
+      }
+    },
     "No value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7239,6 +7377,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "متأخرة، %@"
+          }
+        }
+      }
+    },
+    "Parent folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parent folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bovenliggende map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلد الرئيسي"
           }
         }
       }
@@ -10555,6 +10716,29 @@
         }
       }
     },
+    "Uncheck all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uncheck all"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vink alles uit"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألغِ تحديد الكل"
+          }
+        }
+      }
+    },
     "Unfolded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10670,6 +10854,29 @@
         }
       }
     },
+    "Use another folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use another folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik een andere map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم مجلدًا آخر"
+          }
+        }
+      }
+    },
     "Use as the default for this folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10758,6 +10965,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدام القالب"
+          }
+        }
+      }
+    },
+    "Use this folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik deze map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم هذا المجلد"
           }
         }
       }
