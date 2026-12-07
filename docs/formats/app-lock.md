@@ -42,9 +42,13 @@ Turning the lock on asks once, so nobody locks themselves out. Without a device 
 
 A system sheet over the app (the Face ID prompt, Control Center) doesn't count as being away. `hides_in_app_switcher` is true while the lock is on and while a locked notebook is open, also with the lock off.
 
+On iPad and iPhone, the timer starts when the last Inkstead window leaves the foreground. Returning to any window checks the time away before lifting the covers.
+
 ### The lock screen
 
 A full-screen cover over every window of the app, in front of sheets and dialogs too: a lock in a circle, "Inkstead is locked", a line saying how to unlock and an "Unlock" button. It asks once when it shows; the button asks again. Touches and pen input stop at the cover. It mirrors in Arabic like any other screen.
+
+On iPad and iPhone, the cover also takes keyboard focus. The library, editors and their sheets are hidden from VoiceOver while locked. VoiceOver can read the heading and explanation and activate Unlock.
 
 With `quickCapture` on, a capture from a widget, the shortcut or the Control Center control makes a blank typed note and shows only that note's editor over the lock screen: no tabs, no library, no Back to anything else. Closing it goes back to the lock screen. With `quickCapture` off, the lock screen comes first: on iPad and HarmonyOS the capture follows after unlocking, on Android the capture activity opens Inkstead at its lock screen. On Android the capture activity (which shows only the capture) is used as it is. While locked a capture is always a typed note, also when a notebook was asked for, and the system's prompt is taken away while it shows. On HarmonyOS other launches (a reminder, the daily note, an invite link) also wait for the unlock.
 

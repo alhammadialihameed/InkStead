@@ -62,7 +62,9 @@ final class AppLockController {
     /// The lock screen covers the app.
     private(set) var isLocked: Bool
     /// The blank cover for the app switcher, while Inkstead isn't active.
-    private(set) var isShielded = false
+    var isShielded: Bool {
+        (!scenePhases.isEmpty || leftAt != nil) && !scenePhases.values.contains(.foregroundActive) && needsShield
+    }
     /// A quick note written while locked; the lock screen shows only it.
     private(set) var capture: LockedNoteModel? {
         didSet { if capture != nil { SystemAuth.cancel() } }
@@ -90,10 +92,12 @@ final class AppLockController {
     var lockedNotebookOpen = false {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
-    /// What waited for the lock to go: a capture without "Quick capture while locked".
+    private var scenePhases: [String: UIScene.ActivationState] = [:]
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
-    @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
+    @ObservationIgnored private var needsAutomaticUnlock: Bool
+    @ObservationIgnored private var windows: [String: AppLockWindow] = [:]
+    @ObservationIgnored private var observesWindowsAndScenes = false
     @ObservationIgnored private let externalCovers = NSHashTable<UIWindow>.weakObjects()
     @ObservationIgnored let requestAnswers = AppLockRequestAnswers()
     @ObservationIgnored weak var store: LibraryStore?
@@ -102,8 +106,10 @@ final class AppLockController {
         self.defaults = defaults
         let stored = AppLockRules.parse(ProtectedSettings.string(AppLockRules.key, in: defaults))
         value = stored
-        isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
-        requestAnswers.setAllowed(!isLocked)
+        let locked = AppLockRules.locksOnReturn(stored, leftAt: nil)
+        isLocked = locked
+        needsAutomaticUnlock = locked
+        requestAnswers.setAllowed(!locked)
     }
 
     var covers: Bool { isLocked || isShielded }
@@ -119,9 +125,6 @@ final class AppLockController {
             set: { if canPresent && self.allowsSensitiveUI { pending.wrappedValue = $0 } }
         )
     }
-
-    /// What the visible cover shows while inactive. Keep the lock screen in place during its authentication prompt.
-    var showsShield: Bool { !isLocked || (isShielded && capture != nil) }
 
     /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
     func setOn(_ on: Bool) async {
@@ -167,37 +170,44 @@ final class AppLockController {
 
     // MARK: Coming and going
 
-    /// The scene went to the background: remember when, and keep the cover
-    /// up for the snapshot.
-    func didEnterBackground() {
-        leftAt = Date()
-        shieldIfNeeded()
+    private var needsShield: Bool {
+        sensitiveScreens > 0 || AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen)
     }
 
-    /// The scene is no longer active (the app switcher, a system sheet).
-    func willResignActive() {
-        shieldIfNeeded()
+    private var hasForegroundScene: Bool {
+        // A system sheet can make every scene inactive while the app stays on screen.
+        scenePhases.values.contains { $0 == .foregroundActive || $0 == .foregroundInactive }
     }
 
-    func didBecomeActive() {
-        // Coming back from the system's own prompt is no return: asking
-        // again there would loop after a cancel.
-        var locksNow = false
-        if let leftAt, AppLockRules.locksOnReturn(value, leftAt: leftAt) {
-            isLocked = true
-            endCapture()
-            locksNow = true
+    func setScenePhase(_ phase: UIScene.ActivationState?, for id: String, now: Date = Date()) {
+        let wasInForeground = hasForegroundScene
+        scenePhases[id] = phase
+        if wasInForeground && !hasForegroundScene {
+            leftAt = now
+        } else if hasForegroundScene, let departure = leftAt {
+            // Check before lifting any scene's snapshot shield.
+            if AppLockRules.locksOnReturn(value, leftAt: departure, now: now) {
+                isLocked = true
+                endCapture()
+                needsAutomaticUnlock = true
+            }
+            leftAt = nil
         }
-        leftAt = nil
-        isShielded = false
         updateWindows()
-        if locksNow { Task { await unlock() } }
+        askAutomaticallyIfNeeded()
     }
 
-    private func shieldIfNeeded() {
-        guard sensitiveScreens > 0 || AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
-        isShielded = true
-        updateWindows()
+    private func askAutomaticallyIfNeeded() {
+        guard needsAutomaticUnlock, windows.keys.contains(where: isActive),
+              !TestSwitches.has("-applock.skipAutomaticPrompt") else { return }
+        needsAutomaticUnlock = false
+        Task {
+            guard windows.keys.contains(where: isActive) else {
+                needsAutomaticUnlock = isLocked
+                return
+            }
+            await unlock()
+        }
     }
 
     /// Asks for the face, finger or passcode, and opens the app on success.
@@ -206,7 +216,8 @@ final class AppLockController {
         isChecking = true
         let ok = await SystemAuth.check(reason: EL.tr("Unlock Inkstead"))
         isChecking = false
-        guard ok else { return }
+        guard ok, capture == nil else { return }
+        needsAutomaticUnlock = false
         isLocked = false
         endCapture()
         updateWindows()
@@ -236,6 +247,8 @@ final class AppLockController {
             return
         }
         endCapture()
+        needsAutomaticUnlock = true
+        askAutomaticallyIfNeeded()
     }
 
     /// Closes the quick note, whatever happens next. One that can't be saved is kept, and saved again later.
@@ -267,19 +280,63 @@ final class AppLockController {
 
     // MARK: The window
 
-    /// Covers the scene `view` is in; called when the app's view appears.
+    func coversScene(_ id: String) -> Bool {
+        isLocked || (needsShield && scenePhases[id] != .foregroundActive)
+    }
+
+    fileprivate func isActive(_ id: String) -> Bool {
+        scenePhases[id] == .foregroundActive
+    }
+
+    /// Keep the lock screen in place during authentication, but shield any quick note in an inactive scene.
+    func showsShield(in id: String) -> Bool {
+        !isLocked || (!isActive(id) && capture != nil)
+    }
+
+    /// Install before the scene's root builds the library and restores its editors.
     func install(in scene: UIWindowScene) {
-        let key = ObjectIdentifier(scene)
-        if windows[key] == nil {
-            let window = UIWindow(windowScene: scene)
-            // Above the eye comfort tint and every sheet.
-            window.windowLevel = .alert + 2
-            let host = UIHostingController(rootView: AppLockCover(controller: self))
-            host.view.backgroundColor = .clear
-            window.rootViewController = host
-            windows[key] = window
+        let id = scene.session.persistentIdentifier
+        guard windows[id] == nil else { return }
+        observeWindowsAndScenes()
+        let host = UIHostingController(rootView: AppLockCover(controller: self, sceneID: id))
+        windows[id] = AppLockWindow(window: UIWindow(windowScene: scene), host: host)
+        setScenePhase(scene.activationState, for: id)
+    }
+
+    private func observeWindowsAndScenes() {
+        guard !observesWindowsAndScenes else { return }
+        observesWindowsAndScenes = true
+        let center = NotificationCenter.default
+        for (name, phase) in [
+            (UIScene.willEnterForegroundNotification, UIScene.ActivationState.foregroundInactive),
+            (UIScene.didActivateNotification, .foregroundActive),
+            (UIScene.willDeactivateNotification, .foregroundInactive),
+            (UIScene.didEnterBackgroundNotification, .background),
+            (UIScene.didDisconnectNotification, nil)
+        ] as [(Notification.Name, UIScene.ActivationState?)] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                guard let scene = notification.object as? UIWindowScene else { return }
+                MainActor.assumeIsolated {
+                    guard let self, scene.session.role == .windowApplication else { return }
+                    let id = scene.session.persistentIdentifier
+                    if phase == nil {
+                        let disconnected = self.windows.removeValue(forKey: id)
+                        disconnected?.remove()
+                    }
+                    self.setScenePhase(phase, for: id)
+                }
+            }
         }
-        updateWindows()
+        for name in [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeKeyNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                guard let window = notification.object as? UIWindow else { return }
+                MainActor.assumeIsolated {
+                    guard let self, self.isLocked, let scene = window.windowScene else { return }
+                    let id = scene.session.persistentIdentifier
+                    self.windows[id]?.isolate(window, active: self.isActive(id))
+                }
+            }
+        }
     }
 
     /// The external scene owns this cover. It has no controls and never takes key status.
@@ -298,20 +355,8 @@ final class AppLockController {
         for cover in externalCovers.allObjects {
             cover.isHidden = canPresent
         }
-        windows = windows.filter { $0.value.windowScene != nil }
-        for window in windows.values {
-            let show = covers
-            if show && window.isHidden {
-                window.isHidden = false
-                if isLocked {
-                    window.makeKey()
-                    // VoiceOver moves into the lock screen and says so.
-                    UIAccessibility.post(notification: .screenChanged, argument: EL.tr("Inkstead is locked"))
-                }
-            } else if !show && !window.isHidden {
-                window.isHidden = true
-                window.windowScene?.windows.first { $0 !== window && $0.windowLevel == .normal }?.makeKey()
-            }
+        for (id, cover) in windows {
+            cover.update(covered: coversScene(id), locked: isLocked, active: isActive(id))
         }
     }
 }
@@ -337,17 +382,18 @@ final class AppLockRequestAnswers: @unchecked Sendable {
 /// locked, or a blank cover for the app switcher.
 private struct AppLockCover: View {
     let controller: AppLockController
+    let sceneID: String
 
     var body: some View {
         Group {
-            if controller.showsShield {
+            if controller.showsShield(in: sceneID) {
                 AppLockShield()
             } else if controller.capturesWhileLocked, let capture = controller.capture {
                 // Only this note's text, with no library and no store.
                 LockedNoteView(model: capture) { controller.closeCapture() }
                     .id(ObjectIdentifier(capture))
             } else {
-                AppLockScreen(controller: controller)
+                AppLockScreen(controller: controller, active: controller.isActive(sceneID))
             }
         }
         .inkThemed()
@@ -381,8 +427,10 @@ struct AppLockShield: View {
 /// pen strokes too, stops here.
 struct AppLockScreen: View {
     let controller: AppLockController
+    let active: Bool
 
     @Environment(\.inkColors) private var colors
+    @AccessibilityFocusState(for: .voiceOver) private var headingFocused: Bool
 
     /// "Unlock with Face ID" and its symbol; plain "Unlock" without biometry.
     private var unlockTitle: String {
@@ -412,6 +460,7 @@ struct AppLockScreen: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($headingFocused)
                 Text(verbatim: EL.tr("Your notes stay hidden until you unlock."))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -443,11 +492,8 @@ struct AppLockScreen: View {
         // A container, so the button keeps its own identifier.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("applock.screen")
-        // Ask once when it shows; the button asks again.
-        .task {
-            // The simulator's passcode screen can cover the lock screen without a Cancel button.
-            guard !TestSwitches.has("-applock.skipAutomaticPrompt") else { return }
-            await controller.unlock()
+        .task(id: active) {
+            if active { headingFocused = true }
         }
     }
 }
@@ -502,20 +548,5 @@ struct AppLockSettingsView: View {
         }
         .navigationTitle(Text(verbatim: EL.tr("App lock")))
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Puts the lock window over the scene of the view it sits in.
-struct AppLockHost: UIViewRepresentable {
-    func makeUIView(context: Context) -> SceneProbe { SceneProbe() }
-    func updateUIView(_ view: SceneProbe, context: Context) {}
-
-    final class SceneProbe: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            isUserInteractionEnabled = false
-            guard let scene = window?.windowScene else { return }
-            Task { @MainActor in AppLockController.shared.install(in: scene) }
-        }
     }
 }

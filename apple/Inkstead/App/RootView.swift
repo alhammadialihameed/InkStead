@@ -61,7 +61,10 @@ struct RootView: View {
                 }
         }
         .background(WindowSceneReader { scene in
-            if window == nil { window = InksteadWindows.attach(scene) }
+            if window == nil {
+                AppLockController.shared.install(in: scene)
+                window = InksteadWindows.attach(scene)
+            }
             if let width = Self.testWindowWidth {
                 testScene = scene
                 TestWindow.narrow(scene, width: width)
@@ -86,22 +89,10 @@ struct RootView: View {
             FirstRunView { page in FirstRun.shared.finish(opening: page) }
                 .inkThemed()
         }
-        // M9: the app lock's window over the whole scene (UI-26).
-        .background(AppLockHost().allowsHitTesting(false))
         // The handwriting queue waits while the screen is touched.
         .background(TouchWatcherHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in
-            switch phase {
-            case .active:
-                EyeComfortOverlay.shared.refresh()
-                AppLockController.shared.didBecomeActive()
-            case .inactive:
-                AppLockController.shared.willResignActive()
-            case .background:
-                AppLockController.shared.didEnterBackground()
-            @unknown default:
-                break
-            }
+            if phase == .active { EyeComfortOverlay.shared.refresh() }
         }
     }
 }
