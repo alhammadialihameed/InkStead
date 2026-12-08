@@ -344,6 +344,16 @@ private struct LassoMoreMenu: View {
                 Task { await model.prepareConvertSelectionToText() }
             }
             row(CanvasL10n.tr("Convert to shapes"), "square.on.circle") { model.convertSelectionToShapes() }
+            // UI-28: the handwriting read on the device, looked up, translated or searched (f3-m12).
+            row(L10n.tr("Look up"), "character.book.closed", id: "selection.lookUp") {
+                Task { await model.selectionTool(.lookUp) }
+            }
+            row(L10n.tr("Translate"), "translate", id: "selection.translate") {
+                Task { await model.selectionTool(.translate) }
+            }
+            row(L10n.tr("Search the web"), "magnifyingglass", id: "selection.searchWeb") {
+                Task { await model.selectionTool(.searchWeb) }
+            }
         }
         if model.notebookCanvas != nil {
             row(CanvasL10n.tr("Insert space above"), "arrow.up.and.down.text.horizontal", id: "selection.spaceAbove") {
