@@ -602,6 +602,8 @@ struct EpubReaderView: View {
     @State private var showsContents = false
     @State private var showsTypography = false
     @State private var showsSearch = false
+    @State private var showsInkMargin = false
+    @State private var inkMargin: EpubInkMarginController?
     @State private var contentsTab: EpubSidebarTab = .contents
     @State private var showsHint = false
     @State private var lookUp: LookUpTerm?
@@ -698,9 +700,18 @@ struct EpubReaderView: View {
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.saveNow() }
+            if phase != .active {
+                model.saveNow()
+                inkMargin?.saveNow()
+            }
         }
-        .onDisappear { model.saveNow() }
+        .onDisappear {
+            model.saveNow()
+            inkMargin?.saveNow()
+        }
+        .onChange(of: model.position?.href) { _, _ in
+            syncInkMarginChapter()
+        }
         // `auto` follows the app's theme and the dark-pages setting live.
         .onChange(of: appDark, initial: true) { _, dark in model.appDark = dark }
         .onChange(of: AppSettings.shared.darkPages, initial: true) { _, on in model.darkPages = on }
@@ -747,6 +758,14 @@ struct EpubReaderView: View {
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 book
+                if showsInkMargin && !isNarrow, let inkMargin {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    EpubInkMarginPanel(controller: inkMargin) {
+                        withInkAnimation(Tokens.Motion.panel) { showsInkMargin = false }
+                    }
+                    .frame(width: typeSize.isAccessibilitySize ? 420 : 340)
+                    .transition(.inkSlide(.trailing, Tokens.Motion.panel))
+                }
                 if showsContents && !isNarrow && panelTrails {
                     Rectangle().fill(colors.outline).frame(width: 1)
                     contentsPanel
@@ -1010,6 +1029,15 @@ struct EpubReaderView: View {
                 Label("Text and display", systemImage: "textformat.size")
             }
             .accessibilityIdentifier("epub.more.display")
+            if !isNarrow {
+                InkMenuItemButton(action: toggleInkMargin) {
+                    Label(
+                        "Ink notes beside the text",
+                        systemImage: showsInkMargin ? "checkmark" : "pencil.tip.crop.circle"
+                    )
+                }
+                .accessibilityIdentifier("epub.more.inkNotes")
+            }
             if let openNotesFile {
                 Divider()
                 InkMenuItemButton(action: openNotesFile) {
@@ -1043,6 +1071,24 @@ struct EpubReaderView: View {
     private func openSearch() {
         showsContents = false
         withInkAnimation(Tokens.Motion.panel) { showsSearch = true }
+    }
+
+    private func toggleInkMargin() {
+        if showsInkMargin {
+            inkMargin?.saveNow()
+            withInkAnimation(Tokens.Motion.panel) { showsInkMargin = false }
+            return
+        }
+        if inkMargin == nil {
+            inkMargin = EpubInkMarginController(library: model.library, bookPath: model.path)
+        }
+        syncInkMarginChapter()
+        withInkAnimation(Tokens.Motion.panel) { showsInkMargin = true }
+    }
+
+    private func syncInkMarginChapter() {
+        guard let inkMargin else { return }
+        inkMargin.selectChapter(href: model.position?.href, title: model.chapterLine ?? model.title)
     }
 
     /// The book on the leading side and the chapter on the trailing side (ePub A2).

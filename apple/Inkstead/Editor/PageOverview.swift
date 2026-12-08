@@ -13,6 +13,8 @@ struct PageOverviewView: View {
     @State private var selected: Set<String> = []
     @State private var showsDeleted = false
     @State private var exported: SharedPDF?
+    @State private var exportRange: String?
+    @State private var showsExportSheet = false
     @State private var paperSheet: PaperSheet?
     /// Move to › New notebook…: the name for it.
     @State private var askingNewNotebook = false
@@ -98,6 +100,10 @@ struct PageOverviewView: View {
         }
         .sheet(item: AppLockController.shared.protectedPresentation($exported, blocked: nil)) { pdf in
             ShareSheet(items: [pdf.url])
+        }
+        .sheet(isPresented: $showsExportSheet) {
+            ExportSheet(model: model, initialAllPages: exportRange == nil, initialPageRange: exportRange)
+                .inkThemed()
         }
     }
 
@@ -186,10 +192,9 @@ struct PageOverviewView: View {
             }
             if model.hasCanvas {
                 barButton("Export", symbol: "square.and.arrow.up", id: "overview.export") {
-                    let layers = model.layers.filter { !$0.isDeleted && $0.visible }.map(\.id)
-                    if let url = model.exportPDF(pageIDs: chosen, layerIDs: layers, tape: true) {
-                        exported = SharedPDF(url: url)
-                    }
+                    let indices = model.pages.enumerated().compactMap { selected.contains($0.element.id) ? $0.offset : nil }
+                    exportRange = indices.isEmpty ? nil : NotebookPageRangeParser.format(indices)
+                    showsExportSheet = true
                 }
             }
             moveToMenu

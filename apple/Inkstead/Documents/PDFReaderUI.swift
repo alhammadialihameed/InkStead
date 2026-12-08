@@ -428,6 +428,15 @@ struct PDFReaderView: View {
     /// on iPhone, the page pill. On the open Duo they keep to the half after the hinge.
     private var bottomBars: some View {
         VStack(spacing: Tokens.Spacing.s3) {
+            if let prompt = model.externalAnnotationPrompt, model.textSelection == nil {
+                PDFExternalTakeoverBanner(
+                    prompt: prompt,
+                    askAgain: $model.askAgainForExternalAnnotations,
+                    onTakeOver: { _ = model.takeOverExternalAnnotations(onPage: prompt.page) },
+                    onKeep: { model.dismissExternalAnnotationPrompt() }
+                )
+                .transition(.inkSlide(.bottom))
+            }
             if let back = model.backPage, model.textSelection == nil {
                 BackToPagePill(label: model.pageLabel(back), onBack: model.goBack, onDismiss: model.dismissBack)
                     .transition(.inkSlide(.bottom))

@@ -76,10 +76,23 @@ extension NotebookEditorModel {
     }
 
     /// Stops the video playing on the page, when leaving the page or the notebook.
-    func stopVideo() {
+    /// Keeps floating Picture in Picture alive unless `force` is true (`13:pip-window`).
+    func stopVideo(force: Bool = false) {
+        if !force, videoPlayback?.pip.isActive == true { return }
         videoPlayback?.stop()
         videoPlayback = nil
         try? board?.setVideoPlaying(nil, atMs: 0)
+    }
+
+    /// Toggles Picture in Picture for the active video, showing a fallback notice when unavailable (`13:pip`, `13:pip-unsupported`).
+    @discardableResult
+    func toggleVideoPictureInPicture() -> Bool {
+        guard let playback = videoPlayback else { return false }
+        let started = playback.pip.togglePictureInPicture()
+        if !started, let message = playback.pip.unavailableMessage {
+            toast = EditorToast(message: message)
+        }
+        return started
     }
 
     /// Where the playing video is: the core ties ink written meanwhile to that time.

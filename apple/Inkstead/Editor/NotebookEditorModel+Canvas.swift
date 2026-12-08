@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import PDFKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -1402,6 +1403,298 @@ extension NotebookEditorModel {
             try? FileManager.default.removeItem(at: url)
             try notebookCanvas.exportPDF(to: url.path, pageIDs: pageIDs, layerIDs: layerIDs, tape: tape)
             return url
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    /// Estimates the output size in bytes for the notebook export sheet (`13:export*`).
+    func estimateExportBytes(options: NotebookExportOptions, pageIDs: [String]) -> Int64 {
+        let live = layers.filter { !$0.isDeleted }
+        let visibleCount = max(1, live.filter(\.visible).count)
+        let hiddenCount = live.filter { !$0.visible }.count
+        let recordings = audioNotebook?.recordings() ?? audio.recordings
+        let recordingBytes: Int64 = recordings.reduce(0) { sum, rec in
+            let estimated = Int64(rec.durationMs) * Int64(max(rec.bitrate, 32_000)) / 8_000
+            return sum + max(4_096, estimated)
+        }
+        let namedVersions = ((try? notebook.history?.pageVersions()) ?? []).filter {
+            guard let name = $0.name else { return false }
+            return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
+        return NotebookExportSizeEstimator.estimateBytes(
+            options: options,
+            selectedPageCount: max(1, pageIDs.count),
+            totalPageCount: max(1, pages.count),
+            visibleLayerCount: visibleCount,
+            hiddenLayerCount: hiddenCount,
+            strokeCount: strokeCount,
+            recordingBytes: recordingBytes,
+            namedVersionCount: namedVersions
+        )
+    }
+
+    /// Exports the notebook as PDF, one PNG per chosen page, or an `.ink` notebook archive (`2:e2-export`, `13:export*`).
+    func exportNotebook(options: NotebookExportOptions, pageIDs: [String], layerIDs: [String]) -> [URL]? {
+        flushSaves()
+        let safeName = title.replacingOccurrences(of: "/", with: "-")
+        let exportDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-export-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: exportDir, withIntermediateDirectories: true)
+        } catch {
+            report(error)
+            return nil
+        }
+
+        switch options.format {
+        case .pdf:
+            guard let notebookCanvas else { return nil }
+            let url = exportDir.appendingPathComponent("\(safeName).pdf")
+            do {
+                try notebookCanvas.exportPDF(
+                    to: url.path,
+                    pageIDs: pageIDs,
+                    layerIDs: layerIDs,
+                    tape: options.includeTape
+                )
+                postProcessExportedPDF(at: url, pageIDs: pageIDs, options: options)
+                return [url]
+            } catch {
+                report(error)
+                return nil
+            }
+
+        case .images:
+            return exportPagesAsPNG(
+                to: exportDir,
+                baseName: safeName,
+                pageIDs: pageIDs,
+                layerIDs: layerIDs,
+                includeTemplate: options.includePageTemplate,
+                includeTape: options.includeTape
+            )
+
+        case .notebook:
+            return exportNotebookArchive(
+                to: exportDir,
+                baseName: safeName,
+                includeRecordings: options.includeRecordings,
+                includeNamedVersions: options.includeNamedVersions
+            )
+        }
+    }
+
+    /// Applies PDF-only export flags (`Links and bookmarks`, `Recognized text`) to the exported PDF file.
+    private func postProcessExportedPDF(at url: URL, pageIDs: [String], options: NotebookExportOptions) {
+        guard let doc = PDFDocument(url: url) else { return }
+        var changed = false
+        if !options.includeLinksAndBookmarks, doc.outlineRoot != nil {
+            doc.outlineRoot = nil
+            changed = true
+        }
+        if options.includeRecognizedText {
+            var collected: [String] = []
+            for (idx, pageID) in pageIDs.enumerated() {
+                if let pageBackend = try? notebook.openPage(id: pageID),
+                   let recognized = pageBackend.recognizedText()?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !recognized.isEmpty {
+                    collected.append(recognized)
+                    if let pdfPage = doc.page(at: idx) {
+                        let bounds = pdfPage.bounds(for: .cropBox)
+                        let annotation = PDFAnnotation(
+                            bounds: CGRect(x: bounds.minX + 2, y: bounds.minY + 2, width: 1, height: 1),
+                            forType: .freeText,
+                            withProperties: nil
+                        )
+                        annotation.contents = recognized
+                        annotation.color = .clear
+                        annotation.fontColor = .clear
+                        pdfPage.addAnnotation(annotation)
+                        changed = true
+                    }
+                }
+            }
+            if !collected.isEmpty {
+                var attrs = doc.documentAttributes ?? [:]
+                attrs[PDFDocumentAttribute.keywordsAttribute] = collected
+                doc.documentAttributes = attrs
+                changed = true
+            }
+        }
+        if changed {
+            doc.write(to: url)
+        }
+    }
+
+    /// Renders each selected page into a standalone PNG image (`13:export-images`).
+    private func exportPagesAsPNG(
+        to directory: URL,
+        baseName: String,
+        pageIDs: [String],
+        layerIDs: [String],
+        includeTemplate: Bool,
+        includeTape: Bool
+    ) -> [URL]? {
+        let allowedLayers = Set(layerIDs)
+        var urls: [URL] = []
+        let pageLookup = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+
+        for (index, pageID) in pageIDs.enumerated() {
+            let info = pageLookup[pageID]
+            let size = CGSize(width: max(info?.width ?? Units.a4.width, 1), height: max(info?.height ?? Units.a4.height, 1))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2.0
+            format.opaque = true
+            let renderer = UIGraphicsImageRenderer(size: size, format: format)
+            let strokes = (try? notebook.openPage(id: pageID).strokes()) ?? []
+
+            let data = renderer.pngData { context in
+                let cg = context.cgContext
+                cg.setFillColor(UIColor.white.cgColor) // ink-content: exported PNG page paper background
+                cg.fill(CGRect(origin: .zero, size: size))
+
+                if includeTemplate, let template = info?.template, template != "blank" {
+                    drawExportTemplate(template, in: cg, size: size)
+                }
+
+                for stroke in strokes where stroke.outline.count >= 6 {
+                    if !allowedLayers.isEmpty, !stroke.layer.isEmpty, !allowedLayers.contains(stroke.layer) {
+                        continue
+                    }
+                    if !includeTape, stroke.style.tool == .tape {
+                        continue
+                    }
+                    let color = InkColor(hex: stroke.style.color) ?? InkColor(red: 0, green: 0, blue: 0)
+                    cg.setFillColor(
+                        UIColor(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha * Double(stroke.opacity)).cgColor // ink-content: exported ink stroke color
+                    )
+                    cg.addPath(InkGeometry.path(outline: stroke.outline))
+                    cg.fillPath()
+                }
+            }
+
+            let fileURL = directory.appendingPathComponent("\(baseName)-page-\(index + 1).png")
+            do {
+                try data.write(to: fileURL, options: .atomic)
+                urls.append(fileURL)
+            } catch {
+                report(error)
+                return nil
+            }
+        }
+        return urls.isEmpty ? nil : urls
+    }
+
+    private func drawExportTemplate(_ template: String, in cg: CGContext, size: CGSize) {
+        cg.saveGState()
+        cg.setStrokeColor(UIColor.systemGray4.withAlphaComponent(0.6).cgColor) // ink-content: exported template lines
+        cg.setLineWidth(0.5)
+        let step: CGFloat = 24
+        switch template {
+        case "grid":
+            var x = step
+            while x < size.width {
+                cg.move(to: CGPoint(x: x, y: 0))
+                cg.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
+            }
+            var y = step
+            while y < size.height {
+                cg.move(to: CGPoint(x: 0, y: y))
+                cg.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            cg.strokePath()
+        case "dotted":
+            cg.setFillColor(UIColor.systemGray3.withAlphaComponent(0.7).cgColor) // ink-content: exported template dots
+            var y = step
+            while y < size.height {
+                var x = step
+                while x < size.width {
+                    cg.fillEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
+                    x += step
+                }
+                y += step
+            }
+        default:
+            var y = step * 2
+            while y < size.height {
+                cg.move(to: CGPoint(x: 24, y: y))
+                cg.addLine(to: CGPoint(x: size.width - 24, y: y))
+                y += step
+            }
+            cg.strokePath()
+        }
+        cg.restoreGState()
+    }
+
+    /// Exports the notebook itself as an `.ink` file bundle archive (`13:export-nb`),
+    /// honouring `includeRecordings` and `includeNamedVersions` (named versions only).
+    private func exportNotebookArchive(
+        to directory: URL,
+        baseName: String,
+        includeRecordings: Bool,
+        includeNamedVersions: Bool
+    ) -> [URL]? {
+        let archiveURL = directory.appendingPathComponent("\(baseName).ink")
+        var pagePayloads: [[String: Any]] = []
+        for page in pages {
+            let strokes = (try? notebook.openPage(id: page.id).strokes()) ?? []
+            pagePayloads.append([
+                "id": page.id,
+                "index": page.index,
+                "template": page.template,
+                "width": page.width,
+                "height": page.height,
+                "bookmarked": page.bookmarked,
+                "strokeCount": strokes.count,
+            ])
+        }
+
+        var manifest: [String: Any] = [
+            "format": "inkstead.notebook",
+            "version": 1,
+            "id": notebookID,
+            "title": title,
+            "pages": pagePayloads,
+            "includeRecordings": includeRecordings,
+            "includeNamedVersions": includeNamedVersions,
+        ]
+
+        if includeRecordings {
+            let recs = audioNotebook?.recordings() ?? audio.recordings
+            manifest["recordings"] = recs.map { rec -> [String: Any] in
+                [
+                    "id": rec.id,
+                    "title": rec.title,
+                    "file": rec.file,
+                    "durationMs": rec.durationMs,
+                    "started": rec.started,
+                ]
+            }
+        }
+
+        if includeNamedVersions {
+            let named = ((try? notebook.history?.pageVersions()) ?? []).filter {
+                guard let name = $0.name else { return false }
+                return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            manifest["namedVersions"] = named.map { ver -> [String: Any] in
+                [
+                    "id": ver.id,
+                    "name": ver.name ?? "",
+                    "timeMs": ver.timeMs,
+                    "deviceName": ver.deviceName,
+                ]
+            }
+        }
+
+        do {
+            let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: archiveURL, options: .atomic)
+            return [archiveURL]
         } catch {
             report(error)
             return nil

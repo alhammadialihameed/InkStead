@@ -354,38 +354,174 @@ struct LinkedFromSheet: View {
     }
 }
 
-// MARK: - PDF export (PEN-20)
+// MARK: - Notebook export (PEN-20, Flow 2 & Flow 13)
 
 struct ExportSheet: View {
     let model: NotebookEditorModel
-    @State private var allPages: Bool
+    @State private var options: NotebookExportOptions
     @State private var chosenLayers: Set<String> = []
-    @State private var tape = true
-    @State private var result: URL?
+    @State private var results: [URL]?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
 
-    init(model: NotebookEditorModel, initialAllPages: Bool = true) {
+    init(model: NotebookEditorModel, initialAllPages: Bool = true, initialPageRange: String? = nil) {
         self.model = model
-        _allPages = State(initialValue: initialAllPages)
+        var initial = NotebookExportOptions()
+        if let range = initialPageRange, !range.isEmpty {
+            initial.pageScope = .custom
+            initial.pageRangeText = range
+        } else {
+            initial.pageScope = initialAllPages ? .all : .current
+        }
+        _options = State(initialValue: initial)
     }
 
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
+    private var hiddenLayers: [InkLayer] { liveLayers.filter { !$0.visible } }
+
+    private var customRangeResult: Result<[Int], NotebookPageRangeParser.RangeError>? {
+        guard options.format != .notebook, options.pageScope == .custom else { return nil }
+        return NotebookPageRangeParser.parse(options.pageRangeText, pageCount: model.pages.count)
+    }
+
+    private var selectedPageIDs: [String] {
+        switch options.format {
+        case .notebook:
+            return model.pages.map(\.id)
+        case .pdf, .images:
+            switch options.pageScope {
+            case .all:
+                return model.pages.map(\.id)
+            case .current:
+                return [model.currentPage?.id].compactMap { $0 }
+            case .custom:
+                guard case let .success(indices) = customRangeResult else { return [] }
+                return indices.compactMap { idx in
+                    model.pages.indices.contains(idx) ? model.pages[idx].id : nil
+                }
+            }
+        }
+    }
+
+    private var canExport: Bool {
+        if options.format != .notebook {
+            if selectedPageIDs.isEmpty { return false }
+            if liveLayers.count > 1 && chosenLayers.isEmpty { return false }
+        }
+        return !model.pages.isEmpty
+    }
+
+    private var estimatedBytes: Int64 {
+        model.estimateExportBytes(options: options, pageIDs: selectedPageIDs)
+    }
+
+    private var estimatedSizeText: String {
+        let formatted = NotebookExportSizeEstimator.formattedSize(bytes: estimatedBytes)
+        return CanvasL10n.tr("Estimated size: \(formatted)")
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                InkPicker(selection: $allPages) {
-                    Text(canvas: "All pages").tag(true)
-                    Text(canvas: "This page").tag(false)
-                } label: {
-                    Text(canvas: "Pages")
+                Section {
+                    InkPicker(selection: $options.format) {
+                        ForEach(NotebookExportFormat.allCases) { format in
+                            Text(verbatim: format.title).tag(format)
+                        }
+                    } label: {
+                        Text(canvas: "Format")
+                    }
+                    .accessibilityIdentifier("export.format")
                 }
-                if liveLayers.count > 1 {
+
+                if options.format != .notebook {
+                    Section {
+                        InkPicker(selection: $options.pageScope) {
+                            ForEach(NotebookExportPageScope.allCases) { scope in
+                                Text(verbatim: scope.title).tag(scope)
+                            }
+                        } label: {
+                            Text(canvas: "Pages")
+                        }
+                        .accessibilityIdentifier("export.pages")
+
+                        if options.pageScope == .custom {
+                            InkTextField(
+                                Text(canvas: "e.g. 1-3, 5"),
+                                text: $options.pageRangeText
+                            )
+                            .accessibilityIdentifier("export.pageRange")
+                            if case let .failure(error) = customRangeResult {
+                                Text(verbatim: error.message)
+                                    .font(.footnote)
+                                    .foregroundStyle(colors.danger)
+                                    .accessibilityIdentifier("export.pageRange.error")
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    switch options.format {
+                    case .pdf:
+                        InkToggle(isOn: $options.includePageTemplate) {
+                            Text(canvas: "Page template")
+                        }
+                        .accessibilityIdentifier("export.include.template")
+                        InkToggle(isOn: $options.includeLinksAndBookmarks) {
+                            Text(canvas: "Links and bookmarks")
+                        }
+                        .accessibilityIdentifier("export.include.links")
+                        InkToggle(isOn: $options.includeRecognizedText) {
+                            Text(canvas: "Recognized text")
+                        }
+                        .accessibilityIdentifier("export.include.recognizedText")
+                        InkToggle(isOn: $options.includeHiddenLayers) {
+                            Text(canvas: "Hidden layers")
+                        }
+                        .accessibilityIdentifier("export.include.hiddenLayers")
+                        InkToggle(isOn: $options.includeTape) {
+                            Text(canvas: "Tape")
+                        }
+                        .accessibilityIdentifier("export.include.tape")
+
+                    case .images:
+                        InkToggle(isOn: $options.includePageTemplate) {
+                            Text(canvas: "Page template")
+                        }
+                        .accessibilityIdentifier("export.include.template")
+                        InkToggle(isOn: $options.includeHiddenLayers) {
+                            Text(canvas: "Hidden layers")
+                        }
+                        .accessibilityIdentifier("export.include.hiddenLayers")
+                        InkToggle(isOn: $options.includeTape) {
+                            Text(canvas: "Tape")
+                        }
+                        .accessibilityIdentifier("export.include.tape")
+
+                    case .notebook:
+                        InkToggle(isOn: $options.includeRecordings) {
+                            Text(canvas: "Recordings")
+                        }
+                        .accessibilityIdentifier("export.include.recordings")
+                        InkToggle(isOn: $options.includeNamedVersions) {
+                            Text(canvas: "Version history (named versions only)")
+                        }
+                        .accessibilityIdentifier("export.include.namedVersions")
+                    }
+                } header: {
+                    Text(canvas: "Include")
+                }
+
+                if options.format != .notebook, liveLayers.count > 1 {
                     Section {
                         ForEach(liveLayers) { layer in
                             InkToggle(isOn: Binding(
                                 get: { chosenLayers.contains(layer.id) },
-                                set: { on in if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) } }
+                                set: { on in
+                                    if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) }
+                                    results = nil
+                                }
                             )) {
                                 Text(verbatim: layer.displayName)
                             }
@@ -394,24 +530,43 @@ struct ExportSheet: View {
                         Text(canvas: "Layers")
                     }
                 }
-                InkToggle(isOn: $tape) { Text(canvas: "Include tape") }
+
                 Section {
-                    if let result {
-                        ShareLink(item: result) {
-                            Label { Text(canvas: "Share PDF") } icon: { Image(systemName: "square.and.arrow.up") }
+                    if let results, !results.isEmpty {
+                        ShareLink(items: results) {
+                            Label {
+                                Text(canvas: results.count > 1 ? "Share \(results.count) images" : "Share export")
+                            } icon: {
+                                Image(systemName: "square.and.arrow.up")
+                            }
                         }
+                        .accessibilityIdentifier("export.share")
                     } else {
-                        InkButton(CanvasL10n.tr("Make PDF"), variant: .quiet) {
-                            let pages = allPages ? model.pages.map(\.id) : [model.currentPage?.id].compactMap { $0 }
-                            result = model.exportPDF(pageIDs: pages, layerIDs: Array(chosenLayers), tape: tape)
+                        InkButton(options.format.buttonTitle, variant: .primary) {
+                            results = model.exportNotebook(
+                                options: options,
+                                pageIDs: selectedPageIDs,
+                                layerIDs: Array(chosenLayers)
+                            )
                         }
-                        .disabled(liveLayers.count > 1 && chosenLayers.isEmpty)
+                        .disabled(!canExport)
+                        .accessibilityIdentifier("export.action")
                     }
                 } footer: {
-                    Text(canvas: "The outline becomes the PDF's bookmarks.")
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        Text(verbatim: estimatedSizeText)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityIdentifier("export.sizeEstimate")
+                        if options.format == .pdf && options.includeLinksAndBookmarks {
+                            Text(canvas: "The outline becomes the PDF's bookmarks.")
+                        } else if options.format == .notebook {
+                            Text(canvas: "Exports the Inkstead notebook file so it can be opened on another device.")
+                        }
+                    }
                 }
             }
-            .navigationTitle(CanvasL10n.tr("Export as PDF"))
+            .navigationTitle(CanvasL10n.tr("Export"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -420,8 +575,29 @@ struct ExportSheet: View {
             }
         }
         .onAppear {
-            chosenLayers = Set(liveLayers.filter(\.visible).map(\.id))
+            syncChosenLayers()
         }
+        .onChange(of: options.includeHiddenLayers) { _, includeHidden in
+            for layer in hiddenLayers {
+                if includeHidden {
+                    chosenLayers.insert(layer.id)
+                } else {
+                    chosenLayers.remove(layer.id)
+                }
+            }
+            results = nil
+        }
+        .onChange(of: options) { _, _ in
+            results = nil
+        }
+    }
+
+    private func syncChosenLayers() {
+        var ids = Set(liveLayers.filter(\.visible).map(\.id))
+        if options.includeHiddenLayers {
+            for layer in hiddenLayers { ids.insert(layer.id) }
+        }
+        chosenLayers = ids
     }
 }
 
