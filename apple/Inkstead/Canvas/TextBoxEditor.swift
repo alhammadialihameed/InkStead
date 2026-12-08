@@ -8,9 +8,13 @@ import UIKit
 final class TextBoxEditorView: UITextView, UITextViewDelegate {
     var onEdit: ((NSRange, String) -> Void)?
     var onEnd: (() -> Void)?
+    /// "Search the web" from the menu (UI-28): the editor asks first.
+    var onSearchWeb: (@MainActor (String) -> Void)?
     /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol;
     /// nextCell and previousCell from Tab and Shift-Tab.
     var onTableAction: ((String) -> Void)?
+    /// The font menu from the bar (UI-27): the editor shows it and calls `applyFont` with the pick.
+    var onFont: (@MainActor () -> Void)?
 
     private var lastText: String
     private let isCell: Bool
@@ -66,8 +70,22 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         grow()
     }
 
+    /// Shows the box in the font just picked (UI-27); the page's style was changed by the editor.
+    func applyFont(_ name: String) {
+        let size = font?.pointSize ?? (isCell ? 13 : 14)
+        font = TextBoxLayout.font(name: name, size: size)
+    }
+
     func textViewDidEndEditing(_ textView: UITextView) {
         onEnd?()
+    }
+
+    /// The system's menu keeps Look Up and Translate (with Replace, the text is the person's own); its web search is
+    /// ours, which asks first (UI-28).
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let onSearchWeb else { return nil }
+        let selected = ((textView.text ?? "") as NSString).substring(with: range)
+        return SelectionEditMenu.menu(suggestedActions, selected: selected, onSearchWeb: onSearchWeb)
     }
 
     /// Text boxes grow with their content (PAG-15: `h` below zero).
@@ -126,6 +144,7 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
             ]
         } else {
             actions = [
+                ("textformat", L10n.tr("Font"), { [weak self] in self?.onFont?() }),
                 ("textformat.size", CanvasL10n.tr("Heading"), { [weak self] in self?.format(.heading) }),
                 ("bold", CanvasL10n.tr("Bold"), { [weak self] in self?.format(.bold) }),
                 ("italic", CanvasL10n.tr("Italic"), { [weak self] in self?.format(.italic) }),
@@ -139,13 +158,14 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
             button.accessibilityLabel = action.label
             return button
         }
-        // At the accessibility text sizes on a narrow screen the six buttons and Done do not fit
-        // the bar: the first three stay, the rest go under More, so Done stays in view (HIG Toolbars).
-        // Also where the bar has under 400 pt (the Duo's cover: 342 pt beside its system column, run 4), or iOS
-        // puts the last buttons and Done under its own overflow, and Done can't be seen.
+        // A compact bar (an iPhone, the Duo's cover, a narrow split) holds three buttons, More and Done: the other
+        // buttons go under More, so Done is always whole on screen at every text size (HIG Toolbars: a compact
+        // toolbar keeps a few items and puts the rest in a menu). With Font added (UI-27) the seven buttons and Done
+        // ran past a 402 pt iPhone (Done ended at x 420, b15). Also where the bar has under 400 pt (the Duo's cover:
+        // 342 pt beside its system column, run 4), or iOS puts the last buttons and Done under its own overflow.
         let usable = window.map { $0.bounds.width - $0.safeAreaInsets.left - $0.safeAreaInsets.right } ?? .infinity
-        let crowded = (traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            && traitCollection.horizontalSizeClass == .compact) || usable < 400
+        let crowded = traitCollection.horizontalSizeClass == .compact || usable < 400
+            || (traitCollection.preferredContentSizeCategory.isAccessibilityCategory && usable < 600)
         var items: [UIBarButtonItem]
         if crowded {
             items = actions.prefix(3).map(item)

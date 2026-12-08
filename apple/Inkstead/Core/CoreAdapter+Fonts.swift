@@ -17,7 +17,8 @@ extension InkCatalogFont {
 extension InkKeptFont {
     init(_ f: KeptFont) {
         self.init(id: f.id, name: f.name, size: Int64(f.size),
-                  files: f.files.map { InkKeptFontFile(style: $0.style, path: $0.path) }, used: f.used)
+                  files: f.files.map { InkKeptFontFile(style: $0.style, path: $0.path) }, used: f.used,
+                  notes: Int(f.notes))
     }
 }
 
@@ -40,6 +41,16 @@ extension CoreLibraryBackend: FontsBackend {
 
     func removeUnusedFonts() throws -> Int {
         Int(try library.removeUnusedFonts())
+    }
+
+    func removeFont(id: String) throws {
+        try library.removeFont(id: id)
+    }
+
+    var fontsOverMobileData: Bool { library.fontsOverMobileData() }
+
+    func setFontsOverMobileData(_ on: Bool) throws {
+        try library.setFontsOverMobileData(on: on)
     }
 }
 #endif

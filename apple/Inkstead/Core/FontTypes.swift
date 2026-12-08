@@ -29,6 +29,8 @@ struct InkKeptFont: Identifiable, Equatable, Hashable {
     var files: [InkKeptFontFile]
     /// A note in the library uses it.
     var used: Bool
+    /// How many notes use it ("Used in 3 notes"); a notebook counts once.
+    var notes: Int = 0
 }
 
 struct InkKeptFontFile: Equatable, Hashable {
@@ -44,6 +46,11 @@ protocol FontsBackend: AnyObject {
     func downloadFont(id: String) throws -> InkKeptFont
     func keptFonts() -> [InkKeptFont]
     func removeUnusedFonts() throws -> Int
+    /// Removes one kept family; refused for a family a note uses.
+    func removeFont(id: String) throws
+    /// "Download over mobile data", synced per library; off by default.
+    var fontsOverMobileData: Bool { get }
+    func setFontsOverMobileData(_ on: Bool) throws
 }
 
 extension LibraryBackend {
@@ -80,6 +87,13 @@ enum CatalogFonts {
             lock.unlock()
         }
         return added
+    }
+
+    /// The PostScript name of a kept family's regular face, to draw its name in; nil before it is registered.
+    static func postScriptName(id: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return registered[id].flatMap { $0["regular"] ?? $0.values.first }
     }
 
     static func isRegistered(_ id: String) -> Bool {

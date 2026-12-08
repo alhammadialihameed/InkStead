@@ -83,7 +83,7 @@ final class LassoToolUITests: XCTestCase {
         let menu = app.descendants(matching: .any)["selection.moreMenu"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "More did not open")
         for id in ["selection.more.line.diagonal", "selection.toText", "selection.more.square.on.circle", "selection.more.face.smiling",
-                   "selection.more.link", "selection.shareImage", "selection.more.arrow.right.doc.on.clipboard",
+                   "selection.more.link", "selection.shareImage", "selection.more.doc.on.clipboard",
                    "selection.more.lock", "selection.more.function"] {
             let row = app.buttons[id].firstMatch
             if !row.exists { menu.swipeUp() }
