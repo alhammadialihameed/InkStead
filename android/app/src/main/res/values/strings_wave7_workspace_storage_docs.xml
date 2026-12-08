@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Common labels -->
+    <string name="ok">OK</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="open">Open</string>
+    <string name="library">Library</string>
+
+    <!-- Flow 13: Workspace -->
+    <string name="ws_scroll_together">Scroll together</string>
+    <string name="ws_scroll_together_on">Scroll together (on)</string>
+    <string name="ws_more_actions">More workspace actions</string>
+    <string name="ws_group_notes">Group notes</string>
+    <string name="ws_close_all">Close all tabs</string>
+    <string name="ws_close_all_title">Close all tabs?</string>
+    <plurals name="ws_close_all_body">
+        <item quantity="one">Close %1$d open tab and return to the library?</item>
+        <item quantity="other">Close %1$d open tabs and return to the library?</item>
+    </plurals>
+    <string name="ws_group_by_folder">Group by folder</string>
+    <string name="ws_group_name">Group name</string>
+    <string name="ws_group_name_placeholder">e.g. Biology notes</string>
+    <string name="ws_ungroup">Ungroup</string>
+    <string name="ws_group_create">Create group</string>
+
+    <!-- Flow 13: Share menu -->
+    <string name="share_copy_link_item">Copy link to this item</string>
+    <string name="share_link_copied">Link copied</string>
+    <string name="share_export_this_page">Export this page…</string>
+    <string name="reader_export_this_page_only">Export this page only (page %1$d)</string>
+
+    <!-- Flow 13: Errors -->
+    <string name="error_details_copied">Error details copied</string>
+    <plurals name="error_many_title">
+        <item quantity="one">%1$d action failed</item>
+        <item quantity="other">%1$d actions failed</item>
+    </plurals>
+    <string name="error_many_body">Some actions could not be completed. Review the list or try them again.</string>
+    <string name="error_copy_details">Copy details</string>
+    <string name="error_try_again">Try again</string>
+    <string name="error_try_these_again">Try these again</string>
+    <string name="error_view_list">View list</string>
+
+    <!-- Flow 13: Storage -->
+    <string name="storage_section_title">Storage</string>
+    <string name="storage_section_detail">Inspect Inkstead\'s cache and largest items</string>
+    <string name="storage_scanning">Checking storage…</string>
+    <string name="storage_cache_title">Inkstead\'s cache</string>
+    <string name="storage_clear_cache">Clear cache</string>
+    <string name="storage_cleared_notice">Cleared %1$s of cache.</string>
+    <string name="storage_largest_items">Largest items</string>
+    <string name="storage_largest_empty">No large items in this library yet.</string>
+    <string name="storage_item_trashed">Moved %1$s to Trash</string>
+
+    <!-- Flow 13: Home-screen icon actions -->
+    <string name="shortcut_new_handwritten_note">New handwritten note</string>
+    <string name="shortcut_new_voice_note">New voice note</string>
+
+    <!-- Flow 13: Quick capture -->
+    <string name="capture_move_to_folder">Move to a folder</string>
+    <string name="capture_moved_to_folder">Moved to %1$s</string>
+
+    <!-- Flow 13: Share intent receiver -->
+    <string name="share_in_title">Save to Inkstead</string>
+    <string name="share_in_save_to">Save to</string>
+    <string name="share_in_add_to_note">Add to a note…</string>
+    <plurals name="share_in_files_count">
+        <item quantity="one">%1$d shared item</item>
+        <item quantity="other">%1$d shared items</item>
+    </plurals>
+    <string name="share_in_saved">Saved to Inkstead</string>
+    <string name="share_in_added_to_note">Added to note</string>
+    <string name="share_in_failed">Could not save the shared content.</string>
+
+    <!-- Flow 4: Password-protected PDF -->
+    <string name="pdf_password_title">%1$s is password-protected</string>
+    <string name="pdf_password_body">Enter its password to open it on this device.</string>
+    <string name="pdf_password_label">Password</string>
+    <string name="pdf_password_show">Show password</string>
+    <string name="pdf_password_hide">Hide password</string>
+    <string name="pdf_password_wrong">That password did not work. Check caps lock and try again.</string>
+    <string name="pdf_password_remember">Remember on this device</string>
+
+    <!-- Flow 4: ePub Look up -->
+    <string name="epub_lookup_select_hint">Select a word or phrase first to look it up.</string>
+
+    <!-- Flow 4: Office document import -->
+    <string name="office_choice_title">Import Office document</string>
+    <string name="office_choice_pdf">A PDF to read and write on</string>
+    <string name="office_choice_pdf_hint">Annotate with pen and highlights while keeping the original file.</string>
+    <string name="office_choice_markdown">A Markdown note</string>
+    <string name="office_choice_markdown_hint">Extract the text into an editable Markdown note.</string>
+
+    <!-- Flow 4: Web page -->
+    <string name="web_also_save_markdown">Also save as a Markdown note</string>
+
+    <!-- Flow 4: Duplicate PDF -->
+    <string name="pdf_duplicate_title">This PDF is already here</string>
+    <string name="pdf_duplicate_name_body">A PDF named %1$s is already in this folder.</string>
+    <string name="pdf_duplicate_content_body">An identical PDF (%1$s) is already in this folder.</string>
+    <string name="pdf_duplicate_import_copy">Import a copy</string>
+    <string name="pdf_duplicate_open_existing">Open existing</string>
+    <string name="pdf_duplicate_replace">Replace existing</string>
+
+    <!-- Flow 4: Excerpt collection -->
+    <string name="reader_excerpt_make_note">Make a note</string>
+    <string name="reader_excerpt_pick_pen">Pick the excerpt pen</string>
+    <string name="reader_excerpt_note_title">%1$s (excerpts)</string>
+    <string name="reader_excerpt_note_created">Created note %1$s</string>
+</resources>

@@ -12,10 +12,19 @@ package org.inkstead.app.workspace
 /** A tab: an item path and, for a notebook or PDF, the page to show. */
 data class WorkspaceTab(val path: String, val page: String? = null)
 
+/** A named group of open tabs in the workspace (Flow 13: Group notes). */
+data class WorkspaceTabGroup(
+    val id: String,
+    val name: String,
+    val paths: List<String>,
+)
+
 /**
  * The tabs and what is on screen. [active] is the tab in the leading pane, [split] the one in
  * the trailing pane, [pip] the one in the floating window; one tab is never in two places.
  * [splitRatio] is the leading pane's share of the width, from [MIN_RATIO] to [MAX_RATIO].
+ * [scrollTogether] links vertical scrolling between the two split panes.
+ * [groups] organizes tabs into named groups.
  */
 data class Workspace(
     val tabs: List<WorkspaceTab> = emptyList(),
@@ -23,6 +32,8 @@ data class Workspace(
     val split: Int? = null,
     val splitRatio: Float = 0.5f,
     val pip: Int? = null,
+    val scrollTogether: Boolean = false,
+    val groups: List<WorkspaceTabGroup> = emptyList(),
 ) {
     val isEmpty: Boolean get() = tabs.isEmpty()
     val activeTab: WorkspaceTab? get() = tabs.getOrNull(active)
@@ -75,17 +86,102 @@ data class Workspace(
         if (i == split) split = null
         if (i == pip) pip = null
         fun shift(j: Int) = if (j > i) j - 1 else j
+        val remaining = tabs.filterIndexed { j, _ -> j != i }
+        val nextSplit = split?.let(::shift)
         return copy(
-            tabs = tabs.filterIndexed { j, _ -> j != i },
+            tabs = remaining,
             active = shift(active),
-            split = split?.let(::shift),
+            split = nextSplit,
             pip = pip?.let(::shift),
+            scrollTogether = scrollTogether && nextSplit != null,
+            groups = pruneGroups(groups, remaining),
         )
     }
 
     /** Keeps only tab [i], in front. */
     fun closeOthers(i: Int): Workspace =
         if (i !in tabs.indices) this else Workspace(tabs = listOf(tabs[i]), splitRatio = splitRatio)
+
+    /** Closes every tab and leaves an empty workspace. */
+    fun closeAll(): Workspace = Workspace(splitRatio = splitRatio)
+
+    /** Toggles linked scrolling between the two split panes. */
+    fun toggleScrollTogether(): Workspace =
+        if (split != null) copy(scrollTogether = !scrollTogether) else copy(scrollTogether = false)
+
+    /** Sets linked scrolling; only active while a split pane is open. */
+    fun setScrollTogether(enabled: Boolean): Workspace =
+        copy(scrollTogether = enabled && split != null)
+
+    /** Finds the tab group containing [path], if any. */
+    fun groupOf(path: String): WorkspaceTabGroup? = groups.firstOrNull { path in it.paths }
+
+    /**
+     * Groups [paths] under [name]. Paths not currently open are ignored; each path belongs to at
+     * most one group, and empty groups are dropped.
+     */
+    fun groupTabs(name: String, paths: List<String>): Workspace {
+        val openPaths = tabs.mapTo(HashSet()) { it.path }
+        val target = paths.distinct().filter { it in openPaths }
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || target.isEmpty()) return this
+        val targetSet = target.toSet()
+        val updated = groups.mapNotNull { g ->
+            val kept = g.paths.filter { it !in targetSet }
+            if (kept.isEmpty()) null else g.copy(paths = kept)
+        }
+        val existingIdx = updated.indexOfFirst { it.name.equals(trimmedName, ignoreCase = true) }
+        val nextGroups = if (existingIdx >= 0) {
+            updated.toMutableList().also { list ->
+                val prev = list[existingIdx]
+                list[existingIdx] = prev.copy(paths = (prev.paths + target).distinct())
+            }
+        } else {
+            val id = "grp-${trimmedName.lowercase().replace(Regex("[^a-z0-9]+"), "-")}-${updated.size + 1}"
+            updated + WorkspaceTabGroup(id = id, name = trimmedName, paths = target)
+        }
+        return copy(groups = nextGroups)
+    }
+
+    /** Removes [path] from any tab group. */
+    fun ungroupTab(path: String): Workspace = copy(
+        groups = groups.mapNotNull { g ->
+            val kept = g.paths.filter { it != path }
+            if (kept.isEmpty()) null else g.copy(paths = kept)
+        },
+    )
+
+    /** Dissolves a tab group while keeping its tabs open. */
+    fun ungroup(groupId: String): Workspace = copy(groups = groups.filterNot { it.id == groupId })
+
+    /** Closes all tabs belonging to [groupId]. */
+    fun closeGroup(groupId: String): Workspace {
+        val grp = groups.firstOrNull { it.id == groupId } ?: return this
+        val toClose = grp.paths.toSet()
+        var w = this
+        for (i in tabs.indices.reversed()) {
+            if (tabs[i].path in toClose) {
+                val idx = w.indexOf(tabs[i].path)
+                if (idx >= 0) w = w.close(idx)
+            }
+        }
+        return w.ungroup(groupId)
+    }
+
+    /** Groups all open tabs by their parent folder (or [rootLabel] for top-level items). */
+    fun autoGroupByFolder(rootLabel: String = "Library"): Workspace {
+        if (tabs.isEmpty()) return this
+        val byFolder = LinkedHashMap<String, MutableList<String>>()
+        for (tab in tabs) {
+            val folder = tab.path.substringBeforeLast('/', "").ifBlank { rootLabel }
+            byFolder.getOrPut(folder) { ArrayList() }.add(tab.path)
+        }
+        val nextGroups = byFolder.entries.mapIndexed { idx, (folder, paths) ->
+            val slug = folder.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "root" }
+            WorkspaceTabGroup(id = "folder-$slug-$idx", name = folder, paths = paths)
+        }
+        return copy(groups = nextGroups)
+    }
 
     /**
      * Shows tab [i] in the trailing pane. The tab in front stays, unless it is [i] itself: then
@@ -117,7 +213,7 @@ data class Workspace(
     /** Swaps the two sides of the split view. */
     fun swap(): Workspace = split?.let { copy(active = it, split = active) } ?: this
 
-    fun closeSplit(): Workspace = copy(split = null)
+    fun closeSplit(): Workspace = copy(split = null, scrollTogether = false)
 
     /** Closes the floating window; its tab stays. */
     fun unfloat(): Workspace = copy(pip = null)
@@ -153,7 +249,24 @@ data class Workspace(
         val active = remap(active) ?: 0
         val split = remap(split)?.takeIf { it != active }
         val pip = remap(pip)?.takeIf { it != active && it != split }
-        return Workspace(kept, active, split, splitRatio.coerceIn(MIN_RATIO, MAX_RATIO), pip).trimmed()
+        return Workspace(
+            tabs = kept,
+            active = active,
+            split = split,
+            splitRatio = splitRatio.coerceIn(MIN_RATIO, MAX_RATIO),
+            pip = pip,
+            scrollTogether = scrollTogether && split != null,
+            groups = pruneGroups(groups, kept),
+        ).trimmed()
+    }
+
+    private fun pruneGroups(list: List<WorkspaceTabGroup>, open: List<WorkspaceTab>): List<WorkspaceTabGroup> {
+        if (list.isEmpty()) return emptyList()
+        val openPaths = open.mapTo(HashSet()) { it.path }
+        return list.mapNotNull { g ->
+            val kept = g.paths.distinct().filter { it in openPaths }
+            if (kept.isEmpty()) null else g.copy(paths = kept)
+        }
     }
 
     /** Drops the leftmost tabs that are not on screen while there are more than [MAX_TABS]. */

@@ -375,6 +375,16 @@ private fun GroupContent(
                     )
                 }
             }
+            SettingsSectionHeader(stringResource(R.string.storage_section_title))
+            Card {
+                SettingsLinkRow(
+                    stringResource(R.string.storage_free_up_space),
+                    { StorageRequests.show() },
+                    "settingsFreeUpSpace",
+                    detail = stringResource(R.string.storage_section_detail),
+                    scope = SettingScope.ThisDevice,
+                )
+            }
             SettingsSectionHeader(stringResource(R.string.settings_tips))
             Card {
                 // Flow 11: the contextual tips, on by default; Reset brings the seen ones back.

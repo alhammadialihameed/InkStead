@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -88,6 +89,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -97,7 +99,10 @@ import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.ui.TouchGate
 import org.inkstead.app.ui.iconFor
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The workspace of one window: the [Workspace] as Compose state, what each tab shows, and
@@ -159,8 +164,12 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
                 // change while the store saves must not count as something the core changed.
                 val toSave = withPages(next)
                 val saved = withContext(Dispatchers.IO) { runCatching { store().save(toSave) }.getOrNull() } ?: return@withLock
-                // What the core changed besides the pages comes back (a page is only a place to open at).
-                if (workspace == next && saved != toSave) workspace = saved
+                // Preserve local-only workspace state (scrollTogether and tab groups) when merging the core's reply.
+                val merged = saved.copy(
+                    scrollTogether = next.scrollTogether && saved.split != null,
+                    groups = next.groups,
+                ).normalized()
+                if (workspace == next && merged != toSave) workspace = merged
             }
         }
     }
@@ -289,6 +298,10 @@ fun WorkspaceScreen(
     val active = w.activeTab ?: return
     val split = if (compact) null else w.splitTab
     val pip = if (compact) null else w.pipTab
+    val scrollCoordinator = remember { WorkspaceScrollCoordinator() }
+    scrollCoordinator.enabled = !compact && split != null && w.scrollTogether
+    var confirmCloseAll by remember { mutableStateOf(false) }
+    var showGroupDialog by remember { mutableStateOf(false) }
     // Back with nothing else to close shows the library; the tabs stay.
     BackHandler { state.shown = false }
     // A notebook that closed held back touches (TouchGate); they go to what shows now.
@@ -310,6 +323,10 @@ fun WorkspaceScreen(
             onNewWindow = { path ->
                 if (WorkspaceWindow.open(context, path)) state.close(path)
             },
+            onRequestCloseAll = {
+                if (w.tabs.size > 1) confirmCloseAll = true else state.update(state.workspace.closeAll())
+            },
+            onRequestGroupNotes = { showGroupDialog = true },
         )
         HorizontalDivider(color = ink.outline)
         BoxWithConstraints(
@@ -321,7 +338,10 @@ fun WorkspaceScreen(
         ) {
             val total = maxWidth
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            androidx.compose.runtime.CompositionLocalProvider(LocalPaneDrag provides (split != null || pip != null)) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalPaneDrag provides (split != null || pip != null),
+                LocalWorkspaceScrollSync provides scrollCoordinator,
+            ) {
                 var ratio by remember(w.splitRatio) { mutableFloatStateOf(w.splitRatio) }
                 val lead = total * ratio
                 if (split != null) {
@@ -362,6 +382,48 @@ fun WorkspaceScreen(
             }
         }
     }
+    if (confirmCloseAll) {
+        InkAlertDialog(
+            onDismissRequest = { confirmCloseAll = false },
+            modifier = Modifier.testTag("wsCloseAllDialog"),
+            title = { Text(stringResource(R.string.ws_close_all_title)) },
+            text = { Text(pluralStringResource(R.plurals.ws_close_all_body, w.tabs.size, w.tabs.size)) },
+            confirmButton = {
+                InkButton(
+                    stringResource(R.string.ws_close_all),
+                    onClick = {
+                        confirmCloseAll = false
+                        state.update(state.workspace.closeAll())
+                    },
+                    style = InkButtonStyle.Danger,
+                    modifier = Modifier.testTag("wsCloseAllConfirm"),
+                )
+            },
+            dismissButton = {
+                InkButton(stringResource(R.string.cancel), { confirmCloseAll = false }, style = InkButtonStyle.Quiet)
+            },
+        )
+    }
+    if (showGroupDialog) {
+        WorkspaceGroupDialog(
+            workspace = w,
+            onDismiss = { showGroupDialog = false },
+            onAutoGroup = { rootLabel ->
+                state.update(state.workspace.autoGroupByFolder(rootLabel))
+                showGroupDialog = false
+            },
+            onCreateGroup = { name ->
+                state.update(state.workspace.groupTabs(name, state.workspace.tabs.map { it.path }))
+                showGroupDialog = false
+            },
+            onUngroup = { groupId ->
+                state.update(state.workspace.ungroup(groupId))
+            },
+            onCloseGroup = { groupId ->
+                state.update(state.workspace.closeGroup(groupId))
+            },
+        )
+    }
 }
 
 /** One tab's screen; a restored tab first finds what it opens. */
@@ -392,10 +454,18 @@ private fun TabPane(
 /** The tabs, the Library button, the split buttons and New tab. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Unit, onNewWindow: (String) -> Unit) {
+private fun TabStrip(
+    state: WorkspaceState,
+    compact: Boolean,
+    onNewTab: () -> Unit,
+    onNewWindow: (String) -> Unit,
+    onRequestCloseAll: () -> Unit,
+    onRequestGroupNotes: () -> Unit,
+) {
     val ink = LocalInkColors.current
     val w = state.workspace
     val list = rememberLazyListState()
+    var overflowOpen by remember { mutableStateOf(false) }
     LaunchedEffect(w.active, w.tabs.size) { if (w.active in w.tabs.indices) list.animateScrollToItem(w.active) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -403,7 +473,7 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
             .fillMaxWidth()
             .background(ink.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .testTag("wsStrip"),
     ) {
         InkIconButton(painterResource(R.drawable.ic_grid), stringResource(R.string.ws_library), { state.shown = false }, modifier = Modifier.testTag("wsLibrary"), tint = ink.onSurface)
@@ -411,6 +481,7 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
             itemsIndexed(w.tabs, key = { _, t -> t.path }) { i, tab ->
                 TabChip(
                     tab = tab,
+                    groupName = w.groupOf(tab.path)?.name,
                     active = i == w.active,
                     beside = !compact && i == w.split,
                     floating = !compact && i == w.pip,
@@ -421,15 +492,68 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
                     onOpenBeside = { state.update(state.workspace.openBeside(i)) },
                     onFloat = { state.update(state.workspace.float(i)) },
                     onCloseOthers = { state.update(state.workspace.closeOthers(i)) },
+                    onCloseAll = onRequestCloseAll,
+                    onGroupNotes = onRequestGroupNotes,
                     onNewWindow = { onNewWindow(tab.path) },
                 )
             }
         }
         if (!compact && w.split != null) {
+            InkIconButton(
+                painterResource(R.drawable.ic_link),
+                stringResource(R.string.ws_scroll_together),
+                { state.update(state.workspace.toggleScrollTogether()) },
+                modifier = Modifier
+                    .semantics { selected = w.scrollTogether }
+                    .testTag("wsScrollTogether"),
+                tint = if (w.scrollTogether) ink.accent else ink.onSurface,
+            )
             InkIconButton(painterResource(R.drawable.ic_kb_repeat), stringResource(R.string.ws_swap), { state.update(state.workspace.swap()) }, modifier = Modifier.testTag("wsSwap"), tint = ink.onSurface)
             InkIconButton(painterResource(R.drawable.ic_kb_columns), stringResource(R.string.ws_close_split), { state.update(state.workspace.closeSplit()) }, modifier = Modifier.testTag("wsCloseSplit"), tint = ink.onSurface)
         }
         InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.ws_new_tab), onNewTab, modifier = Modifier.testTag("wsNewTab"), tint = ink.onSurface)
+        Box {
+            InkIconButton(
+                painterResource(R.drawable.ic_more),
+                stringResource(R.string.ws_more_actions),
+                { overflowOpen = true },
+                modifier = Modifier.testTag("wsMore"),
+                tint = ink.onSurface,
+            )
+            InkDropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                if (!compact && w.split != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (w.scrollTogether) stringResource(R.string.ws_scroll_together_on)
+                                else stringResource(R.string.ws_scroll_together),
+                            )
+                        },
+                        onClick = {
+                            overflowOpen = false
+                            state.update(state.workspace.toggleScrollTogether())
+                        },
+                        modifier = Modifier.testTag("wsMenuScrollTogether"),
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ws_group_notes)) },
+                    onClick = {
+                        overflowOpen = false
+                        onRequestGroupNotes()
+                    },
+                    modifier = Modifier.testTag("wsMenuGroupNotes"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ws_close_all)) },
+                    onClick = {
+                        overflowOpen = false
+                        onRequestCloseAll()
+                    },
+                    modifier = Modifier.testTag("wsMenuCloseAll"),
+                )
+            }
+        }
     }
 }
 
@@ -437,6 +561,7 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
 @Composable
 private fun TabChip(
     tab: WorkspaceTab,
+    groupName: String?,
     active: Boolean,
     beside: Boolean,
     floating: Boolean,
@@ -447,6 +572,8 @@ private fun TabChip(
     onOpenBeside: () -> Unit,
     onFloat: () -> Unit,
     onCloseOthers: () -> Unit,
+    onCloseAll: () -> Unit,
+    onGroupNotes: () -> Unit,
     onNewWindow: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -456,14 +583,16 @@ private fun TabChip(
     val floatLabel = stringResource(R.string.ws_float)
     val closeLabel = stringResource(R.string.ws_close)
     val closeOthersLabel = stringResource(R.string.ws_close_others)
+    val closeAllLabel = stringResource(R.string.ws_close_all)
+    val groupNotesLabel = stringResource(R.string.ws_group_notes)
     Box(Modifier.padding(horizontal = 2.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .clip(shape)
                 .background(if (active) ink.accentContainer else ink.surface)
-                .then(if (beside || floating) Modifier.border(1.dp, ink.accent, shape) else Modifier)
+                .then(if (beside || floating || active) Modifier.border(1.dp, ink.accent, shape) else Modifier)
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.ws_tab_menu))
                 // The tab menu as TalkBack actions (UI-20 item 4).
                 .semantics {
@@ -471,8 +600,10 @@ private fun TabChip(
                     customActions = buildList {
                         if (!compact && canSplit && !beside) add(CustomAccessibilityAction(openBesideLabel) { onOpenBeside(); true })
                         if (!compact && canSplit && !floating) add(CustomAccessibilityAction(floatLabel) { onFloat(); true })
+                        add(CustomAccessibilityAction(groupNotesLabel) { onGroupNotes(); true })
                         add(CustomAccessibilityAction(closeLabel) { onClose(); true })
                         if (canSplit) add(CustomAccessibilityAction(closeOthersLabel) { onCloseOthers(); true })
+                        add(CustomAccessibilityAction(closeAllLabel) { onCloseAll(); true })
                     }
                 }
                 .padding(start = Spacing.s2)
@@ -480,6 +611,16 @@ private fun TabChip(
         ) {
             Icon(painterResource(tabIcon(tab.path)), contentDescription = null, tint = if (active) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
+            if (groupName != null) {
+                Text(
+                    groupName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ink.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 72.dp).padding(end = 4.dp),
+                )
+            }
             Text(
                 tabName(tab.path),
                 style = MaterialTheme.typography.labelLarge,
@@ -499,15 +640,94 @@ private fun TabChip(
             if (!compact && canSplit && !floating) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.ws_float)) }, onClick = { menu = false; onFloat() }, modifier = Modifier.testTag("wsFloat"))
             }
+            DropdownMenuItem(text = { Text(stringResource(R.string.ws_group_notes)) }, onClick = { menu = false; onGroupNotes() }, modifier = Modifier.testTag("wsGroupNotes"))
             DropdownMenuItem(text = { Text(stringResource(R.string.ws_close)) }, onClick = { menu = false; onClose() }, modifier = Modifier.testTag("wsClose"))
             if (canSplit) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.ws_close_others)) }, onClick = { menu = false; onCloseOthers() }, modifier = Modifier.testTag("wsCloseOthers"))
             }
+            DropdownMenuItem(text = { Text(stringResource(R.string.ws_close_all)) }, onClick = { menu = false; onCloseAll() }, modifier = Modifier.testTag("wsCloseAll"))
             if (!compact) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.ws_new_window)) }, onClick = { menu = false; onNewWindow() }, modifier = Modifier.testTag("wsNewWindow"))
             }
         }
     }
+}
+
+/** Dialog to organize open tabs into named groups or group by folder (Flow 13: Group notes). */
+@Composable
+private fun WorkspaceGroupDialog(
+    workspace: Workspace,
+    onDismiss: () -> Unit,
+    onAutoGroup: (String) -> Unit,
+    onCreateGroup: (String) -> Unit,
+    onUngroup: (String) -> Unit,
+    onCloseGroup: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var name by remember { mutableStateOf("") }
+    val rootLabel = stringResource(R.string.library)
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("wsGroupDialog"),
+        title = { Text(stringResource(R.string.ws_group_notes)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                InkButton(
+                    stringResource(R.string.ws_group_by_folder),
+                    onClick = { onAutoGroup(rootLabel) },
+                    style = InkButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().testTag("wsGroupByFolder"),
+                )
+                InkTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = stringResource(R.string.ws_group_name),
+                    placeholder = stringResource(R.string.ws_group_name_placeholder),
+                    modifier = Modifier.fillMaxWidth().testTag("wsGroupNameField"),
+                )
+                if (workspace.groups.isNotEmpty()) {
+                    HorizontalDivider(color = ink.outline)
+                    workspace.groups.forEach { group ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "${group.name} (${group.paths.size})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            InkButton(
+                                stringResource(R.string.ws_ungroup),
+                                onClick = { onUngroup(group.id) },
+                                style = InkButtonStyle.Quiet,
+                            )
+                            InkButton(
+                                stringResource(R.string.ws_close),
+                                onClick = { onCloseGroup(group.id) },
+                                style = InkButtonStyle.QuietDanger,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.ws_group_create),
+                onClick = { onCreateGroup(name) },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.testTag("wsGroupCreate"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
 }
 
 /**

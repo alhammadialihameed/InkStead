@@ -89,7 +89,7 @@ fun canvasTrayTools(compact: Boolean): List<EditorTool> =
     if (compact) EditorTool.basic + EditorTool.Shapes else EditorTool.basic
 
 /** Dialogs and pickers the canvas opens; one at a time. */
-enum class CanvasDialog { None, Crop, Table, Link, Export, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
+enum class CanvasDialog { None, Crop, Table, Link, Export, ExportThisPage, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
 
 /**
  * Keeps the canvas state for the editor screen: the controller, its state as Compose state, the
@@ -752,7 +752,11 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 else screen.viewCentre().let { (x, y) -> canvas.addLink(InkRect(x - 80f, y - 10f, 160f, 20f), target, target) }
             },
         )
-        CanvasDialog.Export -> ExportPdfDialog(screen.state, onDismiss = { screen.dialog = CanvasDialog.None }) { choice: ExportChoice ->
+        CanvasDialog.Export, CanvasDialog.ExportThisPage -> ExportPdfDialog(
+            screen.state,
+            onDismiss = { screen.dialog = CanvasDialog.None },
+            initialAllPages = screen.dialog != CanvasDialog.ExportThisPage,
+        ) { choice: ExportChoice ->
             screen.dialog = CanvasDialog.None
             val dir = File(context.cacheDir, "export").apply { mkdirs() }
             val name = canvas.editor.state.notebookTitle.ifBlank { "Notebook" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")

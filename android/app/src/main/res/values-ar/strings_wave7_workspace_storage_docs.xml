@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Common labels -->
+    <string name="ok">حسناً</string>
+    <string name="dismiss">تجاهل</string>
+    <string name="open">فتح</string>
+    <string name="library">المكتبة</string>
+
+    <!-- Flow 13: Workspace -->
+    <string name="ws_scroll_together">التمرير معاً</string>
+    <string name="ws_scroll_together_on">التمرير معاً (مفعّل)</string>
+    <string name="ws_more_actions">مزيد من إجراءات مساحة العمل</string>
+    <string name="ws_group_notes">تجميع الملاحظات</string>
+    <string name="ws_close_all">إغلاق جميع علامات التبويب</string>
+    <string name="ws_close_all_title">إغلاق جميع علامات التبويب؟</string>
+    <plurals name="ws_close_all_body">
+        <item quantity="zero">إغلاق علامات التبويب المفتوحة والعودة إلى المكتبة؟</item>
+        <item quantity="one">إغلاق علامة تبويب مفتوحة واحدة والعودة إلى المكتبة؟</item>
+        <item quantity="two">إغلاق علامتي تبويب مفتوحتين والعودة إلى المكتبة؟</item>
+        <item quantity="few">إغلاق %1$d علامات تبويب مفتوحة والعودة إلى المكتبة؟</item>
+        <item quantity="many">إغلاق %1$d علامة تبويب مفتوحة والعودة إلى المكتبة؟</item>
+        <item quantity="other">إغلاق %1$d علامة تبويب مفتوحة والعودة إلى المكتبة؟</item>
+    </plurals>
+    <string name="ws_group_by_folder">تجميع حسب المجلد</string>
+    <string name="ws_group_name">اسم المجموعة</string>
+    <string name="ws_group_name_placeholder">مثال: ملاحظات الأحياء</string>
+    <string name="ws_ungroup">إلغاء التجميع</string>
+    <string name="ws_group_create">إنشاء مجموعة</string>
+
+    <!-- Flow 13: Share menu -->
+    <string name="share_copy_link_item">نسخ رابط هذا العنصر</string>
+    <string name="share_link_copied">تم نسخ الرابط</string>
+    <string name="share_export_this_page">تصدير هذه الصفحة…</string>
+    <string name="reader_export_this_page_only">تصدير هذه الصفحة فقط (صفحة %1$d)</string>
+
+    <!-- Flow 13: Errors -->
+    <string name="error_details_copied">تم نسخ تفاصيل الخطأ</string>
+    <plurals name="error_many_title">
+        <item quantity="zero">لم تفشل أي إجراءات</item>
+        <item quantity="one">فشل إجراء واحد</item>
+        <item quantity="two">فشل إجراءان</item>
+        <item quantity="few">فشلت %1$d إجراءات</item>
+        <item quantity="many">فشل %1$d إجراءً</item>
+        <item quantity="other">فشل %1$d إجراء</item>
+    </plurals>
+    <string name="error_many_body">تعذّر إكمال بعض الإجراءات. راجع القائمة أو حاول مجدداً.</string>
+    <string name="error_copy_details">نسخ التفاصيل</string>
+    <string name="error_try_again">المحاولة مجدداً</string>
+    <string name="error_try_these_again">إعادة محاولة هذه العناصر</string>
+    <string name="error_view_list">عرض القائمة</string>
+
+    <!-- Flow 13: Storage -->
+    <string name="storage_section_title">التخزين</string>
+    <string name="storage_section_detail">فحص ذاكرة Inkstead المؤقتة وأكبر العناصر</string>
+    <string name="storage_scanning">جارٍ فحص التخزين…</string>
+    <string name="storage_cache_title">ذاكرة Inkstead المؤقتة</string>
+    <string name="storage_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="storage_cleared_notice">تم تحرير %1$s من الذاكرة المؤقتة.</string>
+    <string name="storage_largest_items">أكبر العناصر</string>
+    <string name="storage_largest_empty">لا توجد عناصر كبيرة في هذه المكتبة بعد.</string>
+    <string name="storage_item_trashed">تم نقل %1$s إلى سلة المهملات</string>
+
+    <!-- Flow 13: Home-screen icon actions -->
+    <string name="shortcut_new_handwritten_note">ملاحظة بخط اليد جديدة</string>
+    <string name="shortcut_new_voice_note">ملاحظة صوتية جديدة</string>
+
+    <!-- Flow 13: Quick capture -->
+    <string name="capture_move_to_folder">نقل إلى مجلد</string>
+    <string name="capture_moved_to_folder">تم النقل إلى %1$s</string>
+
+    <!-- Flow 13: Share intent receiver -->
+    <string name="share_in_title">الحفظ في Inkstead</string>
+    <string name="share_in_save_to">حفظ في</string>
+    <string name="share_in_add_to_note">إضافة إلى ملاحظة…</string>
+    <plurals name="share_in_files_count">
+        <item quantity="zero">لا توجد عناصر مشتركة</item>
+        <item quantity="one">عنصر مشترك واحد</item>
+        <item quantity="two">عنصران مشتركان</item>
+        <item quantity="few">%1$d عناصر مشتركة</item>
+        <item quantity="many">%1$d عنصراً مشتركاً</item>
+        <item quantity="other">%1$d عنصر مشترك</item>
+    </plurals>
+    <string name="share_in_saved">تم الحفظ في Inkstead</string>
+    <string name="share_in_added_to_note">تمت الإضافة إلى الملاحظة</string>
+    <string name="share_in_failed">تعذّر حفظ المحتوى المشترك.</string>
+
+    <!-- Flow 4: Password-protected PDF -->
+    <string name="pdf_password_title">الملف %1$s محمي بكلمة مرور</string>
+    <string name="pdf_password_body">أدخل كلمة المرور لفتحه على هذا الجهاز.</string>
+    <string name="pdf_password_label">كلمة المرور</string>
+    <string name="pdf_password_show">إظهار كلمة المرور</string>
+    <string name="pdf_password_hide">إخفاء كلمة المرور</string>
+    <string name="pdf_password_wrong">كلمة المرور غير صحيحة. تحقق من حالة الأحرف وحاول مجدداً.</string>
+    <string name="pdf_password_remember">التذكر على هذا الجهاز</string>
+
+    <!-- Flow 4: ePub Look up -->
+    <string name="epub_lookup_select_hint">حدّد كلمة أو عبارة أولاً للبحث عنها.</string>
+
+    <!-- Flow 4: Office document import -->
+    <string name="office_choice_title">استيراد مستند Office</string>
+    <string name="office_choice_pdf">ملف PDF للقراءة والكتابة عليه</string>
+    <string name="office_choice_pdf_hint">أضف التعليقات بالقلم والتمييز مع الاحتفاظ بالملف الأصلي.</string>
+    <string name="office_choice_markdown">ملاحظة Markdown</string>
+    <string name="office_choice_markdown_hint">استخراج النص إلى ملاحظة Markdown قابلة للتعديل.</string>
+
+    <!-- Flow 4: Web page -->
+    <string name="web_also_save_markdown">حفظها أيضاً كملاحظة Markdown</string>
+
+    <!-- Flow 4: Duplicate PDF -->
+    <string name="pdf_duplicate_title">ملف PDF هذا موجود بالفعل</string>
+    <string name="pdf_duplicate_name_body">يوجد بالفعل ملف PDF باسم %1$s في هذا المجلد.</string>
+    <string name="pdf_duplicate_content_body">يوجد بالفعل ملف PDF مطابق (%1$s) في هذا المجلد.</string>
+    <string name="pdf_duplicate_import_copy">استيراد نسخة</string>
+    <string name="pdf_duplicate_open_existing">فتح الموجود</string>
+    <string name="pdf_duplicate_replace">استبدال الموجود</string>
+
+    <!-- Flow 4: Excerpt collection -->
+    <string name="reader_excerpt_make_note">إنشاء ملاحظة</string>
+    <string name="reader_excerpt_pick_pen">اختيار قلم المقتطفات</string>
+    <string name="reader_excerpt_note_title">%1$s (مقتطفات)</string>
+    <string name="reader_excerpt_note_created">تم إنشاء الملاحظة %1$s</string>
+</resources>

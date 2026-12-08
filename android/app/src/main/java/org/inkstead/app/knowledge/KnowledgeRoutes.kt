@@ -62,10 +62,14 @@ object KnowledgeRoutes {
             "tasks" -> Link.Go(Place.Tasks)
             "todo" -> Link.Go(Place.Knowledge(TODO))
             "calendar" -> Link.Go(Place.Knowledge(CALENDAR))
-            "capture" -> Link.Capture(
-                query["kind"]?.takeIf { it == "notebook" || it == "note" } ?: "note",
-                query["via"]?.takeIf { it in CAPTURE_VIA } ?: "link",
-            )
+            "capture" -> if (query["kind"] == "voice") {
+                Link.Record
+            } else {
+                Link.Capture(
+                    query["kind"]?.takeIf { it == "notebook" || it == "note" } ?: "note",
+                    query["via"]?.takeIf { it in CAPTURE_VIA } ?: "link",
+                )
+            }
             "open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, query["line"]?.toIntOrNull()) }
             "open-notebook" -> query["id"]?.takeIf { it.isNotBlank() }?.let { Link.OpenNotebook(it) }
             // ORG-20: the actions offered to the system assistant (res/xml/shortcuts_knowledge.xml).

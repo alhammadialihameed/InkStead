@@ -289,6 +289,8 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     // Nav A1: "Your outline", by chapter href.
     var ownOutline by remember { mutableStateOf<List<org.inkstead.app.document.OwnOutlineEntry>>(emptyList()) }
     var editing by remember { mutableStateOf<Highlight?>(null) }
+    var lookUpWords by remember { mutableStateOf<String?>(null) }
+    var webAsk by remember { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf<List<DocHit>>(emptyList()) }
     var footnote by remember { mutableStateOf<Footnote?>(null) }
     var searchFirst by remember { mutableStateOf(false) }
@@ -452,6 +454,22 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         items = listOf(
                             OverflowItem(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {
                                 scope.launch { highlightSelection(HighlightColor.Default) }
+                            },
+                            OverflowItem(R.drawable.ic_search, R.string.reader_look_up, tag = "epubLookUp") {
+                                scope.launch {
+                                    val selected = navigator?.currentSelection()?.locator?.text?.highlight?.trim()
+                                    if (!selected.isNullOrEmpty()) {
+                                        lookUpWords = selected
+                                    } else {
+                                        android.widget.Toast.makeText(context, uiResources.getString(R.string.epub_lookup_select_hint), android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            OverflowItem(R.drawable.ic_link, R.string.share_copy_link_item, tag = "epubCopyLink") {
+                                val link = org.inkstead.app.core.ItemLink.forPath(book.item.path)
+                                if (org.inkstead.app.core.ItemLink.copy(context, link)) {
+                                    android.widget.Toast.makeText(context, uiResources.getString(R.string.share_link_copied), android.widget.Toast.LENGTH_SHORT).show()
+                                }
                             },
                         ),
                     )
@@ -659,6 +677,44 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                 },
                 modifier = (if (compact) Modifier.fillMaxWidth() else Modifier.width(400.dp)).align(Alignment.CenterStart),
             )
+        }
+    }
+
+    lookUpWords?.let { words ->
+        val notesCount = highlights.count { it.quote.contains(words, true) || it.note.contains(words, true) }
+        val definer = remember { canDefine(context) }
+        LookUpSheet(
+            words = words,
+            notes = notesCount,
+            canDefine = definer,
+            onDismiss = { lookUpWords = null },
+            onBook = {
+                lookUpWords = null
+                searchFirst = true
+                panel = EpubPanel.Contents
+            },
+            onNotes = {
+                lookUpWords = null
+                panel = EpubPanel.Highlights
+            },
+            onDefine = {
+                lookUpWords = null
+                if (!define(context, words)) {
+                    android.widget.Toast.makeText(context, uiResources.getString(R.string.toast_action_failed), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+            onWeb = {
+                lookUpWords = null
+                webAsk = words
+            },
+        )
+    }
+    webAsk?.let { words ->
+        WebSearchConfirm(words, onDismiss = { webAsk = null }) {
+            webAsk = null
+            if (!webSearch(context, words)) {
+                android.widget.Toast.makeText(context, uiResources.getString(R.string.toast_action_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

@@ -564,11 +564,7 @@ fun BoxScope.AudioOverlays(
                         stringResource(R.string.storage_free_up_space),
                         {
                             dialog = null
-                            val freed = StorageSpaceHelper.clearSafeCaches(context.cacheDir)
-                            if (freed > 0L) {
-                                audio.show(uiResources.getString(R.string.storage_freed_toast, android.text.format.Formatter.formatShortFileSize(context, freed)))
-                            }
-                            org.inkstead.app.ui.SettingsRequests.openPage(org.inkstead.app.ui.SettingsRequests.TRASH)
+                            org.inkstead.app.ui.StorageRequests.show()
                         },
                         modifier = Modifier.testTag("lowStorageFreeSpace"),
                     )

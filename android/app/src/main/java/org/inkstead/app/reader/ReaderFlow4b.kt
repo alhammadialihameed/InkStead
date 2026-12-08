@@ -157,6 +157,22 @@ object ExcerptCollection {
     fun isFrom(entry: ExcerptEntry, pdfPath: String): Boolean =
         entry.pdf.equals(LibraryPaths.fileName(pdfPath), ignoreCase = true)
 
+    /** Builds a standalone Markdown note from collected excerpts (Flow 4: "Make a note"). */
+    fun toMarkdownNote(title: String, entries: List<ExcerptEntry>): String = buildString {
+        appendLine("# ${title.ifBlank { "Excerpts" }}")
+        appendLine()
+        for (entry in entries) {
+            if (!entry.image.isNullOrBlank()) {
+                appendLine("![[${entry.image}]]")
+            }
+            if (entry.quote.isNotBlank()) {
+                appendLine("> ${entry.quote}")
+            }
+            appendLine("> Source: [[${entry.pdf}#page=${entry.page}|${entry.label}]]")
+            appendLine()
+        }
+    }.trimEnd() + "\n"
+
     /** An embed is relative to the note's folder unless it already names a path from the library root. */
     private fun resolve(folder: String, link: String): String =
         if (folder.isEmpty() || link.startsWith("$folder/")) link else LibraryPaths.join(folder, link)

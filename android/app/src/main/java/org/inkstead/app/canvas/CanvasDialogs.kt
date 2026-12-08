@@ -237,9 +237,14 @@ fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit)
 data class ExportChoice(val allPages: Boolean, val layerIds: List<String>, val tape: Boolean)
 
 @Composable
-fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit) {
+fun ExportPdfDialog(
+    state: CanvasState,
+    onDismiss: () -> Unit,
+    initialAllPages: Boolean = true,
+    onExport: (ExportChoice) -> Unit,
+) {
     val live = state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }
-    var all by remember { mutableStateOf(true) }
+    var all by remember(initialAllPages) { mutableStateOf(initialAllPages) }
     var chosen by remember { mutableStateOf(live.filter { it.visible }.map { it.id }.toSet()) }
     var tape by remember { mutableStateOf(true) }
     InkAlertDialog(

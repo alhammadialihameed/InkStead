@@ -43,13 +43,25 @@
         android:shortcutId="capture_write"
         android:enabled="true"
         android:icon="@drawable/ic_kb_pen"
-        android:shortcutShortLabel="@string/kb_capture_write"
-        android:shortcutLongLabel="@string/kb_shortcut_write">
+        android:shortcutShortLabel="@string/shortcut_new_handwritten_note"
+        android:shortcutLongLabel="@string/shortcut_new_handwritten_note">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="org.inkstead.app"
             android:targetClass="org.inkstead.app.capture.QuickCaptureActivity"
             android:data="inkstead://capture?kind=notebook&amp;via=shortcut" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="capture_voice"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/shortcut_new_voice_note"
+        android:shortcutLongLabel="@string/shortcut_new_voice_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.inkstead.app"
+            android:targetClass="org.inkstead.app.knowledge.KnowledgeLinkActivity"
+            android:data="inkstead://capture?kind=voice&amp;via=shortcut" />
     </shortcut>
     <shortcut
         android:shortcutId="capture_type"
