@@ -38,28 +38,27 @@ built to it in phases; a phase starts only when the gate of the one before holds
   budgets over the whole app, a week of daily use. Gate: the release checklist is green.
 - [ ] **Beta and release**: real users on real devices for at least two weeks, then the stores.
 
-## Where we stand (8 November 2026)
+## Where we stand (8 December 2026 — Beta dev build `ee7f68525`)
 
-M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tablets on one note. What is left
-falls into three groups:
+M1 to M10 and M12 core/Apple/Android work is on `main`, and all active 1.0 parity rows of [owner-kept-rows.md](docs/release/owner-kept-rows.md) are built and merged on both Apple (116/116: `#1064`–`#1085`) and Android (114/114 applicable rows: `#1058`–`#1087`, zero Google Play Services). HarmonyOS NEXT (`harmony/`, `core/crates/inkstead-ohos/`) is paused/deferred.
 
+Verified on integrated `main` (`ee7f68525`):
+- **Rust core:** `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo test --workspace --no-fail-fast` passes **1,605/1,605** across 32 suites (23 intentionally ignored). `cargo audit` reports 12 RustSec dependency advisories in `core/Cargo.lock` (`curve25519-dalek`, `dryoc`, `rustls`, `serde_json`, `snow`, `url`, `zstd`) to patch before release.
+- **Apple:** Full `InksteadTests` suite **1,231/1,231** passing (`#1085`), `./apple/scripts/touch-replay.sh` 10/10 stub and 10/10 core match, and integrated Simulator Dev Build `Inkstead.app` live-verified on `Inkstead 1025 iPad Air 11` (iOS 26.5, 47 UI nodes, live PDFium rendering, 0 crashes).
+- **Android:** Integrated Debug APK (`app-debug.apk`, 549.7 MB with native `arm64-v8a` & `x86_64` `libinkstead_ffi.so` + `libpdfium.so`) passes `assembleDebug`, `lintDebug` (0 errors), and `:inkdesign:testDebugUnitTest`, and live-verified on `Inkstead_Pixel_Tablet_API_36` (Android 16.0, 39 visible UI nodes, 0 crashes).
+- **Tokens, elements & design gates:** all 13 repo-root checks pass (`tools/tokens` 46/46 incl. `test_contrast.py`, `tools/design` 60/60, 0 raw controls, 0 platform-word violations, 0 unreasoned skips).
+
+What is left before 1.0 release falls into four groups:
+
+- **Security & dependency hygiene:** patch the 12 `cargo audit` advisories in `core/Cargo.lock` and re-run the full core + app test gates.
 - **Accounts and keys** (only the owner can do these): the Apple, Google, Dropbox, Microsoft, AppGallery and Play
   accounts and app ids are set up (8 November); left are the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
   embedding and speaker models), a symbolicated report on the GlitchTip server (running in the EU since
   8 November), the Inkstead Sync server with accounts and subscriptions, and the privacy policy and store pages.
-- **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
-  phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
-- **Code still to write before 1.0**: server storage (sync); the prototype settings the apps lack (Sync Plus).
-  App lock's hidden titles were checked with the real core, the screen reader says the tool and "New content
-  from <device>", toolbar buttons show a large label at the largest text, and the recent shelf and HarmonyOS
-  tabs animate (8 November). Automatic backup with its location, folder sync over WebDAV,
-  Nextcloud Login Flow v2 and background backups are built on all three apps (8 November), and so are the editor's
-  headings found in the handwriting, Notebook settings (paper for new pages, reading direction, live math) and the
-  Add page sheet's paper colors, sizes (Endless too), orientation and "Use for new pages".
+- **Real devices & owner QA:** pen latency and the 1 second sync target, two tablets on one note, phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports, motion on devices, and a week of daily use by the owner (plus HarmonyOS on a real device once resumed).
+- **Beta and stores:** TestFlight and Google Play internal/open beta with real users for at least two weeks, then store release.
 
-After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
-[Before release](#before-release)) and the release. M11,
-the desktop apps, comes after 1.0.
+M11, the desktop apps, comes after 1.0.
 
 ## M0: Foundation
 
@@ -215,9 +214,11 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   all three platforms (timeline, preview with changes, restore, names). A notebook's pages each keep their own
   versions in one timeline; page previews mark added strokes green and removed ones red. The HarmonyOS screens
   are not tested on a device, and EPUB annotations keep versions in the core but have no screen yet.
-- [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
-  core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
-  its tests but hasn't run on a device.
+- [x] Export to PDF, PNG, Markdown, `.ink` notebook, `.zip` and encrypted `.zip.age`; import from Obsidian, `.zip` and
+  `.zip.age`. Core encrypted `.zip.age` export/import landed in `#1060`, and full Apple and Android PDF/PNG/notebook
+  export sheets (page ranges, template, links/bookmarks, recognized text, hidden layers, recordings, named versions,
+  extra margins, appendix notes, PDF password protection, and live size estimates) landed in `#1070`, `#1073`,
+  `#1082`, `#1084` and `#1087`. HarmonyOS NEXT is paused/deferred.
 - [x] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.
@@ -327,6 +328,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   - Apple: the lock takes keyboard focus and hides the library and editors from the accessibility tree. Simulator
     UI tests cover keyboard input and accessibility before, during and after the lock. Unit tests cover multiple
     scenes returning at the 1-, 5- and 15-minute limits and after the clock goes back.
+  - Update (8 December 2026): Android dialog/sheet/menu lock guards and quick-capture isolation landed in `#1058`, and Apple keyboard focus, VoiceOver hiding, and multi-window lock timeout coverage landed in `#1064`. Still open: external-display lock checks on real hardware, real-device lock verification across phones/tablets, and HarmonyOS (paused/deferred).
 - [x] Locked notebooks. On iPad, Android and HarmonyOS, a notebook can be locked: it is encrypted with the M8
   password and asks for the face, finger or passcode each time it opens, also while the other encrypted notes are
   unlocked and on every device; search, the graph, tabs, covers and widgets don't show what is in it; until it is

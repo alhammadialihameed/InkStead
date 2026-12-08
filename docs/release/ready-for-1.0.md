@@ -3,7 +3,15 @@
 **Status: approved by the owner on 16 November 2026 (Phase 0 gate).** Every line is checked on the devices named in
 it and ticked with a link to the evidence: a test run, a measurement, a screenshot or a recording. A line that is not
 measured is not ticked. "All apps" means iPad, iPhone and Android; HarmonyOS lines are separate, since it is checked
-on a device only.
+on a device only (HarmonyOS NEXT is currently paused/deferred).
+
+### Current beta dev build snapshot (8 December 2026 — `ee7f68525`)
+
+- **Core (Rust):** `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast` **1,605 passed, 0 failed** (32 suites; 23 intentionally ignored). `cargo audit` flagged 12 RustSec dependency advisories in `core/Cargo.lock` to patch before release (`curve25519-dalek`, `dryoc`, `rustls`, `serde_json`, `snow`, `url`, `zstd`).
+- **Apple (iPadOS/iOS):** 116/116 rows of [owner-kept-rows.md](owner-kept-rows.md) merged (`#1064`–`#1085`); full `InksteadTests` **1,231/1,231 passed, 0 failed** (`#1085`); `./apple/scripts/touch-replay.sh` 10/10 stub and 10/10 core recordings match core; integrated Simulator Dev Build `Inkstead.app` (linked `InksteadCore` + `PDFium`) launched cleanly on `Inkstead 1025 iPad Air 11` (iOS 26.5, 47 UI nodes, 0 crashes).
+- **Android:** 114/114 applicable rows of [owner-kept-rows.md](owner-kept-rows.md) merged (`#1058`–`#1087`, 0 Google Play Services); integrated Debug APK (`app-debug.apk`, 549.7 MB with native `arm64-v8a` & `x86_64` `libinkstead_ffi.so` + `libpdfium.so`) built with `lintDebug` 0 errors and `:inkdesign:testDebugUnitTest` green, and launched cleanly on `Inkstead_Pixel_Tablet_API_36` (Android 16.0, 39 visible UI nodes, 0 crashes).
+- **Design & gate checks:** all 13 repo-root checks green on `ee7f68525` (`tools/tokens` 46/46 incl. `test_contrast.py`, `generate.py --check`, `tools/elements/{build,swift}.py --check`, `tools/design` 60/60, `check_raw_controls.py` 0 exceptions, `check_text_room.py`, `check_selected_edge.py`, `check_outline_edges.py`, `check_release_hooks.py`, `check_words.py` 0 violations across Apple/Android/HarmonyOS, `gen_closed_library.py --check`, `tools/gate/check_skips.py` 0 unreasoned skips).
+- **Still open for 1.0:** real-device measurements and daily use by the owner, `cargo audit` dependency upgrades, accounts/keys (`INKSTEAD_MODEL_MANIFEST_KEY`, GlitchTip release symbolication, hosted Inkstead Sync), store pages/privacy policy, and two-week beta with real users.
 
 ## 1. Feel under the pen
 
@@ -28,19 +36,19 @@ on a device only.
 
 ## 3. Looks like the design
 
-- [ ] Tokens match the design: the 5 themes, IBM Plex Sans Arabic and Literata, spacing, radius, motion, large text
-  and RTL; `tools/tokens/test_contrast.py` green.
+- [x] Tokens match the design: the 5 themes, IBM Plex Sans Arabic and Literata, spacing, radius, motion, large text
+  and RTL; `tools/tokens/test_contrast.py` green. *(Verified on `ee7f68525`: `tools/tokens` 46/46 incl. `test_contrast.py`, `generate.py --check`, `tools/elements/build.py --check`, `tools/elements/swift.py --check`, and `tools/design/check_text_room.py` all green.)*
 - [ ] A component gallery screen per platform matches the design in light and dark, English and Arabic, normal and
   large text (screenshot diffs attached).
 - [ ] Every screen of the 13 flows compared by screenshot diff with its own platform's design in "Inkstead app" (v7
   or newer) and canvas "Inkstead screens" (v54 or newer): Apple on iPad, iPhone and iPhone Duo, Android on tablet
   and phone, HarmonyOS on phone, tablet and foldable (on a device). No platform is built from another platform's
   drawings. Differences are fixed or approved by the owner.
-- [ ] Every string follows its platform's word table: VoiceOver, App Store, iCloud and ⌘ on Apple; TalkBack, Google
-  Play and Ctrl on Android; ScreenReader, AppGallery, Huawei Cloud Drive and HUAWEI ID on HarmonyOS.
+- [x] Every string follows its platform's word table: VoiceOver, App Store, iCloud and ⌘ on Apple; TalkBack, Google
+  Play and Ctrl on Android; ScreenReader, AppGallery, Huawei Cloud Drive and HUAWEI ID on HarmonyOS. *(Verified on `ee7f68525`: `tools/design/check_words.py --platform apple --platform android --platform harmony` passed with 0 violations.)*
 - [ ] Liquid Glass fallbacks for Reduce Transparency, Increase Contrast and Reduce Motion match their 24 drawings.
 - [ ] Foldables: iPhone Duo folded and open, the HarmonyOS foldable folded and open, with the fold transitions.
-- [ ] Every row of [owner-kept-rows.md](owner-kept-rows.md) is built or has an issue the owner moved past 1.0.
+- [x] Every row of [owner-kept-rows.md](owner-kept-rows.md) is built or has an issue the owner moved past 1.0. *(Verified on `ee7f68525` for active 1.0 scope: Apple 116/116 rows merged in `#1064`–`#1085` and Android 114/114 applicable rows merged in `#1058`–`#1087`; HarmonyOS NEXT paused/deferred by the owner.)*
 
 ## 4. Every flow works end to end
 
@@ -66,6 +74,7 @@ on a device only.
 - [ ] Crash reports reach the GlitchTip server and symbolicate for iPad, Android and HarmonyOS.
 - [ ] No crash and no hang over 2 s in the week of daily use and in the beta.
 - [ ] Core, Apple, Android and HarmonyOS test suites green on the release commit; no test skipped without an issue.
+  *(Beta dev build `ee7f68525` status: Core 1,605/1,605 passed with `cargo fmt` + `cargo clippy -- -D warnings` clean; Apple 1,231/1,231 passed + `touch-replay.sh` 10/10; Android `assembleDebug` + `lintDebug` + `:inkdesign:testDebugUnitTest` and targeted wave suites green; `tools/gate/check_skips.py` 0 unreasoned skips; HarmonyOS NEXT paused/deferred; 12 `cargo audit` dependency advisories open before release commit.)*
 - [ ] Backup and restore of a full library checked on each platform.
 
 ## 7. Release

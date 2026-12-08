@@ -302,7 +302,30 @@ Format: **row, option or control** — screen id(s) — what it does — code it
 - **Quick capture: Move to a folder** — `13:quick-capture-phone`, `13:quick-type-phone`, `13:quick-photo-phone` — file a
   quick note right away. — `Capture/QuickCapture.swift`.
 
-## Status on main, 29 November 2026
+## Status on main, 8 December 2026 (`ee7f68525`)
+
+All active 1.0 rows are now **built and merged on `main`** for both **Apple (116/116)** and **Android (114/114; the two Apple Pencil rows are n/a on Android)**. HarmonyOS NEXT (`harmony/`, `core/crates/inkstead-ohos/`) is paused/deferred by the owner and kept intact for later resumption.
+
+### Merged parity PRs since the 29 November 2026 audit
+
+| Area / Flow | Core | Apple | Android |
+|---|---|---|---|
+| App Lock hardening | — | `#1064` | `#1058` |
+| Core Windows CRDT/USN, `.zip.age`, History copy, Graph filters, Tags & Saved searches, Flow 7 Sync | `#1059`, `#1060`, `#1061`, `#1063`, `#1071` | `#1070`, `#1072`, `#1074` | `#1073`, `#1075` |
+| Flow 1 Library, Import & Flow 11 Welcome language | — | `#1065`, `#1077` | `#1068`, `#1081` |
+| Flow 3 Markdown (embeds, templates, code/callout, rename links, encoding/conflict/vault, tags) | `#1061`, `#1063` | `#1066`, `#1070`, `#1072` | `#1062`, `#1073`, `#1075` |
+| Flow 4 PDF & ePub (password Keychain/Keystore, look up web, Office/Web/duplicate import, excerpts, ePub ink margin, external PDF takeover, full PDF export) | — | `#1080`, `#1082`, `#1084` | `#1086`, `#1087` |
+| Flow 5 Recording, Speech, Search filters, Quick switcher & All libraries | `#1063` | `#1077`, `#1080`, `#1084` | `#1083`, `#1087` |
+| Flow 6 Flashcards/Study & Flow 9 Tasks (`todo.txt`, `calendar.txt`, Today, checklists) | — | `#1067` | `#1079` |
+| Flow 8 Settings (Documents, Accessibility, Markdown, Toolbar, Appearance, Privacy, Backup/Export) | `#1060` | `#1065`, `#1070` | `#1069`, `#1073` |
+| Flow 10 Scanning & Flow 12 Ink tools / Live math | — | `#1076` | `#1081` |
+| Flow 2 & Flow 13 Export, Workspace, Share, Errors, Storage, PiP, Share extension, Home actions & Quick capture | `#1061` | `#1078`, `#1080`, `#1082`, `#1085` | `#1086`, `#1087` |
+
+- Verified on `ee7f68525`: Rust core 1,605/1,605 passing (`cargo fmt`, `cargo clippy -- -D warnings`); Apple full `InksteadTests` 1,231/1,231 passing (`#1085`) + `touch-replay.sh` 10/10 + live `Inkstead 1025 iPad Air 11` Simulator Dev Build; Android `assembleDebug` + `lintDebug` (0 errors) + targeted wave suites + live `Inkstead_Pixel_Tablet_API_36` Debug APK smoketest; all 13 repo-root token/element/design/skip gates green.
+
+---
+
+## Historical baseline snapshot, 29 November 2026
 
 Checked against origin/main (7ce00621f and later) on all three platforms, by searching each row's text, key words and screens in `apple/`, `android/` and `harmony/`. **Built** means the control is there and does what the row says; **partly** names what is missing. Evidence is a file and line on main, or a PR. The two Apple Pencil rows are n/a on Android and HarmonyOS. Sizes: S under a day, M one to three days, L more.
 
