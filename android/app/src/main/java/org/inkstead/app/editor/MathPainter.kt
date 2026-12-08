@@ -34,7 +34,7 @@ object MathPainter {
     fun draw(canvas: Canvas, o: CanvasObject, m: Map<String, Any?>, scale: Float): Boolean {
         if (SearchMathBridge.math == null) return false
         return when (m["type"]) {
-            "math" -> { drawFormula(canvas, o, m["latex"] as? String ?: ""); true }
+            "math" -> { drawFormula(canvas, o, m["latex"] as? String ?: "", m["color"] as? String); true }
             "graph" -> { drawGraph(canvas, o, m, scale); true }
             else -> false
         }
@@ -47,13 +47,17 @@ object MathPainter {
         return text
     }
 
-    private fun drawFormula(canvas: Canvas, o: CanvasObject, latex: String) {
+    private fun drawFormula(canvas: Canvas, o: CanvasObject, latex: String, colorHex: String? = null) {
         val w = if (o.w > 0f) o.w else 160f
         val h = if (o.h > 0f) o.h else 40f
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.SERIF
             textSize = (h * 0.6f).coerceIn(12f, 32f)
-            color = 0xFF1A1A1A.toInt()
+            color = if (!colorHex.isNullOrBlank()) {
+                runCatching { InkColor.toArgb(colorHex) }.getOrDefault(0xFF1A1A1A.toInt())
+            } else {
+                0xFF1A1A1A.toInt()
+            }
         }
         val text = displayText(latex).ifEmpty { latex }
         // Formulas read left to right in every language (AUD-18); a long one is cut off.

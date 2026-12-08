@@ -217,16 +217,19 @@ fun ScanHost(
         }
     }
 
-    val launcher = remember {
+    val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
+    val launcher = remember(docSettings) {
         ScanLauncher { origin, notebook ->
             val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
-            val system = SystemScanners.platform != null && !ScanSamples.ownCamera
-            val f = ScanFlow(origin, dir, notebook, system)
+            val mode = ScanCapturePrefs.load(context)
+            val system = mode == ScanCaptureMode.Automatic && SystemScanners.platform != null && !ScanSamples.ownCamera
+            val f = ScanFlow(origin, dir, notebook, system, initialCaptureMode = mode)
             form = SaveForm(
                 destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
                 name = defaultName,
                 folder = folderOf(origin),
                 recognize = OcrBridge.available,
+                languages = docSettings?.recognitionLanguages.orEmpty(),
             )
             flow = f
             val samples = ScanSamples.takeNext()
@@ -276,6 +279,7 @@ fun ScanHost(
                     result.item.path,
                     uiResources.getString(R.string.scan_saved_pdf, isolate(folderLabel(context, result.folder)), isolate(LibraryPaths.fileName(result.item.path))),
                     result.recognize,
+                    result.languages,
                 )
                 openDocument(result.item.path)
             }
@@ -293,7 +297,7 @@ fun ScanHost(
                 openNote(result.notePath)
                 message(uiResources.getString(R.string.scan_attached, isolate(LibraryPaths.stem(result.notePath))))
                 if (result.recognize) {
-                    ScanOcr.start(repository.library, result.pdf.path, 0, OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()))
+                    ScanOcr.start(repository.library, result.pdf.path, 0, OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), result.languages))
                 }
             }
         }
@@ -353,6 +357,12 @@ fun ScanHost(
                     },
                     onDenied = { f.screen = ScanScreen.Denied },
                     onToast = ::show,
+                    onCaptureModeChanged = { mode ->
+                        if (mode == ScanCaptureMode.Automatic && SystemScanners.platform != null && !ScanSamples.ownCamera) {
+                            f.system = true
+                            capture(f, if (f.retake >= 0) 1 else 0)
+                        }
+                    },
                 )
                 ScanScreen.Start -> ScanStartScreen(
                     onContinue = {
@@ -395,26 +405,39 @@ fun ScanHost(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { ScanToast(toast.orEmpty()) }
             }
             if (f.saveOpen) {
+                fun performSave(chosen: SaveForm) {
+                    f.saveError = null
+                    f.saving = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { ScanSaver.save(context, repository.library, f, chosen) } }
+                        f.saving = false
+                        result.onSuccess {
+                            f.saveError = null
+                            f.saveOpen = false
+                            saved(f, it)
+                        }.onFailure {
+                            f.saveError = failedText
+                        }
+                    }
+                }
                 ScanSaveSheet(
                     repository = repository,
                     flow = f,
                     form = form,
-                    onForm = { form = it },
-                    onCancel = { f.saveOpen = false },
-                    onSave = {
-                        val chosen = form
-                        f.saving = true
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) { runCatching { ScanSaver.save(context, repository.library, f, chosen) } }
-                            f.saving = false
-                            result.onSuccess {
-                                f.saveOpen = false
-                                saved(f, it)
-                            }.onFailure {
-                                f.saveOpen = false
-                                show(failedText)
-                            }
-                        }
+                    onForm = {
+                        f.saveError = null
+                        form = it
+                    },
+                    onCancel = {
+                        f.saveError = null
+                        f.saveOpen = false
+                    },
+                    onSave = { performSave(form) },
+                    saveError = f.saveError,
+                    onRetryInFolder = { newFolder ->
+                        val updated = form.copy(folder = newFolder)
+                        form = updated
+                        performSave(updated)
                     },
                 )
             }
@@ -485,11 +508,12 @@ private fun folderOf(origin: ScanOrigin): String = when (origin) {
  * Lab 4 worksheet.pdf", and whether to recognize its text right away.
  */
 object ScanResults {
-    data class Pending(val message: String, val recognize: Boolean)
+    data class Pending(val message: String, val recognize: Boolean, val languages: List<String> = emptyList())
 
     private val pending = HashMap<String, Pending>()
 
-    fun put(path: String, message: String, recognize: Boolean) = synchronized(pending) { pending[path] = Pending(message, recognize) }
+    fun put(path: String, message: String, recognize: Boolean, languages: List<String> = emptyList()) =
+        synchronized(pending) { pending[path] = Pending(message, recognize, languages) }
 
     fun take(path: String): Pending? = synchronized(pending) { pending.remove(path) }
 }

@@ -360,7 +360,25 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
                 }
             }, style = InkButtonStyle.Secondary, enabled = latex != null)
         }
-        outcome?.let { o -> OutcomeView(o, settings) }
+        outcome?.let { o ->
+            OutcomeView(
+                outcome = o,
+                settings = settings,
+                onInsertResult = { variable, texts ->
+                    val resultText = SolveResultInsert.formatResult(variable, texts) ?: return@OutcomeView
+                    val resultLatex = runCatching { math.latex(resultText, settings) }.getOrDefault(resultText)
+                    val penColor = screen.canvas.editor.state.styles[screen.canvas.editor.state.lastPen]?.color
+                    val colorHex = SolveResultInsert.resolveAnswerColorHex(penColor, MathPrefs.answerPenColor)
+                    val (x, y) = when (request) {
+                        is MathRequest.Strokes -> request.x to (request.bottom + 12f)
+                        else -> screen.viewCentre().let { (cx, cy) -> (cx - 80f) to (cy - 20f) }
+                    }
+                    val rawJson = math.mathObjectJson(resultLatex, x, y, emptyList())
+                    screen.canvas.addObjectJson(SolveResultInsert.withAnswerColorJson(rawJson, colorHex))
+                    onClose()
+                },
+            )
+        }
         // Decimals and angles live in Math settings (Ali 2026-11-26, A1), linked from here.
         var mathSettings by remember { mutableStateOf(false) }
         InkButton(stringResource(R.string.math_settings_menu), { mathSettings = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("formulaMathSettings"))
@@ -391,15 +409,30 @@ private const val SOLVE_FROM = -100.0
 private const val SOLVE_TO = 100.0
 
 @Composable
-private fun OutcomeView(outcome: MathOutcome, settings: MathSettings) {
+private fun OutcomeView(
+    outcome: MathOutcome,
+    settings: MathSettings,
+    onInsertResult: (variable: String, texts: List<String>) -> Unit = { _, _ -> },
+) {
     val ink = LocalInkColors.current
     LeftToRight {
-        Column(Modifier.fillMaxWidth().background(ink.surfaceSunken, MaterialTheme.shapes.small).padding(Spacing.s3)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken, MaterialTheme.shapes.small).padding(Spacing.s3),
+        ) {
             when (outcome) {
                 is MathOutcome.Answer -> Text("= ${outcome.text}", style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                 is MathOutcome.Solutions -> {
                     if (outcome.texts.isEmpty()) Text(stringResource(R.string.math_no_solution), color = ink.onSurface)
                     outcome.texts.forEach { Text("${outcome.variable} = $it", style = MaterialTheme.typography.titleMedium, color = ink.onSurface) }
+                    if (outcome.texts.isNotEmpty()) {
+                        InkButton(
+                            stringResource(R.string.math_insert_result),
+                            { onInsertResult(outcome.variable, outcome.texts) },
+                            style = InkButtonStyle.Primary,
+                            modifier = Modifier.testTag("mathInsertResult"),
+                        )
+                    }
                     if (!outcome.exact && outcome.texts.isNotEmpty()) {
                         Text(
                             stringResource(R.string.math_found_between, tickText(SOLVE_FROM, settings.separator), tickText(SOLVE_TO, settings.separator)),

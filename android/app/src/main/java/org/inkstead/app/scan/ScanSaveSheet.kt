@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
@@ -57,12 +58,15 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.reader.DocumentSettings
 import org.inkstead.app.reader.NotePickerDialog
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.isolate
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSettingsValueRow
 import org.inkstead.inkdesign.InkSwitch
@@ -81,15 +85,19 @@ internal fun ScanSaveSheet(
     onForm: (SaveForm) -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    saveError: String? = null,
+    onRetryInFolder: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
+    val docSettings = LocalAppSettings.current?.documents
     val count = flow.pages.size
     val origin = flow.origin
     val intoNotebook = origin is ScanOrigin.Notebook && flow.notebook != null
     var noteName by remember { mutableStateOf<String?>(form.notePath?.let(LibraryPaths::stem)) }
     var picking by remember { mutableStateOf(false) }
+    var pickingAnotherFolder by remember { mutableStateOf(false) }
     val bytes = remember(flow.pages) { flow.photoBytes() }
     InkDialog(onDismissRequest = { if (!flow.saving) onCancel() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -172,7 +180,42 @@ internal fun ScanSaveSheet(
                         )
                     }
                 }
-                if (OcrBridge.available) RecognizeCard(form, count) { onForm(form.copy(recognize = it)) }
+                if (OcrBridge.available) {
+                    RecognizeCard(
+                        form = form,
+                        count = count,
+                        onRecognize = { onForm(form.copy(recognize = it)) },
+                        onLanguages = { next ->
+                            onForm(form.copy(languages = next))
+                            docSettings?.updateRecognitionLanguages(next)
+                        },
+                    )
+                }
+                if (saveError != null) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ink.dangerContainer)
+                            .padding(Spacing.s3)
+                            .testTag("scanSaveError"),
+                    ) {
+                        Text(
+                            saveError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink.danger,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        InkButton(
+                            stringResource(R.string.scan_pick_another_folder),
+                            { pickingAnotherFolder = true },
+                            style = InkButtonStyle.Secondary,
+                            enabled = !flow.saving,
+                            modifier = Modifier.heightIn(min = 44.dp).testTag("scanPickAnotherFolder"),
+                        )
+                    }
+                }
                 val problem = ScanSave.problem(form, count, intoNotebook)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
                     InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Secondary, enabled = !flow.saving, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("scanSaveCancel"))
@@ -204,6 +247,71 @@ internal fun ScanSaveSheet(
             onForm(form.copy(notePath = note.path))
         }
     }
+    if (pickingAnotherFolder) {
+        ScanFolderPickerDialog(
+            repository = repository,
+            currentFolder = form.folder,
+            onDismiss = { pickingAnotherFolder = false },
+            onPick = { chosen ->
+                pickingAnotherFolder = false
+                onRetryInFolder(chosen)
+            },
+        )
+    }
+}
+
+@Composable
+private fun ScanFolderPickerDialog(
+    repository: InkRepository,
+    currentFolder: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    var folders by remember { mutableStateOf(listOf("")) }
+    LaunchedEffect(Unit) {
+        folders = runCatching {
+            repository.io {
+                val top = listFolder("", SortOrder.Default).filter { it.kind == ItemKind.Folder }
+                val all = ArrayList<String>()
+                all += ""
+                top.forEach { f ->
+                    all += f.path
+                    runCatching { listFolder(f.path, SortOrder.Default) }.getOrDefault(emptyList())
+                        .filter { it.kind == ItemKind.Folder }
+                        .forEach { all += it.path }
+                }
+                all
+            }
+        }.getOrDefault(listOf(""))
+            .let { if (currentFolder in it) it else it + currentFolder }
+    }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.scan_pick_another_folder)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                folders.forEach { f ->
+                    val label = if (f.isEmpty()) folderLabel(context, "") else f
+                    InkButton(
+                        label,
+                        { onPick(f) },
+                        style = if (f == currentFolder) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                        modifier = Modifier.fillMaxWidth().testTag("scanFolderOption-$f"),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+        modifier = Modifier.testTag("scanFolderPickerDialog"),
+    )
 }
 
 @Composable
@@ -293,14 +401,21 @@ private fun FolderPicker(repository: InkRepository, folder: String, onFolder: (S
     }
 }
 
-/** Recognize text: the switch, the languages the recognizer reads and the time it takes (Save A1). */
+/** Recognize text: the switch, the multi-select language picker and the time it takes (Save A1). */
 @Composable
-private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> Unit) {
+private fun RecognizeCard(
+    form: SaveForm,
+    count: Int,
+    onRecognize: (Boolean) -> Unit,
+    onLanguages: (List<String>) -> Unit,
+) {
     val ink = LocalInkColors.current
-    // C5 (Ali 2026-11-27): "Automatic" with the languages this recognizer reads (Latin script today; Arabic waits for
-    // an Arabic recognizer).
-    val names = remember { ocrLanguageNames() }
-    val langs = stringResource(R.string.scan_lang_automatic, names)
+    var pickingLanguages by remember { mutableStateOf(false) }
+    val langs = if (form.languages.isEmpty()) {
+        stringResource(R.string.scan_lang_automatic, remember { ocrLanguageNames() })
+    } else {
+        ocrLanguageNames(form.languages)
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, ink.outline, RoundedCornerShape(16.dp)).padding(Spacing.s4),
@@ -319,16 +434,95 @@ private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> 
             )
         }
         if (form.recognize) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.scan_languages) + "  ", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                Text(langs, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.scan_about_seconds, ScanSave.ocrSeconds(count)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-            }
+            InkSettingsValueRow(
+                title = stringResource(R.string.scan_languages),
+                value = langs,
+                onClick = { pickingLanguages = true },
+                modifier = Modifier.testTag("scanLanguagesRow"),
+            )
+            Text(stringResource(R.string.scan_about_seconds, ScanSave.ocrSeconds(count)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
+    }
+    if (pickingLanguages) {
+        ScanLanguagesDialog(
+            selected = form.languages,
+            onDismiss = { pickingLanguages = false },
+            onSave = { next ->
+                pickingLanguages = false
+                onLanguages(next)
+            },
+        )
     }
 }
 
+@Composable
+private fun ScanLanguagesDialog(
+    selected: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (List<String>) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var draft by remember(selected) { mutableStateOf(selected) }
+    val automatic = draft.isEmpty()
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.scan_languages)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = automatic, role = Role.Checkbox) { if (it) draft = emptyList() }
+                        .testTag("scanLangAuto"),
+                ) {
+                    InkCheckbox(checked = automatic, onCheckedChange = null)
+                    Text(
+                        stringResource(R.string.scan_lang_automatic, remember { ocrLanguageNames() }),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ink.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                DocumentSettings.RECOGNITION_LANGUAGES.forEach { tag ->
+                    val checked = tag in draft
+                    val label = remember(tag) { displayLanguageName(tag) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = checked, role = Role.Checkbox) {
+                                draft = if (checked) draft.filterNot { it == tag } else draft + tag
+                            }
+                            .testTag("scanLang-$tag"),
+                    ) {
+                        InkCheckbox(checked = checked, onCheckedChange = null)
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(stringResource(R.string.done), { onSave(draft) }, modifier = Modifier.testTag("scanLangDone"))
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+        modifier = Modifier.testTag("scanLanguagesDialog"),
+    )
+}
+
+internal fun displayLanguageName(tag: String): String =
+    Locale.forLanguageTag(tag).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+
 /** The languages recognition reads in, by name in the app's language ("English, Dutch"). */
-internal fun ocrLanguageNames(): String =
-    OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages())
-        .joinToString(", ") { tag -> Locale.forLanguageTag(tag).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) } }
+internal fun ocrLanguageNames(selected: List<String> = emptyList()): String =
+    OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), selected)
+        .joinToString(", ", transform = ::displayLanguageName)

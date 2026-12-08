@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 10: Scanning -->
+    <string name="scan_capture_automatic">Automatisch</string>
+    <string name="scan_capture_mode_state">Opnamemodus: %1$s</string>
+    <string name="scan_pick_another_folder">Kies een andere map</string>
+    <string name="scan_ocr_low_battery_title">Herkenning gepauzeerd bij bijna lege batterij</string>
+    <string name="scan_ocr_low_battery_body">Gepauzeerd om batterij te sparen. Sluit de oplader aan of hervat nu.</string>
+    <string name="scan_ocr_resume_now">Nu hervatten</string>
+
+    <!-- Flow 12: Held finger and live math -->
+    <string name="settings_finger_when_held">Wanneer de vinger blijft liggen</string>
+    <string name="settings_finger_show_hint">Toon wat de pen doet</string>
+    <string name="settings_finger_show_hint_detail">Een label boven de vinger noemt de actie</string>
+    <string name="live_math_value_of">Waarde van %1$s</string>
+    <string name="live_math_apply_value">Toepassen</string>
+    <string name="live_math_reset_value">Herstellen</string>
+    <string name="math_insert_result">Resultaat invoegen</string>
+
+    <!-- Flow 1: Import parity -->
+    <string name="imp_duplicate_title">Al in deze map</string>
+    <string name="imp_duplicate_body">%1$s staat al in deze map. Wat wil je doen?</string>
+    <plurals name="imp_duplicate_apply_rest">
+        <item quantity="one">Doe hetzelfde voor de andere %1$d</item>
+        <item quantity="other">Doe hetzelfde voor de andere %1$d</item>
+    </plurals>
+    <string name="imp_duplicate_import_anyway">Toch importeren</string>
+    <string name="imp_duplicate_skip">Overslaan</string>
+    <string name="imp_zip_dont_know">Ik weet het niet</string>
+    <string name="imp_only_pdfs">Ik heb alleen PDF\'s</string>
+    <string name="imp_stop_import">Import stoppen</string>
+    <string name="imp_banner_needs_decision">Import wacht op een keuze</string>
+    <string name="imp_banner_importing_percent">Importeren, %1$d%%</string>
+    <string name="imp_banner_decide">Beslissen</string>
+    <string name="imp_banner_show_progress">Voortgang tonen</string>
+    <plurals name="imp_skipped_duplicates_title">
+        <item quantity="one">Al in je bibliotheek: %1$d item overgeslagen</item>
+        <item quantity="other">Al in je bibliotheek: %1$d items overgeslagen</item>
+    </plurals>
+    <plurals name="imp_skipped_password_title">
+        <item quantity="one">%1$d met wachtwoord beveiligd archief overgeslagen</item>
+        <item quantity="other">%1$d met wachtwoord beveiligde archieven overgeslagen</item>
+    </plurals>
+</resources>

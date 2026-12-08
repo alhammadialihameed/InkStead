@@ -41,6 +41,8 @@ class ScanFlow(
     val notebook: EditorController? = null,
     /** True when the system scanner is used; false for Inkstead's own camera. */
     var system: Boolean,
+    /** Capture mode preference (Automatic or Manual). */
+    initialCaptureMode: ScanCaptureMode = ScanCaptureMode.Automatic,
 ) {
     /** Starts waiting; the host moves on to the scanner, the camera or Camera access is off. */
     var screen by mutableStateOf(ScanScreen.Scanner)
@@ -55,8 +57,11 @@ class ScanFlow(
     var saveOpen by mutableStateOf(false)
     var discardOpen by mutableStateOf(false)
     var saving by mutableStateOf(false)
+    /** Error message shown in Save scan when saving fails, offering Pick another folder. */
+    var saveError by mutableStateOf<String?>(null)
 
-    /** Inkstead's camera: the flash (one toggle, C6: off means no flash), the filter for new pages and the framing grid. */
+    /** Inkstead's camera: capture mode, flash (one toggle, C6: off means no flash), filter and grid. */
+    var captureMode by mutableStateOf(initialCaptureMode)
     var flash by mutableStateOf(Flash.Off)
     var cameraFilter by mutableStateOf(ScanFilter.Original)
     var grid by mutableStateOf(false)
@@ -128,6 +133,25 @@ class ScanFlow(
     fun photoBytes(): Long = pages.sumOf { File(it.file).length() }
 
     enum class Flash { On, Off }
+}
+
+/** Persistent scan capture mode preference (Automatic vs Manual). */
+object ScanCapturePrefs {
+    const val KEY = "scan.captureMode"
+    private const val PREFS = "inkstead"
+
+    fun load(context: Context): ScanCaptureMode =
+        load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+
+    fun save(context: Context, mode: ScanCaptureMode) =
+        save(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), mode)
+
+    fun load(prefs: android.content.SharedPreferences): ScanCaptureMode =
+        ScanCaptureMode.fromStored(prefs.getString(KEY, null))
+
+    fun save(prefs: android.content.SharedPreferences, mode: ScanCaptureMode) {
+        prefs.edit().putString(KEY, mode.stored).apply()
+    }
 }
 
 /** A raw shot can arrive after the scan directory has been discarded. */

@@ -71,11 +71,19 @@ object OcrBridge {
         }
     }
 
-    /** The languages the reader is asked for: the app's, then the device's, that the reader knows; else its first. */
-    fun languages(preferred: List<String>): List<String> {
+    /**
+     * The languages the reader is asked for: explicit [selected] languages when chosen in flow 8/10,
+     * otherwise the app's and device's [preferred] languages that the reader knows; else its first.
+     */
+    fun languages(preferred: List<String>, selected: List<String> = emptyList()): List<String> {
         val known = PictureReaders.platform?.languages().orEmpty()
-        val base = known.map { it.substringBefore('-') }.toSet()
-        val picked = preferred.filter { it.substringBefore('-') in base }.map { it.substringBefore('-') }.distinct()
+        val base = known.map { it.substringBefore('-').lowercase() }.toSet()
+        if (selected.isNotEmpty()) {
+            val cleaned = selected.map { it.trim().substringBefore('-').lowercase() }.filter { it.isNotEmpty() }.distinct()
+            val matched = if (base.isEmpty()) cleaned else cleaned.filter { it in base }
+            return matched.ifEmpty { cleaned }
+        }
+        val picked = preferred.filter { it.substringBefore('-').lowercase() in base }.map { it.substringBefore('-').lowercase() }.distinct()
         return picked.ifEmpty { known.take(1) }
     }
 }
@@ -169,6 +177,11 @@ class OcrDocument(private val base: DocumentHandle, private val ocr: OcrApi) : D
     }
 }
 
+/** Supplies whether the device is on low battery; overridable in JVM tests. */
+fun interface BatteryStateProvider {
+    fun isLowBattery(): Boolean
+}
+
 /**
  * Recognizes the text of scanned PDFs page by page in the background, the open page first, and
  * keeps how far each file is (Result A2). One file at a time; the reader shows the state of its
@@ -178,23 +191,72 @@ object ScanOcr {
     /** Progress per library path, read by the reader's bar. */
     val states = mutableStateMapOf<String, OcrState>()
 
+    /** Battery provider checked before each page; defaults to not-low until [attachBatteryContext] is called. */
+    @Volatile
+    var batteryProvider: BatteryStateProvider = BatteryStateProvider { false }
+
+    @Volatile
+    private var batteryContextAttached = false
+
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "inkstead-ocr").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
-    private val main = Handler(Looper.getMainLooper())
+    private val main: Handler by lazy { Handler(Looper.getMainLooper()) }
     private val paused = ConcurrentHashMap.newKeySet<String>()
+    private val ignoreLowBattery = ConcurrentHashMap.newKeySet<String>()
     private val queued = ConcurrentHashMap.newKeySet<String>()
     private val listeners = ArrayList<(String, Int) -> Unit>()
+
+    /** Threshold below which unplugged battery pauses background scan OCR (15%). */
+    const val LOW_BATTERY_THRESHOLD = 0.15f
+
+    /** Connects the Android battery monitor unless a custom provider was already installed. */
+    fun attachBatteryContext(context: android.content.Context) {
+        if (batteryContextAttached) return
+        val app = context.applicationContext
+        batteryContextAttached = true
+        batteryProvider = androidBatteryProvider(app)
+    }
+
+    internal fun androidBatteryProvider(context: android.content.Context): BatteryStateProvider = BatteryStateProvider {
+        val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+        if (pm?.isPowerSaveMode == true) return@BatteryStateProvider true
+        val intent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?: return@BatteryStateProvider false
+        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        if (charging) return@BatteryStateProvider false
+        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+        level >= 0 && scale > 0 && level.toFloat() / scale.toFloat() <= LOW_BATTERY_THRESHOLD
+    }
+
+    /** True when OCR for [path] should pause due to low battery (not overridden for this session). */
+    fun shouldPauseForLowBattery(path: String): Boolean =
+        path !in ignoreLowBattery && runCatching { batteryProvider.isLowBattery() }.getOrDefault(false)
 
     fun addListener(l: (String, Int) -> Unit) { synchronized(listeners) { listeners += l } }
     fun removeListener(l: (String, Int) -> Unit) { synchronized(listeners) { listeners -= l } }
 
     fun pause(path: String) {
         paused += path
-        states[path]?.let { states[path] = it.copy(paused = true) }
+        states[path]?.let { states[path] = it.copy(paused = true, pausedForLowBattery = false) }
     }
 
     fun resume(path: String) {
         paused -= path
-        states[path]?.let { states[path] = it.copy(paused = false) }
+        states[path]?.let { states[path] = it.copy(paused = false, pausedForLowBattery = false) }
+    }
+
+    /** Overrides the low-battery pause for [path] for this session and resumes immediately. */
+    fun resumeNow(path: String) {
+        ignoreLowBattery += path
+        paused -= path
+        states[path]?.let { states[path] = it.copy(paused = false, pausedForLowBattery = false, running = !it.finished) }
+    }
+
+    /** Resets session battery override (for tests). */
+    internal fun resetBatteryOverrides() {
+        ignoreLowBattery.clear()
     }
 
     /**
@@ -229,7 +291,18 @@ object ScanOcr {
             // the others go on.
             var skipped = 0
             for (page in plan) {
-                while (path in paused) Thread.sleep(PAUSE_POLL_MS)
+                var notifiedBattery = false
+                while (path in paused || shouldPauseForLowBattery(path)) {
+                    val lowBat = path !in paused && shouldPauseForLowBattery(path)
+                    if (lowBat && !notifiedBattery) {
+                        notifiedBattery = true
+                        post(path, OcrState(done, total - skipped, running = false, paused = true, skipped = skipped, pausedForLowBattery = true))
+                    }
+                    Thread.sleep(PAUSE_POLL_MS)
+                }
+                if (notifiedBattery) {
+                    post(path, OcrState(done, total - skipped, running = true, paused = false, skipped = skipped, pausedForLowBattery = false))
+                }
                 val read = runCatching {
                     val size = doc.pageSize(page)
                     val scale = (RENDER_LONG_SIDE / maxOf(size.width, size.height)).coerceIn(1f, 4f)
@@ -262,7 +335,13 @@ object ScanOcr {
     }
 
     private fun post(path: String, state: OcrState) {
-        main.post { states[path] = state.copy(paused = path in paused) }
+        main.post {
+            val isManualPause = path in paused
+            states[path] = state.copy(
+                paused = isManualPause || state.pausedForLowBattery,
+                pausedForLowBattery = !isManualPause && state.pausedForLowBattery,
+            )
+        }
     }
 
     /** Pages are rendered about this long for the recognizer (about 250 dpi on a letter page). */

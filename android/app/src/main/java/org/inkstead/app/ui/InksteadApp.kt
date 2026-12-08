@@ -990,6 +990,24 @@ private fun AppFrameBody(
                     )
                 }
             }
+            val importBanner = RunningImport.bannerState
+            AnimatedVisibility(
+                visible = importBanner != null && !RunningImport.sheetOpen,
+                enter = inkSlideIn(InkEdge.Bottom),
+                exit = inkSlideOut(InkEdge.Bottom),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(InkTokens.Spacing.s4)
+                    .widthIn(max = 640.dp),
+            ) {
+                importBanner?.let { banner ->
+                    ImportProgressBanner(
+                        state = banner,
+                        onShowProgress = { RunningImport.onShowProgress?.invoke() },
+                        onStopImport = { RunningImport.onStopImport?.invoke() },
+                    )
+                }
+            }
         }
     }
     // New in the tablet's rail or drawer: the item is made in the folder on screen, else in All notes.

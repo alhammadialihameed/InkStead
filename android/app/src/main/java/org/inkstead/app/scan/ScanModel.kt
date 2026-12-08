@@ -14,6 +14,20 @@ import kotlin.math.roundToInt
 /** The look of a scanned page (Review A1): as the camera saw it, grey, or sharp black and white. */
 enum class ScanFilter { Original, Greyscale, BlackAndWhite }
 
+/** How the scan camera captures pages (flow 10: Automatic or Manual shutter). */
+enum class ScanCaptureMode(val stored: String) {
+    Automatic("automatic"),
+    Manual("manual"),
+    ;
+
+    fun toggled(): ScanCaptureMode = if (this == Automatic) Manual else Automatic
+
+    companion object {
+        fun fromStored(value: String?): ScanCaptureMode =
+            entries.firstOrNull { it.stored == value } ?: Automatic
+    }
+}
+
 /** A point in a photo, as a fraction of its width and height (0 to 1). */
 data class ScanPoint(val x: Float, val y: Float)
 
@@ -164,6 +178,8 @@ data class SaveForm(
     val insertAt: InsertAt = InsertAt.End,
     /** Note attachment: the note the PDF goes into. */
     val notePath: String? = null,
+    /** Selected OCR language tags (empty means Automatic). */
+    val languages: List<String> = emptyList(),
 )
 
 /** The save plan: names, paths and the words the sheet shows. */
@@ -234,6 +250,8 @@ data class OcrState(
     val paused: Boolean = false,
     /** Pages that could not be read and were skipped (they no longer count in [total]). */
     val skipped: Int = 0,
+    /** True when recognition paused automatically because the device battery is low. */
+    val pausedForLowBattery: Boolean = false,
 ) {
     val finished: Boolean get() = total > 0 && done >= total
 

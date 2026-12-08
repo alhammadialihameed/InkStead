@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 10: Scanning -->
+    <string name="scan_capture_automatic">Automatic</string>
+    <string name="scan_capture_mode_state">Capture mode: %1$s</string>
+    <string name="scan_pick_another_folder">Pick another folder</string>
+    <string name="scan_ocr_low_battery_title">Recognition paused on low battery</string>
+    <string name="scan_ocr_low_battery_body">Paused to save battery. Plug in your device or resume now.</string>
+    <string name="scan_ocr_resume_now">Resume now</string>
+
+    <!-- Flow 12: Held finger and live math -->
+    <string name="settings_finger_when_held">When the finger is held</string>
+    <string name="settings_finger_show_hint">Show what the pen does</string>
+    <string name="settings_finger_show_hint_detail">A chip above the finger names it</string>
+    <string name="live_math_value_of">Value of %1$s</string>
+    <string name="live_math_apply_value">Apply</string>
+    <string name="live_math_reset_value">Reset</string>
+    <string name="math_insert_result">Insert result</string>
+
+    <!-- Flow 1: Import parity -->
+    <string name="imp_duplicate_title">Already in this folder</string>
+    <string name="imp_duplicate_body">%1$s is already in this folder. What would you like to do?</string>
+    <plurals name="imp_duplicate_apply_rest">
+        <item quantity="one">Do the same for the other %1$d</item>
+        <item quantity="other">Do the same for the other %1$d</item>
+    </plurals>
+    <string name="imp_duplicate_import_anyway">Import anyway</string>
+    <string name="imp_duplicate_skip">Skip</string>
+    <string name="imp_zip_dont_know">I don\'t know it</string>
+    <string name="imp_only_pdfs">I only have PDFs</string>
+    <string name="imp_stop_import">Stop import</string>
+    <string name="imp_banner_needs_decision">Import needs a decision</string>
+    <string name="imp_banner_importing_percent">Importing, %1$d%%</string>
+    <string name="imp_banner_decide">Decide</string>
+    <string name="imp_banner_show_progress">Show progress</string>
+    <plurals name="imp_skipped_duplicates_title">
+        <item quantity="one">Already in your library: %1$d item skipped</item>
+        <item quantity="other">Already in your library: %1$d items skipped</item>
+    </plurals>
+    <plurals name="imp_skipped_password_title">
+        <item quantity="one">Skipped %1$d password-protected archive</item>
+        <item quantity="other">Skipped %1$d password-protected archives</item>
+    </plurals>
+</resources>

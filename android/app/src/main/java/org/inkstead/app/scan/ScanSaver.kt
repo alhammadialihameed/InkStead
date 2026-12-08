@@ -16,12 +16,24 @@ import java.io.File
 /** What a scan became, for the screen that opens next (Result A1). */
 sealed interface ScanSaved {
     val recognize: Boolean
+    val languages: List<String>
 
     /** A new PDF in [folder]; the reader opens it. */
-    data class Pdf(val item: LibraryItem, val folder: String, override val recognize: Boolean) : ScanSaved
+    data class Pdf(
+        val item: LibraryItem,
+        val folder: String,
+        override val recognize: Boolean,
+        override val languages: List<String> = emptyList(),
+    ) : ScanSaved
 
     /** A new notebook with the scans as its pages ([count] of them). */
-    data class NewNotebook(val item: LibraryItem, val folder: String, override val recognize: Boolean, val count: Int = 0) : ScanSaved
+    data class NewNotebook(
+        val item: LibraryItem,
+        val folder: String,
+        override val recognize: Boolean,
+        val count: Int = 0,
+        override val languages: List<String> = emptyList(),
+    ) : ScanSaved
 
     /** Pages added to the open notebook; [firstPageId] is the first of them. */
     data class Pages(
@@ -30,10 +42,16 @@ sealed interface ScanSaved {
         val firstPageId: String?,
         override val recognize: Boolean,
         val notebookPath: String = "",
+        override val languages: List<String> = emptyList(),
     ) : ScanSaved
 
     /** A PDF next to the note, embedded at its end. */
-    data class Attached(val pdf: LibraryItem, val notePath: String, override val recognize: Boolean) : ScanSaved
+    data class Attached(
+        val pdf: LibraryItem,
+        val notePath: String,
+        override val recognize: Boolean,
+        override val languages: List<String> = emptyList(),
+    ) : ScanSaved
 }
 
 /**
@@ -59,7 +77,7 @@ object ScanSaver {
         return when (form.destination) {
             ScanDestination.Pdf -> {
                 val item = importPdf(context, library, prepared, stem ?: error("no name"), form.folder)
-                ScanSaved.Pdf(item, form.folder, form.recognize)
+                ScanSaved.Pdf(item, form.folder, form.recognize, form.languages)
             }
             ScanDestination.NoteAttachment -> {
                 val note = form.notePath ?: error("no note")
@@ -67,7 +85,7 @@ object ScanSaver {
                 val handle = library.openNote(note)
                 handle.setText(ScanSave.embedAtEnd(handle.text(), LibraryPaths.fileName(item.path)))
                 handle.save()
-                ScanSaved.Attached(item, note, form.recognize)
+                ScanSaved.Attached(item, note, form.recognize, form.languages)
             }
             ScanDestination.NotebookPages -> {
                 val open = flow.notebook
@@ -77,15 +95,15 @@ object ScanSaver {
                     val (first, srcs) = addPages(open.notebookHandle, prepared, at, reuseFirst = false)
                     val path = origin?.path?.ifEmpty { null } ?: open.notebookPath
                     val reading = if (path.isEmpty()) 0 else readsAtSave(form, prepared.size)
-                    if (reading > 0) recognizeAssets(library, path, srcs, prepared)
-                    ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, reading > 0, path)
+                    if (reading > 0) recognizeAssets(library, path, srcs, prepared, form.languages)
+                    ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, reading > 0, path, form.languages)
                 } else {
                     val item = library.createNotebookIn(form.folder, stem ?: error("no name"))
                     val notebook = library.openNotebook(item.notebookId ?: error("no notebook was made"))
                     val (_, srcs) = addPages(notebook, prepared, 0, reuseFirst = true)
                     val reading = readsAtSave(form, prepared.size)
-                    if (reading > 0) recognizeAssets(library, item.path, srcs, prepared)
-                    ScanSaved.NewNotebook(item, form.folder, reading > 0, prepared.size)
+                    if (reading > 0) recognizeAssets(library, item.path, srcs, prepared, form.languages)
+                    ScanSaved.NewNotebook(item, form.folder, reading > 0, prepared.size, form.languages)
                 }
             }
         }
@@ -157,9 +175,19 @@ object ScanSaver {
      * find their words, on a thread of its own; the background queue reads any it misses later.
      * Search counts down as each page is done.
      */
-    private fun recognizeAssets(library: InkLibraryHandle, notebookPath: String, srcs: List<String>, prepared: List<Prepared>) {
+    private fun recognizeAssets(
+        library: InkLibraryHandle,
+        notebookPath: String,
+        srcs: List<String>,
+        prepared: List<Prepared>,
+        selectedLanguages: List<String> = emptyList(),
+    ) {
         if (!org.inkstead.app.search.NotebookPictureReader.available) return
-        val langs = org.inkstead.app.search.NotebookPictureReader.languages()
+        val langs = if (selectedLanguages.isNotEmpty()) {
+            OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), selectedLanguages)
+        } else {
+            org.inkstead.app.search.NotebookPictureReader.languages()
+        }
         Thread({
             srcs.zip(prepared).forEach { (src, p) ->
                 if (org.inkstead.app.search.NotebookPictureReader.readSaved(library, notebookPath, src, langs, p.decode)) {

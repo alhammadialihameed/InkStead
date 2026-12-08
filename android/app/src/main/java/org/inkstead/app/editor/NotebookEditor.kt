@@ -1417,7 +1417,9 @@ fun NotebookEditorScreen(
                             strokeReplay?.let { StrokeReplayOverlay(it, t) }
                             LiveMathLayer(controller, liveUi, t, onToast = { show(it) })
                         }
-                        FingerChipLayer(fingerChip)
+                        val editorContext = LocalContext.current
+                        LaunchedEffect(editorContext) { org.inkstead.app.ui.FingerHintPrefs.load(editorContext) }
+                        FingerChipLayer(fingerChip, showHint = org.inkstead.app.ui.FingerHintPrefs.showHint)
                         // The page number while the page flow moves (PAG-09): bottom right, gone 2 s after.
                         FollowPage({ flowPageShown }) { shown -> shown?.let { (id, at) ->
                             val number = state.pages.indexOfFirst { it.id == id } + 1
