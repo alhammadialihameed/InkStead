@@ -333,6 +333,19 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     // Flow 10: More › Recognize text asks the scan bar to start.
     var recognizeAsk by remember { mutableIntStateOf(0) }
     val canRecognize = remember(session) { org.inkstead.app.scan.canRecognizeScans(session.repository.library) }
+    val takeover = remember(item.path) { PdfTakeoverController(item.path, PrefsPdfTakeoverStore(context)) }
+    LaunchedEffect(item.path) {
+        val file = session.repository.fileOf(item.path)
+        if (file != null) {
+            val detected = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                PdfExternalAnnotationParser.parseFile(file)
+            }
+            takeover.setDetected(detected, session.currentPage)
+        }
+    }
+    LaunchedEffect(session.currentPage) {
+        takeover.evaluatePage(session.currentPage)
+    }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     // AUD-26 and LRN-16 (Apple #873, HarmonyOS #929): Listen and Make cards from this note, as sheets over the reader
     // (the reader has no room beside the page for them). One at a time.
@@ -592,7 +605,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         // P3: Share hands a flattened copy to the share sheet in one tap; More › Export as PDF… has the options.
         val shareCopy = {
             show(uiResources.getString(R.string.doc_exporting))
-            val choice = ExportChoice(ExportType.Flattened, saveNext = false, share = true)
+            val choice = PdfExportOptions(type = ExportType.Flattened, saveNext = false, share = true)
             session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (_, file) ->
                 runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }
@@ -951,6 +964,29 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             // Mark A1: the hint while the finger selects text.
                             SelectHint(Modifier.align(Alignment.BottomEnd).padding(Spacing.s4))
                         }
+                        takeover.prompt?.let { p ->
+                            PdfExternalTakeoverBanner(
+                                prompt = p,
+                                askAgain = takeover.askAgain,
+                                onAskAgainChange = { takeover.askAgain = it },
+                                onTakeOver = {
+                                    session.run(
+                                        work = { takeover.takeOverCurrent(session.doc) },
+                                        failed = { show(failedText) },
+                                    ) { result ->
+                                        if (result != null) {
+                                            session.reloadHighlights()
+                                            view?.refresh()
+                                            show(uiResources.getQuantityString(R.plurals.pdf_takeover_done, result.total, result.total))
+                                        }
+                                    }
+                                },
+                                onDismiss = { takeover.dismissCurrent() },
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(Spacing.s4),
+                            )
+                        }
                         if (searchOpen) {
                             key(searchSeed) {
                                 PdfSearchPanel(
@@ -1099,20 +1135,35 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     when (sheet) {
-        Sheet.Export, Sheet.ExportPage -> ExportSheet(
-            fileName = LibraryPaths.fileName(item.path),
-            onDismiss = { sheet = null },
-            initialCurrentPageOnly = sheet == Sheet.ExportPage,
-            currentPageNumber = pageNumber + 1,
-        ) { choice ->
-            sheet = null
-            show(uiResources.getString(R.string.doc_exporting))
-            session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->
-                if (saved != null) {
-                    session.repository.changed()
-                    show(uiResources.getString(R.string.doc_exported, saved.name))
+        Sheet.Export, Sheet.ExportPage -> {
+            val chapterEntry = session.chapterOf(pageNumber)
+            val chapterRange = if (chapterEntry != null) session.chapterPages(pageNumber) else null
+            val pagesWithNotes = remember(session.highlights, session.lookRevision) {
+                PdfExporter.collectPagesWithNotes(session)
+            }
+            val sourceBytes = remember(item.path) { session.repository.fileOf(item.path)?.length() ?: 0L }
+            ExportSheet(
+                fileName = LibraryPaths.fileName(item.path),
+                totalPages = session.pageCount,
+                currentPageNumber = pageNumber + 1,
+                chapterTitle = chapterEntry?.title,
+                chapterRange = chapterRange,
+                pagesWithNotes = pagesWithNotes,
+                insertedPageCount = session.readingOrder.count { it.isInserted },
+                highlightCount = session.highlights.size,
+                sourceFileBytes = sourceBytes,
+                onDismiss = { sheet = null },
+                initialCurrentPageOnly = sheet == Sheet.ExportPage,
+            ) { options ->
+                sheet = null
+                show(uiResources.getString(R.string.doc_exporting))
+                session.run({ runExport(context, session, item, options) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->
+                    if (saved != null) {
+                        session.repository.changed()
+                        show(uiResources.getString(R.string.doc_exported, saved.name))
+                    }
+                    if (options.share) runCatching { shareFile(context, file) }.onFailure { show(failedText) }
                 }
-                if (choice.share) runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }
         }
         Sheet.HideMarginInk -> HideMarginInkDialog(

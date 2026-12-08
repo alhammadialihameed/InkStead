@@ -753,17 +753,21 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             },
         )
         CanvasDialog.Export, CanvasDialog.ExportThisPage -> ExportPdfDialog(
-            screen.state,
+            state = screen.state,
+            totalPages = canvas.editor.state.pages.size,
+            currentPageIndex = canvas.editor.state.currentIndex,
             onDismiss = { screen.dialog = CanvasDialog.None },
             initialAllPages = screen.dialog != CanvasDialog.ExportThisPage,
-        ) { choice: ExportChoice ->
+        ) { options: NotebookExportOptions ->
             screen.dialog = CanvasDialog.None
-            val dir = File(context.cacheDir, "export").apply { mkdirs() }
-            val name = canvas.editor.state.notebookTitle.ifBlank { "Notebook" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-            val dest = File(dir, "$name.pdf")
-            val pages = if (choice.allPages) canvas.editor.state.pages.map { it.id } else listOf(canvas.editor.state.currentPage.id)
-            if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
-                shareFile(context, dest, "application/pdf")
+            val result = NotebookExporter.export(
+                context = context,
+                canvas = canvas,
+                layers = screen.state.layers,
+                options = options,
+            )
+            if (result != null && NotebookExporter.shareResult(context, result)) {
+                onDone(uiResources.getString(R.string.nb_export_ready))
             } else {
                 onDone(uiResources.getString(R.string.toast_edit_failed))
             }

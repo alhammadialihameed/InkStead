@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -73,7 +75,10 @@ import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkCheckboxRow
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 /** Export types (DOC-06). */
@@ -110,25 +115,101 @@ internal fun ReaderSheetOrDialog(onDismiss: () -> Unit, tag: String, content: @C
 }
 
 /**
- * "Export as PDF" (`f4_pdf_export`): the kind of file and where it goes, as a dialog on tablets and a sheet on phones.
- * Defaults: flattened, saved next to the original.
+ * "Export as PDF" (`4:pdf-export(-phone)`): pages, include toggles, searchable text, extra margins,
+ * password protection, custom file name, destination, and live size estimate on the Export button.
  */
 @Composable
 internal fun ExportSheet(
     fileName: String,
+    totalPages: Int = 1,
+    currentPageNumber: Int = 1,
+    chapterTitle: String? = null,
+    chapterRange: IntRange? = null,
+    pagesWithNotes: Set<Int> = emptySet(),
+    insertedPageCount: Int = 0,
+    highlightCount: Int = 0,
+    sourceFileBytes: Long = 0L,
     onDismiss: () -> Unit,
     initialCurrentPageOnly: Boolean = false,
-    currentPageNumber: Int = 1,
-    onExport: (ExportChoice) -> Unit,
+    onExport: (PdfExportOptions) -> Unit,
 ) {
+    val defaultName = remember(fileName) { DocFiles.exportName(fileName) }
     var type by remember { mutableStateOf(ExportType.Flattened) }
-    var currentPageOnly by remember(initialCurrentPageOnly) { mutableStateOf(initialCurrentPageOnly) }
-    // Save is one choice: next to the original, or Share… (`f4_pdf_export`).
+    var pagesChoice by remember(initialCurrentPageOnly) {
+        mutableStateOf(if (initialCurrentPageOnly) PdfExportPages.Range else PdfExportPages.All)
+    }
+    var rangeText by remember(initialCurrentPageOnly, currentPageNumber) {
+        mutableStateOf(if (initialCurrentPageOnly) currentPageNumber.toString() else "1-$totalPages")
+    }
+    var includeHighlights by remember { mutableStateOf(true) }
+    var includeInk by remember { mutableStateOf(true) }
+    var includeInserted by remember { mutableStateOf(true) }
+    var includeAppendix by remember { mutableStateOf(false) }
+    var addSearchableText by remember { mutableStateOf(false) }
+    var extraMargins by remember { mutableStateOf(PdfExportExtraMargins.Keep) }
+    var protectWithPassword by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var customFileName by remember(defaultName) { mutableStateOf(defaultName) }
     var shareIt by remember { mutableStateOf(false) }
+
+    val options = PdfExportOptions(
+        type = type,
+        pages = pagesChoice,
+        pageRangeText = rangeText,
+        includeHighlightsAndNotes = includeHighlights,
+        includeInk = includeInk,
+        includeInsertedPages = includeInserted,
+        includeNotesAppendix = includeAppendix,
+        addSearchableText = addSearchableText,
+        extraMargins = extraMargins,
+        protectWithPassword = protectWithPassword,
+        password = password,
+        confirmPassword = confirmPassword,
+        fileName = customFileName,
+        saveNext = !shareIt,
+        share = shareIt,
+    )
+    val resolvedPages = options.resolvePages(totalPages, chapterRange, pagesWithNotes)
+    val rangeError = if (pagesChoice == PdfExportPages.Range) {
+        when (PageRangeParser.parse(rangeText, totalPages)) {
+            is PageRangeParser.Result.Valid -> null
+            is PageRangeParser.Result.Invalid -> stringResource(R.string.export_range_invalid, totalPages)
+        }
+    } else null
+    val passwordMismatch = protectWithPassword && confirmPassword.isNotEmpty() && password != confirmPassword
+    val estimatedBytes = PdfExportOptions.estimateSizeBytes(
+        totalPages = totalPages,
+        selectedPagesCount = resolvedPages.size,
+        sourceFileBytes = sourceFileBytes,
+        options = options,
+        insertedPageCount = insertedPageCount,
+        highlightCount = highlightCount,
+    )
+    val sizeText = PdfExportOptions.formatEstimatedSize(estimatedBytes)
+    val canExport = options.canExport(totalPages, chapterRange, pagesWithNotes)
+
     ReaderSheetOrDialog(onDismiss, "exportSheet") {
-        Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Column(
+            Modifier
+                .padding(horizontal = Spacing.s6)
+                .padding(bottom = Spacing.s6)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        ) {
             Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.reader_export_subline, fileName), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+
+            // File name
+            InkTextField(
+                value = customFileName,
+                onValueChange = { customFileName = it },
+                label = stringResource(R.string.pdf_export_file_name),
+                placeholder = defaultName,
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1).testTag("exportFileName"),
+            )
+
+            // Export type
             ExportType.entries.forEach { t ->
                 val (title, detail) = when (t) {
                     ExportType.Flattened -> R.string.doc_export_flattened to R.string.doc_export_flattened_hint
@@ -146,14 +227,133 @@ internal fun ExportSheet(
                     }
                 }
             }
-            org.inkstead.inkdesign.InkCheckboxRow(
-                label = stringResource(R.string.reader_export_this_page_only, currentPageNumber),
-                checked = currentPageOnly,
-                onCheckedChange = { currentPageOnly = it },
-                modifier = Modifier.testTag("exportCurrentPageOnly"),
+
+            // Pages
+            if (type != ExportType.Original) {
+                PanelLabel(stringResource(R.string.pdf_export_pages_section), modifier = Modifier.padding(top = Spacing.s2))
+                val pageModes = buildList {
+                    add(PdfExportPages.All to stringResource(R.string.pdf_export_pages_all, totalPages))
+                    if (chapterRange != null) {
+                        val label = if (!chapterTitle.isNullOrBlank()) {
+                            stringResource(R.string.pdf_export_pages_chapter_named, chapterTitle)
+                        } else {
+                            stringResource(R.string.pdf_export_pages_chapter)
+                        }
+                        add(PdfExportPages.Chapter to label)
+                    }
+                    add(PdfExportPages.WithNotes to stringResource(R.string.pdf_export_pages_with_notes, pagesWithNotes.size))
+                    add(PdfExportPages.Range to stringResource(R.string.pdf_export_pages_range))
+                }
+                pageModes.forEach { (mode, label) ->
+                    val enabled = mode != PdfExportPages.WithNotes || pagesWithNotes.isNotEmpty()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .selectable(selected = pagesChoice == mode, enabled = enabled, role = Role.RadioButton) { pagesChoice = mode }
+                            .testTag("exportPages_${mode.name}"),
+                    ) {
+                        InkRadio(selected = pagesChoice == mode, onClick = null, enabled = enabled)
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (enabled) LocalInkColors.current.onSurface else LocalInkColors.current.onSurfaceMuted,
+                            modifier = Modifier.padding(start = Spacing.s2),
+                        )
+                    }
+                }
+                if (pagesChoice == PdfExportPages.Range) {
+                    InkTextField(
+                        value = rangeText,
+                        onValueChange = { rangeText = it },
+                        label = stringResource(R.string.pdf_export_range_label),
+                        placeholder = stringResource(R.string.pdf_export_range_placeholder),
+                        error = rangeError,
+                        modifier = Modifier.fillMaxWidth().testTag("exportPageRangeField"),
+                    )
+                }
+
+                // Include
+                PanelLabel(stringResource(R.string.pdf_export_include_section), modifier = Modifier.padding(top = Spacing.s2))
+                InkCheckboxRow(
+                    label = stringResource(R.string.pdf_export_include_highlights),
+                    checked = includeHighlights,
+                    onCheckedChange = { includeHighlights = it },
+                    modifier = Modifier.testTag("exportIncludeHighlights"),
+                )
+                InkCheckboxRow(
+                    label = stringResource(R.string.pdf_export_include_ink),
+                    checked = includeInk,
+                    onCheckedChange = { includeInk = it },
+                    modifier = Modifier.testTag("exportIncludeInk"),
+                )
+                InkCheckboxRow(
+                    label = stringResource(R.string.pdf_export_include_inserted),
+                    checked = includeInserted,
+                    onCheckedChange = { includeInserted = it },
+                    modifier = Modifier.testTag("exportIncludeInserted"),
+                )
+                InkCheckboxRow(
+                    label = stringResource(R.string.pdf_export_include_appendix),
+                    checked = includeAppendix,
+                    onCheckedChange = { includeAppendix = it },
+                    modifier = Modifier.testTag("exportIncludeAppendix"),
+                )
+                InkCheckboxRow(
+                    label = stringResource(R.string.pdf_export_searchable_text),
+                    checked = addSearchableText,
+                    onCheckedChange = { addSearchableText = it },
+                    modifier = Modifier.testTag("exportSearchableText"),
+                )
+
+                // Extra margins
+                PanelLabel(stringResource(R.string.pdf_export_extra_margins), modifier = Modifier.padding(top = Spacing.s2))
+                InkSegmented(
+                    options = listOf(
+                        stringResource(R.string.pdf_export_margins_keep),
+                        stringResource(R.string.pdf_export_margins_fit),
+                        stringResource(R.string.pdf_export_margins_leave_out),
+                    ),
+                    selected = extraMargins.ordinal,
+                    onSelect = { extraMargins = PdfExportExtraMargins.entries[it] },
+                    modifier = Modifier.fillMaxWidth().testTag("exportExtraMargins"),
+                )
+            }
+
+            // Protect with a password
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_protect_password),
+                checked = protectWithPassword,
+                onCheckedChange = { protectWithPassword = it },
+                modifier = Modifier.padding(top = Spacing.s2).testTag("exportProtectPassword"),
             )
+            if (protectWithPassword) {
+                val showPw = stringResource(R.string.password_show)
+                val hidePw = stringResource(R.string.password_hide)
+                InkPasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.pdf_export_password_label),
+                    showLabel = showPw,
+                    hideLabel = hidePw,
+                    fieldModifier = Modifier.testTag("exportPasswordField"),
+                )
+                InkPasswordField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = stringResource(R.string.pdf_export_password_confirm),
+                    showLabel = showPw,
+                    hideLabel = hidePw,
+                    error = if (passwordMismatch) stringResource(R.string.pdf_export_password_mismatch) else null,
+                    isError = passwordMismatch,
+                    fieldModifier = Modifier.testTag("exportPasswordConfirmField"),
+                )
+            }
+
+            // Save destination
             Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
-            org.inkstead.inkdesign.InkSegmented(
+            InkSegmented(
                 options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
                 selected = if (shareIt) 1 else 0,
                 onSelect = { shareIt = it == 1 },
@@ -162,39 +362,23 @@ internal fun ExportSheet(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
                 InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("exportCancel"))
-                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt, currentPageOnly = currentPageOnly)) }, modifier = Modifier.testTag("exportButton"))
+                InkButton(
+                    text = stringResource(R.string.export_action_with_size, sizeText),
+                    onClick = { onExport(options) },
+                    enabled = canExport,
+                    modifier = Modifier.testTag("exportButton"),
+                )
             }
         }
     }
 }
 
 /**
- * Builds the export in the app cache, then saves it next to the original as
- * "File (annotated).pdf" and/or shares it. Blocking: run it on the document thread.
- * Returns the saved item, if any.
+ * Builds the export in the app cache, then saves it next to the original and/or shares it.
+ * Blocking: run it on the document thread. Returns the saved item, if any.
  */
-internal fun runExport(context: Context, session: PdfSession, item: LibraryItem, choice: ExportChoice): Pair<LibraryItem?, File> {
-    val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
-    val name = if (choice.type == ExportType.Original) LibraryPaths.fileName(item.path) else DocFiles.exportName(item.path)
-    val out = File(dir, name)
-    when (choice.type) {
-        ExportType.Original -> {
-            val source = session.repository.fileOf(item.path) ?: throw IllegalStateException("No file for ${item.path}")
-            source.copyTo(out, overwrite = true)
-        }
-        else -> {
-            session.controller.saveAll()
-            session.doc.save()
-            session.doc.exportPdf(out.absolutePath, flatten = choice.type == ExportType.Flattened)
-        }
-    }
-    val saved = if (choice.saveNext && choice.type != ExportType.Original) {
-        session.repository.library.importFile(out.absolutePath, item.parent)
-    } else {
-        null
-    }
-    return saved to out
-}
+internal fun runExport(context: Context, session: PdfSession, item: LibraryItem, options: PdfExportOptions): Pair<LibraryItem?, File> =
+    PdfExporter.export(context, session, item, options)
 
 /** Hands a file to the share sheet through the app's FileProvider. */
 internal fun shareFile(context: Context, file: File) {

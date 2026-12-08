@@ -76,11 +76,17 @@ import org.inkstead.app.selection.SelectionToolCall
 import org.inkstead.app.selection.SelectionToolsHost
 import org.inkstead.app.selection.rememberSelectionMenuLabels
 import org.inkstead.app.selection.selectionTools
+import org.inkstead.app.editor.NotebookExportFormat
+import org.inkstead.app.editor.NotebookExportOptions
+import org.inkstead.app.editor.NotebookExportPages
+import org.inkstead.app.reader.PageRangeParser
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkCheckboxRow
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 /**
@@ -233,51 +239,201 @@ fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit)
     }
 }
 
-/** What to export as PDF (PEN-20): pages, layers and whether tape is shown. */
+/** What to export from a notebook (Flow 2 & Flow 13, `13:export*`). */
 data class ExportChoice(val allPages: Boolean, val layerIds: List<String>, val tape: Boolean)
 
 @Composable
 fun ExportPdfDialog(
     state: CanvasState,
+    totalPages: Int = 1,
+    currentPageIndex: Int = 0,
+    hasRecordings: Boolean = false,
+    namedVersionCount: Int = 0,
     onDismiss: () -> Unit,
     initialAllPages: Boolean = true,
-    onExport: (ExportChoice) -> Unit,
+    onExport: (NotebookExportOptions) -> Unit,
 ) {
     val live = state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }
-    var all by remember(initialAllPages) { mutableStateOf(initialAllPages) }
-    var chosen by remember { mutableStateOf(live.filter { it.visible }.map { it.id }.toSet()) }
-    var tape by remember { mutableStateOf(true) }
+    var format by remember { mutableStateOf(NotebookExportFormat.Pdf) }
+    var pagesMode by remember(initialAllPages) {
+        mutableStateOf(if (initialAllPages) NotebookExportPages.All else NotebookExportPages.ThisPage)
+    }
+    var rangeText by remember(currentPageIndex) { mutableStateOf("${currentPageIndex + 1}") }
+    var chosenLayers by remember { mutableStateOf(live.filter { it.visible }.map { it.id }.toSet()) }
+    var includeTape by remember { mutableStateOf(true) }
+    var includePageTemplate by remember { mutableStateOf(true) }
+    var includeLinksAndBookmarks by remember { mutableStateOf(true) }
+    var includeRecognizedText by remember { mutableStateOf(true) }
+    var includeHiddenLayers by remember { mutableStateOf(false) }
+    var includeRecordings by remember { mutableStateOf(true) }
+    var includeNamedVersions by remember { mutableStateOf(false) }
+
+    val options = NotebookExportOptions(
+        format = format,
+        pages = pagesMode,
+        pageRangeText = rangeText,
+        layerIds = live.filter { it.id in chosenLayers }.map { it.id },
+        includeTape = includeTape,
+        includePageTemplate = includePageTemplate,
+        includeLinksAndBookmarks = includeLinksAndBookmarks,
+        includeRecognizedText = includeRecognizedText,
+        includeHiddenLayers = includeHiddenLayers,
+        includeRecordings = includeRecordings,
+        includeNamedVersionHistory = includeNamedVersions,
+    )
+    val resolvedPages = options.resolvePageIndices(totalPages, currentPageIndex)
+    val rangeError = if (format != NotebookExportFormat.Notebook && pagesMode == NotebookExportPages.ChoosePages) {
+        when (PageRangeParser.parse(rangeText, totalPages)) {
+            is PageRangeParser.Result.Valid -> null
+            is PageRangeParser.Result.Invalid -> stringResource(R.string.export_range_invalid, totalPages)
+        }
+    } else null
+    val sizeEstimate = options.formattedSizeEstimate(
+        totalPages = totalPages,
+        selectedPagesCount = resolvedPages.size,
+        hasRecordings = hasRecordings,
+        namedVersionCount = namedVersionCount,
+    )
+    val canExport = options.canExport(totalPages, currentPageIndex, hasLayers = live.size > 1)
+
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.cv_export_pdf)) },
+        modifier = Modifier.testTag("notebookExportDialog"),
+        title = { Text(stringResource(R.string.nb_export_title)) },
         text = {
-            // Scrolls: with many layers (up to 64) the tape option went below the dialog.
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkRadio(selected = all, onClick = { all = true })
-                    Text(stringResource(R.string.cv_export_all_pages))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkRadio(selected = !all, onClick = { all = false })
-                    Text(stringResource(R.string.cv_export_this_page))
-                }
-                if (live.size > 1) {
-                    Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
-                    live.forEach { l ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            InkCheckbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
-                            Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
+                // Format
+                Text(stringResource(R.string.nb_export_format), style = MaterialTheme.typography.labelLarge)
+                InkSegmented(
+                    options = listOf(
+                        stringResource(R.string.nb_export_format_pdf),
+                        stringResource(R.string.nb_export_format_images),
+                        stringResource(R.string.nb_export_format_notebook),
+                    ),
+                    selected = format.ordinal,
+                    onSelect = { format = NotebookExportFormat.entries[it] },
+                    modifier = Modifier.fillMaxWidth().testTag("nbExportFormat"),
+                )
+
+                // Pages (PDF & Images)
+                if (format != NotebookExportFormat.Notebook) {
+                    Text(
+                        stringResource(R.string.pdf_export_pages_section),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = Spacing.s1),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { pagesMode = NotebookExportPages.All }.testTag("nbExportPagesAll"),
+                    ) {
+                        InkRadio(selected = pagesMode == NotebookExportPages.All, onClick = { pagesMode = NotebookExportPages.All })
+                        Text(stringResource(R.string.cv_export_all_pages))
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { pagesMode = NotebookExportPages.ThisPage }.testTag("nbExportPagesThis"),
+                    ) {
+                        InkRadio(selected = pagesMode == NotebookExportPages.ThisPage, onClick = { pagesMode = NotebookExportPages.ThisPage })
+                        Text(stringResource(R.string.cv_export_this_page))
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { pagesMode = NotebookExportPages.ChoosePages }.testTag("nbExportPagesChoose"),
+                    ) {
+                        InkRadio(selected = pagesMode == NotebookExportPages.ChoosePages, onClick = { pagesMode = NotebookExportPages.ChoosePages })
+                        Text(stringResource(R.string.nb_export_choose_pages))
+                    }
+                    if (pagesMode == NotebookExportPages.ChoosePages) {
+                        InkTextField(
+                            value = rangeText,
+                            onValueChange = { rangeText = it },
+                            label = stringResource(R.string.pdf_export_range_label),
+                            placeholder = stringResource(R.string.pdf_export_range_placeholder),
+                            error = rangeError,
+                            modifier = Modifier.fillMaxWidth().testTag("nbExportRangeField"),
+                        )
+                    }
+
+                    // Include (PDF / Images)
+                    Text(
+                        stringResource(R.string.pdf_export_include_section),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = Spacing.s1),
+                    )
+                    InkCheckboxRow(
+                        label = stringResource(R.string.nb_export_include_template),
+                        checked = includePageTemplate,
+                        onCheckedChange = { includePageTemplate = it },
+                        modifier = Modifier.testTag("nbExportTemplate"),
+                    )
+                    if (format == NotebookExportFormat.Pdf) {
+                        InkCheckboxRow(
+                            label = stringResource(R.string.nb_export_include_links),
+                            checked = includeLinksAndBookmarks,
+                            onCheckedChange = { includeLinksAndBookmarks = it },
+                            modifier = Modifier.testTag("nbExportLinks"),
+                        )
+                        InkCheckboxRow(
+                            label = stringResource(R.string.nb_export_include_recognized_text),
+                            checked = includeRecognizedText,
+                            onCheckedChange = { includeRecognizedText = it },
+                            modifier = Modifier.testTag("nbExportRecognizedText"),
+                        )
+                    }
+                    InkCheckboxRow(
+                        label = stringResource(R.string.nb_export_include_hidden_layers),
+                        checked = includeHiddenLayers,
+                        onCheckedChange = { includeHiddenLayers = it },
+                        modifier = Modifier.testTag("nbExportHiddenLayers"),
+                    )
+                    if (live.size > 1 && !includeHiddenLayers) {
+                        Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Spacing.s1))
+                        live.forEach { l ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                InkCheckbox(checked = l.id in chosenLayers, onCheckedChange = { on -> chosenLayers = if (on) chosenLayers + l.id else chosenLayers - l.id })
+                                Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkCheckbox(checked = !tape, onCheckedChange = { tape = !it })
-                    Text(stringResource(R.string.cv_export_hide_tape))
+                    InkCheckboxRow(
+                        label = stringResource(R.string.cv_export_hide_tape),
+                        checked = !includeTape,
+                        onCheckedChange = { includeTape = !it },
+                        modifier = Modifier.testTag("nbExportHideTape"),
+                    )
+                } else {
+                    // Include (Inkstead notebook .ink)
+                    Text(
+                        stringResource(R.string.pdf_export_include_section),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = Spacing.s1),
+                    )
+                    InkCheckboxRow(
+                        label = stringResource(R.string.nb_export_include_recordings),
+                        checked = includeRecordings,
+                        onCheckedChange = { includeRecordings = it },
+                        modifier = Modifier.testTag("nbExportRecordings"),
+                    )
+                    InkCheckboxRow(
+                        label = stringResource(R.string.nb_export_include_named_versions),
+                        checked = includeNamedVersions,
+                        onCheckedChange = { includeNamedVersions = it },
+                        modifier = Modifier.testTag("nbExportNamedVersions"),
+                    )
                 }
             }
         },
         confirmButton = {
-            InkButton(stringResource(R.string.cv_export), { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, style = InkButtonStyle.Quiet, enabled = chosen.isNotEmpty() || live.size <= 1)
+            InkButton(
+                text = stringResource(R.string.export_action_with_size, sizeEstimate),
+                onClick = { onExport(options) },
+                style = InkButtonStyle.Quiet,
+                enabled = canExport,
+                modifier = Modifier.testTag("nbExportConfirm"),
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
