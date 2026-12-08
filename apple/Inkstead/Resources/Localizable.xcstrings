@@ -5503,6 +5503,38 @@
         }
       }
     },
+    "Annotations taken over. You can edit them here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تولّي التعليقات التوضيحية. يمكنك تحريرها هنا."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aantekeningen overgenomen. Je kunt ze hier bewerken."
+          }
+        }
+      }
+    },
+    "Another app's annotations": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعليقات توضيحية من تطبيق آخر"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aantekeningen uit een andere app"
+          }
+        }
+      }
+    },
     "Answer": {
       "extractionState": "manual",
       "localizations": {
@@ -5820,6 +5852,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oplopend"
+          }
+        }
+      }
+    },
+    "Ask again for other pages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السؤال مرة أخرى للصفحات الأخرى"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw vragen voor andere pagina's"
           }
         }
       }
@@ -8102,6 +8150,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sluit gereedschap"
+          }
+        }
+      }
+    },
+    "Close video": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق الفيديو"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video sluiten"
           }
         }
       }
@@ -11971,6 +12035,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fragmenten - %@"
+          }
+        }
+      }
+    },
+    "Exit Picture in Picture": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنهاء صورة داخل صورة"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beeld in beeld sluiten"
           }
         }
       }
@@ -16328,6 +16408,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inkt in de marge wordt verborgen, niet verwijderd. Hij komt terug met de marge."
+          }
+        }
+      }
+    },
+    "Ink notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظات الحبر"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inktnotities"
           }
         }
       }
@@ -25634,6 +25730,22 @@
         }
       }
     },
+    "Pause video": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف الفيديو مؤقتاً"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video pauzeren"
+          }
+        }
+      }
+    },
     "Pen and handwriting": {
       "extractionState": "manual",
       "localizations": {
@@ -25944,6 +26056,38 @@
         }
       }
     },
+    "Picture in Picture": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صورة داخل صورة"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beeld in beeld"
+          }
+        }
+      }
+    },
+    "Picture in Picture isn't available on this device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ميزة صورة داخل صورة غير متوفرة على هذا الجهاز."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beeld in beeld is niet beschikbaar op dit apparaat."
+          }
+        }
+      }
+    },
     "Pictures and files": {
       "extractionState": "manual",
       "localizations": {
@@ -26083,6 +26227,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Afspelen"
+          }
+        }
+      }
+    },
+    "Play video": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل الفيديو"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video afspelen"
           }
         }
       }
@@ -33651,6 +33811,22 @@
         }
       }
     },
+    "Take over": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تولّي الأمر"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overnemen"
+          }
+        }
+      }
+    },
     "Tap Add a device and keep that screen open.": {
       "extractionState": "manual",
       "localizations": {
@@ -36745,6 +36921,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze pagina vraagt je in te loggen"
+          }
+        }
+      }
+    },
+    "This page has %lld annotations from another app. Take them over to edit them in Inkstead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي هذه الصفحة على %lld تعليقات توضيحية من تطبيق آخر. تولَّ أمرها لتحريرها في Inkstead."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze pagina bevat %lld aantekeningen uit een andere app. Neem ze over om ze in Inkstead te bewerken."
+          }
+        }
+      }
+    },
+    "This page has 1 annotation from another app. Take it over to edit it in Inkstead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي هذه الصفحة على تعليق توضيحي واحد من تطبيق آخر. تولَّ أمره لتحريره في Inkstead."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze pagina bevat 1 aantekening uit een andere app. Neem deze over om ze in Inkstead te bewerken."
           }
         }
       }

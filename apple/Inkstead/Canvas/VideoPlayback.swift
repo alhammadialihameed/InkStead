@@ -11,21 +11,25 @@ final class VideoPlayback {
     let objectID: String
     let player: AVPlayer
     let layer: AVPlayerLayer
+    let pip: VideoPiPController
     /// The video's position changed or it paused: (seconds, playing).
     var onTime: ((Double, Bool) -> Void)?
     private var observer: Any?
     private var endObserver: NSObjectProtocol?
 
-    init(objectID: String, url: URL, frame: CGRect, rotation: CGFloat = 0, in view: UIView) {
+    init(objectID: String, url: URL, frame: CGRect, rotation: CGFloat = 0, in view: UIView,
+         pipSupportedOverride: Bool? = nil) {
         self.objectID = objectID
         player = AVPlayer(url: url)
         layer = AVPlayerLayer(player: player)
+        pip = VideoPiPController(isSupportedOverride: pipSupportedOverride)
         layer.videoGravity = .resizeAspect
         layer.frame = frame
         if rotation != 0 { layer.setAffineTransform(CGAffineTransform(rotationAngle: rotation * .pi / 180)) }
         layer.cornerRadius = 6
         layer.masksToBounds = true
         view.layer.addSublayer(layer)
+        pip.attach(to: layer)
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             guard let self else { return }
             self.onTime?(time.seconds, self.player.timeControlStatus != .paused)
@@ -49,6 +53,7 @@ final class VideoPlayback {
     }
 
     func stop() {
+        pip.detach()
         player.pause()
         if let observer { player.removeTimeObserver(observer) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }

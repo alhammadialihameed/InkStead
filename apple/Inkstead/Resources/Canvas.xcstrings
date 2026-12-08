@@ -2316,6 +2316,22 @@
         }
       }
     },
+    "Choose pages…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار الصفحات…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina's kiezen…"
+          }
+        }
+      }
+    },
     "Circle": {
       "extractionState": "manual",
       "localizations": {
@@ -4155,6 +4171,22 @@
         }
       }
     },
+    "Enter at least one page number, such as 1-3, 5.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل رقم صفحة واحداً على الأقل، مثل 1-3, 5."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer minstens één paginanummer in, zoals 1-3, 5."
+          }
+        }
+      }
+    },
     "Erase": {
       "extractionState": "manual",
       "localizations": {
@@ -4270,6 +4302,22 @@
         }
       }
     },
+    "Estimated size: %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحجم التقديري: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschatte grootte: %@"
+          }
+        }
+      }
+    },
     "Expand": {
       "extractionState": "manual",
       "localizations": {
@@ -4316,6 +4364,54 @@
         }
       }
     },
+    "Export": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصدير"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteren"
+          }
+        }
+      }
+    },
+    "Export PDF": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصدير PDF"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF exporteren"
+          }
+        }
+      }
+    },
+    "Export PNG images": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصدير صور PNG"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG-afbeeldingen exporteren"
+          }
+        }
+      }
+    },
     "Export as PDF": {
       "extractionState": "manual",
       "localizations": {
@@ -4335,6 +4431,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exporteer als pdf"
+          }
+        }
+      }
+    },
+    "Export notebook": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصدير الدفتر"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notitieboek exporteren"
+          }
+        }
+      }
+    },
+    "Exports the Inkstead notebook file so it can be opened on another device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يصدّر ملف دفتر Inkstead بحيث يمكن فتحه على جهاز آخر."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteert het Inkstead-notitieboekbestand zodat het op een ander apparaat kan worden geopend."
           }
         }
       }
@@ -4588,6 +4716,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Om te testen"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنسيق"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formaat"
           }
         }
       }
@@ -5025,6 +5169,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeshoek"
+          }
+        }
+      }
+    },
+    "Hidden layers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الطبقات المخفية"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen lagen"
           }
         }
       }
@@ -5535,6 +5695,22 @@
         }
       }
     },
+    "Images (one PNG per page)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صور (ملف PNG لكل صفحة)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afbeeldingen (één PNG per pagina)"
+          }
+        }
+      }
+    },
     "Import a pack": {
       "extractionState": "manual",
       "localizations": {
@@ -5577,6 +5753,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inches"
+          }
+        }
+      }
+    },
+    "Include": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تضمين"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnemen"
           }
         }
       }
@@ -5669,6 +5861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inkstead kan je agenda niet lezen. Je kunt dat toestaan in Instellingen."
+          }
+        }
+      }
+    },
+    "Inkstead notebook": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دفتر Inkstead"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inkstead-notitieboek"
           }
         }
       }
@@ -6517,6 +6725,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gelinkt vanuit (%lld)"
+          }
+        }
+      }
+    },
+    "Links and bookmarks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الروابط والإشارات المرجعية"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links en bladwijzers"
           }
         }
       }
@@ -8106,6 +8330,22 @@
         }
       }
     },
+    "PDF": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
     "Page": {
       "extractionState": "manual",
       "localizations": {
@@ -8152,6 +8392,22 @@
         }
       }
     },
+    "Page %lld is outside 1–%lld.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصفحة %lld خارج النطاق 1–%lld."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina %lld valt buiten 1–%lld."
+          }
+        }
+      }
+    },
     "Page locked": {
       "extractionState": "manual",
       "localizations": {
@@ -8171,6 +8427,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pagina vergrendeld"
+          }
+        }
+      }
+    },
+    "Page template": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قالب الصفحة"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paginasjabloon"
           }
         }
       }
@@ -8796,6 +9068,22 @@
         }
       }
     },
+    "Range %lld-%lld must start with the smaller page.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجب أن يبدأ النطاق %lld-%lld بالصفحة الأصغر."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereik %lld-%lld moet beginnen met de kleinste pagina."
+          }
+        }
+      }
+    },
     "Read aloud by VoiceOver and kept in exports.": {
       "extractionState": "manual",
       "localizations": {
@@ -8860,6 +9148,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Herkende tekst"
+          }
+        }
+      }
+    },
+    "Recordings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التسجيلات"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnamen"
           }
         }
       }
@@ -9783,6 +10087,22 @@
         }
       }
     },
+    "Share %lld images": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة %lld صور"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld afbeeldingen delen"
+          }
+        }
+      }
+    },
     "Share PDF": {
       "extractionState": "manual",
       "localizations": {
@@ -9825,6 +10145,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delen als afbeelding"
+          }
+        }
+      }
+    },
+    "Share export": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة التصدير"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export delen"
           }
         }
       }
@@ -12060,6 +12396,38 @@
         }
       }
     },
+    "Use page numbers and ranges separated by commas, such as 1-3, 5.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم أرقام الصفحات والنطاقات مفصولة بفواصل، مثل 1-3, 5."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik paginanummers en bereiken gescheiden door komma's, zoals 1-3, 5."
+          }
+        }
+      }
+    },
+    "Version history (named versions only)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجل الإصدارات (الإصدارات المسماة فقط)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versiegeschiedenis (alleen benoemde versies)"
+          }
+        }
+      }
+    },
     "Very many points, thinned": {
       "extractionState": "manual",
       "localizations": {
@@ -12746,6 +13114,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoomvenster"
+          }
+        }
+      }
+    },
+    "e.g. 1-3, 5": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثال: 1-3, 5"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bijv. 1-3, 5"
           }
         }
       }

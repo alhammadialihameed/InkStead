@@ -635,6 +635,17 @@ struct NotebookEditorView: View {
                 if model.hasAudio, model.strokeReplay == nil {
                     EditorAudioBottom(model: model, isCompact: isCompact)
                 }
+                if let playback = model.videoPlayback {
+                    VideoPiPBar(
+                        playback: playback,
+                        onTogglePlay: {
+                            if playback.isPlaying { playback.pause() } else { playback.play() }
+                        },
+                        onTogglePiP: { model.toggleVideoPictureInPicture() },
+                        onStop: { model.stopVideo(force: true) }
+                    )
+                    .transition(.inkSlide(.bottom, Tokens.Motion.bar))
+                }
                 if model.strokeReplay != nil {
                     // The replay bar takes the tray's place (`e2-replay`, `e2-phone-replay`).
                     StrokeReplayBar(model: model, compact: isCompact)

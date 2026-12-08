@@ -225,6 +225,22 @@ final class PDFReaderModel {
     /// How long this toast stays, when not the usual hold: copy toasts stay 3 s (flow 4 pdf-copied).
     private(set) var toastSeconds: Double?
 
+    /// Flow 4 (`4:pdf-takeover`): prompt when the current page has annotations created by another app.
+    var externalAnnotationPrompt: PDFExternalTakeoverPrompt?
+    var askAgainForExternalAnnotations: Bool = {
+        if UserDefaults.standard.object(forKey: PDFExternalAnnotationDetector.askAgainDefaultsKey) == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: PDFExternalAnnotationDetector.askAgainDefaultsKey)
+    }() {
+        didSet {
+            UserDefaults.standard.set(askAgainForExternalAnnotations, forKey: PDFExternalAnnotationDetector.askAgainDefaultsKey)
+        }
+    }
+    private(set) var externalTakeoverCompletedCount = 0
+    @ObservationIgnored private var handledExternalAnnotationPages: Set<Int> = []
+    @ObservationIgnored private var suppressedExternalPromptForDocument = false
+
     @ObservationIgnored weak var display: PDFReaderDisplay?
     /// Flow 10: text recognized on scanned pages (ScanOCR.swift).
     @ObservationIgnored weak var ocr: DocumentOCR?
@@ -289,6 +305,7 @@ final class PDFReaderModel {
                 self.hasForm = !fields.isEmpty
                 if !widths.isEmpty { self.display?.reloadLayout() }
                 self.display?.refreshOverlays(pages: nil)
+                self.inspectExternalAnnotations(onPage: self.currentPage)
             }
         }
     }
@@ -332,6 +349,128 @@ final class PDFReaderModel {
         currentPage = index
         if index == backPage { backPage = nil }
         UserDefaults.standard.set(index, forKey: Self.positionKey(path))
+        inspectExternalAnnotations(onPage: index)
+    }
+
+    // MARK: Another app's annotations (4:pdf-takeover, 4:pdf-takeover-done)
+
+    /// Inspects `page` for annotations created by another PDF app and raises the takeover prompt when needed.
+    func inspectExternalAnnotations(onPage page: Int, force: Bool = false) {
+        guard (0..<pageCount).contains(page), let pdfPage = pdf.page(at: page) else {
+            externalAnnotationPrompt = nil
+            return
+        }
+        if !force {
+            if suppressedExternalPromptForDocument || handledExternalAnnotationPages.contains(page) {
+                if externalAnnotationPrompt?.page != page { externalAnnotationPrompt = nil }
+                return
+            }
+        }
+        let external = PDFExternalAnnotationDetector.externalAnnotations(on: pdfPage)
+        guard !external.isEmpty else {
+            if externalAnnotationPrompt?.page == page { externalAnnotationPrompt = nil }
+            return
+        }
+        externalAnnotationPrompt = PDFExternalTakeoverPrompt(page: page, count: external.count)
+    }
+
+    /// Converts another app's annotations on `page` into editable Inkstead highlights/notes and ink strokes.
+    @discardableResult
+    func takeOverExternalAnnotations(onPage page: Int) -> Int {
+        guard (0..<pageCount).contains(page), let pdfPage = pdf.page(at: page) else { return 0 }
+        let external = PDFExternalAnnotationDetector.externalAnnotations(on: pdfPage)
+        guard !external.isEmpty else {
+            externalAnnotationPrompt = nil
+            return 0
+        }
+        let space = pageSpace(pdfPage)
+        var converted = 0
+        var inkPage: PageBackend?
+
+        for annotation in external {
+            let subtype = PDFExternalAnnotationDetector.normalizedSubtype(of: annotation)
+            let hex = PDFExternalAnnotationDetector.hexColor(from: annotation.color)
+            if subtype == "Ink" {
+                let paths = PDFExternalAnnotationDetector.inkStrokes(from: annotation, in: space)
+                if !paths.isEmpty {
+                    do {
+                        let pageBackend: PageBackend
+                        if let existing = inkPage {
+                            pageBackend = existing
+                        } else if let opened = inkPages[page] {
+                            pageBackend = opened
+                            inkPage = opened
+                        } else {
+                            let opened = try backend.openInkPage(page)
+                            inkPages[page] = opened
+                            pageBackend = opened
+                            inkPage = opened
+                        }
+                        let width = Float(max(1.0, annotation.border?.lineWidth ?? 2.0))
+                        let style = InkStyle(tool: .ballpoint, color: hex, width: width)
+                        for strokePoints in paths {
+                            _ = try pageBackend.addStroke(style: style, points: strokePoints)
+                        }
+                        inkedPages.insert(page)
+                        pdfPage.removeAnnotation(annotation)
+                        converted += 1
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            } else {
+                let visibleRect = space.toVisible(annotation.bounds)
+                let quote = pdfPage.selection(for: annotation.bounds)?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let note = annotation.contents?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let kind = PDFExternalAnnotationDetector.markKind(for: annotation)
+                do {
+                    _ = try backend.addAnnotation(
+                        kind: kind,
+                        page: page,
+                        rects: [visibleRect],
+                        cfi: nil,
+                        quote: quote,
+                        color: hex,
+                        note: note
+                    )
+                    pdfPage.removeAnnotation(annotation)
+                    converted += 1
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+        }
+
+        if let inkPage {
+            try? inkPage.save()
+        }
+        if let updated = try? backend.highlights() {
+            setHighlights(updated)
+        }
+        try? backend.save()
+
+        handledExternalAnnotationPages.insert(page)
+        if !askAgainForExternalAnnotations {
+            suppressedExternalPromptForDocument = true
+        }
+        externalAnnotationPrompt = nil
+        externalTakeoverCompletedCount += converted
+        if converted > 0 {
+            toast = L10n.tr("Annotations taken over. You can edit them here.")
+            display?.refreshOverlays(pages: [page])
+        }
+        return converted
+    }
+
+    /// Dismisses the takeover prompt for the current page without modifying its annotations.
+    func dismissExternalAnnotationPrompt() {
+        if let page = externalAnnotationPrompt?.page {
+            handledExternalAnnotationPages.insert(page)
+        }
+        if !askAgainForExternalAnnotations {
+            suppressedExternalPromptForDocument = true
+        }
+        externalAnnotationPrompt = nil
     }
 
     /// Goes to a page and offers the way back to where the reader was.

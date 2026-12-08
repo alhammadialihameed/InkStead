@@ -615,6 +615,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         for overlay in overlays.values where pages?.contains(overlay.pageIndex) ?? true {
             overlay.reload()
         }
+        pdfView.setNeedsDisplay()
     }
 
     /// Margins changed: PDFKit has to measure the pages again.

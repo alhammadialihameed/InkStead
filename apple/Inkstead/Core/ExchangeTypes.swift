@@ -138,3 +138,190 @@ enum EncryptedArchiveHelper {
         return nil
     }
 }
+
+// MARK: - Notebook export options (Flow 2 & Flow 13)
+
+/// Output formats offered in the notebook export sheet (`2:e2-export`, `13:export*`).
+enum NotebookExportFormat: String, CaseIterable, Identifiable, Hashable {
+    case pdf
+    case images
+    case notebook
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .pdf: CanvasL10n.tr("PDF")
+        case .images: CanvasL10n.tr("Images (one PNG per page)")
+        case .notebook: CanvasL10n.tr("Inkstead notebook")
+        }
+    }
+
+    var buttonTitle: String {
+        switch self {
+        case .pdf: CanvasL10n.tr("Export PDF")
+        case .images: CanvasL10n.tr("Export PNG images")
+        case .notebook: CanvasL10n.tr("Export notebook")
+        }
+    }
+}
+
+/// Which pages to include in a PDF or PNG notebook export (`13:export`, `13:export-page`).
+enum NotebookExportPageScope: String, CaseIterable, Identifiable, Hashable {
+    case all
+    case current
+    case custom
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: CanvasL10n.tr("All pages")
+        case .current: CanvasL10n.tr("This page")
+        case .custom: CanvasL10n.tr("Choose pages…")
+        }
+    }
+}
+
+/// Complete option set for the Flow 2 / Flow 13 notebook export sheet.
+struct NotebookExportOptions: Equatable, Hashable {
+    var format: NotebookExportFormat = .pdf
+    var pageScope: NotebookExportPageScope = .all
+    var pageRangeText: String = ""
+    var includePageTemplate: Bool = true
+    var includeLinksAndBookmarks: Bool = true
+    var includeRecognizedText: Bool = true
+    var includeHiddenLayers: Bool = false
+    var includeTape: Bool = true
+    var includeRecordings: Bool = true
+    var includeNamedVersions: Bool = false
+}
+
+/// Parses human-entered 1-based page ranges such as `"1-3, 5"` into sorted, deduplicated 0-based indices.
+enum NotebookPageRangeParser {
+    enum RangeError: Equatable, Error {
+        case empty
+        case invalidSyntax
+        case outOfBounds(Int, max: Int)
+        case reversedRange(Int, Int)
+
+        var message: String {
+            switch self {
+            case .empty:
+                CanvasL10n.tr("Enter at least one page number, such as 1-3, 5.")
+            case .invalidSyntax:
+                CanvasL10n.tr("Use page numbers and ranges separated by commas, such as 1-3, 5.")
+            case let .outOfBounds(page, max):
+                CanvasL10n.tr("Page \(page) is outside 1–\(max).")
+            case let .reversedRange(start, end):
+                CanvasL10n.tr("Range \(start)-\(end) must start with the smaller page.")
+            }
+        }
+    }
+
+    static func parse(_ text: String, pageCount: Int) -> Result<[Int], RangeError> {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .failure(.empty) }
+        guard pageCount > 0 else { return .failure(.outOfBounds(1, max: 0)) }
+
+        var indices = Set<Int>()
+        let parts = trimmed.split(separator: ",", omittingEmptySubsequences: false)
+        for rawPart in parts {
+            let token = rawPart.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !token.isEmpty else { return .failure(.invalidSyntax) }
+            if token.contains("-") || token.contains("–") {
+                let normalized = token.replacingOccurrences(of: "–", with: "-")
+                let bounds = normalized.split(separator: "-", omittingEmptySubsequences: false)
+                guard bounds.count == 2,
+                      let start = Int(bounds[0].trimmingCharacters(in: .whitespaces)),
+                      let end = Int(bounds[1].trimmingCharacters(in: .whitespaces)) else {
+                    return .failure(.invalidSyntax)
+                }
+                guard start >= 1, start <= pageCount else { return .failure(.outOfBounds(start, max: pageCount)) }
+                guard end >= 1, end <= pageCount else { return .failure(.outOfBounds(end, max: pageCount)) }
+                guard start <= end else { return .failure(.reversedRange(start, end)) }
+                for page in start...end { indices.insert(page - 1) }
+            } else {
+                guard let single = Int(token) else { return .failure(.invalidSyntax) }
+                guard single >= 1, single <= pageCount else { return .failure(.outOfBounds(single, max: pageCount)) }
+                indices.insert(single - 1)
+            }
+        }
+        return .success(indices.sorted())
+    }
+
+    /// Formats 0-based indices back into a compact 1-based range string like `"1-3, 5"`.
+    static func format(_ zeroBasedIndices: [Int]) -> String {
+        let sorted = Array(Set(zeroBasedIndices.filter { $0 >= 0 })).sorted()
+        guard !sorted.isEmpty else { return "" }
+        var ranges: [String] = []
+        var start = sorted[0]
+        var end = sorted[0]
+        for value in sorted.dropFirst() {
+            if value == end + 1 {
+                end = value
+            } else {
+                ranges.append(start == end ? "\(start + 1)" : "\(start + 1)-\(end + 1)")
+                start = value
+                end = value
+            }
+        }
+        ranges.append(start == end ? "\(start + 1)" : "\(start + 1)-\(end + 1)")
+        return ranges.joined(separator: ", ")
+    }
+}
+
+/// Pure file-size estimator for the notebook export sheet's button area (`13:export*`).
+enum NotebookExportSizeEstimator {
+    static func estimateBytes(
+        options: NotebookExportOptions,
+        selectedPageCount: Int,
+        totalPageCount: Int,
+        visibleLayerCount: Int,
+        hiddenLayerCount: Int,
+        strokeCount: Int,
+        recordingBytes: Int64,
+        namedVersionCount: Int
+    ) -> Int64 {
+        let pages = Int64(max(1, options.format == .notebook ? totalPageCount : selectedPageCount))
+        let strokesPerPage = Int64(max(8, strokeCount / max(1, totalPageCount)))
+        let activeLayers = Int64(max(1, visibleLayerCount + (options.includeHiddenLayers ? hiddenLayerCount : 0)))
+
+        switch options.format {
+        case .pdf:
+            var bytes: Int64 = 12_000 // PDF header + font/catalog overhead
+            let perPageInk = strokesPerPage * 420 * activeLayers / max(1, Int64(visibleLayerCount))
+            bytes += pages * (18_000 + perPageInk)
+            if options.includePageTemplate { bytes += pages * 9_500 }
+            if options.includeLinksAndBookmarks { bytes += 2_048 + pages * 380 }
+            if options.includeRecognizedText { bytes += pages * 4_200 }
+            if options.includeHiddenLayers && hiddenLayerCount > 0 { bytes += pages * Int64(hiddenLayerCount) * 14_000 }
+            if options.includeTape { bytes += pages * 3_200 }
+            return bytes
+
+        case .images:
+            // One high-resolution PNG per chosen page.
+            var perPage: Int64 = 185_000 + strokesPerPage * 650
+            if options.includePageTemplate { perPage += 48_000 }
+            if options.includeHiddenLayers && hiddenLayerCount > 0 { perPage += Int64(hiddenLayerCount) * 32_000 }
+            if options.includeTape { perPage += 16_000 }
+            return pages * perPage
+
+        case .notebook:
+            // `.ink` archive with all pages, metadata, and optional audio / named versions.
+            var bytes: Int64 = 8_192 + pages * (14_000 + strokesPerPage * 360)
+            if options.includeRecordings { bytes += max(0, recordingBytes) }
+            if options.includeNamedVersions { bytes += Int64(max(0, namedVersionCount)) * 45_000 }
+            return bytes
+        }
+    }
+
+    static func formattedSize(bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useKB, .useMB, .useGB]
+        formatter.countStyle = .file
+        formatter.includesUnit = true
+        formatter.isAdaptive = true
+        return formatter.string(fromByteCount: max(1_024, bytes))
+    }
+}
