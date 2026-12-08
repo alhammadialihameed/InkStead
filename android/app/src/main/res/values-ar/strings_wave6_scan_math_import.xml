@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Flow 10: Scanning -->
+    <string name="scan_capture_automatic">تلقائي</string>
+    <string name="scan_capture_mode_state">وضع الالتقاط: %1$s</string>
+    <string name="scan_pick_another_folder">اختر مجلداً آخر</string>
+    <string name="scan_ocr_low_battery_title">تم إيقاف التعرّف مؤقتاً لانخفاض البطارية</string>
+    <string name="scan_ocr_low_battery_body">متوقف مؤقتاً لتوفير البطارية. وصّل الشاحن أو استأنف الآن.</string>
+    <string name="scan_ocr_resume_now">استئناف الآن</string>
+
+    <!-- Flow 12: Held finger and live math -->
+    <string name="settings_finger_when_held">عند إبقاء الإصبع موضوعاً</string>
+    <string name="settings_finger_show_hint">إظهار ما يفعله القلم</string>
+    <string name="settings_finger_show_hint_detail">تظهر شارة فوق الإصبع باسم الإجراء</string>
+    <string name="live_math_value_of">قيمة %1$s</string>
+    <string name="live_math_apply_value">تطبيق</string>
+    <string name="live_math_reset_value">إعادة تعيين</string>
+    <string name="math_insert_result">إدراج النتيجة</string>
+
+    <!-- Flow 1: Import parity -->
+    <string name="imp_duplicate_title">موجود بالفعل في هذا المجلد</string>
+    <string name="imp_duplicate_body">%1$s موجود بالفعل في هذا المجلد. ماذا تريد أن تفعل؟</string>
+    <plurals name="imp_duplicate_apply_rest">
+        <item quantity="zero">طبّق نفس الإجراء على %1$d ملف آخر</item>
+        <item quantity="one">طبّق نفس الإجراء على الملف الآخر (%1$d)</item>
+        <item quantity="two">طبّق نفس الإجراء على الملفين الآخرين (%1$d)</item>
+        <item quantity="few">طبّق نفس الإجراء على %1$d ملفات أخرى</item>
+        <item quantity="many">طبّق نفس الإجراء على %1$d ملفاً آخر</item>
+        <item quantity="other">طبّق نفس الإجراء على %1$d ملف آخر</item>
+    </plurals>
+    <string name="imp_duplicate_import_anyway">استيراد على أي حال</string>
+    <string name="imp_duplicate_skip">تخطّي</string>
+    <string name="imp_zip_dont_know">لا أعرفها</string>
+    <string name="imp_only_pdfs">لدي ملفات PDF فقط</string>
+    <string name="imp_stop_import">إيقاف الاستيراد</string>
+    <string name="imp_banner_needs_decision">الاستيراد بانتظار قرار</string>
+    <string name="imp_banner_importing_percent">جارٍ الاستيراد، %1$d%%</string>
+    <string name="imp_banner_decide">اتخاذ قرار</string>
+    <string name="imp_banner_show_progress">عرض التقدّم</string>
+    <plurals name="imp_skipped_duplicates_title">
+        <item quantity="zero">موجود في مكتبتك بالفعل: تم تخطّي %1$d عنصر</item>
+        <item quantity="one">موجود في مكتبتك بالفعل: تم تخطّي عنصر واحد (%1$d)</item>
+        <item quantity="two">موجود في مكتبتك بالفعل: تم تخطّي عنصرين (%1$d)</item>
+        <item quantity="few">موجود في مكتبتك بالفعل: تم تخطّي %1$d عناصر</item>
+        <item quantity="many">موجود في مكتبتك بالفعل: تم تخطّي %1$d عنصراً</item>
+        <item quantity="other">موجود في مكتبتك بالفعل: تم تخطّي %1$d عنصر</item>
+    </plurals>
+    <plurals name="imp_skipped_password_title">
+        <item quantity="zero">تم تخطّي %1$d أرشيف محمي بكلمة مرور</item>
+        <item quantity="one">تم تخطّي أرشيف واحد محمي بكلمة مرور (%1$d)</item>
+        <item quantity="two">تم تخطّي أرشيفين محميين بكلمة مرور (%1$d)</item>
+        <item quantity="few">تم تخطّي %1$d أرشيفات محمية بكلمة مرور</item>
+        <item quantity="many">تم تخطّي %1$d أرشيفاً محمياً بكلمة مرور</item>
+        <item quantity="other">تم تخطّي %1$d أرشيف محمي بكلمة مرور</item>
+    </plurals>
+</resources>

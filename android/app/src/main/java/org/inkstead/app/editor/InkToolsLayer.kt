@@ -88,7 +88,11 @@ import org.inkstead.app.inktools.LiveMathPage
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 import org.inkstead.inkdesign.LiveMathAnswerTokens
+import org.inkstead.app.math.LiveMathCorrection
+import org.inkstead.app.math.MathPrefs
+import org.inkstead.app.math.SearchMathBridge
 
 // M10 on the notebook page: the chip next to a held finger (PEN-31, flow 12 chip A1) and live math
 // (AUD-21, flow 12: page A1, card A1, errors A1, page-menu switch A2).
@@ -145,10 +149,11 @@ private fun behaviorIcon(behavior: String): Int = when (behavior) {
  * color and its name. Shifts inward near the edges; fades when the finger lifts.
  */
 @Composable
-fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
+fun FingerChipLayer(chip: FingerChip?, showHint: Boolean = true, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     var last by remember { mutableStateOf<FingerChip?>(null) }
-    if (chip != null) last = chip
+    val active = if (showHint) chip else null
+    if (active != null) last = active
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val shown = last ?: return@BoxWithConstraints
@@ -159,7 +164,7 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
         // The ring round where the finger rests (finger-chip.json: a 2 pt lasso ring on its halo).
         val ring = 44.dp
         AnimatedVisibility(
-            visible = chip != null,
+            visible = active != null,
             enter = inkFadeIn(Motion.crossfade),
             exit = inkFadeOut(Motion.crossfade),
             modifier = Modifier.absoluteOffset {
@@ -177,7 +182,7 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
             )
         }
         AnimatedVisibility(
-            visible = chip != null,
+            visible = active != null,
             enter = inkFadeIn(Motion.crossfade),
             exit = inkFadeOut(Motion.crossfade),
             modifier = Modifier.absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(180.dp),
@@ -254,7 +259,10 @@ fun LiveMathMenuItem(controller: EditorController, close: () -> Unit) {
 /** What live math shows on the page on screen, shared by the layer and the page's tap handler. */
 @Stable
 class LiveMathUi {
+    var rawPage by mutableStateOf(LiveMathPage())
     var page by mutableStateOf(LiveMathPage())
+    /** User corrections to recognized variable values (e.g. `"t" -> "1.5"`). */
+    var corrections by mutableStateOf<Map<String, String>>(emptyMap())
     /** The answer whose card is open. */
     var card by mutableStateOf<LiveMathLine?>(null)
     /** Answers hidden with "Hide", by their strokes, while the notebook is open. */
@@ -265,6 +273,49 @@ class LiveMathUi {
     var flashLines by mutableStateOf(setOf<Int>())
     var flashNames by mutableStateOf(setOf<String>())
     var flashSerial by mutableStateOf(0)
+
+    fun applyRawPage(
+        raw: LiveMathPage,
+        evaluate: (String) -> String? = ::defaultEvaluate,
+        displayText: (String) -> String? = ::defaultDisplayText,
+    ): LiveMathPage {
+        rawPage = raw
+        val resolved = if (corrections.isEmpty()) raw else LiveMathCorrection.apply(corrections, raw, evaluate, displayText)
+        page = resolved
+        card = card?.let { open -> resolved.line(open.line) }
+        return resolved
+    }
+
+    fun setCorrection(
+        symbol: String,
+        value: String,
+        evaluate: (String) -> String? = ::defaultEvaluate,
+        displayText: (String) -> String? = ::defaultDisplayText,
+    ): LiveMathPage {
+        val trimmed = value.trim()
+        corrections = if (trimmed.isEmpty()) corrections - symbol else corrections + (symbol to trimmed)
+        val resolved = if (corrections.isEmpty()) rawPage else LiveMathCorrection.apply(corrections, rawPage, evaluate, displayText)
+        page = resolved
+        card = card?.let { open -> resolved.line(open.line) }
+        if (resolved.updated.isNotEmpty()) {
+            flashLines = resolved.updated.toSet()
+            flashNames = resolved.changed.toSet()
+            flashSerial++
+        }
+        return resolved
+    }
+
+    fun clearCorrection(
+        symbol: String,
+        evaluate: (String) -> String? = ::defaultEvaluate,
+        displayText: (String) -> String? = ::defaultDisplayText,
+    ): LiveMathPage = setCorrection(symbol, "", evaluate, displayText)
+
+    private fun defaultEvaluate(expr: String): String? =
+        runCatching { SearchMathBridge.math?.evaluate(expr, MathPrefs.settings)?.text }.getOrNull()
+
+    private fun defaultDisplayText(expr: String): String? =
+        runCatching { SearchMathBridge.math?.displayText(expr, MathPrefs.settings) }.getOrNull()
 
     fun key(l: LiveMathLine): String = l.strokes.joinToString(",").ifEmpty { "text:${l.text}" }
 
@@ -324,23 +375,22 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
     val context = LocalContext.current
     DisposableEffect(controller) {
         val l: (LiveMathPage) -> Unit = { p ->
-            ui.page = p
-            ui.card = ui.card?.let { open -> p.line(open.line) }
-            if (p.changed.isNotEmpty() && p.updated.isNotEmpty()) {
-                ui.flashLines = p.updated.toSet()
-                ui.flashNames = p.changed.toSet()
+            val resolved = ui.applyRawPage(p)
+            if (resolved.changed.isNotEmpty() && resolved.updated.isNotEmpty()) {
+                ui.flashLines = resolved.updated.toSet()
+                ui.flashNames = resolved.changed.toSet()
                 ui.flashSerial++
                 onToast(
                     context.resources.getQuantityString(
                         R.plurals.live_math_changed,
-                        p.updated.size,
-                        p.changed.joinToString(", "),
-                        p.updated.size,
+                        resolved.updated.size,
+                        resolved.changed.joinToString(", "),
+                        resolved.updated.size,
                     ),
                 )
             }
         }
-        ui.page = controller.liveMath
+        ui.applyRawPage(controller.liveMath)
         controller.addLiveMathListener(l)
         // The page on screen when the notebook opens.
         controller.refreshLiveMath(recognize = true)
@@ -536,6 +586,75 @@ private fun LiveMathCard(
                     }
                     if (line.uses.isNotEmpty()) {
                         Text(stringResource(R.string.live_math_uses, joinNames(context, line.uses)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
+                    val editable = remember(line, ui.page.lines, ui.corrections) {
+                        LiveMathCorrection.editableValues(line, ui.page.lines, ui.corrections)
+                    }
+                    var editingSymbol by remember(line.line) { mutableStateOf<String?>(null) }
+                    var draftValue by remember(line.line, editingSymbol) {
+                        mutableStateOf(editable.firstOrNull { it.symbol == editingSymbol }?.currentValue.orEmpty())
+                    }
+                    if (editable.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            editable.forEach { item ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.live_math_value_of, item.symbol),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ink.onSurfaceMuted,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    InkButton(
+                                        item.currentValue,
+                                        {
+                                            editingSymbol = if (editingSymbol == item.symbol) null else item.symbol
+                                            draftValue = item.currentValue
+                                        },
+                                        style = if (item.isCorrected) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                                        modifier = Modifier.testTag("liveMathCorrect-${item.symbol}"),
+                                    )
+                                }
+                            }
+                            editingSymbol?.let { sym ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    InkTextField(
+                                        value = draftValue,
+                                        onValueChange = { draftValue = it },
+                                        label = stringResource(R.string.live_math_value_of, sym),
+                                        modifier = Modifier.weight(1f).testTag("liveMathCorrectField"),
+                                        showLabel = false,
+                                    )
+                                    InkButton(
+                                        stringResource(R.string.live_math_apply_value),
+                                        {
+                                            ui.setCorrection(sym, draftValue)
+                                            editingSymbol = null
+                                        },
+                                        enabled = draftValue.isNotBlank(),
+                                        modifier = Modifier.testTag("liveMathCorrectApply"),
+                                    )
+                                    if (sym in ui.corrections) {
+                                        InkButton(
+                                            stringResource(R.string.live_math_reset_value),
+                                            {
+                                                ui.clearCorrection(sym)
+                                                editingSymbol = null
+                                            },
+                                            style = InkButtonStyle.Quiet,
+                                            modifier = Modifier.testTag("liveMathCorrectReset"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         val undo = stringResource(R.string.undo)

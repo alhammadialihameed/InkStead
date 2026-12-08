@@ -96,6 +96,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -115,10 +116,17 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.EncryptedArchiveRules
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ImportReport
+import org.inkstead.app.library.ActiveImportBannerState
+import org.inkstead.app.library.ArchivePasswordDecision
 import org.inkstead.app.library.ImportApp
 import org.inkstead.app.library.BackupFiles
 import org.inkstead.app.library.ImportApps
+import org.inkstead.app.library.ImportBannerAction
 import org.inkstead.app.library.ImportChoices
+import org.inkstead.app.library.ImportDuplicateBatchState
+import org.inkstead.app.library.ImportDuplicateChoice
+import org.inkstead.app.library.ImportDuplicateMatcher
+import org.inkstead.app.library.ImportDuplicatePrompt
 import org.inkstead.app.library.ImportOption
 import org.inkstead.app.library.ImportOptionsBridge
 import org.inkstead.app.library.ImportGroup
@@ -136,6 +144,8 @@ import org.inkstead.app.library.NotebookImportReport
 import org.inkstead.app.library.OneNoteConfig
 import org.inkstead.app.library.OneNoteNotebook
 import org.inkstead.app.library.OneNoteSession
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.ZipEncryptionDetector
 import org.inkstead.app.library.options
 import org.inkstead.app.library.signsIn
 import org.inkstead.app.library.takesBackup
@@ -168,12 +178,33 @@ data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: Strin
 data class ArchivePasswordPrompt(val fileName: String, val error: String? = null)
 
 /**
- * The import running now, for the sidebar's "Importing, 62%" (flow 1): its progress while an
- * import runs with the sheet open or closed, null otherwise.
+ * The import running now, for the app-level progress banner ("Importing, 62%", Stop import,
+ * Show progress, Decide): its progress while an import runs with the sheet open or closed,
+ * null otherwise.
  */
 object RunningImport {
     var progress by mutableStateOf<ImportProgress?>(null)
         internal set
+    var needsDecision by mutableStateOf(false)
+        internal set
+    var stopping by mutableStateOf(false)
+        internal set
+    var sheetOpen by mutableStateOf(false)
+        internal set
+    internal var onShowProgress: (() -> Unit)? = null
+    internal var onStopImport: (() -> Unit)? = null
+
+    val bannerState: ActiveImportBannerState?
+        get() = progress?.let { ActiveImportBannerState(it, needsDecision, stopping) }
+
+    internal fun clear() {
+        progress = null
+        needsDecision = false
+        stopping = false
+        sheetOpen = false
+        onShowProgress = null
+        onStopImport = null
+    }
 }
 
 /**
@@ -223,15 +254,39 @@ class ImportFlow internal constructor(
     /** "How to export from each app" is open. */
     var howTo by mutableStateOf(false)
 
-    /** Password dialog waiting on the user for an encrypted `.zip.age` archive. */
+    /** Password dialog waiting on the user for an encrypted `.zip.age` or password-protected `.zip` archive. */
     var archivePasswordPrompt by mutableStateOf<ArchivePasswordPrompt?>(null)
         private set
-    private var archivePasswordDeferred: CompletableDeferred<String?>? = null
+    private var archivePasswordDeferred: CompletableDeferred<ArchivePasswordDecision>? = null
 
-    internal suspend fun requestArchivePassword(fileName: String, error: String? = null): String? {
-        val deferred = CompletableDeferred<String?>()
+    /** Duplicate item dialog waiting on the user during a batch import. */
+    var duplicatePrompt by mutableStateOf<ImportDuplicatePrompt?>(null)
+        private set
+    private var duplicateDeferred: CompletableDeferred<Pair<ImportDuplicateChoice, Boolean>>? = null
+
+    /** True once the user requested Stop import for the current run. */
+    var stopping by mutableStateOf(false)
+        private set
+    private var importJob: Job? = null
+
+    /** True while the import is paused mid-way waiting for a duplicate or password decision. */
+    val needsDecision: Boolean get() = duplicatePrompt != null || archivePasswordPrompt != null
+
+    private fun syncBanner() {
+        RunningImport.needsDecision = needsDecision
+        RunningImport.stopping = stopping
+        RunningImport.sheetOpen = open
+        if (running) {
+            RunningImport.onShowProgress = ::showProgress
+            RunningImport.onStopImport = ::stopImport
+        }
+    }
+
+    internal suspend fun requestArchivePassword(fileName: String, error: String? = null): ArchivePasswordDecision {
+        val deferred = CompletableDeferred<ArchivePasswordDecision>()
         archivePasswordDeferred = deferred
         archivePasswordPrompt = ArchivePasswordPrompt(fileName, error)
+        syncBanner()
         return deferred.await()
     }
 
@@ -244,14 +299,69 @@ class ImportFlow internal constructor(
         val deferred = archivePasswordDeferred
         archivePasswordDeferred = null
         archivePasswordPrompt = null
-        deferred?.complete(password)
+        syncBanner()
+        deferred?.complete(ArchivePasswordDecision.Submit(password))
+    }
+
+    /** "I don't know it": skips this password-protected archive and continues importing the rest. */
+    fun skipArchivePassword() {
+        val deferred = archivePasswordDeferred
+        archivePasswordDeferred = null
+        archivePasswordPrompt = null
+        syncBanner()
+        deferred?.complete(ArchivePasswordDecision.SkipUnknown)
     }
 
     fun cancelArchivePassword() {
         val deferred = archivePasswordDeferred
         archivePasswordDeferred = null
         archivePasswordPrompt = null
-        deferred?.complete(null)
+        syncBanner()
+        deferred?.complete(ArchivePasswordDecision.Cancel)
+    }
+
+    internal suspend fun requestDuplicateDecision(name: String, remainingDuplicates: Int): Pair<ImportDuplicateChoice, Boolean> {
+        val deferred = CompletableDeferred<Pair<ImportDuplicateChoice, Boolean>>()
+        duplicateDeferred = deferred
+        duplicatePrompt = ImportDuplicatePrompt(name, remainingDuplicates)
+        syncBanner()
+        return deferred.await()
+    }
+
+    fun decideDuplicate(choice: ImportDuplicateChoice, applyToRest: Boolean) {
+        val deferred = duplicateDeferred
+        duplicateDeferred = null
+        duplicatePrompt = null
+        syncBanner()
+        deferred?.complete(choice to applyToRest)
+    }
+
+    /** Reopens the import progress sheet (and any waiting decision dialog) from the app banner. */
+    fun showProgress() {
+        open = true
+        syncBanner()
+    }
+
+    /** Stops a running import cleanly after the current item and releases any pending prompt. */
+    fun stopImport() {
+        if (!running) return
+        stopping = true
+        archivePasswordDeferred?.complete(ArchivePasswordDecision.Cancel)
+        archivePasswordDeferred = null
+        archivePasswordPrompt = null
+        duplicateDeferred?.complete(ImportDuplicateChoice.Skip to true)
+        duplicateDeferred = null
+        duplicatePrompt = null
+        syncBanner()
+    }
+
+    /** "I only have PDFs": leaves another app's export steps and switches straight to PDF import. */
+    fun switchToPdfImport() {
+        app = ImportApp.Other
+        picked = null
+        oneNoteFile = false
+        step = ImportStep.Source
+        pickDocuments(arrayOf("application/pdf"))
     }
 
     // OneNote through a Microsoft account.
@@ -360,7 +470,7 @@ class ImportFlow internal constructor(
     fun start(folder: String) {
         // An import still running in the background comes back into view instead.
         if (running) {
-            open = true
+            showProgress()
             return
         }
         this.folder = folder
@@ -368,8 +478,10 @@ class ImportFlow internal constructor(
         app = null
         picked = null
         outcome = null
+        stopping = false
         step = ImportStep.Pick
         open = true
+        syncBanner()
     }
 
     fun choose(app: ImportApp) {
@@ -414,6 +526,7 @@ class ImportFlow internal constructor(
      */
     fun close() {
         open = false
+        syncBanner()
         if (step == ImportStep.Importing) return
         val done = outcome
         if (step == ImportStep.Report && done != null) toast(done)
@@ -454,15 +567,17 @@ class ImportFlow internal constructor(
         }
         val picked = picked ?: return
         step = ImportStep.Importing
+        stopping = false
         readsAccount = false
         arrived.clear()
         pages = 0
         progress = ImportProgress(0, 0)
         RunningImport.progress = progress
+        syncBanner()
         val parent = folder
         val choices = choices
         val options = ImportOptionsBridge.support
-        scope.launch {
+        importJob = scope.launch {
             val result = runCatching {
                 when {
                     // A backup folder of a handwriting app: the core keeps its folders.
@@ -487,16 +602,22 @@ class ImportFlow internal constructor(
                 }
             }
             repository.changed()
-            RunningImport.progress = null
+            val wasStopped = stopping
+            stopping = false
+            RunningImport.clear()
             result
                 .onSuccess { done ->
                     if (done != null) {
-                        finished(done)
+                        finished(if (wasStopped) done.copy(stopped = true) else done)
                     } else {
                         step = ImportStep.Source
                     }
                 }
                 .onFailure {
+                    if (wasStopped) {
+                        step = ImportStep.Source
+                        return@onFailure
+                    }
                     android.util.Log.w("Inkstead", "Import failed", it)
                     open = false
                     step = ImportStep.Pick
@@ -545,7 +666,7 @@ class ImportFlow internal constructor(
             session.signOut()
             oneNote = null
             repository.changed()
-            RunningImport.progress = null
+            RunningImport.clear()
             result
                 .onSuccess { report ->
                     pages = report.notes + report.notebooks
@@ -566,10 +687,99 @@ class ImportFlow internal constructor(
         val notebooks = mutableListOf<NotebookImportReport>()
         val office = mutableListOf<OfficeOutcome>()
         val failed = mutableListOf<String>()
+        val skippedDuplicates = mutableListOf<String>()
+        val skippedPasswordArchives = mutableListOf<String>()
         var files = 0
+        val existingNames = withContext(Dispatchers.IO) {
+            runCatching { repository.library.listFolder(parent, SortOrder.Default).map { it.name } }.getOrDefault(emptyList())
+        }
+        val existingSet = ImportDuplicateMatcher.existingSet(existingNames)
+        val incomingNames = withContext(Dispatchers.IO) {
+            uris.map { uri -> displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported" }
+        }
+        val duplicateState = ImportDuplicateBatchState()
         progress = ImportProgress(0, uris.size)
         RunningImport.progress = progress
-        uris.forEachIndexed { i, uri ->
+        syncBanner()
+        for ((i, uri) in uris.withIndex()) {
+            if (stopping) break
+            val incomingName = incomingNames[i]
+            if (ImportDuplicateMatcher.isDuplicate(incomingName, existingSet)) {
+                val remaining = ImportDuplicateMatcher.remainingDuplicatesAfter(i, incomingNames, existingSet)
+                val choice = duplicateState.resolveAsync { requestDuplicateDecision(incomingName, remaining) }
+                if (stopping) break
+                if (choice == ImportDuplicateChoice.Skip) {
+                    skippedDuplicates += incomingName
+                    progress = ImportProgress(i + 1, uris.size)
+                    RunningImport.progress = progress
+                    continue
+                }
+            }
+            if (incomingName.lowercase().endsWith(".zip")) {
+                val encryptedZip = withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "import-check/${System.nanoTime()}").apply { mkdirs() }
+                    try {
+                        val copy = copyDocument(context, uri, dir)
+                        ZipEncryptionDetector.isPasswordProtectedZip(copy)
+                    } catch (_: Throwable) {
+                        false
+                    } finally {
+                        dir.deleteRecursively()
+                    }
+                }
+                if (encryptedZip) {
+                    var promptError: String? = null
+                    var skipArchive = false
+                    var stopNow = false
+                    while (true) {
+                        when (val decision = requestArchivePassword(incomingName, promptError)) {
+                            ArchivePasswordDecision.SkipUnknown -> {
+                                skippedPasswordArchives += incomingName
+                                skipArchive = true
+                                break
+                            }
+                            ArchivePasswordDecision.Cancel -> {
+                                stopNow = true
+                                break
+                            }
+                            is ArchivePasswordDecision.Submit -> {
+                                val support = ExchangeBridge.support
+                                if (support == null) {
+                                    failed += incomingName
+                                    skipArchive = true
+                                    break
+                                }
+                                val decrypted = withContext(Dispatchers.IO) {
+                                    val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
+                                    try {
+                                        val copied = copyDocument(context, uri, dir)
+                                        runCatching { support.importEncryptedArchive(repository.library, copied.absolutePath, parent, decision.password) }
+                                    } finally {
+                                        dir.deleteRecursively()
+                                    }
+                                }
+                                if (decrypted.isSuccess) {
+                                    files++
+                                    skipArchive = true
+                                    break
+                                }
+                                val err = decrypted.exceptionOrNull()
+                                if (err != null && EncryptedArchiveRules.isWrongPasswordError(err)) {
+                                    promptError = context.getString(R.string.ex_encrypted_wrong_password)
+                                } else {
+                                    failed += incomingName
+                                    skipArchive = true
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    progress = ImportProgress(i + 1, uris.size)
+                    RunningImport.progress = progress
+                    if (stopNow || stopping) break
+                    if (skipArchive) continue
+                }
+            }
             var report: NotebookImportReport? = null
             val item = withContext(Dispatchers.IO) {
                 runCatching {
@@ -587,12 +797,23 @@ class ImportFlow internal constructor(
                         pages += r.pages
                     } ?: run { files++ }
                 }
-                .onFailure { failed += withContext(Dispatchers.IO) { displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
+                .onFailure { failed += incomingName }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
         }
         val officeNote = office.takeIf { list -> list.any { it is OfficeOutcome.Failed } }?.let { OfficeImport.summary(context.resources, it) }
-        return ImportOutcome(app, parent, notebooks = notebooks, items = arrived.toList(), files = files, failed = failed, officeNote = officeNote)
+        return ImportOutcome(
+            app = app,
+            folder = parent,
+            notebooks = notebooks,
+            items = arrived.toList(),
+            files = files,
+            failed = failed,
+            officeNote = officeNote,
+            skippedDuplicates = skippedDuplicates,
+            skippedPasswordArchives = skippedPasswordArchives,
+            stopped = stopping,
+        )
     }
 
     /** One core import per picked export, each in a folder of its own. */
@@ -607,7 +828,8 @@ class ImportFlow internal constructor(
         val failed = mutableListOf<String>()
         progress = ImportProgress(0, uris.size)
         RunningImport.progress = progress
-        uris.forEachIndexed { i, uri ->
+        for ((i, uri) in uris.withIndex()) {
+            if (stopping) break
             val one = withContext(Dispatchers.IO) {
                 val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
                 try {
@@ -639,16 +861,20 @@ class ImportFlow internal constructor(
         val support = ExchangeBridge.support ?: throw UnsupportedOperationException("No exchange API")
         val reports = mutableListOf<ImportReport>()
         val failed = mutableListOf<String>()
+        val skippedPasswordArchives = mutableListOf<String>()
         var cancelled = false
         progress = ImportProgress(0, uris.size)
         RunningImport.progress = progress
+        syncBanner()
         for ((i, uri) in uris.withIndex()) {
+            if (stopping) break
             val dir = withContext(Dispatchers.IO) {
                 File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
             }
             try {
                 val copied = withContext(Dispatchers.IO) { copyDocument(context, uri, dir) }
-                var needsPassword = EncryptedArchiveRules.isEncryptedArchiveName(copied.name)
+                var needsPassword = EncryptedArchiveRules.isEncryptedArchiveName(copied.name) ||
+                    withContext(Dispatchers.IO) { ZipEncryptionDetector.isPasswordProtectedZip(copied) }
                 if (!needsPassword) {
                     val plain = withContext(Dispatchers.IO) {
                         runCatching { support.importArchive(repository.library, copied.absolutePath, parent) }
@@ -665,36 +891,44 @@ class ImportFlow internal constructor(
                 if (needsPassword) {
                     var promptError: String? = null
                     while (true) {
-                        val password = requestArchivePassword(copied.name, promptError)
-                        if (password == null) {
-                            cancelled = true
-                            break
-                        }
-                        if (password.isEmpty()) {
-                            promptError = context.getString(R.string.ex_encrypted_password_required)
-                            continue
-                        }
-                        val encrypted = withContext(Dispatchers.IO) {
-                            runCatching {
-                                support.importEncryptedArchive(repository.library, copied.absolutePath, parent, password)
-                            }
-                        }
-                        val report = encrypted.getOrNull()
-                        if (report != null) {
-                            reports += report
-                            break
-                        }
-                        val err = encrypted.exceptionOrNull()
-                        when {
-                            err != null && EncryptedArchiveRules.isWrongPasswordError(err) -> {
-                                promptError = context.getString(R.string.ex_encrypted_wrong_password)
-                            }
-                            err != null && EncryptedArchiveRules.isPasswordRequiredError(err) -> {
-                                promptError = context.getString(R.string.ex_encrypted_password_required)
-                            }
-                            else -> {
-                                failed += copied.name
+                        when (val decision = requestArchivePassword(copied.name, promptError)) {
+                            ArchivePasswordDecision.Cancel -> {
+                                cancelled = true
                                 break
+                            }
+                            ArchivePasswordDecision.SkipUnknown -> {
+                                skippedPasswordArchives += copied.name
+                                break
+                            }
+                            is ArchivePasswordDecision.Submit -> {
+                                val password = decision.password
+                                if (password.isEmpty()) {
+                                    promptError = context.getString(R.string.ex_encrypted_password_required)
+                                    continue
+                                }
+                                val encrypted = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        support.importEncryptedArchive(repository.library, copied.absolutePath, parent, password)
+                                    }
+                                }
+                                val report = encrypted.getOrNull()
+                                if (report != null) {
+                                    reports += report
+                                    break
+                                }
+                                val err = encrypted.exceptionOrNull()
+                                when {
+                                    err != null && EncryptedArchiveRules.isWrongPasswordError(err) -> {
+                                        promptError = context.getString(R.string.ex_encrypted_wrong_password)
+                                    }
+                                    err != null && EncryptedArchiveRules.isPasswordRequiredError(err) -> {
+                                        promptError = context.getString(R.string.ex_encrypted_password_required)
+                                    }
+                                    else -> {
+                                        failed += copied.name
+                                        break
+                                    }
+                                }
                             }
                         }
                     }
@@ -706,12 +940,19 @@ class ImportFlow internal constructor(
             }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
-            if (cancelled) break
+            if (cancelled || stopping) break
         }
-        if (cancelled && reports.isEmpty() && failed.isEmpty()) return null
-        if (reports.isEmpty()) throw IllegalStateException("No export could be read")
+        if ((cancelled || stopping) && reports.isEmpty() && failed.isEmpty() && skippedPasswordArchives.isEmpty()) return null
+        if (reports.isEmpty() && skippedPasswordArchives.isEmpty()) throw IllegalStateException("No export could be read")
         val into = reports.singleOrNull()?.folder ?: parent
-        return ImportOutcome(app, into, exchange = reports, failed = failed)
+        return ImportOutcome(
+            app = app,
+            folder = into,
+            exchange = reports,
+            failed = failed,
+            skippedPasswordArchives = skippedPasswordArchives,
+            stopped = stopping,
+        )
     }
 }
 
@@ -931,15 +1172,79 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
         ArchivePasswordDialog(
             prompt = prompt,
             onDismiss = { flow.cancelArchivePassword() },
+            onSkip = { flow.skipArchivePassword() },
             onSubmit = { flow.submitArchivePassword(it) },
         )
     }
+    flow.duplicatePrompt?.let { prompt ->
+        DuplicateImportDialog(
+            prompt = prompt,
+            onDecide = { choice, applyToRest -> flow.decideDuplicate(choice, applyToRest) },
+        )
+    }
+}
+
+@Composable
+private fun DuplicateImportDialog(
+    prompt: ImportDuplicatePrompt,
+    onDecide: (ImportDuplicateChoice, Boolean) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var applyToRest by remember(prompt.name) { mutableStateOf(false) }
+    InkAlertDialog(
+        onDismissRequest = { onDecide(ImportDuplicateChoice.Skip, applyToRest) },
+        title = { Text(stringResource(R.string.imp_duplicate_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                Text(
+                    stringResource(R.string.imp_duplicate_body, prompt.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                )
+                if (prompt.remainingDuplicates > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = applyToRest, role = Role.Checkbox) { applyToRest = it }
+                            .testTag("importDuplicateApplyAll"),
+                    ) {
+                        InkCheckbox(checked = applyToRest, onCheckedChange = null)
+                        Text(
+                            pluralStringResource(R.plurals.imp_duplicate_apply_rest, prompt.remainingDuplicates, prompt.remainingDuplicates),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.imp_duplicate_import_anyway),
+                { onDecide(ImportDuplicateChoice.ImportAnyway, applyToRest) },
+                modifier = Modifier.testTag("importDuplicateAnyway"),
+            )
+        },
+        dismissButton = {
+            InkButton(
+                stringResource(R.string.imp_duplicate_skip),
+                { onDecide(ImportDuplicateChoice.Skip, applyToRest) },
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("importDuplicateSkip"),
+            )
+        },
+        modifier = Modifier.testTag("importDuplicateDialog"),
+    )
 }
 
 @Composable
 private fun ArchivePasswordDialog(
     prompt: ArchivePasswordPrompt,
     onDismiss: () -> Unit,
+    onSkip: () -> Unit,
     onSubmit: (String) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -962,6 +1267,12 @@ private fun ArchivePasswordDialog(
                     hideLabel = stringResource(R.string.password_hide),
                     error = prompt.error,
                     fieldModifier = Modifier.testTag("importArchivePassword"),
+                )
+                InkButton(
+                    stringResource(R.string.imp_zip_dont_know),
+                    onSkip,
+                    style = InkButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().testTag("importArchiveDontKnow"),
                 )
             }
         },
@@ -1273,6 +1584,14 @@ private fun SourceStep(flow: ImportFlow) {
         if (app.signsIn && flow.oneNoteFile) {
             InkButton(stringResource(R.string.import_onenote_use_account), { flow.oneNoteFile = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteUseAccount"))
         }
+        if (app.offersPdfFallback) {
+            InkButton(
+                stringResource(R.string.imp_only_pdfs),
+                { flow.switchToPdfImport() },
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("importOnlyPdfs"),
+            )
+        }
         if (app.options.isNotEmpty()) OptionsStep(flow, app)
         InkButton(stringResource(R.string.imp_start), { flow.run() }, enabled = flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
     }
@@ -1516,9 +1835,9 @@ private fun ImportingStep(flow: ImportFlow) {
                 }
             }
         }
-        // The sheet may close while the import goes on; the toast says when it is done.
+        // The sheet may close while the import goes on; the banner and toast keep the person in control.
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
@@ -1527,9 +1846,97 @@ private fun ImportingStep(flow: ImportFlow) {
                 stringResource(R.string.imp_background_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = ink.onSurfaceMuted,
-                modifier = Modifier.weight(1f).widthIn(min = 200.dp),
+                modifier = Modifier.weight(1f).widthIn(min = 180.dp),
+            )
+            InkButton(
+                stringResource(R.string.imp_stop_import),
+                { flow.stopImport() },
+                style = InkButtonStyle.Danger,
+                enabled = !flow.stopping,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("importStop"),
             )
             InkButton(stringResource(R.string.imp_background), { flow.close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"))
+        }
+    }
+}
+
+/**
+ * Active import progress banner shown over the app when an import runs in the background (flow 1):
+ * shows progress or a pending decision prompt, with Stop import and Show progress / Decide.
+ */
+@Composable
+fun ImportProgressBanner(
+    state: ActiveImportBannerState,
+    onShowProgress: () -> Unit,
+    onStopImport: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val pct = state.progress.runningPercent
+    val title = when {
+        state.needsDecision -> stringResource(R.string.imp_banner_needs_decision)
+        pct != null -> stringResource(R.string.imp_banner_importing_percent, pct)
+        else -> stringResource(R.string.imp_importing)
+    }
+    val actionLabel = stringResource(
+        if (state.action == ImportBannerAction.Decide) R.string.imp_banner_decide else R.string.imp_banner_show_progress,
+    )
+    Surface(
+        color = if (state.needsDecision) ink.warningContainer else ink.surfaceRaised,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (state.needsDecision) ink.warning else ink.outline),
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth().testTag("importProgressBanner"),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f).testTag("importBannerTitle"),
+                )
+                InkButton(
+                    stringResource(R.string.imp_stop_import),
+                    onStopImport,
+                    style = InkButtonStyle.Quiet,
+                    enabled = !state.stopping,
+                    modifier = Modifier.heightIn(min = 40.dp).testTag("importBannerStop"),
+                )
+                InkButton(
+                    actionLabel,
+                    onShowProgress,
+                    style = if (state.needsDecision) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                    modifier = Modifier.heightIn(min = 40.dp).testTag(if (state.needsDecision) "importBannerDecide" else "importBannerShowProgress"),
+                )
+            }
+            if (!state.needsDecision) {
+                val bar = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(InkTokens.Radius.full))
+                if (state.progress.counted) {
+                    LinearProgressIndicator(
+                        progress = { state.progress.percent / 100f },
+                        modifier = bar,
+                        color = ink.accent,
+                        trackColor = ink.surfaceSunken,
+                        drawStopIndicator = {},
+                        gapSize = 0.dp,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = bar,
+                        color = ink.accent,
+                        trackColor = ink.surfaceSunken,
+                        gapSize = 0.dp,
+                    )
+                }
+            }
         }
     }
 }
@@ -1641,6 +2048,12 @@ private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = 
             val action = if ((finding.id == "encrypted" || finding.id == "encryptedText") && source != null) LookAction.Unlock(source) else null
             add(LookRow(icon, title, detail, finding.entries.take(if (finding.id == "plugins") 0 else 3), action))
         }
+    }
+    if (outcome.skippedDuplicates.isNotEmpty()) {
+        add(LookRow(R.drawable.ic_file, context.resources.getQuantityString(R.plurals.imp_skipped_duplicates_title, outcome.skippedDuplicates.size, outcome.skippedDuplicates.size), outcome.skippedDuplicates.joinToString(", ")))
+    }
+    if (outcome.skippedPasswordArchives.isNotEmpty()) {
+        add(LookRow(R.drawable.ic_lock, context.resources.getQuantityString(R.plurals.imp_skipped_password_title, outcome.skippedPasswordArchives.size, outcome.skippedPasswordArchives.size), outcome.skippedPasswordArchives.joinToString(", ")))
     }
     if (outcome.failed.isNotEmpty()) add(LookRow(R.drawable.ic_alert, context.getString(R.string.imp_failed_title), outcome.failed.joinToString(", ")))
     outcome.officeNote?.let { add(LookRow(R.drawable.ic_file, context.getString(R.string.office_title), it)) }

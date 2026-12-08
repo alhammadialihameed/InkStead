@@ -135,26 +135,59 @@ class DocumentSettings(private val prefs: SharedPreferences?) {
         write(KEY_TWO_FINGER_TAP, action.stored)
     }
 
-    /** Puts all five PDF and ePub defaults back. */
+    /**
+     * Explicit OCR recognition languages (BCP-47 base tags, e.g. `["en", "nl"]`), shared between
+     * Settings › PDF and ePub (flow 8) and Scan save (flow 10). Empty means Automatic.
+     */
+    var recognitionLanguages: List<String> by mutableStateOf(parseLanguages(read(KEY_RECOGNITION_LANGUAGES)))
+        private set
+
+    fun updateRecognitionLanguages(languages: List<String>) {
+        val cleaned = cleanLanguages(languages)
+        recognitionLanguages = cleaned
+        write(KEY_RECOGNITION_LANGUAGES, cleaned.joinToString(","))
+    }
+
+    fun toggleRecognitionLanguage(tag: String) {
+        val base = tag.trim().substringBefore('-').lowercase()
+        if (base.isEmpty()) return
+        val next = if (base in recognitionLanguages) {
+            recognitionLanguages.filterNot { it == base }
+        } else {
+            recognitionLanguages + base
+        }
+        updateRecognitionLanguages(next)
+    }
+
+    /** Puts all PDF and ePub defaults back. */
     fun restoreDefaults() {
         updateBookText(DEFAULT_BOOK_TEXT)
         updatePageTurn(PdfPageTurn.Scroll)
         updateShowPageStrip(true)
         updateOfferScanOcr(true)
         updateTwoFingerTap(PdfTwoFingerTap.Undo)
+        updateRecognitionLanguages(emptyList())
     }
 
     companion object {
         const val DEFAULT_BOOK_TEXT = 100
         val BOOK_TEXT_SIZES = listOf(90, 100, 115, 130)
+        val RECOGNITION_LANGUAGES = listOf("en", "nl", "ar", "de", "fr", "es", "it", "pt")
 
         const val KEY_BOOK_TEXT = "documents.bookText"
         const val KEY_PAGE_TURN = "documents.pageTurn"
         const val KEY_SHOW_PAGE_STRIP = "documents.showPageStrip"
         const val KEY_OFFER_OCR = "documents.offerOcr"
         const val KEY_TWO_FINGER_TAP = "documents.twoFingerTap"
+        const val KEY_RECOGNITION_LANGUAGES = "documents.recognitionLanguages"
 
         fun cleanBookText(percent: Int?): Int =
             if (percent != null && percent in BOOK_TEXT_SIZES) percent else DEFAULT_BOOK_TEXT
+
+        fun cleanLanguages(languages: List<String>): List<String> =
+            languages.map { it.trim().substringBefore('-').lowercase() }.filter { it.isNotEmpty() }.distinct()
+
+        fun parseLanguages(stored: String?): List<String> =
+            if (stored.isNullOrBlank()) emptyList() else cleanLanguages(stored.split(","))
     }
 }

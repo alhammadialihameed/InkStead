@@ -73,15 +73,24 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     val library = session.repository.library
     val api = remember(library) { OcrBridge.of(library) } ?: return
     val path = item.path
-    val offerOcr = org.inkstead.app.ui.LocalAppSettings.current?.documents?.offerScanOcr ?: true
-    val langs = remember { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()) }
+    val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
+    val offerOcr = docSettings?.offerScanOcr ?: true
+    val selectedLangs = docSettings?.recognitionLanguages.orEmpty()
+    val langs = remember(selectedLangs) { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), selectedLangs) }
     var offer by remember(path) { mutableStateOf(false) }
     val state = ScanOcr.states[path]
     val showNow by rememberUpdatedState(show)
 
-    fun start() {
+    LaunchedEffect(context) { ScanOcr.attachBatteryContext(context) }
+
+    fun start(overrideLanguages: List<String> = emptyList()) {
         offer = false
-        ScanOcr.start(library, path, session.currentPage, langs) { pages ->
+        val effective = if (overrideLanguages.isNotEmpty()) {
+            OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), overrideLanguages)
+        } else {
+            langs
+        }
+        ScanOcr.start(library, path, session.currentPage, effective) { pages ->
             when {
                 pages == null -> showNow(uiResources.getString(R.string.scan_ocr_failed))
                 pages > 0 -> showNow(context.resources.getQuantityString(R.plurals.scan_ocr_done, pages, pages))
@@ -95,7 +104,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         if (pending != null) {
             show(pending.message)
             if (pending.recognize) {
-                start()
+                start(pending.languages)
                 return@LaunchedEffect
             }
         }
@@ -126,42 +135,74 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         onDispose { ScanOcr.removeListener(listener) }
     }
 
-    if (state != null && (state.running || state.paused) && !state.finished) {
+    if (state != null && (state.running || state.paused || state.pausedForLowBattery) && !state.finished) {
+        val lowBattery = state.pausedForLowBattery
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier.fillMaxWidth().background(ink.accentContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("scanOcrBar"),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (lowBattery) ink.warningContainer else ink.accentContainer)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                .testTag(if (lowBattery) "scanOcrLowBatteryBar" else "scanOcrBar"),
         ) {
-            if (!state.paused) CircularProgressIndicator(color = ink.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            if (lowBattery) {
+                Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = ink.warning, modifier = Modifier.size(20.dp))
+            } else if (!state.paused) {
+                CircularProgressIndicator(color = ink.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            }
             Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                val fg = if (lowBattery) ink.onSurface else ink.onAccentContainer
                 Text(
-                    if (state.paused) stringResource(R.string.scan_ocr_paused, state.done, state.total) else stringResource(R.string.scan_ocr_title, state.current, state.total),
+                    when {
+                        lowBattery -> stringResource(R.string.scan_ocr_low_battery_title)
+                        state.paused -> stringResource(R.string.scan_ocr_paused, state.done, state.total)
+                        else -> stringResource(R.string.scan_ocr_title, state.current, state.total)
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = ink.onAccentContainer,
+                    color = fg,
                     modifier = Modifier.testTag("scanOcrTitle"),
                 )
                 Text(
-                    if (state.done == 0) stringResource(R.string.scan_ocr_first) else pluralStringResource(R.plurals.scan_ocr_ready, state.done, state.done),
+                    when {
+                        lowBattery -> stringResource(R.string.scan_ocr_low_battery_body)
+                        state.done == 0 -> stringResource(R.string.scan_ocr_first)
+                        else -> pluralStringResource(R.plurals.scan_ocr_ready, state.done, state.done)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = ink.onAccentContainer,
+                    color = fg,
                 )
                 if (state.skipped > 0) {
                     Text(
                         pluralStringResource(R.plurals.scan_ocr_skipped, state.skipped, state.skipped),
                         style = MaterialTheme.typography.bodySmall,
-                        color = ink.onAccentContainer,
+                        color = fg,
                         modifier = Modifier.testTag("scanOcrSkipped"),
                     )
                 }
                 LinearProgressIndicator(
                     progress = { state.fraction },
-                    color = ink.accent,
+                    color = if (lowBattery) ink.warning else ink.accent,
                     trackColor = ink.surfaceRaised,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1),
                 )
             }
-            InkButton(stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause), { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"))
+            if (lowBattery) {
+                InkButton(
+                    stringResource(R.string.scan_ocr_resume_now),
+                    { ScanOcr.resumeNow(path) },
+                    style = InkButtonStyle.Secondary,
+                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrResumeNow"),
+                )
+            } else {
+                InkButton(
+                    stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause),
+                    { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) },
+                    style = InkButtonStyle.Secondary,
+                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"),
+                )
+            }
         }
         HorizontalDivider(color = ink.outline)
     } else if (offer) {

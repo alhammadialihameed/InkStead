@@ -115,6 +115,7 @@ internal fun ScanCameraScreen(
     onReview: () -> Unit,
     onDenied: () -> Unit,
     onToast: (String) -> Unit,
+    onCaptureModeChanged: (ScanCaptureMode) -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -253,7 +254,11 @@ internal fun ScanCameraScreen(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Spacing.s4)) {
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_cancel_scan), onClose, modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(CameraControlsTokens.bar(Cam)).testTag("scanCameraClose"), tint = CameraControlsTokens.label(Cam))
                 Pill(
-                    if (flow.retake >= 0) stringResource(R.string.scan_retaking, flow.retake + 1) else stringResource(R.string.scan_manual),
+                    when {
+                        flow.retake >= 0 -> stringResource(R.string.scan_retaking, flow.retake + 1)
+                        flow.captureMode == ScanCaptureMode.Automatic -> stringResource(R.string.scan_capture_automatic)
+                        else -> stringResource(R.string.scan_manual)
+                    },
                     Modifier.align(Alignment.TopCenter).testTag("scanCameraStatus"),
                 )
                 org.inkstead.app.capture.WaitingPhotosLines(
@@ -280,13 +285,33 @@ internal fun ScanCameraScreen(
                 }
             }
         }
-        CameraRail(flow, busy, onShoot = ::shoot, onReview = onReview)
+        CameraRail(
+            flow = flow,
+            busy = busy,
+            onShoot = ::shoot,
+            onReview = onReview,
+            onToggleCaptureMode = {
+                val next = flow.captureMode.toggled()
+                flow.captureMode = next
+                ScanCapturePrefs.save(context, next)
+                onCaptureModeChanged(next)
+            },
+        )
     }
 }
 
-/** The rail on the trailing side: flash, filter and grid; the shutter with "Page N"; the pages so far. */
+/** The rail on the trailing side: capture mode, flash, filter and grid; the shutter with "Page N"; the pages so far. */
 @Composable
-private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onReview: () -> Unit) {
+private fun CameraRail(
+    flow: ScanFlow,
+    busy: Boolean,
+    onShoot: () -> Unit,
+    onReview: () -> Unit,
+    onToggleCaptureMode: () -> Unit,
+) {
+    val captureLabel = stringResource(
+        if (flow.captureMode == ScanCaptureMode.Automatic) R.string.scan_capture_automatic else R.string.scan_manual,
+    )
     val flashName = stringResource(
         when (flow.flash) {
             ScanFlow.Flash.On -> R.string.scan_flash_on
@@ -312,6 +337,14 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
             .padding(vertical = Spacing.s4)
             .testTag("scanRail"),
     ) {
+        RailButton(
+            R.drawable.ic_camera,
+            captureLabel,
+            stringResource(R.string.scan_capture_mode_state, captureLabel),
+            "scanCaptureMode",
+            on = flow.captureMode == ScanCaptureMode.Manual,
+            onClick = onToggleCaptureMode,
+        )
         RailButton(
             if (flow.flash == ScanFlow.Flash.Off) R.drawable.ic_flash_off else R.drawable.ic_flash,
             flashName,

@@ -63,6 +63,9 @@ enum class ImportApp(
 
     /** What comes in: notebooks from the handwriting apps, even as PDFs (Noteful, StarNote). */
     val bringsNotebooks: Boolean get() = group == ImportGroup.Handwriting
+
+    /** Other-app export flows offer "I only have PDFs" as a direct shortcut to PDF import (flow 1). */
+    val offersPdfFallback: Boolean get() = this != Other && this != Inkstead
 }
 
 // Goodnotes, Notability, OneNote and Evernote files have no MIME type most file managers know.
@@ -144,6 +147,12 @@ data class ImportOutcome(
     val failed: List<String> = emptyList(),
     /** Office files that could not be turned into PDFs, already as text; null when none. */
     val officeNote: String? = null,
+    /** Duplicate items the user chose to skip during batch import. */
+    val skippedDuplicates: List<String> = emptyList(),
+    /** Password-protected archives skipped via "I don't know it". */
+    val skippedPasswordArchives: List<String> = emptyList(),
+    /** True when the user stopped the import early. */
+    val stopped: Boolean = false,
 ) {
     private val notes get() = exchange.sumOf { it.notes }
     private val exchangeNotebooks get() = exchange.sumOf { it.notebooks }
@@ -200,7 +209,126 @@ data class ImportOutcome(
     /** The notebooks that came over with something to look at. */
     val notebooksWithIssues: List<NotebookImportReport> get() = notebooks.filter { it.issues.isNotEmpty() }
 
-    /** "N things need a look": one row per finding, per notebook with issues, for the failures and the Office files. */
+    /** "N things need a look": one row per finding, per notebook with issues, for the failures, skipped items and Office files. */
     val lookCount: Int
-        get() = findings.size + notebooksWithIssues.size + (if (failed.isNotEmpty()) 1 else 0) + (if (officeNote != null) 1 else 0)
+        get() = findings.size +
+            notebooksWithIssues.size +
+            (if (failed.isNotEmpty()) 1 else 0) +
+            (if (skippedDuplicates.isNotEmpty()) 1 else 0) +
+            (if (skippedPasswordArchives.isNotEmpty()) 1 else 0) +
+            (if (officeNote != null) 1 else 0)
+}
+
+/** User choice when an imported item matches one already in the target folder (flow 1). */
+enum class ImportDuplicateChoice { Skip, ImportAnyway }
+
+/** Pending duplicate question during batch import. */
+data class ImportDuplicatePrompt(
+    val name: String,
+    /** How many other duplicates remain in the current batch after this item. */
+    val remainingDuplicates: Int,
+)
+
+/** Applies a duplicate decision to one item and optionally remembers it for the rest of the batch. */
+class ImportDuplicateBatchState {
+    var rememberedChoice: ImportDuplicateChoice? = null
+        private set
+
+    fun resolve(prompt: () -> Pair<ImportDuplicateChoice, Boolean>): ImportDuplicateChoice {
+        rememberedChoice?.let { return it }
+        val (choice, applyToRest) = prompt()
+        if (applyToRest) rememberedChoice = choice
+        return choice
+    }
+
+    suspend fun resolveAsync(prompt: suspend () -> Pair<ImportDuplicateChoice, Boolean>): ImportDuplicateChoice {
+        rememberedChoice?.let { return it }
+        val (choice, applyToRest) = prompt()
+        if (applyToRest) rememberedChoice = choice
+        return choice
+    }
+}
+
+/** Pure duplicate name matching for batch imports (case-insensitive stem or full file name). */
+object ImportDuplicateMatcher {
+    fun normalize(name: String): String {
+        val trimmed = name.trim()
+        val stem = trimmed.substringBeforeLast('.', trimmed)
+        return (if (stem.isNotEmpty()) stem else trimmed).lowercase()
+    }
+
+    fun isDuplicate(name: String, existingNormalized: Set<String>): Boolean =
+        normalize(name) in existingNormalized || name.trim().lowercase() in existingNormalized
+
+    fun existingSet(names: Iterable<String>): Set<String> = buildSet {
+        for (n in names) {
+            val trimmed = n.trim().lowercase()
+            if (trimmed.isNotEmpty()) {
+                add(trimmed)
+                add(normalize(n))
+            }
+        }
+    }
+
+    /** Counts how many items strictly after [index] in [incomingNames] also match [existingNormalized]. */
+    fun remainingDuplicatesAfter(index: Int, incomingNames: List<String>, existingNormalized: Set<String>): Int {
+        var count = 0
+        for (j in (index + 1) until incomingNames.size) {
+            if (isDuplicate(incomingNames[j], existingNormalized)) count++
+        }
+        return count
+    }
+}
+
+/** User response to a password-protected archive prompt (flow 1). */
+sealed interface ArchivePasswordDecision {
+    data class Submit(val password: String) : ArchivePasswordDecision
+    /** "I don't know it": skip this archive and continue importing the remaining files. */
+    data object SkipUnknown : ArchivePasswordDecision
+    data object Cancel : ArchivePasswordDecision
+}
+
+/** Detects encrypted standard `.zip` archives by inspecting local file header general purpose bit 0. */
+object ZipEncryptionDetector {
+    private const val LOCAL_HEADER_SIG_0: Byte = 0x50 // 'P'
+    private const val LOCAL_HEADER_SIG_1: Byte = 0x4B // 'K'
+    private const val LOCAL_HEADER_SIG_2: Byte = 0x03
+    private const val LOCAL_HEADER_SIG_3: Byte = 0x04
+
+    fun isPasswordProtectedZip(file: java.io.File): Boolean {
+        if (!file.isFile || !file.name.lowercase().endsWith(".zip")) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val head = ByteArray(30)
+                val read = input.read(head)
+                if (read < 8) false else isPasswordProtectedZipBytes(head.copyOf(read))
+            }
+        }.getOrDefault(false)
+    }
+
+    fun isPasswordProtectedZipBytes(bytes: ByteArray): Boolean {
+        if (bytes.size < 8) return false
+        if (bytes[0] != LOCAL_HEADER_SIG_0 ||
+            bytes[1] != LOCAL_HEADER_SIG_1 ||
+            bytes[2] != LOCAL_HEADER_SIG_2 ||
+            bytes[3] != LOCAL_HEADER_SIG_3
+        ) {
+            return false
+        }
+        val flags = (bytes[6].toInt() and 0xFF) or ((bytes[7].toInt() and 0xFF) shl 8)
+        return (flags and 0x0001) != 0
+    }
+}
+
+/** Primary action shown on the active import banner: Decide when paused for user input, else Show progress. */
+enum class ImportBannerAction { ShowProgress, Decide }
+
+/** Snapshot of an in-progress import for the app-level progress banner (flow 1). */
+data class ActiveImportBannerState(
+    val progress: ImportProgress,
+    val needsDecision: Boolean,
+    val stopping: Boolean = false,
+) {
+    val action: ImportBannerAction
+        get() = if (needsDecision) ImportBannerAction.Decide else ImportBannerAction.ShowProgress
 }

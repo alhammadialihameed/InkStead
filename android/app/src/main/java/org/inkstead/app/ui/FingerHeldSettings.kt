@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
@@ -40,6 +42,32 @@ import org.inkstead.app.editor.behaviorLabel
 import org.inkstead.app.inktools.FingerModifiers
 import org.inkstead.app.inktools.InkToolsBridge
 
+/** Device preference for showing the held-finger pen hint chip on the page (flow 12). */
+object FingerHintPrefs {
+    const val KEY = "gestures.showFingerChip"
+    private const val PREFS = "inkstead"
+
+    var showHint by mutableStateOf(true)
+        private set
+
+    fun load(context: Context) = load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+
+    fun save(context: Context, show: Boolean) = save(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), show)
+
+    fun load(prefs: SharedPreferences) {
+        showHint = prefs.getBoolean(KEY, true)
+    }
+
+    fun save(prefs: SharedPreferences, show: Boolean) {
+        showHint = show
+        prefs.edit().putBoolean(KEY, show).apply()
+    }
+
+    internal fun setForTest(show: Boolean) {
+        showHint = show
+    }
+}
+
 /**
  * Settings → Pen and handwriting → Finger held (PEN-31, flow 12 settings A1): one switch for the
  * feature, then a row per tool with its second behavior; a row's menu lists what that tool can do,
@@ -47,11 +75,13 @@ import org.inkstead.app.inktools.InkToolsBridge
  */
 @Composable
 fun FingerHeldSection(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val repository = LocalInkRepository.current ?: return
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val api = remember(repository.library) { InkToolsBridge.of(repository.library) }
     var value by remember { mutableStateOf<FingerModifiers?>(null) }
+    LaunchedEffect(Unit) { FingerHintPrefs.load(context) }
     LaunchedEffect(api) { value = runCatching { repository.io { api.fingerModifiers() } }.getOrNull() ?: FingerModifiers() }
     val current = value ?: return
     fun save(next: FingerModifiers) {
@@ -123,6 +153,20 @@ fun FingerHeldSection(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    HorizontalDivider(color = ink.outline)
+                    Text(
+                        stringResource(R.string.settings_finger_when_held),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3, bottom = Spacing.s1).semantics { heading() },
+                    )
+                    SettingSwitchRow(
+                        stringResource(R.string.settings_finger_show_hint),
+                        FingerHintPrefs.showHint,
+                        { FingerHintPrefs.save(context, it) },
+                        "settingsFingerChip",
+                        detail = stringResource(R.string.settings_finger_show_hint_detail),
+                    )
                     Text(
                         stringResource(R.string.held_finger_chip_note),
                         style = MaterialTheme.typography.bodySmall,
