@@ -88,7 +88,7 @@ final class StubAIService: AIService {
     private var cardClosed = false
 
     var aiState: AIState {
-        let state: AIState = locked {
+        locked {
             // A library that chose an engine before AUD-22 keeps AI on.
             let legacy = (engines[""].map { $0.engine != .off }) ?? false
             let enabled = !managedOff && (enabledSetting ?? legacy)
@@ -100,8 +100,6 @@ final class StubAIService: AIService {
                 enabled: enabled, managedOff: managedOff, features: features,
                 waitingForModel: enabled && !ready, showCard: !enabled && !managedOff && !cardClosed)
         }
-        AIWritingTools.update(state)
-        return state
     }
 
     func setAIEnabled(_ on: Bool) throws {
@@ -109,17 +107,17 @@ final class StubAIService: AIService {
             if on && managedOff { throw AIFailure.blocked("AI features are turned off on this device") }
             enabledSetting = on
         }
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
         locked { switches[feature] = on }
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func setManagedOff(_ off: Bool) {
         locked { managedOff = off }
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func closeAICard() throws {

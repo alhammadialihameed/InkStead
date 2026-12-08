@@ -125,7 +125,7 @@ struct InkBarButtonStyle: ButtonStyle {
             // As the Button page: pressed scales with the colors unchanged.
             .opacity(isEnabled ? 1 : 0.5)
             .scaleEffect(configuration.isPressed && !InkMotion.isReduced ? 0.97 : 1)
-            .animation(InkMotion.movement(Tokens.Motion.crossfade), value: configuration.isPressed)
+            .inkAnimation(Tokens.Motion.crossfade, value: configuration.isPressed)
     }
 }
 

@@ -311,29 +311,28 @@ final class CoreAIService: AIService {
 
     init(_ assistant: AiAssistant) {
         self.assistant = assistant
+        AIWritingTools.update(AIState(assistant.aiState()))
     }
 
     // MARK: AUD-22 switches
 
     var aiState: AIState {
-        let state = AIState(assistant.aiState())
-        AIWritingTools.update(state)
-        return state
+        AIState(assistant.aiState())
     }
 
     func setAIEnabled(_ on: Bool) throws {
         try ai { try assistant.setAiEnabled(on: on) }
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
         try ai { try assistant.setFeatureSwitch(feature: feature.core, on: on) }
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func setManagedOff(_ off: Bool) {
         assistant.setManagedOff(off: off)
-        _ = aiState
+        AIWritingTools.update(aiState)
     }
 
     func closeAICard() throws {

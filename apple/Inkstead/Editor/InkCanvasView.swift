@@ -1802,7 +1802,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func objectElements(rtl: Bool) -> [UIAccessibilityElement] {
         if let cached = objectAXElements, cached.bounds == bounds, cached.rtl == rtl { return cached.elements }
         let elements = Perf.measure("accessibility: page objects") { () -> [UIAccessibilityElement] in
-            let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
+            // Selected objects live in `hiddenIDs` only so the dry layer doesn't draw them under the
+            // floating selection layer; they are still on the page for VoiceOver.
+            let items = objects.values.filter { !erasedPreview.contains($0.id) && renderContext.editingObject != $0.id }.compactMap { object -> (CGRect, PageObjectDescription)? in
                 if let video = PageVideo(object) {
                     // "Video, 12:14, <title>" (PAG-27).
                     return (object.rect.offsetBy(dx: -origin.x, dy: -origin.y), PageObjectDescription(label: video.accessibilityLabel, isImage: true))

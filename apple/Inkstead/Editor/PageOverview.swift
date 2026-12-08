@@ -325,7 +325,7 @@ private struct OverviewTile: View {
                                 .foregroundStyle(isSelected ? colors.accent : colors.onSurfaceMuted)
                                 .background(Circle().fill(colors.surface).padding(2))
                                 .padding(Tokens.Spacing.s2)
-                                .transition(.scale.combined(with: .opacity))
+                                .transition(.inkPop())
                                 .accessibilityHidden(true)
                         }
                     }
