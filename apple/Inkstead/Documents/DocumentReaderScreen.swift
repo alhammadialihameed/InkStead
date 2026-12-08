@@ -305,7 +305,7 @@ struct PDFReaderScreen: View {
             password = ""
             passwordFocused = true
             if !(systemReduceMotion || appReduceMotion) {
-                withAnimation(.linear(duration: 0.3)) { shakes += 1 }
+                withInkAnimation(Tokens.Motion.popover) { shakes += 1 }
             }
             return
         }

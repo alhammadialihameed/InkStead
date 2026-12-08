@@ -80,7 +80,8 @@ final class AITests: XCTestCase {
         XCTAssertFalse(service.localAvailable)
         XCTAssertNil(service.localModelDownload("none"))
         XCTAssertThrowsError(try service.deleteLocalModel("none"))
-        // The question index still builds without an embedding model.
+        // The question index still builds without an embedding model once AI is on.
+        try service.setAIEnabled(true)
         XCTAssertNoThrow(try service.updateIndex())
     }
 

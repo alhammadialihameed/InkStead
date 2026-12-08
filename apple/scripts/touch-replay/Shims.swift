@@ -6,3 +6,4 @@ import Foundation
 
 enum CanvasL10n { static func tr(_ s: String) -> String { s } }
 enum PalmSize { case small, medium, large }
+enum TestSwitches { static func has(_ name: String) -> Bool { false } }

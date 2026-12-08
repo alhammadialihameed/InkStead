@@ -504,8 +504,7 @@ struct PhoneToolBar: View {
                 fanItem(pair.0)
                     // `position` is mirrored right to left; the point is not, so it is mirrored back.
                     .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - pair.1.x, y: pair.1.y) : pair.1)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity)
-                        .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
+                    .transition(.inkPop())
             }
             // f12_fan_phone: over the tool in hand, what a second tap does.
             if let active = zip(fan, spots).first(where: { isActive($0.0) }) {
@@ -519,7 +518,7 @@ struct PhoneToolBar: View {
                     .fixedSize()
                     .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - spot.x, y: spot.y) : spot)
                     .accessibilityHidden(true)
-                    .transition(.opacity)
+                    .transition(.inkFade)
             }
         }
         .frame(width: barWidth, height: 1, alignment: .topLeading)

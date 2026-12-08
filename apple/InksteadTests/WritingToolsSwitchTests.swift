@@ -36,9 +36,11 @@ final class WritingToolsSwitchTests: XCTestCase {
         view.followAIWritingTools()
         XCTAssertEqual(view.writingToolsBehavior, .none)
         turn(true)
-        // The change is posted on the main queue.
+        // The change is posted on the main queue and delivered to the observer on OperationQueue.main.
         let changed = expectation(description: "switch")
-        DispatchQueue.main.async { changed.fulfill() }
+        DispatchQueue.main.async {
+            OperationQueue.main.addOperation { changed.fulfill() }
+        }
         wait(for: [changed], timeout: 1)
         XCTAssertEqual(view.writingToolsBehavior, .default)
     }
