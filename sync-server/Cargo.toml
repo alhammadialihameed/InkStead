@@ -16,21 +16,21 @@ inkstead-sync-proto = { path = "../proto" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
 base64 = "=0.22.1"
 blake3 = "=1.8.7"
-ed25519-dalek = "=2.2.0"
+ed25519-dalek = "=3.0.0"
 figment = { version = "=0.10.19", features = ["toml", "env"] }
-futures-util = { version = "=0.3.31", default-features = false, features = ["sink", "std"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "=0.3.4"
 qrcode = { version = "=0.14.1", default-features = false }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
-sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio", "sqlite"] }
+serde_json = "=1.0.157"
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs", "io-util"] }
 tokio-util = { version = "=0.7.16", features = ["io"] }
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "env-filter", "ansi"] }
 
 [dev-dependencies]
-ed25519-dalek = "=2.2.0"
+ed25519-dalek = "=3.0.0"
 reqwest = { version = "=0.12.28", default-features = false, features = ["json"] }
 tempfile = "=3.27.0"
 tokio-tungstenite = "=0.28.0"

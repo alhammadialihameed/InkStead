@@ -156,8 +156,11 @@ CREATE INDEX join_requests_space ON join_requests (space_id);
 "#,
 ];
 
-const INVITE_COLUMNS: &str =
-    "invite_id, space_id, role, created_by, expires_at, max_uses, uses, confirm";
+macro_rules! invite_columns {
+    () => {
+        "invite_id, space_id, role, created_by, expires_at, max_uses, uses, confirm"
+    };
+}
 
 fn invite_row(row: &sqlx::sqlite::SqliteRow) -> SpaceInvite {
     SpaceInvite {
@@ -172,8 +175,11 @@ fn invite_row(row: &sqlx::sqlite::SqliteRow) -> SpaceInvite {
     }
 }
 
-const REQUEST_COLUMNS: &str =
-    "request_id, invite_id, space_id, person_id, sealed, created_at, accepted, answer";
+macro_rules! request_columns {
+    () => {
+        "request_id, invite_id, space_id, person_id, sealed, created_at, accepted, answer"
+    };
+}
 
 fn request_row(row: &sqlx::sqlite::SqliteRow) -> JoinRequestRow {
     JoinRequestRow {
@@ -261,7 +267,7 @@ impl SqliteStore {
         }
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
             let mut tx = self.writer.begin().await?;
-            sqlx::raw_sql(sql).execute(&mut *tx).await?;
+            sqlx::raw_sql(*sql).execute(&mut *tx).await?;
             sqlx::query("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)")
                 .bind((i + 1).to_string())
                 .execute(&mut *tx)
@@ -556,21 +562,18 @@ impl SqliteStore {
 
     async fn delete_space_impl(&self, space_id: &[u8]) -> StoreResult<()> {
         let mut tx = self.writer.begin().await?;
-        for table in [
-            "log",
-            "snapshots",
-            "keyboxes",
-            "membership",
-            "members",
-            "blobs",
-            "space_invites",
-            "join_requests",
-            "spaces",
+        for stmt in [
+            "DELETE FROM log WHERE space_id = ?",
+            "DELETE FROM snapshots WHERE space_id = ?",
+            "DELETE FROM keyboxes WHERE space_id = ?",
+            "DELETE FROM membership WHERE space_id = ?",
+            "DELETE FROM members WHERE space_id = ?",
+            "DELETE FROM blobs WHERE space_id = ?",
+            "DELETE FROM space_invites WHERE space_id = ?",
+            "DELETE FROM join_requests WHERE space_id = ?",
+            "DELETE FROM spaces WHERE space_id = ?",
         ] {
-            sqlx::query(&format!("DELETE FROM {table} WHERE space_id = ?"))
-                .bind(space_id)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(stmt).bind(space_id).execute(&mut *tx).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -1237,8 +1240,10 @@ impl Store for SqliteStore {
         now: i64,
     ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>> {
         Box::pin(async move {
-            Ok(sqlx::query(&format!(
-                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses"
+            Ok(sqlx::query(concat!(
+                "SELECT ",
+                invite_columns!(),
+                " FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses"
             ))
             .bind(invite_id)
             .bind(now)
@@ -1253,8 +1258,10 @@ impl Store for SqliteStore {
         invite_id: &'a [u8],
     ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>> {
         Box::pin(async move {
-            Ok(sqlx::query(&format!(
-                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL"
+            Ok(sqlx::query(concat!(
+                "SELECT ",
+                invite_columns!(),
+                " FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL"
             ))
             .bind(invite_id)
             .fetch_optional(&self.reader)
@@ -1269,8 +1276,10 @@ impl Store for SqliteStore {
         now: i64,
     ) -> BoxFut<'a, StoreResult<Vec<SpaceInvite>>> {
         Box::pin(async move {
-            Ok(sqlx::query(&format!(
-                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE space_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses ORDER BY created_at"
+            Ok(sqlx::query(concat!(
+                "SELECT ",
+                invite_columns!(),
+                " FROM space_invites WHERE space_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses ORDER BY created_at"
             ))
             .bind(space_id)
             .bind(now)
@@ -1361,8 +1370,10 @@ impl Store for SqliteStore {
         request_id: &'a [u8],
     ) -> BoxFut<'a, StoreResult<Option<JoinRequestRow>>> {
         Box::pin(async move {
-            Ok(sqlx::query(&format!(
-                "SELECT {REQUEST_COLUMNS} FROM join_requests WHERE request_id = ?"
+            Ok(sqlx::query(concat!(
+                "SELECT ",
+                request_columns!(),
+                " FROM join_requests WHERE request_id = ?"
             ))
             .bind(request_id)
             .fetch_optional(&self.reader)
@@ -1376,8 +1387,10 @@ impl Store for SqliteStore {
         space_id: &'a [u8],
     ) -> BoxFut<'a, StoreResult<Vec<JoinRequestRow>>> {
         Box::pin(async move {
-            Ok(sqlx::query(&format!(
-                "SELECT {REQUEST_COLUMNS} FROM join_requests WHERE space_id = ? AND answered_at IS NULL ORDER BY created_at"
+            Ok(sqlx::query(concat!(
+                "SELECT ",
+                request_columns!(),
+                " FROM join_requests WHERE space_id = ? AND answered_at IS NULL ORDER BY created_at"
             ))
             .bind(space_id)
             .fetch_all(&self.reader)

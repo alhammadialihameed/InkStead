@@ -338,6 +338,8 @@ struct Pending {
 const PENDING_FILE: &str = "backup-pending.json";
 
 /// The recipient, the wrapped identity and the wrapped recovery identity.
+// Classic age::x25519 keys are kept so existing encrypted backups stay readable.
+#[allow(deprecated)]
 type Keys = (age::x25519::Recipient, String, Option<String>);
 
 /// Zips the library at `root` (through `tmp`) and puts it in `place` with
@@ -482,6 +484,7 @@ pub fn back_up_closed_library(
 
 /// The keys for an encrypted backup of a closed library: the recipient the
 /// app kept, the wrapped identities from `.inkstead/keys/`.
+#[allow(deprecated)]
 fn closed_keys(root: &Path, s: &Stored) -> Result<Keys> {
     let missing =
         || Error::Sync("Open Inkstead once to make encrypted backups in the background.".into());
@@ -571,6 +574,7 @@ fn zip_err(e: zip::result::ZipError) -> Error {
 /// Writes the library at `root` into a zip at `dest`, or with `to` into a
 /// zip encrypted to that age recipient. The encrypted zip is written as a
 /// stream, so nothing of it is ever on disk unencrypted.
+#[allow(deprecated)]
 fn snapshot(root: &Path, dest: &Path, to: Option<&age::x25519::Recipient>) -> Result<()> {
     let file = fs::File::create(dest).at(dest)?;
     let out = match to {
@@ -1454,6 +1458,7 @@ mod tests {
         assert!(err.to_string().contains("not an Inkstead backup"), "{err}");
 
         // Encrypted as a stream to an age recipient, and back.
+        #[allow(deprecated)]
         let identity = age::x25519::Identity::generate();
         let enc = out.path().join("b.zip.age");
         snapshot(root.path(), &enc, Some(&identity.to_public())).unwrap();
@@ -1463,6 +1468,7 @@ mod tests {
         assert_eq!(name, lib.name());
         assert!(out.path().join("r2/Biology/Cells.md").is_file());
         // Another identity doesn't fit.
+        #[allow(deprecated)]
         let other = age::x25519::Identity::generate();
         let err = decrypt_backup(&enc, &other, &out.path().join("b3.zip")).unwrap_err();
         assert!(err.to_string().contains("does not fit"), "{err}");
@@ -1524,6 +1530,7 @@ mod tests {
         assert_eq!(names_in(&folder), before);
 
         // Only the key file of an encrypted one is there: nothing is written.
+        #[allow(deprecated)]
         let identity = age::x25519::Identity::generate();
         let keys: Keys = (
             identity.to_public(),

@@ -364,6 +364,7 @@ fn the_key_from_the_keystore_unlocks() {
     let key = d.lib.encryption_key().unwrap();
     d.lib.lock_encryption().unwrap();
     assert!(matches!(d.lib.encryption_key(), Err(Error::Locked)));
+    #[allow(deprecated)]
     let other = age::x25519::Identity::generate();
     assert!(matches!(
         d.lib

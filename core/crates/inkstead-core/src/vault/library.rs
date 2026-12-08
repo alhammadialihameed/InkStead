@@ -79,6 +79,8 @@ impl Library {
     /// encrypt to and the identity wrapped with the password and, if there
     /// is one, with the recovery code. `None` while encryption is not set
     /// up. Needs no unlocking.
+    // Classic age::x25519 keys are kept for existing library vault compatibility.
+    #[allow(deprecated)]
     pub(crate) fn backup_keys(
         &self,
     ) -> Result<Option<(age::x25519::Recipient, String, Option<String>)>> {
@@ -132,6 +134,7 @@ impl Library {
         {
             self.log().set_migration_pending(pending);
         }
+        #[allow(deprecated)]
         let recipient = setting
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
@@ -250,6 +253,7 @@ impl Library {
         if password_strength(password) < MIN_STRENGTH {
             return Err(Error::WeakPassword);
         }
+        #[allow(deprecated)]
         let identity = age::x25519::Identity::generate();
         let code = recovery_code.then(new_recovery_code);
         let setting = Setting {

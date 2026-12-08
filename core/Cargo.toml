@@ -17,7 +17,7 @@ repository = "https://github.com/inkstead/inkstead"
 [workspace.dependencies]
 inkstead-core = { path = "crates/inkstead-core" }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 thiserror = "=2.0.21"
 ulid = "=3.0.0"
 yrs = { version = "=0.28.2", features = ["sync"] }
@@ -28,19 +28,19 @@ comrak = { version = "=0.59.0", default-features = false }
 rusqlite = { version = "=0.41.0", default-features = false, features = ["bundled"] }
 unicode-normalization = "=0.1.26"
 yaml-rust2 = { version = "=0.13.0", default-features = false }
-dryoc = "=2.0.0"
+dryoc = "=2.1.1"
 similar = "=3.2.0"
-zstd = { version = "=0.14.0", default-features = false }
+zstd = { version = "=0.14.5", default-features = false }
 blake3 = { version = "=1.8.7", default-features = false, features = ["std", "pure"] }
 inkstead-sync-proto = { path = "../proto" }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
 tokio-tungstenite = { version = "=0.28.0", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
-rustls = { version = "=0.23.35", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls"] }
 futures-util = { version = "=0.3.31", default-features = false, features = ["sink", "std"] }
 # SYN-06 step 10: six words instead of a QR code (MIT or Apache-2.0).
-spake2 = "=0.4.0"
-snow = { version = "=0.10.0", default-features = false, features = ["use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
+spake2 = { version = "=0.5.0-pre.0", features = ["getrandom"] }
+snow = { version = "=0.10.3", default-features = false, features = ["use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "query"] }
 pdfium-render = { version = "=0.9.4", default-features = false, features = ["pdfium_7881", "thread_safe"] }
 png = "=0.18.1"
@@ -61,14 +61,14 @@ resvg = { version = "=0.49.0", default-features = false, features = ["text", "sy
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 chrono-tz = { version = "=0.10.4", default-features = false, features = ["std"] }
 # M4: spatial index for whiteboards, hit tests and snapping (MIT or Apache-2.0).
-rstar = "=0.13.0"
+rstar = "=0.14.0"
 # M5 speech: builds the whisper.cpp shim with the `whisper` feature.
 cc = "=1.10.0"
 # M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # M8: per-file encryption in the age format (MIT or Apache-2.0) and the
 # password strength meter (MIT).
-age = { version = "=0.11.2", default-features = false, features = ["armor"] }
+age = { version = "=0.13.0", default-features = false, features = ["armor", "legacy"] }
 zxcvbn = { version = "=3.1.1", default-features = false }
 # M7 study: FSRS-6 scheduling and on-device training (BSD-3-Clause).
 fsrs = { version = "=6.6.2", default-features = false }

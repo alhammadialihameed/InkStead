@@ -473,6 +473,7 @@ mod tests {
         let a = log("d-a");
         let b = log("d-b");
         let c = log("d-c");
+        #[allow(deprecated)]
         let identity = age::x25519::Identity::generate();
         for device in [&a, &b, &c] {
             device.vault().unlock(identity.clone()).unwrap();
