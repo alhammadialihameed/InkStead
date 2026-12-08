@@ -35,4 +35,5 @@ object SettingsRequests {
     }
 
     const val LOCATION = "location"
+    const val TRASH = "trash"
 }

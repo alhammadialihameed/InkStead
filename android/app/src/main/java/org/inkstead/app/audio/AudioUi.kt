@@ -964,6 +964,7 @@ fun RecordingsPanel(
     onImport: () -> Unit,
     onRename: (Recording) -> Unit,
     onExport: (Recording) -> Unit,
+    onExportWithTranscript: ((Recording) -> Unit)? = null,
     onWriteAlong: (Recording) -> Unit,
     onDelete: (Recording) -> Unit,
     onClose: () -> Unit,
@@ -996,6 +997,7 @@ fun RecordingsPanel(
                         onPick = { onPick(rec) },
                         onRename = { onRename(rec) },
                         onExport = { onExport(rec) },
+                        onExportWithTranscript = onExportWithTranscript?.let { exportBundle -> { exportBundle(rec) } },
                         onWriteAlong = { onWriteAlong(rec) },
                         onDelete = { onDelete(rec) },
                     )
@@ -1015,6 +1017,7 @@ private fun RecordingRow(
     onPick: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onExportWithTranscript: (() -> Unit)? = null,
     onWriteAlong: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -1056,6 +1059,13 @@ private fun RecordingRow(
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_rename)) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_export)) }, onClick = { menu = false; onExport() })
+                    if (onExportWithTranscript != null && rec.transcript != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.audio_export_with_transcript)) },
+                            onClick = { menu = false; onExportWithTranscript() },
+                            modifier = Modifier.testTag("recordingExportWithTranscript-${rec.id}"),
+                        )
+                    }
                     if (rec.isImported) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (writingAlong) R.string.audio_write_along_stop else R.string.audio_write_along)) },

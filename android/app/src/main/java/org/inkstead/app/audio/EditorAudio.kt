@@ -141,6 +141,7 @@ private sealed interface AudioDialog {
     data object MicDenied : AudioDialog
     data class OtherRecording(val title: String) : AudioDialog
     data class LowStorage(val freeMb: Long) : AudioDialog
+    data class LongRecording(val recordingId: String, val elapsedMs: Long) : AudioDialog
     data class NameMark(val atMs: Long) : AudioDialog
     data class Rename(val rec: Recording) : AudioDialog
     data class Delete(val rec: Recording) : AudioDialog
@@ -186,6 +187,23 @@ fun BoxScope.AudioOverlays(
     val player by PlayerReaders.state(0)
     var dialog by remember { mutableStateOf<AudioDialog?>(null) }
     var exporting by remember { mutableStateOf<Recording?>(null) }
+    var exportingBundle by remember { mutableStateOf<Recording?>(null) }
+    val longGuard = remember { LongRecordingGuard() }
+    LaunchedEffect(live?.id, live?.paused) {
+        val current = live
+        if (current == null) {
+            longGuard.reset()
+            return@LaunchedEffect
+        }
+        while (!current.paused) {
+            val elapsed = current.elapsedAt(AudioRecorder.now())
+            if (longGuard.shouldPrompt(current.id, elapsed, current.paused)) {
+                dialog = AudioDialog.LongRecording(current.id, elapsed)
+                break
+            }
+            kotlinx.coroutines.delay(1_000L)
+        }
+    }
 
     fun start() {
         if (audio.startRecording()) {
@@ -236,6 +254,11 @@ fun BoxScope.AudioOverlays(
         val rec = exporting
         exporting = null
         if (uri != null && rec != null) audio.export(rec, uri)
+    }
+    val bundleExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        val rec = exportingBundle
+        exportingBundle = null
+        if (uri != null && rec != null) audio.exportWithTranscript(rec, uri)
     }
     audio.onImport = { importer.launch(arrayOf("audio/*")) }
 
@@ -339,6 +362,15 @@ fun BoxScope.AudioOverlays(
                     onImport = { audio.onImport() },
                     onRename = { r -> dialog = AudioDialog.Rename(r) },
                     onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
+                    onExportWithTranscript = if (audio.speech != null) {
+                        { r ->
+                            exportingBundle = r
+                            val safe = r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Recording" }
+                            bundleExporter.launch("$safe.zip")
+                        }
+                    } else {
+                        null
+                    },
                     onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
                     onDelete = { r -> dialog = AudioDialog.Delete(r) },
                     onClose = { audio.listOpen = false },
@@ -526,8 +558,54 @@ fun BoxScope.AudioOverlays(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_low_storage_title)) },
             text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
-            confirmButton = { InkButton(stringResource(R.string.audio_record_anyway), { dialog = null; start() }, style = InkButtonStyle.Quiet) },
-            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    InkButton(
+                        stringResource(R.string.storage_free_up_space),
+                        {
+                            dialog = null
+                            val freed = StorageSpaceHelper.clearSafeCaches(context.cacheDir)
+                            if (freed > 0L) {
+                                audio.show(uiResources.getString(R.string.storage_freed_toast, android.text.format.Formatter.formatShortFileSize(context, freed)))
+                            }
+                            org.inkstead.app.ui.SettingsRequests.openPage(org.inkstead.app.ui.SettingsRequests.TRASH)
+                        },
+                        modifier = Modifier.testTag("lowStorageFreeSpace"),
+                    )
+                    InkButton(stringResource(R.string.audio_record_anyway), { dialog = null; start() }, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet)
+                }
+            },
+        )
+        is AudioDialog.LongRecording -> InkAlertDialog(
+            onDismissRequest = {
+                longGuard.keepGoing(d.recordingId)
+                dialog = null
+            },
+            title = { Text(stringResource(R.string.audio_long_recording_title)) },
+            text = { Text(stringResource(R.string.audio_long_recording_text, audio.time(d.elapsedMs))) },
+            confirmButton = {
+                InkButton(
+                    stringResource(R.string.audio_keep_going),
+                    {
+                        longGuard.keepGoing(d.recordingId)
+                        dialog = null
+                    },
+                    modifier = Modifier.testTag("longRecordingKeepGoing"),
+                )
+            },
+            dismissButton = {
+                InkButton(
+                    stringResource(R.string.audio_stop_recording),
+                    {
+                        dialog = null
+                        audio.recCardOpen = false
+                        AudioRecorder.stop()
+                    },
+                    style = InkButtonStyle.Danger,
+                    modifier = Modifier.testTag("longRecordingStop"),
+                )
+            },
         )
         // `f5_rec_name_mark`: "Marked at 12:48", a Name field, Rename (off while empty).
         is AudioDialog.NameMark -> TextDialog(

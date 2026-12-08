@@ -356,7 +356,15 @@ private fun AppFrameBody(
     LaunchedEffect(SettingsRequests.page) {
         val page = SettingsRequests.page ?: return@LaunchedEffect
         SettingsRequests.consumePage()
-        if (page == SettingsRequests.LOCATION) showLocation = true else syncCode = page
+        when (page) {
+            SettingsRequests.LOCATION -> showLocation = true
+            SettingsRequests.TRASH -> {
+                showSettings = false
+                workspace.shown = false
+                placeCode = Place.Trash.encode()
+            }
+            else -> syncCode = page
+        }
     }
     // Settings › Backup (M8).
     var showBackup by rememberSaveable { mutableStateOf(false) }
@@ -923,6 +931,13 @@ private fun AppFrameBody(
     }
     val switcher: @Composable () -> Unit = {
         if (showSwitcher) {
+            val aiEnabled = remember(repository.revision) {
+                runCatching {
+                    val svc = org.inkstead.app.ai.AiBridge.support?.service(repository.library) ?: return@runCatching false
+                    svc.aiState.shows(org.inkstead.app.ai.AiSwitch.Summaries) &&
+                        svc.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+                }.getOrDefault(false)
+            }
             QuickSwitcher(
                 repository = repository,
                 onDismiss = {
@@ -947,6 +962,50 @@ private fun AppFrameBody(
                             .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
                     }
                 },
+                onSearchEverywhere = { q ->
+                    showSwitcher = false
+                    besideFrom = null
+                    search.query = q
+                    go(Place.Search)
+                },
+                onCommand = { cmd ->
+                    showSwitcher = false
+                    besideFrom = null
+                    when (cmd) {
+                        org.inkstead.app.library.QuickSwitcherCommand.DarkTheme -> {
+                            settings.updateTheme(if (dark) ThemeChoice.Light else ThemeChoice.Dark)
+                        }
+                        org.inkstead.app.library.QuickSwitcherCommand.ExportPdf -> {
+                            val activePath = workspace.workspace.activeTab?.path
+                            if (activePath != null) {
+                                scope.launch {
+                                    val item = runCatching {
+                                        repository.io { quickSwitch(activePath.substringAfterLast('/'), 10).firstOrNull { it.path == activePath } }
+                                    }.getOrNull()
+                                    if (item != null) {
+                                        open(item)
+                                    }
+                                    snackbar.showSnackbar(uiResources.getString(R.string.switcher_cmd_export_pdf_ready))
+                                }
+                            } else {
+                                scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.switcher_cmd_open_doc_first)) }
+                            }
+                        }
+                        org.inkstead.app.library.QuickSwitcherCommand.StartRecording -> {
+                            org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
+                            go(Place.VoiceNotes)
+                        }
+                        org.inkstead.app.library.QuickSwitcherCommand.SummarizeNotebook -> {
+                            val activePath = workspace.workspace.activeTab?.path
+                            if (activePath != null) {
+                                scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.switcher_cmd_summarize_ready)) }
+                            } else {
+                                scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.switcher_cmd_open_notebook_first)) }
+                            }
+                        }
+                    }
+                },
+                aiEnabled = aiEnabled,
             )
         }
     }

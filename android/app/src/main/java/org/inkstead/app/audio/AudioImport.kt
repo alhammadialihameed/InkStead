@@ -194,6 +194,40 @@ object AudioImport {
             ?: throw ImportException("Cannot write the file")
     }
 
+    /** Writes a ZIP bundle containing the audio file and its transcript text (flow 5 `5:transcript-export`). */
+    fun writeTranscriptBundle(
+        audioFile: File,
+        audioEntryName: String,
+        transcriptText: String,
+        transcriptEntryName: String,
+        out: java.io.OutputStream,
+    ) {
+        if (!audioFile.isFile) throw ImportException("The recording is not on this device")
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry(audioEntryName))
+            audioFile.inputStream().use { it.copyTo(zip, 1 shl 16) }
+            zip.closeEntry()
+            zip.putNextEntry(java.util.zip.ZipEntry(transcriptEntryName))
+            zip.write(transcriptText.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+    }
+
+    /** Exports a recording together with its transcript as one ZIP archive to [uri]. */
+    fun exportWithTranscript(
+        context: Context,
+        audioPath: String,
+        audioEntryName: String,
+        transcriptText: String,
+        transcriptEntryName: String,
+        uri: Uri,
+    ) {
+        val file = File(audioPath)
+        context.contentResolver.openOutputStream(uri, "w")?.use { out ->
+            writeTranscriptBundle(file, audioEntryName, transcriptText, transcriptEntryName, out)
+        } ?: throw ImportException("Cannot write the file")
+    }
+
     private fun displayName(context: Context, uri: Uri): String? =
         runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->

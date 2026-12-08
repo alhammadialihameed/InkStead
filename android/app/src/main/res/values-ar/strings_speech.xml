@@ -54,7 +54,7 @@
     <string name="speech_open_settings">افتح الإعدادات</string>
     <string name="speech_failed">فشل التفريغ</string>
     <string name="speech_failed_reason">فشل التفريغ: %1$s</string>
-    <string name="speech_language_auto">اكتشاف تلقائي</string>
+    <string name="speech_language_auto">اكتشاف لكل مقطع</string>
     <string name="speech_settings_voice">الملاحظات الصوتية</string>
     <string name="speech_settings_transcription">التفريغ</string>
     <string name="speech_settings_models">نماذج الكلام</string>

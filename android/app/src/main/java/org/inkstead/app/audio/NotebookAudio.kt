@@ -466,6 +466,35 @@ class NotebookAudio(
         }
     }
 
+    /** Exports the recording and its Markdown transcript together as one ZIP archive (flow 5). */
+    fun exportWithTranscript(rec: Recording, uri: android.net.Uri) {
+        val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
+        val speechLib = speech ?: run {
+            show(context.getString(R.string.audio_export_no_transcript))
+            return
+        }
+        val safeTitle = rec.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Recording" }
+        val audioLibPath = org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec)
+        val pauseMs = org.inkstead.app.speech.SpeechPrefs(context).load().pauseMs
+        background({
+            val transcript = speechLib.exportTranscript(audioLibPath, org.inkstead.app.speech.TranscriptFormat.Markdown, pauseMs)
+            AudioImport.exportWithTranscript(
+                context = context,
+                audioPath = path,
+                audioEntryName = "$safeTitle.${rec.ext}",
+                transcriptText = transcript,
+                transcriptEntryName = "$safeTitle.md",
+                uri = uri,
+            )
+        }) { result ->
+            show(
+                context.getString(
+                    if (result.isSuccess) R.string.audio_exported_with_transcript else R.string.audio_export_no_transcript,
+                ),
+            )
+        }
+    }
+
     fun nameMark(atMs: Long, label: String) {
         AudioRecorder.nameMark(atMs, label.trim())
     }

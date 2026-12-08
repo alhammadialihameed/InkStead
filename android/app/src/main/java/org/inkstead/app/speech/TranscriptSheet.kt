@@ -214,6 +214,7 @@ private fun ColumnScope.TranscriptBody(
     var naming by remember { mutableStateOf<TranscriptSpeaker?>(null) }
     var cueMenu by remember { mutableStateOf<TranscriptCue?>(null) }
     var exportMenu by remember { mutableStateOf(false) }
+    var retranscribeOpen by remember { mutableStateOf(false) }
     var speakerLabels by remember { mutableStateOf(false) }
     LaunchedEffect(lib) { speakerLabels = withContext(Dispatchers.IO) { runCatching { lib.speakerLabelsAvailable }.getOrDefault(false) } }
 
@@ -328,6 +329,11 @@ private fun ColumnScope.TranscriptBody(
                     )
                     androidx.compose.material3.HorizontalDivider(color = ink.outline)
                     DropdownMenuItem(text = { Text(stringResource(R.string.voice_transcribe_again)) }, onClick = { exportMenu = false; queue(again = true) })
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.speech_retranscribe_with_options)) },
+                        onClick = { exportMenu = false; retranscribeOpen = true },
+                        modifier = Modifier.testTag("transcriptRetranscribeOptions"),
+                    )
                     if (speakerLabels) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.speech_set_speakers)) },
@@ -400,7 +406,15 @@ private fun ColumnScope.TranscriptBody(
         }
     }
 
-    Status(job, t, percent, heldBack, onTranscribe = { queue(again = it) }, onStop = { j -> SpeechQueue.cancel(j) })
+    Status(
+        job = job,
+        transcript = t,
+        percent = percent,
+        heldBack = heldBack,
+        onTranscribe = { queue(again = it) },
+        onStop = { j -> SpeechQueue.cancel(j) },
+        onChangeModelOrLanguage = { retranscribeOpen = true },
+    )
 
     // The search field stays under the head while there are passages (flow 5).
     if (t != null && t.cues.isNotEmpty()) {
@@ -567,6 +581,22 @@ private fun ColumnScope.TranscriptBody(
                 show(context.resources.getQuantityString(R.plurals.transcript_renamed, parts, parts))
             }
         }
+    }
+    if (retranscribeOpen) {
+        RetranscribeDialog(
+            lib = lib,
+            initialModel = t?.model?.ifEmpty { settings.model } ?: settings.model,
+            initialLanguage = t?.lang?.ifEmpty { settings.language } ?: settings.language,
+            onDismiss = { retranscribeOpen = false },
+            onConfirm = { chosenModel, chosenLang ->
+                retranscribeOpen = false
+                SpeechQueue.queue(
+                    audio,
+                    settings.jobOptions(again = true, lang = chosenLang, model = chosenModel),
+                    user = true,
+                )
+            },
+        )
     }
 }
 
@@ -743,7 +773,15 @@ private fun SelectionFooter(passages: Int, onInsert: (() -> Unit)?, onCopy: (() 
 }
 
 @Composable
-private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, heldBack: Boolean, onTranscribe: (again: Boolean) -> Unit, onStop: (SpeechJob) -> Unit) {
+private fun Status(
+    job: SpeechJob?,
+    transcript: Transcript?,
+    percent: Int?,
+    heldBack: Boolean,
+    onTranscribe: (again: Boolean) -> Unit,
+    onStop: (SpeechJob) -> Unit,
+    onChangeModelOrLanguage: () -> Unit,
+) {
     val ink = LocalInkColors.current
     val card = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).clip(RoundedCornerShape(14.dp))
     when {
@@ -784,7 +822,7 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
             primaryLabel = stringResource(R.string.voice_transcribe_again),
             onPrimary = { onTranscribe(true) },
             quietLabel = stringResource(R.string.transcript_change_model),
-            onQuiet = { SettingsRequests.open() },
+            onQuiet = onChangeModelOrLanguage,
             modifier = Modifier.testTag("transcriptNoSpeech"),
         )
         job != null && job.state == SpeechJobState.Failed -> Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2)) {
@@ -805,7 +843,7 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
             Text(stringResource(R.string.transcript_none), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(horizontal = 18.dp)) {
                 InkButton(stringResource(R.string.transcript_transcribe), { onTranscribe(false) }, modifier = Modifier.testTag("transcribe"))
-                InkButton(stringResource(R.string.transcript_change_model), { SettingsRequests.open() }, style = InkButtonStyle.Secondary)
+                InkButton(stringResource(R.string.transcript_change_model), onChangeModelOrLanguage, style = InkButtonStyle.Secondary)
             }
         }
         transcript != null && transcript.filtered > 0 -> Text(

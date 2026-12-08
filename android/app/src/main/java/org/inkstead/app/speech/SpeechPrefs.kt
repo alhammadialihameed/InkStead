@@ -72,7 +72,12 @@ data class SpeechSettings(
     /** Notebook recordings are transcribed by themselves after Stop. */
     val afterRecording: Boolean get() = afterStop == AfterStop.Always
 
-    fun jobOptions(again: Boolean = false, lang: String = language, speakersOnly: Boolean = false): SpeechJobOptions =
+    fun jobOptions(
+        again: Boolean = false,
+        lang: String = language,
+        model: String = this.model,
+        speakersOnly: Boolean = false,
+    ): SpeechJobOptions =
         SpeechJobOptions(
             lang = lang,
             model = model,

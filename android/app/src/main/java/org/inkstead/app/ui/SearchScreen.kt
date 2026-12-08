@@ -86,8 +86,10 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.QuickSwitcherCommand
 import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SavedSearchHelper
+import org.inkstead.app.library.SearchFilterMatcher
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.Snippets
 import org.inkstead.app.library.SwitcherRows
@@ -182,11 +184,17 @@ fun SearchScreen(
     var editingSaved by remember { mutableStateOf<SavedSearch?>(null) }
     var savedMenuId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    // The library's tags with their counts, for the Tag filter.
+    // The library's tags with their counts, for the Tag filter, plus item metadata for Date/Color filters.
     var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
+    var itemMeta by remember { mutableStateOf<Map<String, LibraryItem>>(emptyMap()) }
+    var folderColors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(repository.revision) {
         tags = runCatching { repository.io { tags() } }.getOrDefault(emptyList())
         savedSearches = runCatching { repository.io { savedSearches() } }.getOrDefault(emptyList())
+        val items = runCatching { repository.io { quickSwitch("", 500) } }.getOrDefault(emptyList())
+        itemMeta = items.associateBy { it.path }
+        folderColors = items.filter { it.kind == org.inkstead.app.library.ItemKind.Folder && !it.color.isNullOrEmpty() }
+            .associate { it.path to it.color!! }
     }
     val focus = remember { FocusRequester() }
     // The field keeps its own selection; coming back to Search puts the cursor at the end.
@@ -207,11 +215,20 @@ fun SearchScreen(
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
+        val coreQuery = SearchSyntax.coreQuery(query)
         results = runCatching {
             repository.io {
-                // A word on a scanned notebook page opens that page, boxed.
-                SearchMathBridge.search?.search(this)?.searchAll(query, SEARCH_LIMIT)?.placedOnPages(repository::fileOf)
-                    ?: SourceResults.fromTextHits(search(query, SEARCH_LIMIT))
+                if (coreQuery.isBlank() && SearchSyntax.hasClientFilters(query)) {
+                    val items = quickSwitch("", SEARCH_LIMIT).filter { it.kind != org.inkstead.app.library.ItemKind.Folder }
+                    SourceResults(
+                        hits = items.map { SourceHit(it.path, it.name, it.kind, HitSource.Title, "") },
+                        pendingPages = 0,
+                    )
+                } else {
+                    // A word on a scanned notebook page opens that page, boxed.
+                    SearchMathBridge.search?.search(this)?.searchAll(coreQuery, SEARCH_LIMIT)?.placedOnPages(repository::fileOf)
+                        ?: SourceResults.fromTextHits(search(coreQuery, SEARCH_LIMIT))
+                }
             }
         }.getOrDefault(SourceResults.Empty)
         // A refresh for pages that finished keeps the items opened with "N more".
@@ -233,7 +250,16 @@ fun SearchScreen(
             fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
         )
         val found = results
-        val all = found?.hits.orEmpty()
+        val all = found?.hits.orEmpty().filter { hit ->
+            SearchFilterMatcher.matches(
+                path = hit.path,
+                title = hit.title,
+                isTitleHit = hit.source == HitSource.Title,
+                item = itemMeta[hit.path],
+                folderColors = folderColors,
+                query = query,
+            )
+        }
         val shown = state.tab.filter(all)
         // Source, Kind, Folder and Tag (R8/R9): menu chips on a wide screen, one Filters sheet on a phone.
         SearchFilters(
@@ -692,6 +718,9 @@ fun QuickSwitcher(
     onDismiss: () -> Unit,
     onOpen: (LibraryItem) -> Unit,
     onCreate: (String) -> Unit,
+    onSearchEverywhere: (String) -> Unit = {},
+    onCommand: (QuickSwitcherCommand) -> Unit = {},
+    aiEnabled: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var field by remember { mutableStateOf(TextFieldValue("", TextRange.Zero)) }
@@ -707,13 +736,22 @@ fun QuickSwitcher(
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    // Rows: the matches, then "Create note" when no note has exactly that name.
-    val rows = SwitcherRows.rows(query, results)
+    val commandLabels = mapOf(
+        QuickSwitcherCommand.DarkTheme to stringResource(R.string.switcher_cmd_dark_theme),
+        QuickSwitcherCommand.ExportPdf to stringResource(R.string.switcher_cmd_export_pdf),
+        QuickSwitcherCommand.StartRecording to stringResource(R.string.switcher_cmd_start_recording),
+        QuickSwitcherCommand.SummarizeNotebook to stringResource(R.string.switcher_cmd_summarize_notebook),
+    )
+
+    // Rows: the matches, Create note, Search everywhere for "…", and matching commands.
+    val rows = SwitcherRows.rows(query, results, aiEnabled = aiEnabled, commandLabels = commandLabels)
     val rowCount = rows.size
     fun activate(index: Int) {
         when (val row = rows.getOrNull(index)) {
             is SwitcherRows.Row.Open -> onOpen(row.item)
             is SwitcherRows.Row.Create -> onCreate(row.name)
+            is SwitcherRows.Row.SearchEverywhere -> onSearchEverywhere(row.query)
+            is SwitcherRows.Row.Command -> onCommand(row.command)
             null -> Unit
         }
     }
@@ -770,6 +808,22 @@ fun QuickSwitcher(
                                 highlighted = selected == index,
                                 onClick = { activate(index) },
                             )
+                            is SwitcherRows.Row.SearchEverywhere -> SwitcherRow(
+                                icon = R.drawable.ic_search,
+                                title = stringResource(R.string.switcher_search_everywhere, isolate(row.query)),
+                                detail = null,
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
+                                tag = "switcherSearchEverywhere",
+                            )
+                            is SwitcherRows.Row.Command -> SwitcherRow(
+                                icon = commandIcon(row.command),
+                                title = commandLabels[row.command].orEmpty(),
+                                detail = if (row.command.isAi) stringResource(R.string.ai_badge_label) else stringResource(R.string.switcher_command_badge),
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
+                                tag = "switcherCmd-${row.command.name}",
+                            )
                         }
                     }
                 }
@@ -787,7 +841,14 @@ fun QuickSwitcher(
 }
 
 @Composable
-private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: Boolean, onClick: () -> Unit) {
+private fun SwitcherRow(
+    icon: Int,
+    title: String,
+    detail: String?,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    tag: String = "switch-$title",
+) {
     val ink = LocalInkColors.current
     Surface(
         color = if (highlighted) ink.accentContainer else ink.surfaceRaised,
@@ -795,7 +856,7 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .testTag("switch-$title"),
+            .testTag(tag),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -811,4 +872,11 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
             }
         }
     }
+}
+
+private fun commandIcon(command: QuickSwitcherCommand): Int = when (command) {
+    QuickSwitcherCommand.DarkTheme -> R.drawable.ic_settings
+    QuickSwitcherCommand.ExportPdf -> R.drawable.ic_share
+    QuickSwitcherCommand.StartRecording -> R.drawable.ic_mic
+    QuickSwitcherCommand.SummarizeNotebook -> R.drawable.ic_ai
 }

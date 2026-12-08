@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Long recording prompt -->
+    <string name="audio_long_recording_title">Nog steeds aan het opnemen</string>
+    <string name="audio_long_recording_text">Deze opname loopt al %1$s. Ga door of stop nu om op te slaan.</string>
+    <string name="audio_keep_going">Doorgaan</string>
+    <string name="audio_stop_recording">Opname stoppen</string>
+
+    <!-- Recording & model storage -->
+    <string name="storage_free_up_space">Ruimte vrijmaken</string>
+    <string name="storage_freed_toast">%1$s aan tijdelijke cache vrijgemaakt.</string>
+
+    <!-- Export with transcript -->
+    <string name="audio_export_with_transcript">Exporteren met transcript</string>
+    <string name="audio_exported_with_transcript">Audio en transcript geëxporteerd.</string>
+    <string name="audio_export_no_transcript">Er is nog geen transcript voor deze opname beschikbaar.</string>
+
+    <!-- Lasso Convert to text -->
+    <string name="cv_convert_to_text">Omzetten naar tekst</string>
+    <string name="cv_convert_to_text_preview">Herkende tekst</string>
+    <string name="cv_convert_to_text_hint">Vervang de inkt op deze pagina door een tekstvak, of voeg de tekst toe aan een notitie zonder inkt te verliezen.</string>
+    <string name="cv_replace_with_text_box">Vervangen door tekstvak</string>
+    <string name="cv_insert_into_note">Invoegen in notitie</string>
+    <string name="cv_insert_into_note_pick">Kies een notitie</string>
+    <string name="cv_insert_into_new_note">Nieuwe notitie</string>
+    <string name="cv_new_note_name">Naam van notitie</string>
+    <string name="cv_replaced_with_text_box">Vervangen door een tekstvak.</string>
+    <string name="cv_inserted_into_note">Ingevoegd in notitie.</string>
+    <string name="untitled_note">Naamloze notitie</string>
+
+    <!-- Transcript options & Re-transcribe -->
+    <string name="speech_retranscribe_with_options">Opnieuw transcriberen met ander model of andere taal…</string>
+    <string name="speech_retranscribe_title">Opnieuw transcriberen</string>
+    <string name="speech_retranscribe_model_label">Spraakmodel</string>
+    <string name="speech_retranscribe_language_label">Taal</string>
+    <string name="speech_retranscribe_no_models">Nog geen spraakmodellen gedownload op dit apparaat.</string>
+    <string name="speech_retranscribe_action">Opnieuw transcriberen</string>
+
+    <!-- Speech model download pause/resume -->
+    <string name="speech_pause_download">Download pauzeren</string>
+    <string name="speech_resume_download">Hervatten</string>
+    <string name="speech_download_paused">Download gepauzeerd</string>
+    <string name="speech_downloading_model">Spraakmodel downloaden…</string>
+
+    <!-- Voice notes search -->
+    <string name="voice_search_placeholder">Spraaknotities doorzoeken</string>
+    <string name="voice_search_empty_title">Geen spraaknotities gevonden</string>
+    <string name="voice_search_empty_body">Geen spraaknotities gevonden voor “%1$s”.</string>
+
+    <!-- Search filters: Date, Color, Titles -->
+    <string name="search_filter_date">Datum</string>
+    <string name="search_any_date">Elke datum</string>
+    <string name="search_date_last_7_days">Geopend in laatste 7 dagen</string>
+    <string name="search_date_created_30_days">Gemaakt in laatste 30 dagen</string>
+    <string name="search_date_custom_range">Aangepast bereik…</string>
+    <string name="search_date_from">Van (JJJJ-MM-DD)</string>
+    <string name="search_date_to">Tot (JJJJ-MM-DD)</string>
+    <string name="search_filter_color">Kleur</string>
+    <string name="search_any_color">Elke kleur</string>
+    <string name="search_color_red">Rood</string>
+    <string name="search_color_orange">Oranje</string>
+    <string name="search_color_yellow">Geel</string>
+    <string name="search_color_green">Groen</string>
+    <string name="search_color_blue">Blauw</string>
+    <string name="search_color_purple">Paars</string>
+    <string name="search_color_gray">Grijs</string>
+    <string name="search_filter_titles">Titels</string>
+    <string name="search_titles_everything">Titels en inhoud</string>
+    <string name="search_titles_only">Alleen titels</string>
+
+    <!-- Quick switcher: Search everywhere & commands -->
+    <string name="switcher_search_everywhere">Overal zoeken naar “%1$s”</string>
+    <string name="switcher_cmd_dark_theme">Donker thema</string>
+    <string name="switcher_cmd_export_pdf">Exporteren als PDF</string>
+    <string name="switcher_cmd_start_recording">Opname starten</string>
+    <string name="switcher_cmd_summarize_notebook">Dit notitieboek samenvatten</string>
+    <string name="switcher_command_badge">Commando</string>
+    <string name="ai_badge_label">AI</string>
+    <string name="switcher_cmd_export_pdf_ready">Open het menu Meer om als PDF te exporteren.</string>
+    <string name="switcher_cmd_open_doc_first">Open eerst een notitie of notitieboek om als PDF te exporteren.</string>
+    <string name="switcher_cmd_summarize_ready">Open het AI-menu in dit notitieboek om samen te vatten.</string>
+    <string name="switcher_cmd_open_notebook_first">Open eerst een notitieboek om samen te vatten.</string>
+</resources>
