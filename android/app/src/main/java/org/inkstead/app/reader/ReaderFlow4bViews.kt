@@ -288,6 +288,8 @@ internal fun ExcerptCollectionPane(
     pdfPath: String,
     onGo: (ExcerptEntry) -> Unit,
     onClose: () -> Unit,
+    onMakeNote: ((String, List<ExcerptEntry>) -> Unit)? = null,
+    onPickExcerptPen: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
@@ -338,19 +340,38 @@ internal fun ExcerptCollectionPane(
         }
         when {
             entries == null -> Unit
-            list.isEmpty() -> Text(
-                stringResource(R.string.reader_collection_empty),
-                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
-                color = ink.onSurface,
-            )
-            else -> LazyVerticalGrid(
-                columns = if (grid) GridCells.Adaptive(180.dp) else GridCells.Fixed(1),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(list) { e ->
-                    ExcerptCard(repository, e, grid, enabled = ExcerptCollection.isFrom(e, pdfPath)) { onGo(e) }
+            list.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                Text(
+                    stringResource(R.string.reader_collection_empty),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
+                    color = ink.onSurface,
+                )
+                onPickExcerptPen?.let { pick ->
+                    org.inkstead.inkdesign.InkButton(
+                        stringResource(R.string.reader_excerpt_pick_pen),
+                        onClick = pick,
+                        modifier = Modifier.testTag("collectionPickExcerptPen"),
+                    )
+                }
+            }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxSize()) {
+                onMakeNote?.let { make ->
+                    org.inkstead.inkdesign.InkButton(
+                        stringResource(R.string.reader_excerpt_make_note),
+                        onClick = { make(title, list) },
+                        style = org.inkstead.inkdesign.InkButtonStyle.Secondary,
+                        modifier = Modifier.fillMaxWidth().testTag("collectionMakeNote"),
+                    )
+                }
+                LazyVerticalGrid(
+                    columns = if (grid) GridCells.Adaptive(180.dp) else GridCells.Fixed(1),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    items(list) { e ->
+                        ExcerptCard(repository, e, grid, enabled = ExcerptCollection.isFrom(e, pdfPath)) { onGo(e) }
+                    }
                 }
             }
         }

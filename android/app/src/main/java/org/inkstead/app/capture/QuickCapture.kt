@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +24,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -65,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
@@ -76,6 +83,9 @@ import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.addPendingPhoto
 import org.inkstead.app.editor.removePendingPhoto
 import org.inkstead.app.encryption.AppLockController
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.KbIconButton
@@ -88,6 +98,7 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SortOrder
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.ThemeChoice
@@ -360,6 +371,10 @@ internal fun QuickCaptureScreen(
         }
     }
     var failed by remember { mutableStateOf(false) }
+    var showFolderPicker by remember { mutableStateOf(false) }
+    var folderList by remember { mutableStateOf<List<String>>(emptyList()) }
+    val movedTemplate = stringResource(R.string.capture_moved_to_folder)
+    val libraryRootName = stringResource(R.string.library)
 
     fun capture(repo: InkRepository, what: String) {
         scope.launch {
@@ -473,6 +488,14 @@ internal fun QuickCaptureScreen(
                 }
             }
             if (item != null && !restricted) {
+                KbIconButton(R.drawable.ic_folder, stringResource(R.string.capture_move_to_folder), tag = "captureMoveFolder") {
+                    if (repo != null) {
+                        scope.launch {
+                            folderList = withContext(Dispatchers.IO) { QuickCaptureFolderRouting.listFolders(repo.library) }
+                            showFolderPicker = true
+                        }
+                    }
+                }
                 KbIconButton(R.drawable.ic_kb_inbox, stringResource(R.string.kb_capture_open_in_app), tag = "captureOpen") { onOpenInApp(item) }
             }
         }
@@ -514,6 +537,76 @@ internal fun QuickCaptureScreen(
                 else -> CaptureText(repo, item.path)
             }
         }
+    }
+    if (showFolderPicker && !restricted) {
+        val activeItem = photoPreview ?: current
+        val repo = repository
+        if (activeItem != null && repo != null) {
+            InkAlertDialog(
+                onDismissRequest = { showFolderPicker = false },
+                modifier = Modifier.testTag("captureFolderPicker"),
+                title = { Text(stringResource(R.string.capture_move_to_folder)) },
+                text = {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(folderList, key = { it }) { folderPath ->
+                            val label = folderPath.ifEmpty { libraryRootName }
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = ink.onSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showFolderPicker = false
+                                        scope.launch {
+                                            val moved = runCatching {
+                                                repo.io { moveItem(activeItem.path, folderPath) }
+                                            }.getOrNull()
+                                            if (moved != null) {
+                                                repo.changed()
+                                                if (photoPreview != null) photoPreview = moved else current = moved
+                                                Toast.makeText(context, String.format(movedTemplate, label), Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = Spacing.s3),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    InkButton(stringResource(R.string.cancel), { showFolderPicker = false }, style = InkButtonStyle.Quiet)
+                },
+            )
+        }
+    }
+}
+
+/** Folder routing helper for quick capture ("Move to a folder", Flow 13). Pure logic tested on JVM. */
+object QuickCaptureFolderRouting {
+    /** Computes the destination path when moving [currentPath] into [targetFolder] (empty = root). */
+    fun destinationPath(currentPath: String, targetFolder: String): String {
+        val name = currentPath.substringAfterLast('/')
+        val cleanFolder = targetFolder.trim('/')
+        return if (cleanFolder.isEmpty()) name else "$cleanFolder/$name"
+    }
+
+    /** Lists the library root (`""`) followed by all subfolders in sorted order. */
+    fun listFolders(library: InkLibraryHandle): List<String> {
+        val result = ArrayList<String>()
+        result.add("")
+        fun walk(parent: String) {
+            val children = runCatching { library.listFolder(parent, SortOrder.Default) }.getOrDefault(emptyList())
+            for (child in children) {
+                if (child.kind == ItemKind.Folder) {
+                    result.add(child.path)
+                    walk(child.path)
+                }
+            }
+        }
+        walk("")
+        return result.distinct()
     }
 }
 

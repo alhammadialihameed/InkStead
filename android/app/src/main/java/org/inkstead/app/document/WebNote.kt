@@ -222,6 +222,7 @@ fun WebPageSheet(
     val given = address.isNotEmpty()
     var typed by remember { mutableStateOf("") }
     var choice by remember { mutableStateOf(WebSaveChoice.remembered(context) ?: WebSaveChoice.Note) }
+    var alsoSaveMarkdown by remember { mutableStateOf(false) }
     var remember by remember { mutableStateOf(WebSaveChoice.remembered(context) != null) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -243,8 +244,14 @@ fun WebPageSheet(
             val result = runCatching {
                 when (choice) {
                     WebSaveChoice.Note -> WebNoteSaver.saveAsNote(repository, page)
-                    // "Keeps how the page looks": the full page, DOC-12's route.
-                    WebSaveChoice.Pdf -> WebClipper.save(context, repository, page)
+                    // "Keeps how the page looks": the full page, DOC-12's route; optionally also save a Markdown note (Flow 4).
+                    WebSaveChoice.Pdf -> {
+                        val pdfItem = WebClipper.save(context, repository, page)
+                        if (alsoSaveMarkdown) {
+                            runCatching { WebNoteSaver.saveAsNote(repository, page) }
+                        }
+                        pdfItem
+                    }
                 }
             }
             saving = false
@@ -304,6 +311,14 @@ fun WebPageSheet(
                 onSelect = { choice = WebSaveChoice.entries[it] },
                 modifier = Modifier.testTag("webChoice"),
             )
+            if (choice == WebSaveChoice.Pdf) {
+                InkCheckboxRow(
+                    label = stringResource(R.string.web_also_save_markdown),
+                    checked = alsoSaveMarkdown,
+                    onCheckedChange = { alsoSaveMarkdown = it },
+                    modifier = Modifier.testTag("webAlsoSaveMarkdown"),
+                )
+            }
             InkCheckboxRow(stringResource(R.string.web_remember), remember, { remember = it }, modifier = Modifier.testTag("webRemember"))
             Text(stringResource(R.string.web_no_cookies), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             failure?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("webFailure")) }

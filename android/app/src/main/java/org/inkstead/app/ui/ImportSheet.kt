@@ -110,8 +110,13 @@ import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.DuplicatePdfAction
+import org.inkstead.app.document.DuplicatePdfDialog
 import org.inkstead.app.document.OfficeImport
+import org.inkstead.app.document.OfficeImportChoiceDialog
+import org.inkstead.app.document.OfficeImportFormat
 import org.inkstead.app.document.OfficeOutcome
+import org.inkstead.app.document.PdfDuplicateCheck
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.EncryptedArchiveRules
 import org.inkstead.app.exchange.ExchangeBridge
@@ -259,6 +264,16 @@ class ImportFlow internal constructor(
         private set
     private var archivePasswordDeferred: CompletableDeferred<ArchivePasswordDecision>? = null
 
+    /** Office format choice dialog ("A PDF to read and write on" or "A Markdown note", Flow 4). */
+    var officeChoicePrompt by mutableStateOf<String?>(null)
+        private set
+    private var officeChoiceDeferred: CompletableDeferred<OfficeImportFormat?>? = null
+
+    /** Duplicate PDF dialog ("Import a copy", Flow 4): file name + whether matched by content hash. */
+    var duplicatePdfPrompt by mutableStateOf<Pair<String, Boolean>?>(null)
+        private set
+    private var duplicatePdfDeferred: CompletableDeferred<DuplicatePdfAction?>? = null
+
     /** Duplicate item dialog waiting on the user during a batch import. */
     var duplicatePrompt by mutableStateOf<ImportDuplicatePrompt?>(null)
         private set
@@ -270,7 +285,40 @@ class ImportFlow internal constructor(
     private var importJob: Job? = null
 
     /** True while the import is paused mid-way waiting for a duplicate or password decision. */
-    val needsDecision: Boolean get() = duplicatePrompt != null || archivePasswordPrompt != null
+    val needsDecision: Boolean
+        get() = duplicatePrompt != null || archivePasswordPrompt != null || officeChoicePrompt != null || duplicatePdfPrompt != null
+
+    suspend fun askOfficeFormat(fileName: String): OfficeImportFormat? = withContext(Dispatchers.Main.immediate) {
+        val deferred = CompletableDeferred<OfficeImportFormat?>()
+        officeChoiceDeferred = deferred
+        officeChoicePrompt = fileName
+        syncBanner()
+        deferred.await()
+    }
+
+    fun decideOfficeFormat(format: OfficeImportFormat?) {
+        val deferred = officeChoiceDeferred
+        officeChoiceDeferred = null
+        officeChoicePrompt = null
+        syncBanner()
+        deferred?.complete(format)
+    }
+
+    suspend fun askDuplicatePdf(fileName: String, matchedByContent: Boolean): DuplicatePdfAction? = withContext(Dispatchers.Main.immediate) {
+        val deferred = CompletableDeferred<DuplicatePdfAction?>()
+        duplicatePdfDeferred = deferred
+        duplicatePdfPrompt = fileName to matchedByContent
+        syncBanner()
+        deferred.await()
+    }
+
+    fun decideDuplicatePdf(action: DuplicatePdfAction?) {
+        val deferred = duplicatePdfDeferred
+        duplicatePdfDeferred = null
+        duplicatePdfPrompt = null
+        syncBanner()
+        deferred?.complete(action)
+    }
 
     private fun syncBanner() {
         RunningImport.needsDecision = needsDecision
@@ -352,6 +400,12 @@ class ImportFlow internal constructor(
         duplicateDeferred?.complete(ImportDuplicateChoice.Skip to true)
         duplicateDeferred = null
         duplicatePrompt = null
+        officeChoiceDeferred?.complete(null)
+        officeChoiceDeferred = null
+        officeChoicePrompt = null
+        duplicatePdfDeferred?.complete(null)
+        duplicatePdfDeferred = null
+        duplicatePdfPrompt = null
         syncBanner()
     }
 
@@ -781,11 +835,22 @@ class ImportFlow internal constructor(
                 }
             }
             var report: NotebookImportReport? = null
+            val rawName = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+            val officeExt = rawName.substringAfterLast('.', "").lowercase()
+            val officeFormat = if (DocFiles.convertsToPdf(rawName) || officeExt == "odt" || officeExt == "rtf") {
+                askOfficeFormat(rawName) ?: continue
+            } else {
+                OfficeImportFormat.Pdf
+            }
             val item = withContext(Dispatchers.IO) {
                 runCatching {
                     importUri(
                         context, repository, uri, parent, { report = it }, { office += it },
                         choices = choices, pdfExport = app == ImportApp.Noteful || app == ImportApp.StarNote,
+                        officeFormat = officeFormat,
+                        onDuplicatePdf = { fileName, matchedByContent ->
+                            kotlinx.coroutines.runBlocking { askDuplicatePdf(fileName, matchedByContent) }
+                        },
                     )
                 }
             }
@@ -1029,6 +1094,8 @@ internal fun importUri(
     onOffice: (OfficeOutcome) -> Unit,
     choices: ImportChoices? = null,
     pdfExport: Boolean = false,
+    officeFormat: OfficeImportFormat = OfficeImportFormat.Pdf,
+    onDuplicatePdf: ((fileName: String, matchedByContent: Boolean) -> DuplicatePdfAction?)? = null,
 ): LibraryItem {
     val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
     val safe = LibraryPaths.cleanName(name) ?: "Imported"
@@ -1069,10 +1136,35 @@ internal fun importUri(
             return report.items.first()
         }
         val documents = DocumentBridge.documents
-        if (DocFiles.convertsToPdf(safe) && documents.isNative) {
-            val (outcome, original) = OfficeImport.import(documents, repository.library, temp.absolutePath, safe, folder)
+        val ext = safe.substringAfterLast('.', "").lowercase()
+        if ((DocFiles.convertsToPdf(safe) && documents.isNative) || (officeFormat == OfficeImportFormat.Markdown && (ext == "odt" || ext == "rtf" || DocFiles.convertsToPdf(safe)))) {
+            val (outcome, original) = OfficeImport.import(documents, repository.library, temp.absolutePath, safe, folder, officeFormat)
             onOffice(outcome)
-            return (outcome as? OfficeOutcome.Converted)?.pdf ?: original
+            return when (outcome) {
+                is OfficeOutcome.Converted -> outcome.pdf
+                is OfficeOutcome.ConvertedAsNote -> outcome.note
+                is OfficeOutcome.Failed -> original
+            }
+        }
+        if (PdfDuplicateCheck.isPdfName(safe) && onDuplicatePdf != null) {
+            val existing = runCatching { repository.library.listFolder(folder, SortOrder.Default) }.getOrDefault(emptyList())
+            val match = PdfDuplicateCheck.findDuplicate(existing, safe, temp) { repository.fileOf(it) }
+            if (match != null) {
+                when (onDuplicatePdf(match.existing.name, match.matchedByContent)) {
+                    DuplicatePdfAction.OpenExisting -> return match.existing
+                    DuplicatePdfAction.ImportCopy -> {
+                        val copyName = PdfDuplicateCheck.uniqueCopyName(safe, existing.mapTo(HashSet()) { it.name })
+                        val copyTemp = File(dir, copyName)
+                        temp.copyTo(copyTemp, overwrite = true)
+                        return repository.library.importFile(copyTemp.absolutePath, folder)
+                    }
+                    DuplicatePdfAction.Replace -> {
+                        runCatching { repository.library.trashItem(match.existing.path) }
+                        return repository.library.importFile(temp.absolutePath, folder)
+                    }
+                    null -> return match.existing
+                }
+            }
         }
         return repository.library.importFile(temp.absolutePath, folder)
     } finally {
@@ -1180,6 +1272,21 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
         DuplicateImportDialog(
             prompt = prompt,
             onDecide = { choice, applyToRest -> flow.decideDuplicate(choice, applyToRest) },
+        )
+    }
+    flow.officeChoicePrompt?.let { fileName ->
+        OfficeImportChoiceDialog(
+            fileName = fileName,
+            onDismiss = { flow.decideOfficeFormat(null) },
+            onConfirm = { format -> flow.decideOfficeFormat(format) },
+        )
+    }
+    flow.duplicatePdfPrompt?.let { (fileName, matchedByContent) ->
+        DuplicatePdfDialog(
+            fileName = fileName,
+            matchedByContent = matchedByContent,
+            onDismiss = { flow.decideDuplicatePdf(null) },
+            onAction = { action -> flow.decideDuplicatePdf(action) },
         )
     }
 }

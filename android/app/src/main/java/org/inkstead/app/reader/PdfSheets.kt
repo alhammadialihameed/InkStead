@@ -79,7 +79,12 @@ import org.inkstead.inkdesign.InkTextField
 /** Export types (DOC-06). */
 enum class ExportType { Flattened, Layers, Original }
 
-data class ExportChoice(val type: ExportType, val saveNext: Boolean, val share: Boolean)
+data class ExportChoice(
+    val type: ExportType,
+    val saveNext: Boolean,
+    val share: Boolean,
+    val currentPageOnly: Boolean = false,
+)
 
 /**
  * A reader sheet as Android draws it (android-css `.ovl .sheet`): a 28 dp dialog on the raised surface on tablets,
@@ -109,8 +114,15 @@ internal fun ReaderSheetOrDialog(onDismiss: () -> Unit, tag: String, content: @C
  * Defaults: flattened, saved next to the original.
  */
 @Composable
-internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit) {
+internal fun ExportSheet(
+    fileName: String,
+    onDismiss: () -> Unit,
+    initialCurrentPageOnly: Boolean = false,
+    currentPageNumber: Int = 1,
+    onExport: (ExportChoice) -> Unit,
+) {
     var type by remember { mutableStateOf(ExportType.Flattened) }
+    var currentPageOnly by remember(initialCurrentPageOnly) { mutableStateOf(initialCurrentPageOnly) }
     // Save is one choice: next to the original, or Share… (`f4_pdf_export`).
     var shareIt by remember { mutableStateOf(false) }
     ReaderSheetOrDialog(onDismiss, "exportSheet") {
@@ -134,6 +146,12 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
                     }
                 }
             }
+            org.inkstead.inkdesign.InkCheckboxRow(
+                label = stringResource(R.string.reader_export_this_page_only, currentPageNumber),
+                checked = currentPageOnly,
+                onCheckedChange = { currentPageOnly = it },
+                modifier = Modifier.testTag("exportCurrentPageOnly"),
+            )
             Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
             org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
@@ -144,7 +162,7 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
                 InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("exportCancel"))
-                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt)) }, modifier = Modifier.testTag("exportButton"))
+                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt, currentPageOnly = currentPageOnly)) }, modifier = Modifier.testTag("exportButton"))
             }
         }
     }

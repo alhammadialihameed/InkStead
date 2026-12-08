@@ -67,11 +67,20 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts_knowledge" />
-            <!-- A link shared from a browser is saved as a PDF in Web/ (DOC-12). -->
+            <!-- Shared links, text, images and PDFs from other apps (DOC-12, Flow 13 Share receiver). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
 

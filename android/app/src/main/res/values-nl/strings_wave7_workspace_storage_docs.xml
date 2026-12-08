@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Common labels -->
+    <string name="ok">OK</string>
+    <string name="dismiss">Sluiten</string>
+    <string name="open">Openen</string>
+    <string name="library">Bibliotheek</string>
+
+    <!-- Flow 13: Workspace -->
+    <string name="ws_scroll_together">Samen scrollen</string>
+    <string name="ws_scroll_together_on">Samen scrollen (aan)</string>
+    <string name="ws_more_actions">Meer werkruimte-acties</string>
+    <string name="ws_group_notes">Notities groeperen</string>
+    <string name="ws_close_all">Alle tabbladen sluiten</string>
+    <string name="ws_close_all_title">Alle tabbladen sluiten?</string>
+    <plurals name="ws_close_all_body">
+        <item quantity="one">%1$d geopend tabblad sluiten en terugkeren naar de bibliotheek?</item>
+        <item quantity="other">%1$d geopende tabbladen sluiten en terugkeren naar de bibliotheek?</item>
+    </plurals>
+    <string name="ws_group_by_folder">Groeperen op map</string>
+    <string name="ws_group_name">Groepsnaam</string>
+    <string name="ws_group_name_placeholder">bijv. Biologienotities</string>
+    <string name="ws_ungroup">Groep opheffen</string>
+    <string name="ws_group_create">Groep maken</string>
+
+    <!-- Flow 13: Share menu -->
+    <string name="share_copy_link_item">Link naar dit item kopiëren</string>
+    <string name="share_link_copied">Link gekopieerd</string>
+    <string name="share_export_this_page">Deze pagina exporteren…</string>
+    <string name="reader_export_this_page_only">Alleen deze pagina exporteren (pagina %1$d)</string>
+
+    <!-- Flow 13: Errors -->
+    <string name="error_details_copied">Foutdetails gekopieerd</string>
+    <plurals name="error_many_title">
+        <item quantity="one">%1$d actie mislukt</item>
+        <item quantity="other">%1$d acties mislukt</item>
+    </plurals>
+    <string name="error_many_body">Sommige acties konden niet worden voltooid. Bekijk de lijst of probeer het opnieuw.</string>
+    <string name="error_copy_details">Details kopiëren</string>
+    <string name="error_try_again">Opnieuw proberen</string>
+    <string name="error_try_these_again">Deze opnieuw proberen</string>
+    <string name="error_view_list">Lijst bekijken</string>
+
+    <!-- Flow 13: Storage -->
+    <string name="storage_section_title">Opslag</string>
+    <string name="storage_section_detail">Bekijk de cache van Inkstead en de grootste items</string>
+    <string name="storage_scanning">Opslag controleren…</string>
+    <string name="storage_cache_title">Cache van Inkstead</string>
+    <string name="storage_clear_cache">Cache wissen</string>
+    <string name="storage_cleared_notice">%1$s aan cache gewist.</string>
+    <string name="storage_largest_items">Grootste items</string>
+    <string name="storage_largest_empty">Nog geen grote items in deze bibliotheek.</string>
+    <string name="storage_item_trashed">%1$s verplaatst naar Prullenbak</string>
+
+    <!-- Flow 13: Home-screen icon actions -->
+    <string name="shortcut_new_handwritten_note">Nieuwe handgeschreven notitie</string>
+    <string name="shortcut_new_voice_note">Nieuwe spraaknotitie</string>
+
+    <!-- Flow 13: Quick capture -->
+    <string name="capture_move_to_folder">Verplaatsen naar map</string>
+    <string name="capture_moved_to_folder">Verplaatst naar %1$s</string>
+
+    <!-- Flow 13: Share intent receiver -->
+    <string name="share_in_title">Opslaan in Inkstead</string>
+    <string name="share_in_save_to">Opslaan in</string>
+    <string name="share_in_add_to_note">Toevoegen aan een notitie…</string>
+    <plurals name="share_in_files_count">
+        <item quantity="one">%1$d gedeeld item</item>
+        <item quantity="other">%1$d gedeelde items</item>
+    </plurals>
+    <string name="share_in_saved">Opgeslagen in Inkstead</string>
+    <string name="share_in_added_to_note">Toegevoegd aan notitie</string>
+    <string name="share_in_failed">Kon de gedeelde inhoud niet opslaan.</string>
+
+    <!-- Flow 4: Password-protected PDF -->
+    <string name="pdf_password_title">%1$s is beveiligd met een wachtwoord</string>
+    <string name="pdf_password_body">Voer het wachtwoord in om dit bestand op dit apparaat te openen.</string>
+    <string name="pdf_password_label">Wachtwoord</string>
+    <string name="pdf_password_show">Wachtwoord tonen</string>
+    <string name="pdf_password_hide">Wachtwoord verbergen</string>
+    <string name="pdf_password_wrong">Dat wachtwoord klopt niet. Controleer Caps Lock en probeer het opnieuw.</string>
+    <string name="pdf_password_remember">Onthouden op dit apparaat</string>
+
+    <!-- Flow 4: ePub Look up -->
+    <string name="epub_lookup_select_hint">Selecteer eerst een woord of zin om op te zoeken.</string>
+
+    <!-- Flow 4: Office document import -->
+    <string name="office_choice_title">Office-document importeren</string>
+    <string name="office_choice_pdf">Een PDF om op te lezen en te schrijven</string>
+    <string name="office_choice_pdf_hint">Schrijf en markeer met de pen terwijl het originele bestand bewaard blijft.</string>
+    <string name="office_choice_markdown">Een Markdown-notitie</string>
+    <string name="office_choice_markdown_hint">Zet de tekst om naar een bewerkbare Markdown-notitie.</string>
+
+    <!-- Flow 4: Web page -->
+    <string name="web_also_save_markdown">Ook opslaan als Markdown-notitie</string>
+
+    <!-- Flow 4: Duplicate PDF -->
+    <string name="pdf_duplicate_title">Deze PDF staat hier al</string>
+    <string name="pdf_duplicate_name_body">Er staat al een PDF met de naam %1$s in deze map.</string>
+    <string name="pdf_duplicate_content_body">Er staat al een identieke PDF (%1$s) in deze map.</string>
+    <string name="pdf_duplicate_import_copy">Een kopie importeren</string>
+    <string name="pdf_duplicate_open_existing">Bestaande openen</string>
+    <string name="pdf_duplicate_replace">Bestaande vervangen</string>
+
+    <!-- Flow 4: Excerpt collection -->
+    <string name="reader_excerpt_make_note">Notitie maken</string>
+    <string name="reader_excerpt_pick_pen">Kies de uittrekselpen</string>
+    <string name="reader_excerpt_note_title">%1$s (uittreksels)</string>
+    <string name="reader_excerpt_note_created">Notitie %1$s gemaakt</string>
+</resources>

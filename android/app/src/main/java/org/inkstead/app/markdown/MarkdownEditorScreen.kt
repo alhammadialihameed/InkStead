@@ -1025,6 +1025,18 @@ private fun NoteEditor(
                                     modifier = Modifier.testTag("noteCardsFromNote"),
                                 )
                             }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_copy_link_item)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_link), contentDescription = null) },
+                                onClick = {
+                                    close()
+                                    val link = org.inkstead.app.core.ItemLink.forPath(path)
+                                    if (org.inkstead.app.core.ItemLink.copy(context, link)) {
+                                        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.share_link_copied)) }
+                                    }
+                                },
+                                modifier = Modifier.testTag("noteCopyLink"),
+                            )
                         },
                         onHistory = {
                             session.saveNow()

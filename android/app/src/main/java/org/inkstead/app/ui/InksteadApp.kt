@@ -727,6 +727,22 @@ private fun AppFrameBody(
         }
     }
 
+    // Flow 13: Share intent receiver ("Save to", "Add to a note…"), error dialogs ("Copy details", "View list", "Try these again"),
+    // and storage overview ("Free up space", "Inkstead's cache", "Largest items").
+    org.inkstead.app.reader.ShareReceiveHost(
+        repository = repository,
+        locked = shareLocked,
+        onOpenItem = { open(it) },
+        onOpenWebPage = { link -> org.inkstead.app.document.WebPageAsk.open(link) },
+        onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } },
+    )
+    ErrorHost(snackbar = snackbar)
+    StorageSheetHost(
+        repository = repository,
+        onOpenItem = { open(it) },
+        onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } },
+    )
+
     // DOC-16: "Save this web page", from New › Web page or a shared link.
     org.inkstead.app.document.WebPageAsk.address?.let { address ->
         org.inkstead.app.document.WebPageSheet(

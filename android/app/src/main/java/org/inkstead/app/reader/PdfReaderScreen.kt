@@ -108,8 +108,13 @@ import org.inkstead.app.library.LibraryPaths
 @Composable
 fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int?, onBack: () -> Unit) {
     val context = LocalContext.current
+    val passwordVault = remember(context) { PdfPasswordVault.forApp(context) }
     var session by remember(item.path) { mutableStateOf<PdfSession?>(null) }
     var failed by remember(item.path) { mutableStateOf(false) }
+    var needsPassword by remember(item.path) { mutableStateOf(false) }
+    var wrongPassword by remember(item.path) { mutableStateOf(false) }
+    var submittedPassword by remember(item.path) { mutableStateOf<String?>(null) }
+    var rememberPassword by remember(item.path) { mutableStateOf(false) }
     // Try again on the "can't be opened" card opens the file once more (`f4_pdf_damaged`).
     var attempt by remember(item.path) { mutableStateOf(0) }
     LaunchedEffect(item.path, attempt) {
@@ -133,10 +138,38 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
             }
         }
         opened.onSuccess { (doc, notebook, page) ->
+            val pwd = submittedPassword
+            if (pwd != null && rememberPassword) {
+                withContext(Dispatchers.IO) { passwordVault.set(item.path, pwd) }
+            }
+            submittedPassword = null
+            needsPassword = false
+            wrongPassword = false
             val t2 = ReaderTrace.now()
             session = PdfSession(context, repository, doc, notebook, page, item.takeIf { it.kind == ItemKind.File })
             ReaderTrace.log("session ms=${ReaderTrace.now() - t2}")
-        }.onFailure { failed = true }
+        }.onFailure { err ->
+            val file = withContext(Dispatchers.IO) { repository.fileOf(item.path) }
+            val isProtected = PdfPasswordDetector.isPasswordError(err.message) || PdfPasswordDetector.hasEncryptDictionary(file)
+            if (isProtected) {
+                if (submittedPassword != null) {
+                    // Wrong password: clear any stored password and prompt again.
+                    withContext(Dispatchers.IO) { passwordVault.remove(item.path) }
+                    wrongPassword = true
+                    submittedPassword = null
+                } else {
+                    val saved = withContext(Dispatchers.IO) { passwordVault.get(item.path) }
+                    if (saved != null) {
+                        // A stored password failed to unlock: revoke it and prompt the user.
+                        withContext(Dispatchers.IO) { passwordVault.remove(item.path) }
+                        wrongPassword = true
+                    }
+                }
+                needsPassword = true
+            } else {
+                failed = true
+            }
+        }
     }
     DisposableEffect(item.path) {
         onDispose {
@@ -147,6 +180,21 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
     val s = session
     when {
         s != null -> PdfReader(s, item, onBack)
+        needsPassword -> ReaderStateFrame(item.path, onBack) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                PdfPasswordPrompt(
+                    path = item.path,
+                    wrongPassword = wrongPassword,
+                    onUnlock = { password, rememberChoice ->
+                        submittedPassword = password
+                        rememberPassword = rememberChoice
+                        wrongPassword = false
+                        attempt++
+                    },
+                    onCancel = onBack,
+                )
+            }
+        }
         failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
         else -> ReaderOpening(item.path, onBack)
     }
@@ -247,7 +295,7 @@ internal fun ReaderOpenFailed(path: String, onBack: () -> Unit, onRetry: () -> U
     }
 }
 
-private enum class Sheet { Export, GoTo, NotePicker, NoteBeside, HideMarginInk, History }
+private enum class Sheet { Export, ExportPage, GoTo, NotePicker, NoteBeside, HideMarginInk, History }
 
 @Composable
 private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit) {
@@ -610,6 +658,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     // AUD-26 (not an AI feature; "As a conversation" is) and LRN-16, as sheets over the reader.
                     if (aiSheets.service != null) add(OverflowItem(R.drawable.ic_play, R.string.listen_title, tag = "pdfListen") { listenToPdf() })
                     if (aiSheets.makesCards) add(OverflowItem(R.drawable.ic_lasso, R.string.cfn_from_this_note, tag = "pdfCardsFromNote") { makeCardsFromPdf() })
+                    add(OverflowItem(R.drawable.ic_link, R.string.share_copy_link_item, tag = "menuCopyLink") {
+                        val link = org.inkstead.app.core.ItemLink.forPath(item.path, pageNumber + 1)
+                        if (org.inkstead.app.core.ItemLink.copy(context, link)) {
+                            show(uiResources.getString(R.string.share_link_copied))
+                        }
+                    })
+                    add(OverflowItem(R.drawable.ic_share, R.string.share_export_this_page, tag = "menuExportThisPage") { sheet = Sheet.ExportPage })
                     add(OverflowItem(R.drawable.ic_share, R.string.reader_export_menu, tag = "menuExport") { sheet = Sheet.Export })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
@@ -937,6 +992,29 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         pdfPath = item.path,
                         onGo = { e -> session.jumpTo(e.page - 1) },
                         onClose = { collectionOpen = false },
+                        onMakeNote = { noteTitle, entries ->
+                            val folder = LibraryPaths.parentOf(item.path)
+                            val title = uiResources.getString(R.string.reader_excerpt_note_title, noteTitle)
+                            val body = ExcerptCollection.toMarkdownNote(title, entries)
+                            session.run(
+                                {
+                                    val created = session.repository.library.createNote(folder, title)
+                                    val opened = session.repository.library.openNote(created.path)
+                                    opened.setText(body)
+                                    opened.save()
+                                    created
+                                },
+                                failed = { show(failedText) },
+                            ) { created ->
+                                session.repository.changed()
+                                show(uiResources.getString(R.string.reader_excerpt_note_created, created.name))
+                            }
+                        },
+                        onPickExcerptPen = {
+                            session.reading = false
+                            session.tool = ReaderTool.Excerpt
+                            collectionOpen = false
+                        },
                         modifier = Modifier.width(paneWidth).fillMaxHeight(),
                     )
                 }
@@ -1021,7 +1099,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     when (sheet) {
-        Sheet.Export -> ExportSheet(LibraryPaths.fileName(item.path), onDismiss = { sheet = null }) { choice ->
+        Sheet.Export, Sheet.ExportPage -> ExportSheet(
+            fileName = LibraryPaths.fileName(item.path),
+            onDismiss = { sheet = null },
+            initialCurrentPageOnly = sheet == Sheet.ExportPage,
+            currentPageNumber = pageNumber + 1,
+        ) { choice ->
             sheet = null
             show(uiResources.getString(R.string.doc_exporting))
             session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->

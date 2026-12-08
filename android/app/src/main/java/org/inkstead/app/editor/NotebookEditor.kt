@@ -1010,6 +1010,13 @@ fun NotebookEditorScreen(
                     null
                 },
                 onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
+                onExportThisPage = cv?.let { screen -> { screen.dialog = CanvasDialog.ExportThisPage } },
+                onCopyLink = {
+                    val link = org.inkstead.app.core.ItemLink.forNotebook(controller.notebookId, controller.notebookPath)
+                    if (org.inkstead.app.core.ItemLink.copy(context, link)) {
+                        show(uiResources.getString(R.string.share_link_copied))
+                    }
+                },
                 onNotebookSettings = { notebookSettings = true },
                 canvasActions = if (cv != null && pickers != null) {
                     { CanvasTitleActions(cv, compact, pickers) }
@@ -2254,6 +2261,10 @@ private fun TitleBar(
     onFind: (() -> Unit)? = null,
     /** Export as PDF with its choices; null without the canvas. */
     onExport: (() -> Unit)? = null,
+    /** Export only the current page as PDF (Flow 13: Share menu). */
+    onExportThisPage: (() -> Unit)? = null,
+    /** Copy an inkstead:// link to this notebook (Flow 13: Share menu). */
+    onCopyLink: (() -> Unit)? = null,
     /** More → Notebook settings: paper for new pages, reading direction, live math (flow 2). */
     onNotebookSettings: (() -> Unit)? = null,
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
@@ -2389,6 +2400,8 @@ private fun TitleBar(
                 onInfo?.let { info -> add { MoreItem(R.drawable.ic_info, stringResource(R.string.more_info), "moreNotebookInfo", close, onClick = info) } }
                 notebookItems?.let { items -> add { items(close) } }
                 if (compact) onShare?.let { share -> add { MoreItem(R.drawable.ic_share, stringResource(R.string.nb_share), "moreShare", close, onClick = share) } }
+                onCopyLink?.let { copyLink -> add { MoreItem(R.drawable.ic_link, stringResource(R.string.share_copy_link_item), "moreCopyLink", close, onClick = copyLink) } }
+                onExportThisPage?.let { exportPage -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.share_export_this_page), "exportThisPage", close, onClick = exportPage) } }
                 onExport?.let { export -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.more_export), "exportPdf", close, onClick = export) } }
             }
             val delete: List<@Composable () -> Unit> = listOf {

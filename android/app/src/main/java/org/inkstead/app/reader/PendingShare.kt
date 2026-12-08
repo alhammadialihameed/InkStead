@@ -4,12 +4,25 @@ package org.inkstead.app.reader
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.inkstead.app.document.DocFiles
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Incoming share payload from ACTION_SEND or ACTION_SEND_MULTIPLE (Flow 13: Save to / Add to a note). */
+data class SharedPayload(
+    val text: String? = null,
+    val subject: String? = null,
+    val url: String? = null,
+    val uris: List<Uri> = emptyList(),
+    val mimeType: String? = null,
+) {
+    val isEmpty: Boolean get() = text.isNullOrBlank() && url.isNullOrBlank() && uris.isEmpty()
+}
 
 /** A link shared to the app and when (epoch ms). */
 data class SharedLink(val url: String, val atMs: Long)
@@ -83,6 +96,14 @@ object PendingShare {
     var url by mutableStateOf<String?>(null)
         private set
 
+    /** Incoming share payload awaiting "Save to" or "Add to a note…" in the app frame. */
+    var payload by mutableStateOf<SharedPayload?>(null)
+        private set
+
+    fun consumePayload() {
+        payload = null
+    }
+
     /** Reads the queue kept on disk (after the system ended the app, too). */
     fun load(context: Context) {
         if (queue != null) return
@@ -113,14 +134,51 @@ object PendingShare {
         url = queue?.head
     }
 
-    /** Takes the first web link from a share intent into the queue; false when there is none. */
+    /** Takes an ACTION_SEND or ACTION_SEND_MULTIPLE share intent; false when empty. */
     fun take(context: Context, intent: Intent?): Boolean {
-        if (intent?.action != Intent.ACTION_SEND) return false
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return false
-        val link = DocFiles.urlIn(text) ?: return false
-        load(context)
-        queue?.add(link)
-        url = queue?.head
+        val parsed = parseIntent(intent) ?: return false
+        if (parsed.isEmpty) return false
+        // Preserve existing URL queue persistence for pure web links too.
+        if (parsed.url != null && parsed.uris.isEmpty()) {
+            load(context)
+        }
+        payload = parsed
         return true
+    }
+
+    @Suppress("DEPRECATION")
+    fun parseIntent(intent: Intent?): SharedPayload? {
+        if (intent == null) return null
+        val action = intent.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return null
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()?.takeIf { it.isNotEmpty() }
+        val url = text?.let { DocFiles.urlIn(it) }
+        val uris: List<Uri> = when (action) {
+            Intent.ACTION_SEND -> {
+                val single = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                listOfNotNull(single)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                list?.filterNotNull().orEmpty()
+            }
+            else -> emptyList()
+        }
+        return SharedPayload(
+            text = text,
+            subject = subject,
+            url = url,
+            uris = uris,
+            mimeType = intent.type,
+        ).takeUnless { it.isEmpty }
     }
 }
