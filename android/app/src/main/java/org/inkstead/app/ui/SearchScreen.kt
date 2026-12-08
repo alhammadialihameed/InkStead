@@ -84,12 +84,17 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.CrossLibrarySearchOutcome
+import org.inkstead.app.library.CrossLibrarySearcher
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.QuickSwitcherCommand
 import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SavedSearchHelper
+import org.inkstead.app.library.ScopedSearchGroup
+import org.inkstead.app.library.ScopedSearchHit
 import org.inkstead.app.library.SearchFilterMatcher
+import org.inkstead.app.library.SearchLibraryScope
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.Snippets
 import org.inkstead.app.library.SwitcherRows
@@ -107,6 +112,7 @@ import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkListMenu
 import org.inkstead.inkdesign.InkMenuItem
 import org.inkstead.inkdesign.InkSearchField
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 /** Results update while typing, after this pause (ORG-09). */
@@ -145,6 +151,8 @@ object SearchRequest {
 class SearchState(query: String = "") {
     var query by mutableStateOf(query)
     var results by mutableStateOf<SourceResults?>(null)
+    var scopedOutcome by mutableStateOf<CrossLibrarySearchOutcome?>(null)
+    var libraryScope by mutableStateOf(SearchLibraryScope.ThisLibrary)
     var tab by mutableStateOf(SearchTab.All)
 
     /** Items whose hits are all shown ("N more" tapped). */
@@ -171,11 +179,15 @@ fun SearchScreen(
     onOpenHit: (SourceHit) -> Unit,
     onOpen: (LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenScopedHit: ((ScopedSearchHit) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val everywhere = SearchMathBridge.search != null
+    val appLocked = org.inkstead.app.design.LocalAppLocked.current
+    val ownLibraryLabel = stringResource(R.string.search_own_library)
     var query by state::query
     var results by state::results
+    var scopedOutcome by state::scopedOutcome
     // ORG-20 Find notes: the words the assistant heard, once.
     LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
@@ -207,30 +219,42 @@ fun SearchScreen(
     // "still being recognized" count goes down.
     val queue = org.inkstead.app.search.HandwritingQueue
     var searched by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, repository.revision, repository.recentRevision, queue.finished) {
+    LaunchedEffect(query, state.libraryScope, appLocked, repository.revision, repository.recentRevision, queue.finished) {
         if (query.isBlank()) {
             results = null
+            scopedOutcome = null
             searched = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
-        val coreQuery = SearchSyntax.coreQuery(query)
-        results = runCatching {
-            repository.io {
-                if (coreQuery.isBlank() && SearchSyntax.hasClientFilters(query)) {
-                    val items = quickSwitch("", SEARCH_LIMIT).filter { it.kind != org.inkstead.app.library.ItemKind.Folder }
-                    SourceResults(
-                        hits = items.map { SourceHit(it.path, it.name, it.kind, HitSource.Title, "") },
-                        pendingPages = 0,
-                    )
-                } else {
-                    // A word on a scanned notebook page opens that page, boxed.
-                    SearchMathBridge.search?.search(this)?.searchAll(coreQuery, SEARCH_LIMIT)?.placedOnPages(repository::fileOf)
-                        ?: SourceResults.fromTextHits(search(coreQuery, SEARCH_LIMIT))
-                }
+        val outcome = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val targets = CrossLibrarySearcher.registeredTargets(
+                    repository = repository,
+                    ownLibraryLabel = ownLibraryLabel,
+                    unlocked = !appLocked,
+                )
+                CrossLibrarySearcher.search(
+                    targets = targets,
+                    scope = state.libraryScope,
+                    rawQuery = query,
+                    limitPerLibrary = SEARCH_LIMIT,
+                    fileResolver = { target, path ->
+                        if (target.isCurrent) repository.fileOf(path) else java.io.File(target.path, path)
+                    },
+                    openHandle = { target ->
+                        if (target.isCurrent) {
+                            repository.library
+                        } else {
+                            runCatching { repository.core.openLibrary(target.path, null) }.getOrNull()
+                        }
+                    },
+                )
             }
-        }.getOrDefault(SourceResults.Empty)
+        }.getOrDefault(CrossLibrarySearchOutcome.Empty)
+        scopedOutcome = outcome
+        results = SourceResults(hits = outcome.hits.map { it.hit }, pendingPages = outcome.pendingPages)
         // A refresh for pages that finished keeps the items opened with "N more".
         if (searched != query) state.expanded = emptySet()
         searched = query
@@ -249,18 +273,27 @@ fun SearchScreen(
             modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
             fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
         )
+        // Flow 5 (`5:search`, `5:search-none`): This library / All libraries scope toggle.
+        InkSegmented(
+            options = listOf(
+                stringResource(R.string.search_scope_this_library),
+                stringResource(R.string.search_scope_all_libraries),
+            ),
+            selected = state.libraryScope.ordinal,
+            onSelect = { idx -> state.libraryScope = SearchLibraryScope.entries[idx] },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4)
+                .padding(bottom = Spacing.s2)
+                .testTag("searchLibraryScope"),
+            tags = listOf("searchScopeThisLibrary", "searchScopeAllLibraries"),
+        )
         val found = results
-        val all = found?.hits.orEmpty().filter { hit ->
-            SearchFilterMatcher.matches(
-                path = hit.path,
-                title = hit.title,
-                isTitleHit = hit.source == HitSource.Title,
-                item = itemMeta[hit.path],
-                folderColors = folderColors,
-                query = query,
-            )
-        }
-        val shown = state.tab.filter(all)
+        val outcome = scopedOutcome
+        val allScoped = outcome?.hits.orEmpty()
+        val shownScoped = allScoped.filter { scoped -> state.tab.filter(listOf(scoped.hit)).isNotEmpty() }
+        val all = allScoped.map { it.hit }
+        val shown = shownScoped.map { it.hit }
         // Source, Kind, Folder and Tag (R8/R9): menu chips on a wide screen, one Filters sheet on a phone.
         SearchFilters(
             query = query,
@@ -304,6 +337,24 @@ fun SearchScreen(
         val waiting = (if (queue.recognizes) found?.pendingPages ?: 0 else 0) + (if (queue.readsPictures) queue.picturePages else 0)
         if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
         if (queue.runs && found != null && queue.closedNotebooks > 0) LockedNote()
+        if (outcome != null && outcome.skippedLockedLibraries > 0) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.s4 + Spacing.s3)
+                    .padding(bottom = Spacing.s2)
+                    .testTag("searchLockedLibrariesNotice"),
+            ) {
+                Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+                Text(
+                    pluralStringResource(R.plurals.search_locked_libraries_skipped, outcome.skippedLockedLibraries, outcome.skippedLockedLibraries),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                )
+            }
+        }
         HorizontalDivider(color = ink.outline)
         when {
             found == null && recent.isEmpty() && savedSearches.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
@@ -339,21 +390,22 @@ fun SearchScreen(
                     }
                 }
             }
-            shown.isEmpty() -> EmptyState(
+            shownScoped.isEmpty() -> EmptyState(
                 icon = R.drawable.ic_search,
                 text = if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
-                // `f5_search_empty`: what to try next.
+                // `f5_search_empty` & `5:search-none`: offer switching to All libraries when searching only This library.
                 detail = if (all.isEmpty()) stringResource(R.string.search_nothing_detail) else null,
                 secondary = when {
                     all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
                     SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.withoutFilters(query) }
+                    state.libraryScope == SearchLibraryScope.ThisLibrary -> stringResource(R.string.search_try_all_libraries) to { state.libraryScope = SearchLibraryScope.AllLibraries }
                     else -> null
                 },
             )
             else -> {
-                // The items as cards in two columns on a wide screen, each filled in turn like
-                // the prototype's.
-                val groups = SearchGroup.group(shown)
+                // The items as cards in two columns on a wide screen, each filled in turn.
+                val groups = ScopedSearchGroup.group(shownScoped)
+                val showLibraryBadge = state.libraryScope == SearchLibraryScope.AllLibraries
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val columns = if (maxWidth >= 700.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
                     Column(
@@ -364,7 +416,7 @@ fun SearchScreen(
                         Text(
                             stringResource(
                                 R.string.search_results_in_items,
-                                pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                                pluralStringResource(R.plurals.search_result_count, shownScoped.size, shownScoped.size),
                                 pluralStringResource(R.plurals.search_items, groups.size, groups.size),
                             ),
                             style = MaterialTheme.typography.labelMedium,
@@ -373,13 +425,27 @@ fun SearchScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             for (column in 0 until columns) {
                                 Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.weight(1f)) {
-                                    groups.filterIndexed { i, _ -> i % columns == column }.forEach { group ->
-                                        key(group.path) {
+                                    groups.filterIndexed { i, _ -> i % columns == column }.forEach { scopedGroup ->
+                                        key(scopedGroup.key) {
+                                            val plainGroup = SearchGroup(
+                                                path = scopedGroup.path,
+                                                title = scopedGroup.title,
+                                                kind = scopedGroup.kind,
+                                                hits = scopedGroup.hits.map { it.hit },
+                                            )
                                             GroupCard(
-                                                group,
-                                                expanded = group.path in state.expanded,
-                                                onMore = { state.expanded = state.expanded + group.path },
-                                                onOpenHit = onOpenHit,
+                                                group = plainGroup,
+                                                expanded = scopedGroup.key in state.expanded,
+                                                onMore = { state.expanded = state.expanded + scopedGroup.key },
+                                                onOpenHit = { hit ->
+                                                    val scopedHit = scopedGroup.hits.firstOrNull { it.hit == hit } ?: scopedGroup.hits.first()
+                                                    if (onOpenScopedHit != null) {
+                                                        onOpenScopedHit(scopedHit)
+                                                    } else if (scopedHit.isCurrentLibrary) {
+                                                        onOpenHit(scopedHit.hit)
+                                                    }
+                                                },
+                                                libraryBadge = if (showLibraryBadge) scopedGroup.libraryName else null,
                                             )
                                         }
                                     }
@@ -582,7 +648,13 @@ private fun LockedNote() {
 
 /** One item as a card: its icon, name and folder and "N more", then up to three hits with where each one is. */
 @Composable
-private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit, onOpenHit: (SourceHit) -> Unit) {
+private fun GroupCard(
+    group: SearchGroup,
+    expanded: Boolean,
+    onMore: () -> Unit,
+    onOpenHit: (SourceHit) -> Unit,
+    libraryBadge: String? = null,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val shown = if (expanded) group.hits else group.hits.take(SearchGroup.SHOWN)
@@ -609,12 +681,32 @@ private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
             }
             Column(Modifier.weight(1f)) {
                 Text(group.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    folderLabel(context, LibraryPaths.parentOf(group.path)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onSurfaceMuted,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!libraryBadge.isNullOrBlank()) {
+                        Text(
+                            text = libraryBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ink.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(Radius.s))
+                                .background(ink.surfaceSunken)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("searchLibraryBadge"),
+                        )
+                    }
+                    Text(
+                        folderLabel(context, LibraryPaths.parentOf(group.path)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val more = group.hits.size - shown.size
             if (more > 0) {

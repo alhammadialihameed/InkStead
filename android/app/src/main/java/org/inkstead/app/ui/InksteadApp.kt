@@ -1441,7 +1441,32 @@ private fun PlaceContent(
             onTagChanged = { updated -> onPlace(Place.Tag(updated, board = place.board)) },
             snackbar = snackbar,
         )
-        Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
+        Place.Search -> {
+            val searchScope = rememberCoroutineScope()
+            SearchScreen(
+                repository = repository,
+                state = search,
+                onOpenHit = onOpenHit,
+                onOpen = onOpen,
+                onOpenScopedHit = { scoped ->
+                    if (scoped.isCurrentLibrary) {
+                        onOpenHit(scoped.hit)
+                    } else {
+                        searchScope.launch {
+                            runCatching {
+                                if (scoped.isOwnLibrary) {
+                                    repository.openOwnLibrary()
+                                } else {
+                                    repository.openExisting(scoped.libraryPath)
+                                }
+                            }.onSuccess {
+                                onOpenHit(scoped.hit)
+                            }
+                        }
+                    }
+                },
+            )
+        }
         Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) }, snackbar = snackbar)
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) }, snackbar = snackbar)
         Place.Trash -> TrashScreen(repository, snackbar)

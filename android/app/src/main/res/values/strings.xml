@@ -773,4 +773,83 @@
     <string name="a11y_read_handwriting">Read recognized handwriting aloud</string>
     <string name="a11y_read_handwriting_detail">TalkBack reads the recognized handwriting on an ink page.</string>
     <string name="syn_read_handwriting">handwriting aloud talkback spoken voice recognize</string>
+
+    <!-- Wave 7B: ePub ink margin, PDF takeover, PDF & notebook export, Video PiP, All libraries search -->
+    <string name="color_black">Black</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_red">Red</string>
+    <string name="color_green">Green</string>
+    <string name="epub_ink_notes_beside_text">Ink notes beside the text</string>
+    <string name="epub_ink_margin_title">Ink notes</string>
+    <string name="epub_ink_margin_pen">Pen</string>
+    <string name="epub_ink_margin_highlighter">Highlighter</string>
+    <string name="epub_ink_margin_eraser">Eraser</string>
+    <string name="epub_ink_margin_clear">Clear</string>
+    <string name="epub_ink_margin_canvas_desc">Ink margin canvas beside the book text</string>
+
+    <string name="pdf_takeover_title">Another app\'s annotations</string>
+    <plurals name="pdf_takeover_body">
+        <item quantity="one">This page has %1$d annotation from another app. Take it over to edit it in Inkstead.</item>
+        <item quantity="other">This page has %1$d annotations from another app. Take them over to edit them in Inkstead.</item>
+    </plurals>
+    <string name="pdf_takeover_ask_again">Ask again for other pages</string>
+    <string name="pdf_takeover_not_now">Not now</string>
+    <string name="pdf_takeover_action">Take over</string>
+    <plurals name="pdf_takeover_done">
+        <item quantity="one">Took over %1$d annotation. You can edit it now.</item>
+        <item quantity="other">Took over %1$d annotations. You can edit them now.</item>
+    </plurals>
+
+    <string name="pdf_export_file_name">File name</string>
+    <string name="pdf_export_pages_section">Pages</string>
+    <string name="pdf_export_pages_all">All (%1$d)</string>
+    <string name="pdf_export_pages_chapter">The chapter</string>
+    <string name="pdf_export_pages_chapter_named">The chapter (%1$s)</string>
+    <string name="pdf_export_pages_with_notes">With notes (%1$d)</string>
+    <string name="pdf_export_pages_range">Range…</string>
+    <string name="pdf_export_range_label">Page range</string>
+    <string name="pdf_export_range_placeholder">1-3, 5</string>
+    <string name="export_range_invalid">Enter page numbers between 1 and %1$d, such as 1-3, 5.</string>
+    <string name="pdf_export_include_section">Include</string>
+    <string name="pdf_export_include_highlights">Highlights and notes</string>
+    <string name="pdf_export_include_ink">Ink</string>
+    <string name="pdf_export_include_inserted">Inserted pages</string>
+    <string name="pdf_export_include_appendix">Notes as an appendix</string>
+    <string name="pdf_export_searchable_text">Add searchable text</string>
+    <string name="pdf_export_extra_margins">Extra margins</string>
+    <string name="pdf_export_margins_keep">Keep</string>
+    <string name="pdf_export_margins_fit">Fit to page</string>
+    <string name="pdf_export_margins_leave_out">Leave out</string>
+    <string name="pdf_export_protect_password">Protect with a password</string>
+    <string name="pdf_export_password_label">Password</string>
+    <string name="pdf_export_password_confirm">Confirm password</string>
+    <string name="pdf_export_password_mismatch">Passwords do not match.</string>
+    <string name="export_action_with_size">Export (%1$s)</string>
+
+    <string name="nb_export_title">Export notebook</string>
+    <string name="nb_export_format">Format</string>
+    <string name="nb_export_format_pdf">PDF</string>
+    <string name="nb_export_format_images">Images</string>
+    <string name="nb_export_format_notebook">Inkstead notebook</string>
+    <string name="nb_export_choose_pages">Choose pages…</string>
+    <string name="nb_export_include_template">Page template</string>
+    <string name="nb_export_include_links">Links and bookmarks</string>
+    <string name="nb_export_include_recognized_text">Recognized text</string>
+    <string name="nb_export_include_hidden_layers">Hidden layers</string>
+    <string name="nb_export_include_recordings">Recordings</string>
+    <string name="nb_export_include_named_versions">Version history (named versions only)</string>
+    <string name="nb_export_ready">Export ready to share.</string>
+
+    <string name="video_pip_enter">Picture in Picture</string>
+    <string name="video_pip_unsupported">Picture in Picture is not supported on this device.</string>
+    <string name="video_pip_disabled">Picture in Picture is turned off in Android settings.</string>
+
+    <string name="search_scope_this_library">This library</string>
+    <string name="search_scope_all_libraries">All libraries</string>
+    <string name="search_own_library">My library</string>
+    <string name="search_try_all_libraries">Search all libraries</string>
+    <plurals name="search_locked_libraries_skipped">
+        <item quantity="one">%1$d locked library was skipped. Unlock Inkstead to search it.</item>
+        <item quantity="other">%1$d locked libraries were skipped. Unlock Inkstead to search them.</item>
+    </plurals>
 </resources>

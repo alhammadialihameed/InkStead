@@ -169,7 +169,7 @@ fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () ->
     }
     val book = opened
     when {
-        book != null -> EpubReader(book, onBack)
+        book != null -> EpubReader(repository, book, onBack)
         failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
         else -> ReaderOpening(item.path, onBack)
     }
@@ -259,7 +259,7 @@ private fun epubLocationOf(locator: Locator): EpubLocation {
 private enum class EpubPanel { Contents, Highlights, Bookmarks }
 
 @Composable
-private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
+private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -> Unit) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
@@ -280,6 +280,10 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val page = EpubPage.resolve(settings.theme, dark, darkPages)
     val tinted = page == EpubPage.Tinted
     var panel by rememberSaveable { mutableStateOf<EpubPanel?>(null) }
+    var inkMarginOpen by rememberSaveable(book.item.path) { mutableStateOf(false) }
+    val inkMargin = remember(book.item.path, repository.library) {
+        EpubInkMarginController(repository.library, book.item.path, PrefsEpubMarginPageStore(context))
+    }
     var showType by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
@@ -315,10 +319,16 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, book) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) scope.launch(Dispatchers.IO) { runCatching { book.doc.save() } }
+            if (event == Lifecycle.Event.ON_PAUSE) scope.launch(Dispatchers.IO) {
+                runCatching { book.doc.save() }
+                inkMargin.saveNow()
+            }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            inkMargin.saveNow()
+        }
     }
 
     BackHandler {
@@ -381,6 +391,13 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
         // "7 · The pendulum clock": the chapter's number before its name, unless the name has one.
         val n = toc.take(chapterIndex + 1).count { it.second == 0 }
         if (t.firstOrNull()?.isDigit() == true) t else "$n · $t"
+    }
+    LaunchedEffect(inkMarginOpen, chapterKey, chapterTitle) {
+        if (inkMarginOpen) {
+            withContext(Dispatchers.IO) {
+                inkMargin.selectChapter(chapterKey, chapterTitle ?: book.publication.metadata.title ?: book.item.name)
+            }
+        }
     }
     val position = loc?.locations?.position
     val minutesLeft = EpubProgress.minutesLeft(position, book.totalPositions)
@@ -452,6 +469,9 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         expanded = overflow,
                         onDismiss = { overflow = false },
                         items = listOf(
+                            OverflowItem(R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, checked = inkMarginOpen, tag = "epubInkMargin") {
+                                inkMarginOpen = !inkMarginOpen
+                            },
                             OverflowItem(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {
                                 scope.launch { highlightSelection(HighlightColor.Default) }
                             },
@@ -475,7 +495,8 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            val readerContent: @Composable (Modifier) -> Unit = { contentModifier ->
+            Box(contentModifier) {
                 if (activity == null) {
                     Text(stringResource(R.string.doc_open_failed), modifier = Modifier.align(Alignment.Center))
                 } else {
@@ -601,6 +622,32 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = Spacing.s3),
                     )
                 }
+            }
+            }
+            if (inkMarginOpen) {
+                if (compact) {
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                        readerContent(Modifier.weight(1f).fillMaxWidth())
+                        HorizontalDivider(color = ink.outline)
+                        EpubInkMarginPanel(
+                            controller = inkMargin,
+                            onClose = { inkMarginOpen = false },
+                            modifier = Modifier.fillMaxWidth().weight(0.85f),
+                        )
+                    }
+                } else {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        readerContent(Modifier.weight(1f).fillMaxHeight())
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        EpubInkMarginPanel(
+                            controller = inkMargin,
+                            onClose = { inkMarginOpen = false },
+                            modifier = Modifier.width(340.dp).fillMaxHeight(),
+                        )
+                    }
+                }
+            } else {
+                readerContent(Modifier.weight(1f).fillMaxWidth())
             }
         }
         // ePub A3: the contents drawer over the page, from the leading side.

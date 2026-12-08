@@ -834,4 +834,95 @@
     <string name="a11y_read_handwriting">قراءة خط اليد المتعرّف عليه بصوت عالٍ</string>
     <string name="a11y_read_handwriting_detail">يقرأ TalkBack خط اليد المتعرّف عليه في صفحة الحبر.</string>
     <string name="syn_read_handwriting">خط اليد قراءة صوت talkback تعرّف</string>
+
+    <!-- Wave 7B: ePub ink margin, PDF takeover, PDF & notebook export, Video PiP, All libraries search -->
+    <string name="color_black">أسود</string>
+    <string name="color_blue">أزرق</string>
+    <string name="color_red">أحمر</string>
+    <string name="color_green">أخضر</string>
+    <string name="epub_ink_notes_beside_text">ملاحظات حبر بجانب النص</string>
+    <string name="epub_ink_margin_title">ملاحظات حبر</string>
+    <string name="epub_ink_margin_pen">قلم</string>
+    <string name="epub_ink_margin_highlighter">قلم تمييز</string>
+    <string name="epub_ink_margin_eraser">ممحاة</string>
+    <string name="epub_ink_margin_clear">مسح</string>
+    <string name="epub_ink_margin_canvas_desc">هامش الحبر بجانب نص الكتاب</string>
+
+    <string name="pdf_takeover_title">تعليقات من تطبيق آخر</string>
+    <plurals name="pdf_takeover_body">
+        <item quantity="zero">تحتوي هذه الصفحة على %1$d تعليق من تطبيق آخر.</item>
+        <item quantity="one">تحتوي هذه الصفحة على تعليق واحد (%1$d) من تطبيق آخر. استلمه لتعديله في Inkstead.</item>
+        <item quantity="two">تحتوي هذه الصفحة على تعليقين (%1$d) من تطبيق آخر. استلمهما لتعديلهما في Inkstead.</item>
+        <item quantity="few">تحتوي هذه الصفحة على %1$d تعليقات من تطبيق آخر. استلمها لتعديلها في Inkstead.</item>
+        <item quantity="many">تحتوي هذه الصفحة على %1$d تعليقًا من تطبيق آخر. استلمها لتعديلها في Inkstead.</item>
+        <item quantity="other">تحتوي هذه الصفحة على %1$d تعليق من تطبيق آخر. استلمها لتعديلها في Inkstead.</item>
+    </plurals>
+    <string name="pdf_takeover_ask_again">اسأل مجددًا للصفحات الأخرى</string>
+    <string name="pdf_takeover_not_now">ليس الآن</string>
+    <string name="pdf_takeover_action">استلام</string>
+    <plurals name="pdf_takeover_done">
+        <item quantity="zero">تم استلام %1$d تعليق.</item>
+        <item quantity="one">تم استلام تعليق واحد (%1$d). يمكنك تعديله الآن.</item>
+        <item quantity="two">تم استلام تعليقين (%1$d). يمكنك تعديلهما الآن.</item>
+        <item quantity="few">تم استلام %1$d تعليقات. يمكنك تعديلها الآن.</item>
+        <item quantity="many">تم استلام %1$d تعليقًا. يمكنك تعديلها الآن.</item>
+        <item quantity="other">تم استلام %1$d تعليق. يمكنك تعديلها الآن.</item>
+    </plurals>
+
+    <string name="pdf_export_file_name">اسم الملف</string>
+    <string name="pdf_export_pages_section">الصفحات</string>
+    <string name="pdf_export_pages_all">الكل (%1$d)</string>
+    <string name="pdf_export_pages_chapter">الفصل الحالي</string>
+    <string name="pdf_export_pages_chapter_named">الفصل (%1$s)</string>
+    <string name="pdf_export_pages_with_notes">التي تحتوي على ملاحظات (%1$d)</string>
+    <string name="pdf_export_pages_range">نطاق…</string>
+    <string name="pdf_export_range_label">نطاق الصفحات</string>
+    <string name="pdf_export_range_placeholder">1-3, 5</string>
+    <string name="export_range_invalid">أدخل أرقام صفحات بين 1 و %1$d، مثل 1-3, 5.</string>
+    <string name="pdf_export_include_section">تضمين</string>
+    <string name="pdf_export_include_highlights">التمييزات والملاحظات</string>
+    <string name="pdf_export_include_ink">الحبر</string>
+    <string name="pdf_export_include_inserted">الصفحات المدرجة</string>
+    <string name="pdf_export_include_appendix">الملاحظات كملحق</string>
+    <string name="pdf_export_searchable_text">إضافة نص قابل للبحث</string>
+    <string name="pdf_export_extra_margins">الهوامش الإضافية</string>
+    <string name="pdf_export_margins_keep">الإبقاء عليها</string>
+    <string name="pdf_export_margins_fit">ملاءمة للصفحة</string>
+    <string name="pdf_export_margins_leave_out">استبعادها</string>
+    <string name="pdf_export_protect_password">الحماية بكلمة مرور</string>
+    <string name="pdf_export_password_label">كلمة المرور</string>
+    <string name="pdf_export_password_confirm">تأكيد كلمة المرور</string>
+    <string name="pdf_export_password_mismatch">كلمتا المرور غير متطابقتين.</string>
+    <string name="export_action_with_size">تصدير (%1$s)</string>
+
+    <string name="nb_export_title">تصدير الدفتر</string>
+    <string name="nb_export_format">التنسيق</string>
+    <string name="nb_export_format_pdf">PDF</string>
+    <string name="nb_export_format_images">صور</string>
+    <string name="nb_export_format_notebook">دفتر Inkstead</string>
+    <string name="nb_export_choose_pages">اختيار الصفحات…</string>
+    <string name="nb_export_include_template">قالب الصفحة</string>
+    <string name="nb_export_include_links">الروابط والإشارات المرجعية</string>
+    <string name="nb_export_include_recognized_text">النص المتعرّف عليه</string>
+    <string name="nb_export_include_hidden_layers">الطبقات المخفية</string>
+    <string name="nb_export_include_recordings">التسجيلات</string>
+    <string name="nb_export_include_named_versions">سجل الإصدارات (المسمّاة فقط)</string>
+    <string name="nb_export_ready">التصدير جاهز للمشاركة.</string>
+
+    <string name="video_pip_enter">صورة داخل صورة</string>
+    <string name="video_pip_unsupported">ميزة صورة داخل صورة غير مدعومة على هذا الجهاز.</string>
+    <string name="video_pip_disabled">ميزة صورة داخل صورة متوقفة في إعدادات Android.</string>
+
+    <string name="search_scope_this_library">هذه المكتبة</string>
+    <string name="search_scope_all_libraries">جميع المكتبات</string>
+    <string name="search_own_library">مكتبتي</string>
+    <string name="search_try_all_libraries">البحث في جميع المكتبات</string>
+    <plurals name="search_locked_libraries_skipped">
+        <item quantity="zero">تم تخطي %1$d مكتبة مقفلة.</item>
+        <item quantity="one">تم تخطي مكتبة مقفلة واحدة (%1$d). افتح قفل Inkstead للبحث فيها.</item>
+        <item quantity="two">تم تخطي مكتبتين مقفلتين (%1$d). افتح قفل Inkstead للبحث فيهما.</item>
+        <item quantity="few">تم تخطي %1$d مكتبات مقفلة. افتح قفل Inkstead للبحث فيها.</item>
+        <item quantity="many">تم تخطي %1$d مكتبة مقفلة. افتح قفل Inkstead للبحث فيها.</item>
+        <item quantity="other">تم تخطي %1$d مكتبة مقفلة. افتح قفل Inkstead للبحث فيها.</item>
+    </plurals>
 </resources>

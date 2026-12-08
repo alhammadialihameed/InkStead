@@ -14,7 +14,18 @@ import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.media.LocalVideoPip
+import org.inkstead.app.media.VideoPipAvailability
+import org.inkstead.app.media.VideoPipResult
+import org.inkstead.inkdesign.InkIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,42 +67,89 @@ fun VideoOverlay(screen: CanvasScreenState) {
     // On a turned page the player keeps the video's shape and turns with the page (PAG-28).
     val (r, turn) = screen.transform.toScreenFrame(InkRect(o.x, o.y, o.w, o.h))
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val pip = LocalVideoPip.current
+    val inPip = pip?.inPipMode == true
     var player by remember(id) { mutableStateOf<PageVideoPlayer?>(null) }
     // Clipped to the page area: a frame scrolled under the editor's bars must not cover them.
     // Keyed on the video: playing another one releases this player and makes a new one.
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        key(id, path) {
-        CoverableAndroidView(
-            factory = { context ->
-                PageVideoPlayer(context, path, startAt = from, onError = {
-                    canvas.stopVideo()
-                    canvas.notify(org.inkstead.app.canvas.CanvasNotice.VideoCannotPlay)
-                }).apply {
-                    contentDescription = video.title
-                    player = this
-                }
-            },
-            // A tap on ink tied to the video plays it from that ink's time (#405).
-            update = { view ->
-                from?.let { ms -> if (kotlin.math.abs(view.currentPosition - ms) > 1000) view.playFrom(ms) }
-            },
-            onRelease = { view ->
-                view.release()
-                canvas.videoTime(id, 0, false)
-            },
-            modifier = Modifier
+        val frameModifier = if (inPip) {
+            Modifier.fillMaxSize().testTag("videoPlayer")
+        } else {
+            Modifier
                 .absoluteOffset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                 .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() })
                 .graphicsLayer { rotationZ = turn.toFloat() }
-                .testTag("videoPlayer"),
-        )
+                .testTag("videoPlayer")
+        }
+        key(id, path) {
+            Box(frameModifier) {
+                CoverableAndroidView(
+                    factory = { ctx ->
+                        PageVideoPlayer(ctx, path, startAt = from, onError = {
+                            canvas.stopVideo()
+                            canvas.notify(org.inkstead.app.canvas.CanvasNotice.VideoCannotPlay)
+                        }).apply {
+                            contentDescription = video.title
+                            player = this
+                        }
+                    },
+                    // A tap on ink tied to the video plays it from that ink's time (#405).
+                    update = { view ->
+                        from?.let { ms -> if (kotlin.math.abs(view.currentPosition - ms) > 1000) view.playFrom(ms) }
+                    },
+                    onRelease = { view ->
+                        view.release()
+                        canvas.videoTime(id, 0, false)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (!inPip) {
+                    val unsupportedMsg = stringResource(R.string.video_pip_unsupported)
+                    val disabledMsg = stringResource(R.string.video_pip_disabled)
+                    InkIconButton(
+                        painter = painterResource(R.drawable.ic_pip),
+                        label = stringResource(R.string.video_pip_enter),
+                        onClick = {
+                            val hint = android.graphics.Rect(
+                                r.x.roundToInt(),
+                                r.y.roundToInt(),
+                                (r.x + r.width).roundToInt(),
+                                (r.y + r.height).roundToInt(),
+                            )
+                            val result = pip?.requestPip(
+                                width = o.w.roundToInt().coerceAtLeast(16),
+                                height = o.h.roundToInt().coerceAtLeast(9),
+                                sourceHint = hint,
+                            ) ?: VideoPipResult.Unavailable(VideoPipAvailability.UnsupportedDevice)
+                            when (result) {
+                                is VideoPipResult.Entered -> Unit
+                                is VideoPipResult.Unavailable -> {
+                                    val msg = if (result.reason == VideoPipAvailability.DisabledInSettings) disabledMsg else unsupportedMsg
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                is VideoPipResult.Failed -> {
+                                    android.widget.Toast.makeText(context, unsupportedMsg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .testTag("videoPipButton"),
+                    )
+                }
+            }
         }
     }
-    // The app leaving the screen pauses the video: a TextureView keeps playing in the background.
+    // The app leaving the screen pauses the video unless it entered Picture in Picture.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, player) {
+    DisposableEffect(lifecycle, player, pip) {
         val view = player
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) view?.stop() }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && pip?.inPipMode != true) view?.stop()
+        }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }

@@ -3,6 +3,7 @@
 package org.inkstead.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
@@ -42,6 +43,10 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
  * theme (setDefaultNightMode) and the per-app language on every Android version we support.
  */
 class MainActivity : AppCompatActivity() {
+    private val videoPip by lazy {
+        org.inkstead.app.media.VideoPipController(org.inkstead.app.media.AndroidVideoPipPlatform(this))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The core loads and the library opens in InksteadApplication, beside this activity (C8).
         AppSettings.applyTheme(this)
@@ -106,6 +111,7 @@ class MainActivity : AppCompatActivity() {
                 org.inkstead.app.design.LocalAppLocked provides appLock.locked,
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
+                org.inkstead.app.media.LocalVideoPip provides videoPip,
             ) {
                 InksteadTheme(
                     darkTheme = dark,
@@ -150,6 +156,14 @@ class MainActivity : AppCompatActivity() {
         return runCatching {
             android.provider.Settings.Secure.getInt(contentResolver, "high_text_contrast_enabled", 0) == 1
         }.getOrDefault(false)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        videoPip.onPipModeChanged(isInPictureInPictureMode)
     }
 
     override fun onPause() {

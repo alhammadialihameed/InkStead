@@ -770,4 +770,83 @@
     <string name="a11y_read_handwriting">Herkenbaar handschrift voorlezen</string>
     <string name="a11y_read_handwriting_detail">TalkBack leest het herkende handschrift op een inktpagina voor.</string>
     <string name="syn_read_handwriting">handschrift voorlezen talkback spraak herkennen</string>
+
+    <!-- Wave 7B: ePub ink margin, PDF takeover, PDF & notebook export, Video PiP, All libraries search -->
+    <string name="color_black">Zwart</string>
+    <string name="color_blue">Blauw</string>
+    <string name="color_red">Rood</string>
+    <string name="color_green">Groen</string>
+    <string name="epub_ink_notes_beside_text">Inktnotities naast de tekst</string>
+    <string name="epub_ink_margin_title">Inktnotities</string>
+    <string name="epub_ink_margin_pen">Pen</string>
+    <string name="epub_ink_margin_highlighter">Markeerstift</string>
+    <string name="epub_ink_margin_eraser">Gum</string>
+    <string name="epub_ink_margin_clear">Wissen</string>
+    <string name="epub_ink_margin_canvas_desc">Inktmarge naast de boektekst</string>
+
+    <string name="pdf_takeover_title">Annotaties van een andere app</string>
+    <plurals name="pdf_takeover_body">
+        <item quantity="one">Deze pagina bevat %1$d annotatie van een andere app. Neem deze over om hem in Inkstead te bewerken.</item>
+        <item quantity="other">Deze pagina bevat %1$d annotaties van een andere app. Neem ze over om ze in Inkstead te bewerken.</item>
+    </plurals>
+    <string name="pdf_takeover_ask_again">Opnieuw vragen voor andere pagina\'s</string>
+    <string name="pdf_takeover_not_now">Niet nu</string>
+    <string name="pdf_takeover_action">Overnemen</string>
+    <plurals name="pdf_takeover_done">
+        <item quantity="one">%1$d annotatie overgenomen. Je kunt deze nu bewerken.</item>
+        <item quantity="other">%1$d annotaties overgenomen. Je kunt ze nu bewerken.</item>
+    </plurals>
+
+    <string name="pdf_export_file_name">Bestandsnaam</string>
+    <string name="pdf_export_pages_section">Pagina\'s</string>
+    <string name="pdf_export_pages_all">Alle (%1$d)</string>
+    <string name="pdf_export_pages_chapter">Het hoofdstuk</string>
+    <string name="pdf_export_pages_chapter_named">Het hoofdstuk (%1$s)</string>
+    <string name="pdf_export_pages_with_notes">Met notities (%1$d)</string>
+    <string name="pdf_export_pages_range">Bereik…</string>
+    <string name="pdf_export_range_label">Paginabereik</string>
+    <string name="pdf_export_range_placeholder">1-3, 5</string>
+    <string name="export_range_invalid">Voer paginanummers tussen 1 en %1$d in, zoals 1-3, 5.</string>
+    <string name="pdf_export_include_section">Meenemen</string>
+    <string name="pdf_export_include_highlights">Markeringen en notities</string>
+    <string name="pdf_export_include_ink">Inkt</string>
+    <string name="pdf_export_include_inserted">Ingevoegde pagina\'s</string>
+    <string name="pdf_export_include_appendix">Notities als bijlage</string>
+    <string name="pdf_export_searchable_text">Doorzoekbare tekst toevoegen</string>
+    <string name="pdf_export_extra_margins">Extra marges</string>
+    <string name="pdf_export_margins_keep">Behouden</string>
+    <string name="pdf_export_margins_fit">Passend op pagina</string>
+    <string name="pdf_export_margins_leave_out">Weglating</string>
+    <string name="pdf_export_protect_password">Beveiligen met een wachtwoord</string>
+    <string name="pdf_export_password_label">Wachtwoord</string>
+    <string name="pdf_export_password_confirm">Bevestig wachtwoord</string>
+    <string name="pdf_export_password_mismatch">Wachtwoorden komen niet overeen.</string>
+    <string name="export_action_with_size">Exporteren (%1$s)</string>
+
+    <string name="nb_export_title">Notitieboek exporteren</string>
+    <string name="nb_export_format">Indeling</string>
+    <string name="nb_export_format_pdf">PDF</string>
+    <string name="nb_export_format_images">Afbeeldingen</string>
+    <string name="nb_export_format_notebook">Inkstead-notitieboek</string>
+    <string name="nb_export_choose_pages">Pagina\'s kiezen…</string>
+    <string name="nb_export_include_template">Paginasjabloon</string>
+    <string name="nb_export_include_links">Links en bladwijzers</string>
+    <string name="nb_export_include_recognized_text">Herkende tekst</string>
+    <string name="nb_export_include_hidden_layers">Verborgen lagen</string>
+    <string name="nb_export_include_recordings">Opnamen</string>
+    <string name="nb_export_include_named_versions">Versiegeschiedenis (alleen benoemde versies)</string>
+    <string name="nb_export_ready">Export klaar om te delen.</string>
+
+    <string name="video_pip_enter">Beeld-in-beeld</string>
+    <string name="video_pip_unsupported">Beeld-in-beeld wordt niet ondersteund op dit apparaat.</string>
+    <string name="video_pip_disabled">Beeld-in-beeld is uitgeschakeld in de Android-instellingen.</string>
+
+    <string name="search_scope_this_library">Deze bibliotheek</string>
+    <string name="search_scope_all_libraries">Alle bibliotheken</string>
+    <string name="search_own_library">Mijn bibliotheek</string>
+    <string name="search_try_all_libraries">Zoek in alle bibliotheken</string>
+    <plurals name="search_locked_libraries_skipped">
+        <item quantity="one">%1$d vergrendelde bibliotheek is overgeslagen. Ontgrendel Inkstead om deze te doorzoeken.</item>
+        <item quantity="other">%1$d vergrendelde bibliotheken zijn overgeslagen. Ontgrendel Inkstead om ze te doorzoeken.</item>
+    </plurals>
 </resources>
