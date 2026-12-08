@@ -154,6 +154,8 @@ fn record_key(identity: &age::x25519::Identity) -> [u8; 32] {
 
 #[derive(Default)]
 struct State {
+    // Classic age::x25519 keys are kept so existing encrypted vaults stay readable.
+    #[allow(deprecated)]
     recipient: Option<age::x25519::Recipient>,
     keys: Option<Keys>,
     /// Item ids of encrypted notes, whose documents are sealed.
@@ -304,10 +306,12 @@ impl Vault {
         self.read().keys.is_some()
     }
 
+    #[allow(deprecated)]
     pub(crate) fn set_recipient(&self, recipient: Option<age::x25519::Recipient>) {
         self.write().recipient = recipient;
     }
 
+    #[allow(deprecated)]
     pub(crate) fn recipient(&self) -> Option<age::x25519::Recipient> {
         self.read().recipient.clone()
     }
@@ -690,6 +694,7 @@ fn encrypt_with(recipient: &dyn age::Recipient, plain: &[u8], armor: bool) -> Re
     Ok(out)
 }
 
+#[allow(deprecated)]
 fn encrypt_to(recipient: &age::x25519::Recipient, plain: &[u8]) -> Result<Vec<u8>> {
     encrypt_with(recipient, plain, false)
 }

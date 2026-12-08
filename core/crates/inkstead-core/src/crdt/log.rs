@@ -2646,9 +2646,9 @@ mod tests {
         let log = CrdtLog::new(root.clone(), a.clone());
         let peer = CrdtLog::new(root.clone(), DeviceId::parse("d-b").unwrap());
         let doc = "md:i-x";
-        log.vault()
-            .unlock(age::x25519::Identity::generate())
-            .unwrap();
+        #[allow(deprecated)]
+        let identity = age::x25519::Identity::generate();
+        log.vault().unlock(identity).unwrap();
         log.append(RecordKind::Update, doc, b"before").unwrap();
         peer.append(RecordKind::Update, doc, b"peer").unwrap();
         let seg = root.join("d-a").join(segment_name(1));
