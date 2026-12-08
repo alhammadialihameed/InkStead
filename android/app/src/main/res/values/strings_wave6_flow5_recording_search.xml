@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Long recording prompt -->
+    <string name="audio_long_recording_title">Still recording</string>
+    <string name="audio_long_recording_text">This recording has been running for %1$s. Keep going or stop now to save it.</string>
+    <string name="audio_keep_going">Keep going</string>
+    <string name="audio_stop_recording">Stop recording</string>
+
+    <!-- Recording & model storage -->
+    <string name="storage_free_up_space">Free up space</string>
+    <string name="storage_freed_toast">Freed %1$s of temporary cache.</string>
+
+    <!-- Export with transcript -->
+    <string name="audio_export_with_transcript">Export with transcript</string>
+    <string name="audio_exported_with_transcript">Audio and transcript exported.</string>
+    <string name="audio_export_no_transcript">No transcript is available for this recording yet.</string>
+
+    <!-- Lasso Convert to text -->
+    <string name="cv_convert_to_text">Convert to text</string>
+    <string name="cv_convert_to_text_preview">Recognized text</string>
+    <string name="cv_convert_to_text_hint">Replace the ink on this page with a text box, or insert the text into a note while keeping the ink.</string>
+    <string name="cv_replace_with_text_box">Replace with text box</string>
+    <string name="cv_insert_into_note">Insert into note</string>
+    <string name="cv_insert_into_note_pick">Choose a note</string>
+    <string name="cv_insert_into_new_note">New note</string>
+    <string name="cv_new_note_name">Note name</string>
+    <string name="cv_replaced_with_text_box">Replaced with a text box.</string>
+    <string name="cv_inserted_into_note">Inserted into note.</string>
+    <string name="untitled_note">Untitled note</string>
+
+    <!-- Transcript options & Re-transcribe -->
+    <string name="speech_retranscribe_with_options">Re-transcribe with another model or language…</string>
+    <string name="speech_retranscribe_title">Re-transcribe</string>
+    <string name="speech_retranscribe_model_label">Speech model</string>
+    <string name="speech_retranscribe_language_label">Language</string>
+    <string name="speech_retranscribe_no_models">No speech models downloaded on this device yet.</string>
+    <string name="speech_retranscribe_action">Re-transcribe</string>
+
+    <!-- Speech model download pause/resume -->
+    <string name="speech_pause_download">Pause download</string>
+    <string name="speech_resume_download">Resume</string>
+    <string name="speech_download_paused">Download paused</string>
+    <string name="speech_downloading_model">Downloading speech model…</string>
+
+    <!-- Voice notes search -->
+    <string name="voice_search_placeholder">Search voice notes</string>
+    <string name="voice_search_empty_title">No matching voice notes</string>
+    <string name="voice_search_empty_body">No voice notes match “%1$s”.</string>
+
+    <!-- Search filters: Date, Color, Titles -->
+    <string name="search_filter_date">Date</string>
+    <string name="search_any_date">Any date</string>
+    <string name="search_date_last_7_days">Opened in last 7 days</string>
+    <string name="search_date_created_30_days">Created in last 30 days</string>
+    <string name="search_date_custom_range">Custom range…</string>
+    <string name="search_date_from">From (YYYY-MM-DD)</string>
+    <string name="search_date_to">To (YYYY-MM-DD)</string>
+    <string name="search_filter_color">Color</string>
+    <string name="search_any_color">Any color</string>
+    <string name="search_color_red">Red</string>
+    <string name="search_color_orange">Orange</string>
+    <string name="search_color_yellow">Yellow</string>
+    <string name="search_color_green">Green</string>
+    <string name="search_color_blue">Blue</string>
+    <string name="search_color_purple">Purple</string>
+    <string name="search_color_gray">Gray</string>
+    <string name="search_filter_titles">Titles</string>
+    <string name="search_titles_everything">Titles and content</string>
+    <string name="search_titles_only">Titles only</string>
+
+    <!-- Quick switcher: Search everywhere & commands -->
+    <string name="switcher_search_everywhere">Search everywhere for “%1$s”</string>
+    <string name="switcher_cmd_dark_theme">Dark theme</string>
+    <string name="switcher_cmd_export_pdf">Export as PDF</string>
+    <string name="switcher_cmd_start_recording">Start recording</string>
+    <string name="switcher_cmd_summarize_notebook">Summarize this notebook</string>
+    <string name="switcher_command_badge">Command</string>
+    <string name="ai_badge_label">AI</string>
+    <string name="switcher_cmd_export_pdf_ready">Open the More menu to export as PDF.</string>
+    <string name="switcher_cmd_open_doc_first">Open a note or notebook first to export as PDF.</string>
+    <string name="switcher_cmd_summarize_ready">Open the AI menu in this notebook to summarize.</string>
+    <string name="switcher_cmd_open_notebook_first">Open a notebook first to summarize it.</string>
+</resources>

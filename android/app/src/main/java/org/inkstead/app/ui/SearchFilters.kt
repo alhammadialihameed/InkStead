@@ -30,9 +30,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.SearchDateFilter
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.search.SearchTab
@@ -43,6 +45,7 @@ import org.inkstead.inkdesign.InkFilterChip
 import org.inkstead.inkdesign.InkFilterMenuChip
 import org.inkstead.inkdesign.InkFilterValue
 import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkTextField
 
 /** One filter: its name, its values (label, count) and which one is set; index 0 is "any". */
 private class SearchFilter(
@@ -73,6 +76,24 @@ fun SearchFilters(
     shownCount: Int,
 ) {
     val all = hits.orEmpty()
+    var customDateDialog by remember { mutableStateOf(false) }
+    val dateRaw = SearchSyntax.dateOf(query)
+    val parsedDate = SearchDateFilter.parse(dateRaw)
+    val dateSelected = when (parsedDate) {
+        null -> 0
+        SearchDateFilter.Last7Days -> 1
+        SearchDateFilter.Created30Days -> 2
+        is SearchDateFilter.CustomRange -> 3
+    }
+    val customDateLabel = if (parsedDate is SearchDateFilter.CustomRange) {
+        "${parsedDate.fromDay}..${parsedDate.toDay}"
+    } else {
+        stringResource(R.string.search_date_custom_range)
+    }
+    val colorValue = SearchSyntax.colorOf(query)
+    val colorKeys = listOf<String?>(null) + SearchSyntax.colors
+    val titlesOnly = SearchSyntax.titlesOnly(query)
+
     val filters = buildList {
         if (sources) {
             val tabs = SearchTab.entries
@@ -136,6 +157,48 @@ fun SearchFilters(
                 ) { i -> onQuery(SearchSyntax.withTag(query, keys[i])) },
             )
         }
+        // Date filter (flow 5): Opened in last 7 days, Created in last 30 days, Custom range.
+        add(
+            SearchFilter(
+                "date",
+                stringResource(R.string.search_filter_date),
+                listOf(
+                    stringResource(R.string.search_any_date) to null,
+                    stringResource(R.string.search_date_last_7_days) to null,
+                    stringResource(R.string.search_date_created_30_days) to null,
+                    customDateLabel to null,
+                ),
+                dateSelected,
+            ) { i ->
+                when (i) {
+                    0 -> onQuery(SearchSyntax.withDate(query, null))
+                    1 -> onQuery(SearchSyntax.withDate(query, SearchSyntax.DATE_LAST_7_DAYS))
+                    2 -> onQuery(SearchSyntax.withDate(query, SearchSyntax.DATE_CREATED_30_DAYS))
+                    3 -> customDateDialog = true
+                }
+            },
+        )
+        // Color filter (flow 5): folder/item palette colors.
+        add(
+            SearchFilter(
+                "color",
+                stringResource(R.string.search_filter_color),
+                colorKeys.map { c -> (c?.let { stringResource(colorLabel(it)) } ?: stringResource(R.string.search_any_color)) to null },
+                colorKeys.indexOfFirst { it != null && it.equals(colorValue, ignoreCase = true) }.coerceAtLeast(0),
+            ) { i -> onQuery(SearchSyntax.withColor(query, colorKeys[i])) },
+        )
+        // Titles only filter (flow 5).
+        add(
+            SearchFilter(
+                "titles",
+                stringResource(R.string.search_filter_titles),
+                listOf(
+                    stringResource(R.string.search_titles_everything) to null,
+                    stringResource(R.string.search_titles_only) to null,
+                ),
+                if (titlesOnly) 1 else 0,
+            ) { i -> onQuery(SearchSyntax.withTitlesOnly(query, i == 1)) },
+        )
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -148,15 +211,24 @@ fun SearchFilters(
         if (maxWidth >= 600.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = row) {
                 filters.forEach { f ->
-                    InkFilterMenuChip(
-                        name = f.name,
-                        values = f.values.mapIndexed { i, (label, count) -> InkFilterValue(label, count?.toString(), i == f.selected) },
-                        onToggle = { i -> f.onSelect(if (i == f.selected) 0 else i) },
-                        onClear = { f.onSelect(0) },
-                        clearLabel = stringResource(R.string.search_clear_filter),
-                        shown = if (f.isSet) stringResource(R.string.search_filter_shown, f.name, f.values[f.selected].first) else null,
-                        modifier = Modifier.testTag("filter-${f.key}"),
-                    )
+                    if (f.key == "titles") {
+                        InkFilterChip(
+                            stringResource(R.string.search_titles_only),
+                            titlesOnly,
+                            { onQuery(SearchSyntax.withTitlesOnly(query, !titlesOnly)) },
+                            modifier = Modifier.testTag("filter-titles"),
+                        )
+                    } else {
+                        InkFilterMenuChip(
+                            name = f.name,
+                            values = f.values.mapIndexed { i, (label, count) -> InkFilterValue(label, count?.toString(), i == f.selected) },
+                            onToggle = { i -> f.onSelect(if (i == f.selected) 0 else i) },
+                            onClear = { f.onSelect(0) },
+                            clearLabel = stringResource(R.string.search_clear_filter),
+                            shown = if (f.isSet) stringResource(R.string.search_filter_shown, f.name, f.values[f.selected].first) else null,
+                            modifier = Modifier.testTag("filter-${f.key}"),
+                        )
+                    }
                 }
             }
         } else {
@@ -174,6 +246,73 @@ fun SearchFilters(
             if (open) FiltersSheet(filters, shownCount, onClearAll = { onTab(SearchTab.All); onQuery(SearchSyntax.withoutFilters(query)) }) { open = false }
         }
     }
+    if (customDateDialog) {
+        val currentRange = parsedDate as? SearchDateFilter.CustomRange
+        CustomDateRangeDialog(
+            initialFrom = currentRange?.fromDay?.toString() ?: java.time.LocalDate.now().minusDays(30).toString(),
+            initialTo = currentRange?.toDay?.toString() ?: java.time.LocalDate.now().toString(),
+            onDismiss = { customDateDialog = false },
+            onApply = { encoded ->
+                customDateDialog = false
+                onQuery(SearchSyntax.withDate(query, encoded))
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomDateRangeDialog(
+    initialFrom: String,
+    initialTo: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit,
+) {
+    var from by remember(initialFrom) { mutableStateOf(initialFrom) }
+    var to by remember(initialTo) { mutableStateOf(initialTo) }
+    val encoded = SearchDateFilter.encodeCustom(from, to)
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.search_date_custom_range)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                InkTextField(
+                    value = from,
+                    onValueChange = { from = it },
+                    label = stringResource(R.string.search_date_from),
+                    placeholder = "YYYY-MM-DD",
+                    modifier = Modifier.fillMaxWidth().testTag("dateRangeFrom"),
+                )
+                InkTextField(
+                    value = to,
+                    onValueChange = { to = it },
+                    label = stringResource(R.string.search_date_to),
+                    placeholder = "YYYY-MM-DD",
+                    modifier = Modifier.fillMaxWidth().testTag("dateRangeTo"),
+                )
+            }
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.apply),
+                { encoded?.let(onApply) },
+                enabled = encoded != null,
+                modifier = Modifier.testTag("dateRangeApply"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
+}
+
+private fun colorLabel(color: String): Int = when (color) {
+    "red" -> R.string.search_color_red
+    "orange" -> R.string.search_color_orange
+    "yellow" -> R.string.search_color_yellow
+    "green" -> R.string.search_color_green
+    "blue" -> R.string.search_color_blue
+    "purple" -> R.string.search_color_purple
+    else -> R.string.search_color_gray
 }
 
 /** The phone's "Filters" sheet (R9): every filter as a radio list, then Clear all and "Show N results". */

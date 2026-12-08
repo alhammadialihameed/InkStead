@@ -80,6 +80,36 @@ object SpeechLogic {
             .groupBy { Instant.ofEpochMilli(it.atMs).atZone(zone).toLocalDate() }
             .toList()
 
+    /**
+     * Live search within voice notes (flow 5 `5:voice`): matches query terms against transcript/message
+     * text, heading, ISO date, conversation title/folder, and language code.
+     */
+    fun filterVoiceMessages(
+        messages: List<VoiceMessage>,
+        query: String,
+        conversationTitle: String = "",
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<VoiceMessage> {
+        val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return messages
+        val convLower = conversationTitle.lowercase()
+        return messages.filter { m ->
+            val dateStr = Instant.ofEpochMilli(m.atMs).atZone(zone).toLocalDate().toString()
+            val haystack = buildString {
+                append(m.text.lowercase())
+                append(' ')
+                append(m.heading.lowercase())
+                append(' ')
+                append(dateStr)
+                append(' ')
+                append(convLower)
+                append(' ')
+                append(m.lang.lowercase())
+            }
+            terms.all { it in haystack }
+        }
+    }
+
     /** What the microphone does with the finger (AUD-07 points 2 and 3). */
     enum class Press { Keep, Cancel, Lock }
 

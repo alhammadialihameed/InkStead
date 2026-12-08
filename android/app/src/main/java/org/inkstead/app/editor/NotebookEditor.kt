@@ -301,6 +301,7 @@ fun NotebookEditorScreen(
     val askScope = rememberCoroutineScope()
     // UI-28: Look up, Translate or Search the web asked from the lasso.
     var selectionTool by remember { mutableStateOf<org.inkstead.app.selection.SelectionToolCall?>(null) }
+    var convertToText by remember { mutableStateOf<ConvertToTextRequest?>(null) }
     // AUD-26: Listen to the notebook (f5-m12), with the device's voices.
     var listen by remember { mutableStateOf<org.inkstead.app.listen.ListenModel?>(null) }
     fun listenModel(markdown: String? = null, viewName: String? = null): org.inkstead.app.listen.ListenModel? {
@@ -1686,6 +1687,24 @@ fun NotebookEditorScreen(
                                                             }
                                                         }
                                                     },
+                                                    onConvertToText = if (sel.ids.isEmpty()) {
+                                                        null
+                                                    } else {
+                                                        {
+                                                            val handle = controller.pageHandle
+                                                            val bounds = sel.bounds
+                                                            askScope.launch {
+                                                                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    runCatching { handle.readStrokes(sel.ids) }.getOrNull()
+                                                                }.orEmpty().trim()
+                                                                if (text.isEmpty()) {
+                                                                    show(uiResources.getString(R.string.sel_no_handwriting))
+                                                                } else {
+                                                                    convertToText = ConvertToTextRequest(text, bounds)
+                                                                }
+                                                            }
+                                                        }
+                                                    },
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(uiResources.getString(R.string.toast_edit_failed))
                                                     },
@@ -2108,6 +2127,51 @@ fun NotebookEditorScreen(
             )
         }
         org.inkstead.app.selection.SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { show(it) })
+        convertToText?.let { req ->
+            ConvertToTextDialog(
+                request = req,
+                repository = repository,
+                onDismiss = { convertToText = null },
+                onReplaceWithTextBox = { text ->
+                    convertToText = null
+                    val canvasPage = controller.canvasPage
+                    if (canvasPage == null) {
+                        show(uiResources.getString(R.string.transcript_no_canvas))
+                    } else {
+                        guarded {
+                            val obj = canvasPage.addObject(ConvertToTextLogic.textBoxJson(text, req.bounds))
+                            controller.applyChange(org.inkstead.app.ink.PageChange(emptyList(), emptyList(), addedObjects = listOf(obj)))
+                            controller.deleteSelection()
+                            show(uiResources.getString(R.string.cv_replaced_with_text_box))
+                        }
+                    }
+                },
+                onInsertIntoNote = { text, notePath, newTitle ->
+                    convertToText = null
+                    val repo = repository
+                    if (repo == null) {
+                        show(uiResources.getString(R.string.toast_action_failed))
+                    } else {
+                        askScope.launch {
+                            val ok = runCatching {
+                                repo.io {
+                                    val targetPath = notePath ?: createNote("", newTitle.ifBlank { uiResources.getString(R.string.untitled_note) }).path
+                                    val note = openNote(targetPath)
+                                    note.setText(ConvertToTextLogic.appendToNoteText(note.text(), text))
+                                    note.save()
+                                }
+                            }.isSuccess
+                            if (ok) {
+                                repo.changed()
+                                show(uiResources.getString(R.string.cv_inserted_into_note))
+                            } else {
+                                show(uiResources.getString(R.string.toast_action_failed))
+                            }
+                        }
+                    }
+                },
+            )
+        }
         listen?.let { model -> org.inkstead.app.listen.ListenPanel(model) { listen = null } }
         askRecording?.let { ask ->
             org.inkstead.app.ai.AskRecordingPanel(ask, onClose = { askRecording = null }, onPlay = { ms ->

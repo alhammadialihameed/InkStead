@@ -54,7 +54,7 @@
     <string name="speech_open_settings">Instellingen openen</string>
     <string name="speech_failed">Uitschrijven mislukt</string>
     <string name="speech_failed_reason">Uitschrijven mislukt: %1$s</string>
-    <string name="speech_language_auto">Automatisch herkennen</string>
+    <string name="speech_language_auto">Detecteren per passage</string>
     <string name="speech_settings_voice">Spraaknotities</string>
     <string name="speech_settings_transcription">Uitschrijven</string>
     <string name="speech_settings_models">Spraakmodellen</string>

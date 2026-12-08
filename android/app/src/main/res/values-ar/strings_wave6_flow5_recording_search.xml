@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Long recording prompt -->
+    <string name="audio_long_recording_title">التسجيل لا يزال قيد التشغيل</string>
+    <string name="audio_long_recording_text">يستمر هذا التسجيل منذ %1$s. تابع التسجيل أو أوقفه الآن لحفظه.</string>
+    <string name="audio_keep_going">المتابعة</string>
+    <string name="audio_stop_recording">إيقاف التسجيل</string>
+
+    <!-- Recording & model storage -->
+    <string name="storage_free_up_space">تحرير مساحة</string>
+    <string name="storage_freed_toast">تم تحرير %1$s من الذاكرة المؤقتة.</string>
+
+    <!-- Export with transcript -->
+    <string name="audio_export_with_transcript">تصدير مع النص المكتوب</string>
+    <string name="audio_exported_with_transcript">تم تصدير الصوت والنص المكتوب.</string>
+    <string name="audio_export_no_transcript">لا يتوفر نص مكتوب لهذا التسجيل بعد.</string>
+
+    <!-- Lasso Convert to text -->
+    <string name="cv_convert_to_text">تحويل إلى نص</string>
+    <string name="cv_convert_to_text_preview">النص المُتعرَّف عليه</string>
+    <string name="cv_convert_to_text_hint">استبدل الحبر في هذه الصفحة بمربع نص، أو أدرج النص في ملاحظة مع الاحتفاظ بالحبر.</string>
+    <string name="cv_replace_with_text_box">استبدال بمربع نص</string>
+    <string name="cv_insert_into_note">إدراج في ملاحظة</string>
+    <string name="cv_insert_into_note_pick">اختر ملاحظة</string>
+    <string name="cv_insert_into_new_note">ملاحظة جديدة</string>
+    <string name="cv_new_note_name">اسم الملاحظة</string>
+    <string name="cv_replaced_with_text_box">تم الاستبدال بمربع نص.</string>
+    <string name="cv_inserted_into_note">تم الإدراج في الملاحظة.</string>
+    <string name="untitled_note">ملاحظة بدون عنوان</string>
+
+    <!-- Transcript options & Re-transcribe -->
+    <string name="speech_retranscribe_with_options">إعادة النسخ بنموذج أو لغة أخرى…</string>
+    <string name="speech_retranscribe_title">إعادة النسخ الصوتي</string>
+    <string name="speech_retranscribe_model_label">نموذج الكلام</string>
+    <string name="speech_retranscribe_language_label">اللغة</string>
+    <string name="speech_retranscribe_no_models">لم يتم تنزيل أي نماذج كلام على هذا الجهاز بعد.</string>
+    <string name="speech_retranscribe_action">إعادة النسخ</string>
+
+    <!-- Speech model download pause/resume -->
+    <string name="speech_pause_download">إيقاف التنزيل مؤقتاً</string>
+    <string name="speech_resume_download">استئناف</string>
+    <string name="speech_download_paused">تم إيقاف التنزيل مؤقتاً</string>
+    <string name="speech_downloading_model">جارٍ تنزيل نموذج الكلام…</string>
+
+    <!-- Voice notes search -->
+    <string name="voice_search_placeholder">البحث في الملاحظات الصوتية</string>
+    <string name="voice_search_empty_title">لا توجد ملاحظات صوتية مطابقة</string>
+    <string name="voice_search_empty_body">لا توجد ملاحظات صوتية تطابق “%1$s”.</string>
+
+    <!-- Search filters: Date, Color, Titles -->
+    <string name="search_filter_date">التاريخ</string>
+    <string name="search_any_date">أي تاريخ</string>
+    <string name="search_date_last_7_days">فُتحت في آخر 7 أيام</string>
+    <string name="search_date_created_30_days">أُنشئت في آخر 30 يوماً</string>
+    <string name="search_date_custom_range">نطاق مخصص…</string>
+    <string name="search_date_from">من (YYYY-MM-DD)</string>
+    <string name="search_date_to">إلى (YYYY-MM-DD)</string>
+    <string name="search_filter_color">اللون</string>
+    <string name="search_any_color">أي لون</string>
+    <string name="search_color_red">أحمر</string>
+    <string name="search_color_orange">برتقالي</string>
+    <string name="search_color_yellow">أصفر</string>
+    <string name="search_color_green">أخضر</string>
+    <string name="search_color_blue">أزرق</string>
+    <string name="search_color_purple">بنفسجي</string>
+    <string name="search_color_gray">رمادي</string>
+    <string name="search_filter_titles">العناوين</string>
+    <string name="search_titles_everything">العناوين والمحتوى</string>
+    <string name="search_titles_only">العناوين فقط</string>
+
+    <!-- Quick switcher: Search everywhere & commands -->
+    <string name="switcher_search_everywhere">البحث في كل مكان عن “%1$s”</string>
+    <string name="switcher_cmd_dark_theme">المظهر الداكن</string>
+    <string name="switcher_cmd_export_pdf">تصدير بصيغة PDF</string>
+    <string name="switcher_cmd_start_recording">بدء التسجيل</string>
+    <string name="switcher_cmd_summarize_notebook">تلخيص هذا الدفتر</string>
+    <string name="switcher_command_badge">أمر</string>
+    <string name="ai_badge_label">AI</string>
+    <string name="switcher_cmd_export_pdf_ready">افتح قائمة المزيد للتصدير بصيغة PDF.</string>
+    <string name="switcher_cmd_open_doc_first">افتح ملاحظة أو دفتراً أولاً للتصدير بصيغة PDF.</string>
+    <string name="switcher_cmd_summarize_ready">افتح قائمة الذكاء الاصطناعي في هذا الدفتر للتلخيص.</string>
+    <string name="switcher_cmd_open_notebook_first">افتح دفتراً أولاً لتلخيصه.</string>
+</resources>

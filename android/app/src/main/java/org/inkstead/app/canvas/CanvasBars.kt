@@ -106,6 +106,8 @@ class SelectionActions(
      * null without strokes.
      */
     val onSelectionTool: ((org.inkstead.app.selection.SelectionTool) -> Unit)? = null,
+    /** "Convert to text" (flow 5 `5:to-text`): Replace with text box or Insert into note; null without strokes. */
+    val onConvertToText: (() -> Unit)? = null,
 )
 
 /**
@@ -299,6 +301,7 @@ private fun MoreActions(
         add(R.string.cv_straighten_lines to { canvas.straighten() })
         add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
         add(R.string.cv_convert_to_shapes to { canvas.convertToShapes() })
+        actions.onConvertToText?.let { add(R.string.cv_convert_to_text to it) }
         actions.onMakeSticker?.let { add(R.string.cv_save_as_sticker to it) }
         add(R.string.cv_add_link to actions.onLink)
         if (state.layers.count { !it.isDeleted } > 1) add(R.string.cv_move_to_layer to { sub = "layer" })

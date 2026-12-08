@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +52,11 @@ import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
-/** "Nederlands", "English" in the UI language; "Detect automatically" for `auto`. */
+/** "Nederlands", "English" in the UI language; "Detect per passage" for `auto` (`core/speech/engine.rs`). */
 @Composable
 fun languageName(code: String): String {
     val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    return     if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
+    return if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
     else java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
 }
 
@@ -126,20 +127,15 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     if (lib == null) return
     val ram = remember { deviceRamMb(context) }
     var models by remember { mutableStateOf<List<SpeechModel>>(emptyList()) }
-    var downloads by remember { mutableStateOf<Map<String, ModelDownload>>(emptyMap()) }
+    val downloadRecords by SpeechDownloadManager.records.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
+    var messageIsStorage by remember { mutableStateOf(false) }
     suspend fun reload() {
         models = withContext(Dispatchers.IO) { runCatching { lib.speechModels(ram) }.getOrDefault(emptyList()) }
     }
     LaunchedEffect(lib) {
         withContext(Dispatchers.IO) { runCatching { lib.refreshSpeechManifest(null) } }
         reload()
-    }
-    LaunchedEffect(downloads.isEmpty()) {
-        while (downloads.isNotEmpty()) {
-            delay(500)
-            downloads = withContext(Dispatchers.IO) { downloads.mapValues { (id, d) -> runCatching { lib.speechModelDownload(id) }.getOrNull() ?: d } }
-        }
     }
     // Without the model list the core can only say it is missing, so the list is asked for
     // again to tell a list that is not online yet from a device that is offline.
@@ -151,26 +147,49 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
             SpeechErrors.ModelList.Unreachable -> uiResources.getString(R.string.speech_list_unreachable)
         }
     }
+    fun freeUpSpace() {
+        val freed = org.inkstead.app.audio.StorageSpaceHelper.clearSafeCaches(context.cacheDir)
+        if (freed > 0L) {
+            message = uiResources.getString(R.string.storage_freed_toast, android.text.format.Formatter.formatShortFileSize(context, freed))
+            messageIsStorage = false
+        }
+        org.inkstead.app.ui.SettingsRequests.openPage(org.inkstead.app.ui.SettingsRequests.TRASH)
+    }
     fun download(m: SpeechModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
             message = uiResources.getString(R.string.speech_wifi_needed)
+            messageIsStorage = false
             return
         }
-        downloads = downloads + (m.id to ModelDownload(m.id, 0, m.sizeMb * 1_000_000L, ModelDownloadState.Downloading, ""))
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { lib.downloadSpeechModel(m.id, ram, null) } }
-            downloads = downloads - m.id
-            result.onFailure { message = downloadFailure(it) }
-            reload()
-            if (models.any { it.id == m.id && it.installed }) {
-                if (s.model.isEmpty()) set(s.copy(model = m.id))
-                SpeechQueue.modelsChanged()
+        message = null
+        messageIsStorage = false
+        SpeechDownloadManager.startOrResume(
+            id = m.id,
+            kind = SpeechDownloadKind.Speech,
+            totalBytes = m.sizeMb * 1_000_000L,
+            lib = lib,
+            ramMb = ram,
+            formatError = ::downloadFailure,
+        ) { ok ->
+            scope.launch {
+                reload()
+                if (ok && models.any { it.id == m.id && it.installed }) {
+                    if (s.model.isEmpty()) set(s.copy(model = m.id))
+                    SpeechQueue.modelsChanged()
+                } else if (!ok) {
+                    val rec = SpeechDownloadManager.tracker.record(m.id)
+                    if (rec?.phase == SpeechDownloadPhase.Failed && rec.errorMessage != null) {
+                        message = rec.errorMessage
+                        messageIsStorage = rec.isStorageError
+                    }
+                }
             }
         }
     }
     Group(stringResource(R.string.speech_settings_models)) {
         val chosen = SpeechLogic.effectiveModel(s.model, models)
         models.forEach { m ->
+            val dl = downloadRecords[m.id]
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -186,12 +205,22 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                         if (m.recommended) Text(stringResource(R.string.speech_recommended), style = MaterialTheme.typography.labelSmall, color = ink.accent)
                     }
                     Text(detail(context, m), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                    downloads[m.id]?.let { d ->
-                        LinearProgressIndicator(progress = { if (d.total > 0) (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) else 0f }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                    if (dl != null && (dl.isActive || dl.isPaused)) {
+                        LinearProgressIndicator(progress = { dl.progress }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                        if (dl.isPaused) {
+                            Text(stringResource(R.string.speech_download_paused), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp))
+                        }
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    dl?.isActive == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_pause_download), { SpeechDownloadManager.pause(m.id, lib) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("speechPause-${m.id}"))
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
+                    dl?.isPaused == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_resume_download), { download(m) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("speechResume-${m.id}"))
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
                     m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeechModel(m.id) } }
@@ -205,7 +234,17 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
             HorizontalDivider(color = ink.outline)
         }
         Toggle(R.string.speech_set_wifi, s.wifiOnly) { set(s.copy(wifiOnly = it)) }
-        message?.let { Note(it) }
+        message?.let { msg ->
+            Note(msg)
+            if (messageIsStorage || org.inkstead.app.audio.StorageSpaceHelper.isStorageError(msg)) {
+                InkButton(
+                    stringResource(R.string.storage_free_up_space),
+                    { freeUpSpace() },
+                    style = InkButtonStyle.Secondary,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1).testTag("speechFreeSpace"),
+                )
+            }
+        }
         Note(stringResource(R.string.speech_models_footer))
     }
     var speakerModels by remember { mutableStateOf<List<SpeakerModel>>(emptyList()) }
@@ -216,20 +255,34 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     fun downloadSpeaker(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
             message = uiResources.getString(R.string.speech_wifi_needed)
+            messageIsStorage = false
             return
         }
-        downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { lib.downloadSpeakerModel(m.id, null) } }
-            downloads = downloads - m.id
-            result.onFailure { message = downloadFailure(it) }
-            reloadSpeakers()
+        SpeechDownloadManager.startOrResume(
+            id = m.id,
+            kind = SpeechDownloadKind.Speaker,
+            totalBytes = m.downloadBytes,
+            lib = lib,
+            ramMb = ram,
+            formatError = ::downloadFailure,
+        ) { ok ->
+            scope.launch {
+                reloadSpeakers()
+                if (!ok) {
+                    val rec = SpeechDownloadManager.tracker.record(m.id)
+                    if (rec?.phase == SpeechDownloadPhase.Failed && rec.errorMessage != null) {
+                        message = rec.errorMessage
+                        messageIsStorage = rec.isStorageError
+                    }
+                }
+            }
         }
     }
     Group(stringResource(R.string.speech_settings_speakers)) {
         val installed = speakerModels.any { it.installed }
         Toggle(R.string.speech_set_speakers, s.speakers && installed, enabled = installed) { set(s.copy(speakers = it)) }
         speakerModels.forEach { m ->
+            val dl = downloadRecords[m.id]
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -241,12 +294,19 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.speech_speaker_model), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     Text(speakerDetail(context, m), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                    downloads[m.id]?.let { d ->
-                        LinearProgressIndicator(progress = { if (d.total > 0) (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) else 0f }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                    if (dl != null && (dl.isActive || dl.isPaused)) {
+                        LinearProgressIndicator(progress = { dl.progress }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    dl?.isActive == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_pause_download), { SpeechDownloadManager.pause(m.id, lib) }, style = InkButtonStyle.Quiet)
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
+                    dl?.isPaused == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_resume_download), { downloadSpeaker(m) }, style = InkButtonStyle.Quiet)
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
                     m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeakerModel(m.id) } }
@@ -271,18 +331,32 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     fun downloadMath(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
             message = uiResources.getString(R.string.speech_wifi_needed)
+            messageIsStorage = false
             return
         }
-        downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { lib.downloadMathModel(m.id, null) } }
-            downloads = downloads - m.id
-            result.onFailure { message = downloadFailure(it) }
-            reloadMath()
+        SpeechDownloadManager.startOrResume(
+            id = m.id,
+            kind = SpeechDownloadKind.Math,
+            totalBytes = m.downloadBytes,
+            lib = lib,
+            ramMb = ram,
+            formatError = ::downloadFailure,
+        ) { ok ->
+            scope.launch {
+                reloadMath()
+                if (!ok) {
+                    val rec = SpeechDownloadManager.tracker.record(m.id)
+                    if (rec?.phase == SpeechDownloadPhase.Failed && rec.errorMessage != null) {
+                        message = rec.errorMessage
+                        messageIsStorage = rec.isStorageError
+                    }
+                }
+            }
         }
     }
     Group(stringResource(R.string.speech_settings_math)) {
         mathModels.forEach { m ->
+            val dl = downloadRecords[m.id]
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -294,12 +368,19 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.speech_math_model), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     Text(speakerDetail(context, m), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                    downloads[m.id]?.let { d ->
-                        LinearProgressIndicator(progress = { if (d.total > 0) (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) else 0f }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                    if (dl != null && (dl.isActive || dl.isPaused)) {
+                        LinearProgressIndicator(progress = { dl.progress }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    dl?.isActive == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_pause_download), { SpeechDownloadManager.pause(m.id, lib) }, style = InkButtonStyle.Quiet)
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
+                    dl?.isPaused == true -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkButton(stringResource(R.string.speech_resume_download), { downloadMath(m) }, style = InkButtonStyle.Quiet)
+                        InkButton(stringResource(R.string.audio_stop), { SpeechDownloadManager.stop(m.id, lib) }, style = InkButtonStyle.QuietDanger)
+                    }
                     m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteMathModel(m.id) } }

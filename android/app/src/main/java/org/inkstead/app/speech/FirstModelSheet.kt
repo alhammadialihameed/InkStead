@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,8 @@ private fun FirstModelBody(lib: SpeechLibrary, phone: Boolean, onDismiss: () -> 
     var models by remember { mutableStateOf<List<SpeechModel>?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val downloadRecords by SpeechDownloadManager.records.collectAsState()
+    val activeRecord = chosen?.let { downloadRecords[it] } ?: downloadRecords.values.firstOrNull { it.kind == SpeechDownloadKind.Speech && (it.isActive || it.isPaused) }
     LaunchedEffect(lib) {
         val list = withContext(Dispatchers.IO) {
             runCatching { lib.refreshSpeechManifest(null) }
@@ -154,6 +158,53 @@ private fun FirstModelBody(lib: SpeechLibrary, phone: Boolean, onDismiss: () -> 
                 onDismiss()
                 org.inkstead.app.ui.SettingsRequests.open()
             }, style = InkButtonStyle.Quiet)
+        if (activeRecord != null && (activeRecord.isActive || activeRecord.isPaused)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1), modifier = Modifier.fillMaxWidth()) {
+                LinearProgressIndicator(progress = { activeRecord.progress }, color = ink.accent, modifier = Modifier.fillMaxWidth())
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(if (activeRecord.isPaused) R.string.speech_download_paused else R.string.speech_downloading_model),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (activeRecord.isActive) {
+                        InkButton(
+                            stringResource(R.string.speech_pause_download),
+                            { SpeechDownloadManager.pause(activeRecord.id, lib) },
+                            style = InkButtonStyle.Quiet,
+                            modifier = Modifier.testTag("firstModelPause"),
+                        )
+                    } else if (activeRecord.isPaused) {
+                        InkButton(
+                            stringResource(R.string.speech_resume_download),
+                            {
+                                val m = models?.firstOrNull { it.id == activeRecord.id }
+                                SpeechDownloadManager.startOrResume(
+                                    id = activeRecord.id,
+                                    kind = SpeechDownloadKind.Speech,
+                                    totalBytes = m?.sizeMb?.times(1_000_000L) ?: activeRecord.total,
+                                    lib = lib,
+                                    ramMb = ram,
+                                ) { ok ->
+                                    if (ok) {
+                                        val now = prefs.load()
+                                        if (now.model.isEmpty()) prefs.save(now.copy(model = activeRecord.id))
+                                        SpeechQueue.modelsChanged()
+                                    }
+                                }
+                            },
+                            style = InkButtonStyle.Quiet,
+                            modifier = Modifier.testTag("firstModelResume"),
+                        )
+                    }
+                }
+            }
+        }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.danger) }
     }
     Row(
@@ -174,8 +225,13 @@ private fun FirstModelBody(lib: SpeechLibrary, phone: Boolean, onDismiss: () -> 
                     return@InkButton
                 }
                 // Outlives the sheet: the model is chosen once it is here, and waiting transcripts start.
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    val ok = runCatching { lib.downloadSpeechModel(m.id, ram, null) }.isSuccess
+                SpeechDownloadManager.startOrResume(
+                    id = m.id,
+                    kind = SpeechDownloadKind.Speech,
+                    totalBytes = m.sizeMb * 1_000_000L,
+                    lib = lib,
+                    ramMb = ram,
+                ) { ok ->
                     if (ok) {
                         val now = prefs.load()
                         if (now.model.isEmpty()) prefs.save(now.copy(model = m.id))

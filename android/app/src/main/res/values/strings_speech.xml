@@ -54,7 +54,7 @@
     <string name="speech_open_settings">Open settings</string>
     <string name="speech_failed">Transcription failed</string>
     <string name="speech_failed_reason">Transcription failed: %1$s</string>
-    <string name="speech_language_auto">Detect automatically</string>
+    <string name="speech_language_auto">Detect per passage</string>
     <string name="speech_settings_voice">Voice notes</string>
     <string name="speech_settings_transcription">Transcription</string>
     <string name="speech_settings_models">Speech models</string>

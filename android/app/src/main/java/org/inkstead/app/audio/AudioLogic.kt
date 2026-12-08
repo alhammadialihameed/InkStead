@@ -69,6 +69,83 @@ object AudioChoices {
     const val STOP_FREE_BYTES = 50L * 1024 * 1024
 }
 
+/**
+ * Watches a running recording and prompts Keep going / Stop recording once it passes [thresholdMs]
+ * (default 2 hours, flow 5 `5:rec-keep-going`).
+ */
+class LongRecordingGuard(val thresholdMs: Long = DEFAULT_THRESHOLD_MS) {
+    private var acknowledgedForId: String? = null
+
+    fun shouldPrompt(recordingId: String, elapsedMs: Long, paused: Boolean): Boolean {
+        if (paused || recordingId.isEmpty() || thresholdMs <= 0L) return false
+        if (acknowledgedForId == recordingId) return false
+        return elapsedMs >= thresholdMs
+    }
+
+    fun keepGoing(recordingId: String) {
+        acknowledgedForId = recordingId
+    }
+
+    fun reset() {
+        acknowledgedForId = null
+    }
+
+    companion object {
+        const val DEFAULT_THRESHOLD_MS = 2L * 60L * 60L * 1000L
+    }
+}
+
+/**
+ * Detects low-storage failures and clears safe temporary app caches without touching user notes
+ * or library files (flow 5 `5:rec-storage`).
+ */
+object StorageSpaceHelper {
+    private val SAFE_CACHE_DIRS = listOf("export", "audio-import", "image_cache", "pdf-cache", "thumbnails")
+    private val MARKERS = listOf(
+        "no space left",
+        "not enough space",
+        "out of space",
+        "insufficient storage",
+        "storage is full",
+        "storage full",
+        "disk full",
+        "enospc",
+        "free up space",
+        "device is full",
+    )
+
+    fun isStorageError(message: String?): Boolean {
+        val lower = message?.lowercase(Locale.ROOT).orEmpty()
+        if (lower.isEmpty()) return false
+        return MARKERS.any { it in lower }
+    }
+
+    /** Deletes only temporary cache directories and `.tmp`/`.part` files inside [cacheDir]. Returns bytes freed. */
+    fun clearSafeCaches(cacheDir: java.io.File): Long {
+        if (!cacheDir.isDirectory) return 0L
+        var freed = 0L
+        for (name in SAFE_CACHE_DIRS) {
+            val target = java.io.File(cacheDir, name)
+            if (target.exists()) {
+                freed += sizeOf(target)
+                target.deleteRecursively()
+            }
+        }
+        cacheDir.listFiles()?.forEach { child ->
+            if (child.isFile && (child.name.endsWith(".tmp") || child.name.endsWith(".part"))) {
+                freed += child.length()
+                child.delete()
+            }
+        }
+        return freed
+    }
+
+    private fun sizeOf(file: java.io.File): Long {
+        if (file.isFile) return file.length()
+        return file.listFiles()?.sumOf { sizeOf(it) } ?: 0L
+    }
+}
+
 /** ADTS framing for the AAC frames the encoder gives out (audio-format.md, "Recording time"). */
 object Adts {
     const val HEADER_SIZE = 7

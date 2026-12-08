@@ -222,13 +222,20 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
     var editing by remember { mutableStateOf<VoiceMessage?>(null) }
     var moving by remember { mutableStateOf<VoiceMessage?>(null) }
     var deleting by remember { mutableStateOf<VoiceMessage?>(null) }
+    var retranscribing by remember { mutableStateOf<VoiceMessage?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
-    val days = remember(state.messages) { SpeechLogic.days(state.messages) }
+    val conv = state.conversations.firstOrNull { it.path == state.current }
+    val convTitle = if (conv == null || conv.isInbox) stringResource(R.string.voice_inbox) else conv.title
+    val filteredMessages = remember(state.messages, searchQuery, convTitle) {
+        SpeechLogic.filterVoiceMessages(state.messages, searchQuery, convTitle)
+    }
+    val days = remember(filteredMessages) { SpeechLogic.days(filteredMessages) }
     val live by VoiceNoteRecorder.live.collectAsState()
     val liveText by VoiceNoteRecorder.transcript.collectAsState()
     val recordingHere = live?.conversation == state.current
     val rows = days.sumOf { it.second.size + 1 } + if (recordingHere) 1 else 0
-    LaunchedEffect(rows, state.current) { if (rows > 0) listState.scrollToItem(rows - 1) }
+    LaunchedEffect(rows, state.current) { if (rows > 0 && searchQuery.isBlank()) listState.scrollToItem(rows - 1) }
 
     Column(Modifier.fillMaxSize().background(ink.surface).imePadding().testTag("voiceNotes")) {
         // Header: the conversation and what it is.
@@ -285,9 +292,26 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
                 }
             }
         }
+        // Search voice notes (flow 5 `5:voice`): live filter on transcript, date/heading, and conversation.
+        org.inkstead.inkdesign.InkSearchField(
+            searchQuery,
+            { searchQuery = it },
+            stringResource(R.string.voice_search_placeholder),
+            stringResource(R.string.clear_search),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2),
+            fieldModifier = Modifier.testTag("voiceSearchField"),
+        )
         androidx.compose.material3.HorizontalDivider(color = ink.outline)
         Box(Modifier.weight(1f).fillMaxWidth().background(ink.surfaceSunken)) {
-            if (state.loaded && state.messages.isEmpty() && !recordingHere) {
+            if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {
+                org.inkstead.inkdesign.InkEmptyState(
+                    title = stringResource(R.string.voice_search_empty_title),
+                    text = stringResource(R.string.voice_search_empty_body, searchQuery.trim()),
+                    primaryLabel = stringResource(R.string.clear_search),
+                    onPrimary = { searchQuery = "" },
+                    modifier = Modifier.align(Alignment.Center).testTag("voiceSearchEmpty"),
+                )
+            } else if (state.loaded && state.messages.isEmpty() && !recordingHere) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -313,6 +337,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
                             onEdit = { editing = m },
                             onMove = { moving = m },
                             onDelete = { deleting = m },
+                            onRetranscribe = { retranscribing = m },
                             show = show,
                         )
                     }
@@ -376,6 +401,26 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
             dismissButton = { InkButton(stringResource(R.string.cancel), { deleting = null }, style = InkButtonStyle.Quiet) },
         )
     }
+    retranscribing?.let { m ->
+        val audioPath = m.audioPath
+        if (audioPath != null) {
+            val ctx = LocalContext.current
+            RetranscribeDialog(
+                lib = state.lib,
+                initialModel = m.model.ifEmpty { SpeechPrefs(ctx).load().model },
+                initialLanguage = m.lang.ifEmpty { SpeechPrefs(ctx).load().language },
+                onDismiss = { retranscribing = null },
+                onConfirm = { chosenModel, chosenLang ->
+                    retranscribing = null
+                    SpeechQueue.queue(
+                        audioPath,
+                        SpeechPrefs(ctx).load().jobOptions(again = true, lang = chosenLang, model = chosenModel),
+                        user = true,
+                    )
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -407,6 +452,7 @@ private fun MessageRow(
     onEdit: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
+    onRetranscribe: () -> Unit,
     show: (String) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -472,6 +518,11 @@ private fun MessageRow(
                     add(
                         MessageAction(stringResource(R.string.voice_transcribe_again), R.drawable.ic_kb_repeat, trailing = stringResource(R.string.voice_accurate)) {
                             SpeechQueue.queue(message.audioPath, SpeechPrefs(context).load().jobOptions(again = true), user = true)
+                        },
+                    )
+                    add(
+                        MessageAction(stringResource(R.string.speech_retranscribe_with_options), R.drawable.ic_settings) {
+                            onRetranscribe()
                         },
                     )
                     // Another language for a message the detection got wrong (AUD-07 point 7).
