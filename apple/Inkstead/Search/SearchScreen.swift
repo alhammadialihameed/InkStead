@@ -444,6 +444,7 @@ struct SearchScreen: View {
     @Environment(\.inkColors) private var colors
 
     @State private var query = ""
+    @State private var libraryScope = SearchLibraryScope.thisLibrary
     @State private var kind = SearchKindFilter.all
     @State private var folderFilter: String?
     @State private var tagFilter: String?
@@ -452,10 +453,8 @@ struct SearchScreen: View {
     @State private var titlesOnly = false
     @State private var showsCustomDates = false
     @State private var availableFolders: [LibraryEntry] = []
-    @State private var entriesByPath: [String: LibraryEntry] = [:]
-    @State private var folderColors: [String: String] = [:]
     @State private var tab = SearchSourceTab.all
-    @State private var results = InkSearchResults.empty
+    @State private var outcome = CrossLibrarySearchOutcome.empty
     @State private var searchedQuery = ""
     @State private var isSearching = false
     @State private var recent = RecentSearches.load()
@@ -485,16 +484,20 @@ struct SearchScreen: View {
     }
 
     private var searchKey: String {
-        SavedSearchQuery.encodeQuery(baseQuery: effectiveQuery, date: dateFilter, color: colorFilter, titlesOnly: titlesOnly)
+        "\(libraryScope.rawValue)|" + SavedSearchQuery.encodeQuery(baseQuery: effectiveQuery, date: dateFilter, color: colorFilter, titlesOnly: titlesOnly)
     }
 
     private var hasActiveSearch: Bool { !trimmed.isEmpty || filterSet.hasAnyFilter }
 
     private var filteredHits: [InkSourceHit] {
-        filterSet.filterHits(results.hits, query: trimmed, entriesByPath: entriesByPath, folderColors: folderColors)
+        outcome.hits.map(\.hit)
     }
 
-    private var shownHits: [InkSourceHit] { filteredHits.filter { tab.contains($0.source) } }
+    private var shownScopedHits: [ScopedSearchHit] {
+        outcome.hits.filter { tab.contains($0.hit.source) }
+    }
+
+    private var shownHits: [InkSourceHit] { shownScopedHits.map(\.hit) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -585,7 +588,7 @@ struct SearchScreen: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if hasActiveSearch, searchedQuery == searchKey {
-                    Text(verbatim: SearchL10n.format("%lld results", shownHits.count) + " " + SearchL10n.format("in %lld items", SearchGroup.group(shownHits).count))
+                    Text(verbatim: SearchL10n.format("%lld results", shownScopedHits.count) + " " + SearchL10n.format("in %lld items", ScopedSearchGroup.group(shownScopedHits).count))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
@@ -615,6 +618,15 @@ struct SearchScreen: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
 
+            InkSegmentedControl(
+                Text(search: "Search scope"),
+                selection: $libraryScope,
+                segments: SearchLibraryScope.allCases.map {
+                    InkSegment($0, Text(verbatim: $0.title))
+                }
+            )
+            .accessibilityIdentifier("search.scope")
+
             ScrollView(.horizontal, showsIndicators: false) {
                 sourceTabs
             }
@@ -630,6 +642,9 @@ struct SearchScreen: View {
             }
             if queue.closedNotebooks > 0, hasActiveSearch {
                 lockedNote
+            }
+            if outcome.skippedLockedLibraries > 0, hasActiveSearch {
+                lockedLibrariesNote
             }
         }
         .padding(.horizontal, 28)
@@ -884,7 +899,7 @@ struct SearchScreen: View {
     /// Pages with handwriting the core still reads, and pictures on
     /// notebook pages the app still reads (the core counts only the first).
     private var pendingPages: Int {
-        HandwritingQueueRules.pending(core: results.pendingPages, pictures: queue.unreadPictures)
+        HandwritingQueueRules.pending(core: outcome.pendingPages, pictures: queue.unreadPictures)
     }
 
     /// Why the count stands still, when the reason lasts.
@@ -913,6 +928,22 @@ struct SearchScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("search.locked")
+    }
+
+    private var lockedLibrariesNote: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock.shield")
+                .font(.subheadline)
+                .accessibilityHidden(true)
+            Text(search: "Locked libraries are skipped while App Lock is active.")
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(colors.onSurfaceMuted)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("search.lockedLibraries")
     }
 
     private var activeFilterChips: some View {
@@ -978,11 +1009,22 @@ struct SearchScreen: View {
     private var content: some View {
         if !hasActiveSearch {
             recentList
-        } else if shownHits.isEmpty, !isSearching, searchedQuery == searchKey {
+        } else if shownScopedHits.isEmpty, !isSearching, searchedQuery == searchKey {
+            let term = trimmed.isEmpty ? effectiveQuery : trimmed
             InkEmptyState(
                 systemImage: "magnifyingglass",
-                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", trimmed.isEmpty ? searchKey : effectiveQuery)),
-                message: Text(search: "Check the spelling, try another source tab, or remove a filter.")
+                title: Text(verbatim: libraryScope == .allLibraries
+                    ? SearchL10n.format("Nothing found in any library for ‘%@’.", term.isEmpty ? searchKey : term)
+                    : SearchL10n.format("Nothing found for ‘%@’.", term.isEmpty ? searchKey : term)),
+                message: Text(search: "Check the spelling, try another source tab, or remove a filter."),
+                secondary: libraryScope == .thisLibrary
+                    ? InkEmptyState.Action(
+                        label: Text(search: "Search all libraries"),
+                        identifier: "search.tryAllLibraries"
+                    ) {
+                        libraryScope = .allLibraries
+                    }
+                    : nil
             )
         } else {
             resultList
@@ -991,7 +1033,8 @@ struct SearchScreen: View {
 
     private var resultList: some View {
         // The items as cards in two columns, each filled in turn like the prototype's.
-        let groups = SearchGroup.group(shownHits)
+        let groups = ScopedSearchGroup.group(shownScopedHits)
+        let showLibrary = libraryScope == .allLibraries
         return GeometryReader { proxy in
             let columns = proxy.size.width >= 700 && !dynamicTypeSize.isAccessibilitySize ? 2 : 1
             ScrollView {
@@ -999,7 +1042,7 @@ struct SearchScreen: View {
                     ForEach(0..<columns, id: \.self) { column in
                         LazyVStack(spacing: 14) {
                             ForEach(Array(groups.enumerated()).filter { $0.offset % columns == column }, id: \.element.id) { _, group in
-                                SearchGroupView(group: group, onOpen: open)
+                                SearchGroupView(group: group, showLibraryName: showLibrary || !group.isCurrentLibrary, onOpen: open)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .top)
@@ -1132,10 +1175,15 @@ struct SearchScreen: View {
         RecentSearches.save(recent)
     }
 
-    /// Opens the item at the hit: the page with the words boxed, the
-    /// recording a little before the word, the PDF page or the note line.
-    private func open(_ hit: InkSourceHit) {
+    /// Opens the item at the hit: switches library first when the hit lives in
+    /// another library (respecting App Lock), then opens the page, recording, PDF page or note line.
+    private func open(_ scoped: ScopedSearchHit) {
+        guard AppLockController.shared.allowsSensitiveUI else { return }
         remember()
+        if !scoped.isCurrentLibrary {
+            store.switchLibrary(toShared: scoped.sharedFolder)
+        }
+        let hit = scoped.hit
         let origin = L10n.tr("Search")
         switch hit.source {
         case .transcript:
@@ -1188,29 +1236,14 @@ struct SearchScreen: View {
         return result
     }
 
-    private nonisolated static func collectAllItems(in folder: String, backend: LibraryBackend) -> ([LibraryEntry], [String: String]) {
-        let entries = (try? backend.listFolder(folder, sort: SortSpec())) ?? []
-        var items: [LibraryEntry] = []
-        var colors: [String: String] = [:]
-        for entry in entries {
-            if entry.kind == .folder {
-                if let c = entry.color, !c.isEmpty { colors[entry.path] = c }
-                let (childItems, childColors) = collectAllItems(in: entry.path, backend: backend)
-                items.append(contentsOf: childItems)
-                colors.merge(childColors) { _, new in new }
-            } else {
-                items.append(entry)
-            }
-        }
-        return (items, colors)
-    }
-
     private func runSearch() async {
         let coreQuery = effectiveQuery
+        let rawQuery = trimmed
         let key = searchKey
+        let scope = libraryScope
+        let activeFilters = filterSet
         guard hasActiveSearch, let backend = store.backend else {
-            results = .empty
-            entriesByPath = [:]
+            outcome = .empty
             searchedQuery = ""
             return
         }
@@ -1218,39 +1251,22 @@ struct SearchScreen: View {
         try? await Task.sleep(for: .milliseconds(80))
         guard !Task.isCancelled else { return }
         isSearching = true
+        let targets = CrossLibrarySearcher.registeredTargets(store: store)
         let box = UncheckedSendable(backend)
-        let (found, meta, fColors) = await Task.detached(priority: .userInitiated) { () -> (InkSearchResults, [String: LibraryEntry], [String: String]) in
-            let (allItems, folderColorMap) = Self.collectAllItems(in: "", backend: box.value)
-            var byPath: [String: LibraryEntry] = [:]
-            for item in allItems { byPath[item.path] = item }
-            if coreQuery.isEmpty {
-                let titleHits = allItems.map { item in
-                    InkSourceHit(
-                        path: item.path, title: item.shownName, kind: item.kind, source: .title,
-                        snippet: item.shownName, line: 0, page: nil, pageID: nil, target: nil,
-                        atMs: nil, endMs: nil, speaker: nil, boxes: [], likely: false
-                    )
-                }
-                return (InkSearchResults(hits: titleHits, pendingPages: 0), byPath, folderColorMap)
+        let found = await Task.detached(priority: .userInitiated) { () -> CrossLibrarySearchOutcome in
+            CrossLibrarySearcher.search(
+                targets: targets,
+                scope: scope,
+                coreQuery: coreQuery,
+                rawQuery: rawQuery,
+                filterSet: activeFilters
+            ) { target in
+                if target.isCurrent { return box.value }
+                return try CoreBridge.openLibrary(path: target.path, cloudFolder: target.cloudFolder)
             }
-            let searchResult: InkSearchResults
-            if let sources = box.value as? SourceSearchBackend {
-                var found = (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
-                // Words on a notebook's scans: on the page that carries them.
-                found.hits = NotebookPictureReader.place(found.hits, library: box.value)
-                searchResult = found
-            } else {
-                searchResult = InkSearchResults(textHits: (try? box.value.search(coreQuery, limit: 200)) ?? [])
-            }
-            for hit in searchResult.hits where byPath[hit.path] == nil {
-                if let entry = try? box.value.item(hit.path) { byPath[hit.path] = entry }
-            }
-            return (searchResult, byPath, folderColorMap)
         }.value
         guard !Task.isCancelled else { return }
-        results = found
-        entriesByPath = meta
-        folderColors = fColors
+        outcome = found
         searchedQuery = key
         isSearching = false
     }
@@ -1295,16 +1311,17 @@ private struct FilterChip: View {
     }
 }
 
-/// One result: the item's title and folder, then up to three hits with
-/// their place.
+/// One result: the item's title, library badge (in All libraries), and folder,
+/// then up to three hits with their place.
 private struct SearchGroupView: View {
-    let group: SearchGroup
-    let onOpen: (InkSourceHit) -> Void
+    let group: ScopedSearchGroup
+    let showLibraryName: Bool
+    let onOpen: (ScopedSearchHit) -> Void
 
     @Environment(\.inkColors) private var colors
 
-    private var snippets: [InkSourceHit] {
-        group.hits.filter { !SnippetText.plain($0.snippet).trimmingCharacters(in: .whitespaces).isEmpty }
+    private var snippets: [ScopedSearchHit] {
+        group.hits.filter { !SnippetText.plain($0.hit.snippet).trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
     var body: some View {
@@ -1318,17 +1335,34 @@ private struct SearchGroupView: View {
                         .foregroundStyle(colors.accent)
                         .frame(width: 34, height: 34)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(SearchResultTokens.matchFill(colors)))
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: group.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(wrappingAtLargeSizes: 1)
-                        let folder = LibraryPath.parent(group.path)
-                        if !folder.isEmpty {
-                            Text(verbatim: folder.split(separator: "/").joined(separator: " › "))
-                                .font(.caption)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(wrappingAtLargeSizes: 1)
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            if showLibraryName {
+                                HStack(spacing: 4) {
+                                    Image(systemName: group.sharedFolder == nil ? "books.vertical" : "person.2")
+                                        .font(.caption2)
+                                        .accessibilityHidden(true)
+                                    Text(verbatim: group.libraryName)
+                                        .font(.caption.weight(.medium))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(colors.accent)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(colors.accentContainer))
+                                .accessibilityIdentifier("search.result.library")
+                            }
+                            let folder = LibraryPath.parent(group.path)
+                            if !folder.isEmpty {
+                                Text(verbatim: folder.split(separator: "/").joined(separator: " › "))
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                            }
                         }
                     }
                     Spacer(minLength: 0)
@@ -1343,18 +1377,18 @@ private struct SearchGroupView: View {
             .accessibilityIdentifier("search.result")
 
             VStack(spacing: 6) {
-                ForEach(snippets.prefix(3)) { hit in
+                ForEach(snippets.prefix(3)) { scoped in
                     InkTapArea {
-                        onOpen(hit)
+                        onOpen(scoped)
                     } label: {
-                        SourceHitRow(hit: hit)
+                        SourceHitRow(hit: scoped.hit, isCurrentLibrary: scoped.isCurrentLibrary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)
                             .padding(.vertical, Tokens.Spacing.s2)
                             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
                             .contentShape(Rectangle())
                     }
-                    .accessibilityIdentifier("search.hit.\(hit.source.rawValue)")
+                    .accessibilityIdentifier("search.hit.\(scoped.hit.source.rawValue)")
                 }
             }
         }
@@ -1368,11 +1402,12 @@ private struct SearchGroupView: View {
 /// ink with the word ringed (flow 5).
 private struct SourceHitRow: View {
     let hit: InkSourceHit
+    var isCurrentLibrary = true
 
     @Environment(\.inkColors) private var colors
     @Environment(LibraryStore.self) private var store
 
-    private var showsInk: Bool { hit.source == .handwriting && hit.kind == .notebook && store.backend != nil }
+    private var showsInk: Bool { isCurrentLibrary && hit.source == .handwriting && hit.kind == .notebook && store.backend != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {

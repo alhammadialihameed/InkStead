@@ -351,33 +351,23 @@ struct NotePicker: View {
 
 // MARK: - Export
 
-/// "Export as PDF" (DOC-06): flattened, with annotation layers, or the original.
+/// "Export as PDF" (DOC-06, Flow 4 `4:pdf-export`): complete PDF export with page scope,
+/// include toggles, searchable OCR text, extra margins, password protection, file name,
+/// and dynamic size estimation.
 struct PDFExportSheet: View {
     @Bindable var model: PDFReaderModel
 
-    enum Kind: String, CaseIterable, Identifiable {
-        case flattened, layers, original
-        var id: String { rawValue }
+    typealias Kind = PDFExportKind
 
-        var title: LocalizedStringKey {
-            switch self {
-            case .flattened: "Flattened"
-            case .layers: "With annotation layers"
-            case .original: "Original only"
-            }
-        }
-
-        var detail: LocalizedStringKey {
-            switch self {
-            case .flattened: "Ink, highlights and form values become part of the page. They look the same everywhere."
-            case .layers: "Ink and highlights stay editable in other PDF apps, and form fields stay fillable."
-            case .original: "The PDF as it came in, without your notes."
-            }
-        }
-    }
-
-    @AppStorage("export.kind") private var kind: Kind = .flattened
-    @AppStorage("export.saveNext") private var saveNext = true
+    @AppStorage("export.kind") private var storedKind: PDFExportKind = .flattened
+    @AppStorage("export.saveNext") private var storedSaveNext = true
+    @AppStorage("export.extraMargins") private var storedExtraMargins: PDFExportMarginMode = .keep
+    @State private var options = PDFExportOptions()
+    @State private var didCustomizeFileName = false
+    @State private var sourceFileBytes: Int64 = 0
+    @State private var pagesWithInk: Set<Int> = []
+    @State private var totalStrokeCount = 0
+    @State private var ocrWordCount = 0
     @State private var working = false
     @State private var shareURL: URL?
     @Environment(\.dismiss) private var dismiss
@@ -385,14 +375,109 @@ struct PDFExportSheet: View {
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
-    private var refused: Bool { kind != .original && !model.allowsAnnotatedExport }
+    private var currentChapter: DocOutlineItem? {
+        model.chapter(forPage: model.currentPage)
+    }
+
+    private var currentChapterRange: Range<Int>? {
+        currentChapter.map { model.pages(of: $0) }
+    }
+
+    private var insertedPagesCount: Int {
+        model.readingOrder.filter(\.isInserted).count
+    }
+
+    private var pagesWithNotes: Set<Int> {
+        var pages = Set(model.highlightsByPage.compactMap { $0.value.isEmpty ? nil : $0.key })
+        pages.formUnion(model.inkedPages)
+        pages.formUnion(pagesWithInk)
+        var lastPDFPage: Int?
+        for item in model.readingOrder {
+            if let pdfPage = item.pdfPage {
+                lastPDFPage = pdfPage
+            } else if let anchor = lastPDFPage {
+                pages.insert(anchor)
+            }
+        }
+        return pages
+    }
+
+    private var marginPageCount: Int {
+        (0..<model.pageCount).filter { model.margin($0) > 0 }.count
+    }
+
+    private var selectedPagesResult: Result<[Int], NotebookPageRangeParser.RangeError> {
+        PDFExportPageSelector.resolve(
+            scope: options.pageScope,
+            rangeText: options.pageRangeText,
+            pageCount: model.pageCount,
+            currentChapterRange: currentChapterRange,
+            pagesWithNotes: pagesWithNotes
+        )
+    }
+
+    private var selectedPages: [Int] {
+        (try? selectedPagesResult.get()) ?? []
+    }
+
+    private var refused: Bool {
+        options.kind != .original && !model.allowsAnnotatedExport
+    }
+
+    private var isLockedOut: Bool {
+        !AppLockController.shared.allowsSensitiveUI
+    }
+
+    private var canExport: Bool {
+        !working
+            && !refused
+            && !isLockedOut
+            && !selectedPages.isEmpty
+            && options.passwordValidationError == nil
+    }
+
+    private var estimatedBytes: Int64 {
+        let selectedSet = Set(selectedPages)
+        let highlightCount = selectedPages.reduce(0) { $0 + (model.highlightsByPage[$1]?.count ?? 0) }
+        var selectedInsertedCount = 0
+        var lastPDFPage: Int?
+        for item in model.readingOrder {
+            if let pdfPage = item.pdfPage {
+                lastPDFPage = pdfPage
+            } else if let anchor = lastPDFPage, selectedSet.contains(anchor) {
+                selectedInsertedCount += 1
+            }
+        }
+        return PDFExportSizeEstimator.estimateBytes(
+            sourceFileBytes: sourceFileBytes,
+            totalPageCount: model.pageCount,
+            selectedPageCount: max(1, selectedPages.count),
+            insertedPageCount: selectedInsertedCount,
+            highlightCount: highlightCount,
+            strokeCount: totalStrokeCount,
+            ocrWordCount: ocrWordCount,
+            marginPageCount: marginPageCount,
+            options: options
+        )
+    }
+
+    private var formattedEstimatedSize: String {
+        PDFExportSizeEstimator.formattedSize(bytes: estimatedBytes)
+    }
+
+    private var availablePageScopes: [PDFExportPageScope] {
+        PDFExportPageScope.allCases.filter { scope in
+            if scope == .chapter { return currentChapter != nil }
+            return true
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    InkPicker(selection: $kind, kind: .inline) {
-                        ForEach(Kind.allCases) { item in
+                    InkPicker(selection: $options.kind, kind: .inline) {
+                        ForEach(PDFExportKind.allCases) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
                                 Text(item.detail).font(.caption).foregroundStyle(colors.onSurfaceMuted)
@@ -402,9 +487,135 @@ struct PDFExportSheet: View {
                     } label: {
                         Text("Type")
                     }
+                    .accessibilityIdentifier("export.kind")
                 }
+
                 Section {
-                    InkToggle("Save next to the original", isOn: $saveNext)
+                    InkPicker(selection: $options.pageScope) {
+                        ForEach(availablePageScopes) { scope in
+                            Text(verbatim: pageScopeLabel(scope)).tag(scope)
+                        }
+                    } label: {
+                        Text("Pages")
+                    }
+                    .accessibilityIdentifier("export.pages")
+
+                    if options.pageScope == .range {
+                        InkTextField(
+                            Text("Page range"),
+                            text: $options.pageRangeText,
+                            prompt: Text("e.g. 1-3, 5"),
+                            leftToRight: true
+                        )
+                        .accessibilityIdentifier("export.pageRange")
+                        if case let .failure(error) = selectedPagesResult {
+                            Text(verbatim: error.message)
+                                .font(.footnote)
+                                .foregroundStyle(colors.danger)
+                                .accessibilityIdentifier("export.pageRange.error")
+                        }
+                    } else if options.pageScope == .withNotes && pagesWithNotes.isEmpty {
+                        Text("No pages have notes or ink yet.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityIdentifier("export.withNotes.empty")
+                    }
+                } header: {
+                    Text("Pages")
+                }
+
+                if options.kind != .original {
+                    Section {
+                        InkToggle("Highlights and notes", isOn: $options.includeHighlightsAndNotes)
+                            .accessibilityIdentifier("export.include.highlights")
+                        InkToggle("Ink", isOn: $options.includeInk)
+                            .accessibilityIdentifier("export.include.ink")
+                        InkToggle("Inserted pages", isOn: $options.includeInsertedPages)
+                            .accessibilityIdentifier("export.include.insertedPages")
+                        InkToggle("Notes as an appendix", isOn: $options.includeNotesAppendix)
+                            .accessibilityIdentifier("export.include.appendix")
+                    } header: {
+                        Text("Include")
+                    } footer: {
+                        if options.includeNotesAppendix {
+                            Text("Adds summary pages at the end with your highlights and notes by page.")
+                        }
+                    }
+                }
+
+                Section {
+                    InkToggle("Add searchable text", isOn: $options.addSearchableText)
+                        .accessibilityIdentifier("export.searchableText")
+                } footer: {
+                    Text("Includes recognized text invisibly so exported pages can be searched.")
+                }
+
+                if options.kind != .original {
+                    Section {
+                        InkSegmentedControl(
+                            Text("Extra margins"),
+                            selection: $options.extraMargins,
+                            segments: PDFExportMarginMode.allCases.map {
+                                InkSegment($0, Text(verbatim: $0.title))
+                            }
+                        )
+                        .accessibilityIdentifier("export.extraMargins")
+                    } header: {
+                        Text("Extra margins")
+                    } footer: {
+                        Text(verbatim: options.extraMargins.detail)
+                    }
+                }
+
+                Section {
+                    InkToggle("Protect with a password", isOn: $options.protectWithPassword)
+                        .disabled(isLockedOut)
+                        .accessibilityIdentifier("export.password.toggle")
+                    if options.protectWithPassword && !isLockedOut {
+                        InkTextField(
+                            Text("Password"),
+                            text: $options.password,
+                            kind: .password,
+                            leftToRight: true
+                        )
+                        .accessibilityIdentifier("export.password.field")
+                        InkTextField(
+                            Text("Confirm password"),
+                            text: $options.confirmPassword,
+                            kind: .password,
+                            leftToRight: true
+                        )
+                        .accessibilityIdentifier("export.password.confirm")
+                        if let error = options.passwordValidationError {
+                            Text(verbatim: error.message)
+                                .font(.footnote)
+                                .foregroundStyle(colors.danger)
+                                .accessibilityIdentifier("export.password.error")
+                        }
+                    }
+                } footer: {
+                    if options.protectWithPassword {
+                        Text("Encrypts the exported PDF so opening it requires this password.")
+                    }
+                }
+
+                Section {
+                    InkTextField(
+                        Text("File name"),
+                        text: Binding(
+                            get: { options.fileName },
+                            set: { newValue in
+                                options.fileName = newValue
+                                didCustomizeFileName = true
+                            }
+                        ),
+                        prompt: Text(verbatim: PDFExportFileName.defaultFileName(for: model.path, kind: options.kind))
+                    )
+                    .accessibilityIdentifier("export.fileName")
+                    InkToggle("Save next to the original", isOn: $options.saveNextToOriginal)
+                        .accessibilityIdentifier("export.saveNext")
+                } header: {
+                    Text("File name")
                 } footer: {
                     if refused {
                         Text("This PDF doesn't allow changes, so it can't be exported with your notes. Your notes stay in the Markdown file next to it.")
@@ -424,15 +635,19 @@ struct PDFExportSheet: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(working || refused)
+                    .disabled(!canExport)
                     .accessibilityIdentifier("export.share")
                     InkButton(variant: .primary) {
                         run(share: false)
                     } label: {
-                        Label("Export", systemImage: "square.and.arrow.down")
-                            .frame(maxWidth: .infinity)
+                        Label {
+                            Text(verbatim: L10n.tr("Export (\(formattedEstimatedSize))"))
+                        } icon: {
+                            Image(systemName: "square.and.arrow.down")
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .disabled(working || refused || !saveNext)
+                    .disabled(!canExport || !options.saveNextToOriginal)
                     .accessibilityIdentifier("export.save")
                 }
                 .controlSize(.large)
@@ -458,33 +673,190 @@ struct PDFExportSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .onAppear {
+            options.kind = storedKind
+            options.saveNextToOriginal = storedSaveNext
+            options.extraMargins = storedExtraMargins
+            if options.fileName.isEmpty {
+                options.fileName = PDFExportFileName.defaultFileName(for: model.path, kind: options.kind)
+            }
+        }
+        .onChange(of: options.kind) { _, newKind in
+            storedKind = newKind
+            if !didCustomizeFileName {
+                options.fileName = PDFExportFileName.defaultFileName(for: model.path, kind: newKind)
+            }
+        }
+        .onChange(of: options.saveNextToOriginal) { _, newValue in
+            storedSaveNext = newValue
+        }
+        .onChange(of: options.extraMargins) { _, newValue in
+            storedExtraMargins = newValue
+        }
+        .task {
+            await loadExportMetadata()
+        }
+    }
+
+    private func pageScopeLabel(_ scope: PDFExportPageScope) -> String {
+        switch scope {
+        case .all:
+            return L10n.tr("All (\(model.pageCount))")
+        case .chapter:
+            if let chapter = currentChapter {
+                return "\(scope.title) · \(PDFReaderModel.chapterName(chapter.title))"
+            }
+            return scope.title
+        case .withNotes:
+            return L10n.tr("With notes (\(pagesWithNotes.count))")
+        case .range:
+            return scope.title
+        }
+    }
+
+    private func loadExportMetadata() async {
+        let library = model.library
+        let backend = model.backend
+        let path = model.path
+        let pageCount = model.pageCount
+        let scanBackend = library as? ScanTextBackend
+
+        let metadata = await Task.detached(priority: .utility) { () -> (Int64, Set<Int>, Int, Int) in
+            let fileBytes: Int64
+            if let sourceURL = library.fileURL(for: path),
+               let attrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path(percentEncoded: false)),
+               let size = attrs[.size] as? NSNumber {
+                fileBytes = size.int64Value
+            } else {
+                fileBytes = 0
+            }
+
+            var inked: Set<Int> = []
+            var strokesCount = 0
+            var wordsCount = 0
+            for page in 0..<pageCount {
+                if let inkPage = try? backend.openInkPage(page),
+                   let strokes = try? inkPage.strokes(), !strokes.isEmpty {
+                    inked.insert(page)
+                    strokesCount += strokes.count
+                }
+                if let scanBackend {
+                    wordsCount += scanBackend.ocrWords(path: path, page: page).count
+                }
+            }
+            return (fileBytes, inked, strokesCount, wordsCount)
+        }.value
+
+        sourceFileBytes = metadata.0
+        pagesWithInk = metadata.1
+        totalStrokeCount = metadata.2
+        ocrWordCount = metadata.3
     }
 
     private func run(share: Bool) {
+        guard canExport else { return }
         working = true
         let backend = model.backend
         let library = model.library
+        let pdf = model.pdf
         let path = model.path
-        let kind = kind
-        let saveNext = saveNext
-        let annotatedName = L10n.tr("\(LibraryPath.stem(path)) (annotated)") + ".pdf"
+        let title = model.title
+        let pageCount = model.pageCount
+        let highlightsByPage = model.highlightsByPage
+        let readingOrder = model.readingOrder
+        let currentOptions = options
+        let chosenPages = selectedPages
+        let exportFileName = PDFExportFileName.sanitized(
+            currentOptions.fileName,
+            fallbackPath: path,
+            kind: currentOptions.kind
+        )
+        var marginsByPage: [Int: CGFloat] = [:]
+        var pageLabels: [Int: String] = [:]
+        for page in chosenPages {
+            let margin = model.margin(page)
+            if margin > 0 { marginsByPage[page] = margin }
+            pageLabels[page] = model.pageLabel(page)
+        }
+        let scanBackend = library as? ScanTextBackend
         model.saveNow()
+
         Task {
             let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
                 do {
-                    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                    let dir = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(UUID().uuidString, isDirectory: true)
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let name = kind == .original ? LibraryPath.lastComponent(path) : annotatedName
-                    let url = dir.appendingPathComponent(name)
-                    if kind == .original {
-                        guard let source = library.fileURL(for: path) else { throw StubError.notFound(path) }
-                        try FileManager.default.copyItem(at: source, to: url)
-                    } else {
-                        try backend.exportPDF(to: url.path(percentEncoded: false), flatten: kind == .flattened)
+                    let url = dir.appendingPathComponent(exportFileName)
+
+                    var strokesByPage: [Int: [InkStroke]] = [:]
+                    var ocrWordsByPage: [Int: [ScanWord]] = [:]
+                    if currentOptions.kind != .original && currentOptions.includeInk {
+                        for page in chosenPages {
+                            if let inkPage = try? backend.openInkPage(page),
+                               let strokes = try? inkPage.strokes(), !strokes.isEmpty {
+                                strokesByPage[page] = strokes
+                            }
+                        }
                     }
-                    if saveNext && kind != .original {
-                        _ = try library.importFile(at: url.path(percentEncoded: false), into: LibraryPath.parent(path))
+                    if currentOptions.addSearchableText, let scanBackend {
+                        for page in chosenPages {
+                            let words = scanBackend.ocrWords(path: path, page: page)
+                            if !words.isEmpty { ocrWordsByPage[page] = words }
+                        }
                     }
+
+                    var insertedPagesAfter: [Int: [PDFExportInsertedPage]] = [:]
+                    if currentOptions.kind != .original && currentOptions.includeInsertedPages {
+                        var lastPDFPage: Int?
+                        for entry in readingOrder {
+                            if let pdfPage = entry.pdfPage {
+                                lastPDFPage = pdfPage
+                            } else if let inkID = entry.inkPage, let anchor = lastPDFPage {
+                                if let pageBackend = try? backend.openInsertedPage(inkID) {
+                                    let info = try? pageBackend.summary()
+                                    let strokes = (try? pageBackend.strokes()) ?? []
+                                    let size = CGSize(
+                                        width: info?.width ?? 612,
+                                        height: info?.height ?? 792
+                                    )
+                                    let inserted = PDFExportInsertedPage(
+                                        id: inkID,
+                                        paper: info?.template ?? "blank",
+                                        size: size,
+                                        strokes: strokes
+                                    )
+                                    insertedPagesAfter[anchor, default: []].append(inserted)
+                                }
+                            }
+                        }
+                    }
+
+                    let input = PDFExportInput(
+                        sourcePDF: pdf,
+                        sourceFileURL: library.fileURL(for: path),
+                        documentTitle: title,
+                        highlightsByPage: highlightsByPage,
+                        strokesByPage: strokesByPage,
+                        marginsByPage: marginsByPage,
+                        insertedPagesAfter: insertedPagesAfter,
+                        ocrWordsByPage: ocrWordsByPage,
+                        pageLabels: pageLabels
+                    )
+                    try PDFExporter.export(
+                        input: input,
+                        options: currentOptions,
+                        selectedPages: chosenPages,
+                        to: url
+                    )
+
+                    if currentOptions.saveNextToOriginal {
+                        _ = try library.importFile(
+                            at: url.path(percentEncoded: false),
+                            into: LibraryPath.parent(path)
+                        )
+                    }
+                    _ = pageCount
                     return .success(url)
                 } catch {
                     return .failure(error)
