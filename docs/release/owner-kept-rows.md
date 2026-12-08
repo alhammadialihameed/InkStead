@@ -302,9 +302,9 @@ Format: **row, option or control** — screen id(s) — what it does — code it
 - **Quick capture: Move to a folder** — `13:quick-capture-phone`, `13:quick-type-phone`, `13:quick-photo-phone` — file a
   quick note right away. — `Capture/QuickCapture.swift`.
 
-## Status on main, 8 December 2026 (`ee7f68525`)
+## Status on main, 8 December 2026 (`7bc972d5c` — 1.0 RC1)
 
-All active 1.0 rows are now **built and merged on `main`** for both **Apple (116/116)** and **Android (114/114; the two Apple Pencil rows are n/a on Android)**. HarmonyOS NEXT (`harmony/`, `core/crates/inkstead-ohos/`) is paused/deferred by the owner and kept intact for later resumption.
+All active 1.0 rows are **built and merged on `main`** for both **Apple (116/116 plus M12 `UI-27`/`UI-28` in `#1090`)** and **Android (114/114; the two Apple Pencil rows are n/a on Android)**, and all RustSec advisories in `core/` and `sync-server/` are resolved (`#1089`). HarmonyOS NEXT (`harmony/`, `core/crates/inkstead-ohos/`) is paused/deferred by the owner and kept intact for later resumption.
 
 ### Merged parity PRs since the 29 November 2026 audit
 
@@ -320,8 +320,9 @@ All active 1.0 rows are now **built and merged on `main`** for both **Apple (116
 | Flow 8 Settings (Documents, Accessibility, Markdown, Toolbar, Appearance, Privacy, Backup/Export) | `#1060` | `#1065`, `#1070` | `#1069`, `#1073` |
 | Flow 10 Scanning & Flow 12 Ink tools / Live math | — | `#1076` | `#1081` |
 | Flow 2 & Flow 13 Export, Workspace, Share, Errors, Storage, PiP, Share extension, Home actions & Quick capture | `#1061` | `#1078`, `#1080`, `#1082`, `#1085` | `#1086`, `#1087` |
+| RustSec dependency security upgrades (`core/` + `sync-server/`) & Apple M12 completion (`UI-27`/`UI-28`) | `#1089` | `#1090` | — |
 
-- Verified on `ee7f68525`: Rust core 1,605/1,605 passing (`cargo fmt`, `cargo clippy -- -D warnings`); Apple full `InksteadTests` 1,231/1,231 passing (`#1085`) + `touch-replay.sh` 10/10 + live `Inkstead 1025 iPad Air 11` Simulator Dev Build; Android `assembleDebug` + `lintDebug` (0 errors) + targeted wave suites + live `Inkstead_Pixel_Tablet_API_36` Debug APK smoketest; all 13 repo-root token/element/design/skip gates green.
+- Verified on `7bc972d5c` (1.0 RC1): Rust `core/` 1,605/1,605 + `sync-server/` 26/26 passing (`cargo fmt`, `cargo clippy -- -D warnings`, `cargo audit` 0 vulnerabilities); Apple full `InksteadTests` 1,243/1,243 passing + `touch-replay.sh` 10/10 + Release Candidates (arm64 270 MB, sim 272 MB) live-verified on iPad (`Inkstead 1025 iPad Air 11`) and iPhone (`Inkstead 1016 Release gate`) with 0 crashes (TestFlight build 3 staged for upload approval; 8 partial `InksteadUITests` failures tracked); Android Release Candidate APK (`app-release.apk`, 287.4 MB, R8/ProGuard) + `lintDebug`/`lintVitalRelease` 0 errors + 422/422 unit tests passing + live-verified on Tablet (`Inkstead_Pixel_Tablet_API_36`) and Phone (`Inkstead_Pixel_9_API_36`) with 0 crashes; all 13 repo-root token/element/design/skip gates green.
 
 ---
 
