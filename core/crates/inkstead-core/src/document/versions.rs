@@ -553,11 +553,12 @@ mod tests {
     #[test]
     fn ink_on_a_pdf_keeps_versions() {
         let (_dir, lib) = library_with("text.pdf");
-        // Without PDFium, opening a PDF can fail once another test tried to
-        // load it.
-        let Ok(doc) = lib.open_document("text.pdf") else {
-            eprintln!("SKIPPED: the PDF could not be opened without PDFium.");
-            return;
+        let doc = match lib.open_document("text.pdf") {
+            Ok(doc) => doc,
+            Err(e) => {
+                crate::pdf::skip_without_pdfium(&format!("the PDF could not be opened: {e}"));
+                return;
+            }
         };
         doc.set_page_size(0, 595.28, 841.89);
         doc.set_page_size(1, 595.28, 841.89);

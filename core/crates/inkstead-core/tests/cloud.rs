@@ -19,6 +19,9 @@ use axum::routing::{any, get, post};
 use inkstead_core::{CloudProvider, Library, OpenOptions, Transport};
 use serde_json::{Value, json};
 
+#[path = "common/pdfium.rs"]
+mod pdfium;
+
 // The fake provider.
 
 #[derive(Default)]
@@ -658,6 +661,7 @@ fn sign_in(url: &str, state: &str) -> String {
 }
 
 fn first_device(provider: CloudProvider) -> Device {
+    pdfium::use_test_library();
     let root = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
     let lib = Library::open_shared(
@@ -722,7 +726,7 @@ fn join(from: &Device, provider: CloudProvider, name: &str) -> Device {
     assert_eq!(request.confirm_code, code);
     assert_eq!(request.device_name, name);
     assert_eq!(request.platform, "android");
-    from.lib.answer_pairing(true).unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     wait_until("the request cleared", 5_000, || {
         from.lib.pairing_request().is_none()
@@ -785,12 +789,11 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
     let pdf =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/documents/text.pdf");
     a.lib.import_file(pdf.to_str().unwrap(), "").unwrap();
-    // A build with PDFium built in but not found in tests cannot open it.
-    let pdf_ok = a.lib.open_document("text.pdf").is_ok();
-    if pdf_ok {
+    let doc = pdfium::open_pdf(&a.lib, "text.pdf");
+    let pdf_ok = doc.is_some();
+    if let Some(doc) = doc {
         use inkstead_core::docann::AnnKind;
         use inkstead_core::document::DocRect;
-        let doc = a.lib.open_document("text.pdf").unwrap();
         doc.set_page_size(0, 595.28, 841.89);
         doc.add_highlight(
             AnnKind::Highlight,
@@ -958,6 +961,7 @@ fn sign_in_needs_a_client_id() {
 /// devices use the same folder, as iCloud would make it look.
 #[test]
 fn icloud_folder_two_devices() {
+    pdfium::use_test_library();
     let container = tempfile::tempdir().unwrap();
     let folder = container.path().join("Sync");
     let folder = folder.to_str().unwrap();
@@ -1018,7 +1022,8 @@ fn icloud_folder_two_devices() {
         a.lib.pairing_request().unwrap().confirm_code,
         pending.confirm_code()
     );
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let b = Device {
         lib: pending.finish().unwrap(),
         _root: root,

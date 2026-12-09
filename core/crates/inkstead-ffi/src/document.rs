@@ -246,7 +246,8 @@ impl InkLibrary {
     }
 }
 
-/// Where PDFium is, when it is not next to the app (tests, desktop).
+/// Where PDFium is. It is then only loaded from there; when that fails, calls that need it return
+/// an error that names the path. Call this before anything opens a PDF.
 #[uniffi::export]
 pub fn set_pdfium_library_path(path: Option<String>) {
     core::pdf::set_pdfium_library_path(path.map(PathBuf::from));

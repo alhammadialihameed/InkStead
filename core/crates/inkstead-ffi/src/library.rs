@@ -600,6 +600,18 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.import_file(&source_path, &parent)?.into()))
     }
 
+    /// The notes and files with exactly the bytes of `source_path`, for "already here" before
+    /// [`import_file`](Self::import_file): first those with its name, then by path.
+    pub fn find_same_file(&self, source_path: String) -> Result<Vec<LibraryItem>, InksteadError> {
+        self.with(|lib| {
+            Ok(lib
+                .find_same_file(&source_path)?
+                .into_iter()
+                .map(Into::into)
+                .collect())
+        })
+    }
+
     /// "Add the Welcome notebook again": the bundled `inkstead-sample` JSON
     /// becomes a notebook in `parent`, with fresh ids and a free name.
     pub fn add_sample_notebook(

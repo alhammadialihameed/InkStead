@@ -17,6 +17,8 @@ use inkstead_core::{Library, OpenOptions, Transport};
 
 #[path = "common/fake_lan.rs"]
 mod fake_lan;
+#[path = "common/pdfium.rs"]
+mod pdfium;
 
 #[path = "common/server_command.rs"]
 mod server_command;
@@ -38,6 +40,7 @@ impl Device {
 }
 
 fn new_library() -> (Arc<Library>, tempfile::TempDir, tempfile::TempDir) {
+    pdfium::use_test_library();
     let root = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
     let lib = Library::open_shared(
@@ -85,7 +88,7 @@ fn join(net: &Arc<Net>, from: &Device, name: &str) -> Device {
     let request = from.lib.pairing_request().unwrap();
     assert_eq!(request.confirm_code, code);
     assert_eq!(request.device_name, name);
-    from.lib.answer_pairing(true).unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     lib.set_lan_adapter(Some(net.adapter(&lib)));
     Device {
@@ -385,8 +388,8 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 /// A PDF with a highlight and ink, and an EPUB with a highlight. False
-/// when this build cannot open PDFs in tests (PDFium built in but not
-/// found): then the PDF has no annotations.
+/// when the PDF can't be opened and `INKSTEAD_PDFIUM` isn't set: then the
+/// PDF has no annotations.
 fn annotate(lib: &Library) -> bool {
     use inkstead_core::docann::AnnKind;
     use inkstead_core::document::DocRect;
@@ -396,7 +399,7 @@ fn annotate(lib: &Library) -> bool {
     lib.import_file(fixture("book.epub").to_str().unwrap(), "")
         .unwrap();
     annotate_epub(lib);
-    let Ok(doc) = lib.open_document("text.pdf") else {
+    let Some(doc) = pdfium::open_pdf(lib, "text.pdf") else {
         return false;
     };
     doc.set_page_size(0, 595.28, 841.89);
@@ -628,7 +631,8 @@ fn files_with_server_and_lan_download_once() {
     )
     .unwrap();
     wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
-    a.lib.answer_pairing(true).unwrap();
+    let request = a.lib.pairing_request().unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let c = pending.finish().unwrap();
     c.set_lan_enabled(false).unwrap();
     let want = fs::read(fixture("text.pdf")).unwrap();

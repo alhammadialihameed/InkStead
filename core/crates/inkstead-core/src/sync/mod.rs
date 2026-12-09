@@ -12,6 +12,7 @@
 //! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
+pub(crate) mod asking;
 pub(crate) mod authors;
 pub(crate) mod blobs;
 pub(crate) mod cloud;
@@ -35,6 +36,7 @@ pub(crate) mod trace;
 pub(crate) mod transport;
 pub(crate) mod words;
 
+pub use asking::PairingState;
 pub use authors::{AuthorSpan, StrokeAuthor};
 pub use collab::{
     Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
@@ -182,6 +184,9 @@ pub struct PairingOffer {
 /// compare the codes and add it (SYN-06).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PairingRequest {
+    /// Names this request in [`Library::answer_pairing`]. New for each
+    /// request, and different for other keys or anything else shown here.
+    pub id: String,
     pub device_name: String,
     pub platform: String,
     /// 6 digits; the new device shows the same.
@@ -664,22 +669,23 @@ impl Library {
     /// The device waiting to be added after [`Library::pairing_offer`],
     /// if one answered. The observer hears `Status` when it comes and goes.
     pub fn pairing_request(&self) -> Option<PairingRequest> {
-        let engine = self.sync_engine()?;
-        let pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
-        pending.as_ref().map(|p| p.request.clone())
+        self.sync_engine()?.pairing.request()
     }
 
-    /// Adds the waiting device (it gets the library keys) or turns it away.
-    pub fn answer_pairing(&self, accept: bool) -> Result<()> {
-        let engine = self.engine_or_err()?;
-        let mut pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
-        if pending.as_mut().is_some_and(|p| p.answer(accept)) {
-            Ok(())
-        } else {
-            Err(Error::InvalidArgument(
-                "no device is waiting to be added".into(),
-            ))
-        }
+    /// Adds the device of request `id` (it gets the library keys) or turns
+    /// it away. `id` is the one of the [`PairingRequest`] the person saw.
+    /// When that request was answered or ended, also when another one took
+    /// its place, this changes nothing and returns an error;
+    /// [`Library::pairing_state`] says what became of it.
+    pub fn answer_pairing(&self, id: &str, accept: bool) -> Result<()> {
+        self.engine_or_err()?.pairing.answer(id, accept)
+    }
+
+    /// What became of the request `id`, for example to say after an unlock
+    /// that it ended meanwhile.
+    pub fn pairing_state(&self, id: &str) -> PairingState {
+        self.sync_engine()
+            .map_or(PairingState::Unknown, |e| e.pairing.state(id))
     }
 
     /// The person's devices, as last read from the server.

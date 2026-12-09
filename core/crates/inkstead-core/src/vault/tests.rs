@@ -1501,6 +1501,767 @@ fn views_follow_their_note_in_and_out_of_encryption() {
     assert!(!lib.in_encrypted_folder("Private/Diary.views"));
 }
 
+/// EN-1: a stored encryption setting that can't be read is never "not set up".
+#[test]
+fn an_unreadable_setting_is_never_not_set_up() {
+    for bad in [
+        "{damaged",
+        r#"{"v":2,"recipient":"age1x"}"#,
+        r#"{"v":1,"recipient":""}"#,
+        "",
+        "  ",
+    ] {
+        let d = Device::new();
+        d.lib.set_setting(SETTING, bad).unwrap();
+        assert_eq!(d.lib.setting(SETTING).unwrap().as_deref(), Some(bad));
+        assert!(matches!(
+            d.lib.set_up_encryption(PASSWORD, false),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(matches!(
+            d.lib.encryption_status(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(matches!(
+            d.lib.backup_keys(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        // Never rewritten.
+        assert_eq!(d.lib.setting(SETTING).unwrap().as_deref(), Some(bad));
+    }
+    // Nothing stored still means "not set up".
+    let d = Device::new();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+}
+
+/// EN-1: after a good read, the last known folders decide, and plain notes still save.
+#[test]
+fn after_a_good_read_an_unreadable_setting_keeps_folders_encrypted() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private").unwrap();
+    // An encrypted folder that's still empty: only the last known list can tell.
+    d.lib.create_folder("", "Empty").unwrap();
+    d.lib.encrypt_item("Empty").unwrap();
+    d.lib.set_setting(SETTING, "{damaged").unwrap();
+    d.lib.load_encryption().unwrap();
+    let first = d.lib.create_note("Empty", "First").unwrap();
+    assert!(is_encrypted_path(&first.path), "{}", first.path);
+    let inside = d.lib.create_note("Private", "Later").unwrap();
+    assert!(is_encrypted_path(&inside.path), "{}", inside.path);
+    let outside = d.lib.create_note("", "Shopping").unwrap();
+    assert!(!is_encrypted_path(&outside.path));
+}
+
+/// EN-1: with no good read, a note is refused only where encryption may apply, and others save.
+#[test]
+fn without_a_good_read_only_folders_that_may_be_encrypted_refuse() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Private").unwrap();
+        let diary = lib.create_note("Private", "Diary").unwrap();
+        let sibling = lib.create_note("Private", "Sibling").unwrap();
+        assert!(lib.system_search_item(&sibling.path).is_some());
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item(&diary.path).unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    // Another start: the setting was never read in this process.
+    let lib = open(dir.path(), data.path());
+    assert!(matches!(
+        lib.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!files(&dir.path().join("Private")).iter().any(|p| {
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy() == "Later.md")
+    }));
+    let outside = lib.create_note("", "Shopping").unwrap();
+    assert!(!is_encrypted_path(&outside.path));
+    // The folder shows as encrypted, and the device's search gets nothing from it (1042-1, 1042-2).
+    assert!(lib.item("Private").unwrap().encrypted);
+    assert!(matches!(
+        lib.system_search_items(),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert!(lib.system_search_item("Private/Sibling.md").is_none());
+    assert!(lib.system_search_item("Shopping.md").is_some());
+}
+
+/// EN-1: an unlocked library still runs its auto-lock check with an unreadable setting, at the default time.
+#[test]
+fn an_unreadable_setting_still_runs_the_auto_lock() {
+    let d = Device::new();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(d.lib.log().vault().is_unlocked());
+    d.lib.set_setting(SETTING, "{damaged").unwrap();
+    d.lib.load_encryption().unwrap();
+    assert!(matches!(d.lib.lock_encryption_if_idle(true), Ok(false)));
+    let vault = d.lib.log().vault();
+    assert!(vault.is_unlocked());
+    let timeout = std::time::Duration::from_secs(u64::from(DEFAULT_AUTO_LOCK) * 60);
+    *vault.last_used.lock().unwrap() = Instant::now() - timeout;
+    assert!(matches!(d.lib.lock_encryption_if_idle(true), Ok(true)));
+    assert!(!vault.is_unlocked());
+}
+
+/// EN-1: a folder whose encrypted notes are only in a subfolder may still be encrypted, with no good read.
+#[test]
+fn sealed_notes_in_a_subfolder_count_for_the_folder_above() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Private").unwrap();
+        lib.create_folder("Private", "Old").unwrap();
+        lib.create_note("Private/Old", "Diary").unwrap();
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item("Private").unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let lib = open(dir.path(), data.path());
+    assert!(lib.create_note("Private", "Later").is_err());
+    assert!(!files(&dir.path().join("Private")).iter().any(|p| {
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy() == "Later.md")
+    }));
+    assert!(lib.item("Private").unwrap().encrypted);
+}
+
+/// EN-1: a sealed notebook also indicates that the folder above it may be encrypted.
+#[test]
+fn a_sealed_notebook_counts_as_folder_encryption_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Private").unwrap();
+        let book = lib.create_notebook_in("Private", "Lab").unwrap();
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item(&book.path).unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let lib = open(dir.path(), data.path());
+    assert!(matches!(
+        lib.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(lib.item("Private").unwrap().encrypted);
+    assert!(!dir.path().join("Private/Later.md").exists());
+    assert!(dir.path().join("Private/Lab.ink/book.json.age").is_file());
+}
+
+/// EN-1: with no good read, a note another device moved to `.md.age` isn't left plain without an error.
+#[test]
+fn without_a_good_read_a_note_switched_to_encrypted_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let lib = open(dir.path(), data.path());
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let lib = open(dir.path(), data.path());
+    assert!(lib.log().vault().folders_unknown());
+    let source = dir.path().join("Moved.md");
+    std::fs::write(&source, SECRET).unwrap();
+    assert!(matches!(
+        lib.move_on_disk("Moved.md", "Moved.md.age"),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert_eq!(std::fs::read_to_string(&source).unwrap(), SECRET);
+    assert!(!dir.path().join("Moved.md.age").exists());
+}
+
+#[test]
+fn late_sync_notebook_files_protect_the_folder() {
+    let (a, notebook, _) = with_notebook();
+    let rel = "Private/Lab.ink";
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item(rel).unwrap();
+
+    let mirror = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    {
+        let b = open_cloud(mirror.path(), data.path(), "d-b");
+        b.set_setting(SETTING, "{damaged").unwrap();
+    }
+    let b = open_cloud(mirror.path(), data.path(), "d-b");
+    assert!(b.encrypted_folders_unknown());
+    let manifest = crate::crdt::outgoing_state(a.lib.log(), crate::manifest::MANIFEST_DOC).unwrap();
+    b.apply_remote_batch(&manifest).unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&notebook);
+    let sealed_book = mirror.path().join(rel).join("book.json.age");
+    assert!(!sealed_book.exists());
+    assert!(!b.in_encrypted_folder("Private"));
+    assert!(matches!(
+        b.log().protection(&book_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+
+    // The provider catches up with the notebook files, with no new manifest or settings records.
+    for source in files(&a.root().join(rel)) {
+        let target = mirror.path().join(source.strip_prefix(a.root()).unwrap());
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::copy(source, target).unwrap();
+    }
+    b.rescan().unwrap();
+
+    assert!(b.encrypted_folders_unknown());
+    assert!(sealed_book.is_file());
+    assert!(plain_files(&mirror.path().join(rel)).is_empty());
+    assert!(matches!(
+        b.log().protection(&book_doc, true).unwrap(),
+        crate::crdt::log::Protection::Sealed
+    ));
+    assert!(b.item("Private").unwrap().encrypted);
+    assert!(matches!(
+        b.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!mirror.path().join("Private/Later.md").exists());
+    assert!(b.create_note("", "Outside").is_ok());
+}
+
+#[test]
+fn late_sync_refused_rename_keeps_the_occupied_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let id = {
+        let lib = open(dir.path(), data.path());
+        let item = lib.create_note("", "Moved").unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+        lib.item_id(&item.path).unwrap()
+    };
+    let lib = open(dir.path(), data.path());
+    assert!(lib.encrypted_folders_unknown());
+    let source = dir.path().join("Moved.md");
+    let original = std::fs::read(&source).unwrap();
+    let target = dir.path().join("Moved.md.age");
+    let occupant = b"An existing destination";
+    std::fs::write(&target, occupant).unwrap();
+
+    let _guard = lib.lock_tree();
+    lib.manifest
+        .set_name(&id, "Moved.md.age", crate::crdt::origin::LOCAL_UI);
+    lib.commit_manifest().unwrap();
+    assert!(matches!(
+        lib.apply_tree(&HashSet::new()),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+
+    assert_eq!(std::fs::read(&source).unwrap(), original);
+    assert_eq!(std::fs::read(&target).unwrap(), occupant);
+    assert!(std::fs::read_dir(dir.path()).unwrap().all(|entry| {
+        !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .ends_with(".inkstead-aside")
+    }));
+}
+
+#[test]
+fn unreadable_sync_after_absent_setting_protects_the_folder_and_rename() {
+    let a = with_note();
+    let b = Device::new();
+    assert!(b.lib.setting(SETTING).unwrap().is_none());
+    let source = b.lib.create_note("", "Moved").unwrap();
+    let source_path = b.root().join(&source.path);
+    let original = std::fs::read(&source_path).unwrap();
+
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+
+    assert!(matches!(
+        b.lib.create_note("Private", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!b.root().join("Private/Later.md").exists());
+    assert!(matches!(
+        b.lib.move_on_disk(&source.path, "Moved.md.age"),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert_eq!(std::fs::read(&source_path).unwrap(), original);
+    assert!(!b.root().join("Moved.md.age").exists());
+}
+
+#[test]
+fn unreadable_sync_keeps_known_folders_and_protects_new_folders() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Earlier").unwrap();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Earlier").unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(b.lib.is_encrypted("Earlier").unwrap());
+    assert!(!b.lib.encryption_unlocked());
+
+    a.lib.create_folder("", "New").unwrap();
+    a.lib.create_note("New", "Diary").unwrap();
+    a.lib.encrypt_item("New").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+
+    assert!(matches!(
+        b.lib.create_note("New", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(b.lib.item("New").unwrap().encrypted);
+    assert!(!b.root().join("New/Later.md").exists());
+    assert!(matches!(
+        b.lib.create_note("Earlier", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        b.lib.system_search_items(),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert!(b.lib.create_note("", "Outside").is_ok());
+}
+
+#[test]
+fn unreadable_sync_protects_the_folder_before_notebook_files_exist() {
+    let (a, notebook, _) = with_notebook();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private").unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    let book_doc = crate::doc::notebook::book_doc_id(&notebook);
+    let manifest = crate::crdt::outgoing_state(a.lib.log(), crate::manifest::MANIFEST_DOC).unwrap();
+    let settings = crate::crdt::outgoing_state(a.lib.log(), crate::penbox::SETTINGS_DOC).unwrap();
+
+    // A sealing mark or a sealed record can be the first evidence to arrive.
+    for evidence in [marks::MARKS_DOC, book_doc.as_str()] {
+        let b = Device::new();
+        assert!(!b.lib.is_cloud_folder());
+        b.lib.apply_remote_batch(&settings).unwrap();
+        assert!(matches!(
+            b.lib.encryption_setting(),
+            Err(Error::EncryptionSettingUnreadable)
+        ));
+        assert!(!b.lib.encryption_unlocked());
+        b.lib.apply_remote_batch(&manifest).unwrap();
+        assert!(!b.lib.in_encrypted_folder("Private"));
+
+        let updates = crate::crdt::outgoing_state(a.lib.log(), evidence).unwrap();
+        assert!(!updates.is_empty());
+        b.lib.apply_remote_batch(&updates).unwrap();
+        assert!(matches!(
+            b.lib.log().protection(&book_doc, true).unwrap(),
+            crate::crdt::log::Protection::Sealed
+        ));
+        assert!(!b.root().join("Private/Lab.ink").exists());
+        assert!(
+            matches!(b.lib.create_note("Private", "Later"), Err(Error::Locked)),
+            "protection from {evidence}"
+        );
+        assert!(!b.root().join("Private/Later.md").exists());
+    }
+}
+
+#[test]
+fn unreadable_setting_mixed_folder_does_not_ratchet_or_seal_plain_notebook_after_good_read() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Mixed").unwrap();
+    let diary = a.lib.create_note("Mixed", "Diary").unwrap();
+    let note = a.lib.open_note(&diary.path).unwrap();
+    note.set_text(&format!("# Diary\n\n{SECRET}\n"));
+    note.save().unwrap();
+    drop(note);
+    let plain_item = a.lib.create_notebook_in("Mixed", "Plain").unwrap();
+    let plain_id = crate::NotebookId::parse(plain_item.notebook_id.as_deref().unwrap()).unwrap();
+    let plain_doc = crate::doc::notebook::book_doc_id(&plain_id);
+    {
+        let book = a.lib.open_notebook(&plain_id).unwrap();
+        book.set_title(&format!("Plain {INK_SECRET}"));
+        book.save().unwrap();
+    }
+
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    // Encrypt only the note inside Mixed, not the folder or the plain notebook.
+    a.lib.encrypt_item(&diary.path).unwrap();
+    let good_setting = a.lib.setting(SETTING).unwrap().unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(!b.lib.encryption_unlocked());
+    assert!(b.lib.is_encrypted("Mixed/Diary.md.age").unwrap());
+    assert!(!b.lib.is_encrypted("Mixed").unwrap());
+    assert!(b.root().join("Mixed/Plain.ink/book.json").is_file());
+
+    // Setting becomes unreadable on A and syncs to B, which already had a good read.
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.rescan().unwrap();
+    b.lib.sync_notebook_folders().unwrap();
+
+    // Provisional folder protection still guards new notes in Mixed.
+    assert!(b.lib.item("Mixed").unwrap().encrypted);
+    assert!(matches!(
+        b.lib.create_note("Mixed", "Later"),
+        Err(Error::Locked)
+    ));
+    assert!(!b.root().join("Mixed/Later.md").exists());
+    // Plain notebook stays plain on disk and is never ratcheted into sealed_book_keys.
+    let plain_dir = b.root().join("Mixed/Plain.ink");
+    assert!(plain_dir.join("book.json").is_file());
+    assert!(!plain_dir.join("book.json.age").exists());
+    assert!(
+        !b.lib
+            .log()
+            .vault()
+            .sealed_book_keys()
+            .contains(plain_id.as_str())
+    );
+    assert!(matches!(
+        b.lib.log().protection(&plain_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+    // Individually encrypted note remains protected.
+    let diary_id = b.lib.item_id("Mixed/Diary.md.age").unwrap();
+    assert!(matches!(
+        b.lib
+            .log()
+            .protection(&crate::doc::note::note_doc_id(&diary_id), true)
+            .unwrap(),
+        crate::crdt::log::Protection::Sealed
+    ));
+
+    // Restoring the readable setting keeps the plain notebook plain and readable while locked.
+    a.lib.set_setting(SETTING, &good_setting).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.rescan().unwrap();
+    b.lib.sync_notebook_folders().unwrap();
+
+    assert!(!b.lib.is_encrypted("Mixed").unwrap());
+    assert!(plain_dir.join("book.json").is_file());
+    assert!(!plain_dir.join("book.json.age").exists());
+    assert!(
+        !b.lib
+            .log()
+            .vault()
+            .sealed_book_keys()
+            .contains(plain_id.as_str())
+    );
+    assert!(matches!(
+        b.lib.log().protection(&plain_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+    assert!(b.lib.open_notebook(&plain_id).is_ok());
+    assert!(matches!(
+        b.lib.open_note("Mixed/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+}
+
+#[test]
+fn unreadable_setting_mixed_folder_cold_open_does_not_ratchet_or_seal_plain_notebook() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let (plain_id, sealed_id, good_setting) = {
+        let lib = open(dir.path(), data.path());
+        lib.create_folder("", "Mixed").unwrap();
+        let diary = lib.create_note("Mixed", "Diary").unwrap();
+        let plain = lib.create_notebook_in("Mixed", "Plain").unwrap();
+        let plain_id = crate::NotebookId::parse(plain.notebook_id.as_deref().unwrap()).unwrap();
+        lib.create_folder("", "SealedDir").unwrap();
+        let sealed = lib.create_notebook_in("SealedDir", "Lab").unwrap();
+        let sealed_id = crate::NotebookId::parse(sealed.notebook_id.as_deref().unwrap()).unwrap();
+        lib.set_up_encryption(PASSWORD, false).unwrap();
+        lib.encrypt_item(&diary.path).unwrap();
+        lib.encrypt_item(&sealed.path).unwrap();
+        let good_setting = lib.setting(SETTING).unwrap().unwrap();
+        lib.set_setting(SETTING, "{damaged").unwrap();
+        (plain_id, sealed_id, good_setting)
+    };
+
+    let lib = open(dir.path(), data.path());
+    let plain_doc = crate::doc::notebook::book_doc_id(&plain_id);
+    let sealed_doc = crate::doc::notebook::book_doc_id(&sealed_id);
+    assert!(lib.encrypted_folders_unknown());
+    lib.rescan().unwrap();
+    lib.sync_notebook_folders().unwrap();
+
+    // Mixed shows provisional protection, while its plain notebook stays plain and unratcheted.
+    assert!(lib.item("Mixed").unwrap().encrypted);
+    assert!(matches!(
+        lib.create_note("Mixed", "Later"),
+        Err(Error::Locked)
+    ));
+    let plain_dir = dir.path().join("Mixed/Plain.ink");
+    assert!(plain_dir.join("book.json").is_file());
+    assert!(!plain_dir.join("book.json.age").exists());
+    assert!(
+        !lib.log()
+            .vault()
+            .sealed_book_keys()
+            .contains(plain_id.as_str())
+    );
+    assert!(matches!(
+        lib.log().protection(&plain_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+    // Observed already-sealed notebook remains protected.
+    assert!(dir.path().join("SealedDir/Lab.ink/book.json.age").is_file());
+    assert!(
+        lib.log()
+            .vault()
+            .sealed_book_keys()
+            .contains(sealed_id.as_str())
+    );
+    assert!(matches!(
+        lib.log().protection(&sealed_doc, true).unwrap(),
+        crate::crdt::log::Protection::Sealed
+    ));
+
+    // Restoring the readable setting keeps Mixed/Plain.ink plain and opens it while locked.
+    lib.set_setting(SETTING, &good_setting).unwrap();
+    lib.load_encryption().unwrap();
+    lib.rescan().unwrap();
+    lib.sync_notebook_folders().unwrap();
+
+    assert!(!lib.is_encrypted("Mixed").unwrap());
+    assert!(plain_dir.join("book.json").is_file());
+    assert!(!plain_dir.join("book.json.age").exists());
+    assert!(
+        !lib.log()
+            .vault()
+            .sealed_book_keys()
+            .contains(plain_id.as_str())
+    );
+    assert!(matches!(
+        lib.log().protection(&plain_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+    assert!(lib.open_notebook(&plain_id).is_ok());
+    assert!(matches!(lib.open_notebook(&sealed_id), Err(Error::Locked)));
+}
+
+#[test]
+fn reconcile_notebook_folders_does_not_seal_known_folders_when_setting_is_unreadable() {
+    let a = Device::new();
+    let b = Device::new();
+    a.lib.create_folder("", "Earlier").unwrap();
+    let kept = a.lib.create_notebook_in("Earlier", "Kept").unwrap();
+    let kept_id = crate::NotebookId::parse(kept.notebook_id.as_deref().unwrap()).unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(b.root().join("Earlier/Kept.ink/book.json").is_file());
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Earlier").unwrap();
+    a.lib.lock_notebook("Earlier/Kept.ink").unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(b.lib.is_encrypted("Earlier").unwrap());
+    assert!(!b.lib.encrypted_folders_unknown());
+    assert!(b.root().join("Earlier/Kept.ink/book.json.age").is_file());
+
+    // A decrypts Earlier (leaving the locked notebook Kept.ink encrypted) and creates a new plain
+    // notebook, then the setting becomes unreadable.
+    a.lib.decrypt_item("Earlier").unwrap();
+    let fresh = a.lib.create_notebook_in("Earlier", "Fresh").unwrap();
+    let fresh_id = crate::NotebookId::parse(fresh.notebook_id.as_deref().unwrap()).unwrap();
+    let fresh_doc = crate::doc::notebook::book_doc_id(&fresh_id);
+    let restored_setting = a.lib.setting(SETTING).unwrap().unwrap();
+    a.lib.set_setting(SETTING, "{damaged").unwrap();
+    sync(&a.lib, &b.lib);
+    // Bring the fresh notebook's plain files into B as a cloud folder or rescan would, then reconcile.
+    let fresh_dir = b.root().join("Earlier/Fresh.ink");
+    std::fs::create_dir_all(&fresh_dir).unwrap();
+    for file in files(&a.root().join("Earlier/Fresh.ink")) {
+        let rel = file.strip_prefix(a.root()).unwrap();
+        std::fs::copy(&file, b.root().join(rel)).unwrap();
+    }
+    b.lib.rescan().unwrap();
+    b.lib.sync_notebook_folders().unwrap();
+
+    // Even though Earlier is a known prior folder, unreadable settings must not seal Fresh.ink.
+    assert!(fresh_dir.join("book.json").is_file());
+    assert!(!fresh_dir.join("book.json.age").exists());
+    assert!(
+        !b.lib
+            .log()
+            .vault()
+            .sealed_book_keys()
+            .contains(fresh_id.as_str())
+    );
+    // Existing sealed notebook stays protected on disk while setting is unreadable.
+    assert!(b.root().join("Earlier/Kept.ink/book.json.age").is_file());
+    assert!(
+        b.lib
+            .log()
+            .vault()
+            .sealed_book_keys()
+            .contains(kept_id.as_str())
+    );
+
+    // Once the readable setting arrives, Fresh.ink stays plain and opens while locked,
+    // while Kept.ink stays sealed.
+    a.lib.set_setting(SETTING, &restored_setting).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.rescan().unwrap();
+    b.lib.sync_notebook_folders().unwrap();
+
+    assert!(fresh_dir.join("book.json").is_file());
+    assert!(!fresh_dir.join("book.json.age").exists());
+    assert!(matches!(
+        b.lib.log().protection(&fresh_doc, true).unwrap(),
+        crate::crdt::log::Protection::Plain
+    ));
+    assert!(b.lib.open_notebook(&fresh_id).is_ok());
+    assert!(b.root().join("Earlier/Kept.ink/book.json.age").is_file());
+    assert!(matches!(b.lib.open_notebook(&kept_id), Err(Error::Locked)));
+}
+
+#[test]
+fn unreadable_setting_refuses_notebook_arrivals_without_partial_mutations() {
+    let d = Device::new();
+    let lib = &d.lib;
+    lib.create_folder("", "Known").unwrap();
+    lib.create_folder("", "Known2").unwrap();
+    lib.create_folder("", "Mixed").unwrap();
+    lib.create_folder("", "Public").unwrap();
+    let trashed_plain = lib.create_notebook_in("Known", "FromTrash").unwrap();
+    let trash_entry = lib.trash_item(&trashed_plain.path).unwrap();
+    let mixed_diary = lib.create_note("Mixed", "Diary").unwrap();
+    let solo = lib.create_notebook_in("", "Solo").unwrap();
+    lib.create_folder("", "Bundle").unwrap();
+    lib.create_note("Bundle", "PlainNote").unwrap();
+    lib.create_folder("Bundle", "Sub").unwrap();
+    lib.create_notebook_in("Bundle/Sub", "Nested").unwrap();
+
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item("Known").unwrap();
+    lib.encrypt_item("Known2").unwrap();
+    lib.encrypt_item(&mixed_diary.path).unwrap();
+    let already_sealed = lib.create_notebook_in("Known", "Already").unwrap();
+    assert!(already_sealed.encrypted);
+
+    // Damage the setting while still unlocked.
+    lib.set_setting(SETTING, "{damaged").unwrap();
+    lib.load_encryption().unwrap();
+    assert!(lib.encryption_unlocked());
+    assert!(lib.in_encrypted_folder("Known"));
+    assert!(lib.in_encrypted_folder("Mixed"));
+    assert!(!lib.in_encrypted_folder("Public"));
+
+    let snapshot = || {
+        let mut disk: Vec<String> = files(d.root())
+            .into_iter()
+            .filter_map(|p| {
+                let rel = p
+                    .strip_prefix(d.root())
+                    .ok()?
+                    .to_string_lossy()
+                    .into_owned();
+                (!rel.starts_with(".inkstead/")).then_some(rel)
+            })
+            .collect();
+        disk.sort();
+        let mut manifest_paths: Vec<String> = lib.tree().paths.values().cloned().collect();
+        manifest_paths.sort();
+        let records = lib.log().stats().unwrap().own_records;
+        let sealed_books = lib.log().vault().sealed_book_keys();
+        let trash: Vec<String> = lib
+            .list_trash()
+            .unwrap()
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+        (disk, manifest_paths, records, sealed_books, trash)
+    };
+
+    let sample_json = include_str!("../../tests/fixtures/sample-notebook.json");
+    for target in ["Known", "Mixed"] {
+        let before = snapshot();
+        assert!(
+            matches!(
+                lib.create_notebook_in(target, "Created"),
+                Err(Error::EncryptionSettingUnreadable)
+            ),
+            "create_notebook_in({target})"
+        );
+        assert_eq!(
+            snapshot(),
+            before,
+            "create_notebook_in({target}) mutated state"
+        );
+
+        assert!(
+            matches!(
+                lib.move_item(&solo.path, target),
+                Err(Error::EncryptionSettingUnreadable)
+            ),
+            "move_item(Solo, {target})"
+        );
+        assert_eq!(
+            snapshot(),
+            before,
+            "move_item(Solo, {target}) mutated state"
+        );
+
+        assert!(
+            matches!(
+                lib.move_item("Bundle", target),
+                Err(Error::EncryptionSettingUnreadable)
+            ),
+            "move_item(Bundle, {target})"
+        );
+        assert_eq!(
+            snapshot(),
+            before,
+            "move_item(Bundle, {target}) mutated state"
+        );
+        assert!(d.root().join("Bundle/PlainNote.md").is_file());
+        assert!(!d.root().join("Bundle/PlainNote.md.age").exists());
+        assert!(d.root().join("Bundle/Sub/Nested.ink/book.json").is_file());
+
+        assert!(
+            matches!(
+                lib.add_sample_notebook(target, sample_json),
+                Err(Error::EncryptionSettingUnreadable)
+            ),
+            "add_sample_notebook({target})"
+        );
+        assert_eq!(
+            snapshot(),
+            before,
+            "add_sample_notebook({target}) mutated state"
+        );
+    }
+
+    // Restoring a trashed plain notebook into a protected folder refuses before untrash mutations.
+    let before = snapshot();
+    assert!(matches!(
+        lib.restore_trash(&trash_entry.id),
+        Err(Error::EncryptionSettingUnreadable)
+    ));
+    assert_eq!(snapshot(), before, "restore_trash mutated state");
+    assert!(
+        lib.trash_dir()
+            .join(&trash_entry.id)
+            .join("FromTrash.ink/book.json")
+            .is_file()
+    );
+
+    // Normal operations where allowed still succeed with an unreadable setting.
+    let created_public = lib.create_notebook_in("Public", "Allowed").unwrap();
+    assert!(!created_public.encrypted);
+    assert!(d.root().join("Public/Allowed.ink/book.json").is_file());
+
+    let moved_public = lib.move_item(&solo.path, "Public").unwrap();
+    assert_eq!(moved_public.path, "Public/Solo.ink");
+    assert!(!moved_public.encrypted);
+
+    let moved_sealed = lib.move_item(&already_sealed.path, "Known2").unwrap();
+    assert_eq!(moved_sealed.path, "Known2/Already.ink");
+    assert!(moved_sealed.encrypted);
+
+    let note_in_known = lib.create_note("Known", "StillWorks").unwrap();
+    assert!(is_encrypted_path(&note_in_known.path));
+}
+
 /// E5 (R-03): a notebook missing from the synced list keeps its sealed folder sealed while unlocked, unless someone
 /// decrypted it since its last sealing.
 #[test]

@@ -26,6 +26,24 @@ use crate::paths;
 use crate::tree::{ItemKind, LibraryItem};
 use crate::util::{now_ms, write_atomic};
 
+/// Folder protection split between authoritative setting entries and
+/// provisional entries kept while the setting is unreadable.
+pub(crate) struct ProtectionFolders {
+    /// Folders named by a readable setting.
+    pub(crate) authoritative: Vec<String>,
+    /// Known or inferred folders used only for non-ratcheting guards while
+    /// the setting is unreadable.
+    pub(crate) provisional: Vec<String>,
+}
+
+impl ProtectionFolders {
+    pub(crate) fn all(&self) -> Vec<String> {
+        let mut all = self.authoritative.clone();
+        all.extend(self.provisional.iter().cloned());
+        all
+    }
+}
+
 /// What the apps show in the encryption settings and before opening an
 /// encrypted note.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,8 +89,15 @@ fn half_key(id: &ItemId) -> String {
 const MARK_NOT_SAVED: &str = "Decrypted here; other devices still see it encrypted. Try again.";
 
 impl Library {
+    /// The synced setting. `None` only when none is stored. A stored one that can't be read (damaged, another
+    /// version, no recipient) is `EncryptionSettingUnreadable`: never "not set up" (EN-1), and never rewritten.
     pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
-        Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
+        match self.setting(SETTING)? {
+            None => Ok(None),
+            Some(text) => Setting::parse(&text)
+                .map(Some)
+                .ok_or(Error::EncryptionSettingUnreadable),
+        }
     }
 
     /// What an encrypted backup needs (`backup/`): the recipient to
@@ -99,6 +124,9 @@ impl Library {
 
     pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
+        self.log()
+            .vault()
+            .set_known_folders(Some(setting.folders.clone()));
         self.forget_tree();
         self.tree();
         self.write_key_files(setting)
@@ -127,13 +155,23 @@ impl Library {
     /// Reads the synced setting into the vault: at open and when another
     /// device changed it.
     pub(crate) fn load_encryption(&self) -> Result<()> {
-        let setting = self.encryption_setting()?;
         let vault = self.log().vault();
         if let Some(bytes) = self.cache.get(MIGRATION_PENDING)
             && let Ok(pending) = serde_json::from_slice(&bytes)
         {
             self.log().set_migration_pending(pending);
         }
+        let setting = match self.encryption_setting() {
+            Ok(setting) => setting,
+            Err(Error::EncryptionSettingUnreadable) => {
+                // Keep the last readable setting in memory and refresh protection from the manifest.
+                vault.mark_setting_unreadable();
+                self.forget_tree();
+                return self.load_notebook_membership();
+            }
+            Err(error) => return Err(error),
+        };
+        vault.set_known_folders(setting.as_ref().map(|setting| setting.folders.clone()));
         #[allow(deprecated)]
         let recipient = setting
             .as_ref()
@@ -486,9 +524,12 @@ impl Library {
         if !vault.is_unlocked() {
             return Ok(false);
         }
-        let minutes = self
-            .encryption_setting()?
-            .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes);
+        // EN-1: an unreadable setting still locks, after the default time.
+        let minutes = match self.encryption_setting() {
+            Ok(s) => s.map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes),
+            Err(Error::EncryptionSettingUnreadable) => DEFAULT_AUTO_LOCK,
+            Err(e) => return Err(e),
+        };
         // A recording into an encrypted notebook (a lecture with the app in
         // the background) counts as use: auto-lock waits until it ends.
         let due = if self.recording_sealed() {
@@ -572,7 +613,13 @@ impl Library {
         if is_encrypted_path(&rel) {
             return Ok(true);
         }
-        Ok(self.encrypted_folder_ids()?.iter().any(|id| {
+        let ids = match self.encrypted_folder_ids() {
+            Err(Error::EncryptionSettingUnreadable) if self.in_encrypted_folder(&rel) => {
+                return Ok(true);
+            }
+            result => result?,
+        };
+        Ok(ids.iter().any(|id| {
             ItemId::parse(id)
                 .ok()
                 .and_then(|id| self.tree().path(&id).map(|p| p == rel))
@@ -580,10 +627,11 @@ impl Library {
         }))
     }
 
-    pub(crate) fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
+    /// The folder ids explicitly listed by the synced setting.
+    fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
         Ok(self
             .encryption_setting()?
-            .map(|s| s.folders)
+            .map(|setting| setting.folders)
             .unwrap_or_default())
     }
 
@@ -605,9 +653,24 @@ impl Library {
             .collect()
     }
 
-    /// The item paths of the encrypted folders.
+    /// EN-1: the setting can't be read and none was read before, so which folders are encrypted isn't known.
+    pub(crate) fn encrypted_folders_unknown(&self) -> bool {
+        self.log().vault().folders_unknown()
+    }
+
+    pub(crate) fn encryption_setting_unreadable(&self) -> bool {
+        self.log().vault().is_setting_unreadable()
+    }
+
+    /// The explicitly configured folders. Inferred protection can prevent a plain write,
+    /// but reconciling existing files uses the folders named by a readable setting.
     pub(crate) fn encrypted_folder_paths(&self) -> Vec<String> {
-        let ids = self.encrypted_folder_ids().unwrap_or_default();
+        let ids = match self.encrypted_folder_ids() {
+            Err(Error::EncryptionSettingUnreadable) => {
+                self.log().vault().known_folders().unwrap_or_default()
+            }
+            result => result.unwrap_or_default(),
+        };
         let tree = self.tree();
         ids.iter()
             .filter_map(|id| ItemId::parse(id).ok())
@@ -616,12 +679,77 @@ impl Library {
             .collect()
     }
 
-    /// True when `rel` is inside an encrypted folder (or is one).
+    /// True when `rel` is inside a folder that requires encryption (or is one).
     pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
         self.tree();
         self.log()
             .vault()
             .in_encrypted_folder(&paths::fs_path(self.root(), rel))
+    }
+
+    /// An unreadable setting leaves the last known folders and folders with
+    /// sealed descendants provisionally protected. Only a readable setting
+    /// produces authoritative folder protection. The root cannot be encrypted.
+    pub(crate) fn folders_for_protection(
+        &self,
+        tree: &crate::manifest::Tree,
+    ) -> Result<ProtectionFolders> {
+        match self.encrypted_folder_ids() {
+            Ok(folders) => {
+                return Ok(ProtectionFolders {
+                    authoritative: folders,
+                    provisional: Vec::new(),
+                });
+            }
+            Err(Error::EncryptionSettingUnreadable) => {}
+            Err(error) => return Err(error),
+        }
+        let mut folders: HashSet<_> = self
+            .log()
+            .vault()
+            .known_folders()
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        let mut candidates = Vec::new();
+        for (id, path) in &tree.paths {
+            let Some(folder) = path.split_once('/').and_then(|(name, _)| tree.id_at(name)) else {
+                continue;
+            };
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let (sealed_file, doc) = match entry.kind {
+                ItemKind::Note => (is_encrypted_path(path), Some(note_doc_id(id))),
+                ItemKind::Notebook => (
+                    super::files::sealed_book_on_disk(&paths::fs_path(self.root(), path)),
+                    entry.notebook.as_ref().map(|id| format!("book:{id}")),
+                ),
+                _ => continue,
+            };
+            if sealed_file {
+                folders.insert(folder.to_string());
+            } else if let Some(doc) = doc {
+                candidates.push((folder, doc));
+            }
+        }
+        if !candidates.is_empty() {
+            let decisions = self
+                .log()
+                .recorded_protections(candidates.iter().map(|(_, doc)| doc.as_str()))
+                .unwrap_or_else(|_| vec![Protection::Pending; candidates.len()]);
+            folders.extend(
+                candidates
+                    .into_iter()
+                    .zip(decisions)
+                    .filter(|(_, protection)| *protection != Protection::Plain)
+                    .map(|((folder, _), _)| folder.to_string()),
+            );
+        }
+        Ok(ProtectionFolders {
+            authoritative: Vec::new(),
+            provisional: folders.into_iter().collect(),
+        })
     }
 
     /// Encrypts a Markdown note, or every Markdown note in a folder (and
@@ -1222,7 +1350,7 @@ impl Library {
                 Err(_) => return Ok(()),
             }
         };
-        write_atomic(abs, &out)?;
+        super::files::write(abs, &out, false)?;
         self.log().wrote_file(abs, &out);
         if to_enc {
             // The note's last text, kept for merging outside edits, goes.
@@ -1270,13 +1398,16 @@ impl Library {
 
     /// Refreshes the protection inherited from settings or the manifest, including the trash.
     /// A page learned from an update can be protected before its files arrive.
+    /// Provisional folder protection while the setting is unreadable never ratchets plain
+    /// notebooks into the sealed set; notebooks already observed sealed on disk still are.
     pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
         let vault = self.log().vault();
         let protected = self
-            .encrypted_folder_ids()
-            .map(|folders| Self::protected_folder_items(tree, &folders))
+            .folders_for_protection(tree)
+            .map(|folders| Self::protected_folder_items(tree, &folders.authoritative))
             .unwrap_or_default();
         let mut keys = vault.notebooks();
+        let mut observed_sealed = HashSet::new();
         let mut dirs = Vec::new();
         for (item, entry) in &tree.entries {
             let Some(nb) = entry
@@ -1289,18 +1420,41 @@ impl Library {
             if entry.kind != ItemKind::Notebook {
                 continue;
             }
+            let dir = self.notebook_membership_dir(tree, item, entry);
             if Self::in_protected_folder(item, entry, &protected) {
                 keys.insert(nb.to_string());
+            } else if dir
+                .as_deref()
+                .is_some_and(super::files::sealed_book_on_disk)
+            {
+                observed_sealed.insert(nb.to_string());
             }
-            if let Some(dir) = self.notebook_membership_dir(tree, item, entry) {
-                if keys.contains(nb.as_str()) {
-                    keys.extend(
-                        Self::notebook_pages_on_disk(&nb, &dir)
-                            .into_iter()
-                            .map(|page| page.to_string()),
-                    );
-                }
+            if let Some(dir) = dir {
                 dirs.push((nb, dir));
+            }
+        }
+        let previously_sealed = vault.sealed_book_keys();
+        let mut candidates: HashSet<_> = previously_sealed.difference(&keys).cloned().collect();
+        candidates.extend(observed_sealed.iter().cloned());
+        let opened = if candidates.is_empty() {
+            HashSet::new()
+        } else {
+            self.log()
+                .opened_notebook_keys(&candidates)
+                .unwrap_or_default()
+        };
+        keys.extend(
+            observed_sealed
+                .into_iter()
+                .filter(|nb| !opened.contains(nb)),
+        );
+        for (nb, dir) in &dirs {
+            if keys.contains(nb.as_str()) {
+                keys.extend(
+                    Self::notebook_pages_on_disk(nb, dir)
+                        .into_iter()
+                        .map(|page| page.to_string()),
+                );
             }
         }
         for (page, book) in vault.known_notebook_pages() {
@@ -1311,18 +1465,6 @@ impl Library {
                 keys.insert(page);
             }
         }
-        let previously_sealed = vault.sealed_book_keys();
-        let candidates = previously_sealed
-            .difference(&keys)
-            .cloned()
-            .collect::<HashSet<_>>();
-        let opened = if candidates.is_empty() {
-            HashSet::new()
-        } else {
-            self.log()
-                .opened_notebook_keys(&candidates)
-                .unwrap_or_default()
-        };
         vault.refresh_sealed_book_keys(keys, &opened);
         if dirs.is_empty() {
             vault.set_sealed_dirs(HashSet::new());
@@ -1354,8 +1496,14 @@ impl Library {
 
     fn reconcile_notebook_folders(&self, open_proven: bool) -> Result<bool> {
         let vault = self.log().vault();
-        if !vault.is_set_up() {
+        // Without a readable setting, no notebook changes form on disk.
+        if vault.is_setting_unreadable() || !vault.is_set_up() {
             return Ok(false);
+        }
+        match self.encryption_setting() {
+            Ok(_) => {}
+            Err(Error::EncryptionSettingUnreadable) => return Ok(false),
+            Err(error) => return Err(error),
         }
         let tree = self.tree();
         let dirs: Vec<_> = tree
@@ -1546,6 +1694,158 @@ impl Library {
         out
     }
 
+    fn notebook_needs_sealing(&self, dir: &Path, notebook_id: Option<&str>) -> bool {
+        let registered = notebook_id.is_some_and(|id| self.log().vault().notebooks().contains(id));
+        !registered
+            || !super::files::has_sealed_book_file(dir)
+            || super::files::plain_files_below(dir).next().is_some()
+    }
+
+    fn dir_has_notebook_needing_sealing(&self, dir: &Path) -> bool {
+        if dir
+            .extension()
+            .is_some_and(|ext| ext == crate::doc::notebook::NOTEBOOK_EXTENSION)
+            && super::files::file_exists(&dir.join(BOOK_FILE))
+        {
+            let book_path = dir.join(BOOK_FILE);
+            let book_id = fs::read(&book_path)
+                .ok()
+                .and_then(|bytes| crate::book::BookFile::parse(&bytes, &book_path).ok())
+                .map(|book| book.id.to_string());
+            return self.notebook_needs_sealing(dir, book_id.as_deref());
+        }
+        let Ok(entries) = fs::read_dir(dir) else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_symlink() || !ft.is_dir() {
+                continue;
+            }
+            if entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with('.'))
+            {
+                continue;
+            }
+            if self.dir_has_notebook_needing_sealing(&entry.path()) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Preflight for creating or importing a plain notebook into `parent`:
+    /// refuses before any file, manifest, log or registry mutation when
+    /// `parent` is protected and the setting is unreadable or the vault is
+    /// locked. Returns whether the notebook must be sealed on arrival.
+    pub(crate) fn check_notebook_arrival_locked(&self, parent: &str) -> Result<bool> {
+        if !self.in_encrypted_folder(parent) {
+            return Ok(false);
+        }
+        self.require_setting()?;
+        if !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        Ok(true)
+    }
+
+    /// Preflight for moving `item` into `parent`: refuses before any file,
+    /// manifest, log or registry mutation when `parent` is protected and
+    /// `item` (or its subtree) contains a notebook that needs sealing while
+    /// the setting is unreadable, or when the vault is locked.
+    pub(crate) fn check_item_arrival_locked(
+        &self,
+        item: &LibraryItem,
+        parent: &str,
+    ) -> Result<bool> {
+        if !self.in_encrypted_folder(parent) {
+            return Ok(false);
+        }
+        let needs_notebook_seal = match item.kind {
+            ItemKind::Notebook => self.notebook_needs_sealing(
+                &paths::fs_path(self.root(), &item.path),
+                item.notebook_id.as_deref(),
+            ),
+            ItemKind::Folder => {
+                !self.notebooks_within(&item.path, false).is_empty()
+                    || self.walk(&item.path)?.into_iter().any(|entry| {
+                        entry.kind == ItemKind::Notebook
+                            && self.notebook_needs_sealing(
+                                &paths::fs_path(self.root(), &entry.path),
+                                self.notebook_id_at(&entry.path).as_deref(),
+                            )
+                    })
+            }
+            _ => false,
+        };
+        if needs_notebook_seal {
+            self.require_setting()?;
+        }
+        if !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        Ok(true)
+    }
+
+    /// Preflight for restoring a trashed item or folder into `folder`: refuses
+    /// before untrash or filesystem mutations when `folder` is protected, a
+    /// restored notebook needs sealing, and the setting is unreadable.
+    pub(crate) fn check_trashed_arrival_locked(
+        &self,
+        tree: &crate::manifest::Tree,
+        item_id: &ItemId,
+        folder: &str,
+    ) -> Result<()> {
+        if !self.in_encrypted_folder(folder) {
+            return Ok(());
+        }
+        let registered = self.log().vault().notebooks();
+        let unregistered_notebook = tree.subtree(item_id).into_iter().any(|id| {
+            tree.entry(&id).is_some_and(|entry| {
+                entry.kind == ItemKind::Notebook
+                    && !entry
+                        .notebook
+                        .as_deref()
+                        .is_some_and(|nb| registered.contains(nb))
+            })
+        });
+        let trash_dir = self.trash_dir().join(item_id.as_str());
+        if unregistered_notebook || self.dir_has_notebook_needing_sealing(&trash_dir) {
+            self.encryption_setting()?;
+        }
+        Ok(())
+    }
+
+    /// Preflight for restoring a legacy (pre-manifest) trash entry into `parent`.
+    pub(crate) fn check_legacy_trashed_arrival_locked(
+        &self,
+        kind: ItemKind,
+        from: &Path,
+        parent: &str,
+    ) -> Result<()> {
+        if !self.in_encrypted_folder(parent) {
+            return Ok(());
+        }
+        if matches!(kind, ItemKind::Notebook | ItemKind::Folder)
+            && self.dir_has_notebook_needing_sealing(from)
+        {
+            self.encryption_setting()?;
+        }
+        Ok(())
+    }
+
+    /// Preflight for importing staged or planned notebooks into `parent`.
+    pub(crate) fn check_import_notebooks_arrival_locked(&self, parent: &str) -> Result<()> {
+        if self.in_encrypted_folder(parent) {
+            self.encryption_setting()?;
+        }
+        Ok(())
+    }
+
     /// Notes created in an encrypted folder are encrypted at once.
     /// An item that arrives in an encrypted folder (moved, imported, made
     /// or restored there) is encrypted like the folder's own: its Markdown
@@ -1562,19 +1862,19 @@ impl Library {
         let target = match item.kind {
             ItemKind::Note if rel.ends_with(".md") => self.encrypt_note_locked(rel)?,
             ItemKind::Notebook
-                if !item.encrypted
-                    || super::files::plain_files_below(&paths::fs_path(self.root(), rel))
-                        .next()
-                        .is_some()
-                    || item
-                        .notebook_id
-                        .as_deref()
-                        .is_some_and(|id| !self.log().vault().notebooks().contains(id)) =>
+                if self.notebook_needs_sealing(
+                    &paths::fs_path(self.root(), rel),
+                    item.notebook_id.as_deref(),
+                ) =>
             {
                 self.switch_notebook(rel, true)?;
                 rel.to_owned()
             }
             ItemKind::Folder => {
+                let books = self.notebooks_within(rel, false);
+                if !books.is_empty() {
+                    self.require_setting()?;
+                }
                 let tree = self.tree();
                 let notes: Vec<String> = tree
                     .within(rel)
@@ -1588,7 +1888,7 @@ impl Library {
                 for note in notes {
                     self.encrypt_note_locked(&note)?;
                 }
-                for book in self.notebooks_within(rel, false) {
+                for book in books {
                     self.switch_notebook(&book, true)?;
                 }
                 rel.to_owned()
@@ -1604,7 +1904,16 @@ impl Library {
     /// notes and notebooks. Known protected notebook files can be sealed
     /// while locked, when the recipient is available. The tree lock is held.
     pub(crate) fn seal_strays_locked(&self) -> Result<bool> {
-        if !self.log().vault().is_unlocked() {
+        let vault = self.log().vault();
+        if vault.is_setting_unreadable()
+            || matches!(
+                self.encryption_setting(),
+                Err(Error::EncryptionSettingUnreadable)
+            )
+        {
+            return Ok(false);
+        }
+        if !vault.is_unlocked() {
             return self.reconcile_notebook_folders(false);
         }
         let folders = self.encrypted_folder_paths();

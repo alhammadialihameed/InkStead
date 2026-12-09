@@ -925,22 +925,30 @@ impl ProtectionView {
     /// sealed record for any document of the item without a covering opening requires encryption.
     /// So does a newer sealing outside
     /// a pending migration's proof. Notebook protection applies to its pages. Incomplete evidence
-    /// or unknown ownership defers the write.
-    fn decide(&self, vault: &Vault, index: &Index, doc: &str, classified: bool) -> Protection {
+    /// or unknown ownership defers the write. Without a vault, only independent log evidence is used.
+    fn decide(
+        &self,
+        vault: Option<&Vault>,
+        index: &Index,
+        doc: &str,
+        classified: bool,
+    ) -> Protection {
         let requires_sealing = |doc: &str| {
             let locs = index.item_sealings(doc);
-            vault.is_sealed(doc)
+            vault.is_some_and(|vault| vault.is_sealed(doc))
                 || self.sealing_unopened(doc, locs)
                 || self.has_new_sealing(doc, locs)
         };
         if requires_sealing(doc)
             || vault
-                .notebook_of_page(doc)
+                .and_then(|vault| vault.notebook_of_page(doc))
                 .is_some_and(|book| requires_sealing(&book))
         {
             Protection::Sealed
         } else if crate::vault::item_of(doc).is_some()
-            && (!self.complete || (!classified && self.has_protection_evidence(vault, index)))
+            && (!self.complete
+                || (!classified
+                    && vault.is_some_and(|vault| self.has_protection_evidence(vault, index))))
         {
             Protection::Pending
         } else {
@@ -1362,7 +1370,7 @@ impl CrdtLog {
         if crate::vault::item_of(doc).is_none() {
             return Ok(Protection::Plain);
         }
-        self.with_protection(|view, index| view.decide(&self.vault, index, doc, classified))
+        self.with_protection(|view, index| view.decide(Some(&self.vault), index, doc, classified))
     }
 
     /// Makes decisions for known documents against the same refreshed view.
@@ -1372,7 +1380,19 @@ impl CrdtLog {
     ) -> Result<Vec<Protection>> {
         self.with_protection(|view, index| {
             docs.into_iter()
-                .map(|doc| view.decide(&self.vault, index, doc, true))
+                .map(|doc| view.decide(Some(&self.vault), index, doc, true))
+                .collect()
+        })
+    }
+
+    /// Reads evidence for the folder tree without reusing protection inferred from that tree.
+    pub(crate) fn recorded_protections<'a>(
+        &self,
+        docs: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Vec<Protection>> {
+        self.with_protection(|view, index| {
+            docs.into_iter()
+                .map(|doc| view.decide(None, index, doc, true))
                 .collect()
         })
     }
@@ -1404,7 +1424,7 @@ impl CrdtLog {
         self.with_protection(|view, index| {
             let mut protection = Protection::Plain;
             for doc in docs {
-                match view.decide(&self.vault, index, doc, true) {
+                match view.decide(Some(&self.vault), index, doc, true) {
                     Protection::Sealed => return write(Protection::Sealed),
                     Protection::Pending => protection = Protection::Pending,
                     Protection::Plain => {}
@@ -1675,7 +1695,7 @@ impl CrdtLog {
             if deferred.contains(doc) {
                 return false;
             }
-            let should_seal = match view.decide(&self.vault, &index, doc, true) {
+            let should_seal = match view.decide(Some(&self.vault), &index, doc, true) {
                 Protection::Sealed => true,
                 Protection::Plain => false,
                 Protection::Pending => return false,
@@ -1704,7 +1724,7 @@ impl CrdtLog {
                 if deferred.contains(doc) {
                     return None;
                 }
-                if view.decide(&self.vault, &index, doc, true) != Protection::Sealed {
+                if view.decide(Some(&self.vault), &index, doc, true) != Protection::Sealed {
                     return None;
                 }
                 locs.iter()
@@ -2199,7 +2219,7 @@ impl CrdtLog {
             let mut decisions = HashMap::new();
             let mut frozen_files = HashSet::new();
             for (doc, locs) in &index.docs {
-                let protection = view.decide(&self.vault, &index, doc, true);
+                let protection = view.decide(Some(&self.vault), &index, doc, true);
                 decisions.insert(doc.clone(), protection);
                 if protection == Protection::Pending
                     || (!unlocked && protection == Protection::Sealed)
@@ -2368,7 +2388,7 @@ impl CrdtLog {
             return Ok(CompactOutcome::Retry);
         }
         for (doc, protection) in &decisions {
-            if view.decide(&self.vault, &index, doc, true) != *protection {
+            if view.decide(Some(&self.vault), &index, doc, true) != *protection {
                 return Ok(CompactOutcome::Retry);
             }
         }

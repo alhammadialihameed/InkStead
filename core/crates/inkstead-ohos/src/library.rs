@@ -557,6 +557,17 @@ impl InkLibrary {
         })
     }
 
+    /// The notes and files with exactly the bytes of `source_path`: first
+    /// those with its name, then by path.
+    #[napi]
+    pub fn find_same_file(&self, source_path: String) -> Result<Vec<LibraryItem>> {
+        self.with(|lib| {
+            lib.find_same_file(&source_path)
+                .map(|items| items.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
     /// "Add the Welcome notebook again": the bundled `inkstead-sample` JSON
     /// becomes a notebook in `parent`, with fresh ids and a free name.
     #[napi]

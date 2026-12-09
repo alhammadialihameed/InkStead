@@ -240,7 +240,10 @@ export default function syncTest() {
       expect(/^[0-9]{6}$/.test(r === undefined ? '' : r.confirmCode)).assertTrue();
       // Nothing is added before the answer.
       expect(lib.devices().length).assertEqual(1);
-      lib.answerPairing(true);
+      const first = r === undefined ? '' : r.id;
+      expect(first.length > 0).assertTrue();
+      lib.answerPairing(first, true);
+      expect(lib.pairingState(first)).assertEqual('answered');
       expect(lib.pairingRequest() === undefined).assertTrue();
       expect(lib.devices().length).assertEqual(2);
       expect(lib.devices()[1].name).assertEqual('Galaxy Tab S9');
@@ -248,16 +251,24 @@ export default function syncTest() {
 
       lib.pairingOffer();
       lib.simulatePairingRequest('Stranger', 'ios');
-      lib.answerPairing(false);
+      const second = normPairingRequest(lib.pairingRequest())?.id ?? '';
+      expect(second !== first).assertTrue();
+      // A yes for an earlier request adds nothing, and the waiting one still waits.
+      const refused = (id: string): boolean => {
+        try {
+          lib.answerPairing(id, true);
+          return false;
+        } catch (e) {
+          return true;
+        }
+      };
+      expect(refused(first)).assertTrue();
+      expect(refused('')).assertTrue();
+      expect(lib.pairingState(second)).assertEqual('waiting');
+      lib.answerPairing(second, false);
       expect(lib.pairingRequest() === undefined).assertTrue();
+      expect(refused(second)).assertTrue();
       expect(lib.devices().length).assertEqual(2);
-      let threw = false;
-      try {
-        lib.answerPairing(true);
-      } catch (e) {
-        threw = true;
-      }
-      expect(threw).assertTrue();
 
       // A new offer drops a request nobody answered.
       lib.pairingOffer();

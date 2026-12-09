@@ -3349,6 +3349,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private settings: Map<string, string> = new Map();
   // Pairing: a pretend new device answers each offer, and the ones added are listed.
   private request: PairingRequest | undefined = undefined;
+  private requestCount: number = 0;
+  private answered: string[] = [];
   private requestTimer: number = -1;
   private added: DeviceInfo[] = [];
   // M2b part 2: sync is on with a server, LAN only, or a cloud. With LAN on and an adapter set,
@@ -3872,7 +3874,13 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   simulatePairingRequest(deviceName: string, platform: string): void {
     clearTimeout(this.requestTimer);
     this.requestTimer = -1;
-    this.request = { deviceName: deviceName, platform: platform, confirmCode: stubConfirmCode() };
+    this.requestCount++;
+    this.request = {
+      id: `stub-request-${this.requestCount}`,
+      deviceName: deviceName,
+      platform: platform,
+      confirmCode: stubConfirmCode()
+    };
     this.notify('status');
   }
 
@@ -3880,12 +3888,20 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.request;
   }
 
-  answerPairing(accept: boolean): void {
+  pairingState(id: string): string {
+    if (this.request?.id === id) {
+      return 'waiting';
+    }
+    return this.answered.indexOf(id) >= 0 ? 'answered' : 'unknown';
+  }
+
+  answerPairing(id: string, accept: boolean): void {
     const r = this.request;
-    if (r === undefined) {
-      throw new Error('No device is waiting to be added.');
+    if (r === undefined || r.id !== id) {
+      throw new Error('This device is not waiting to be added.');
     }
     this.request = undefined;
+    this.answered.push(id);
     if (accept) {
       this.added.push({
         id: `stub-device-${this.added.length + 2}`,

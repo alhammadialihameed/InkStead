@@ -195,7 +195,10 @@ export class InkLibrary {
   webdavSyncAccount?(): WebDavAccount | null;
   /** The device waiting to be added (server, LAN or cloud), if any. */
   pairingRequest(): PairingRequest | null;
-  answerPairing(accept: boolean): void;
+  /** Answers request `id` and no other; throws when it was answered or ended. */
+  answerPairing(id: string, accept: boolean): void;
+  /** 'waiting', 'answered', 'withdrawn', 'expired' or 'unknown'. */
+  pairingState(id: string): string;
 
   // M3: PDF and EPUB (see InkDocument).
   /** A PDF or EPUB by library path; the same object while it is open. Throws. */
@@ -693,6 +696,7 @@ export class JoinPending {
 }
 
 export interface PairingRequest {
+  id: string;
   deviceName: string;
   platform: string;
   confirmCode: string;

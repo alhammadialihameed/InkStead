@@ -909,12 +909,12 @@ extension CoreLibraryBackend {
     }
 
     func pairingRequest() -> PairingRequestInfo? {
-        guard let request = library.pairingRequest() else { return nil }
-        return PairingRequestInfo(deviceName: request.deviceName, platform: request.platform, confirmCode: request.confirmCode)
+        guard let request = library.pairingRequest(), !request.id.isEmpty else { return nil }
+        return PairingRequestInfo(id: request.id, deviceName: request.deviceName, platform: request.platform, confirmCode: request.confirmCode)
     }
 
-    func answerPairing(accept: Bool) throws {
-        try library.answerPairing(accept: accept)
+    func answerPairing(id: String, accept: Bool) throws {
+        try library.answerPairing(id: id, accept: accept)
     }
 
     func devices() throws -> [SyncDevice] {

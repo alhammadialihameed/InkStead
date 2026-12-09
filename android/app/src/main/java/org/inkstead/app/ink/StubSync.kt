@@ -216,7 +216,7 @@ class StubSync(
     private fun answerOffer(round: Int) {
         synchronized(this) {
             if (round != offerRound || !status.isOn) return
-            request = PairingRequest(deviceName = STUB_NEW_DEVICE, platform = "android", confirmCode = randomDigits(6))
+            request = PairingRequest(id = StubCore.newId("req"), deviceName = STUB_NEW_DEVICE, platform = "android", confirmCode = randomDigits(6))
         }
         notifyStatus()
     }
@@ -224,10 +224,10 @@ class StubSync(
     @Synchronized
     override fun pairingRequest(): PairingRequest? = request
 
-    override fun answerPairing(accept: Boolean) {
+    override fun answerPairing(id: String, accept: Boolean) {
         synchronized(this) {
             checkOn()
-            val waiting = request ?: throw IllegalArgumentException("No device is waiting to be added.")
+            val waiting = request?.takeIf { it.id == id } ?: throw IllegalArgumentException("No device is waiting to be added.")
             request = null
             offerRound++
             if (accept) {

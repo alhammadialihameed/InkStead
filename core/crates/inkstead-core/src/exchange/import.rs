@@ -319,6 +319,9 @@ impl Library {
                 _ => report.files += 1,
             }
         }
+        if report.notebooks > 0 || !planned.is_empty() {
+            self.check_import_notebooks_arrival_locked(&parent)?;
+        }
         let mut items = items;
         items.extend(
             planned

@@ -399,9 +399,9 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun pairingOffer(): PairingOffer = lib.pairingOffer().toApp()
 
-    override fun pairingRequest(): PairingRequest? = lib.pairingRequest()?.toApp()
+    override fun pairingRequest(): PairingRequest? = lib.pairingRequest()?.takeIf { it.id.isNotEmpty() }?.toApp()
 
-    override fun answerPairing(accept: Boolean) = lib.answerPairing(accept)
+    override fun answerPairing(id: String, accept: Boolean) = lib.answerPairing(id, accept)
 
     override fun devices(): List<DeviceInfo> = lib.devices().map { it.toApp() }
 
@@ -850,7 +850,7 @@ private fun SavedSearch.toFfi() = FfiSavedSearch(
 
 private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs, words = words)
 
-private fun FfiPairingRequest.toApp() = PairingRequest(deviceName = deviceName, platform = platform, confirmCode = confirmCode)
+private fun FfiPairingRequest.toApp() = PairingRequest(id = id, deviceName = deviceName, platform = platform, confirmCode = confirmCode)
 
 private fun FfiHandoff.toApp() = Handoff(path = path, pageId = pageId, deviceName = deviceName, atMs = atMs)
 

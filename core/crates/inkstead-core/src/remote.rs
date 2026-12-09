@@ -269,12 +269,16 @@ impl Library {
         if let Some((_, data)) = settings {
             self.apply_settings_update(data)?;
         }
-        // Marks and ciphertext can change protection while the manifest and settings stay cached.
-        let tree = self.tree();
-        if manifest.is_none()
+        // Marks and ciphertext can add folder evidence before a notebook file arrives.
+        let refresh = manifest.is_none()
             && settings.is_none()
-            && (received_sealed || updates.iter().any(|(doc, _)| doc == MARKS_DOC))
-        {
+            && (received_sealed || updates.iter().any(|(doc, _)| doc == MARKS_DOC));
+        let rebuild = refresh && self.encryption_setting_unreadable();
+        if rebuild {
+            self.forget_tree();
+        }
+        let tree = self.tree();
+        if refresh && !rebuild {
             self.refresh_sealed_notebooks(&tree);
         }
         Ok(())

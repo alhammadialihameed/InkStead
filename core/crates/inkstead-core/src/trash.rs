@@ -348,6 +348,7 @@ impl Library {
         });
         // A name taken in the folder meanwhile gets " (2)", " (3)", ...
         let folder = parent.as_ref().and_then(|p| tree.path(p)).unwrap_or("");
+        self.check_trashed_arrival_locked(&tree, &item_id, folder)?;
         let dir = paths::fs_path(self.root(), folder);
         let base = crate::manifest::disk_name(entry.kind, &entry.name);
         let taken = |name: &str| {
@@ -408,6 +409,7 @@ impl Library {
             Ok(p) if p.kind == ItemKind::Folder => p.path,
             _ => String::new(),
         };
+        self.check_legacy_trashed_arrival_locked(entry.kind, &from, &parent)?;
         let dir = paths::fs_path(self.root(), &parent);
         let name = from
             .file_name()

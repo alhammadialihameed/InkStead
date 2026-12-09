@@ -490,8 +490,11 @@ class InkRepository(
     /** Turns away a device still waiting to be added, for when "Add a device" closes unanswered. */
     fun turnAwayPairing() {
         // Cleared at once, so nothing asks about this device again while the answer goes out.
+        val waiting = pairingRequest
         pairingRequest = null
-        later { if (pairingRequest() != null) answerPairing(false) }
+        if (waiting != null) {
+            later { answerPairing(waiting.id, false) }
+        }
     }
 
     fun setPosition(path: String, pageId: String?) = later { setPosition(path, pageId) }

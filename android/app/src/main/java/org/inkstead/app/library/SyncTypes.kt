@@ -109,7 +109,7 @@ data class PairingOffer(
  * A new device that answered the offer and waits to be added (SYN-06). Its screen shows the same
  * [confirmCode], 6 digits; the user adds it only when both match.
  */
-data class PairingRequest(val deviceName: String, val platform: String, val confirmCode: String)
+data class PairingRequest(val id: String, val deviceName: String, val platform: String, val confirmCode: String)
 
 /** The latest position on another device (SYN-11). [pageId] is set for notebooks. */
 data class Handoff(val path: String, val pageId: String?, val deviceName: String, val atMs: Long)
@@ -167,7 +167,7 @@ interface LibrarySync {
     fun pairingRequest(): PairingRequest?
 
     /** Adds the waiting device (only then it gets the keys) or turns it away. */
-    fun answerPairing(accept: Boolean)
+    fun answerPairing(id: String, accept: Boolean)
 
     fun devices(): List<DeviceInfo>
 

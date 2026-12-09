@@ -1133,9 +1133,10 @@ impl Library {
                         cur.remove(&id);
                         continue;
                     }
-                    self.save_open_notes_within(&path)?;
-                    self.make_room(&desired, &mut cur)?;
-                    self.move_on_disk(&path, &desired)?;
+                    self.move_on_disk_with(&path, &desired, || {
+                        self.save_open_notes_within(&path)?;
+                        self.make_room(&desired, &mut cur)
+                    })?;
                     self.cache.move_items(&path, &desired)?;
                     self.cache.move_files(&path, &desired)?;
                     if !crate::vault::is_encrypted_path(&path)
@@ -1379,7 +1380,26 @@ impl Library {
     /// Renames on disk, creating the target's folder; a change of case goes
     /// through a temporary name for file systems that ignore case.
     pub(crate) fn move_on_disk(&self, from_rel: &str, to_rel: &str) -> Result<()> {
+        self.move_on_disk_with(from_rel, to_rel, || Ok(()))
+    }
+
+    fn move_on_disk_with(
+        &self,
+        from_rel: &str,
+        to_rel: &str,
+        prepare_target: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         let from = paths::fs_path(self.root(), from_rel);
+        // Keep the source in place if its new name would require a key we cannot read.
+        if self.encrypted_folders_unknown()
+            && !crate::vault::is_encrypted_path(from_rel)
+            && crate::vault::is_encrypted_path(to_rel)
+            && from.is_file()
+            && !crate::vault::looks_like_age(&fs::read(&from).at(&from)?)
+        {
+            return Err(crate::error::Error::EncryptionSettingUnreadable);
+        }
+        prepare_target()?;
         let to = self.disk_target(to_rel);
         if let Some(parent) = to.parent() {
             fs::create_dir_all(parent).at(parent)?;

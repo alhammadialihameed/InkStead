@@ -231,6 +231,8 @@ export interface InkLibrary {
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies the file; unique name on a clash. */
   importFile(sourcePath: string, parent: string): LibraryItem;
+  /** The notes and files with exactly this file's bytes: first those with its name, then by path. */
+  findSameFile?(sourcePath: string): LibraryItem[];
   /** "Add the Welcome notebook again": the bundled `inkstead-sample` JSON becomes a notebook in `parent`, with fresh ids and a free name. */
   addSampleNotebook(parent: string, sampleJson: string): LibraryItem;
   trashItem(path: string): TrashEntry;
@@ -293,8 +295,13 @@ export interface InkLibrary {
    * 'status' change when it appears or goes away.
    */
   pairingRequest(): PairingRequest | null | undefined;
-  /** Adds the waiting device (its keys are sent only then), or turns it away. */
-  answerPairing(accept: boolean): void;
+  /**
+   * Adds the device of request `id`, the one the person saw (the keys are sent only then), or turns it away. Throws
+   * and changes nothing when that request was answered or ended, also when another one took its place.
+   */
+  answerPairing(id: string, accept: boolean): void;
+  /** What became of request `id`: 'waiting', 'answered', 'withdrawn', 'expired' or 'unknown'. */
+  pairingState(id: string): string;
   devices(): DeviceInfo[];
   /** Rotates the key epoch (SYN-08). */
   revokeDevice(id: string): void;
@@ -578,6 +585,8 @@ export interface PairingOffer {
 
 /** A new device waiting to be added; its screen shows the same code. */
 export interface PairingRequest {
+  /** Names this request in answerPairing(); new for each request. */
+  id: string;
   deviceName: string;
   platform: string;
   /** Six digits. */

@@ -234,6 +234,8 @@ impl From<core::PairingOffer> for PairingOffer {
 /// A new device waiting to be added; its screen shows the same code.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PairingRequest {
+    /// Names this request in `answer_pairing`; new for each request.
+    pub id: String,
     pub device_name: String,
     pub platform: String,
     /// 6 digits.
@@ -243,9 +245,36 @@ pub struct PairingRequest {
 impl From<core::PairingRequest> for PairingRequest {
     fn from(r: core::PairingRequest) -> Self {
         PairingRequest {
+            id: r.id,
             device_name: r.device_name,
             platform: r.platform,
             confirm_code: r.confirm_code,
+        }
+    }
+}
+
+/// What became of a request to add a device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PairingState {
+    Waiting,
+    /// Yes or no.
+    Answered,
+    /// The other device left before an answer.
+    Withdrawn,
+    /// Its time ran out before an answer.
+    Expired,
+    /// Not known (any more).
+    Unknown,
+}
+
+impl From<core::PairingState> for PairingState {
+    fn from(s: core::PairingState) -> Self {
+        match s {
+            core::PairingState::Waiting => PairingState::Waiting,
+            core::PairingState::Answered => PairingState::Answered,
+            core::PairingState::Withdrawn => PairingState::Withdrawn,
+            core::PairingState::Expired => PairingState::Expired,
+            core::PairingState::Unknown => PairingState::Unknown,
         }
     }
 }
@@ -530,9 +559,17 @@ impl InkLibrary {
         self.inner.pairing_request().map(Into::into)
     }
 
-    /// Adds the waiting device, or turns it away.
-    pub fn answer_pairing(&self, accept: bool) -> Result<(), InksteadError> {
-        Ok(self.inner.answer_pairing(accept)?)
+    /// Adds the device of request `id`, or turns it away. `id` is the one
+    /// of the request the person saw. When that request was answered or
+    /// ended, also when another one took its place, this changes nothing
+    /// and is an error; `pairing_state` says what became of it.
+    pub fn answer_pairing(&self, id: String, accept: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.answer_pairing(&id, accept)?)
+    }
+
+    /// What became of request `id`, for example after an unlock.
+    pub fn pairing_state(&self, id: String) -> PairingState {
+        self.inner.pairing_state(&id).into()
     }
 
     pub fn devices(&self) -> Vec<DeviceInfo> {
@@ -649,7 +686,11 @@ mod tests {
         assert!(lib.devices().is_empty());
         assert!(lib.pairing_offer().is_err());
         assert!(lib.pairing_request().is_none());
-        assert!(lib.answer_pairing(true).is_err());
+        assert!(lib.answer_pairing("no-request".into(), true).is_err());
+        assert_eq!(
+            lib.pairing_state("no-request".into()),
+            PairingState::Unknown
+        );
 
         lib.set_setting("theme".into(), "\"dark\"".into()).unwrap();
         assert_eq!(
