@@ -21,9 +21,10 @@ use std::sync::{Arc, Mutex};
 
 use crate::error::{Error, Result};
 
-/// Tells the core where the PDFium library is, for platforms where it is
-/// not found by name (iPad: inside the app's `Frameworks` folder). Takes
-/// effect if PDFium is not loaded yet.
+/// Tells the core where the PDFium library is (iPad: inside the app's
+/// `Frameworks` folder). Then PDFium is only loaded from there: when that
+/// fails, every call that needs it returns an error that names the path.
+/// Takes effect if PDFium is not loaded yet.
 pub fn set_pdfium_library_path(path: Option<PathBuf>) {
     #[cfg(feature = "pdfium")]
     engine::set_library_path(path);
@@ -42,6 +43,30 @@ pub fn pdf_engine_available() -> bool {
     {
         false
     }
+}
+
+/// The PDFium library the core's own tests use: `INKSTEAD_PDFIUM`. Shipped
+/// code never reads it, and the integration tests pass it themselves
+/// (tests/common/pdfium.rs).
+#[cfg(test)]
+pub(crate) fn test_library() -> Option<PathBuf> {
+    std::env::var_os("INKSTEAD_PDFIUM").map(PathBuf::from)
+}
+
+/// For a test that can't use PDFium: says it is skipped and why. With
+/// `INKSTEAD_PDFIUM` set it fails instead.
+#[cfg(test)]
+pub(crate) fn skip_without_pdfium(why: &str) {
+    if let Some(path) = test_library() {
+        panic!(
+            "INKSTEAD_PDFIUM is {}, but {why} (is the `pdfium` feature on?)",
+            path.display()
+        );
+    }
+    eprintln!(
+        "SKIPPED: INKSTEAD_PDFIUM isn't set and {why}. Run core/scripts/fetch-pdfium.sh and \
+         set it to the library."
+    );
 }
 
 /// The error for builds and devices without PDFium.
