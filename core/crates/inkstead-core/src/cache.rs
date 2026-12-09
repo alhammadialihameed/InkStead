@@ -456,6 +456,16 @@ impl Cache {
             })
     }
 
+    /// The paths of the files recorded with this size.
+    pub fn files_of_size(&self, size: u64) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare("SELECT path FROM mat_files WHERE size = ?1")
+            .map_err(sql)?;
+        let rows = stmt.query_map([size as i64], |r| r.get(0)).map_err(sql)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+    }
+
     pub fn set_file(&self, path: &str, record: &FileRecord) -> Result<()> {
         let base = match &record.base {
             Some(text) => Some(

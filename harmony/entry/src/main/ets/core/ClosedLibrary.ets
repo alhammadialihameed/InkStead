@@ -305,6 +305,10 @@ export class ClosedLibrary implements InkLibrary {
     throw new LibraryNotOpen();
   }
 
+  findSameFile(sourcePath: string): LibraryItem[] {
+    throw new LibraryNotOpen();
+  }
+
   addSampleNotebook(parent: string, sampleJson: string): LibraryItem {
     throw new LibraryNotOpen();
   }

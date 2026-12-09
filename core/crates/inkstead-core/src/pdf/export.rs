@@ -115,66 +115,68 @@ pub(crate) fn export(
     let engine = Engine::get()?;
     let g = engine.lock();
     let mut doc = RawDoc::open(&g, source, password)?;
-    let perms = doc.permissions(&g);
-    if input.has_notes() && !(perms.modify || perms.annotate) {
-        doc.close(&g);
-        return Err(Error::InvalidArgument(
-            "the owner of this PDF does not allow changes, so it cannot be exported with notes; \
-             export the notes as Markdown instead"
-                .into(),
-        ));
-    }
-    // SAFETY: valid document handle.
-    let encrypted = unsafe { g.b.FPDF_GetSecurityHandlerRevision(doc.doc) } >= 0;
-    let count = doc.page_count(&g);
-    let form = if input.form.is_empty() {
-        std::ptr::null_mut()
-    } else {
-        doc.form(&g)
-    };
-    for index in 0..count {
-        let page_notes = input.pages.get(&index);
-        let page = doc.load_page(&g, index, form)?;
-        let mut touched_form = false;
-        if !form.is_null() {
-            touched_form = fill_fields(&page, &input.form);
+    let bytes = (|| -> Result<Vec<u8>> {
+        let perms = doc.permissions(&g);
+        if input.has_notes() && !(perms.modify || perms.annotate) {
+            return Err(Error::InvalidArgument(
+                "the owner of this PDF does not allow changes, so it cannot be exported with notes; \
+                 export the notes as Markdown instead"
+                    .into(),
+            ));
         }
-        if let Some(notes) = page_notes {
-            // Visible points to user space, taken before the boxes grow:
-            // user space itself does not move, so ink keeps its place.
-            let inv = page.to_visible().inverse();
-            let (w, h) = page.visible_size();
-            if !notes.margin.is_empty() {
-                enlarge(&g, page.page, &inv, w, h, &notes.margin);
-                draw_paper(&g, page.page, &inv, w, h, &notes.margin);
-                if !input.flatten {
-                    generate(&g, page.page)?;
+        // SAFETY: valid document handle.
+        let encrypted = unsafe { g.b.FPDF_GetSecurityHandlerRevision(doc.doc) } >= 0;
+        let count = doc.page_count(&g);
+        let form = if input.form.is_empty() {
+            std::ptr::null_mut()
+        } else {
+            doc.form(&g)
+        };
+        for index in 0..count {
+            let page_notes = input.pages.get(&index);
+            let page = doc.load_page(&g, index, form)?;
+            let mut touched_form = false;
+            if !form.is_null() {
+                touched_form = fill_fields(&page, &input.form);
+            }
+            if let Some(notes) = page_notes {
+                // Visible points to user space, taken before the boxes grow:
+                // user space itself does not move, so ink keeps its place.
+                let inv = page.to_visible().inverse();
+                let (w, h) = page.visible_size();
+                if !notes.margin.is_empty() {
+                    enlarge(&g, page.page, &inv, w, h, &notes.margin);
+                    draw_paper(&g, page.page, &inv, w, h, &notes.margin);
+                    if !input.flatten {
+                        generate(&g, page.page)?;
+                    }
+                }
+                if input.flatten {
+                    draw_flat(&g, page.page, &inv, notes)?;
+                } else {
+                    add_annotations(&g, page.page, &inv, notes);
                 }
             }
-            if input.flatten {
-                draw_flat(&g, page.page, &inv, notes)?;
-            } else {
-                add_annotations(&g, page.page, &inv, notes);
+            if input.flatten && (touched_form || page_notes.is_some()) {
+                // SAFETY: valid page handle; the page is closed right after.
+                unsafe { g.b.FPDFPage_Flatten(page.page, FLATTEN_PRINT) };
             }
+            drop(page);
         }
-        if input.flatten && (touched_form || page_notes.is_some()) {
-            // SAFETY: valid page handle; the page is closed right after.
-            unsafe { g.b.FPDFPage_Flatten(page.page, FLATTEN_PRINT) };
+        if !form.is_null() {
+            // SAFETY: valid form handle.
+            unsafe { g.b.FORM_ForceToKillFocus(form) };
         }
-        drop(page);
-    }
-    if !form.is_null() {
-        // SAFETY: valid form handle.
-        unsafe { g.b.FORM_ForceToKillFocus(form) };
-    }
-    let flags = if encrypted {
-        SAVE_REMOVE_SECURITY
-    } else {
-        SAVE_NO_INCREMENTAL
-    };
-    let bytes = save(&g, &doc, flags)?;
+        let flags = if encrypted {
+            SAVE_REMOVE_SECURITY
+        } else {
+            SAVE_NO_INCREMENTAL
+        };
+        save(&g, &doc, flags)
+    })();
     doc.close(&g);
     drop(g);
+    let bytes = bytes?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).at(parent)?;
     }

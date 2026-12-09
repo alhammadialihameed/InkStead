@@ -71,6 +71,7 @@ mod relink;
 mod remote;
 pub mod render;
 pub mod resolve;
+mod samefile;
 mod saved_searches;
 pub mod secrets;
 pub mod selection;
