@@ -55,6 +55,11 @@ pub enum Error {
     #[error("wrong password")]
     WrongPassword,
 
+    /// The library's encryption setting is stored but can't be read: damaged, or from a newer version of Inkstead
+    /// (EN-1). It never counts as "not set up", and it is never rewritten.
+    #[error("the encryption setting can't be read; nothing was changed")]
+    EncryptionSettingUnreadable,
+
     /// A new password for encrypted notes is too easy to guess.
     #[error("the password is too weak")]
     WeakPassword,

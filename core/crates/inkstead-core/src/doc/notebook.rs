@@ -311,7 +311,7 @@ impl Notebook {
     }
 
     fn load(log: Arc<CrdtLog>, id: NotebookId, dir: PathBuf) -> Result<Self> {
-        if log.vault().in_encrypted_folder(&dir) {
+        if !log.vault().is_setting_unreadable() && log.vault().in_encrypted_folder(&dir) {
             log.vault().add_sealed_book_key(id.as_str());
         }
         let mut roots = None;

@@ -512,7 +512,7 @@ pub(crate) fn open_folder(vault: &Vault, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn sealed_book_on_disk(dir: &Path) -> bool {
+pub(super) fn sealed_book_on_disk(dir: &Path) -> bool {
     has_sealed_book_file(dir)
         || dir
             .join(format!(".{BOOK_FILE}{ENCRYPTED_EXT}.icloud"))

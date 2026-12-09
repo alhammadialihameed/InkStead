@@ -432,8 +432,13 @@ impl Library {
             }
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
-                if !rel.is_empty() && self.log().vault().is_set_up() {
-                    item.encrypted = self.is_encrypted(rel).unwrap_or(false);
+                if !rel.is_empty()
+                    && (self.log().vault().is_set_up() || self.encryption_setting_unreadable())
+                {
+                    // EN-1: when it can't be told, a folder where encryption may apply shows as encrypted (1042-2).
+                    item.encrypted = self
+                        .is_encrypted(rel)
+                        .unwrap_or_else(|_| self.in_encrypted_folder(rel));
                 }
             }
             ItemKind::File | ItemKind::Text => {}
@@ -661,13 +666,15 @@ impl Library {
         }
         let id = ItemId::generate();
         let doc = crate::doc::note::note_doc_id(&id);
-        let suffix = if encrypt {
+        if encrypt {
             log.vault().add_sealed(id.as_str());
-            log.require_document_write(&doc)?;
-            crate::vault::marks::mark_sealed(log, &[id.as_str()])?;
-            ".md.age"
-        } else {
-            ".md"
+        }
+        let suffix = match log.require_document_write(&doc)? {
+            crate::crdt::log::Protection::Sealed => {
+                crate::vault::marks::mark_sealed(log, &[id.as_str()])?;
+                ".md.age"
+            }
+            _ => ".md",
         };
         let name = unique_name(dir, &safe_file_stem(stem), suffix)?;
         let rel = paths::join(parent, &name);
@@ -681,6 +688,9 @@ impl Library {
     pub fn create_notebook_in(&self, parent: &str, title: &str) -> Result<LibraryItem> {
         let _guard = self.lock_tree();
         let (parent, dir) = self.folder_dir(parent)?;
+        // A notebook in an encrypted folder is encrypted right away, which
+        // needs the key and a readable setting.
+        let encrypt = self.check_notebook_arrival_locked(&parent)?;
         let title = nfc(title.trim());
         let name = unique_name(
             &dir,
@@ -688,12 +698,6 @@ impl Library {
             &format!(".{NOTEBOOK_EXTENSION}"),
         )?;
         let rel = paths::join(&parent, &name);
-        // A notebook in an encrypted folder is encrypted right away, which
-        // needs the key.
-        let encrypt = self.in_encrypted_folder(&rel);
-        if encrypt && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
         let notebook = Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
         self.register_new(&rel, ItemKind::Notebook, Some(notebook.id().as_str()))?;
         drop(notebook);
@@ -815,11 +819,9 @@ impl Library {
         if parent == item.parent {
             return Ok(item);
         }
-        // Into an encrypted folder: encrypted on arrival, which needs the key.
-        let seal = self.in_encrypted_folder(&parent);
-        if seal && !self.log().vault().is_unlocked() {
-            return Err(Error::Locked);
-        }
+        // Into an encrypted folder: encrypted on arrival, which needs the key
+        // and, for plain notebooks, a readable setting.
+        let seal = self.check_item_arrival_locked(&item, &parent)?;
         let name = paths::name(&item.path);
         let (stem, suffix) = match item.kind {
             ItemKind::Folder => (name.to_owned(), String::new()),
@@ -916,6 +918,7 @@ impl Library {
             return Err(Error::InvalidArgument("not a sample notebook".into()));
         }
         let (parent_path, dir) = self.folder_dir(parent)?;
+        let encrypt = self.check_notebook_arrival_locked(&parent_path)?;
         // Sixteen characters of Crockford base 32, as the apps' copies had.
         const DIGITS: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
         let id: String = crate::sync::crypto::random::<16>()
@@ -929,7 +932,7 @@ impl Library {
         let book = BookFile::parse(book_text.as_bytes(), &target.join(BOOK_FILE))?;
         let doc = crate::doc::notebook::book_doc_id(&book.id);
         let log = self.log();
-        if self.in_encrypted_folder(&parent_path) {
+        if encrypt {
             log.vault().add_sealed_book_key(book.id.as_str());
             log.require_document_write(&doc)?;
             crate::vault::marks::mark_sealed(log, &[book.id.as_str()])?;
