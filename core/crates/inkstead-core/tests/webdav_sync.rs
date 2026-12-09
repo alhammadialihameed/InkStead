@@ -416,7 +416,7 @@ fn two_devices(srv: &Server, url: &str, under: &str) {
     let request = a.lib.pairing_request().unwrap();
     assert_eq!(request.confirm_code, pending.confirm_code());
     assert_eq!(request.device_name, "MatePad");
-    a.lib.answer_pairing(true).unwrap();
+    a.lib.answer_pairing(&request.id, true).unwrap();
     let b = Device {
         lib: pending.finish().unwrap(),
         _root: root,

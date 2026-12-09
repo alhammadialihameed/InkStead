@@ -223,7 +223,7 @@ final class AppLockTests: XCTestCase {
         let controller = lockedController()
         let library = StubLibraryBackend()
         _ = try library.enableSync(serverURL: "https://sync.example.org", deviceName: "Test iPad", platform: "ipados")
-        let request = PairingRequestInfo(deviceName: "Test iPhone", platform: "ios", confirmCode: "123456")
+        let request = PairingRequestInfo(id: "test-request-1", deviceName: "Test iPhone", platform: "ios", confirmCode: "123456")
         locked { library.syncState.request = request }
         let store = LibraryStore(backend: library)
         store.pairingRequest = request

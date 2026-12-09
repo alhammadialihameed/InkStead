@@ -429,7 +429,11 @@ export class ClosedLibrary implements InkLibrary {
     throw new LibraryNotOpen();
   }
 
-  answerPairing(accept: boolean): void {
+  answerPairing(id: string, accept: boolean): void {
+    throw new LibraryNotOpen();
+  }
+
+  pairingState(id: string): string {
     throw new LibraryNotOpen();
   }
 

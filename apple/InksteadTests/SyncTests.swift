@@ -211,21 +211,21 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(request.confirmCode.count, 6)
         XCTAssertTrue(request.confirmCode.allSatisfy(\.isNumber))
 
-        try library.answerPairing(accept: true)
+        try library.answerPairing(id: request.id, accept: true)
         XCTAssertNil(library.pairingRequest())
         let devices = try library.devices()
         XCTAssertEqual(devices.count, 2)
         XCTAssertTrue(devices.contains { $0.name == request.deviceName && !$0.isThisDevice })
         XCTAssertEqual(library.syncStatus().deviceCount, 2)
         // Answered once; nobody is waiting any more.
-        XCTAssertThrowsError(try library.answerPairing(accept: true))
+        XCTAssertThrowsError(try library.answerPairing(id: request.id, accept: true))
     }
 
     func testStubPairingRequestIsTurnedAway() throws {
         let library = try syncingStub()
         _ = try library.pairingOffer()
-        _ = try waitForRequest(library)
-        try library.answerPairing(accept: false)
+        let request = try waitForRequest(library)
+        try library.answerPairing(id: request.id, accept: false)
         XCTAssertNil(library.pairingRequest())
         XCTAssertEqual(try library.devices().count, 1)
     }

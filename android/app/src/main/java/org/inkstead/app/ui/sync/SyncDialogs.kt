@@ -212,7 +212,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                 answer = Answer.None
                 return@launch
             }
-            runCatching { repository.io { answerPairing(accept) } }
+            runCatching { repository.io { answerPairing(to.id, accept) } }
                 .onSuccess {
                     answered = to
                     answer = if (accept) Answer.Added else Answer.TurnedAway
@@ -578,7 +578,7 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         answer = Answer.None
                         return@launch
                     }
-                    runCatching { repository.io { answerPairing(accept) } }
+                    runCatching { repository.io { answerPairing(request.id, accept) } }
                         .onSuccess {
                             answered = request
                             answer = if (accept) Answer.Added else Answer.TurnedAway

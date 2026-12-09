@@ -24,6 +24,7 @@ use inkstead_sync_proto::Message as _;
 use inkstead_sync_proto::v1::{self as pb, DeviceAction, PairFrame, pair_frame};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 
+use super::asking::{Asked, NewDevice};
 use super::config::Shared;
 use super::crypto::{
     BoxKey, SignKey, confirm_code, crockford_decode, crockford_groups, decrypt, encrypt,
@@ -32,7 +33,7 @@ use super::crypto::{
 use super::engine::{Engine, seal_meta};
 use super::http::Api;
 use super::words::{self, MAX_TRIES, WordCode, WordsJoin, WordsOffer};
-use super::{PairingOffer, PairingRequest, SyncState};
+use super::{PairingOffer, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_decode, b64_encode, now_ms};
 
@@ -41,45 +42,6 @@ pub(crate) const OFFER_TIME: Duration = Duration::from_secs(300);
 
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
-
-/// A new device waiting for the offering device's user.
-pub(crate) struct Pending {
-    pub request: PairingRequest,
-    answer: Option<tokio::sync::oneshot::Sender<bool>>,
-}
-
-impl Pending {
-    /// A request from another way of pairing (LAN, cloud folder).
-    pub(crate) fn new(request: PairingRequest, answer: tokio::sync::oneshot::Sender<bool>) -> Self {
-        Pending {
-            request,
-            answer: Some(answer),
-        }
-    }
-
-    /// False when it was answered already.
-    pub(crate) fn answer(&mut self, accept: bool) -> bool {
-        self.answer.take().is_some_and(|tx| tx.send(accept).is_ok())
-    }
-}
-
-/// Clears the waiting device when the offer ends, however it ends.
-struct ClearPending<'a>(&'a Engine);
-
-impl Drop for ClearPending<'_> {
-    fn drop(&mut self) {
-        let had = self
-            .0
-            .pairing
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take()
-            .is_some();
-        if had {
-            self.0.notify_status_change();
-        }
-    }
-}
 
 /// Waits until the other end of the pairing channel goes away.
 async fn closed(ws: &mut Ws) {
@@ -389,21 +351,28 @@ async fn run_offer(
         let _ = ws.send(WsMessage::Binary(reject.into())).await;
         return Err(Error::Sync("the new device sent invalid keys".into()));
     }
-    // The user compares the codes and adds the device, or not.
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    *engine.pairing.lock().unwrap_or_else(|e| e.into_inner()) = Some(Pending {
-        request: PairingRequest {
-            device_name: request.name.clone(),
-            platform: request.platform.clone(),
-            confirm_code: confirm_code(&secret, &request_frame),
-        },
-        answer: Some(tx),
-    });
-    let _clear = ClearPending(engine);
-    engine.notify_status_change();
-    let accepted = tokio::select! {
-        answer = rx => answer.unwrap_or(false),
-        _ = closed(&mut ws) => return Err(Error::Sync("the new device left".into())),
+    // The user compares the codes and adds the device, or not. Another
+    // device may be asking already, through another offer or the LAN. It
+    // keeps its place, and this one waits its turn.
+    let device = NewDevice {
+        device_pk: &request.device_pk,
+        box_pk: &request.box_pk,
+        name: &request.name,
+        platform: &request.platform,
+        confirm_code: confirm_code(&secret, &request_frame),
+    };
+    let mut asked = loop {
+        if let Some(asked) = Asked::new(engine, &device) {
+            break asked;
+        }
+        tokio::select! {
+            _ = closed(&mut ws) => return Err(Error::Sync("the new device left".into())),
+            () = tokio::time::sleep(Duration::from_millis(250)) => {}
+        }
+    };
+    // `asked` stays until the device is added, so no other one asks before.
+    let Some(accepted) = asked.answer(closed(&mut ws)).await else {
+        return Err(Error::Sync("the new device left".into()));
     };
     if !accepted {
         let reject = frame_bytes(
@@ -473,6 +442,7 @@ async fn run_offer(
     ws.send(WsMessage::Binary(accept.into()))
         .await
         .map_err(|e| Error::Sync(format!("the pairing channel broke: {e}")))?;
+    drop(asked);
     let _ = tokio::time::timeout(Duration::from_secs(5), ws.close(None)).await;
     let _ = engine.refresh_devices().await;
     engine.set_state_message(SyncState::Online, None);

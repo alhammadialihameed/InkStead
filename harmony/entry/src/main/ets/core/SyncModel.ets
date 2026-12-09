@@ -181,7 +181,12 @@ export function normPairingRequest(r: PairingRequest | null | undefined): Pairin
   if (r === undefined || r === null || r.confirmCode === undefined || r.confirmCode.length === 0) {
     return undefined;
   }
+  // Without its id (an older core) it can't be answered, so it isn't shown.
+  if (r.id === undefined || r.id.length === 0) {
+    return undefined;
+  }
   return {
+    id: r.id,
     deviceName: text(r.deviceName),
     platform: norm(text(r.platform)),
     confirmCode: r.confirmCode

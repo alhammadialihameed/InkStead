@@ -97,7 +97,7 @@ class StubSyncTest {
         assertTrue(changes.any { it.kind == ChangeKind.Status })
 
         changes.clear()
-        m.sync.answerPairing(true)
+        m.sync.answerPairing(request.id, true)
         assertNull(m.sync.pairingRequest())
         assertEquals(2, m.sync.syncStatus().deviceCount)
         assertEquals(listOf("Tab", StubSync.STUB_NEW_DEVICE), m.sync.devices().map { it.name })
@@ -116,7 +116,8 @@ class StubSyncTest {
         m.sync.enableSync("https://s", "Tab", "android")
         m.sync.pairingOffer()
         m.runAll()
-        m.sync.answerPairing(false)
+        val request = m.sync.pairingRequest()!!
+        m.sync.answerPairing(request.id, false)
         assertNull(m.sync.pairingRequest())
         assertEquals(1, m.sync.syncStatus().deviceCount)
         assertEquals(1, m.sync.devices().size)
@@ -127,7 +128,7 @@ class StubSyncTest {
         val m = Manual()
         m.sync.enableSync("https://s", "Tab", "android")
         m.sync.pairingOffer()
-        m.sync.answerPairing(true)
+        m.sync.answerPairing("unknown-request", true)
     }
 
     @Test

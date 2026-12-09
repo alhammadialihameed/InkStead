@@ -227,6 +227,7 @@ extension StubLibraryBackend {
         let answered: Bool = locked {
             guard syncState.enabled, syncState.offerNumber == number, syncState.request == nil else { return false }
             syncState.request = PairingRequestInfo(
+                id: "req-" + UUID().uuidString.lowercased(),
                 deviceName: "Pixel Tablet", platform: "android", confirmCode: String(Int.random(in: 100_000..<1_000_000))
             )
             return true
@@ -238,9 +239,9 @@ extension StubLibraryBackend {
         locked { syncState.request }
     }
 
-    func answerPairing(accept: Bool) throws {
+    func answerPairing(id: String, accept: Bool) throws {
         try locked {
-            guard let request = syncState.request else { throw StubError.invalid("no device is waiting") }
+            guard let request = syncState.request, request.id == id else { throw StubError.invalid("no device is waiting") }
             syncState.request = nil
             // The offer works once, either way.
             syncState.offerNumber += 1

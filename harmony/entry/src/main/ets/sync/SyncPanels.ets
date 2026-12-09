@@ -752,7 +752,7 @@ export struct PairingPanel {
         // The device gave up, or its time ran out, before anyone answered.
         this.onDone();
       }
-    } else if (this.request === undefined || this.request.confirmCode !== r.confirmCode) {
+    } else if (this.request === undefined || this.request.id !== r.id) {
       this.request = r;
       this.answerFailure = '';
     }
@@ -767,10 +767,14 @@ export struct PairingPanel {
   }
 
   private answer(accept: boolean): void {
-    const name = this.requestName();
+    const shown = this.request;
+    if (shown === undefined) {
+      return;
+    }
+    const name = shown.deviceName;
     this.answerFailure = '';
     try {
-      SyncCenter.answerPairing(accept);
+      SyncCenter.answerPairing(shown.id, accept);
     } catch (e) {
       this.answerFailure = errorText(e);
       hilog.error(0x0000, 'Inkstead', 'pairing answer failed: %{public}s', this.answerFailure);

@@ -208,9 +208,9 @@ export class SyncCenter {
     }
   }
 
-  /** Adds the waiting device, or turns it away. */
-  static answerPairing(accept: boolean): void {
-    SyncCenter.required().answerPairing(accept);
+  /** Adds the device of request `id`, the one on screen, or turns it away; throws when that one is gone. */
+  static answerPairing(id: string, accept: boolean): void {
+    SyncCenter.required().answerPairing(id, accept);
     SyncCenter.refreshStatus();
   }
 

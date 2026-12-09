@@ -213,6 +213,8 @@ struct PairingInfo: Equatable {
 /// A new device that answered the offer and waits to be added (SYN-06).
 /// It gets the keys only once the person taps Add here.
 struct PairingRequestInfo: Equatable {
+    /// Names this request, so `answerPairing` only answers the one shown.
+    var id: String
     var deviceName: String
     /// "ipados", "ios", "android" or "harmonyos".
     var platform: String
@@ -344,7 +346,7 @@ protocol SyncBackend: AnyObject {
     /// event comes when it appears and when it goes.
     func pairingRequest() -> PairingRequestInfo?
     /// Adds the waiting device (only then it gets the keys) or turns it away.
-    func answerPairing(accept: Bool) throws
+    func answerPairing(id: String, accept: Bool) throws
     func devices() throws -> [SyncDevice]
     /// Detailed information for one paired device (SYN-07).
     func deviceDetails(id: String) -> SyncDeviceDetails?

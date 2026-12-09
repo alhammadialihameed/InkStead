@@ -502,7 +502,8 @@ fn pair(net: &Arc<Net>, from: &Device, name: &str) -> Device {
     wait_until("the pairing request", 10_000, || {
         from.lib.pairing_request().is_some()
     });
-    from.lib.answer_pairing(true).unwrap();
+    let request = from.lib.pairing_request().unwrap();
+    from.lib.answer_pairing(&request.id, true).unwrap();
     let lib = pending.finish().unwrap();
     lib.set_lan_adapter(Some(net.adapter(&lib)));
     Device {

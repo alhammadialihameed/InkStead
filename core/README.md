@@ -163,7 +163,7 @@ Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`, `oned
 | `cloud_auth_finish(redirect_url, device_name, platform) -> SyncStatus` | Syncs through the provider; turns sync on first when it was off. Blocking (a Promise in ArkTS). |
 | `disable_cloud_sync(provider)` | Stops on this device; the files stay. |
 | `cloud_auth_start_for_join(provider, client_id, redirect_uri)` | Sign-in on a new device. |
-| `start_join_from_cloud(provider, client_id, redirect_url, target_dir, app_data_dir, device_name, platform) -> JoinPending` | Leaves a join request in the folder; the other device answers through `pairing_request()` and `answer_pairing()`. Blocking (a Promise in ArkTS). |
+| `start_join_from_cloud(provider, client_id, redirect_url, target_dir, app_data_dir, device_name, platform) -> JoinPending` | Leaves a join request in the folder; the other device answers through `pairing_request()` and `answer_pairing(id, accept)`. Blocking (a Promise in ArkTS). |
 
 Formats: [lan-sync.md](../docs/formats/lan-sync.md), [cloud-sync.md](../docs/formats/cloud-sync.md).
 

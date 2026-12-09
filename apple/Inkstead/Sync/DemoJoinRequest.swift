@@ -11,7 +11,7 @@ enum DemoJoinRequest {
     static var request: PairingRequestInfo? {
         #if DEBUG
         guard !answered, ProcessInfo.processInfo.arguments.contains("-demo.joinRequest") else { return nil }
-        return PairingRequestInfo(deviceName: "Lab iPhone", platform: "ios", confirmCode: "482915")
+        return PairingRequestInfo(id: "demo-join-request", deviceName: "Lab iPhone", platform: "ios", confirmCode: "482915")
         #else
         return nil
         #endif

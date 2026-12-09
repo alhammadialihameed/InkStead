@@ -147,7 +147,7 @@ pub(crate) struct Engine {
     #[cfg(test)]
     panic_on_blob_pass: AtomicBool,
     /// A new device waiting for this device's user (SYN-06).
-    pub(crate) pairing: Mutex<Option<super::pairing::Pending>>,
+    pub(crate) pairing: super::asking::Asking,
     /// What every transport shares: sealed envelopes, the roster, the LAN
     /// and cloud links.
     pub(crate) mesh: super::mesh::Mesh,
@@ -212,7 +212,7 @@ impl Engine {
             after_blob_engine_lookup: Mutex::new(None),
             #[cfg(test)]
             panic_on_blob_pass: AtomicBool::new(false),
-            pairing: Mutex::new(None),
+            pairing: super::asking::Asking::default(),
             mesh,
             outbox: Arc::clone(&lib.hub.outbox_wake),
             collab: super::collab::Collab::new(&lib.cache),

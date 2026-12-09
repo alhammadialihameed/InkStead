@@ -326,7 +326,7 @@ extension LibraryStore {
         guard let backend, backend.pairingRequest() == request else { return false }
         do {
             // The core hands the answer to the waiting session without waiting for the network.
-            try backend.answerPairing(accept: accept)
+            try backend.answerPairing(id: request.id, accept: accept)
         } catch {
             await updateSyncStatus()
             throw error
