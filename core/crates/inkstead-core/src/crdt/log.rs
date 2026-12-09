@@ -1724,7 +1724,7 @@ impl CrdtLog {
                 if deferred.contains(doc) {
                     return None;
                 }
-                if view.decide(&self.vault, &index, doc, true) != Protection::Sealed {
+                if view.decide(Some(&self.vault), &index, doc, true) != Protection::Sealed {
                     return None;
                 }
                 locs.iter()

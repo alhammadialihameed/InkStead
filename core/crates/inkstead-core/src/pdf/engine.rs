@@ -899,7 +899,7 @@ mod tests {
             Platform::Other,
         ] {
             let paths = candidates(Some(given.clone()), platform);
-            assert_eq!(paths, [given.clone()], "{platform:?}");
+            assert_eq!(paths, std::slice::from_ref(&given), "{platform:?}");
         }
         // When it can't be loaded, the error names it.
         let dir = tempfile::tempdir().unwrap();
@@ -925,8 +925,14 @@ mod tests {
             "@executable_path/Frameworks/libpdfium.dylib",
         ]
         .map(PathBuf::from);
-        assert_eq!(candidates(None, Platform::Android), [name.clone()]);
-        assert_eq!(candidates(None, Platform::Other), [name.clone()]);
+        assert_eq!(
+            candidates(None, Platform::Android),
+            std::slice::from_ref(&name)
+        );
+        assert_eq!(
+            candidates(None, Platform::Other),
+            std::slice::from_ref(&name)
+        );
         assert_eq!(candidates(None, Platform::Ios), bundle);
         let mac = candidates(None, Platform::Mac);
         assert_eq!((&mac[0], &mac[1..]), (&name, &bundle[..]));

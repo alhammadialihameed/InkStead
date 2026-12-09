@@ -265,6 +265,7 @@ fn is_release(s: &str) -> bool {
 }
 
 /// The architecture this core was built for, as Sentry names it.
+#[cfg_attr(windows, allow(dead_code))]
 fn arch() -> &'static str {
     if cfg!(target_arch = "aarch64") {
         "arm64"
@@ -292,6 +293,7 @@ pub fn loaded() -> Vec<DebugImage> {
 /// Whether a loaded binary is the app's own: inside the app's bundle on
 /// Apple (`bundle` is the folder of the main executable's bundle), from the
 /// app's install folder on Android and HarmonyOS.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn is_ours(path: &str, bundle: &str) -> bool {
     if !bundle.is_empty() && path.starts_with(bundle) {
         return true;
