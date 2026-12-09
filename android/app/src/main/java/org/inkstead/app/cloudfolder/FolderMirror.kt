@@ -52,6 +52,12 @@ class FolderMirror(
      * Runs once. A step that fails is left out and planned again next time; the run goes on
      * with the others. Throws [FolderUnreachable] when the tree can't be reached.
      */
+    /**
+     * Only plans: lists the tree and asks the core what a run would do, without doing any step. Empty when the
+     * working copy and the tree are the same as far as the core knows. Throws [FolderUnreachable] like [run].
+     */
+    fun plan(): List<MirrorStep> = library.mirrorPlan(tree.list(), deviceName)
+
     fun run(): MirrorResult {
         val remote = tree.list()
         val steps = library.mirrorPlan(remote, deviceName)
@@ -141,7 +147,9 @@ class FolderMirror(
          * Leaves out what the core never mirrors. Returns what was copied, for [recordClone].
          */
         fun clone(tree: FolderTree, root: File): List<RemoteFile> {
-            root.mkdirs()
+            // Only into a folder that is there and empty: a clone never writes over a working copy.
+            val there = root.list() ?: throw IOException("the working copy folder isn't there: $root")
+            if (there.isNotEmpty()) throw IOException("the working copy folder isn't empty: $root")
             val copied = ArrayList<RemoteFile>()
             for (item in tree.list().sortedBy { it.path }) {
                 if (skipped(item.path)) continue
@@ -152,6 +160,8 @@ class FolderMirror(
                     continue
                 }
                 target.parentFile?.mkdirs()
+                // A new file only: never replaces one that is there.
+                if (!target.createNewFile()) throw IOException("${item.path} is there already")
                 tree.read(item.path).use { input -> target.outputStream().use { input.copyTo(it) } }
                 copied += item
             }

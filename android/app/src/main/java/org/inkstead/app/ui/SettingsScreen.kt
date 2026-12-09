@@ -639,8 +639,7 @@ private fun GroupContent(
             }
             val repository = org.inkstead.app.editor.LocalInkRepository.current
             val appLocked = org.inkstead.app.design.LocalAppLocked.current
-            val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
-            val exchange = repository?.let { rememberExchange(it, snackbar) }
+            val exchange = repository?.let { rememberExchange(it) }
             var showEncryptedExport by remember { mutableStateOf(false) }
             if (exchange != null) {
                 SettingsSectionHeader(stringResource(R.string.ex_settings_export))

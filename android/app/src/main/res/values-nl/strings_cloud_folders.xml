@@ -30,4 +30,23 @@
     <string name="location_pick_again">Opnieuw kiezen</string>
     <string name="location_footer">Andere apparaten openen dezelfde map om deze bibliotheek te delen. Bewerkingen van elk apparaat worden samengevoegd; als een bestand op twee plaatsen is gewijzigd, blijven beide versies bewaard.</string>
     <string name="location_footer_android">Android houdt een werkkopie op deze tablet en kopieert wijzigingen elke minuut in beide richtingen. Google Drive en OneDrive bieden op Android geen mappen aan andere apps aan; gebruik daarvoor synchronisatie via die diensten.</string>
+    <!-- Leaving a cloud folder whose changes may not be copied yet, and kept copies. Provisional until approved. -->
+    <string name="location_leave_title">Sommige wijzigingen staan misschien nog niet in de cloudmap</string>
+    <string name="location_leave_text">Als je vertrekt, blijft de kopie op dit apparaat bewaard en wordt er niets verwijderd. Je vindt hem onder Bewaarde kopieën op dit scherm, en Inkstead houdt toegang tot de map.</string>
+    <string name="location_leave">Vertrekken</string>
+    <string name="location_stay">Blijven</string>
+    <string name="location_try_again">Opnieuw proberen</string>
+    <string name="location_kept_title">Bewaarde kopieën</string>
+    <string name="location_kept_footer">Deze kopieën zijn bewaard omdat sommige wijzigingen de cloudmap misschien nog niet hebben bereikt. Er is niets uit verwijderd.</string>
+    <string name="location_kept_access">Inkstead heeft nog toegang tot deze map.</string>
+    <string name="location_kept_no_access">Inkstead heeft geen toegang meer tot deze map. De kopie staat nog op dit apparaat.</string>
+    <string name="location_give_up">Toegang opgeven</string>
+    <string name="location_give_up_title">Toegang tot deze map opgeven?</string>
+    <string name="location_give_up_text">Inkstead kan er dan geen wijzigingen meer naartoe kopiëren. De kopie op dit apparaat wordt niet verwijderd.</string>
+    <string name="location_waiting_check">Wachten tot de controle van de map klaar is…</string>
+    <string name="location_kept_after_check">Er is na de controle iets veranderd, dus de kopie is bewaard. Je vindt hem onder Bewaarde kopieën.</string>
+    <string name="location_kept_unreadable">De lijst met bewaarde kopieën kon niet worden gelezen. Er is niets verwijderd: de kopieën en de lijst staan nog op dit apparaat.</string>
+    <string name="location_give_up_failed">Inkstead kon de toegang niet opgeven. De werkkopie is bewaard.</string>
+    <string name="location_check_busy">De map wordt nog gecontroleerd. Je kunt het opnieuw proberen.</string>
+    <string name="location_use_device_failed">Inkstead kon niet overschakelen naar de bibliotheek op dit apparaat.</string>
 </resources>

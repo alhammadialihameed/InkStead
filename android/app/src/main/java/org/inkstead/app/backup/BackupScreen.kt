@@ -117,7 +117,7 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
     LaunchedEffect(model) { runCatching { model?.load() } }
 
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
-    val exchange = org.inkstead.app.ui.rememberExchange(repository, snackbar)
+    val exchange = org.inkstead.app.ui.rememberExchange(repository)
     var showEncryptedExport by remember { mutableStateOf(false) }
     val appLocked = org.inkstead.app.design.LocalAppLocked.current
 

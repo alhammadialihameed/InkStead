@@ -346,7 +346,7 @@ fun LibraryScreen(
     val recent = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
     val clearRecent = rememberClearRecent(repository, snackbar)
     // M8: export and import (SYN-21, SYN-22); null without the core API.
-    val exchange = rememberExchange(repository, snackbar)
+    val exchange = rememberExchange(repository)
 
     val actions = ItemActions(
         onOpen = onOpen,
@@ -591,7 +591,9 @@ fun LibraryScreen(
         onExportLibrary = exchange?.let { ex ->
             {
                 importFlow.close()
-                ex.export(folder, org.inkstead.app.exchange.ExportFormat.Zip)
+                // The whole library, whatever folder is open: "Export library as .zip" is also how a library moves to
+                // another device. A folder has its own Export as .zip.
+                ex.export("", org.inkstead.app.exchange.ExportFormat.Zip)
             }
         },
     )

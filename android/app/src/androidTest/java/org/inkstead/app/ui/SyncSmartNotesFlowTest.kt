@@ -2,6 +2,13 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
@@ -15,10 +22,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
+import org.inkstead.app.ai.AiBridge
+import org.inkstead.app.ai.AiSettingsSection
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.ink.StubSync
 import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,11 +103,35 @@ class SyncSmartNotesFlowTest {
     fun flow14AiFeaturesOfferAskAboutYourNotes() {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
         val lib = FlowLibrary("smart-notes-flow").also { library = it }
-        compose.startApp(lib)
-        openSettings("Audio")
+        // Bind AI settings explicitly to the disposable FlowLibrary so retained app data on the shared
+        // library (or SafeMode from consecutive short instrumentation runs) cannot leak into or be
+        // mutated by this test.
+        val aiSupport = AiBridge.support ?: AiBridge.load(AiBridge.NATIVE_AI_CLASS)
+        val service = checkNotNull(aiSupport?.service(lib.repository.library)) {
+            "native AI service unavailable for disposable test library"
+        }
+        assertFalse("disposable test library should start with AI disabled", service.aiState.enabled)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalInkRepository provides lib.repository,
+                LocalAppSettings provides AppSettings.inMemory(),
+            ) {
+                InksteadTheme {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = InkTokens.Spacing.s4, vertical = InkTokens.Spacing.s4),
+                    ) {
+                        AiSettingsSection(service)
+                    }
+                }
+            }
+        }
         compose.waitForTag("aiFeaturesSwitch")
         compose.onNodeWithTag("aiFeaturesSwitch").performScrollTo().assertIsOff().performClick()
         compose.onNodeWithTag("aiFeaturesSwitch").assertIsOn()
+        assertTrue("enabling AI switch should persist on the disposable test library", service.aiState.enabled)
         // Ask about your notes is offered; choosing an engine, the next step, needs a model, a server or a key.
         compose.waitForText(text(R.string.ai_feature_ask))
     }

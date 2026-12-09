@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,7 +117,11 @@ class InkAssistTest {
         compose.onNodeWithText("Update").performClick()
         compose.onNodeWithTag("views-log").assertTextEquals("Log update")
         compose.onNode(hasText("Action items") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick().assertIsSelected()
-        compose.onNode(hasContentDescription("Bring the stopwatch")).assertIsOff().performClick().assertIsOn()
+        val checkbox = compose.onNode(hasContentDescription("Bring the stopwatch"))
+        checkbox.assertIsDisplayed().assertIsOff()
+        val bounds = checkbox.fetchSemanticsNode().boundsInRoot
+        assertTrue("expected non-empty visible checkbox bounds, got $bounds", bounds.width > 0f && bounds.height > 0f)
+        checkbox.performClick().assertIsOn()
     }
 
     @Test

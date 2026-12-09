@@ -131,8 +131,10 @@ class NoteSession(
         try {
             note.save()
             dirty = false
+            saver.saved(note.path(), true)
             onSaved()
         } catch (e: Exception) {
+            saver.saved(note.path(), false)
             onSaveFailed(e)
         }
     }

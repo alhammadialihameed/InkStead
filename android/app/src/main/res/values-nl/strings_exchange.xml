@@ -69,4 +69,15 @@
     <string name="ex_encrypted_wrong_password">Onjuist wachtwoord. Probeer het opnieuw.</string>
     <string name="ex_encrypted_import_title">Versleuteld archief</string>
     <string name="ex_encrypted_import_body">Vul het wachtwoord voor %1$s in om het te importeren.</string>
+    <!-- Provisional, waiting for Ali: an export that waits to be shared, and what went wrong with one. -->
+    <string name="ex_waiting_title">Je export is klaar</string>
+    <string name="ex_waiting_text">Hij is nog niet gedeeld. Deel hem nu of verwijder deze kopie. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_waiting_remove">Kopie verwijderen</string>
+    <string name="ex_export_unfinished">Een export is niet compleet en kan dus niet worden gedeeld. Met Klaar verwijder je wat er van deze kopie over is. Je notities zijn niet veranderd. Je kunt opnieuw exporteren.</string>
+    <string name="ex_export_unreadable">Een export kan nu niet worden gecontroleerd. Hij blijft bewaard. Probeer het opnieuw of kies Later. Je notities zijn niet veranderd.</string>
+    <string name="ex_export_not_now">Dat kan nu niet. Er is niets veranderd. Probeer het opnieuw of kies Later.</string>
+    <string name="ex_waiting_not_opened">Delen is niet gelukt, maar de export is er nog. Probeer het opnieuw of kies Later.</string>
+    <string name="ex_waiting_not_removed">Deze kopie kan niet worden verwijderd. Probeer het opnieuw of kies Later. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_export_leftovers">Een deel van een verwijderde kopie kon niet worden gewist. Inkstead probeert het opnieuw. Je notities blijven zoals ze zijn.</string>
+    <string name="ex_export_started">Gestart: %1$s</string>
 </resources>

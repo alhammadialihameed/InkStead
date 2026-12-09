@@ -233,6 +233,54 @@ class FolderMirrorTest {
     }
 
     @Test
+    fun cloneOnlyFillsAnEmptyFolderAndNeverWritesOverAFile() {
+        tree.put("Notes/Plan.md", "# from the cloud")
+        write("Notes/Plan.md", "# an edit only on this device")
+
+        try {
+            FolderMirror.clone(tree, root())
+            fail("it cloned into a working copy")
+        } catch (e: java.io.IOException) {
+            // Refused before any write.
+        }
+        assertEquals("# an edit only on this device", local("Notes/Plan.md").readText())
+    }
+
+    @Test
+    fun planningLeavesBothSidesAsTheyAre() {
+        tree.put("Notes/From iPad.md", "# iPad")
+        write("Notes/From tablet.md", "# tablet")
+        library.plan = listOf(
+            MirrorStep(MirrorAction.Pull, "Notes/From iPad.md"),
+            MirrorStep(MirrorAction.Push, "Notes/From tablet.md"),
+            MirrorStep(MirrorAction.DeleteThere, "Notes/From iPad.md"),
+        )
+
+        val planned = mirror().plan()
+
+        assertEquals(3, planned.size)
+        assertEquals("# iPad", tree.text("Notes/From iPad.md"))
+        assertEquals(null, tree.text("Notes/From tablet.md"))
+        assertFalse(local("Notes/From iPad.md").exists())
+        assertTrue("no step was done or reported", library.done.isEmpty())
+    }
+
+    @Test
+    fun aNewWorkingCopyFolderIsAlwaysOneThisCallMade() {
+        val libraries = tmp.newFolder("libraries")
+        File(libraries, "Inkstead").mkdir()
+        File(libraries, "Inkstead/edit.md").writeText("only here")
+
+        val first = CloudFolderText.makeFreeFolder(libraries, "Inkstead")
+        val second = CloudFolderText.makeFreeFolder(libraries, "Inkstead")
+
+        assertEquals("Inkstead 2", first.name)
+        assertEquals("Inkstead 3", second.name)
+        assertTrue(first.isDirectory && first.list()!!.isEmpty())
+        assertEquals("only here", File(libraries, "Inkstead/edit.md").readText())
+    }
+
+    @Test
     fun cloneCopiesTheFolderButNotWhatStaysOnOneDevice() {
         tree.put(".inkstead/library.json", "{}")
         tree.put(".inkstead/crdt/ipad/0001.log", "log")
@@ -269,5 +317,25 @@ class FolderMirrorTest {
         assertEquals("Inkstead", CloudFolderText.safeName("  ..  "))
         assertEquals("Inkstead", CloudFolderText.freeName("Inkstead") { false })
         assertEquals("Inkstead 3", CloudFolderText.freeName("Inkstead") { it == "Inkstead" || it == "Inkstead 2" })
+    }
+
+    /** A folder that can't be made stops at once with an error; it never loops looking for a free name. */
+    @Test(timeout = 10_000)
+    fun aFolderThatCantBeMadeStopsWithAnError() {
+        val root = java.io.File(System.getProperty("java.io.tmpdir"), "inkstead-nofolder-" + System.nanoTime())
+        // The parent doesn't exist, so every mkdir fails while nothing is at that name.
+        try {
+            CloudFolderText.makeFreeFolder(java.io.File(root, "missing"), "Inkstead")
+            org.junit.Assert.fail("it made a folder")
+        } catch (e: java.io.IOException) {
+            // Stopped at once, for this reason, not after trying every name.
+            assertTrue(e.message.orEmpty().startsWith("can't make a folder"))
+        }
+        try {
+            CloudFolderText.freeName("Inkstead") { true }
+            org.junit.Assert.fail("it found a name")
+        } catch (e: java.io.IOException) {
+            // Gave up after the limit.
+        }
     }
 }
