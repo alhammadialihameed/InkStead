@@ -6,6 +6,7 @@ import org.inkstead.app.editor.FlowDirection
 import org.inkstead.app.editor.PageFlows
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -156,6 +157,9 @@ interface SaveScheduler {
     fun schedule(key: String, delayMs: Long, task: () -> Unit)
     fun flush()
     fun shutdown()
+
+    /** The saving code tells each save's result, so it can be told whether anything is still unsaved. */
+    fun saved(key: String, ok: Boolean) {}
 }
 
 class ExecutorSaveScheduler(
@@ -164,27 +168,92 @@ class ExecutorSaveScheduler(
     },
 ) : SaveScheduler {
     private val pending = HashMap<String, Pair<ScheduledFuture<*>, () -> Unit>>()
+    private var running = 0
+    private val failed = HashSet<String>()
 
+    init {
+        // Every save thread of the app, wherever it was made (notebooks, notes, PDF ink, ink blocks, inserted pages).
+        synchronized(every) { every += this }
+    }
+
+    /**
+     * A save leaves [pending] and counts as [running] in one step, under this lock, so [unsaved] never sees a gap
+     * between the two: not when it starts on its own, and not when [flush] hands it to the save thread.
+     */
     @Synchronized
     override fun schedule(key: String, delayMs: Long, task: () -> Unit) {
         pending.remove(key)?.first?.cancel(false)
-        val future = executor.schedule({
-            synchronized(this) { pending.remove(key) }
-            task()
+        lateinit var future: ScheduledFuture<*>
+        future = executor.schedule({
+            // Waits for this method to return, so [future] is set.
+            synchronized(this) {
+                if (pending[key]?.first === future) pending.remove(key)
+                running++
+            }
+            finishing(key, task)
         }, delayMs, TimeUnit.MILLISECONDS)
         pending[key] = future to task
     }
 
-    /** Runs every pending save now, still on the save thread. */
-    @Synchronized
-    override fun flush() {
-        val tasks = pending.values.toList()
-        pending.clear()
-        for ((future, task) in tasks) {
-            if (future.cancel(false)) executor.execute(task)
+    /**
+     * Runs [task], already counted as running, and counts it off when it ends. A task that throws marks [key] as
+     * failed, so a saver that doesn't report through [saved] still counts as unsaved.
+     */
+    private fun finishing(key: String, task: () -> Unit) {
+        try {
+            task()
+        } catch (e: Throwable) {
+            synchronized(this) { failed.add(key) }
+            throw e
+        } finally {
+            synchronized(this) { running-- }
         }
     }
 
+    /**
+     * Runs every pending save now, still on the save thread. A save handed over counts as running at once; one that
+     * already started stays in [pending] until it counts itself as running.
+     */
+    @Synchronized
+    override fun flush() {
+        for ((key, entry) in pending.toList()) {
+            val (future, task) = entry
+            if (future.cancel(false)) {
+                pending.remove(key)
+                running++
+                try {
+                    executor.execute { finishing(key, task) }
+                } catch (_: RejectedExecutionException) {
+                    failed.add(key)
+                    running--
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    override fun saved(key: String, ok: Boolean) {
+        if (ok) failed.remove(key) else failed.add(key)
+    }
+
+    /** True while a save waits or runs, or the last save of any key failed: something may not be on disk. */
+    @Synchronized
+    fun unsaved(): Boolean = pending.isNotEmpty() || running > 0 || failed.isNotEmpty()
+
+    companion object {
+        /** Every save thread made in this process, while it is in use (weak: a closed one goes with its editor). */
+        private val every: MutableSet<ExecutorSaveScheduler> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+        private fun all(): List<ExecutorSaveScheduler> = synchronized(every) { every.toList() }
+
+        /** Runs every waiting save of every save thread now. Doesn't wait for them. */
+        fun flushAll() = all().forEach { it.flush() }
+
+        /** True while any save thread of the app has a save waiting or running, or a save that failed. */
+        fun anyUnsaved(): Boolean = all().any { it.unsaved() }
+    }
+
+    @Synchronized
     override fun shutdown() {
         flush()
         executor.shutdown()
@@ -1283,6 +1352,7 @@ class EditorController(
         synchronized(saveWaiters) { saveWaiters[pageId] = token to saveWaiters[pageId]?.second.orEmpty() }
         saver.schedule(pageId, if (now) 0 else saveDelayMs) {
             val ok = runCatching { handle.save() }.isSuccess
+            saver.saved(pageId, ok)
             callbackExecutor.execute {
                 val waiting = synchronized(saveWaiters) {
                     saveWaiters[pageId]?.takeIf { it.first === token }?.also { saveWaiters.remove(pageId) }?.second.orEmpty()

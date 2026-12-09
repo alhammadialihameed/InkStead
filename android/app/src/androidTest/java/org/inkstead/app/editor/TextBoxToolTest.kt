@@ -5,6 +5,7 @@ package org.inkstead.app.editor
 import android.os.SystemClock
 import android.text.Layout
 import android.view.MotionEvent
+import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -129,6 +130,14 @@ class TextBoxToolTest {
         // handwriting there from Android 14 on.
         field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
         field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Password))
+        // The on-screen keyboard can cover the field and receive the injected down event.
+        // Hide it while keeping the input field focused for stylus handwriting.
+        val window = compose.activity.window
+        val ime = WindowInsets.Type.ime()
+        compose.runOnUiThread { checkNotNull(window.insetsController).hide(ime) }
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread { window.decorView.rootWindowInsets?.isVisible(ime) == false }
+        }
         field.assertIsFocused()
         // Writing over the field with the pen leaves the page alone.
         val ink = strokes()
