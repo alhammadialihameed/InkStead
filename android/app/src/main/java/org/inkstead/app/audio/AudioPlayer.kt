@@ -85,7 +85,7 @@ object AudioPlayer {
     private var lib: AudioLibrary? = null
     private var lastSavedAt = 0L
 
-    /** The player, made on first use; [PlaybackService] wraps it in its session. */
+    /** The player, made on first use; [PlaybackService]'s session has it through [sessionPlayer]. */
     fun player(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context.applicationContext)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
@@ -106,6 +106,12 @@ object AudioPlayer {
                 }
             })
         }
+
+    private var sessionPlayer: SessionPlayer? = null
+
+    /** The player for [PlaybackService]'s session, made once: it listens to [player] for as long as that lives. */
+    internal fun sessionPlayer(context: Context): SessionPlayer =
+        sessionPlayer ?: SessionPlayer(context, player(context)).also { sessionPlayer = it }
 
     /**
      * Loads a recording and seeks to [startMs] (the saved position when null); plays when
