@@ -29,6 +29,7 @@ import org.inkstead.app.display.EinkOffer
 import org.inkstead.app.display.EyeComfortLayer
 import org.inkstead.app.display.einkAwareRecomposer
 import org.inkstead.app.display.rememberComfortTint
+import org.inkstead.app.perf.DebugExtras
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
@@ -64,18 +65,18 @@ class MainActivity : AppCompatActivity() {
         PendingShare.load(this)
         if (savedInstanceState == null) PendingShare.take(this, intent)
         // Debug builds: a notebook of handwriting for checking the background queue of search.
-        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo.handwriting", false) == true) {
+        if (DebugExtras.flag(intent, "demo.handwriting")) {
             org.inkstead.app.search.HandwritingDemo.requested = true
         }
-        if (savedInstanceState == null && BuildConfig.DEBUG) scanDebugHooks(intent)
+        if (savedInstanceState == null) scanDebugHooks(intent)
         // Debug builds: performance runs (docs/perf/measuring.md).
-        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getBooleanExtra("demo.perf", false) == true) org.inkstead.app.perf.PerfDemo.requested = true
-        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && savedInstanceState == null && intent?.getBooleanExtra("perf.frames", false) == true) org.inkstead.app.perf.PerfFrames.attach(window)
+        if (DebugExtras.flag(intent, "demo.perf")) org.inkstead.app.perf.PerfDemo.requested = true
+        if (savedInstanceState == null && DebugExtras.flag(intent, "perf.frames")) org.inkstead.app.perf.PerfFrames.attach(window)
         // How the tray fits a narrow window: more (the default) or scroll, to compare (M3 sizes).
-        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getStringExtra("tray.narrowMode") == "scroll") org.inkstead.app.editor.TrayNarrowMode.current = org.inkstead.app.editor.TrayNarrowMode.Scroll
+        if (DebugExtras.text(intent, "tray.narrowMode") == "scroll") org.inkstead.app.editor.TrayNarrowMode.current = org.inkstead.app.editor.TrayNarrowMode.Scroll
         // Phase 5: measure before the player throttle in the same build.
-        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getBooleanExtra("perf.playerEveryFrame", false) == true) org.inkstead.app.audio.PlayerReaders.throttle = false
-        if (BuildConfig.DEBUG && intent?.getBooleanExtra("touch.record", false) == true) {
+        if (DebugExtras.flag(intent, "perf.playerEveryFrame")) org.inkstead.app.audio.PlayerReaders.throttle = false
+        if (DebugExtras.flag(intent, "touch.record")) {
             org.inkstead.app.editor.PageTouches.recordTo = java.io.File(filesDir, "Touch recordings").path
         }
         enableEdgeToEdge()
@@ -189,18 +190,18 @@ class MainActivity : AppCompatActivity() {
      * uses Inkstead's own camera even where the system scanner is there.
      */
     private fun scanDebugHooks(intent: Intent) {
-        if (intent.getBooleanExtra("inkstead.scanOwnCamera", false)) org.inkstead.app.scan.ScanSamples.ownCamera = true
+        if (DebugExtras.flag(intent, "inkstead.scanOwnCamera")) org.inkstead.app.scan.ScanSamples.ownCamera = true
         val samples = {
             getExternalFilesDir("scan-samples")?.listFiles()
                 ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png") }
                 ?.sortedBy { it.name }
                 .orEmpty()
         }
-        if (intent.getBooleanExtra("inkstead.scanSamples", false)) {
+        if (DebugExtras.flag(intent, "inkstead.scanSamples")) {
             val files = samples()
             if (files.isNotEmpty()) org.inkstead.app.scan.ScanSamples.pending = files
         }
-        if (intent.getBooleanExtra("inkstead.scanSamplesNext", false)) {
+        if (DebugExtras.flag(intent, "inkstead.scanSamplesNext")) {
             val files = samples()
             if (files.isNotEmpty()) org.inkstead.app.scan.ScanSamples.next = files
         }
