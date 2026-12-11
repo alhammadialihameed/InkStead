@@ -391,9 +391,9 @@ fun noScreenLockText(): String = stringResource(
 )
 
 /**
- * The lock is its own window drawn behind the system bars, and a new window starts with light bar icons whatever the
- * app's theme: on a light cover they were almost invisible. Dark icons on a light [background], light on a dark one.
- * Outside a dialog (the preview in Settings) the activity's bars are left alone.
+ * The lock, and its preview in Settings › Privacy, is its own window drawn behind the system bars, and a new window
+ * starts with light bar icons whatever the app's theme: on a light cover they were almost invisible. Dark icons on a
+ * light [background], light ones on a dark one. Shown outside a dialog, the activity's bars are left alone.
  */
 @Composable
 fun LockCoverBarIcons(background: androidx.compose.ui.graphics.Color) {
