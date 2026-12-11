@@ -223,6 +223,8 @@ struct SettingsSearchResults: View {
     let open: (SettingsEntry) -> Void
 
     @Environment(\.inkColors) private var colors
+    /// Lumen: each result with its group's tile in front (board settings.js `searchBox`).
+    @Environment(\.lumenSettings) private var lumen
 
     var body: some View {
         let hits = SettingsSearch.hits(query)
@@ -234,6 +236,7 @@ struct SettingsSearchResults: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("settings.search.none")
+                    .listRowBackground(lumen ? colors.surfaceRaised : nil)
             }
         } else {
             Section {
@@ -241,17 +244,22 @@ struct SettingsSearchResults: View {
                     InkTapArea(inList: true) {
                         open(hit.entry)
                     } label: {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: hit.entry.place)
-                                .font(.caption)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                            Text(SettingsSearchResults.title(hit, colors))
-                                .font(.body)
-                                .foregroundStyle(colors.onSurface)
-                            if let synonym = hit.synonym {
-                                Text(verbatim: L10n.tr("matches “\(synonym)”"))
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            if lumen {
+                                LumenSettingsTile(hit.entry.group.lumenTile.symbol, hue: hit.entry.group.lumenTile.hue)
+                            }
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(verbatim: hit.entry.place)
                                     .font(.caption)
                                     .foregroundStyle(colors.onSurfaceMuted)
+                                Text(SettingsSearchResults.title(hit, colors))
+                                    .font(lumen ? .body.weight(.medium) : .body)
+                                    .foregroundStyle(colors.onSurface)
+                                if let synonym = hit.synonym {
+                                    Text(verbatim: L10n.tr("matches “\(synonym)”"))
+                                        .font(.caption)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                }
                             }
                         }
                         .padding(.vertical, 2)
@@ -259,6 +267,7 @@ struct SettingsSearchResults: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("settings.search.hit")
+                    .listRowBackground(lumen ? colors.surfaceRaised : nil)
                 }
             } header: {
                 Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
