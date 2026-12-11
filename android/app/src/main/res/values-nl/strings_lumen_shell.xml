@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_shell_open_drawer">Mappen en meer openen</string>
+    <string name="lumen_shell_close_drawer">Mappen en meer sluiten</string>
+</resources>

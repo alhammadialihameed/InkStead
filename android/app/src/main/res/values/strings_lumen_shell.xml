@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen shell (LumenArea.Shell): the navigation bar, the rail and the drawer. -->
+<resources>
+    <string name="lumen_shell_open_drawer">Open folders and more</string>
+    <string name="lumen_shell_close_drawer">Close folders and more</string>
+</resources>
