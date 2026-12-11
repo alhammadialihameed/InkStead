@@ -359,6 +359,7 @@ export class Radius {
   static readonly s: number = 8;
   static readonly m: number = 12;
   static readonly l: number = 16;
+  static readonly card: number = 20;
   static readonly xl: number = 24;
   static readonly panel: number = 28;
   static readonly sheet: number = 34;

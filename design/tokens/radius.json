@@ -20,6 +20,11 @@
       "$value": "16px",
       "$description": "Popovers, menus, banners and list groups (Lumen l)."
     },
+    "card": {
+      "$type": "dimension",
+      "$value": "20px",
+      "$description": "Cards on the grouped canvas and list groups (Lumen card corner, the same on Apple and Android)."
+    },
     "xl": {
       "$type": "dimension",
       "$value": "24px",

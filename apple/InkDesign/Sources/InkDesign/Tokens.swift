@@ -357,6 +357,7 @@ public enum Tokens {
         public static let s: CGFloat = 8
         public static let m: CGFloat = 12
         public static let l: CGFloat = 16
+        public static let card: CGFloat = 20
         public static let xl: CGFloat = 24
         public static let panel: CGFloat = 28
         public static let sheet: CGFloat = 34
