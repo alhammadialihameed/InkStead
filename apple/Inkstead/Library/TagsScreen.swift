@@ -134,6 +134,8 @@ struct TagsScreen: View {
         Group {
             if tree.isEmpty {
                 InkEmptyState(systemImage: "tag", title: "Use #tags in your notes.")
+            } else if LumenKnowledge.isOn {
+                lumenList(tree)
             } else {
                 List(tree, children: \.children) { node in
                     InkTapArea(inList: true) {
@@ -148,21 +150,7 @@ struct TagsScreen: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
-                    .contextMenu {
-                        InkMenuItemButton {
-                            renameText = node.tag
-                            renamingTag = node.tag
-                        } label: {
-                            Label("Rename tag…", systemImage: "pencil")
-                        }
-                        if !TagActions.mergeTargets(for: node.tag, from: store.tags).isEmpty {
-                            InkMenuItemButton {
-                                mergingTag = TagActionTarget(tag: node.tag)
-                            } label: {
-                                Label("Merge tags…", systemImage: "arrow.triangle.merge")
-                            }
-                        }
-                    }
+                    .contextMenu { tagMenu(node) }
                     .listRowBackground(colors.surface)
                     .accessibilityIdentifier("tags.tag")
                 }
@@ -171,7 +159,7 @@ struct TagsScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colors.surface)
+        .background(LumenKnowledge.isOn && !tree.isEmpty ? colors.surfaceGrouped : colors.surface)
         .navigationTitle(Text("Tags"))
         .inkAlert(
             Text("Rename tag"),
@@ -198,6 +186,48 @@ struct TagsScreen: View {
             .environment(store)
             .inkThemed()
         }
+    }
+}
+
+extension TagsScreen {
+    /// Rename and merge, as a tag's menu.
+    @ViewBuilder
+    fileprivate func tagMenu(_ node: TagNode) -> some View {
+        InkMenuItemButton {
+            renameText = node.tag
+            renamingTag = node.tag
+        } label: {
+            Label("Rename tag…", systemImage: "pencil")
+        }
+        if !TagActions.mergeTargets(for: node.tag, from: store.tags).isEmpty {
+            InkMenuItemButton {
+                mergingTag = TagActionTarget(tag: node.tag)
+            } label: {
+                Label("Merge tags…", systemImage: "arrow.triangle.merge")
+            }
+        }
+    }
+
+    /// Lumen (LumenFlags.knowledge): every tag on one card, nested tags under their parent (board `kg-tag`).
+    fileprivate func lumenList(_ tree: [TagNode]) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                let lines = LumenTagLine.lines(tree)
+                ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                    InkTapArea { navigator.push(.tag(line.node.tag)) } label: { LumenTagRow(line: line) }
+                        .contextMenu { tagMenu(line.node) }
+                        .accessibilityIdentifier("tags.tag")
+                    if index < lines.count - 1 {
+                        Rectangle().fill(colors.outline).frame(height: 0.5)
+                            .padding(.leading, 14 + 28)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .lumenCard(radius: 24, padding: nil)
+            .padding(Tokens.Spacing.s4)
+        }
+        .accessibilityIdentifier("tags.list")
     }
 }
 
@@ -238,7 +268,10 @@ struct TagItemsScreen: View {
 
     var body: some View {
         List(items) { entry in
-            InkTapArea(inList: true) { store.open(entry, from: "#" + activeTag) } label: { EntryRow(entry: entry) }
+            InkTapArea(inList: true) { store.open(entry, from: "#" + activeTag) } label: {
+                // Lumen (LumenFlags.knowledge): the library's Lumen rows.
+                if LumenKnowledge.isOn { LumenEntryRow(entry: entry) } else { EntryRow(entry: entry) }
+            }
                 .contextMenu {
                     if entry.kind == .note {
                         InkMenuItemButton(role: .destructive) {
