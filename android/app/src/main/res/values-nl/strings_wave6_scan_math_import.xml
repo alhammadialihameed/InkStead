@@ -2,8 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <!-- Flow 10: Scanning -->
-    <string name="scan_capture_automatic">Automatisch</string>
-    <string name="scan_capture_mode_state">Opnamemodus: %1$s</string>
     <string name="scan_pick_another_folder">Kies een andere map</string>
     <string name="scan_ocr_low_battery_title">Herkenning gepauzeerd bij bijna lege batterij</string>
     <string name="scan_ocr_low_battery_body">Gepauzeerd om batterij te sparen. Sluit de oplader aan of hervat nu.</string>

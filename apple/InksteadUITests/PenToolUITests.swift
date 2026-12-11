@@ -45,6 +45,11 @@ final class PenToolUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always"]
+        // The toolbar as a rail on the left. XCUITest puts a two-finger tap's fingers at the top and the bottom of the
+        // element's visible frame, for the whole page some 930 pt apart on the iOS 26 simulator: with the tray at the
+        // bottom the lower finger landed on it, so the page saw one finger and nothing was undone. A rail keeps both
+        // fingers on the paper; the core's rule for the tap is the same wherever the toolbar is.
+        app.launchArguments += ["-ui.toolbar", #""{\"position\":\"left\"}""#]
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
@@ -53,11 +58,17 @@ final class PenToolUITests: XCTestCase {
         notebook.tap()
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        let rail = app.descendants(matching: .any)["toolTray"].firstMatch
+        XCTAssertTrue(rail.waitForExistence(timeout: 10), "no toolbar")
+        XCTAssertGreaterThan(rail.frame.height, rail.frame.width, "the toolbar is not a side rail")
 
+        // Two strokes on the empty paper under the welcome text, right of the rail, in the screen's points.
+        let page = canvas.frame.intersection(app.windows.firstMatch.frame)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
         let before = strokes(canvas)
         for y in [0.72, 0.8] {
-            EditorPage.point(canvas, 0.3, y)
-                .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, y + 0.01))
+            let from = CGVector(dx: max(page.minX + 0.3 * page.width, rail.frame.maxX + 40), dy: page.minY + y * page.height)
+            origin.withOffset(from).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: from.dx + 0.3 * page.width, dy: from.dy + 8)))
         }
         XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "two strokes were not kept: \(strokes(canvas))")
         // Past the guard after a stroke, then two fingers tap once.

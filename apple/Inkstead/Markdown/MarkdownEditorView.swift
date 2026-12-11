@@ -226,14 +226,8 @@ struct MarkdownEditorView: View {
         .background(colors.surface)
         .background { ExchangeHost(controller: exchange) }
         .noteSidePanel($sidePanel, isCompact: isCompact)
-        .inspector(isPresented: $showsInfo) {
-            NoteInfoPanel(
-                model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
-                onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
-            )
-                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
-        }
-        // Note info, or the note's views (AUD-23): one inspector beside the text, as the notebook has the views.
+        // Note info, or the note's views (AUD-23): one inspector beside the text, as the notebook has the views. (A
+        // second inspector for Note info alone opened the panel twice side by side on an iPad.)
         .inspector(isPresented: Binding(get: { showsInfo || (showsViews && !isCompact && viewsModel != nil) },
                                         set: { if !$0 { showsInfo = false; showsViews = false } })) {
             if showsViews, !isCompact, let viewsModel {
@@ -513,7 +507,11 @@ struct MarkdownEditorView: View {
                         followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
                         onUserScroll: { if store.followTarget != nil { store.unfollow() } },
                         onOpenInfo: { showsInfo = true },
-                        onOpenTag: { tagSheet = $0 }
+                        onOpenTag: { tagSheet = $0 },
+                        // Lumen: "Task done" with Undo, which takes the check back (board read/markdown).
+                        onTaskChecked: LumenMarkdown.isOn ? {
+                            store.show(LumenMarkdownStrings.tr("Task done"), undo: { model.undo() })
+                        } : nil
                     )
                     .overlay(alignment: .topLeading) { emptyNotePlaceholder }
                     .overlay { slashPopoverAnchor }
@@ -947,7 +945,8 @@ private struct MarkdownTitleBar: View {
 
     /// The views as a menu on a phone and at the accessibility text sizes,
     /// where the track would push the title out of the bar.
-    private var viewsAsMenu: Bool { isCompact || typeSize.isAccessibilitySize }
+    /// Lumen keeps them a menu too: one glass button in the bar's group (board: View).
+    private var viewsAsMenu: Bool { isCompact || typeSize.isAccessibilitySize || LumenMarkdown.isOn }
 
     private var context: String {
         let folder = LibraryPath.parent(model.path)
@@ -956,34 +955,24 @@ private struct MarkdownTitleBar: View {
     }
 
     var body: some View {
+        if LumenMarkdown.isOn {
+            lumenBar
+        } else {
+            classicBar
+        }
+    }
+
+    private var classicBar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             // Back, Outline and the title; on the open Duo they end before the hinge.
             HStack(spacing: Tokens.Spacing.s1) {
-            TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
-                Image(systemName: "chevron.backward")
-            }
-            if !isCompact {
-                TitleBarButton(label: Text("Outline"), id: "markdown.outline", isOn: showsOutline, action: onOutline) {
-                    Image(systemName: "sidebar.leading")
+                backButton
+                if !isCompact {
+                    outlineButton
                 }
-            }
-            InkTapArea(action: onRename) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: context)
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(wrappingAtLargeSizes: 1)
-                    Text(verbatim: model.title)
-                        .font(.reading(.headline))
-                        .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
-                }
-            }
-            .padding(.leading, Tokens.Spacing.s1)
-            .layoutPriority(1)
-            .accessibilityHint(Text("Rename note"))
-            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
-            .accessibilityIdentifier("markdown.title")
+                titleBlock
+                    .padding(.leading, Tokens.Spacing.s1)
+                    .layoutPriority(1)
             }
             .beforeFold()
             .layoutPriority(1)
@@ -993,15 +982,9 @@ private struct MarkdownTitleBar: View {
             PresenceBar(path: model.path)
                 .padding(.trailing, Tokens.Spacing.s2)
 
-            TitleBarButton(label: Text("Undo"), id: "markdown.undo", action: model.undo) {
-                Image(systemName: "arrow.uturn.backward")
-            }
-            .disabled(!model.canUndo)
+            undoButton
             if !isCompact {
-                TitleBarButton(label: Text("Redo"), id: "markdown.redo", action: model.redo) {
-                    Image(systemName: "arrow.uturn.forward")
-                }
-                .disabled(!model.canRedo)
+                redoButton
                 barDivider
             }
 
@@ -1018,123 +1001,15 @@ private struct MarkdownTitleBar: View {
                     InsertBlockMenu(model: model, onTemplate: onTemplate)
                 }
             }
-            // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
-            if aiService != nil, AIEntryRules.showsViews(aiState) {
-                TitleBarButton(label: Text(verbatim: AIL10n.tr("Views")), id: "markdown.views", isOn: viewsOpen, action: onViews) {
-                    Image(systemName: "rectangle.stack")
-                }
-            }
-            TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
-                Image(systemName: "info.circle")
-            }
+            viewsButton
+            infoButton
             if !isCompact {
                 barDivider
             }
-            if !isCompact, let url = model.library.fileURL(for: model.path) {
-                InkMenuButton {
-                    ShareLink(item: url) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                    InkMenuItemButton {
-                        if ItemLink.copy(path: model.path) != nil {
-                            ToastCenter.post(L10n.tr("Link copied"))
-                        }
-                    } label: {
-                        Label("Copy link to this item", systemImage: "link")
-                    }
-                    .accessibilityIdentifier("markdown.share.copyLink")
-                    InkMenuItemButton {
-                        model.saveNow()
-                        if let store {
-                            exchange.export(model.path, as: .pdf, withHistory: false, store: store)
-                        }
-                    } label: {
-                        Label("Export this page…", systemImage: "doc.badge.arrow.up")
-                    }
-                    .accessibilityIdentifier("markdown.share.exportPage")
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                }
-                .accessibilityLabel(Text("Share"))
-                .accessibilityIdentifier("markdown.share")
+            if !isCompact {
+                shareMenu
             }
-            InkMenuButton {
-                if isCompact && model.editorMode == .advanced {
-                    viewsPicker
-                }
-                // #184: the editor in use; opens the Simple / Advanced sheet.
-                InkMenuItemButton(model.editorMode == .simple ? Text(k: "Editor: Simple") : Text(k: "Editor: Advanced"),
-                                  systemImage: "textformat") { onEditorMode() }
-                    .accessibilityIdentifier("markdown.editorMode")
-                Divider()
-                if isCompact {
-                    InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
-                    InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
-                        .disabled(!model.canRedo)
-                }
-                InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
-                InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
-                InkMenuItemButton {
-                    if ItemLink.copy(path: model.path) != nil {
-                        ToastCenter.post(L10n.tr("Link copied"))
-                    }
-                } label: {
-                    Label("Copy link to this item", systemImage: "link")
-                }
-                .accessibilityIdentifier("markdown.more.copyLink")
-                InkMenuItemButton {
-                    model.saveNow()
-                    if let store {
-                        exchange.export(model.path, as: .pdf, withHistory: false, store: store)
-                    }
-                } label: {
-                    Label("Export this page…", systemImage: "doc.badge.arrow.up")
-                }
-                .accessibilityIdentifier("markdown.more.exportPage")
-                ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
-                Divider()
-                InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
-                InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
-                InkMenuItemButton(Text(history: "Version history"), systemImage: "clock.arrow.circlepath") { onHistory() }
-                    .accessibilityIdentifier("markdown.history")
-                InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
-                    .accessibilityIdentifier("markdown.graph")
-                InkMenuItemButton("Font", systemImage: "textformat") { onFont() }
-                    .accessibilityIdentifier("markdown.font")
-                // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
-                if aiService != nil {
-                    InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }
-                        .accessibilityIdentifier("markdown.listen")
-                }
-                if let state = aiService?.aiState, state.enabled, state.features[.generateCards] ?? true {
-                    InkMenuItemButton(Text(s: "Make cards from this note"), systemImage: "rectangle.on.rectangle.angled") { onCardsFromNote() }
-                        .accessibilityIdentifier("markdown.cardsFromNote")
-                }
-                if aiService?.isOn == true {
-                    Divider()
-                    // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.
-                    InkMenuButton {
-                        InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
-                            .accessibilityIdentifier("markdown.summarize")
-                        InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
-                            .accessibilityIdentifier("markdown.ask")
-                    } label: {
-                        Label { Text(ai: "Summarize and ask") } icon: { Image(systemName: "sparkles") }
-                    }
-                    .accessibilityIdentifier("markdown.ai")
-                }
-                Divider()
-                InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
-                    .accessibilityIdentifier("markdown.delete")
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-            }
-            .accessibilityLabel(Text("More"))
-            .accessibilityIdentifier("markdown.more")
+            moreMenu
         }
         .font(.body)
         // A bar: its glyphs and title stop growing at the largest standard size, and the Large Content Viewer names
@@ -1151,6 +1026,295 @@ private struct MarkdownTitleBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown.titleBar")
         .readsAIState(aiService, into: $aiState)
+    }
+
+    /// Lumen (boards read/markdown): on an iPad the title pill (Back, Outline, the title over its folder and view)
+    /// and the bar's groups on glass: Undo and Redo; the view, the blocks, Views, Info, Share and More. On an iPhone
+    /// Back on its own, the title in the middle, and the view, Info and More (Redo is in More). No line under the
+    /// bar: the controls float on the page.
+    private var lumenBar: some View {
+        LumenGlassGroup {
+            HStack(spacing: Tokens.Spacing.s3) {
+                if isCompact {
+                    LumenGlassCircle { backButton }
+                    Spacer(minLength: 0)
+                    lumenPhoneTitle
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    LumenGlassCapsule {
+                        undoButton
+                        if model.editorMode == .advanced {
+                            viewShortcut
+                        }
+                        viewsButton
+                        infoButton
+                        moreMenu
+                    }
+                } else {
+                    LumenTitlePill {
+                        backButton
+                        outlineButton
+                    } title: {
+                        lumenTitleBlock
+                    }
+                    .beforeFold()
+                    .layoutPriority(1)
+                    Spacer(minLength: Tokens.Spacing.s2)
+                    PresenceBar(path: model.path)
+                    LumenGlassCapsule {
+                        undoButton
+                        redoButton
+                    }
+                    LumenGlassCapsule {
+                        if model.editorMode == .advanced {
+                            modePicker
+                            viewShortcut
+                            if model.mode != .reading {
+                                InsertBlockMenu(model: model, onTemplate: onTemplate)
+                            }
+                        }
+                        viewsButton
+                        infoButton
+                        shareMenu
+                        moreMenu
+                    }
+                }
+            }
+        }
+        .font(.body)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .frame(minHeight: 68)
+        .background(colors.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("markdown.titleBar")
+        .readsAIState(aiService, into: $aiState)
+    }
+
+    /// The pill's words: the title (semibold 15) over the folder and the open view (medium 12, muted).
+    private var lumenTitleBlock: some View {
+        InkTapArea(action: onRename) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: model.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                Text(verbatim: lumenSubtitle)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+            }
+            .frame(minHeight: Tokens.Size.hitTarget)
+        }
+        .accessibilityHint(Text("Rename note"))
+        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+        .accessibilityIdentifier("markdown.title")
+    }
+
+    /// The iPhone's title in the middle of the bar: the title over the open view.
+    private var lumenPhoneTitle: some View {
+        InkTapArea(action: onRename) {
+            VStack(spacing: 1) {
+                Text(verbatim: model.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                if model.editorMode == .advanced {
+                    Text(model.mode.title)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minHeight: Tokens.Size.hitTarget)
+        }
+        .accessibilityHint(Text("Rename note"))
+        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+        .accessibilityIdentifier("markdown.title")
+    }
+
+    /// "Thesis · Live": the folder, then the open view in the Advanced editor.
+    private var lumenSubtitle: String {
+        guard model.editorMode == .advanced else { return context }
+        let view = switch model.mode {
+        case .live: L10n.tr("Live")
+        case .source: L10n.tr("Source")
+        case .reading: L10n.tr("Reading")
+        }
+        return context + " · " + view
+    }
+
+    private var backButton: some View {
+        TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
+            Image(systemName: "chevron.backward")
+        }
+    }
+
+    private var outlineButton: some View {
+        TitleBarButton(label: Text("Outline"), id: "markdown.outline", isOn: showsOutline, action: onOutline) {
+            Image(systemName: "sidebar.leading")
+        }
+    }
+
+    private var titleBlock: some View {
+        InkTapArea(action: onRename) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: context)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                Text(verbatim: model.title)
+                    .font(.reading(.headline))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityHint(Text("Rename note"))
+        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+        .accessibilityIdentifier("markdown.title")
+    }
+
+    private var undoButton: some View {
+        TitleBarButton(label: Text("Undo"), id: "markdown.undo", action: model.undo) {
+            Image(systemName: "arrow.uturn.backward")
+        }
+        .disabled(!model.canUndo)
+    }
+
+    private var redoButton: some View {
+        TitleBarButton(label: Text("Redo"), id: "markdown.redo", action: model.redo) {
+            Image(systemName: "arrow.uturn.forward")
+        }
+        .disabled(!model.canRedo)
+    }
+
+    /// AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+    @ViewBuilder
+    private var viewsButton: some View {
+        if aiService != nil, AIEntryRules.showsViews(aiState) {
+            TitleBarButton(label: Text(verbatim: AIL10n.tr("Views")), id: "markdown.views", isOn: viewsOpen, action: onViews) {
+                Image(systemName: "rectangle.stack")
+            }
+        }
+    }
+
+    private var infoButton: some View {
+        TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
+            Image(systemName: "info.circle")
+        }
+    }
+
+    @ViewBuilder
+    private var shareMenu: some View {
+        if let url = model.library.fileURL(for: model.path) {
+            InkMenuButton {
+                ShareLink(item: url) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                InkMenuItemButton {
+                    if ItemLink.copy(path: model.path) != nil {
+                        ToastCenter.post(L10n.tr("Link copied"))
+                    }
+                } label: {
+                    Label("Copy link to this item", systemImage: "link")
+                }
+                .accessibilityIdentifier("markdown.share.copyLink")
+                InkMenuItemButton {
+                    model.saveNow()
+                    if let store {
+                        exchange.export(model.path, as: .pdf, withHistory: false, store: store)
+                    }
+                } label: {
+                    Label("Export this page…", systemImage: "doc.badge.arrow.up")
+                }
+                .accessibilityIdentifier("markdown.share.exportPage")
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("Share"))
+            .accessibilityIdentifier("markdown.share")
+        }
+    }
+
+    private var moreMenu: some View {
+        InkMenuButton {
+            if isCompact && model.editorMode == .advanced {
+                viewsPicker
+            }
+            // #184: the editor in use; opens the Simple / Advanced sheet.
+            InkMenuItemButton(model.editorMode == .simple ? Text(k: "Editor: Simple") : Text(k: "Editor: Advanced"),
+                              systemImage: "textformat") { onEditorMode() }
+                .accessibilityIdentifier("markdown.editorMode")
+            Divider()
+            if isCompact {
+                InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
+                InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
+                    .disabled(!model.canRedo)
+            }
+            InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
+            InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
+            InkMenuItemButton {
+                if ItemLink.copy(path: model.path) != nil {
+                    ToastCenter.post(L10n.tr("Link copied"))
+                }
+            } label: {
+                Label("Copy link to this item", systemImage: "link")
+            }
+            .accessibilityIdentifier("markdown.more.copyLink")
+            InkMenuItemButton {
+                model.saveNow()
+                if let store {
+                    exchange.export(model.path, as: .pdf, withHistory: false, store: store)
+                }
+            } label: {
+                Label("Export this page…", systemImage: "doc.badge.arrow.up")
+            }
+            .accessibilityIdentifier("markdown.more.exportPage")
+            ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
+            Divider()
+            InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
+            InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+            InkMenuItemButton(Text(history: "Version history"), systemImage: "clock.arrow.circlepath") { onHistory() }
+                .accessibilityIdentifier("markdown.history")
+            InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
+                .accessibilityIdentifier("markdown.graph")
+            InkMenuItemButton("Font", systemImage: "textformat") { onFont() }
+                .accessibilityIdentifier("markdown.font")
+            // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
+            if aiService != nil {
+                InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }
+                    .accessibilityIdentifier("markdown.listen")
+            }
+            if let state = aiService?.aiState, state.enabled, state.features[.generateCards] ?? true {
+                InkMenuItemButton(Text(s: "Make cards from this note"), systemImage: "rectangle.on.rectangle.angled") { onCardsFromNote() }
+                    .accessibilityIdentifier("markdown.cardsFromNote")
+            }
+            if aiService?.isOn == true {
+                Divider()
+                // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.
+                InkMenuButton {
+                    InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
+                        .accessibilityIdentifier("markdown.summarize")
+                    InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
+                        .accessibilityIdentifier("markdown.ask")
+                } label: {
+                    Label { Text(ai: "Summarize and ask") } icon: { Image(systemName: "sparkles") }
+                }
+                .accessibilityIdentifier("markdown.ai")
+            }
+            Divider()
+            InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
+                .accessibilityIdentifier("markdown.delete")
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+        }
+        .accessibilityLabel(Text("More"))
+        .accessibilityIdentifier("markdown.more")
     }
 
     private var barDivider: some View {
@@ -1248,7 +1412,9 @@ private struct TitleBarButton<Content: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+                // Lumen: round, as the glass groups' buttons are.
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: LumenMarkdown.isOn ? Tokens.Size.hitTarget / 2 : Tokens.Radius.m,
+                                                        style: .continuous))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1286,16 +1452,8 @@ private struct FormattingBar: View {
             buttons
             ScrollView(.horizontal, showsIndicators: false) { buttons }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 14)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
-        )
+        // Lumen: a thick glass capsule (board `fbar`); otherwise the raised card.
+        .markdownBarSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Formatting"))
         .accessibilityIdentifier("markdown.formatting")

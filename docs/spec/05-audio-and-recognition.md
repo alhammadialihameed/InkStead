@@ -636,7 +636,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 ### AUD-12 Handwriting to text
 
 **Goal:** convert handwriting to typed text to copy, share or use in a markdown note. Search (AUD-14) and flashcards ([06-study-and-tasks.md](06-study-and-tasks.md)) also depend on it.
-**Milestone:** M5
+**Milestone:** M5. **Android: deferred** until the core engine exists. The one Android build carries no ML Kit (PLT-03, decided 11 December 2026), so Android has no recognizer for now: "To text", "Recognize this page", background recognition and live math from handwriting stay hidden. Recognized text that syncs in from another device is still searched and read aloud. `HandwritingReaders.platform` is the seam the core engine plugs into.
 
 **Behavior**
 1. The user lassos handwriting and picks "To text".
@@ -648,8 +648,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 | Platform | First choice | Covers | Core fallback |
 |---|---|---|---|
 | iPad | Apple Vision, `VNRecognizeTextRequest` (`.accurate`) or `RecognizeTextRequest` (Swift API), on a rasterized image of the strokes | languages from `supportedRecognitionLanguages()`; varies by iPadOS version | PaddleOCR PP-OCRv5 |
-| Android (Play build) | ML Kit Digital Ink Recognition (online recognition on stroke data, with timing) | NL, EN, AR and hundreds of others; about 20 MB per language model | PaddleOCR PP-OCRv5 |
-| Android (F-Droid build, devices without Google Play services) | core engine | | PaddleOCR PP-OCRv5 |
+| Android (one build for every store) | core engine (deferred: not built yet) | | PaddleOCR PP-OCRv5 |
 | HarmonyOS | Core Vision Kit, `textRecognition.recognizeText`, on a rasterized image | languages per the API version docs (mainly Chinese and English) | PaddleOCR PP-OCRv5 |
 
 6. Rasterizing: the core draws the strokes black on white at 2x scale, without paper background or highlighter, so one image works for every image engine. The engine returns words with bounding boxes, and the core maps each box to the strokes inside it.
@@ -666,7 +665,6 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 - Handwriting on a PDF: only the ink is recognized; PDF text comes from the PDF itself (see [04-pdf-and-epub.md](04-pdf-and-epub.md)).
 - Math: handed to AUD-18 when the core detects formula symbols (lots of `=`, fractions, exponents).
 - Slanted or curved text: the core deskews the selection based on the dominant stroke direction.
-- ML Kit model not downloaded yet: one-time download under the AUD-09 rules; the core engine is used until then.
 - Pages recognized on another platform: the result arrives through sync. "Recognize again" uses the current device's engine.
 
 **Data:**
@@ -675,7 +673,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 ```json
 {
   "format": "inkstead-text/1",
-  "engine": "mlkit-digital-ink", "engineVersion": "18.1.0",
+  "engine": "apple-vision", "engineVersion": "3",
   "lang": ["nl"],
   "inkHash": "c41a…",
   "words": [
@@ -691,14 +689,14 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 **Platform notes**
 - iPad: Vision with `recognitionLevel = .accurate`, `usesLanguageCorrection = true`, `recognitionLanguages` from the setting. Rasterize with `UIGraphicsImageRenderer` or the Metal renderer into a `CVPixelBuffer`.
-- Android: `com.google.mlkit:digital-ink-recognition`; model via `DigitalInkRecognitionModelIdentifier.fromLanguageTag("nl")` and `RemoteModelManager`; the `Ink` builder gets the real points with timing. `RecognitionContext` with the text before the selection (`preContext`) for better word choice. Product flavor `fdroid` ships without ML Kit.
+- Android: the core engine, once it exists (deferred). Until then `HandwritingReaders.platform` is null and every control that needs a recognizer stays hidden. ML Kit Digital Ink was used before 11 December 2026 and was removed with Google Play services (PLT-03); pages it recognized keep their `mlkit-digital-ink` results.
 - HarmonyOS: `textRecognition.recognizeText` from `@kit.CoreVisionKit` with a `PixelMap` from the rasterizer. Languages the API does not support go to the core.
 
 **Done when:**
 - Recognizing a 50-word lasso selection takes under 1.5 seconds on the typical reference tablets.
 - On the Inkstead handwriting test set (200 lines per language, 10 writers), character error rate (CER) is NL ≤ 8%, EN ≤ 6% with the first-choice engine, and AR ≤ 20% with the core engine.
 - The core engine gives exactly the same output for the same page on iPad, Android and HarmonyOS (deterministic test).
-- The F-Droid build contains no ML Kit code (checked in the build).
+- The Android build contains no ML Kit code (`checkNoGoogleServices`, PLT-03).
 
 ---
 
@@ -719,11 +717,10 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 | Platform | First choice | Core fallback |
 |---|---|---|
 | iPad | Apple Vision (`VNRecognizeTextRequest`, and from iPadOS 26 `RecognizeDocumentsRequest` for structure such as tables and lists) | PaddleOCR PP-OCRv5; Tesseract 5 |
-| Android (Play build) | ML Kit Text Recognition v2, bundled Latin model (NL, EN) | PaddleOCR PP-OCRv5 for Arabic; Tesseract 5 |
-| Android (F-Droid) | core engine | PaddleOCR PP-OCRv5; Tesseract 5 |
+| Android (one build for every store) | core engine (deferred: not built yet, DOC-13) | PaddleOCR PP-OCRv5; Tesseract 5 |
 | HarmonyOS | Core Vision Kit `textRecognition` | PaddleOCR PP-OCRv5; Tesseract 5 |
 
-   ML Kit Text Recognition v2 does not support Arabic script, so Arabic pages on Android always go to the core.
+   Android: deferred until the core engine exists. The one Android build carries no ML Kit (PLT-03, 11 December 2026), so scans save without text and Recognize text stays hidden. Text recognized on another device syncs in and is found.
 
 **Settings:**
 - OCR automatically after import: **on**.
@@ -744,7 +741,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 **Platform notes**
 - iPad: Vision; scanning with `VNDocumentCameraViewController` (VisionKit).
-- Android: ML Kit `com.google.mlkit:text-recognition`; scanning with the ML Kit Document Scanner (`GmsDocumentScanning`) in the Play build, and with CameraX plus edge detection in the core in the F-Droid build.
+- Android: the core engine once it exists (`PictureReaders.platform`, `NativeOcr`; deferred); scanning with Inkstead's own camera (CameraX), crop fixed in review. No ML Kit and no Google Play services document scanner (PLT-03).
 - HarmonyOS: Core Vision Kit; scanning with the Vision Kit document scanner (`DocumentScanner`).
 
 **Done when:**
@@ -851,7 +848,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 **Platform notes**
 - iPad: llama.cpp with Metal. Entitlement `com.apple.developer.kernel.increased-memory-limit` for models over 2 GB. System model: the Foundation Models framework (`LanguageModelSession`) on devices with Apple Intelligence, availability via `SystemLanguageModel.default.availability`. Key in the Keychain (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
-- Android: llama.cpp on the CPU (NEON, `dotprod`, `i8mm`) and the OpenCL backend on Adreno GPUs after testing. System model: ML Kit GenAI APIs (Prompt and Summarization) on devices with AICore, Play build only. Key encrypted with an AES-GCM key from the Android Keystore, stored in DataStore.
+- Android: llama.cpp on the CPU (NEON, `dotprod`, `i8mm`) and the OpenCL backend on Adreno GPUs after testing. No system model: ML Kit GenAI (Gemini Nano) was removed with Google Play services on 11 December 2026 (PLT-03); the local model, the person's own key and own server remain. Key encrypted with an AES-GCM key from the Android Keystore, stored in DataStore.
 - HarmonyOS: llama.cpp on the CPU through the core. No system model in 1.0. Key in Asset Store Kit (`asset.add` with `Accessibility.DEVICE_UNLOCKED`), backed by Universal Keystore Kit.
 
 **Done when:**
@@ -990,8 +987,8 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 **Platform notes**
 - All three: recognition (model) and evaluation (our own parser and solver in Rust) in the core. Formulas render with the same KaTeX view as the markdown editor (see [03-markdown.md](03-markdown.md)).
-- All three: the model runs in the core with tract, the pure Rust ONNX runtime the speaker model (AUD-10) already uses, on the CPU. No platform library, so every build has it, the F-Droid build included. (The plan named ONNX Runtime with Core ML on iPad; tract was chosen so that the F-Droid build, which builds everything from source, works the same, and the measured speed is enough.)
-- Without the model, "Math" still works where the platform has a handwriting recognizer: Vision on iPad, ML Kit in the Android Play build, Core Vision Kit on HarmonyOS read the strokes as text and the core turns the words into LaTeX. The F-Droid build reads handwritten formulas only with the model.
+- All three: the model runs in the core with tract, the pure Rust ONNX runtime the speaker model (AUD-10) already uses, on the CPU. No platform library, so every build has it, the Android build that F-Droid builds from source included. (The plan named ONNX Runtime with Core ML on iPad; tract was chosen so that a build from source works the same, and the measured speed is enough.)
+- Without the model, "Math" still works where the platform has a handwriting recognizer: Vision on iPad and Core Vision Kit on HarmonyOS read the strokes as text and the core turns the words into LaTeX. Android has no handwriting recognizer until the core engine comes (AUD-12, deferred), so it reads handwritten formulas only with the model.
 
 **Math model**
 
@@ -1109,7 +1106,7 @@ How it runs: the core draws the lassoed strokes black on white (the same picture
 
 **Platform notes**
 - iPad: App Store privacy label: no data collected by Inkstead. `NSMicrophoneUsageDescription`, and `NSSpeechRecognitionUsageDescription` only if the system model uses speech (whisper.cpp does not need it). Privacy manifest (`PrivacyInfo.xcprivacy`) listing the APIs used.
-- Android: Google Play Data safety form: no collection. No network use outside sync, model downloads and external engines. The F-Droid build may get the "NonFreeNet" anti-feature because an external engine can be configured; it is off by default.
+- Android: Google Play Data safety form: no collection. No network use outside sync, model downloads and external engines. On F-Droid the same build may get the "NonFreeNet" anti-feature because an external engine can be configured; it is off by default.
 - HarmonyOS: AppGallery privacy statement; permissions (`ohos.permission.MICROPHONE`, `ohos.permission.INTERNET`) with reasons in `module.json5`.
 
 **Done when:**
@@ -1154,7 +1151,7 @@ How it runs: the core draws the lassoed strokes black on white (the same picture
 
 **Platform notes**
 - All three: reading the lines, the variable table, the order of evaluation and the answers live in the core (the parser and evaluator of AUD-18, plus a dependency graph per page). The apps draw the answers and the highlights.
-- Recognition quality depends on AUD-18's math model. Until that model ships, the platform text recognizer is used (Vision on iPad, ML Kit on Android Play); simple lines work, stacked fractions don't reliably.
+- Recognition quality depends on AUD-18's math model. Until that model ships, the platform text recognizer is used (Vision on iPad; Android has none until the core engine, AUD-12); simple lines work, stacked fractions don't reliably.
 
 **Done when:**
 - After a value changes, all dependent answers on a page with 50 formulas update within 50 ms of the new value being read.
@@ -1235,6 +1232,7 @@ How it runs: the core draws the lassoed strokes black on white (the same picture
 
 **Platform notes**
 - All three: the core gathers the sources, builds the prompt, keeps the source numbers and writes the file; the apps show tabs.
+- Android: views are made by the local model only. There is no system model (Gemini Nano needs ML Kit, which the one Android build leaves out, PLT-03), and the core refuses an external engine for views.
 
 **Done when:**
 - Each built-in view gives a usable result on the 30-note test set (reviewed by hand) with the standard local model.
@@ -1345,11 +1343,11 @@ Decision: in M5, benchmark five candidates of 1 to 4 billion parameters with an 
 
 **Q-AUD-6 Do we offer the iPadOS and Android system models?**
 They are fast and efficient, but only available on some devices, with different languages and different results per platform. That conflicts with the rule that no feature is platform-bound.
-Decision: yes, but only as an option (not the default), clearly labeled that results may differ per device.
+Decision: yes, but only as an option (not the default), clearly labeled that results may differ per device. Android: none since 11 December 2026, because Gemini Nano needs ML Kit and the app carries no Google code (PLT-03); the option shows only while another device's choice is synced in.
 
 **Q-AUD-7 Do we invest in our own online handwriting model in the core?**
 iPad and HarmonyOS have no public API for online recognition on stroke data. The image route works but is weaker for Arabic handwriting.
-Decision: for 1.0, use Apple Vision, ML Kit, Core Vision Kit and PaddleOCR as described. After 1.0, look into whether an open online recognition model (trained on open datasets) is feasible in the core, with Arabic as the first target.
+Decision: for 1.0, use Apple Vision, Core Vision Kit and PaddleOCR as described. ML Kit was dropped on 11 December 2026 (PLT-03): Android handwriting and text recognition (AUD-12, DOC-13) wait for the core engine. After 1.0, look into whether an open online recognition model (trained on open datasets) is feasible in the core, with Arabic as the first target.
 
 **Q-AUD-8 How far does math evaluation go?**
 A full computer algebra system is large and hard to build and test for three platforms.

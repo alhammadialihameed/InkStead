@@ -7,12 +7,11 @@ import android.content.Intent
 
 // Look up, translate and search the web from a selection (UI-28) on Android. The core decides
 // what the menu offers (`selectionTools`); this is the system side. Search goes to the default
-// search app (ACTION_WEB_SEARCH); look up and, in the F-Droid build, translation hand the text to
-// the person's own apps (ACTION_PROCESS_TEXT). The Play build translates on the device with ML Kit
-// (MlKitTranslator).
+// search app (ACTION_WEB_SEARCH); look up and translation hand the text to the person's own apps
+// (ACTION_PROCESS_TEXT). The app carries no Google code (PLT-03), so it has no translator of its own.
 //
-// Privacy: Inkstead sends nothing; ML Kit translates on the device once the language model is
-// downloaded, and search goes to the person's own search app, after asking in an encrypted note.
+// Privacy: Inkstead sends nothing; the person's own apps get the text, and search goes to the
+// person's own search app, after asking in an encrypted note.
 
 object SelectionActions {
     /** The default search app with [text]. */

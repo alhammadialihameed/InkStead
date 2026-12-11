@@ -166,15 +166,7 @@ struct LassoBar: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 16, y: 12)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the lasso bar's container
-        )
+        .modifier(LassoBarSurface(lumen: LumenFlags.shared.notebook))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: countText))
         .accessibilityAction(named: Text(L10n.tr("Done")), model.clearSelection)
@@ -600,5 +592,35 @@ private struct LassoConvertToTextSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// The selection bar's surface. Classic: the raised card with its edge. Lumen (LumenFlags.notebook, board `InkSelBar`):
+/// a control on Liquid Glass in 26 pt corners (the solid token with its edge where glass gives way), with the card
+/// shadow except in e-ink mode.
+private struct LassoBarSurface: ViewModifier {
+    let lumen: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        let eink = DisplaySettings.shared.eink
+        if lumen {
+            let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+            content
+                .lumenGlass(in: shape, interactive: false)
+                .shadow(color: .black.opacity(eink ? 0 : 0.14), radius: 18, y: 10)
+        } else {
+            content
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(colors.surfaceRaised)
+                        .shadow(color: .black.opacity(eink ? 0 : 0.14), radius: 16, y: 12)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the lasso bar's container
+                )
+        }
     }
 }

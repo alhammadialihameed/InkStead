@@ -100,6 +100,7 @@ import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.lumen.shell.LumenFrame
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.library.Handoff
@@ -174,7 +175,12 @@ private fun InksteadAppBody() {
         repository == null || (!repository.ready && !repository.openFailed) -> StartupScreen()
         !repository.ready -> StartupScreen(onRetry = { scope.launch { repository.start() } })
         else -> {
-            val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
+            // The Lumen shell gives a medium window the rail (DS-Navigation); without it the bar, as before.
+            val layout = if (LocalAppSettings.current?.lumen?.shell == true) {
+                org.inkstead.app.lumen.shell.LumenShell.appLayout(currentWidthClass())
+            } else {
+                AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
+            }
             // M7: the study timer over every screen, and focus mode (LRN-09, LRN-10).
             LaunchedEffect(repository) { org.inkstead.app.study.StudyTimer.attach(context, repository) }
             // AUD-25: questions asked during a recording whose transcript was made while the app was away.
@@ -892,8 +898,11 @@ private fun AppFrameBody(
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes, and on a
-    // phone from there to the Notes home.
-    BackHandler(enabled = !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null && place != rootPlace) {
+    // phone from there to the Notes home. The Lumen shell's frames walk up the folders themselves, with predictive
+    // back (LumenBackPane), under the same condition.
+    val lumenShell = settings.lumen.shell
+    val libraryBack = !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null
+    BackHandler(enabled = !lumenShell && libraryBack && place != rootPlace) {
         go(upFrom(place, rootPlace))
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -1027,64 +1036,71 @@ private fun AppFrameBody(
             )
         }
     }
+    val placeContent: @Composable (Place) -> Unit = { shown ->
+        PlaceContent(
+            place = shown,
+            repository = repository,
+            settings = settings,
+            snackbar = snackbar,
+            search = search,
+            onOpen = { open(it) },
+            onOpenHit = { hit -> openSearchHit(hit) },
+            onPlace = ::go,
+            onOpenSync = { syncCode = SyncPage.Main.name },
+        )
+    }
+    // Over the content of a place: the open tabs, the handoff card and an import's progress.
+    val overlays: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+        org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
+        val handoff = repository.handoff
+        val now = rememberNow()
+        val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
+        // The last handoff stays composed while the card slides away.
+        var lastHandoff by remember { mutableStateOf<Handoff?>(null) }
+        if (handoff != null && shown) lastHandoff = handoff
+        AnimatedVisibility(
+            visible = shown,
+            enter = inkSlideIn(InkEdge.Bottom),
+            exit = inkSlideOut(InkEdge.Bottom),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(InkTokens.Spacing.s4)
+                .widthIn(max = 640.dp),
+        ) {
+            lastHandoff?.let { h ->
+                HandoffBanner(
+                    handoff = h,
+                    now = now,
+                    onOpen = { continueHandoff(h) },
+                    onDismiss = { handoffDismissedAt = h.atMs },
+                )
+            }
+        }
+        val importBanner = RunningImport.bannerState
+        AnimatedVisibility(
+            visible = importBanner != null && !RunningImport.sheetOpen,
+            enter = inkSlideIn(InkEdge.Bottom),
+            exit = inkSlideOut(InkEdge.Bottom),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(InkTokens.Spacing.s4)
+                .widthIn(max = 640.dp),
+        ) {
+            importBanner?.let { banner ->
+                ImportProgressBanner(
+                    state = banner,
+                    onShowProgress = { RunningImport.onShowProgress?.invoke() },
+                    onStopImport = { RunningImport.onStopImport?.invoke() },
+                )
+            }
+        }
+    }
     val content: @Composable () -> Unit = {
         // The handoff card floats over the bottom of the content instead of pushing the list
         // down when it appears, so a tap that is under way still lands on the row it aimed at.
         Box(Modifier.fillMaxSize()) {
-            PlaceContent(
-                place = place,
-                repository = repository,
-                settings = settings,
-                snackbar = snackbar,
-                search = search,
-                onOpen = { open(it) },
-                onOpenHit = { hit -> openSearchHit(hit) },
-                onPlace = ::go,
-                onOpenSync = { syncCode = SyncPage.Main.name },
-            )
-            org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
-            val handoff = repository.handoff
-            val now = rememberNow()
-            val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
-            // The last handoff stays composed while the card slides away.
-            var lastHandoff by remember { mutableStateOf<Handoff?>(null) }
-            if (handoff != null && shown) lastHandoff = handoff
-            AnimatedVisibility(
-                visible = shown,
-                enter = inkSlideIn(InkEdge.Bottom),
-                exit = inkSlideOut(InkEdge.Bottom),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(InkTokens.Spacing.s4)
-                    .widthIn(max = 640.dp),
-            ) {
-                lastHandoff?.let { h ->
-                    HandoffBanner(
-                        handoff = h,
-                        now = now,
-                        onOpen = { continueHandoff(h) },
-                        onDismiss = { handoffDismissedAt = h.atMs },
-                    )
-                }
-            }
-            val importBanner = RunningImport.bannerState
-            AnimatedVisibility(
-                visible = importBanner != null && !RunningImport.sheetOpen,
-                enter = inkSlideIn(InkEdge.Bottom),
-                exit = inkSlideOut(InkEdge.Bottom),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(InkTokens.Spacing.s4)
-                    .widthIn(max = 640.dp),
-            ) {
-                importBanner?.let { banner ->
-                    ImportProgressBanner(
-                        state = banner,
-                        onShowProgress = { RunningImport.onShowProgress?.invoke() },
-                        onStopImport = { RunningImport.onStopImport?.invoke() },
-                    )
-                }
-            }
+            placeContent(place)
+            overlays()
         }
     }
     // New in the tablet's rail or drawer: the item is made in the folder on screen, else in All notes.
@@ -1096,6 +1112,7 @@ private fun AppFrameBody(
         Sidebar(
             repository = repository,
             place = place,
+            extraPlaces = settings.lumen.showsExtraPlaces,
             onPlace = {
                 go(it)
                 onDone()
@@ -1180,8 +1197,33 @@ private fun AppFrameBody(
     LaunchedEffect(docShown) { if (!docShown) backPreview.exit = null }
     val libraryFrame: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().then(shortcuts)) {
-                when (layout) {
-                    AppLayout.Sidebar -> TabletFrame(
+                when {
+                    lumenShell -> LumenFrame(
+                        layout = layout,
+                        place = place,
+                        root = rootPlace,
+                        extraPlaces = settings.lumen.showsExtraPlaces,
+                        sidebar = sidebar,
+                        placeContent = placeContent,
+                        overlays = overlays,
+                        home = notesHome,
+                        snackbar = snackbar,
+                        backEnabled = libraryBack,
+                        onPlace = ::go,
+                        onQuickOpen = { showSwitcher = true },
+                        onOpenSettings = { showSettings = true },
+                        newButton = {
+                            RailNewButton(
+                                currentFolder,
+                                onNew = railNew,
+                                compact = true,
+                                newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
+                            )
+                        },
+                        settings = settings,
+                        repository = repository,
+                    )
+                    layout == AppLayout.Sidebar -> TabletFrame(
                         place = place,
                         sidebar = sidebar,
                         content = content,
@@ -1198,7 +1240,7 @@ private fun AppFrameBody(
                             )
                         },
                     )
-                    AppLayout.BottomBar -> PhoneFrame(
+                    else -> PhoneFrame(
                         place = place,
                         content = content,
                         home = notesHome,
@@ -1301,6 +1343,7 @@ private fun AppFrameBody(
     }
     val layoutDirection = LocalLayoutDirection.current
     // Flow 10: scanning paper covers the app until the pages are saved or thrown away.
+    androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.lumen.shell.LocalLumenShell provides lumenShell) {
     org.inkstead.app.scan.ScanHost(
         repository = repository,
         currentFolder = { currentFolder },
@@ -1376,6 +1419,7 @@ private fun AppFrameBody(
         }
     }
     if (screen == AppScreen.Base) switcher()
+    }
     }
 }
 
@@ -1494,7 +1538,7 @@ private fun upFrom(place: Place, root: Place): Place =
     }
 
 @Composable
-private fun placeTitle(place: Place): String = when (place) {
+internal fun placeTitle(place: Place): String = when (place) {
     Place.Home -> stringResource(R.string.notes)
     is Place.Folder -> if (place.path.isEmpty()) stringResource(R.string.all_notes) else LibraryPaths.fileName(place.path)
     is Place.Tag -> isolate("#" + place.tag)

@@ -41,7 +41,8 @@ Everything together stays under 5 MB.
 ## What a report holds
 
 App version, channel (`appstore`, `testflight`, `play`, `fdroid`,
-`appgallery`, `dev`), OS and version, device model, total memory, the kind
+`appgallery`, `github`, `dev`; on Android the store that installed the app,
+since one build serves them all), OS and version, device model, total memory, the kind
 (`rust-panic`, `swift-exception`, `signal`, `metrickit`, `kotlin-exception`,
 `exit-info`, `anr`, `arkts-error`, `app-crash`, `app-freeze`), the exception
 type and message, up to 120 stack frames, the binaries those frames point into
@@ -166,7 +167,7 @@ outside the repository, for as long as that version is in use:
 | Platform | Script | Kept |
 |---|---|---|
 | iPad | `apple/scripts/collect-symbols.sh <archive>` | every `.dSYM` of the archive (app with the core inside, widgets) and their UUIDs |
-| Android | `android/scripts/collect-symbols.sh play` (or `fdroid`) after `assembleRelease` | R8's `mapping.txt`, the native libraries before stripping, `native-debug-symbols.zip` |
+| Android | `android/scripts/collect-symbols.sh` after `assembleRelease` (one build for every store) | R8's `mapping.txt`, the native libraries before stripping, `native-debug-symbols.zip` |
 | HarmonyOS | `harmony/scripts/collect-symbols.sh` after `assembleHap` | hvigor's `sourceMaps.map` (ArkTS), `libinkstead_ohos.so` before stripping |
 
 The core's frames get file and line only when it was built with line tables
@@ -260,9 +261,12 @@ store's form:
   (how the app performs); encrypted in transit (the built-in server is
   HTTPS); deletion: reports can be deleted on the device before they go,
   and the server keeps them 90 days with nothing to tie one to a person.
-  The F-Droid build has no built-in server (its build sets no
-  `INKSTEAD_CRASH_DSN`): email or the person's own server only, and no
-  anti-feature applies.
+  Android ships one build for every store (PLT-03); the server is built in
+  only when the core is built with `INKSTEAD_CRASH_DSN`. F-Droid builds the
+  same source itself, so whether its APK has the built-in server depends on
+  its recipe setting that variable; without it, email or the person's own
+  server only. The crash server is open source, so no anti-feature applies
+  either way. The report's channel names the installing store.
 - Huawei AppGallery: in the app's privacy information, crash logs and
   freeze logs collected, optional, not shared, no third-party SDK (not the
   AGC Crash service); the privacy statement names them. No permission

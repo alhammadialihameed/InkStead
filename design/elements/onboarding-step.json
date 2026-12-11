@@ -33,8 +33,8 @@
     "onboarding-step-quiet": "accent",
     "onboarding-step-dot": "outline-strong",
     "onboarding-step-dot-now": "accent",
-    "onboarding-step-primary-fill": "accent",
-    "onboarding-step-primary-label": "on-accent",
+    "onboarding-step-primary-fill": "accent-fill",
+    "onboarding-step-primary-label": "on-accent-fill",
     "onboarding-step-disabled-fill": "surface-sunken",
     "onboarding-step-disabled-label": "on-surface-disabled",
     "onboarding-step-focus": "focus-ring"

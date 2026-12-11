@@ -19,6 +19,7 @@ class LumenFlagsTest {
     @After
     fun reset() {
         LumenFlags.allForThisRun = false
+        LumenFlags.onForThisRun = emptySet()
     }
 
     @Test
@@ -79,5 +80,22 @@ class LumenFlagsTest {
         assertTrue(store.isEmpty())
         val release = flags(debug = false)
         for (area in LumenArea.entries) assertFalse(area.name, release.isOn(area))
+    }
+
+    @Test
+    fun theOnExtraNamesAreasForOneDebugRun() {
+        assertEquals(setOf(LumenArea.Shell, LumenArea.Today), LumenFlags.areasIn("shell, lumen.today"))
+        assertEquals(setOf(LumenArea.ExtraPlaces), LumenFlags.areasIn("EXTRAPLACES,nothing,"))
+        assertTrue(LumenFlags.areasIn(null).isEmpty())
+        LumenFlags.onForThisRun = LumenFlags.areasIn("shell")
+        val debug = flags(debug = true)
+        assertTrue(debug.shell)
+        assertFalse(debug.library)
+        // The Lumen shell alone hides the extra places: what testers see.
+        assertFalse(debug.showsExtraPlaces)
+        assertTrue(store.isEmpty())
+        val release = flags(debug = false)
+        assertFalse(release.shell)
+        assertTrue(release.showsExtraPlaces)
     }
 }

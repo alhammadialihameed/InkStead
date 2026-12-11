@@ -7,6 +7,10 @@ import UIKit
 /// library and where it lives, and opens a menu of the libraries, with a check by the open one, then Add library…,
 /// Share library… (People in a shared library; decision 11 took it out of the rows) and Manage libraries….
 struct SidebarCollabBlock: View {
+    /// The Lumen sidebar's one header (board `sb-libbtn`): the brand tile (30, radius 9), the open library's name in
+    /// bold 17 and a chevron, without the place line; the same menu.
+    var lumenHeader = false
+
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
 
@@ -59,7 +63,7 @@ struct SidebarCollabBlock: View {
                 .accessibilityIdentifier("libraries.manage")
             }
         } label: {
-            row
+            if lumenHeader { lumenRow } else { row }
         }
         .accessibilityLabel(Text(verbatim: CLB.tr("Libraries")))
         .accessibilityValue(Text(verbatim: openName + ", " + openPlace))
@@ -94,6 +98,38 @@ struct SidebarCollabBlock: View {
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+    }
+
+    /// The Lumen header: the brand tile for the own library (people for a shared one), the name, the join requests
+    /// and a chevron down. It sits in the sidebar's bar, which grows only so far.
+    private var lumenRow: some View {
+        HStack(spacing: 10) {
+            if store.isOwnLibraryOpen {
+                LumenBrandTile(side: 30, radius: 9)
+            } else {
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.accentContainer))
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: openName)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+            if AppLockController.shared.allowsSensitiveUI, !store.joinRequests.isEmpty {
+                InkBadge(Text(store.joinRequests.count, format: .number), kind: .count)
+            }
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: Tokens.Size.hitTarget)
+        .fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .contentShape(Rectangle())
     }
 
     /// A library in the menu: its name over where it lives, a check by the open one.

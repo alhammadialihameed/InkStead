@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Double-tap Apple Pencil:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النقر المزدوج على Apple Pencil:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double-tap Apple Pencil:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubbeltik op Apple Pencil:"
+          }
+        }
+      }
+    },
     "How should your devices sync?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20,6 +43,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoe moeten je apparaten synchroniseren?"
+          }
+        }
+      }
+    },
+    "Inkstead keeps your library as a normal folder. You can move it later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحفظ Inkstead مكتبتك كمجلد عادي. يمكنك نقلها لاحقًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead keeps your library as a normal folder. You can move it later."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead bewaart je bibliotheek als een gewone map. Je kunt hem later verplaatsen."
           }
         }
       }
@@ -47,6 +93,98 @@
         }
       }
     },
+    "On this iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على هذا الآيباد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this iPad"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op deze iPad"
+          }
+        }
+      }
+    },
+    "On this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على هذا الآيفون"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this iPhone"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op deze iPhone"
+          }
+        }
+      }
+    },
+    "Only this iPad. Change it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الآيباد فقط. غيّر ذلك من الإعدادات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this iPad. Change it in Settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen deze iPad. Wijzig het in Instellingen."
+          }
+        }
+      }
+    },
+    "Only this iPhone. Change it in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الآيفون فقط. غيّر ذلك من الإعدادات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this iPhone. Change it in Settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen deze iPhone. Wijzig het in Instellingen."
+          }
+        }
+      }
+    },
     "Start" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -66,6 +204,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beginnen"
+          }
+        }
+      }
+    },
+    "Try Apple Pencil below. Inkstead can suggest a hand from where your palm rests." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جرّب Apple Pencil أدناه. يمكن لـ Inkstead أن يقترح يدًا من موضع راحة كفك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Apple Pencil below. Inkstead can suggest a hand from where your palm rests."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probeer Apple Pencil hieronder. Inkstead kan een hand voorstellen op basis van waar je handpalm rust."
           }
         }
       }

@@ -82,8 +82,9 @@ interface MathSupport {
     fun parameters(exprs: List<String>, settings: MathSettings): List<String>
 
     /**
-     * True when [recognize] can read handwriting: the Play build, with ML Kit Digital Ink. The
-     * F-Droid build has no recognizer, so "Math" on a selection stays hidden there.
+     * True when [recognize] can read handwriting: with the downloaded math model, or a handwriting
+     * recognizer (none until the core engine comes, AUD-12). Without either, "Math" on a selection
+     * stays hidden.
      */
     val canRecognize: Boolean
 

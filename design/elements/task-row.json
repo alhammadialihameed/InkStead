@@ -27,8 +27,8 @@
   },
   "tokens": {
     "task-row-box-edge": "outline-strong",
-    "task-row-box-on": "accent",
-    "task-row-check": "on-accent",
+    "task-row-box-on": "accent-fill",
+    "task-row-check": "on-accent-fill",
     "task-row-title": "on-surface",
     "task-row-title-done": "on-surface-muted",
     "task-row-meta": "on-surface-muted",

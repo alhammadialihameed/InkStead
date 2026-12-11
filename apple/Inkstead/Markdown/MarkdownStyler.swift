@@ -43,6 +43,8 @@ struct MarkdownTheme {
     /// The note's own font (UI-27, its `font` property): a built-in name or a kept catalog font's id; nil keeps
     /// the reading font.
     var bodyFamily: String?
+    /// Lumen (LumenFlags.markdown): checked tasks are struck through in the muted colour, as the board draws them.
+    var strikesDoneTasks = false
 
     init(colors: Tokens.Color, scale: CGFloat = 1, dark: Bool = false) {
         isDark = dark
@@ -120,6 +122,14 @@ struct InlineMathPlacement: Equatable {
 /// every marker; live mode fades the markers (`syntax` spans) on every line
 /// except the one with the cursor, like Obsidian's live preview.
 enum MarkdownStyler {
+    /// The words of a checked task: its span less the `[x]` box and the space after it, to the end of the line.
+    static func doneTaskWords(_ span: NSRange, in text: NSString) -> NSRange {
+        let start = min(span.location + 4, NSMaxRange(span))
+        var end = NSMaxRange(span)
+        while end > start, let scalar = Unicode.Scalar(text.character(at: end - 1)), CharacterSet.newlines.contains(scalar) { end -= 1 }
+        return NSRange(location: start, length: max(0, end - start))
+    }
+
     /// Styles the whole text. With `blocks`, the rich blocks of M6 get their
     /// decorations too; the returned ranges are hidden under overlay views or
     /// a folded callout and stay hidden on cursor moves.
@@ -274,6 +284,13 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
         case .taskDone:
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+            if theme.strikesDoneTasks {
+                let words = doneTaskWords(range, in: storage.string as NSString)
+                if words.length > 0 {
+                    storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: words)
+                    storage.addAttribute(.strikethroughColor, value: theme.muted, range: words)
+                }
+            }
         case .link, .url, .wikilink, .embed:
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
             storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)

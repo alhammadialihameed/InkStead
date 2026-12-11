@@ -19,15 +19,31 @@ struct LockScreen<Footer: View>: View {
     @State private var isBusy = false
     @State private var error: String?
     @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .title) private var tile: CGFloat = 72
+
+    /// Lumen (LumenFlags.settings): the app lock's lock tile (design/elements/app-lock.json, Lock tile). Only the
+    /// picture changes; the field, the check and what shows are the same.
+    private var lumen: Bool { LumenFlags.shared.settings }
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.s4) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(colors.accent)
-                .frame(width: 72, height: 72)
-                .background(Circle().fill(colors.accentContainer))
-                .accessibilityHidden(true)
+            if lumen {
+                let shape = RoundedRectangle(cornerRadius: tile * 21 / 76, style: .continuous)
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(AppLockTokens.icon(colors))
+                    .frame(width: tile, height: tile)
+                    .background(shape.fill(AppLockTokens.tile(colors)))
+                    .overlay(shape.strokeBorder(AppLockTokens.tileEdge(colors), lineWidth: 1))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(colors.accentContainer))
+                    .accessibilityHidden(true)
+            }
             Text(verbatim: title)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)

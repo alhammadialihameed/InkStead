@@ -19,8 +19,8 @@
   },
   "tokens": {
     "checkbox-edge": "outline-strong",
-    "checkbox-box-on": "accent",
-    "checkbox-check": "on-accent",
+    "checkbox-box-on": "accent-fill",
+    "checkbox-check": "on-accent-fill",
     "checkbox-mark": "accent",
     "checkbox-label": "on-surface",
     "checkbox-label-done": "on-surface-muted",

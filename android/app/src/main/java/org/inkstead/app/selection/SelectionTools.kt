@@ -11,8 +11,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 // (#864) and HarmonyOS (#890). The lasso reads the handwriting on the device first (as Ask does); the text menus of
 // Markdown notes and text boxes add the three after the system's own items. SelectionToolsHost shows what was asked.
 //
-// Privacy: nothing leaves the device without a yes. Translation runs on the device (ML Kit, Play build) or in the
-// person's own translation app; Search the web always asks first, then hands only the selected text to the person's
+// Privacy: nothing leaves the device without a yes. Translation runs in the person's own translation app; Search the web always asks first, then hands only the selected text to the person's
 // own search app.
 
 enum class SelectionTool { LookUp, Translate, SearchWeb }
@@ -67,20 +66,18 @@ object SelectionText {
 }
 
 /** The labels of the text menu's items, read once in composition. */
-class SelectionMenuLabels(val lookUp: String, val translate: String, val searchWeb: String)
+class SelectionMenuLabels(val lookUp: String, val searchWeb: String)
 
 private object LookUpKey
-private object TranslateKey
 private object SearchWebKey
 
 /**
  * The text menu of a Markdown note or a text box: after the system's own items (Copy, Paste and the apps that act on
- * text, a translator among them), Look up, Translate (when this build translates on the device) and Search the web,
- * which asks first. [selected] is read when the menu opens.
+ * text, a translator among them, which is how text is translated here), Look up and Search the web, which asks first.
+ * [selected] is read when the menu opens.
  */
 fun Modifier.selectionTools(
     labels: SelectionMenuLabels,
-    translates: Boolean,
     selected: () -> String,
     onCall: (SelectionTool, String) -> Unit,
 ): Modifier = appendTextContextMenuComponents {
@@ -91,12 +88,6 @@ fun Modifier.selectionTools(
             item(LookUpKey, labels.lookUp) {
                 close()
                 onCall(SelectionTool.LookUp, SelectionText.clean(raw, SelectionText.MAX_SEARCH))
-            }
-        }
-        if (translates) {
-            item(TranslateKey, labels.translate) {
-                close()
-                onCall(SelectionTool.Translate, SelectionText.clean(raw, SelectionText.MAX_TRANSLATE))
             }
         }
         item(SearchWebKey, labels.searchWeb) {

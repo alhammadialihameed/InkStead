@@ -88,8 +88,8 @@ When the top-level `engine` differs between pages (for example after "Recognize 
 | `engine` | Where |
 |---|---|
 | `apple-vision` | iPad, Vision `VNRecognizeTextRequest` on the rasterized strokes |
-| `mlkit-digital-ink` | Android Play build, ML Kit Digital Ink on the stroke points |
-| `mlkit-text` | Android Play build, ML Kit Text Recognition v2 (OCR) |
+| `mlkit-digital-ink` | Android before 11 December 2026, ML Kit Digital Ink on the stroke points (no longer written: PLT-03; existing files stay valid) |
+| `mlkit-text` | Android before 11 December 2026, ML Kit Text Recognition v2 (OCR) (no longer written; existing files stay valid) |
 | `harmony-vision` | HarmonyOS, Core Vision Kit `textRecognition` |
 | `paddleocr` | Core engine, the same result on every platform |
 

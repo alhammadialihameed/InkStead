@@ -16,7 +16,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /**
  * QR codes for pairing (SYN-06), with ZXing's core library: plain Java, no Google Play
- * services, so it works on Huawei devices and in an F-Droid build. No Android imports.
+ * services, so it works on every device the one Android build reaches (PLT-03). No Android imports.
  */
 object QrCodes {
 
