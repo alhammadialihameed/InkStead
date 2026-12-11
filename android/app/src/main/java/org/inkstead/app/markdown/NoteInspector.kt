@@ -56,6 +56,8 @@ import org.inkstead.inkdesign.BacklinksTokens
 import org.inkstead.inkdesign.NoteInfoTokens
 import org.inkstead.inkdesign.InkTextField
 import org.inkstead.app.R
+import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.inkdesign.lumenCard
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -115,6 +117,7 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
     val ink = LocalInkColors.current
     // The heading the cursor is under is marked (`f3_md_outline`).
     val current = headings.lastOrNull { it.offset <= cursor }?.offset
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
     LazyColumn(modifier.testTag("outline")) {
         item { SectionLabel(stringResource(R.string.outline)) }
         if (headings.isEmpty()) {
@@ -131,6 +134,26 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
         }
         items(headings, key = { it.offset }) { h ->
             val here = h.offset == current
+            if (lumen) {
+                // Lumen: the heading under the caret on a soft pill, inset from the panel's edges.
+                Text(
+                    h.text,
+                    style = if (h.level == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                    color = if (here) ink.accent else ink.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (here) ink.tintSoft else androidx.compose.ui.graphics.Color.Transparent)
+                        .semantics { selected = here }
+                        .clickable(role = Role.Button) { onJump(h.offset) }
+                        .heightIn(min = 40.dp)
+                        .padding(start = (8 + (h.level - 1) * 14).dp, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s2),
+                )
+                return@items
+            }
             Text(
                 h.text,
                 style = if (h.level == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
@@ -160,7 +183,12 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(if (tab == InfoTab.Graph) R.string.graph else R.string.note_info),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                // Lumen: the panel's head in bold 18, as on the board.
+                style = if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                } else {
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                },
                 color = ink.onSurface,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
@@ -420,6 +448,16 @@ private fun AddPropertyDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
 /** A small capital label over a group. */
 @Composable
 private fun CapsLabel(text: String, modifier: Modifier = Modifier) {
+    if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
+        // Lumen (`pn-sec`): a quiet title in sentence case; no capitals and no letter spacing, which Arabic has not.
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = LocalInkColors.current.onSurfaceMuted,
+            modifier = modifier.padding(horizontal = 4.dp).padding(top = Spacing.s2).semantics { heading() },
+        )
+        return
+    }
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
@@ -432,6 +470,11 @@ private fun CapsLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun InfoCard(content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
+    if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
+        // Lumen: a white card on the panel's grouped canvas.
+        Column(Modifier.fillMaxWidth().lumenCard().padding(horizontal = 14.dp, vertical = 6.dp)) { content() }
+        return
+    }
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(14.dp),
@@ -505,11 +548,13 @@ private fun LazyListScope.refSection(
     }
     items(refs, key = { "$title:${it.sourcePath}:${it.line}" }) { ref ->
         val ink = LocalInkColors.current
+        val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
         Surface(
-            color = BacklinksTokens.card(ink),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, BacklinksTokens.cardEdge(ink)),
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(ref) }.testTag("ref-${ref.sourceTitle}"),
+            // Lumen: soft mention tiles, the card of the kit without an edge.
+            color = if (lumen) ink.surfaceRaised else BacklinksTokens.card(ink),
+            shape = RoundedCornerShape(if (lumen) LumenSurfaces.cardRadius else 12.dp),
+            border = if (lumen) null else BorderStroke(1.dp, BacklinksTokens.cardEdge(ink)),
+            modifier = Modifier.fillMaxWidth().then(if (lumen) Modifier.lumenCard() else Modifier).clickable(role = Role.Button) { onOpen(ref) }.testTag("ref-${ref.sourceTitle}"),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {

@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// Review pictures of the Markdown editor with its Lumen chrome, as PNG files: a sample note live, with Note info, and
+/// in Reading. Runs only when SCREENSHOT_DIR is set (TEST_RUNNER_SCREENSHOT_DIR); SCREENSHOT_THEME (light, dark) and
+/// SCREENSHOT_LANGUAGE (en, ar) choose the look and name the files. English opens "The pendulum" (tasks, wiki-links,
+/// tags), Arabic opens "ملاحظات المحاضرة" (a wiki-link to an English note in an Arabic line, an Arabic tag).
+final class LumenMarkdownShotsUITests: XCTestCase {
+    private var outputDir: URL!
+    private var theme = "light"
+    private var language = "en"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        guard let dir = environment["SCREENSHOT_DIR"], !dir.isEmpty else {
+            throw XCTSkip("SCREENSHOT_DIR is not set: review pictures only")
+        }
+        outputDir = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+        theme = environment["SCREENSHOT_THEME"] ?? "light"
+        language = environment["SCREENSHOT_LANGUAGE"] ?? "en"
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    func testCaptureLumenMarkdown() throws {
+        // Portrait: a landscape iPad's screenshot comes out turned and cut (AccessibilityUITests.padOrientation).
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh(language: language)
+            + ["-markdown.editorMode", "advanced", "-lumen.markdown", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+
+        let title = language == "ar" ? "ملاحظات المحاضرة" : "The pendulum"
+        XCTAssertTrue(openNote(app, title), "\(title) is not in All notes")
+        XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
+        sleep(2)
+        try capture("1-live", app)
+        // Right to left, Undo comes first from the right edge and Redo after it (design review of #1116), as the
+        // bar's order mirrors; the arrows mirror with it (`arrow.uturn.backward` points to the right).
+        let undo = app.buttons["markdown.undo"].firstMatch, redo = app.buttons["markdown.redo"].firstMatch
+        if language == "ar", undo.exists, redo.exists {
+            XCTAssertGreaterThan(undo.frame.minX, redo.frame.minX, "Undo is not on Redo's right in Arabic")
+        }
+
+        let info = app.buttons["markdown.info"].firstMatch
+        info.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["markdown.infoPanel"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        try capture("2-info", app)
+        // Closed again: Done on a phone's sheet, the same button beside the text on an iPad.
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'markdown.info.done' OR identifier == 'sheet.done'")).firstMatch
+        if done.exists { done.tap() } else if info.isHittable { info.tap() } else { app.swipeDown(velocity: .fast) }
+        sleep(1)
+
+        let reading = language == "ar" ? "القراءة" : "Reading"
+        // The views: a track with Reading in it, or a menu (the Lumen bar, a phone's More) that lists it once open.
+        let views = app.descendants(matching: .any).matching(identifier: "markdown.mode").firstMatch
+        let item = app.buttons[reading].firstMatch
+        if views.waitForExistence(timeout: 3), views.buttons[reading].firstMatch.exists {
+            views.buttons[reading].firstMatch.tap()
+        } else {
+            if views.exists, views.isHittable { views.tap() } else { app.buttons["markdown.more"].firstMatch.tap() }
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no Reading")
+            item.tap()
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["markdown.reading"].firstMatch.waitForExistence(timeout: 10))
+        sleep(2)
+        try capture("3-reading", app)
+    }
+
+    /// Opens the note whose tile's name starts with `title` from All notes, scrolling the grid.
+    @MainActor
+    private func openNote(_ app: XCUIApplication, _ title: String) -> Bool {
+        LibraryTestSteps.showAllNotes(app)
+        let tile = app.buttons.matching(NSPredicate(format: "identifier == 'library.note' AND label BEGINSWITH %@", title)).firstMatch
+        let grid = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
+        for _ in 0..<10 where !(tile.waitForExistence(timeout: 2) && tile.isHittable) {
+            if grid.exists { grid.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        }
+        guard tile.exists, tile.isHittable else { return false }
+        tile.tap()
+        return true
+    }
+
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) throws {
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let look = language == "ar" ? "ar-\(theme)" : theme
+        let file = outputDir.appendingPathComponent("\(device)-\(look)-\(name).png")
+        try app.screenshot().pngRepresentation.write(to: file)
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_md_where">%1$s · %2$s</string>
+    <string name="lumen_md_empty_text">Begin met typen. Typ / voor blokken: tabel, wiskunde, code, diagram, handschrift.</string>
+    <string name="lumen_md_empty_text_simple">Begin met typen. Met de balk hieronder voeg je lijsten, checklists, foto\'s en handschrift toe.</string>
+    <string name="lumen_md_start_writing">Begin met schrijven</string>
+    <string name="lumen_md_use_template">Sjabloon gebruiken</string>
+    <string name="lumen_md_hide_keyboard">Toetsenbord verbergen</string>
+</resources>

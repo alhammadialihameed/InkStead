@@ -348,7 +348,7 @@ internal fun ThemeCards(selected: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
 
 /** A page with a few written lines, in the colors of [choice]; Match system shows both halves. */
 @Composable
-private fun ThemePreview(choice: ThemeChoice, modifier: Modifier) {
+internal fun ThemePreview(choice: ThemeChoice, modifier: Modifier) {
     val light = InkTokens.light
     val dark = InkTokens.dark
     Canvas(modifier.semantics { contentDescription = "" }) {

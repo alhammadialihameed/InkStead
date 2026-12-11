@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen Markdown editor (lumen/markdown): the line under the title, the empty note and the formatting bar. -->
+<resources>
+    <!-- Under the note's title: its folder, then the open view ("Thesis · Live"). -->
+    <string name="lumen_md_where">%1$s · %2$s</string>
+    <string name="lumen_md_empty_text">Start typing. Type / for blocks: table, math, code, diagram, handwriting.</string>
+    <string name="lumen_md_empty_text_simple">Start typing. The bar below adds lists, checklists, photos and handwriting.</string>
+    <string name="lumen_md_start_writing">Start writing</string>
+    <string name="lumen_md_use_template">Use a template</string>
+    <string name="lumen_md_hide_keyboard">Hide keyboard</string>
+</resources>
