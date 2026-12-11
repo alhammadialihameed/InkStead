@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_lib_kind_all">الكل</string>
+    <string name="lumen_lib_kind_notebooks">الدفاتر</string>
+    <string name="lumen_lib_kind_notes">الملاحظات</string>
+    <string name="lumen_lib_kind_pdfs">ملفات PDF</string>
+    <string name="lumen_lib_kind_books">الكتب</string>
+    <string name="lumen_lib_kind_images">الصور</string>
+    <string name="lumen_lib_kind_folders">المجلدات</string>
+    <string name="lumen_lib_kind_files">ملفات أخرى</string>
+    <string name="lumen_lib_everything_else">كل ما عدا ذلك</string>
+    <string name="lumen_lib_badge_locked">مقفل</string>
+    <string name="lumen_lib_done_selecting">إنهاء التحديد</string>
+</resources>

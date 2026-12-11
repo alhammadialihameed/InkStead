@@ -75,6 +75,17 @@ object TemplateGallery {
         return lines.drop(close + 1)
     }
 
+    /**
+     * The picker's preview line: the template's first [lines] lines with its fields ({{date:MMM D}}, {{cursor}}) left
+     * out, as a note made from it would never show them raw. A line that was only fields and Markdown marks is dropped.
+     */
+    fun plainPreview(source: String, lines: Int = 3): String =
+        body(source).asSequence()
+            .map { it.replace(Regex("\\{\\{[^}]*\\}\\}"), "").replace(Regex("\\s+"), " ").trim() }
+            .filter { line -> line.isNotEmpty() && line.any { it.isLetterOrDigit() } }
+            .take(lines)
+            .joinToString(" · ")
+
     /** The card's one line: the template's headings ("Goal, Method, Data"), else its first line. */
     fun summary(source: String): String {
         val lines = body(source).map { it.trim() }.filter { it.isNotEmpty() }
