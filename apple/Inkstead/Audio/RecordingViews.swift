@@ -152,7 +152,8 @@ struct RecordingCard: View {
                 PulsingDot(color: colors.danger, size: 10, pulses: !recorder.isPaused)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(audio: "Recording")
-                        .font(.subheadline.weight(.semibold))
+                        // Lumen: the card's head, bold 17 (board voice `rec`).
+                        .font(LumenVoice.isOn ? .headline.weight(.bold) : .subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .accessibilityAddTraits(.isHeader)
                     Text(verbatim: RecordingCopy.state(recorder))
@@ -163,6 +164,10 @@ struct RecordingCard: View {
                 }
                 Spacer(minLength: 0)
                 InkIconButton(Text(audio: "Hide"), systemImage: "chevron.up", action: onClose)
+            }
+            // Lumen: the live level in the tint over the time and the timeline (board `livewave`).
+            if LumenVoice.isOn {
+                LumenLiveWave(levels: recorder.levels, paused: recorder.isPaused)
             }
             InkRecordingCard(
                 time: Text(verbatim: AudioTime.clock(recorder.elapsedMs)),
@@ -266,9 +271,14 @@ struct PhoneRecordingBar: View {
                     HStack(spacing: Tokens.Spacing.s2) {
                         PulsingDot(color: colors.danger, size: 8, pulses: !recorder.isPaused)
                         Text(verbatim: AudioTime.clock(recorder.elapsedMs))
-                            .font(.subheadline.weight(.semibold))
+                            .font(LumenVoice.isOn ? .headline.weight(.semibold) : .subheadline.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(colors.onSurface)
+                        // Lumen: the last moments of the level beside the time.
+                        if LumenVoice.isOn {
+                            LumenLiveWave(levels: Array(recorder.levels.suffix(12)), paused: recorder.isPaused, height: 22)
+                                .frame(width: 12 * 5)
+                        }
                     }
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
@@ -300,12 +310,29 @@ struct PhoneRecordingBar: View {
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .padding(.vertical, Tokens.Spacing.s1)
-            .background(Capsule().fill(colors.surfaceRaised))
-            .overlay(Capsule().strokeBorder(colors.outlineStrong))
+            .modifier(RecordingBarSurface())
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(audio: "Recording controls"))
         .accessibilityIdentifier("audio.bar")
+    }
+}
+
+/// The phone's recording bar surface: Lumen glass on a capsule (solid where glass gives way), else the raised capsule
+/// with its edge.
+private struct RecordingBarSurface: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenVoice.isOn {
+            content
+                .frame(minHeight: 56)
+                .lumenGlass(in: Capsule())
+        } else {
+            content
+                .background(Capsule().fill(colors.surfaceRaised))
+                .overlay(Capsule().strokeBorder(colors.outlineStrong))
+        }
     }
 }
