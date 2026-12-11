@@ -14,6 +14,8 @@ struct NotesHomeView: View {
     /// What the details asked for, done once their sheet is gone.
     @State private var afterSyncDetails: (() -> Void)?
     @State private var showsAddDevice = false
+    /// Lumen (LumenFlags.library, off by default): the places on coloured tiles on the grouped canvas.
+    @State private var flags = LumenFlags.shared
 
     var body: some View {
         List {
@@ -47,7 +49,7 @@ struct NotesHomeView: View {
                 // M9: pinned notes, notebooks, files and folders.
                 row(.pinned)
                 NavigationLink(value: LibraryRoute.folder("")) {
-                    Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
+                    label(.allNotes)
                 }
                 .accessibilityIdentifier("notes.allNotes")
                 row(.tags)
@@ -88,7 +90,7 @@ struct NotesHomeView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(colors.surface)
+        .background(flags.library ? colors.surfaceGrouped : colors.surface)
         .navigationTitle(Text("Notes"))
         .toolbar {
             // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`).
@@ -142,8 +144,22 @@ struct NotesHomeView: View {
 
     private func row(_ section: LibrarySection) -> some View {
         NavigationLink(value: LibraryRoute.section(section)) {
-            Label(section.title, systemImage: section.systemImage)
+            label(section)
         }
         .accessibilityIdentifier("notes.\(section.rawValue)")
+    }
+
+    /// A place's name and symbol: on its coloured tile with Lumen, the plain symbol otherwise.
+    @ViewBuilder
+    private func label(_ section: LibrarySection) -> some View {
+        if flags.library {
+            Label {
+                Text(section.title)
+            } icon: {
+                LumenPlaceIcon(systemImage: section.systemImage, fill: LumenPlaceIcon.fill(for: section))
+            }
+        } else {
+            Label(section.title, systemImage: section.systemImage)
+        }
     }
 }

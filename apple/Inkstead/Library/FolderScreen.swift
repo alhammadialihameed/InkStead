@@ -126,6 +126,10 @@ struct FolderScreen: View {
     /// The open picker is for a vault or archive, not for files; kept until
     /// its result arrives, after the picker clears its flags.
     @State private var pickerIsExchange = false
+    /// Lumen (LumenFlags.library, off by default): the same screen in the Lumen design.
+    @State private var flags = LumenFlags.shared
+    /// Lumen: the kind chips' choice.
+    @State private var kind: LumenKind = .all
 
     init(path: String) {
         self.path = path
@@ -141,8 +145,23 @@ struct FolderScreen: View {
     @ScaledMetric(relativeTo: .subheadline) private var tileScale: CGFloat = 1
 
     private var columns: [GridItem] {
+        if isLumen {
+            // Lumen: 130 pt tiles on an iPad, 104 on an iPhone, growing with the text size as before.
+            let minimum = LumenTileMetrics.width(isCompact: sizeClass == .compact) * min(max(tileScale, 1), 2.2)
+            return [GridItem(.adaptive(minimum: minimum, maximum: minimum * 1.2), spacing: Tokens.Spacing.s5, alignment: .top)]
+        }
         let minimum = PhoneLayout.tileMinimum(isCompact: sizeClass == .compact) * min(max(tileScale, 1), 2.2)
         return [GridItem(.adaptive(minimum: minimum, maximum: max(180, minimum)), spacing: Tokens.Spacing.s6, alignment: .top)]
+    }
+
+    private var isLumen: Bool { flags.library }
+
+    /// Lumen on an iPad: the place's own large heading, with the bar's title inline.
+    private var showsPlaceHeading: Bool { isLumen && sizeClass != .compact }
+
+    /// What the grid or list shows: everything, or with Lumen only the chosen kind (folders always).
+    private func shown(_ entries: [LibraryEntry]) -> [LibraryEntry] {
+        isLumen ? entries.filter(kind.matches) : entries
     }
 
     var body: some View {
@@ -151,7 +170,7 @@ struct FolderScreen: View {
             .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
             // All notes says its name in the heading over the items, with the count: a large title said it twice.
-            .navigationBarTitleDisplayMode(path.isEmpty ? .inline : .automatic)
+            .navigationBarTitleDisplayMode(path.isEmpty || showsPlaceHeading ? .inline : .automatic)
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
             // person's own Save).
@@ -299,9 +318,18 @@ struct FolderScreen: View {
                         .listRowBackground(colors.surface)
                         .listRowSeparator(.hidden)
                 }
-                ForEach(items) { entry in
+                if isLumen, isLoaded, !items.isEmpty, shown(items).isEmpty {
+                    LumenNothingOfKind { kind = .all }
+                        .listRowBackground(colors.surface)
+                        .listRowSeparator(.hidden)
+                }
+                ForEach(shown(items)) { entry in
                     InkTapArea(inList: true) { activate(entry) } label: {
-                        EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
+                        if isLumen {
+                            LumenEntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
+                        } else {
+                            EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
+                        }
                     }
                     .listRowBackground(colors.surface)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -327,7 +355,10 @@ struct FolderScreen: View {
                         folderSection
                     }
                     if !notes.isEmpty || (path.isEmpty && !items.isEmpty) { sectionHeading }
-                    grid(path.isEmpty ? items : notes)
+                    if isLumen, !notes.isEmpty, shown(notes).isEmpty {
+                        LumenNothingOfKind { kind = .all }
+                    }
+                    grid(shown(path.isEmpty ? items : notes))
                 }
                 .padding(Tokens.Spacing.s6)
             }
@@ -341,7 +372,7 @@ struct FolderScreen: View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
             ForEach(entries) { entry in
                 InkTapArea { activate(entry) } label: {
-                    EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                    tile(entry)
                 }
                 .contextMenu { menu(for: entry) }
                 .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
@@ -352,19 +383,33 @@ struct FolderScreen: View {
         }
     }
 
+    /// A grid tile: the Lumen one with the flag, the classic one otherwise.
+    @ViewBuilder
+    private func tile(_ entry: LibraryEntry) -> some View {
+        if isLumen {
+            LumenEntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+        } else {
+            EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+        }
+    }
+
     /// "Folders": the subfolders and a dashed New folder tile.
     private var folderSection: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                Text("Folders").font(.headline).foregroundStyle(colors.onSurface)
-                Text(subfolders.count, format: .number).font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+            if isLumen {
+                LumenSectionHeading(title: Text("Folders"), count: subfolders.count)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                    Text("Folders").font(.headline).foregroundStyle(colors.onSurface)
+                    Text(subfolders.count, format: .number).font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
                 ForEach(subfolders) { entry in
                     InkTapArea { activate(entry) } label: {
-                        EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                        tile(entry)
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
@@ -393,6 +438,9 @@ struct FolderScreen: View {
     @ViewBuilder
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            if showsPlaceHeading {
+                LumenPlaceHeading(title: Text(verbatim: title), line: placeLine)
+            }
             readyBanner
             aiCard
             // On an iPhone the back button and the title carry the path (flow 1 `folder-phone`).
@@ -400,7 +448,18 @@ struct FolderScreen: View {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
-            if path.isEmpty, !recents.isEmpty {
+            if path.isEmpty, !recents.isEmpty, isLumen {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                    LumenSectionHeading(title: Text("Recent")) {
+                        InkButton("Clear Recent", variant: .quiet) {
+                            RecentActivity.clear()
+                            recents = []
+                        }
+                        .accessibilityIdentifier("library.clearRecent")
+                    }
+                    RecentShelf(entries: recents, open: { store.open($0, from: title) }, lumen: true)
+                }
+            } else if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     HStack {
                         Text("Recent")
@@ -494,7 +553,41 @@ struct FolderScreen: View {
     /// Flow 1: "All notes  128" over the items, with the order beside it.
     /// At the accessibility text sizes the order goes under the heading (HIG: Typography, larger
     /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
+    @ViewBuilder
     private var sectionHeading: some View {
+        if showsPlaceHeading, path.isEmpty, recents.isEmpty {
+            // The place's large heading already says "All notes" and the count (board places/library): no second
+            // heading, only the chips and the order.
+            HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
+                LumenKindChips(entries: items, kind: $kind)
+                Spacer(minLength: 0)
+                sortMenu(lumen: true)
+            }
+        } else if isLumen {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                // Under the place's own heading the section says what it holds: "Everything else" after Recent.
+                LumenSectionHeading(title: path.isEmpty && !recents.isEmpty
+                                        ? Text(verbatim: LumenLibraryStrings.tr("Everything else"))
+                                        : (path.isEmpty && !showsPlaceHeading ? Text(verbatim: title) : Text("Items")),
+                                    count: path.isEmpty ? items.count : notes.count, identifier: "library.heading") {
+                    sortMenu(lumen: true)
+                }
+                LumenKindChips(entries: path.isEmpty ? items : notes, kind: $kind)
+            }
+        } else {
+            classicSectionHeading
+        }
+    }
+
+    /// The line under the iPad's large heading: how many items, and how many folders in a folder.
+    private var placeLine: Text {
+        if path.isEmpty || subfolders.isEmpty {
+            return Text("\(path.isEmpty ? items.count : notes.count) items")
+        }
+        return Text("\(notes.count) items") + Text(verbatim: " · ") + Text(verbatim: LumenLibraryStrings.tr("\(subfolders.count) folders"))
+    }
+
+    private var classicSectionHeading: some View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3))
@@ -518,38 +611,45 @@ struct FolderScreen: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("library.heading")
             if !stacked { Spacer() }
-            InkMenuButton {
-                InkPicker(selection: $options.sort.key, kind: .inline) {
-                    ForEach(SortKey.allCases) { key in
-                        Text(key.title).tag(key)
-                    }
-                } label: {
-                    Text("Sort by")
-                }
-                InkPicker(selection: $options.sort.ascending, kind: .inline) {
-                    ForEach(options.sort.key.directions) { direction in
-                        Text(direction.title).tag(direction.ascending)
-                    }
-                } label: {
-                    Text("Order")
-                }
-                InkToggle(isOn: $options.sort.foldersFirst, kind: .menuItem) {
-                    Text("Folders first")
+            sortMenu(lumen: false)
+        }
+    }
+
+    /// The order of the items: the field, its direction and Folders first. Lumen labels it in the muted colour with a
+    /// chevron ("Date edited ⌄", board places/library).
+    private func sortMenu(lumen: Bool) -> some View {
+        InkMenuButton {
+            InkPicker(selection: $options.sort.key, kind: .inline) {
+                ForEach(SortKey.allCases) { key in
+                    Text(key.title).tag(key)
                 }
             } label: {
-                HStack(spacing: Tokens.Spacing.s1) {
-                    Image(systemName: "arrow.up.arrow.down").font(.caption.weight(.semibold))
-                    Text(options.sort.key.headingTitle)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(colors.accent)
-                .fixedSize()
-                .frame(minHeight: Tokens.Size.hitTarget)
+                Text("Sort by")
             }
-            .accessibilityLabel(Text("Sort"))
-            .accessibilityValue(Text(options.sort.key.headingTitle))
-            .accessibilityIdentifier("library.sort")
+            InkPicker(selection: $options.sort.ascending, kind: .inline) {
+                ForEach(options.sort.key.directions) { direction in
+                    Text(direction.title).tag(direction.ascending)
+                }
+            } label: {
+                Text("Order")
+            }
+            InkToggle(isOn: $options.sort.foldersFirst, kind: .menuItem) {
+                Text("Folders first")
+            }
+        } label: {
+            HStack(spacing: Tokens.Spacing.s1) {
+                if !lumen { Image(systemName: "arrow.up.arrow.down").font(.caption.weight(.semibold)) }
+                Text(options.sort.key.headingTitle)
+                if lumen { Image(systemName: "chevron.down").font(.caption.weight(.semibold)) }
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(lumen ? colors.onSurfaceMuted : colors.accent)
+            .fixedSize()
+            .frame(minHeight: Tokens.Size.hitTarget)
         }
+        .accessibilityLabel(Text("Sort"))
+        .accessibilityValue(Text(options.sort.key.headingTitle))
+        .accessibilityIdentifier("library.sort")
     }
 
     /// Flow 1 `ready` (flow 11): after the first run, on top of the library home.
@@ -640,23 +740,35 @@ struct FolderScreen: View {
             .accessibilityIdentifier("new.recording")
         InkMenuItemButton { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
             .accessibilityIdentifier("new.folder")
-        InkMenuButton {
-            // Flow 10: scan paper into this folder.
-            InkMenuItemButton { store.startScan(in: path) } label: {
-                Label("Scan document", systemImage: "doc.viewfinder")
-            }
-            .accessibilityIdentifier("new.scan")
-            InkMenuItemButton { store.openImport(into: path) } label: { Label("Import…", systemImage: "square.and.arrow.down") }
-                .accessibilityIdentifier("new.import")
+        if isLumen {
+            // Lumen (board places/library): the other kinds in one list after a separator, not behind More.
             Divider()
-            NewCanvasItems(parent: path, origin: title, show: .planner)
-            KnowledgeNewMenuItems(parent: path)
-            InkMenuItemButton { savingWebPage = true } label: { Label("Web page", systemImage: "globe") }
-                .accessibilityIdentifier("new.webPage")
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
+            moreNewItems
+        } else {
+            InkMenuButton {
+                moreNewItems
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .accessibilityIdentifier("new.more")
         }
-        .accessibilityIdentifier("new.more")
+    }
+
+    /// New's other kinds: Scan document and Import… first, then the rest (owner list 7).
+    @ViewBuilder
+    private var moreNewItems: some View {
+        // Flow 10: scan paper into this folder.
+        InkMenuItemButton { store.startScan(in: path) } label: {
+            Label("Scan document", systemImage: "doc.viewfinder")
+        }
+        .accessibilityIdentifier("new.scan")
+        InkMenuItemButton { store.openImport(into: path) } label: { Label("Import…", systemImage: "square.and.arrow.down") }
+            .accessibilityIdentifier("new.import")
+        Divider()
+        NewCanvasItems(parent: path, origin: title, show: .planner)
+        KnowledgeNewMenuItems(parent: path)
+        InkMenuItemButton { savingWebPage = true } label: { Label("Web page", systemImage: "globe") }
+            .accessibilityIdentifier("new.webPage")
     }
 
     /// Import, with the .zip archive and the export on a long press.
@@ -725,7 +837,7 @@ struct FolderScreen: View {
     /// Open in New Window, Lock notebook, Share with people….
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
-        Section(entry.shownName) {
+        Section(isLumen ? "\(entry.shownName) · \(entry.kind.word)" : entry.shownName) {
             InkMenuItemButton { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
             if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
                 InkMenuItemButton { InksteadWindows.open(path: entry.path) } label: {

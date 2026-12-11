@@ -17,9 +17,15 @@ struct LibraryReadyBanner: View {
     }
 
     var body: some View {
-        InkBanner(.success, title: "Your library is ready.", message: message,
-                  actionLabel: Text("Got it"), action: onHide)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
-            .accessibilityIdentifier("library.ready")
+        // Lumen (LumenFlags.library, off by default): the same words as a card; the banner as it was otherwise.
+        if LumenFlags.shared.library {
+            LumenReadyCard(message: message, onHide: onHide)
+                .accessibilityIdentifier("library.ready")
+        } else {
+            InkBanner(.success, title: "Your library is ready.", message: message,
+                      actionLabel: Text("Got it"), action: onHide)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+                .accessibilityIdentifier("library.ready")
+        }
     }
 }
