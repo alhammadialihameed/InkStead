@@ -5,7 +5,7 @@ import XCTest
 @testable import Inkstead
 
 /// The Lumen Search place (`LumenFlags.search`): off by default with the classic place as it was, and with the flag on
-/// the page builds, the results arrive 35 ms apart (six at most), the query's words are marked in titles, and its
+/// the page builds, the results arrive one stagger token apart (six at most), the query's words are marked in titles, and its
 /// strings are translated.
 @MainActor
 final class LumenSearchTests: XCTestCase {
@@ -64,12 +64,12 @@ final class LumenSearchTests: XCTestCase {
 
     // MARK: Motion
 
-    func testResultsArrive35msApartAndOnlyTheFirstSixStagger() {
-        XCTAssertEqual(LumenSearchMotion.step, 0.035, accuracy: 0.0001)
+    func testResultsArriveOneStaggerApartAndOnlyTheFirstSixStagger() {
+        XCTAssertEqual(Tokens.Motion.stagger, 0.04, accuracy: 0.0001, "the design tokens' stagger")
         XCTAssertEqual(LumenSearchMotion.delay(0, .full), 0)
-        XCTAssertEqual(LumenSearchMotion.delay(1, .full), 0.035, accuracy: 0.0001)
-        XCTAssertEqual(LumenSearchMotion.delay(5, .full), 0.175, accuracy: 0.0001)
-        XCTAssertEqual(LumenSearchMotion.delay(9, .full), 0.175, accuracy: 0.0001, "the rest arrive with the sixth")
+        XCTAssertEqual(LumenSearchMotion.delay(1, .full), Tokens.Motion.stagger, accuracy: 0.0001)
+        XCTAssertEqual(LumenSearchMotion.delay(5, .full), 5 * Tokens.Motion.stagger, accuracy: 0.0001)
+        XCTAssertEqual(LumenSearchMotion.delay(9, .full), 5 * Tokens.Motion.stagger, accuracy: 0.0001, "the rest arrive with the sixth")
     }
 
     func testReduceMotionFadesTogetherAndEInkShowsAtOnce() {

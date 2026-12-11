@@ -19,17 +19,13 @@ enum LumenSearchStrings {
 
 // MARK: Motion
 
-/// How the results arrive (motion.js `mo-stagger`): each of the first six 35 ms after the one before it, from a blur to
-/// sharp with `standard`, the rest with the sixth. Reduce Motion: they fade in together in the 160 ms reduced-fade.
-/// E-ink: they are there at once.
+/// How the results arrive (motion.js `mo-stagger`): each of the first six one `stagger` token (40 ms) after the one
+/// before it, from a blur to sharp with `standard`, the rest with the sixth (`LumenMotion.staggerDelay`). Reduce Motion:
+/// they fade in together in the 160 ms reduced-fade. E-ink: they are there at once.
 enum LumenSearchMotion {
-    /// The step between two results; the search place's own, tighter than the 40 ms list stagger token.
-    static let step: TimeInterval = 0.035
-
-    /// How long result `index` (from 0) waits before it arrives.
+    /// How long result `index` (from 0) waits before it arrives: the design tokens' stagger, as every Lumen list.
     static func delay(_ index: Int, _ mode: LumenMotionMode) -> TimeInterval {
-        guard mode == .full, index > 0 else { return 0 }
-        return Double(min(index, LumenMotion.staggerLimit - 1)) * step
+        LumenMotion.staggerDelay(index, mode)
     }
 
     /// Results that turn up this long after their search finished (scrolled to later) show at once.

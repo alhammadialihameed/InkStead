@@ -42,7 +42,19 @@ final class LumenSearchUITests: XCTestCase {
     func testShotsDark() throws { try shots(name: "dark", ["-ui.theme", "dark"]) }
 
     @MainActor
-    func testShotsArabic() throws { try shots(name: "arabic", ["-ui.theme", "light"], language: "ar") }
+    func testShotsArabic() throws {
+        // The Arabic start pushes its language into the library's synced settings, and the next start without launch
+        // arguments (the unit tests' host app) would pull it back and stay in Arabic. Leave a library in English.
+        addTeardownBlock { @MainActor in
+            let app = XCUIApplication()
+            app.launchArguments += UITestLaunch.fresh(language: "en")
+            UITestLaunch.silenceLogs(app)
+            app.launch()
+            XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 20), "the English start did not finish")
+            app.terminate()
+        }
+        try shots(name: "arabic", ["-ui.theme", "light"], language: "ar")
+    }
 
     // MARK: Steps
 
