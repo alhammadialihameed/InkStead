@@ -319,6 +319,9 @@ struct AboutView: View {
                     Text("50 pages of handwriting, the same on every device, for checking scrolling, zooming and writing.")
                 }
             }
+            #if DEBUG
+            LumenDeveloperSection()
+            #endif
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")
                     .font(.footnote)

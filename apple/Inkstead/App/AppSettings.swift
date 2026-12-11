@@ -557,6 +557,22 @@ enum SyncedSetting {
     }
 }
 
+/// The keys of the Lumen redesign's flags (LumenFlags.swift), one per area. They stay on this device and never sync:
+/// a tester turns an area on for one iPad, not for every device of theirs. LumenFlags reads them from what the app
+/// saved, never from a launch argument.
+enum LumenFlagKey {
+    static let shell = "lumen.shell"
+    static let firstRun = "lumen.firstRun"
+    static let library = "lumen.library"
+    static let today = "lumen.today"
+    static let search = "lumen.search"
+    static let markdown = "lumen.markdown"
+    static let settings = "lumen.settings"
+    static let notebook = "lumen.notebook"
+    static let pdf = "lumen.pdf"
+    static let extraPlaces = "lumen.extraPlaces"
+}
+
 /// Localized strings for code that needs a `String` rather than a `Text`
 /// (toasts, accessibility labels, UIKit). Follows the in-app language.
 enum L10n {
