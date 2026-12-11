@@ -32,6 +32,9 @@ struct NoteGraphPanel: View {
                     colors.surfaceSunken
                     if let graph {
                         canvas(graph, size: geometry.size)
+                            // The graph is a picture of places, not a line of reading: the edges (drawn) and the
+                            // nodes (placed) keep one direction, so right to left they still meet. Labels read RTL.
+                            .environment(\.layoutDirection, .leftToRight)
                     } else {
                         ProgressView()
                     }
