@@ -380,26 +380,15 @@ fun AppLockScreen(onUnlock: () -> Unit, onQuickNote: (() -> Unit)? = null) {
     }
 }
 
-/**
- * "Set a screen lock … for this phone (tablet, computer)": the same device form as "Only this phone so far" on the sync
- * page ([org.inkstead.app.library.AddDeviceWay.form]), so a phone isn't called a tablet.
- */
+/** "Set a screen lock … for this phone (tablet, computer)", from the device form the sync page uses too. */
 @Composable
-fun noScreenLockText(): String {
-    val context = LocalContext.current
-    val computer = remember(context) {
-        val pm = context.packageManager
-        pm.hasSystemFeature("android.hardware.type.pc") || pm.hasSystemFeature("org.chromium.arc.device_management")
-    }
-    val form = org.inkstead.app.library.AddDeviceWay.form(androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp, computer)
-    return stringResource(
-        when (form) {
-            org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.applock_no_screen_lock_phone
-            org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.applock_no_screen_lock
-            org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.applock_no_screen_lock_computer
-        },
-    )
-}
+fun noScreenLockText(): String = stringResource(
+    when (org.inkstead.app.library.deviceForm()) {
+        org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.applock_no_screen_lock_phone
+        org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.applock_no_screen_lock
+        org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.applock_no_screen_lock_computer
+    },
+)
 
 /**
  * The lock is its own window drawn behind the system bars, and a new window starts with light bar icons whatever the
