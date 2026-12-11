@@ -1321,13 +1321,12 @@ private struct ImportDuplicateSheet: View {
     }
 }
 
-/// The import sheet's header: solid in Lumen (LumenFlags.importer), as before otherwise.
+/// The import sheet's header: the shared Lumen sheet header (`lumenSolidHeader`) in Lumen (LumenFlags.importer), on the
+/// sheet's raised surface; as before otherwise.
 private struct LumenImportHeader: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
     func body(content: Content) -> some View {
-        if LumenImport.isOn {
-            content.modifier(LumenSolidSheetHeader())
-        } else {
-            content
-        }
+        content.lumenSolidHeader(LumenImport.isOn, background: colors.surfaceRaised)
     }
 }

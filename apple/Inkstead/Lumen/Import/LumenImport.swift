@@ -67,18 +67,6 @@ struct LumenImportBannerArt: View {
     }
 }
 
-/// A sheet's navigation bar on a solid surface, so the scrolled list never shows through the title. Glass is for
-/// controls, not for a header over content.
-struct LumenSolidSheetHeader: ViewModifier {
-    @Environment(\.inkColors) private var colors
-
-    func body(content: Content) -> some View {
-        content
-            .toolbarBackground(colors.surfaceRaised, for: .navigationBar)
-            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-    }
-}
-
 /// The fixed colours of the Import board's source tiles (category colours with a white symbol, the same in every
 /// theme), by the board's own source.
 enum LumenImportArt {
