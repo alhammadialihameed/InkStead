@@ -7,6 +7,9 @@ import SwiftUI
 /// while the stroke fades. Still, as the plain `BrandMark`, with Reduce Motion and in e-ink mode, and once drawn.
 /// Decoration: hidden from VoiceOver, like `BrandMark`.
 struct LumenInkMark: View {
+    /// On the brand tile (`LumenBrandTile`) the arch is the icon's white; elsewhere the accent.
+    var onTile = false
+
     @Environment(\.inkColors) private var colors
     @State private var start = Date()
     @State private var drawn = false
@@ -18,7 +21,7 @@ struct LumenInkMark: View {
 
     var body: some View {
         if drawn || InkMotion.lumenMode != .full {
-            BrandMark()
+            if onTile { LumenBrandArch() } else { BrandMark() }
         } else {
             TimelineView(.animation) { context in
                 let elapsed = context.date.timeIntervalSince(start)
@@ -40,10 +43,10 @@ struct LumenInkMark: View {
             ZStack {
                 LumenMarkOutline()
                     .trim(from: 0, to: stroke)
-                    .stroke(colors.accent, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+                    .stroke(archColor, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
                     .opacity(1 - fill)
                 LumenMarkArch()
-                    .fill(colors.accent, style: FillStyle(eoFill: true))
+                    .fill(archColor, style: FillStyle(eoFill: true))
                     .opacity(fill)
                 LumenMarkDoor()
                     .fill(Tokens.Ink.hlYellow)
@@ -51,6 +54,8 @@ struct LumenInkMark: View {
             }
         }
     }
+
+    private var archColor: Color { onTile ? LumenBrandArt.arch : colors.accent }
 
     /// The share of the outline drawn after `elapsed` seconds, eased on `ease-emphasized`.
     static func strokeProgress(at elapsed: TimeInterval) -> Double {

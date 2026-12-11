@@ -8,11 +8,15 @@ import UIKit
 /// pen was seen, and what double-tapping the pen does.
 struct HandStep: View {
     let onContinue: () -> Void
+    /// The Lumen first run's Skip, a plain button under Continue (board FirstRun). The classic first run has its Skip
+    /// in the bar.
+    var onSkip: (() -> Void)?
     /// The Lumen first run's look (LumenFlags.firstRun): a centred title, larger hand cards and a taller strip. Off,
     /// the step is as it was.
     var lumen = false
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.self) private var environment
     @State private var hand = WritingHandSetting.shared.hand
     /// The hand the resting palm points to, before one is picked.
     @State private var guess: WritingHand?
@@ -34,9 +38,16 @@ struct HandStep: View {
                     .multilineTextAlignment(lumen ? .center : .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                // iPhone: no pen to try, a finger writes on the strip (hand-phone).
-                Text(Self.isPad ? "Try your pen below. Inkstead can suggest a hand from where your palm rests."
-                                : "Try it below with your finger.")
+                // iPhone: no pen to try, a finger writes on the strip (hand-phone). Lumen names Apple Pencil, the
+                // platform's word.
+                Group {
+                    if lumen, Self.isPad {
+                        Text(verbatim: LumenFirstRunStrings.tr("Try Apple Pencil below. Inkstead can suggest a hand from where your palm rests."))
+                    } else {
+                        Text(Self.isPad ? "Try your pen below. Inkstead can suggest a hand from where your palm rests."
+                                        : "Try it below with your finger.")
+                    }
+                }
                     .font(lumen ? .body : .subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(lumen ? .center : .leading)
@@ -60,20 +71,32 @@ struct HandStep: View {
                 if Self.isPad, !finger { doubleTapRow }
             }
             // The Button element's primary variant, which draws its own disabled colors (no opacity).
-            InkButton(action: onContinue) {
-                Text("Continue")
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: Tokens.Spacing.s2) {
+                InkButton(action: onContinue) {
+                    Text("Continue")
+                        .frame(maxWidth: .infinity)
+                }
+                // Lumen shows the right hand chosen until another is picked, as a hand not set works as right.
+                .disabled(hand == nil && !lumen)
+                .accessibilityHint(hand == nil && !lumen ? Text("Tap Left hand or Right hand first. Or Skip, which picks right.") : Text(verbatim: ""))
+                .accessibilityIdentifier("onboarding.handNext")
+                if let onSkip {
+                    // Skip leaves the hand not set, which works as right.
+                    InkButton(variant: .quiet, action: onSkip) {
+                        Text("Skip")
+                    }
+                    .accessibilityHint(Text("Right hand is used."))
+                    .accessibilityIdentifier("onboarding.skip")
+                }
             }
-            .disabled(hand == nil)
-            .accessibilityHint(hand == nil ? Text("Tap Left hand or Right hand first. Or Skip, which picks right.") : Text(verbatim: ""))
-            .accessibilityIdentifier("onboarding.handNext")
         }
     }
 
     // MARK: Hands
 
     private var handHint: String {
-        if let hand {
+        // Lumen shows the right hand chosen while none is set and no palm suggested one, so it says what that does.
+        if let hand = hand ?? (lumen && guess == nil ? .right : nil) {
             return hand == .right
                 ? L10n.tr("Right hand: menus and pop-ups open on the left, away from your hand.")
                 : L10n.tr("Left hand: menus and pop-ups open on the right, away from your hand.")
@@ -88,7 +111,9 @@ struct HandStep: View {
     /// Left hand on the left, also in Arabic: the cards are about the
     /// physical hands.
     private var handCards: some View {
-        HandCardRow(hand: hand, guess: guess, lumen: lumen) { picked in
+        // Lumen: a hand not set works as right, so the right card shows chosen until another is picked.
+        HandCardRow(hand: lumen ? (hand ?? .right) : hand, guess: lumen ? (guess ?? .right) : guess,
+                    alwaysSuggests: lumen) { picked in
             hand = picked
             WritingHandSetting.shared.set(picked)
             UIAccessibility.post(notification: .announcement, argument: picked.effect)
@@ -102,8 +127,17 @@ struct HandStep: View {
         RoundedRectangle(cornerRadius: lumen ? 18 : Tokens.Radius.l, style: .continuous)
     }
 
+    /// The strip's paper: Lumen uses the tinted page (white in light, the board's dark page #15171D in dark), so the
+    /// ink in `onSurface` shows in both; the classic strip keeps the page.
+    private var stripPage: Color { lumen ? colors.pageTinted : colors.page }
+
+    /// The ink, resolved in this view's environment, so it follows the same theme as the paper behind it.
+    private var stripInk: UIColor {
+        UIColor(Color(colors.onSurface.resolve(in: environment)))
+    }
+
     private var strip: some View {
-        PracticeStrip(fingerMode: finger, clear: clear, ink: UIColor(colors.onSurface)) { event in
+        PracticeStrip(fingerMode: finger, clear: clear, ink: stripInk) { event in
             switch event {
             case .stroke:
                 strokes += 1
@@ -116,7 +150,7 @@ struct HandStep: View {
         .frame(height: lumen ? (Self.isPad ? 190 : 170) : 112)
         .background {
             ZStack {
-                stripShape.fill(colors.page)
+                stripShape.fill(stripPage)
                 if lumen { LumenStripLines() }
             }
         }
@@ -259,7 +293,7 @@ struct HandStep: View {
                 .foregroundStyle(colors.accent)
                 .frame(width: 24)
                 .accessibilityHidden(true)
-            (Text("Double-tap the pen:") + Text(verbatim: " ") + Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)).fontWeight(.semibold))
+            (doubleTapLead + Text(verbatim: " ") + Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)).fontWeight(.semibold))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,6 +310,10 @@ struct HandStep: View {
             .accessibilityValue(Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)))
             .accessibilityIdentifier("onboarding.doubleTap")
         }
+    }
+
+    private var doubleTapLead: Text {
+        lumen ? Text(verbatim: LumenFirstRunStrings.tr("Double-tap Apple Pencil:")) : Text("Double-tap the pen:")
     }
 
     static let doubleTapActions = ["system", "eraser", "previous", "palette", "undo", "nothing"]
@@ -296,7 +334,9 @@ struct HandStep: View {
 private struct HandCardRow: View {
     let hand: WritingHand?
     let guess: WritingHand?
-    var lumen = false
+    /// Lumen: the suggested hand keeps its badge also when it is the chosen one (board FirstRun), and the cards take
+    /// the Lumen look.
+    var alwaysSuggests = false
     let onPick: (WritingHand) -> Void
 
     @Environment(\.layoutDirection) private var direction
@@ -308,13 +348,16 @@ private struct HandCardRow: View {
             card(.left)
             card(.right)
         }
+        // Lumen: both cards as tall as the taller one, which carries the Suggested badge.
+        .fixedSize(horizontal: false, vertical: alwaysSuggests)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Writing hand"))
     }
 
     private func card(_ value: WritingHand) -> some View {
-        HandCard(hand: value, selected: hand == value, suggested: hand == nil && guess == value, lumen: lumen) { onPick(value) }
+        HandCard(hand: value, selected: hand == value, suggested: (alwaysSuggests || hand == nil) && guess == value,
+                 lumen: alwaysSuggests) { onPick(value) }
             .environment(\.layoutDirection, direction)
     }
 }
@@ -335,8 +378,8 @@ private struct HandCard: View {
             let layout = lumen ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3))
                                : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
             layout {
-                Image(systemName: "hand.draw")
-                    .font(lumen ? .system(size: 46) : .title2)
+                Image(systemName: lumen ? "hand.raised" : "hand.draw")
+                    .font(lumen ? .system(size: 46, weight: .light) : .title2)
                     .foregroundStyle(selected ? colors.accent : colors.onSurfaceMuted)
                     // The symbol is a right hand; a left hand is its mirror image.
                     .scaleEffect(x: hand == .left ? -1 : 1)
@@ -349,10 +392,10 @@ private struct HandCard: View {
                     if suggested {
                         Text("Suggested")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(colors.onAccentContainer)
+                            .foregroundStyle(lumen ? colors.accent : colors.onAccentContainer)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(colors.accentContainer))
+                            .background(Capsule().fill(lumen ? colors.tintSoft : colors.accentContainer))
                     }
                 }
                 if !lumen {
@@ -361,7 +404,7 @@ private struct HandCard: View {
                 }
             }
             .padding(lumen ? Tokens.Spacing.s4 : Tokens.Spacing.s3)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: lumen ? .infinity : nil, alignment: .leading)
             .overlay(alignment: .topTrailing) {
                 if lumen { radio.padding(Tokens.Spacing.s4) }
             }
@@ -657,7 +700,7 @@ private struct LumenStripLines: View {
             var y: CGFloat = 44
             while y < size.height {
                 context.stroke(Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) },
-                               with: .color(colors.templateLine), lineWidth: 1)
+                               with: .color(colors.templateLineTinted), lineWidth: 1)
                 y += 36
             }
         }

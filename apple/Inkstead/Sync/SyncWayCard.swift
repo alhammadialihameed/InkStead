@@ -54,12 +54,7 @@ struct SyncWayCard: View {
             .accessibilityIdentifier("onboarding.way.\(way.rawValue)")
 
             if way == .cloud, isSelected {
-                chips
-                Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.inkFade)
+                SyncCloudChips(choice: $choice)
             }
         }
         .padding(.horizontal, Tokens.Spacing.s4)
@@ -94,11 +89,25 @@ struct SyncWayCard: View {
         }
     }
 
-    /// The providers; they go under each other when a row has no room.
-    private var chips: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s2) { chipList }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { chipList }
+}
+
+/// The own cloud's providers as chips, with the folder note: under the own cloud while it is chosen, in the classic
+/// and the Lumen first run. They go under each other when a row has no room.
+struct SyncCloudChips: View {
+    @Binding var choice: SyncChoice
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { chipList }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { chipList }
+            }
+            Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .transition(.inkFade)
     }
