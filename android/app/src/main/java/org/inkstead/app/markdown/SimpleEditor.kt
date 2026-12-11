@@ -71,15 +71,30 @@ fun SimpleBar(
 ) {
     val ink = LocalInkColors.current
     val formatting = stringResource(R.string.md_simple_formatting)
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current
+    // Lumen places the bar as the board does (LumenFormatBarFrame) and ends it with Hide keyboard; the buttons stay.
+    val outer = if (lumen != null) Modifier else Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2)
+    BoxWithConstraints(modifier.fillMaxWidth().then(outer), contentAlignment = Alignment.Center) {
         val insertsInMore = maxWidth < 520.dp
-        Surface(
-            color = ink.surfaceRaised,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, ink.outline),
-            shadowElevation = 6.dp,
-            modifier = Modifier.testTag("simpleBar").semantics { contentDescription = formatting },
-        ) {
+        val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
+            { row ->
+                org.inkstead.app.lumen.markdown.LumenFormatBarFrame(testTag = "simpleBar", label = formatting) {
+                    Box(Modifier.weight(1f)) { row() }
+                    org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
+                }
+            }
+        } else {
+            { row ->
+                Surface(
+                    color = ink.surfaceRaised,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, ink.outline),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.testTag("simpleBar").semantics { contentDescription = formatting },
+                ) { row() }
+            }
+        }
+        frame {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s1),
