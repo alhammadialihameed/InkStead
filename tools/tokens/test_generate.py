@@ -88,7 +88,7 @@ class RealTokens(unittest.TestCase):
             self.assertIn(f"export const {g.camel(theme)}: ThemeColors = {{", arkts)
 
     def test_known_values(self):
-        self.assertIn("surface: SwiftUI.Color(hex: 0xF6F8F8)", self.files[g.SWIFT_OUT])
+        self.assertIn("surface: SwiftUI.Color(hex: 0xF2F2F7)", self.files[g.SWIFT_OUT])
         self.assertIn("static let s4: CGFloat = 16", self.files[g.SWIFT_OUT])
         self.assertIn("static let medium: TimeInterval = 0.2", self.files[g.SWIFT_OUT])
         self.assertIn("val s4 = 16.dp", self.files[g.KOTLIN_OUT])

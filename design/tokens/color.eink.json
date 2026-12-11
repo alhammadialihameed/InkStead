@@ -13,12 +13,12 @@
     },
     "surface-sunken": {
       "$type": "color",
-      "$value": "#d0d0d0",
+      "$value": "#ebebeb",
       "$description": "Search fields, segmented control tracks and the page overview background."
     },
     "outline": {
       "$type": "color",
-      "$value": "#000000",
+      "$value": "#7a7a7a",
       "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
     },
     "outline-strong": {
@@ -33,7 +33,7 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#000000",
+      "$value": "#1f1f1f",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
@@ -53,7 +53,7 @@
     },
     "accent-container": {
       "$type": "color",
-      "$value": "#d0d0d0",
+      "$value": "#e6e6e6",
       "$description": "Background of the selected tool, the selected list row and the active tab."
     },
     "on-accent-container": {
@@ -89,11 +89,11 @@
     "success": {
       "$type": "color",
       "$value": "#000000",
-      "$description": "Confirmation text and icons (synced, saved, imported). Blue rather than green so it never relies on a red/green difference."
+      "$description": "Confirmation text and icons (synced, saved, imported). Lumen green, always with an icon or a word, so it never relies on a red/green difference alone."
     },
     "success-container": {
       "$type": "color",
-      "$value": "#ffffff",
+      "$value": "#e6e6e6",
       "$description": "Background of confirmation banners. Text on it uses `on-surface`."
     },
     "focus-ring": {
@@ -143,8 +143,23 @@
     },
     "scrim": {
       "$type": "color",
-      "$value": "rgba(0, 0, 0, 0.50)",
+      "$value": "rgba(0, 0, 0, 0.20)",
       "$description": "Dimmed backdrop behind modal sheets."
+    },
+    "glow": {
+      "$type": "color",
+      "$value": "#00000000",
+      "$description": "The one Lumen light: a soft accent glow behind a hero surface (a hero card, a page header, an empty state) or a live control (recording, syncing, AI working). At most one per screen, never behind reading or writing content. Transparent in the high-contrast and e-ink themes, where the glow is hidden."
+    },
+    "ai": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "The AI label and its icon only, never a gradient or a fill behind content. Always next to the word AI."
+    },
+    "ai-container": {
+      "$type": "color",
+      "$value": "#e6e6e6",
+      "$description": "Background of the AI label chip. Text on it uses `ai` or `on-surface`."
     }
   }
 }

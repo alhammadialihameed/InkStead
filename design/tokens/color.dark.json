@@ -3,102 +3,102 @@
   "color": {
     "surface": {
       "$type": "color",
-      "$value": "#121718",
+      "$value": "#08090c",
       "$description": "App background behind lists, the sidebar and the canvas area."
     },
     "surface-raised": {
       "$type": "color",
-      "$value": "#1b2223",
+      "$value": "#17191f",
       "$description": "Toolbars, cards, popovers and sheets that sit on `surface`."
     },
     "surface-sunken": {
       "$type": "color",
-      "$value": "#0b0f10",
+      "$value": "#22252d",
       "$description": "Search fields, segmented control tracks and the page overview background."
     },
     "outline": {
       "$type": "color",
-      "$value": "#2c3637",
+      "$value": "#2c2e33",
       "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
     },
     "outline-strong": {
       "$type": "color",
-      "$value": "#7b8e90",
+      "$value": "#7c7f89",
       "$description": "Borders of inputs, unselected toggles and swatch rings. At least 3:1 on every surface."
     },
     "on-surface": {
       "$type": "color",
-      "$value": "#e5eded",
+      "$value": "#f4f5f8",
       "$description": "Primary text and icons on `surface`, `surface-raised` and `surface-sunken`."
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#a3b2b3",
+      "$value": "#9ea1ab",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
       "$type": "color",
-      "$value": "#5f7173",
+      "$value": "#6c6f79",
       "$description": "Text and parts of a disabled element. At least 3:1 on surface, surface-raised and surface-sunken (4.5:1 in the high-contrast and e-ink themes), and clearly weaker than on-surface-muted. Use it instead of opacity."
     },
     "accent": {
       "$type": "color",
-      "$value": "#5cc8d6",
+      "$value": "#7da3ff",
       "$description": "Current selection, the primary action and links. Never decoration."
     },
     "on-accent": {
       "$type": "color",
-      "$value": "#00262d",
+      "$value": "#00133f",
       "$description": "Text and icons on an `accent` fill."
     },
     "accent-container": {
       "$type": "color",
-      "$value": "#123f47",
+      "$value": "#232e47",
       "$description": "Background of the selected tool, the selected list row and the active tab."
     },
     "on-accent-container": {
       "$type": "color",
-      "$value": "#c8f0f5",
+      "$value": "#dce3ff",
       "$description": "Text and icons on `accent-container`."
     },
     "danger": {
       "$type": "color",
-      "$value": "#ff8f80",
+      "$value": "#ff6961",
       "$description": "Destructive actions and error text, always with an icon or a word."
     },
     "on-danger": {
       "$type": "color",
-      "$value": "#3b0905",
+      "$value": "#690005",
       "$description": "Text on a `danger` fill."
     },
     "danger-container": {
       "$type": "color",
-      "$value": "#43160f",
+      "$value": "#3c262a",
       "$description": "Background of error banners. Text on it uses `on-surface`."
     },
     "warning": {
       "$type": "color",
-      "$value": "#f0b44b",
+      "$value": "#ffa94d",
       "$description": "Warning text and icons (storage almost full, low contrast ink)."
     },
     "warning-container": {
       "$type": "color",
-      "$value": "#3a2908",
+      "$value": "#3c3026",
       "$description": "Background of warning banners. Text on it uses `on-surface`."
     },
     "success": {
       "$type": "color",
-      "$value": "#8fbaf0",
-      "$description": "Confirmation text and icons (synced, saved, imported). Blue rather than green so it never relies on a red/green difference."
+      "$value": "#4cd07d",
+      "$description": "Confirmation text and icons (synced, saved, imported). Lumen green, always with an icon or a word, so it never relies on a red/green difference alone."
     },
     "success-container": {
       "$type": "color",
-      "$value": "#14304d",
+      "$value": "#1f362e",
       "$description": "Background of confirmation banners. Text on it uses `on-surface`."
     },
     "focus-ring": {
       "$type": "color",
-      "$value": "#5cc8d6",
+      "$value": "#7da3ff",
       "$description": "Keyboard and pointer focus outline, 2px solid with a 2px gap. At least 3:1 on every surface."
     },
     "page": {
@@ -108,17 +108,17 @@
     },
     "page-tinted": {
       "$type": "color",
-      "$value": "#25292a",
+      "$value": "#15171d",
       "$description": "Page color in the dark theme when Pages in dark theme is set to Tinted."
     },
     "template-line": {
       "$type": "color",
-      "$value": "#bcd0e2",
+      "$value": "#e4e9f1",
       "$description": "Ruled lines, dots and grids on pages."
     },
     "template-line-tinted": {
       "$type": "color",
-      "$value": "#434a4e",
+      "$value": "#262a34",
       "$description": "Ruled lines, dots and grids on a tinted page (Pages in dark theme: Tinted). Same visual weight as template-line on a white page."
     },
     "page-edge-tinted": {
@@ -133,7 +133,7 @@
     },
     "lasso": {
       "$type": "color",
-      "$value": "#007e94",
+      "$value": "#2e66ff",
       "$description": "Lasso path and selection handles on the canvas."
     },
     "answer-ink": {
@@ -143,8 +143,23 @@
     },
     "scrim": {
       "$type": "color",
-      "$value": "rgba(0, 0, 0, 0.60)",
+      "$value": "rgba(0, 0, 0, 0.50)",
       "$description": "Dimmed backdrop behind modal sheets."
+    },
+    "glow": {
+      "$type": "color",
+      "$value": "rgba(91, 140, 255, 0.40)",
+      "$description": "The one Lumen light: a soft accent glow behind a hero surface (a hero card, a page header, an empty state) or a live control (recording, syncing, AI working). At most one per screen, never behind reading or writing content. Transparent in the high-contrast and e-ink themes, where the glow is hidden."
+    },
+    "ai": {
+      "$type": "color",
+      "$value": "#a994ff",
+      "$description": "The AI label and its icon only, never a gradient or a fill behind content. Always next to the word AI."
+    },
+    "ai-container": {
+      "$type": "color",
+      "$value": "#2e2d43",
+      "$description": "Background of the AI label chip. Text on it uses `ai` or `on-surface`."
     }
   }
 }

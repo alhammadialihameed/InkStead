@@ -42,6 +42,10 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     scrim = scrim,
     // Live math answers keep their theme blue (answer-ink is already 7:1 in the high-contrast and e-ink themes).
     answerInk = answerInk,
+    // Increase contrast hides the Lumen glow, as the high-contrast themes do.
+    glow = Color.Transparent,
+    ai = ai,
+    aiContainer = aiContainer,
 )
 
 /**
