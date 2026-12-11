@@ -67,6 +67,16 @@ final class LumenTodayTests: XCTestCase {
         XCTAssertEqual(model.openCount, 0)
     }
 
+    // MARK: Demo tasks (Debug, `-demo.today`)
+
+    func testTheDemoTasksAreDueToday() {
+        let text = LumenTodayDemo.text(today: "2026-12-11")
+        XCTAssertEqual(text.components(separatedBy: "- [ ] ").count - 1, 2, "two open tasks")
+        XCTAssertEqual(text.components(separatedBy: "📅 2026-12-11").count - 1, 3)
+        XCTAssertEqual(LumenTodayDemo.argument, "-demo.today")
+        XCTAssertFalse(TestSwitches.has(LumenTodayDemo.argument), "the unit tests start without it")
+    }
+
     // MARK: Date and strings
 
     func testTheOverlineIsTheDate() {

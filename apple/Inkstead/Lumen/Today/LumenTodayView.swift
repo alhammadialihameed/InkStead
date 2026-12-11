@@ -80,7 +80,6 @@ struct LumenTodayView: View {
         }
         .lumenCanvas(.grouped)
         .modifier(LumenTodayTitle(inPage: sizeClass == .regular))
-        .accessibilityIdentifier("lumen.today")
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker { data, ext in capturePhoto(data, ext: ext) }
                 .ignoresSafeArea()
@@ -114,6 +113,8 @@ struct LumenTodayView: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .accessibilityElement(children: .combine)
+        // On the combined element: a child's identifier is gone once its children are combined.
+        .accessibilityIdentifier("lumen.overline")
         .padding(.top, Tokens.Spacing.s2)
     }
 
@@ -217,10 +218,13 @@ struct LumenTodayView: View {
             VStack(spacing: 0) {
                 ForEach(Array(model.agenda.enumerated()), id: \.offset) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-                        Text(verbatim: item.start ?? "")
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(colors.accent)
-                            .frame(width: 52, alignment: .leading)
+                        // A dated task has no time: no empty time column then.
+                        if let start = item.start {
+                            Text(verbatim: start)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(colors.accent)
+                                .frame(width: 52, alignment: .leading)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: item.title)
                                 .font(.body.weight(.semibold))
@@ -241,7 +245,6 @@ struct LumenTodayView: View {
             }
             .lumenCard(padding: 0)
         }
-        .accessibilityIdentifier("lumen.today.agenda")
     }
 
     // MARK: Tasks
@@ -275,7 +278,6 @@ struct LumenTodayView: View {
             }
             .lumenCard(padding: 0)
         }
-        .accessibilityIdentifier("lumen.today.tasks")
     }
 
     /// Ticks `task` off: the strike first, the file after the settle, Undo in the toast either way.

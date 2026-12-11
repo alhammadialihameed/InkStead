@@ -92,6 +92,12 @@ final class LumenFlags {
         (allOn && area.isDesignArea) || launched.contains(area) || saved.contains(area)
     }
 
+    /// Whether a launch argument holds `area` on for this start (`-lumen.all` for a design area, or `-lumen.<area>`),
+    /// so its saved switch can't turn it off until the next start.
+    func isForced(_ area: LumenArea) -> Bool {
+        (allOn && area.isDesignArea) || launched.contains(area)
+    }
+
     /// The Debug launch argument that turns `area` on for one start: `-lumen.shell`, `-lumen.extraPlaces`.
     static func argument(for area: LumenArea) -> String { "-lumen.\(area.rawValue)" }
 

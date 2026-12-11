@@ -25,7 +25,6 @@ struct LumenLargeTitle: ViewModifier {
                             .textCase(.uppercase)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .lineLimit(wrappingAtLargeSizes: 1)
-                            .accessibilityIdentifier("lumen.overline")
                         Text(verbatim: title)
                             .font(.largeTitle.weight(.bold))
                             .foregroundStyle(colors.onSurface)
@@ -33,6 +32,8 @@ struct LumenLargeTitle: ViewModifier {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
+                    // On the combined element: a child's identifier is gone once its children are combined.
+                    .accessibilityIdentifier("lumen.overline")
                 }
             }
         } else {

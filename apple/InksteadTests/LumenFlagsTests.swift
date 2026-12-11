@@ -78,6 +78,11 @@ final class LumenFlagsTests: XCTestCase {
         XCTAssertFalse(LumenArea.extraPlaces.isDesignArea)
         XCTAssertFalse(flags.isOn(.extraPlaces))
         XCTAssertFalse(flags.showsExtraPlaces, "the Lumen shell is on and the extra places stay hidden")
+        // Settings › Developer: the design areas are held on, Extra places keeps a working switch.
+        XCTAssertTrue(flags.isForced(.shell))
+        XCTAssertFalse(flags.isForced(.extraPlaces))
+        flags.set(.extraPlaces, true)
+        XCTAssertTrue(flags.showsExtraPlaces, "the Extra places switch still works under -lumen.all")
         let withExtra = LumenFlags(defaults: suite, savedValues: [LumenFlagKey.extraPlaces: true], allOn: true)
         XCTAssertTrue(withExtra.showsExtraPlaces, "a saved extraPlaces still counts")
         XCTAssertEqual(LumenFlags.allArgument, "-lumen.all")
