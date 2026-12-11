@@ -227,6 +227,10 @@ struct TasksScreen: View {
     @State private var reminders = ReminderScheduler.shared
     @State private var permissionBannerClosed = false
 
+    /// The Lumen Tasks place (`LumenFlags.tasks`, off by default): the large title, the quick add, the tasks in
+    /// grouped cards with round checkboxes and date and reminder chips, the Lumen empty state. Same model, same calls.
+    private var lumen: Bool { LumenFlags.shared.tasks }
+
     var body: some View {
         Group {
             if let model {
@@ -235,7 +239,7 @@ struct TasksScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(colors.surface)
+        .background(lumen ? colors.surfaceSunken : colors.surface)
         .task {
             if model == nil {
                 model = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
@@ -258,8 +262,19 @@ struct TasksScreen: View {
                     .padding(.horizontal, Tokens.Spacing.s6)
                     .padding(.top, Tokens.Spacing.s3)
             }
+            if lumen {
+                LumenTaskQuickAdd { text in model.addTask(text, due: DayString.today) }
+                    .padding(.horizontal, sizeClass == .compact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
+                    .padding(.top, Tokens.Spacing.s3)
+            }
             FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
-            if model.groups.isEmpty, !model.isLoading {
+            if model.groups.isEmpty, !model.isLoading, lumen {
+                LumenTasksEmpty(
+                    title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
+                    message: Text(k: model.isFiltered ? "Try another filter, or clear them." : "New checkboxes in your notes show up here."),
+                    clearFilters: model.isFiltered ? { model.filters = TaskFilters() } : nil
+                )
+            } else if model.groups.isEmpty, !model.isLoading {
                 InkEmptyState(
                     systemImage: "checklist",
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
@@ -326,7 +341,8 @@ struct TasksScreen: View {
                                 onPage: { model.pageNumbers[task.id] = $0 },
                                 isDating: Binding(get: { dating?.id == task.id && selected?.id != task.id },
                                                   set: { if !$0 { dating = nil } }),
-                                datePicker: { AnyView(picker(task, model: model)) })
+                                datePicker: { AnyView(picker(task, model: model)) },
+                                lumen: lumen)
                             .contentShape(Rectangle())
                             .onTapGesture { selected = selected?.id == task.id ? nil : task }
                             .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
@@ -342,13 +358,17 @@ struct TasksScreen: View {
                                 }
                                 .tint(colors.success)
                             }
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
+                            // Lumen: the group's tasks in one raised card with hairlines between them (board `pl-tlist`).
+                            .listRowBackground(lumen ? colors.surfaceRaised : Color.clear)
+                            .listRowSeparator(lumen ? .visible : .hidden)
+                            .listRowSeparatorTint(TaskRowTokens.divider(colors))
+                            .listRowInsets(lumen
+                                ? EdgeInsets(top: 0, leading: Tokens.Spacing.s2, bottom: 0, trailing: Tokens.Spacing.s2)
+                                : EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
                     }
                 } header: {
                     GroupHeader(group: entry.group, count: entry.tasks.count, isFolded: folded.contains(entry.group),
-                                canMove: !entry.tasks.isEmpty) {
+                                canMove: !entry.tasks.isEmpty, lumen: lumen) {
                         withInkAnimation(Tokens.Motion.crossfade) {
                             if folded.contains(entry.group) { folded.remove(entry.group) } else { folded.insert(entry.group) }
                         }
@@ -359,7 +379,7 @@ struct TasksScreen: View {
                 .listSectionSeparator(.hidden)
             }
         }
-        .listStyle(.plain)
+        .modifier(TaskListStyle(lumen: lumen))
         .scrollContentBackground(.hidden)
         .refreshable { await model.load() }
     }
@@ -388,7 +408,7 @@ struct TasksScreen: View {
         HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: savedView?.name ?? KL.tr("Tasks"))
-                    .font(.title.bold())
+                    .font(lumen ? .largeTitle.bold() : .title.bold())
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: subtitle(model))
@@ -426,7 +446,8 @@ struct TasksScreen: View {
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
-        .overlay(alignment: .bottom) { Rectangle().fill(TaskRowTokens.divider(colors)).frame(height: 1) }
+        // Lumen: the title stands on the grouped ground without a rule under it.
+        .overlay(alignment: .bottom) { if !lumen { Rectangle().fill(TaskRowTokens.divider(colors)).frame(height: 1) } }
     }
 
     /// "11 open, from 6 notes and files", "4 open, filtered" or "Saved view · 3 open".
@@ -434,6 +455,19 @@ struct TasksScreen: View {
         if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
         if model.isFiltered { return KL.tr("\(model.openCount) of \(model.openAll.count) open, filtered") }
         return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
+    }
+}
+
+/// The task list's style: plain as before, or Lumen's grouped cards (inset, rounded).
+private struct TaskListStyle: ViewModifier {
+    let lumen: Bool
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content.listStyle(.insetGrouped)
+        } else {
+            content.listStyle(.plain)
+        }
     }
 }
 
@@ -780,6 +814,8 @@ private struct GroupHeader: View {
     let count: Int
     let isFolded: Bool
     var canMove = true
+    /// Lumen: over its card on the grouped ground, without a band of its own.
+    var lumen = false
     let onToggle: () -> Void
     let onMoveToToday: () -> Void
 
@@ -806,6 +842,7 @@ private struct GroupHeader: View {
             }
             .accessibilityValue(Text(k: isFolded ? "Folded" : "Unfolded"))
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("tasks.group.\(group.rawValue)")
             Spacer()
             if group == .overdue, canMove {
                 InkTapArea(action: onMoveToToday) { Text(k: "Move to today") }
@@ -815,9 +852,9 @@ private struct GroupHeader: View {
             }
         }
         .textCase(nil)
-        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.horizontal, lumen ? Tokens.Spacing.s2 : Tokens.Spacing.s6)
         .listRowInsets(EdgeInsets())
-        .background(colors.surface)
+        .background(lumen ? Color.clear : colors.surface)
     }
 }
 
@@ -854,6 +891,9 @@ struct TaskRow: View {
     /// The date and reminder picker, beside the date (the Tasks screen).
     var isDating: Binding<Bool> = .constant(false)
     var datePicker: (() -> AnyView)? = nil
+    /// The Lumen row (`LumenFlags.tasks`, the Tasks screen): a round checkbox, the date and reminder as chips, in the
+    /// list's grouped card rather than a card of its own. Off, the row is as it was.
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(LibraryStore.self) private var store
@@ -886,7 +926,9 @@ struct TaskRow: View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkTapArea(action: onToggle) {
                 Group {
-                    if task.done {
+                    if lumen {
+                        LumenTaskCheckbox(done: task.done)
+                    } else if task.done {
                         RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
                             .fill(colors.accent)
                             .overlay(Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(colors.onAccent))
@@ -926,10 +968,30 @@ struct TaskRow: View {
         }
         .padding(.leading, Tokens.Spacing.s1)
         .padding(.trailing, Tokens.Spacing.s3)
-        .frame(minHeight: 60)
-        .inkSelected(isSelected, in: shape, unselectedFill: colors.surfaceRaised)
+        .frame(minHeight: lumen ? 62 : 60)
+        // Lumen: the list's card is the row's ground; the chosen row still shows the selected look.
+        .inkSelected(isSelected, in: shape, unselectedFill: lumen ? .clear : colors.surfaceRaised)
         .accessibilityElement(children: .combine)
+        // Lumen: the row says whether the task is done (the combined row leaves the checkbox's words out).
+        .accessibilityValue(lumen ? Text(k: task.done ? "Done" : "Not done") : Text(verbatim: ""))
         .accessibilityIdentifier("tasks.row")
+    }
+
+    /// Lumen: the date as a chip, overdue with its warning sign and the word (never by color alone).
+    @ViewBuilder private var lumenDate: some View {
+        if let day = TasksModel.day(task) {
+            switch group {
+            case .overdue:
+                LumenTaskChip(systemImage: "exclamationmark.triangle.fill",
+                              text: Text(verbatim: KL.tr("Overdue, \(TaskDates.due(day))")), tone: .overdue)
+            case .today:
+                LumenTaskChip(systemImage: "calendar", text: Text(verbatim: TaskDates.due(day)), tone: .today)
+            default:
+                LumenTaskChip(systemImage: "calendar", text: Text(verbatim: TaskDates.due(day)), tone: .later)
+            }
+        } else {
+            LumenTaskChip(systemImage: "calendar", text: Text(k: "Add date"), tone: .muted)
+        }
     }
 
     private var meta: some View {
@@ -954,7 +1016,15 @@ struct TaskRow: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .labelStyle(.titleAndIcon)
             }
-            if let reminder = task.reminder {
+            if let reminder = task.reminder, lumen {
+                LumenTaskChip(systemImage: notificationsOff ? "bell.slash" : "bell",
+                              text: Text(verbatim: TaskDates.reminderLabel(reminder, due: task.due)),
+                              tone: notificationsOff ? .muted : .reminder)
+                    .inkBellSwing(ReminderBell.shared.task == task.id ? ReminderBell.shared.count : 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(k: notificationsOff ? "Reminder \(TaskDates.reminderLabel(reminder, due: task.due)), notifications are off"
+                                                                : "Reminder \(TaskDates.reminderLabel(reminder, due: task.due))"))
+            } else if let reminder = task.reminder {
                 Label { Text(verbatim: TaskDates.reminderLabel(reminder, due: task.due)).foregroundStyle(colors.onSurface) } icon: {
                     // Swings when the reminder was just set (design/motion.md, "Reminder").
                     Image(systemName: notificationsOff ? "bell.slash" : "bell")
@@ -968,7 +1038,9 @@ struct TaskRow: View {
             if !compact {
                 // A handwritten task's date is kept with its checkbox on the page.
                 InkTapArea(action: onDate) {
-                    if let day = TasksModel.day(task) {
+                    if lumen {
+                        lumenDate
+                    } else if let day = TasksModel.day(task) {
                         // Overdue says so with a warning sign and a word, never by color alone (task-row.json).
                         Label { Text(verbatim: group == .overdue ? KL.tr("Overdue, \(TaskDates.due(day))") : TaskDates.due(day)) } icon: {
                             Image(systemName: group == .overdue ? "exclamationmark.triangle.fill" : "calendar")
