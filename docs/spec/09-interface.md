@@ -210,32 +210,32 @@ Settings (separate screen or window)
 
 ### UI-04 Toolbar position and shape
 
-**Goal:** put the toolbar where you want it, docked or floating, top, left or right, so your hand doesn't cover it and the page stays clear. Based on Goodnotes (docked top), Noteful (floating) and StarNote (side toolbar).
-**Milestone:** M1 (docked top), M9 (floating, sides)
+**Goal:** put the pen tray where you want it, docked to an edge or floating, so your hand doesn't cover it and the page stays clear. Based on Goodnotes (docked top), Noteful (floating) and StarNote (side toolbar).
+**Milestone:** M1 (docked bottom), M9 (floating, sides)
 
 **Behavior**
-1. By default the toolbar is docked at the top of the page, under the title bar.
-2. In settings, or by long-pressing the toolbar handle, pick docked top, docked left, docked right or floating.
-3. Floating: a compact bar you drag by its handle. On release it snaps to the nearest edge or corner (soft magnet within 24 pt). It can be horizontal or vertical.
+1. By default the pen tray is docked at the bottom centre of the canvas.
+2. In settings, or by long-pressing the tray handle, pick docked top, bottom, left or right, or floating.
+3. Drag the tray by its handle. When you let go within 48 pt (48 dp on Android) of a canvas edge, it docks to the nearest edge; on a tie the bottom wins, then top, left and right. Anywhere else it floats where you let go, moved just enough to stay fully on the canvas. The core decides where it lands (`toolbar_snap`), so all apps agree; the app animates the move with the quick motion token, and jumps without motion under reduced motion and in e-ink mode.
 4. A toolbar docked left or right is vertical; buttons and their order rotate with it.
 5. Collapse: tap the handle. The toolbar shrinks to a small round button showing the active tool. Tap to expand.
 6. When the toolbar doesn't fit (narrow window), the least-used items move into a "More" menu, dropped in the UI-05 order from last to first.
 7. While you write, a floating toolbar fades to 40% opacity when the pen comes within 40 pt (on iPad also while hovering), so you can write "under" it.
 
 **Settings:**
-- `ui.toolbar.position`: top, left, right, floating. Default top. Stored separately per device class (tablet, phone), because phones have different room.
-- `ui.toolbar.floating.anchor`: corner or edge for the floating toolbar. Default top center.
+- `ui.toolbar.position`: top, bottom, left, right, or floating with a place. Default bottom. Stored separately per device class (`ui.toolbar.position.tablet`, `ui.toolbar.position.phone`), because phones have different room; never per notebook. A floating tray's place is the centre of the tray as a fraction (0 to 1) of the canvas width and height, so it keeps its place when the screen rotates or the window changes size.
 - `ui.toolbar.autoDim`: fade when the pen approaches. Default on.
 - `ui.toolbar.size`: normal or compact. Default normal.
 
 **Edge cases:**
-- Window shrinks (Split View): a floating toolbar stays inside the window and moves with it. A docked side toolbar moves to the top when width drops below 500 pt.
+- Window shrinks (Split View) or the screen rotates: a floating tray keeps its fractional place and is pulled back so it stays fully on the canvas. A docked side tray moves to the top when width drops below 500 pt.
 - Phone: docked bottom by default (thumb reach). Left and right aren't offered on phones.
 - Keyboard appears in markdown: a docked top toolbar stays; a floating one moves above the keyboard.
-- RTL: docked top reverses button order. Left and right stay physical left and right (UI-06).
+- RTL: a horizontal tray reverses button order. Left and right stay physical left and right and never mirror (UI-06).
+- Older app versions: they know top, left, right and "floating" (their bottom-centre tray). They read bottom, an unknown value and a floating tray's place as that bottom-centre tray. A layout they saved with "floating" reads as bottom in newer apps.
 - E-ink mode: no fading, no shadows (UI-10).
 
-**Data:** `ui.toolbar.*` in the synced `settings` document (SYN-10), with a sub-key per device class (`tablet`, `phone`). It syncs, so a new tablet gets the same toolbar. The floating position in pixels is local (screen sizes differ); only the anchor syncs.
+**Data:** `ui.toolbar.*` in the synced `settings` document (SYN-10), with a sub-key per device class (`tablet`, `phone`). It syncs, so a new tablet gets the same tray in the same place. The position is JSON such as `{"position":"left"}` or `{"position":"floating","x":0.25,"y":0.8}`; damaged or unknown values read as bottom. Because the place is a fraction of the canvas, not pixels, it syncs between screens of different sizes.
 
 **Platform notes**
 - iPad: a custom SwiftUI view above the canvas, not `UIToolbar` (it can't float). Dragging with `DragGesture`. Hover detection with `.onContinuousHover` and `UIHoverGestureRecognizer` (zOffset on iPadOS 16.1+). On iPadOS 26 use Liquid Glass via `.glassEffect()` where available, otherwise `.regularMaterial`.
@@ -243,9 +243,9 @@ Settings (separate screen or window)
 - HarmonyOS: custom ArkUI component in a `Stack` above the `XComponent`, dragged with `PanGesture`. Hover via `onHover`, plus the pen distance value when the system provides it.
 
 **Done when:**
-- All four positions work in landscape and portrait with no buttons off screen.
-- A floating toolbar settles within 200 ms of release (immediately under reduced motion).
-- After pairing a new device, position and anchor match the old device of the same class.
+- All five positions work in landscape and portrait with no buttons off screen.
+- A dropped tray settles within 200 ms of release (immediately under reduced motion and in e-ink mode).
+- After pairing a new device, the tray position matches the old device of the same class.
 - In no position does the toolbar cover more than 8% of the canvas on an 11-inch tablet.
 
 ### UI-05 Customizable toolbar
@@ -295,6 +295,7 @@ Settings (separate screen or window)
 3. Left-handed: all of the above mirrors physically. Pop-ups appear above and to the right of the tip.
 4. Palm rejection uses handedness to predict where the hand rests (01).
 5. Handedness is physical and independent of text direction. A right-handed Arabic user also gets pop-ups on the left.
+6. The pen tray's left and right docks (UI-04) are physical too: a tray docked left stays on the left in Arabic, so it follows the writing hand, not the reading direction. Its position is synced per device class (tablet, phone), not per notebook, and defaults to the bottom dock.
 
 **Settings:**
 - `ui.handedness`: right or left. Default right, or the system value if one exists (Apple Pencil settings have none; Android and HarmonyOS usually don't either).
@@ -1259,7 +1260,7 @@ Android 12+ can derive app colors from the wallpaper. That fits Android but brea
 Decision: off by default, using Inkstead colors. After 1.0, possibly a "System colors" option for the interface only, never for ink.
 
 **Q-UI-2 Default toolbar position: docked top or floating?**
-Decision: docked top. It's predictable, accessible and familiar from Goodnotes. Floating is one tap away and gets a mention in the onboarding tips.
+Decision: docked bottom, as the shared pen tray of the editor screens (UI-02). It sits away from the title bar and in thumb reach on phones. Top, the sides and floating are one drag away and get a mention in the onboarding tips.
 
 **Q-UI-3 Digits in Arabic: Western or Eastern Arabic?**
 Decision: follow the system locale (for example `ar-EG` uses Eastern Arabic digits, `ar-MA` Western). Never convert content. No in-app choice for 1.0.
