@@ -15,8 +15,13 @@ final class PropertiesOverlayHost {
     weak var textView: UITextView?
     var onOpenInfo: () -> Void = {}
     var onOpenTag: (String) -> Void = { _ in }
+    /// Called when the chips' height changed with the text view's width (a side panel opened, a Split View resized):
+    /// the styler then gives their line the new room, so they never lie over the title.
+    var onHeightChange: () -> Void = {}
     /// The room the chips take, measured for the current width and text size.
     private(set) var height: CGFloat = 32
+    /// The width `height` was measured at.
+    private var measuredWidth: CGFloat = 0
     /// The text offset of the line the chips sit under (or on).
     private var anchor: Int?
     private var below = true
@@ -63,11 +68,17 @@ final class PropertiesOverlayHost {
             }
         }
         hosting?.view.isHidden = false
-        let width = contentWidth(textView)
-        let measured = ceil(hosting?.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height ?? 32)
-        let changed = abs(measured - height) > 0.5
-        height = max(24, measured)
+        let changed = measure(width: contentWidth(textView))
         textView.setNeedsLayout()
+        return changed
+    }
+
+    /// Measures the chips at `width`; returns true when their height changed.
+    private func measure(width: CGFloat) -> Bool {
+        measuredWidth = width
+        let measured = max(24, ceil(hosting?.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height ?? 32))
+        let changed = abs(measured - height) > 0.5
+        height = measured
         return changed
     }
 
@@ -84,6 +95,11 @@ final class PropertiesOverlayHost {
               let fragment = layoutManager.textLayoutFragment(for: location), fragment.state == .layoutAvailable else {
             hosting?.view.isHidden = true
             return
+        }
+        // A new width wraps the chips onto more or fewer lines: measure again and let the styler reserve that room.
+        let width = contentWidth(textView)
+        if abs(width - measuredWidth) > 0.5, measure(width: width) {
+            DispatchQueue.main.async { [weak self] in self?.onHeightChange() }
         }
         let inset = textView.textContainerInset
         let padding = textView.textContainer.lineFragmentPadding

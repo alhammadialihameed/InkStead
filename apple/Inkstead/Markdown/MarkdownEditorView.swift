@@ -173,13 +173,19 @@ struct MarkdownEditorView: View {
 
     private var isCompact: Bool { sizeClass == .compact }
 
+    /// The title bar's width. Beside a side panel or in a narrow Split View window the regular bar's buttons left the
+    /// title no room (iPad portrait with Views open, largest text: the title 14 pt wide); below 600 pt the bar takes the
+    /// phone's layout, with Outline and Redo in More.
+    @State private var titleBarWidth: CGFloat = 0
+    private var titleBarIsCompact: Bool { isCompact || (titleBarWidth > 0 && titleBarWidth < 600) }
+
     /// P7: `Mechanics.pdf.md`, the notes kept next to a PDF, opens to read, with a way back to the PDF.
     @State private var annotatedPDF: String?
 
     var body: some View {
         VStack(spacing: 0) {
             MarkdownTitleBar(
-                model: model, isCompact: isCompact, backTitle: backTitle, showsOutline: showsOutline, showsInfo: showsInfo,
+                model: model, isCompact: titleBarIsCompact, backTitle: backTitle, showsOutline: showsOutline, showsInfo: showsInfo,
                 onBack: close,
                 onOutline: { withInkAnimation(Tokens.Motion.panel) { showsOutline.toggle() } },
                 onInfo: { showsInfo.toggle() },
@@ -201,6 +207,7 @@ struct MarkdownEditorView: View {
                 viewsOpen: showsViews,
                 onViews: toggleViews
             )
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleBarWidth = $0 }
             if let annotatedPDF {
                 InkBanner(
                     .quiet,
@@ -973,16 +980,18 @@ private struct MarkdownTitleBar: View {
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(wrappingAtLargeSizes: 1)
+                        .accessibilityIdentifier("markdown.context")
                     Text(verbatim: model.title)
                         .font(.reading(.headline))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(1)
+                        .accessibilityIdentifier("markdown.titleText")
                 }
             }
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
-            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+            .accessibilityShowsLargeContentViewer { Text(verbatim: "\(context)\n\(model.title)") }
             .accessibilityIdentifier("markdown.title")
             }
             .beforeFold()

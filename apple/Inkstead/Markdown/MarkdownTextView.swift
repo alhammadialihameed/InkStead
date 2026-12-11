@@ -97,6 +97,7 @@ struct MarkdownTextView: UIViewRepresentable {
         view.inlineMathHost = context.coordinator.inlineMathHost
         context.coordinator.propertiesHost.textView = view
         view.propertiesHost = context.coordinator.propertiesHost
+        context.coordinator.propertiesHost.onHeightChange = { [weak coordinator = context.coordinator] in coordinator?.restyle() }
 
         // A pencil press on an empty line starts a handwriting block (MD-18).
         let pencil = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePencil(_:)))
