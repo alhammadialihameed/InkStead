@@ -1231,7 +1231,14 @@ struct PDFReaderView: View {
         .padding(.leading, Tokens.Spacing.s4)
         .padding(.trailing, Tokens.Spacing.s1)
         .padding(.vertical, Tokens.Spacing.s1)
-        .lumenGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: false)
+        // A note, not a control: a solid raised surface, readable over any page in both themes (glass over a white
+        // page took the light text's contrast in dark mode). No shadow in e-ink.
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.12), radius: 12, y: 4)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pdf.writeNote")
         .padding(.top, Tokens.Spacing.s3)

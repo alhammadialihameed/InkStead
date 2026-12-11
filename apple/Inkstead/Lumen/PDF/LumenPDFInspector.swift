@@ -123,10 +123,9 @@ struct LumenPDFPenTab: View {
             .foregroundStyle(isOn ? colors.accent : colors.onSurface)
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.vertical, Tokens.Spacing.s1)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                    .fill(isOn ? colors.tintSoft : colors.surfaceSunken)
-            )
+            // The selected look: the accent fill with its accent edge (DS-1).
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous),
+                         unselectedFill: colors.surfaceSunken)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(verbatim: title))
