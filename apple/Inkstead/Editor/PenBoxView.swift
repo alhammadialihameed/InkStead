@@ -7,6 +7,9 @@ struct PenBoxView: View {
     @Bindable var model: NotebookEditorModel
     /// Shown as the panel above the floating tray rather than in a popover.
     var asPanel = false
+    /// The Pen tab of the Lumen notebook inspector: the content alone, without its own close button or scrolling
+    /// (the inspector has both).
+    var inInspector = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -27,7 +30,11 @@ struct PenBoxView: View {
     @State private var showsHeldFinger = false
 
     var body: some View {
-        if asPanel {
+        if inInspector {
+            content
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("penBox")
+        } else if asPanel {
             // The panel above the floating tray (flow 2, Pen settings A2): 620
             // wide with 22 corners, raised and outlined like the tray. At most 620 wide: narrower in a narrower
             // window (Split View, Stage Manager; half the open Duo is about 450), never past it, and scrolling when
@@ -115,7 +122,10 @@ struct PenBoxView: View {
                 .accessibilityLabel("Delete this pen")
                 .accessibilityIdentifier("penBox.delete")
             }
-            if !asPanel, sizeClass == .compact {
+            if inInspector {
+                // The inspector closes itself.
+                EmptyView()
+            } else if !asPanel, sizeClass == .compact {
                 // The iPhone's sheet ends with Done, as a sheet does (HIG: Sheets; f12_fill_phone).
                 InkButton(CanvasL10n.tr("Done"), variant: .quiet) {
                     model.showsPenBox = false
