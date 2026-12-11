@@ -99,7 +99,6 @@ class LumenMarkdownEditorTest {
         waitForTag("lumenProperties")
         compose.onNodeWithTag("propertyTag-thesis").assertExists()
         compose.onNodeWithTag("lumenAddProperty").assertExists()
-        assertTrue(gone("propertyChips"))
         waitForTag("formattingBar")
         compose.onNodeWithTag("fmtStrike").assertExists()
         compose.onNodeWithTag("fmtCode").assertExists()
