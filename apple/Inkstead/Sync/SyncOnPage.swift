@@ -37,7 +37,12 @@ struct SyncOnPage: View {
     var body: some View {
         List {
             Section {
-                SyncStatusCard(info: info, devices: devices, diagram: diagram)
+                // Lumen (LumenFlags.sync): the board's status card; Sync now and Add a device are the same actions.
+                if LumenSync.isOn {
+                    LumenSyncStatusCard(info: info, devices: devices, onSyncNow: { store.syncNow() }, onAddDevice: onAddDevice)
+                } else {
+                    SyncStatusCard(info: info, devices: devices, diagram: diagram)
+                }
             }
             devicesSection
             optionsSection
@@ -124,16 +129,20 @@ struct SyncOnPage: View {
                 }
             }
             InkTapArea(inList: true, action: onAddDevice) {
-                Label {
-                    Text("Add a device")
-                        .foregroundStyle(colors.accent)
-                } icon: {
-                    Image(systemName: "plus")
-                        .foregroundStyle(colors.accent)
+                if LumenSync.isOn {
+                    LumenAddDeviceLabel()
+                } else {
+                    Label {
+                        Text("Add a device")
+                            .foregroundStyle(colors.accent)
+                    } icon: {
+                        Image(systemName: "plus")
+                            .foregroundStyle(colors.accent)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("sync.addDevice")
         } header: {
@@ -213,6 +222,10 @@ private struct SyncDeviceLine: View {
                 Text(verbatim: device.platform == "ios" ? L10n.tr("This iPhone") : L10n.tr("This iPad"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
+                    // Lumen: a soft badge (board `This iPad`).
+                    .padding(.horizontal, LumenSync.isOn ? 8 : 0)
+                    .padding(.vertical, LumenSync.isOn ? 3 : 0)
+                    .background { if LumenSync.isOn { Capsule().fill(colors.tintSoft) } }
             }
             Image(systemName: "chevron.forward")
                 .font(.footnote.weight(.semibold))
