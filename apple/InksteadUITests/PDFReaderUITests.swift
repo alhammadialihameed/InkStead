@@ -82,6 +82,10 @@ final class PDFReaderUITests: XCTestCase {
         }
         XCTAssertTrue(share.waitForExistence(timeout: 5), "no Share")
         share.tap()
+        // Since flow 13 Share is a menu (Share, Copy link to this item, Export this page…, Export…): its Share row
+        // hands the flattened copy to the share sheet.
+        let shareRow = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Share", "pdf.share")).firstMatch
+        if shareRow.waitForExistence(timeout: 3) { shareRow.tap() }
         let sheet = app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the share sheet did not open")
     }
