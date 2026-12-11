@@ -291,9 +291,14 @@ fun LumenPropertiesCard(
  * card shadow, 24 from the sides and 20 from the bottom; on a phone docked over the keyboard, edge to edge, with a
  * hairline on top. In e-ink it is white with a black edge and no shadow. [content] gets the full row; the caller
  * scrolls what has to scroll.
+ *
+ * With [hug] the tablet capsule is as wide as its buttons, up to the window less its margins, instead of at most
+ * 760 dp: the full formatting bar is wider than that, and a capped capsule cut its last button (Handwriting) in half
+ * under Hide keyboard. The caller then gives its scrolling part `weight(1f, fill = false)`, so it only scrolls where
+ * the window itself is too narrow.
  */
 @Composable
-fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: String? = null, content: @Composable RowScope.() -> Unit) {
+fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: String? = null, hug: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
     val wide = LocalLumenMarkdown.current?.wide == true
@@ -305,8 +310,7 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
+                    .then(if (hug) Modifier else Modifier.widthIn(max = 760.dp).fillMaxWidth())
                     .then(lifted)
                     .clip(shape)
                     .background(ink.surfaceRaised, shape)
