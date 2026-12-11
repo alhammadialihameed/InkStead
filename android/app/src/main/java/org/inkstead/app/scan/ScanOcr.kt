@@ -45,8 +45,8 @@ interface OcrFactory {
 
 /**
  * Finds the OCR: NativeOcr in src/nativeocr (bindings with `ocrPage`) together with a picture
- * reader (ML Kit in the Play build). Without either, scans save without text and nothing offers
- * to recognize it.
+ * reader (PictureReaders; none until the core engine comes, DOC-13). Without either, scans save
+ * without text and nothing offers to recognize it.
  */
 object OcrBridge {
     internal const val NATIVE_OCR_CLASS = "org.inkstead.app.scan.NativeOcr"

@@ -305,19 +305,18 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   tokens. With the stub core the redirect is made up at once, so the screens can be tried
   without an account.
 
-### Play and F-Droid builds
+### One build for every store
 
-The Play build reads handwriting with ML Kit Digital Ink (`src/mlkit`, AUD-12): "Recognize this
-page" downloads a language's model (about 20 MB) the first time and stores the recognized text
-next to the page, as the core's background recognition does on iPad and HarmonyOS. An F-Droid
-build carries no Google code; build it with
+The same APK and bundle go to Google Play, F-Droid, BOOX and older Huawei tablets (PLT-03). The
+app carries no Google code: no Google Play services, Firebase or ML Kit. `checkNoGoogleServices`
+fails `assemble`, `bundle` and `testDebugUnitTest` when one of those groups reaches the runtime
+classpath, also through another library.
 
-```sh
-./gradlew assembleRelease -Pinkstead.fdroid=true
-```
-
-It leaves out both the ML Kit dependency and `src/mlkit`, so it has no handwriting recognizer
-and "Recognize this page" stays hidden until the core engine comes.
+Without ML Kit the app has, for now, no handwriting recognizer (AUD-12), no text recognition of
+scans (DOC-13) and no system model (AUD-23). "Recognize this page", handwriting search, live math
+from handwriting and Recognize text on a scan stay hidden until the core's own engine comes;
+recognized text that syncs in from another device is still found. Scans use Inkstead's own camera
+(CameraX), and Translate hands the text to the person's own translation app.
 
 ### OAuth client ids and Inkstead Sync
 
@@ -637,7 +636,7 @@ lasso words, paragraphs and their direction, days, slide to cancel or lock, resa
   thermal status or under 20 % battery while not charging, and follows "Right after recording",
   "While charging" and "Only when I ask". Notebook recordings are queued when they stop unless
   "Transcribe notebook recordings too" is off. `scripts/build-core.sh` builds whisper.cpp (CPU,
-  NEON on arm64) into the core for the Play and the F-Droid build, from source and on the same
+  NEON on arm64) into the core, from source and on the same
   ggml as llama.cpp; with `INKSTEAD_WHISPER=0` jobs end with the core's message.
 - Transcripts (AUD-10, AUD-11): the transcript button in the player opens a sheet with the
   cues, times and speakers, the current word during playback, tap to play from a word, edit a
@@ -671,12 +670,13 @@ are hidden.
   recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
   (`SearchMarks`, drawn as an overlay); an audio hit opens the recording two seconds before the
   word; PDF hits open the page; text hits the line.
-- Formulas: the lasso's More menu has Math (Play build only), and Insert has Formula. Math hands
-  the selected strokes and the ML Kit reader to the core (`InkPage.recognizeMath`), which reads
-  them as text and turns the words into a formula, as Vision does on the iPad; the sheet shows the
-  best reading with up to two others and says the text recognizer read it. When nothing is read,
-  or the language model can't be downloaded, the sheet asks for the formula to be typed. The
-  F-Droid build has no recognizer, so Math stays hidden there. The math sheet shows the
+- Formulas: the lasso's More menu has Math (with the downloaded math model, or a handwriting
+  recognizer), and Insert has Formula. Math hands the selected strokes to the core's math model,
+  or the handwriting reader to the core (`InkPage.recognizeMath`), which reads them as text and
+  turns the words into a formula, as Vision does on the iPad; the sheet shows the best reading
+  with up to two others. When nothing is read, the sheet asks for the formula to be typed. Without
+  the math model Math stays hidden: there is no handwriting recognizer until the core engine comes
+  (AUD-12, ML Kit was removed for PLT-03). The math sheet shows the
   formula as the core's display text with its LaTeX, and Evaluate, Solve for x, Graph, Copy LaTeX
   and Insert as formula; decimal places and angles are set there and the decimal separator
   follows the language. Formula objects are drawn on the page as display text (`MathPainter`).
@@ -688,8 +688,7 @@ are hidden.
 - Tests: `SourceSearchTest` (tabs, grouping, places, where hits open, the M2 fallback, search
   marks, graph fields, pan and zoom, plot mapping, tick labels) and `MathReadingTest` (when Math
   shows, what the sheet gets from reading a selection).
-- Not done yet: a math model on the device (ML Kit reads text, so fractions and exponents
-  written above the line come out as plain text to check). KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
+- Not done yet: the core's handwriting engine (AUD-12). KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
   inside a graph on the page (it pans in the graph sheet) are also not done.
 
 ## Summaries, questions and the AI log (M5, AUD-15 to AUD-17, AUD-20)
@@ -724,8 +723,8 @@ shows it. The format is in `docs/formats/ai-format.md`.
   laid out right to left.
 - Tests: `AiLogicTest` (insert position and spacing, right-to-left detection, names and clocks,
   the exclusion fields, where source cards open, engine keys, and no AI without the adapter).
-- Local model: `scripts/build-core.sh` builds llama.cpp (CPU, NEON on arm64) into the core for
-  both the Play and the F-Droid build, from source. "Local model" can be chosen once an answer
+- Local model: `scripts/build-core.sh` builds llama.cpp (CPU, NEON on arm64) into the core, from
+  source. "Local model" can be chosen once an answer
   model is installed and loaded (Settings › Speech and AI › Local models); an installed
   embedding model gives the question index vectors. Without models it says it is not available
   on this device, and questions use keywords only (the sheet says so).
@@ -824,8 +823,8 @@ scripts/bundle-release.sh 2      # versionCode; app/build/outputs/bundle/release
 
 The script reads the password with `op read` (1Password asks for Touch ID) into the build's environment
 only; Gradle's `upload` signing config takes it from `INKSTEAD_UPLOAD_STORE_PASSWORD`. Google Play signs
-the app with its own key (Play App Signing); the Google Drive client in the Play build is the one
-registered for that key's SHA-1. Each upload needs a higher versionCode.
+the app with its own key (Play App Signing); the Google Drive client is the one
+registered for that key's SHA-1 (F-Droid publishes the same signature, Q-PLT-11). Each upload needs a higher versionCode.
 
 ## Crash reports and symbols (M9, PLT-14)
 
@@ -836,18 +835,18 @@ prompt), `CrashFiles.kt` (pending files, ANR traces) and the UI; `src/nativecras
   the folder (`crash/signals.rs` in the core) and writes `pending-native.txt`, which the next launch drains like
   the app's own files. Android 11 and later keep using the exit reasons. ANRs on Android 10 are not caught.
 - The capture widget runs in the app's process, so the app's handler covers it.
-- Play Data safety and F-Droid: see crash-reports.md, "Store privacy forms". The F-Droid build has no built-in crash
-  server.
-- Symbols per release: the release build type keeps the native symbols (`ndk.debugSymbolLevel = "FULL"`). After each
-  channel's release build, keep its R8 mapping and the unstripped libraries:
+- Play Data safety and F-Droid: see crash-reports.md, "Store privacy forms". One build for every store: the channel in a
+  report comes from the installing store (`CrashChannel`), and the built-in server is there only when the core was
+  built with `INKSTEAD_CRASH_DSN`.
+- Symbols per release: the release build type keeps the native symbols (`ndk.debugSymbolLevel = "FULL"`). After the
+  release build, keep its R8 mapping and the unstripped libraries (one build for every store):
 
   ```bash
   CARGO_PROFILE_RELEASE_DEBUG=line-tables-only scripts/build-core.sh release
-  ./gradlew assembleRelease && scripts/collect-symbols.sh play
-  ./gradlew assembleRelease -Pinkstead.fdroid=true && scripts/collect-symbols.sh fdroid
+  ./gradlew assembleRelease && scripts/collect-symbols.sh
   ```
 
-  They go to `~/Inkstead-symbols/android-<channel>/<versionName>-<versionCode>/` (or `INKSTEAD_SYMBOLS_DIR`), and to
+  They go to `~/Inkstead-symbols/android/<versionName>-<versionCode>/` (or `INKSTEAD_SYMBOLS_DIR`), and to
   the crash server when `INKSTEAD_SYMBOLS_URL`, `INKSTEAD_SYMBOLS_TOKEN`, `INKSTEAD_SYMBOLS_ORG` and
   `INKSTEAD_SYMBOLS_PROJECT` are set (`../tools/symbols/upload.sh`). Locally: `retrace mapping.txt stack.txt` for
   Kotlin frames, `llvm-symbolizer -e debug-files/arm64-v8a/libinkstead_ffi.so 0x1234` for a native one.

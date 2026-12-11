@@ -322,7 +322,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         if (speakerModels.isEmpty()) Note(stringResource(R.string.speech_speakers_none))
         Note(stringResource(R.string.speech_speakers_footer))
     }
-    // AUD-18: the math model that reads handwritten formulas on this device (F-Droid build too).
+    // AUD-18: the math model that reads handwritten formulas on this device (no Google code needed).
     var mathModels by remember { mutableStateOf<List<SpeakerModel>>(emptyList()) }
     suspend fun reloadMath() {
         mathModels = withContext(Dispatchers.IO) { runCatching { lib.mathModels() }.getOrDefault(emptyList()) }

@@ -148,7 +148,6 @@ import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
-import org.inkstead.app.selection.DeviceTranslator
 import org.inkstead.app.selection.SelectionText
 import org.inkstead.app.selection.SelectionToolCall
 import org.inkstead.app.selection.SelectionToolsHost
@@ -508,11 +507,11 @@ private fun NoteEditor(
         value = next
     }
 
-    // UI-28: Look up, Translate and Search the web in the text's menu; a translation may replace the selection, which
-    // is the person's own text. Search the web asks first.
+    // UI-28: Look up and Search the web in the text's menu, after the system's own items (a translation app there may
+    // replace the selection, which is the person's own text). Search the web asks first.
     var selectionTool by remember { mutableStateOf<SelectionToolCall?>(null) }
     val toolLabels = rememberSelectionMenuLabels()
-    val toolsMenu = Modifier.selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+    val toolsMenu = Modifier.selectionTools(toolLabels, { SelectionText.selected(value) }) { kind, text ->
         val at = value
         selectionTool = SelectionToolCall(kind, text) { translated -> onValueChange(SelectionText.replaced(at, translated)) }
     }

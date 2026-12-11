@@ -42,9 +42,13 @@
         </intent>
     </queries>
 
+    <!-- enableOnBackInvokedCallback: predictive back (DS-Motion-PredictiveBack). Back is handled only through the
+         OnBackPressedDispatcher (BackHandler, PredictiveBackHandler), so what Back does stays the same; the system
+         shows its back-to-home preview where nothing in the app takes Back. -->
     <application
         android:name=".InksteadApplication"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

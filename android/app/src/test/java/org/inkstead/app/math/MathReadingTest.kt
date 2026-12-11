@@ -38,24 +38,24 @@ class MathReadingTest {
         override fun parameters(exprs: List<String>, settings: MathSettings) = emptyList<String>()
     }
 
-    private fun mlKit(vararg latex: String) =
-        MathRecognition(latex.map { MathCandidate(it, 0.9) }, engine = "mlkit-digital-ink", fromText = true)
+    private fun fromText(vararg latex: String) =
+        MathRecognition(latex.map { MathCandidate(it, 0.9) }, engine = "handwriting", fromText = true)
 
     @Test
     fun mathShowsOnlyWithAHandwritingRecognizerAndStrokes() {
-        val play = FakeMath(canRecognize = true) { null }
-        val fdroid = FakeMath(canRecognize = false) { null }
-        assertTrue(MathActions.offersMath(play, listOf("s-1")))
-        assertFalse(MathActions.offersMath(play, emptyList()))
-        // The F-Droid build has no ML Kit: the action is hidden instead of a sheet that can't read.
-        assertFalse(MathActions.offersMath(fdroid, listOf("s-1")))
+        val reads = FakeMath(canRecognize = true) { null }
+        val cannot = FakeMath(canRecognize = false) { null }
+        assertTrue(MathActions.offersMath(reads, listOf("s-1")))
+        assertFalse(MathActions.offersMath(reads, emptyList()))
+        // No recognizer and no math model: the action is hidden instead of a sheet that can't read.
+        assertFalse(MathActions.offersMath(cannot, listOf("s-1")))
         // Bindings without the M5 math.
         assertFalse(MathActions.offersMath(null, listOf("s-1")))
     }
 
     @Test
     fun theBestReadingGoesInTheFormulaField() {
-        val math = FakeMath(canRecognize = true) { mlKit("2x+3=7", "2x+3=1") }
+        val math = FakeMath(canRecognize = true) { fromText("2x+3=7", "2x+3=1") }
         val read = readSelection(math, page, listOf("s-1", "s-2"), settings)
         assertEquals(listOf("s-1", "s-2"), math.asked)
         read as MathReading.Read
@@ -66,7 +66,7 @@ class MathReadingTest {
 
     @Test
     fun noReadingOrAFailingRecognizerAsksToTypeIt() {
-        assertEquals(MathReading.Failed, readSelection(FakeMath(true) { mlKit() }, page, listOf("s-1"), settings))
+        assertEquals(MathReading.Failed, readSelection(FakeMath(true) { fromText() }, page, listOf("s-1"), settings))
         val offline = FakeMath(true) { throw IllegalStateException("no handwriting model for [nl-NL]") }
         assertEquals(MathReading.Failed, readSelection(offline, page, listOf("s-1"), settings))
     }

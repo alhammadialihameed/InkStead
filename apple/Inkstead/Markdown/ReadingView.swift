@@ -44,7 +44,8 @@ struct ReadingView: UIViewRepresentable {
         let settings = KnowledgeSettings.shared
         let codeClass = [settings.codeLineNumbers ? "code-ln" : "", settings.codeWrap ? "code-wrap" : ""]
             .filter { !$0.isEmpty }.joined(separator: " ")
-        let page = ReadingPage.document(body: html, colors: colors, rightToLeft: isRightToLeft, bodyClass: codeClass)
+        let page = ReadingPage.document(body: html, colors: colors, rightToLeft: isRightToLeft, bodyClass: codeClass,
+                                        lumen: LumenMarkdown.isOn)
         guard page != context.coordinator.loaded else { return }
         context.coordinator.loaded = page
         context.coordinator.load(page, in: view)
@@ -146,7 +147,7 @@ struct ReadingView: UIViewRepresentable {
 
 /// The HTML page around the core's reading view body.
 enum ReadingPage {
-    static func document(body: String, colors: Tokens.Color, rightToLeft: Bool, bodyClass: String = "") -> String {
+    static func document(body: String, colors: Tokens.Color, rightToLeft: Bool, bodyClass: String = "", lumen: Bool = false) -> String {
         """
         <!doctype html>
         <html dir="\(rightToLeft ? "rtl" : "ltr")">
@@ -155,10 +156,29 @@ enum ReadingPage {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline' file:;">
         <link rel="stylesheet" href="katex/katex.min.css">
-        <style>\(css(colors))\(ReadingRender.css(colors))</style>
+        <style>\(css(colors))\(ReadingRender.css(colors))\(lumen ? lumenCSS(colors) : "")</style>
         </head>
         <body class="\(bodyClass)"><article>\(body)</article></body>
         </html>
+        """
+    }
+
+    /// Lumen's reading type (board read/markdown `md-read`, LumenFlags.markdown): the reading face two points larger
+    /// with looser lines, tighter headings, checked tasks struck through in the muted colour, tables and quotes as
+    /// the board draws them. Added after the base sheet, so without the flag the page is as before.
+    static func lumenCSS(_ colors: Tokens.Color) -> String {
+        let muted = hex(colors.onSurfaceMuted), outline = hex(colors.outline), strong = hex(colors.outlineStrong)
+        let sunken = hex(colors.surfaceSunken)
+        return """
+        body { font-size: \(Int(Tokens.TypeSize.mdBody) + 2)px; line-height: 1.7; }
+        p, li { line-height: 1.7; }
+        h1, h2 { font-weight: 700; letter-spacing: -0.3px; }
+        li.task-list-item:has(> input:checked), li:has(> input[type=checkbox]:checked) {
+            color: \(muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+        table { border-collapse: separate; border-spacing: 0; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px \(strong); }
+        td, th { border: none; border-top: 1px solid \(outline); padding: 10px 14px; }
+        th { background: \(sunken); color: \(muted); font: 600 13px -apple-system, system-ui, sans-serif; border-top: none; }
+        blockquote { border-inline-start-color: \(strong); }
         """
     }
 

@@ -132,7 +132,9 @@ struct NoteInfoPanel: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(spacing: Tokens.Spacing.s2) {
                 (tab == .graph ? Text("Graph") : Text("Note info"))
-                    .font(.headline)
+                    // Lumen: the panel's head, bold 18 and tight (board `pn-head`).
+                    .font(LumenMarkdown.isOn ? .system(size: 18, weight: .bold) : .headline)
+                    .tracking(LumenMarkdown.isOn ? -0.3 : 0)
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -204,13 +206,23 @@ struct NoteInfoPanel: View {
     // MARK: Sections
 
     /// A small capital label over a group, with an optional action at its end.
+    /// Lumen: a quiet section title in sentence case, semibold 13 (board `pn-sec`).
+    @ViewBuilder
     private func label(_ title: Text) -> some View {
-        title
-            .font(.caption.weight(.semibold))
-            .textCase(.uppercase)
-            .kerning(0.6)
-            .foregroundStyle(colors.onSurfaceMuted)
-            .accessibilityAddTraits(.isHeader)
+        if LumenMarkdown.isOn {
+            title
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.top, Tokens.Spacing.s2)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            title
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .kerning(0.6)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 
     /// Rows on a raised card with 14 corners.
@@ -219,8 +231,13 @@ struct NoteInfoPanel: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NoteInfoTokens.divider(colors), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumenMarkdown.isOn ? colors.surfaceSunken : colors.surfaceRaised))
+            .overlay {
+                // Lumen: flat grouped rows, no edge (board `list` in the panel).
+                if !LumenMarkdown.isOn {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NoteInfoTokens.divider(colors), lineWidth: 1)
+                }
+            }
     }
 
     /// The name in a 96 wide column, the value beside it; under each other
@@ -515,8 +532,14 @@ private struct MentionRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(BacklinksTokens.card(colors)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(BacklinksTokens.cardEdge(colors), lineWidth: 1))
+        // Lumen: a soft tile with 14 corners and no edge (board `mention`).
+        .background(RoundedRectangle(cornerRadius: LumenMarkdown.isOn ? 14 : 12, style: .continuous)
+            .fill(LumenMarkdown.isOn ? colors.surfaceSunken : BacklinksTokens.card(colors)))
+        .overlay {
+            if !LumenMarkdown.isOn {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(BacklinksTokens.cardEdge(colors), lineWidth: 1)
+            }
+        }
         .contentShape(Rectangle())
     }
 }

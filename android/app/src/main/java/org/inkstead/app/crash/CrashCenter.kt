@@ -177,17 +177,22 @@ object CrashCenter {
         })
     }
 
+    /** The app store that installed Inkstead, or null (installed by hand, or not known). */
+    private fun installer(app: Context): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            app.packageManager.getInstallerPackageName(app.packageName)
+        }
+    }.getOrNull()
+
     private fun context(app: Context): CrashContext {
         val am = app.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
-        val channel = when {
-            BuildConfig.DEBUG -> "dev"
-            BuildConfig.FDROID -> "fdroid"
-            else -> "play"
-        }
         return CrashContext(
             appVersion = BuildConfig.VERSION_NAME,
-            channel = channel,
+            channel = CrashChannel.of(BuildConfig.DEBUG, installer(app)),
             osName = "Android",
             osVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",

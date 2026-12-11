@@ -1245,7 +1245,7 @@ The design system (colors, type, icons, components) for all three platforms is b
 
 **Platform notes**
 - iPad: `UIReferenceLibraryViewController`, the Translation framework (`translationPresentation`), `UIApplication.open` for the web.
-- Android: ML Kit on-device translation in the Play build; the F-Droid build hands the text to other apps with `ACTION_PROCESS_TEXT`; web search with `ACTION_WEB_SEARCH`.
+- Android: Translate hands the text to the person's own translation app with `ACTION_PROCESS_TEXT` (one build without ML Kit since 11 December 2026, PLT-03; in text fields the system's own menu already lists those apps, so Inkstead adds only Look up and Search the web there); web search with `ACTION_WEB_SEARCH`.
 - HarmonyOS: the system translation where the device has it, otherwise sharing to a translation app; the browser through `startAbility`.
 
 **Done when:**
