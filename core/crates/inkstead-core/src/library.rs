@@ -767,6 +767,28 @@ impl Library {
         self.set_setting(crate::display::EYE_COMFORT_KEY, &comfort.to_json())
     }
 
+    /// Where the pen tray sits on this class of device (UI-06), from the
+    /// synced settings; `None` until someone moves it on a device of this
+    /// class, so an app can carry over a position it kept on its own.
+    pub fn toolbar_position(
+        &self,
+        class: crate::display::DeviceClass,
+    ) -> Result<Option<crate::display::ToolbarPosition>> {
+        Ok(self
+            .setting(&class.toolbar_position_key())?
+            .map(|json| crate::display::ToolbarPosition::parse_json(Some(&json))))
+    }
+
+    /// Stores where the pen tray sits on this class of device, so every
+    /// tablet (or every phone) of the person shows it in the same place.
+    pub fn set_toolbar_position(
+        &self,
+        class: crate::display::DeviceClass,
+        position: crate::display::ToolbarPosition,
+    ) -> Result<()> {
+        self.set_setting(&class.toolbar_position_key(), &position.to_json())
+    }
+
     /// The finger modifier settings (PEN-31) from the synced settings:
     /// the main switch and the second behavior per tool.
     pub fn finger_modifiers(&self) -> Result<crate::ink::modifier::FingerModifierSettings> {

@@ -389,7 +389,7 @@ val hasLockedTitleBindings: Boolean = hasCoreBindings && providers
 val hasCrashBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("installCrashReporting", "crashLog", "crashHasBuiltInServer", "launchBegin", "markOffered").all { name ->
+        listOf("installCrashReporting", "crashLog", "crashHasBuiltInServer", "crashEndpointValid", "launchBegin", "markOffered").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
@@ -423,6 +423,12 @@ android {
         versionCode = providers.gradleProperty("inkstead.versionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Only the ABIs scripts/build-core.sh builds the core for. Libraries from dependencies
+        // (ML Kit) also ship armeabi-v7a and x86; packaged, those folders made Play offer the app
+        // to 32-bit devices, where it crashes without libinkstead_ffi.so.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
 
         // Own cloud sync (SYN-29) and Inkstead Sync. Empty means the option shows as "Not
         // configured in this build". Set them in ~/.gradle/gradle.properties (see README).

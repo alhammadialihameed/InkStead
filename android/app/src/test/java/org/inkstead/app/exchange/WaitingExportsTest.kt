@@ -122,9 +122,11 @@ class WaitingExportsTest {
         // A file is in the way, so no folder can be made.
         root.parentFile!!.mkdirs()
         root.writeText("in the way")
-        assertTrue(runCatching { exports().make { listOf(File(it, "Library.zip")) } }.isFailure)
+        val started = 1_700_000_000_000L
+        val pinned = WaitingExports(root, shared, session, clock = { started })
+        assertTrue(runCatching { pinned.make { listOf(File(it, "Library.zip")) } }.isFailure)
         val id = exports().waiting().unfinished.single()
-        assertTrue("it says when it started", System.currentTimeMillis() - WaitingExports.startedMs(id) in 0..60_000)
+        assertEquals("it says when it started", started, WaitingExports.startedMs(id))
         assertTrue(remove(id))
         assertEquals(WaitingExports.Waiting(), exports().waiting())
     }
@@ -372,8 +374,10 @@ class WaitingExportsTest {
     fun halfRemovedIsNeverOffered() {
         val id = make("Page 1.png", "Page 2.png")
         var deleted = 0
+        // Only one page can be deleted. Counting any first delete would depend on the order the folder is listed in,
+        // which differs between file systems: when its list comes first, both pages would stay.
         val stops = object : WaitingExports.Disk() {
-            override fun delete(file: File): Boolean = deleted++ < 1 && super.delete(file)
+            override fun delete(file: File): Boolean = file.name.endsWith(".png") && deleted++ < 1 && super.delete(file)
         }
         assertTrue(remove(id, stops))
         assertEquals("one file is left", 1, filesIn(root).count { it.endsWith(".png") })
@@ -389,7 +393,8 @@ class WaitingExportsTest {
     /** The clock went back, so an export could get the number of an older one that another app may still be reading. */
     @Test
     fun aNewExportNeverUsesAnOldNumber() {
-        val now = System.currentTimeMillis()
+        // A clock that stays at the start of the used numbers, so the export always has to step past all of them.
+        val now = 1_700_000_000_000L
         for (number in now..now + 2_000) {
             when (number % 3) {
                 0L -> File(shared, "$number").mkdirs()
@@ -397,8 +402,10 @@ class WaitingExportsTest {
                 else -> File(root, "$number.gone").mkdirs()
             }
         }
-        val id = make()
-        assertTrue(WaitingExports.startedMs(id) > now + 2_000)
+        val pinned = WaitingExports(root, shared, session, clock = { now })
+        val id = pinned.make { dir -> listOf(File(dir, "Library.zip").apply { writeText("in Library.zip") }) }
+        pinned.letGo(id)
+        assertEquals(now + 2_001, WaitingExports.startedMs(id))
         assertEquals(1, open(id)!!.size)
     }
 

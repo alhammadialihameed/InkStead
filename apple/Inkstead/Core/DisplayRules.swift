@@ -169,11 +169,29 @@ private extension ToolbarChoices {
 }
 
 private extension ToolbarSetup {
+    // The bottom dock is this app's bottom-centre tray (`.floating`). A
+    // freely placed tray shows there too until the pen tray drag lands.
     init(_ layout: ToolbarLayout) {
-        self.init(tools: layout.tools, placement: ToolbarPlacement(rawValue: layout.position) ?? .floating)
+        let placement: ToolbarPlacement
+        switch layout.position {
+        case .top: placement = .top
+        case .left: placement = .left
+        case .right: placement = .right
+        case .bottom, .floating: placement = .floating
+        }
+        self.init(tools: layout.tools, placement: placement)
     }
 
-    var core: ToolbarLayout { ToolbarLayout(tools: tools, position: placement.rawValue) }
+    var core: ToolbarLayout {
+        let position: ToolbarPosition
+        switch placement {
+        case .top: position = .top
+        case .left: position = .left
+        case .right: position = .right
+        case .floating: position = .bottom
+        }
+        return ToolbarLayout(tools: tools, position: position)
+    }
 }
 
 private extension EyeComfortValue {

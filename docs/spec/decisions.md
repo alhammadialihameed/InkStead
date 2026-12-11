@@ -201,7 +201,7 @@ Background for each question is in [09-interface.md](09-interface.md#decisions).
 | ID | Decision |
 |---|---|
 | Q-UI-1 | Inkstead colors by default; Material You later as an option. |
-| Q-UI-2 | Toolbar docked at the top by default. |
+| Q-UI-2 | Pen tray docked at the bottom by default. |
 | Q-UI-3 | Digits follow the system locale. |
 | Q-UI-4 | Two- and three-finger tap gestures on by default. |
 | Q-UI-5 | One ICU MessageFormat source, generated per platform, translated in Weblate. |
