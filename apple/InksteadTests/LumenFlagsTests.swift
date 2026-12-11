@@ -69,11 +69,17 @@ final class LumenFlagsTests: XCTestCase {
         XCTAssertFalse(flags.shell)
     }
 
-    func testAllOnTurnsEveryAreaOn() {
+    /// `-lumen.all` turns the design areas on and leaves the extra places hidden, as testers will see the app.
+    func testAllOnTurnsEveryDesignAreaOnButNotTheExtraPlaces() {
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: true)
-        for area in LumenArea.allCases {
+        for area in LumenArea.allCases where area.isDesignArea {
             XCTAssertTrue(flags.isOn(area), area.rawValue)
         }
+        XCTAssertFalse(LumenArea.extraPlaces.isDesignArea)
+        XCTAssertFalse(flags.isOn(.extraPlaces))
+        XCTAssertFalse(flags.showsExtraPlaces, "the Lumen shell is on and the extra places stay hidden")
+        let withExtra = LumenFlags(defaults: suite, savedValues: [LumenFlagKey.extraPlaces: true], allOn: true)
+        XCTAssertTrue(withExtra.showsExtraPlaces, "a saved extraPlaces still counts")
         XCTAssertEqual(LumenFlags.allArgument, "-lumen.all")
         XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:]).allOn, "the tests start without -lumen.all")
     }
