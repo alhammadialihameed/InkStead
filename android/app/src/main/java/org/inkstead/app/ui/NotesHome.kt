@@ -83,6 +83,8 @@ fun NotesHome(
     canScan: Boolean,
     /** M8: the libraries on this device; null hides the row. */
     onOpenLibraries: (() -> Unit)? = null,
+    /** False hides Tags, a place outside the first Lumen release (LumenFlags.showsExtraPlaces). */
+    tags: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
@@ -139,7 +141,7 @@ fun NotesHome(
                 HomeRow(R.drawable.ic_recent, stringResource(R.string.recent), null, "home-recent") { onPlace(Place.Recent) }
                 HomeRow(R.drawable.ic_pin, stringResource(R.string.pinned), pinnedCount, "home-pinned") { onPlace(Place.Pinned) }
                 HomeRow(R.drawable.ic_note, stringResource(R.string.all_notes), allCount, "home-allNotes") { onPlace(Place.AllNotes) }
-                HomeRow(R.drawable.ic_tag, stringResource(R.string.tags), tagCount, "home-tags") { onPlace(Place.Tags) }
+                if (tags) HomeRow(R.drawable.ic_tag, stringResource(R.string.tags), tagCount, "home-tags") { onPlace(Place.Tags) }
             }
             HomeSection(stringResource(R.string.folders))
             val shown = folders
