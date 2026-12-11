@@ -37,6 +37,38 @@ final class MotionTests: XCTestCase {
         XCTAssertNil(Tokens.Motion.breathe.animation(reduced: false, eink: true))
     }
 
+    /// The app's Lumen helpers take the mode from Inkstead's settings: Reduce Motion fades (160 ms), e-ink stops.
+    func testLumenHelpersFollowTheMode() {
+        XCTAssertEqual(InkMotion.lumenMode, LumenMotionMode(reduced: InkMotion.isReduced, eink: InkMotion.isOff))
+        for token in [LumenMotion.countRoll, LumenMotion.pageRoll, LumenMotion.textSwap, LumenMotion.reveal, LumenMotion.strike] {
+            XCTAssertNotNil(token.animation(reduced: true, eink: false), "Reduce Motion fades")
+            XCTAssertNil(token.animation(reduced: false, eink: true), "e-ink shows at once")
+            XCTAssertEqual(InkMotion.lumen(token) == nil, InkMotion.lumenMode == .off)
+        }
+        // The reduced fade of every Lumen token is the 160 ms reduced-fade.
+        for token in [Tokens.Motion.quick, Tokens.Motion.standard, Tokens.Motion.emphasized, Tokens.Motion.fade] {
+            guard let reduced = token.reduced else { return XCTFail("a Lumen token fades with Reduce Motion") }
+            XCTAssertEqual(InkMotion.timing(reduced).0, Tokens.Motion.reducedCrossfade)
+        }
+        // Page-number roll: quick, 180 ms; toast-stack rise: 320 ms.
+        XCTAssertEqual(InkMotion.timing(LumenMotion.pageRoll.named).0, 0.18)
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.toast).0, 0.32)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: false), 4)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: true), 10)
+    }
+
+    func testLumenMotionsAnswerForReduceMotionAndEInk() {
+        XCTAssertFalse(LumenMotion.pageRollCountsDown(forward: true, rightToLeft: false))
+        XCTAssertTrue(LumenMotion.pageRollCountsDown(forward: true, rightToLeft: true))
+        XCTAssertEqual(LumenMotion.staggerDelay(9, .full), 5 * Tokens.Motion.stagger, accuracy: 1e-9)
+        XCTAssertEqual(LumenMotion.staggerDelay(3, .reduced), 0)
+        XCTAssertEqual(LumenMotion.revealBlur(revealed: false, .reduced), 0)
+        XCTAssertEqual(LumenMotion.strikeAnchor(rightToLeft: true).x, 1)
+        XCTAssertEqual(LumenMotion.breatheLevel(at: 1, isLive: true, .reduced), LumenMotion.breatheStill)
+        XCTAssertEqual(LumenMotion.breatheLevel(at: 1, isLive: true, .off), LumenMotion.breatheStill)
+        XCTAssertNil(LumenMotion.toastAnimation(.off))
+    }
+
     /// Rule 4: a toast waits while the pen is down.
     @MainActor
     func testToastsWaitWhileThePenIsDown() async {

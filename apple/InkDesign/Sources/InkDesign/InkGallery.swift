@@ -178,6 +178,7 @@ public struct InkGallery: View {
                 section("PDF form field") { InkGalleryFormFields() }
                 section("ePub reader settings") { InkGalleryReaderSettings() }
                 section("Look up card") { InkGalleryLookUp() }
+                section("Lumen") { InkGalleryLumen() }
             }
             .padding(Tokens.Spacing.s4)
         }
