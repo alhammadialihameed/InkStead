@@ -21,6 +21,8 @@ struct ScanSaveSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var plan: ScanSavePlan { session.plan }
+    /// The Lumen look of Scan (`LumenFlags.scan`, off by default): hue tiles on the choices, capsule buttons.
+    private var lumen: Bool { LumenFlags.shared.scan }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -119,12 +121,17 @@ struct ScanSaveSheet: View {
                     withInkAnimation(Tokens.Motion.select) { session.destination = destination; session.saveError = nil }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: destination.symbol)
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(on ? colors.onAccent : colors.onSurface)
-                            .frame(width: 32, height: 32)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? colors.accent : colors.surfaceSunken))
-                            .accessibilityHidden(true)
+                        if lumen {
+                            // Lumen: each choice on its hue tile, as the board draws them.
+                            LumenSettingsTile(destination.symbol, hue: LumenScanTile.hue(destination))
+                        } else {
+                            Image(systemName: destination.symbol)
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(on ? colors.onAccent : colors.onSurface)
+                                .frame(width: 32, height: 32)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? colors.accent : colors.surfaceSunken))
+                                .accessibilityHidden(true)
+                        }
                         Text(verbatim: destination.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
@@ -137,9 +144,9 @@ struct ScanSaveSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     // The one selected look (fill and accent edge); not chosen, the outline.
-                    .inkSelected(on, in: RoundedRectangle(cornerRadius: 14, style: .continuous), unselectedFill: colors.surfaceRaised)
+                    .inkSelected(on, in: RoundedRectangle(cornerRadius: lumen ? 18 : 14, style: .continuous), unselectedFill: colors.surfaceRaised)
                     .overlay {
-                        if !on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
+                        if !on { RoundedRectangle(cornerRadius: lumen ? 18 : 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -346,7 +353,7 @@ struct ScanSaveSheet: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+                    .scanWideButton(lumen: lumen, filled: false)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("scan.save.cancel")
@@ -364,7 +371,7 @@ struct ScanSaveSheet: View {
                 .lineLimit(wrappingAtLargeSizes: 2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent))
+                .scanWideButton(lumen: lumen, filled: true)
                 .contentShape(Rectangle())
             }
             .disabled(session.isSaving)

@@ -105,9 +105,10 @@ struct GraphSheet: View {
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            // Lumen (`LumenFlags.math`): the plot in the Lumen card's 22 pt corners.
+            .clipShape(RoundedRectangle(cornerRadius: LumenFlags.shared.math ? 22 : Tokens.Radius.m, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the graph preview's frame, a picture
+                RoundedRectangle(cornerRadius: LumenFlags.shared.math ? 22 : Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the graph preview's frame, a picture
             )
             .contentShape(Rectangle())
             .gesture(panGesture(plot: plot, size: size))

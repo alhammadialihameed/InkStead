@@ -572,6 +572,12 @@ enum LumenFlagKey {
     static let pdf = "lumen.pdf"
     static let sync = "lumen.sync"
     static let share = "lumen.share"
+    static let tasks = "lumen.tasks"
+    static let study = "lumen.study"
+    static let scan = "lumen.scan"
+    static let knowledge = "lumen.knowledge"
+    static let math = "lumen.math"
+    static let ai = "lumen.ai"
     static let whiteboard = "lumen.whiteboard"
     static let extraPlaces = "lumen.extraPlaces"
 }

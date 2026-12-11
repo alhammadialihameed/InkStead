@@ -28,8 +28,15 @@ build="$android_dir/app/build"
 gradle_file="$android_dir/app/build.gradle.kts"
 
 version="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' "$gradle_file" | head -n 1)"
-code="$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' "$gradle_file" | head -n 1)"
-[[ -n "$version" && -n "$code" ]] || { echo "No versionName or versionCode in $gradle_file" >&2; exit 1; }
+# The versionCode comes from -Pinkstead.versionCode at build time, so read it from the merged
+# release manifest the build wrote, not from build.gradle.kts.
+merged="$(find "$build/intermediates/merged_manifest/release" -name AndroidManifest.xml 2>/dev/null | head -n 1)"
+code="${INKSTEAD_VERSION_CODE:-}"
+if [[ -z "$code" && -n "$merged" ]]; then
+  code="$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$merged" | head -n 1)"
+fi
+[[ -n "$version" ]] || { echo "No versionName in $gradle_file" >&2; exit 1; }
+[[ "$code" =~ ^[0-9]+$ ]] || { echo "No versionCode: build the release first, or set INKSTEAD_VERSION_CODE." >&2; exit 1; }
 
 mapping="$build/outputs/mapping/release/mapping.txt"
 [[ -f "$mapping" ]] || { echo "No $mapping. Build the release first (./gradlew assembleRelease)." >&2; exit 1; }

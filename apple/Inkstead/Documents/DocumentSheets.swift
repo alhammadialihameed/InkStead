@@ -663,6 +663,7 @@ struct PDFExportSheet: View {
                 .padding(.vertical, Tokens.Spacing.s3)
                 .background(.bar)
             }
+            .lumenSolidHeader(LumenFlags.shared.share)
             .navigationTitle("Export as PDF")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -681,6 +682,9 @@ struct PDFExportSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // Lumen (design review 2, share must-fix 2): a page sheet on iPad, so Pages and its picker show over the
+        // pinned buttons; iPhone keeps its two detents.
+        .lumenExportPresentation(LumenFlags.shared.share, phone: [.medium, .large])
         .onAppear {
             options.kind = storedKind
             options.saveNextToOriginal = storedSaveNext
