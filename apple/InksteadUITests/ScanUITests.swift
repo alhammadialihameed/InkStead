@@ -262,6 +262,18 @@ final class ScanUITests: XCTestCase {
         let hit = app.buttons["search.hit.scan"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 30), "the scanned word is not found from search")
         XCTAssertTrue(hit.label.contains("Scan, p."), hit.label)
+        // The on-screen keyboard covers the results on an iPad without a hardware keyboard (iOS 26 simulator): its
+        // own dismiss key, the last one on its bottom row, sends it away.
+        let keyboard = app.keyboards.firstMatch
+        if !hit.isHittable, keyboard.exists {
+            let hide = keyboard.buttons["Hide keyboard"].firstMatch
+            if hide.exists {
+                hide.tap()
+            } else {
+                keyboard.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -40, dy: -30)).tap()
+            }
+            XCTAssertTrue(hit.wait(for: \.isHittable, toEqual: true, timeout: 5), "the hit stays under the keyboard")
+        }
         try capture("search-hit", app)
         hit.tap()
         XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 15), "the hit did not open the notebook")
