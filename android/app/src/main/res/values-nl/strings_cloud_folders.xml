@@ -4,7 +4,6 @@
 <resources>
     <string name="location_title">Locatie van de bibliotheek</string>
     <string name="location_your_library">Je bibliotheek staat</string>
-    <string name="location_on_device">Op deze tablet</string>
     <string name="location_open_folder">Bibliotheek in een map openen…</string>
     <string name="location_new_folder">Nieuwe bibliotheek in een map…</string>
     <string name="location_name_label">Naam</string>

@@ -438,7 +438,7 @@ private fun Place(location: LibraryLocation?) {
         )
         Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
             if (location == null) {
-                Text(stringResource(R.string.location_on_device), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                Text(org.inkstead.app.library.onThisDevice(), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             } else {
                 // Isolated, so a Latin folder name keeps its order in Arabic.
                 Text("\u2068${location.name}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
