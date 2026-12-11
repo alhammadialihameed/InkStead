@@ -1,0 +1,408 @@
+#1F5EFF · #5B8CFF	Colors
+#1F5EFF · #7DA3FF	Colors
+#6A4BD8 · #A994FF	Colors
+#E5281C · #FF453A	Colors
+#D70015 · #FF6961	Colors
+#1E7F34 · #4CD07D	Colors
+#0B0B0F	Colors
+#6E6E73	Colors
+#3A3A40	Colors
+#1F5EFF	Colors
+#FFFFFF	Colors
+#F2F2F7	Colors
+#F4F5F8	Colors
+#9EA1AB	Colors
+#C9CCD4	Colors
+#7DA3FF	Colors
+#0B0C10	Colors
+#08090C	Colors
+#17191F	Colors
+#22252D	Colors
+#6B655A	Colors
+#3D3A33	Colors
+#FBF8F1	Colors
+#F3EEE3	Colors
+#FFFDF8	Colors
+#F1ECE0	Colors
+Physics 201	Colors,Components,Languages,Patterns
+#E8772E	Colors
+Thesis	Colors,Components,Languages,Patterns
+#2F6FDB	Colors
+Journal	Colors,Components,Ink,Languages,Patterns
+#7E9C7A	Colors
+Studio sketches	Colors,Components,Languages,Patterns
+#E07A98	Colors
+Recipes	Colors,Components,Languages,Patterns
+#E3AE2A	Colors
+#FFE24D · #B89A12	Colors
+#68D391 · #2F8F57	Colors
+#FF9CCB · #A8467A	Colors
+#8CCBFF · #2F6EA8	Colors
+#D70015	Colors
+#B25000	Colors
+#1E7F34	Colors
+#physics	Colors,Components
+#thesis	Components,Languages
+#exam	Components
+Lecture 14 — Thermodynamics	Components,Languages,Patterns,Type
+AI summaries	Components
+Lecture 14	Components,Patterns
+Selected	Components
+a	Components
+r	Components
+b	Components
+n	Components
+More colours	Components
+Physics 201, 14	Components,Languages
+Thesis, 9	Components,Languages
+Journal, 31	Components,Languages
+Studio sketches, 7	Components,Languages
+Recipes, 12	Components,Languages
+Chapter 3 · Kinetic theory	Components,Languages
+3.2 Pressure from molecular motion	Components,Languages
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions.	Components,Languages
+Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force. If the molecules move randomly and the gas is dilute, the average ki	Components,Languages
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions. Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force	Components,Languages
+so that pV = ⅓Nm⟨v²⟩.	Components,Languages
+es from countless molecular collisions. Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force. If the molecules move randomly and the	Components,Languages
+Ch. 3 — Kinetic theory	Components,Languages,Patterns
+THE	Components,Languages
+OVERSTORY	Components,Languages
+RICHARD POWERS	Components,Languages
+The Overstory	Components,Languages,Patterns
+41% · Part two, Trunk	Components,Languages,Patterns
+Morning pages	Components,Ink,Languages,Patterns
+Journal · 7:12	Components,Languages,Patterns
+Thesis outline	Components,Languages,Patterns
+1. Introduction	Components,Languages
+Why phase noise matters	Components,Languages
+2. Background	Components,Languages
+Stochastic thermodynamics	Components,Languages
+Carnot bound, finite time	Components,Languages
+3. Methods	Components,Languages
+Optical trap setup	Components,Languages
+Calibration, drift	Components,Languages
+sidebar	Components,Icons
+undo	Components,Icons,Ink,Patterns
+redo	Components,Icons,Ink,Patterns
+voice	Components,Icons,Ink,Patterns
+share	Components,Icons,Ink,Patterns
+more	Components,Icons,Ink,Patterns
+back	Components,Icons,Ink,Patterns
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions. Each collision transfers momentum, and the sum over a second is the force.	Glow
+<!-- Study --> <div class="card card-shadow glow">…</div> <!-- Today, Sync, AI --> <div class="card card-shadow gl-host"> GL.M.lamp() | pulse(cx, cy) | aurora() headline, facts, primary button </div>	Glow
+gen/places/glows.js: GL.M.lamp, GL.M.pulse, GL.M.aurora and GL.CSS. .glow-soft and .glow-bg stay unused.	Glow
+forward	Icons
+chevDown	Icons
+chevUp	Icons
+chevRight	Icons
+chevLeft	Icons
+chevUpDown	Icons
+close	Icons
+closeCircle	Icons
+plus	Icons
+plusCircle	Icons
+minus	Icons
+check	Icons
+moreCircle	Icons
+moreV	Icons
+sidebarRight	Icons
+search	Icons
+filter	Icons
+sort	Icons
+grid	Icons
+list	Icons
+export	Icons
+download	Icons
+upload	Icons
+link	Icons
+copy	Icons
+cut	Icons
+paste	Icons
+duplicate	Icons
+trash	Icons
+restore	Icons
+edit	Icons
+rename	Icons
+move	Icons
+pin	Icons
+unpin	Icons
+star	Icons
+heart	Icons
+bookmark	Icons
+bookmarkAdd	Icons
+flag	Icons
+tag	Icons
+hash	Icons
+info	Icons
+help	Icons
+warning	Icons
+error	Icons
+lightbulb	Icons
+expand	Icons
+collapse	Icons
+fullscreen	Icons
+zoomIn	Icons
+zoomOut	Icons
+split	Icons
+float	Icons
+tabs	Icons
+window	Icons
+home	Icons
+inbox	Icons
+archive	Icons
+history	Icons
+keyboard	Icons
+command	Icons
+accessibility	Icons
+globe	Icons
+language	Icons
+drag	Icons
+handle	Icons
+recent	Icons
+notes	Icons
+note	Icons
+notebook	Icons
+whiteboard	Icons
+pdf	Icons
+epub	Icons
+folder	Icons
+folderAdd	Icons
+folderOpen	Icons
+smartFolder	Icons
+library	Icons
+study	Icons
+flashcard	Icons
+flip	Icons,Patterns
+quiz	Icons
+tasks	Icons
+calendar	Icons
+calendarAdd	Icons
+planner	Icons
+todoTxt	Icons
+base	Icons,Patterns
+kanban	Icons
+graph	Icons
+slides	Icons
+present	Icons
+scan	Icons
+camera	Icons
+image	Icons
+sticker	Icons
+sticky	Icons
+table	Icons
+transcript	Icons
+sample	Icons
+coverIcon	Icons
+colorSymbol	Icons
+mic	Icons
+micOff	Icons
+play	Icons
+pause	Icons
+stop	Icons
+record	Icons
+playFill	Icons
+pauseFill	Icons
+stopFill	Icons
+recordFill	Icons
+skipBack	Icons
+skipFwd	Icons
+speaker	Icons
+speakerOff	Icons
+speed	Icons
+headphones	Icons
+waveform	Icons
+moment	Icons
+marker	Icons
+pen	Icons
+fountain	Icons
+ballpoint	Icons
+pencil	Icons
+brush	Icons
+markerPen	Icons
+highlighter	Icons
+calligraphy	Icons
+watercolor	Icons
+softpaint	Icons
+fill	Icons
+tape	Icons
+eraser	Icons
+eraserStroke	Icons
+lasso	Icons
+lassoRect	Icons
+shapes	Icons
+line	Icons
+arrow	Icons
+rect	Icons
+ellipse	Icons
+triangle	Icons
+diamond	Icons
+starShape	Icons
+connector	Icons
+ruler	Icons
+protractor	Icons
+setSquare	Icons
+mirror	Icons
+text	Icons
+textBox	Icons
+textFormat	Icons
+inkToText	Icons
+insertSpace	Icons
+laser	Icons
+zoomWindow	Icons
+finger	Icons
+fingerDraw	Icons
+hand	Icons
+pencilTip	Icons
+pressure	Icons
+nib	Icons
+eyedropper	Icons
+palette	Icons
+opacity	Icons
+widthIcon	Icons
+layers	Icons
+addPage	Icons
+pages	Icons
+pageOverview	Icons
+outline	Icons
+paperBlank	Icons
+paperLined	Icons
+paperDotted	Icons
+paperGrid	Icons
+template	Icons
+minimap	Icons
+fitContent	Icons
+find	Icons
+replay	Icons
+focus	Icons
+readMode	Icons
+lookUp	Icons
+addNote	Icons
+comment	Icons
+chat	Icons
+ask	Icons
+heading	Icons
+bold	Icons
+italic	Icons
+underline	Icons
+strike	Icons
+highlight	Icons
+code	Icons
+quote	Icons
+listBullet	Icons
+listNumber	Icons
+checklist	Icons
+callout	Icons
+math	Icons
+sigma	Icons
+function	Icons
+graphChart	Icons
+diagram	Icons
+columns	Icons
+embed	Icons
+wikiLink	Icons
+textSize	Icons
+font	Icons
+cloud	Icons
+cloudPlain	Icons
+cloudOff	Icons
+cloudUp	Icons
+sync	Icons
+syncOff	Icons
+syncError	Icons
+wifi	Icons
+wifiOff	Icons
+server	Icons
+devices	Icons
+ipad	Icons
+iphone	Icons
+laptop	Icons
+androidPhone	Icons
+eink	Icons
+qr	Icons
+key	Icons
+lock	Icons
+unlock	Icons
+faceId	Icons
+shield	Icons
+shieldCheck	Icons
+encrypted	Icons
+eye	Icons
+eyeOff	Icons
+person	Icons
+people	Icons
+personAdd	Icons
+bell	Icons
+bellOff	Icons
+repeat	Icons
+clock	Icons
+timer	Icons
+stopwatch	Icons
+streak	Icons
+stats	Icons
+chartLine	Icons
+target	Icons
+gear	Icons
+sliders	Icons
+sun	Icons
+moon	Icons
+appearance	Icons
+contrast	Icons
+hourglass	Icons
+bolt	Icons
+ai	Icons
+summarize	Icons
+checkCircle	Icons
+checkCircleDone	Icons
+circle	Icons
+square	Icons
+checkSquare	Icons
+priority	Icons
+brandMark	Icons
+Propene + HBr: which product?	Overview
+1m	Overview
+6m	Overview
+10m	Overview
+4d	Overview
+Inter	Overview,Type
+Lecture 13	Patterns
+Lab meeting 3 Dec	Patterns
+Sourdough ratios	Patterns
+الفكرة الأساسية: كفاءة	Patterns
+Carnot	Patterns
+لا تتجاوز 1 − Tc / Th.	Patterns
+Arabic: the whole interface mirrors. Sidebar on the right, back points right, toolbar order reversed, inspector and switches on the left, disclosure arrows point left.	Patterns
+Never mirrors: handwriting and page content (origin stays top left), PDF pages, images, media controls, clocks, code and math. The pen tray keeps its physical left or right dock (handedness, UI-06); a top-docked tray reverses its button order.	Patterns
+Text direction per paragraph: each Markdown paragraph takes the direction of its first strong letter. Names inside other-direction text are isolated.	Patterns
+A notebook keeps its own binding direction; its margin sits on its own leading side, not the interface language.	Patterns
+Arabic type: interface in the system font (SF Arabic, Noto Sans Arabic on Android). Reading text (Markdown, ePub, note text) in Markazi Text at the same optical size as the Latin: 17 px Source Serif pairs with 21 px Markazi, 26 px headings with 30 px. Reading line height is 1.25 x the Latin one. Noto Naskh Arabic is a downloadable reading font. No letter spacing, no capitals.	Patterns
+In the apps the Arabic interface uses the system font's own line metrics, with no extra line height on top. The +15 % in this prototype stands in for those metrics on the web.	Patterns
+E-ink (BOOX, Android): Noto Naskh Arabic is the default reading font there, because Markazi's thin strokes are weaker on e-ink.	Patterns
+Handwriting and ink never mirror, including formula labels inside ink.	Patterns
+Digits follow the system setting on iOS and Android (Western or Eastern Arabic); there is no setting in Inkstead. The prototype shows Western digits.	Patterns
+Lab book	Patterns
+tap	Patterns
+120 ms	Patterns
+out	Patterns
+260 ms	Patterns
+snappy	Patterns
+300 ms	Patterns
+220 ms	Patterns
+in	Patterns
+sheet	Patterns
+420 ms	Patterns
+smooth	Patterns
+page	Patterns
+560 ms	Patterns
+520 ms	Patterns
+stagger	Patterns
+linear	Patterns
+ease	Patterns
+160 ms	Patterns
+toast	Patterns
+320 ms	Patterns
+Aa Gg 123	Type
+Inter Tight	Type
+Source Serif 4	Type
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions, averaged into a steady force.	Type
+Caveat	Type

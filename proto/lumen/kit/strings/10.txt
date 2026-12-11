@@ -1,0 +1,65 @@
+# Fix pass 2: shorter translations where the NL/AR line count grew past the English layout. English ¦ Dutch ¦ Arabic.
+Every notebook is a file you can open without us ¦ Elk schrift is een bestand, ook zonder ons te openen ¦ كل دفتر ملف تفتحه من دوننا
+Bring your notes from the app you use now ¦ Neem je notities mee uit je huidige app ¦ انقل ملاحظاتك من تطبيقك الحالي
+Works offline, syncs when you want it to ¦ Werkt offline, synct wanneer jij wilt ¦ يعمل دون اتصال ويتزامن متى أردت
+Your notes, by pen, in plain files. ¦ Je notities, met de pen, als bestand. ¦ ملاحظاتك بالقلم، في ملفات عادية.
+in plain files. ¦ als bestand. ¦ في ملفات عادية.
+A vault or any folder of .md files ¦ Een kluis of map met .md-bestanden ¦ خزنة أو أي مجلد ملفات ‎.md
+Sign in with Microsoft or pick a file ¦ Log in bij Microsoft of kies bestand ¦ سجّل الدخول عبر Microsoft أو اختر ملفًا
+Tap a line to read it as a formula, solve it or graph it. Tap a wrong reading to fix it. ¦ Tik op een regel om hem als formule te lezen, op te lossen of te plotten. Tik op een fout om te verbeteren. ¦ اضغط سطرًا لقراءته كصيغة أو حلّه أو رسمه. اضغط قراءة خاطئة لتصحيحها.
+Tap with two fingers to undo ¦ Tik met twee vingers: herstel ¦ اضغط بإصبعين للتراجع
+Slides come from the note. Edit the note to change them; nothing here changes the note. ¦ Dia's komen uit de notitie. Wijzig ze daar; niets hier wijzigt de notitie. ¦ الشرائح من الملاحظة. عدّلها هناك؛ لا شيء هنا يغيّر الملاحظة.
+Best 31 · study days 74 of 90 ¦ Beste 31 · leerdagen 74 van 90 ¦ الأفضل 31 · 74 من 90 يومًا
+AI ¦ AI ¦ ذكاء اصطناعي
+Tap the middle of the page for controls, the sides to turn pages. ¦ Tik in het midden voor de knoppen, op de zijkanten om te bladeren. ¦ اضغط الوسط للتحكم، والجانبين لتقليب الصفحات.
+12 ways to see a note ¦ 12 weergaven van een notitie ¦ 12 طريقة لعرض ملاحظة
+Runs on this iPhone · Qwen 3 4B · nothing leaves it ¦ Op deze iPhone · Qwen 3 4B · blijft lokaal ¦ على هذا الـ iPhone · Qwen 3 4B · لا شيء يغادره
+Backups keep your plain files and settings. Sync keys are never in a backup; you add devices again after a restore. ¦ Reservekopieën bewaren je bestanden en instellingen. Sync-sleutels nooit; na terugzetten voeg je apparaten opnieuw toe. ¦ تحفظ النسخ الاحتياطية ملفاتك وإعداداتك. لا مفاتيح مزامنة فيها؛ تضيف أجهزتك مجددًا بعد الاستعادة.
+Templates live in the Templates folder as plain files. “Asks” templates fill in a few answers for you. ¦ Sjablonen staan als bestanden in de map Templates. “Vraagt”-sjablonen vullen antwoorden voor je in. ¦ القوالب ملفات في مجلد Templates. القوالب التي «تسأل» تملأ بعض الإجابات.
+Tags are written into the files as #tags, so they work in other apps too. Nested tags use a slash. ¦ Tags staan als #tags in de bestanden en werken ook in andere apps. Subtags gebruiken een slash. ¦ تُكتب الوسوم في الملفات كـ ‎#tags فتعمل في تطبيقات أخرى. الوسوم الفرعية تستخدم شرطة مائلة.
+Files › On My iPhone › Inkstead · 1.42 GB ¦ Bestanden › Op iPhone › Inkstead · 1,42 GB ¦ الملفات › على الـ iPhone › Inkstead · ‏1.42 غ.ب
+Pair with a device that has your library ¦ Koppel met een apparaat met je bibliotheek ¦ اقترن بجهاز عليه مكتبتك
+Also visible in Files on your Mac ¦ Ook in Bestanden op je Mac ¦ يظهر أيضًا في الملفات على Mac
+On a device that already has Inkstead, open Settings › Sync and devices › Add a device. ¦ Open op een apparaat met Inkstead Instellingen › Sync en apparaten › Voeg apparaat toe. ¦ على جهاز فيه Inkstead، افتح الإعدادات › المزامنة والأجهزة › إضافة جهاز.
+Choose .goodnotes or .note files. Handwriting comes in as editable ink where the file keeps strokes. ¦ Kies .goodnotes- of .note-bestanden. Handschrift wordt bewerkbare inkt als het bestand streken bewaart. ¦ اختر ملفات ‎.goodnotes أو ‎.note. يصبح خط اليد حبرًا قابلًا للتعديل إن حفظ الملف الخطوط.
+Sign in to bring whole notebooks, or choose a .onepkg file. ¦ Log in voor hele notitieblokken, of kies een .onepkg-bestand. ¦ سجّل الدخول لنقل دفاتر كاملة أو اختر ملف ‎.onepkg.
+AI · turn off in Settings ¦ AI · uit te zetten in Instellingen ¦ ذكاء اصطناعي · يُوقف من الإعدادات
+Side by side, extra margins and the excerpt collection are on iPad. ¦ Naast elkaar, extra marges en fragmenten staan op iPad. ¦ العرض المتجاور والهوامش والمقتطفات على iPad.
+results · titles first · accents and case ignored ¦ resultaten · titels eerst · accenten en hoofdletters tellen niet ¦ نتيجة · العناوين أولًا · دون حركات أو حالة أحرف
+Automatic: the finger scrolls while a pen is paired. ¦ Automatisch: vinger scrolt als er een pen is. ¦ تلقائي: الإصبع يمرّر ما دام القلم مقترنًا.
+In Dark: a dark interface with white paper, so ink colours look as written. ¦ In Donker: donkere interface, wit papier, inkt in de echte kleur. ¦ في الداكن: واجهة داكنة وورق أبيض لتبقى ألوان الحبر كما كُتبت.
+9 notes · end-to-end encrypted for everyone in it ¦ 9 notities · end-to-end versleuteld voor iedereen ¦ 9 ملاحظات · مشفّرة من طرف إلى طرف للجميع
+Tom Becker asks to join Thesis ¦ Tom Becker wil bij Thesis ¦ يطلب Tom Becker الانضمام إلى Thesis
+Make cards from a note ¦ Maak kaarten van een notitie ¦ بطاقات من ملاحظة
+The app password for nextcloud.rivera.home was revoked. Sign in again to continue. Nothing was lost. ¦ App-wachtwoord voor nextcloud.rivera.home ingetrokken. Log opnieuw in. Er is niets verloren. ¦ أُلغيت كلمة سر nextcloud.rivera.home. سجّل الدخول مجددًا. لم يُفقد شيء.
+No tasks or calendar entries for this day. ¦ Geen taken of afspraken op deze dag. ¦ لا مهام ولا مواعيد في هذا اليوم.
+Ink notes beside the text are on iPad. ¦ Inktnotities naast tekst: op iPad. ¦ ملاحظات الحبر بجانب النص على iPad.
+Last sync {0} · end-to-end encrypted ¦ Gesynct {0} · end-to-end versleuteld ¦ آخر مزامنة {0} · مشفّر بالكامل
+Last sync {0} ¦ Gesynct {0} ¦ آخر مزامنة {0}
+Page {0} of {1} · {2} % · {3} h {4} min left in book ¦ Pagina {0} van {1} · {2} % · nog {3} u {4} min ¦ الصفحة {0} من {1} · ‏{2}% · بقي {3} س {4} د
+Your notes, by pen, ¦ Notities met de pen, ¦ ملاحظاتك بالقلم،
+Your notes, by pen, in plain files. ¦ Notities met de pen, als bestand. ¦ ملاحظاتك بالقلم، في ملفات عادية.
+Two fingers tap to undo, three to redo. Tap the active pen again for its settings. ¦ Tik met twee vingers: herstel, met drie: opnieuw. Tik nog eens op de pen voor instellingen. ¦ بإصبعين للتراجع وبثلاثة للإعادة. اضغط القلم النشط مجددًا لإعداداته.
+Tap a line to read it as a formula, solve it or graph it. Tap a wrong reading to fix it. ¦ Tik op een regel om hem te lezen, op te lossen of te plotten. Tik op een fout om te verbeteren. ¦ اضغط سطرًا لقراءته كصيغة أو حلّه أو رسمه. اضغط قراءة خاطئة لتصحيحها.
+# round 3
+12 ways to see a note ¦ 12 weergaven ¦ 12 طريقة لعرض ملاحظة
+Files › On My iPhone › Inkstead ¦ Bestanden › Op iPhone › Inkstead ¦ الملفات › على الـ iPhone › Inkstead
+Every notebook is a file you can open without us ¦ Elk schrift opent ook zonder ons ¦ كل دفتر ملف تفتحه من دوننا
+Pair with a device that has your library ¦ Koppel aan je andere apparaat ¦ اقترن بجهاز عليه مكتبتك
+On a device that already has Inkstead, open Settings › Sync and devices › Add a device. ¦ Op je andere apparaat: Instellingen › Sync en apparaten › Voeg toe. ¦ على جهاز فيه Inkstead، افتح الإعدادات › المزامنة والأجهزة › إضافة جهاز.
+Choose .goodnotes or .note files. Handwriting comes in as editable ink where the file keeps strokes. ¦ Kies .goodnotes of .note. Handschrift wordt bewerkbare inkt als het bestand streken heeft. ¦ اختر ملفات ‎.goodnotes أو ‎.note. يصبح خط اليد حبرًا قابلًا للتعديل إن حفظ الملف الخطوط.
+results · titles first · accents and case ignored ¦ treffers · titels eerst · accenten, hoofdletters genegeerd ¦ نتيجة · العناوين أولًا · دون حركات أو حالة أحرف
+9 notes · end-to-end encrypted for everyone in it ¦ 9 notities · versleuteld voor iedereen erin ¦ 9 ملاحظات · مشفّرة من طرف إلى طرف للجميع
+Tap the middle of the page for controls, the sides to turn pages. ¦ Tik in het midden voor knoppen, aan de zijkant om te bladeren. ¦ اضغط الوسط للتحكم، والجانبين لتقليب الصفحات.
+Sync now ¦ Sync nu ¦ المزامنة الآن
+Add a device ¦ Voeg apparaat toe ¦ إضافة جهاز
+Synced ¦ Gesynct ¦ متزامن
+Sync off ¦ Sync uit ¦ المزامنة متوقفة
+New shared library ¦ Nieuwe bibliotheek ¦ مكتبة مشتركة جديدة
+Join with a link ¦ Doe mee via link ¦ الانضمام عبر رابط
+Create today’s note ¦ Maak dagnotitie ¦ إنشاء ملاحظة اليوم
+Open today’s note ¦ Open dagnotitie ¦ فتح ملاحظة اليوم
+# round 4
+Your notes, by pen, ¦ Notities, met pen, ¦ ملاحظاتك بالقلم،
+Two fingers tap to undo, three to redo. Tap the active pen again for its settings. ¦ Twee vingers: herstel. Drie: opnieuw. Tik de pen nog eens voor instellingen. ¦ بإصبعين للتراجع وبثلاثة للإعادة. اضغط القلم النشط مجددًا لإعداداته.
+results · titles first · accents and case ignored ¦ treffers · titels eerst · accent-ongevoelig ¦ نتيجة · العناوين أولًا · دون حركات أو حالة أحرف

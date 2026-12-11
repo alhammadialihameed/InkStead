@@ -1,0 +1,2406 @@
+# Deeper screens (i18n fix pass): sheets, menus, inspectors and alerts one or more taps deep. English ¦ Dutch ¦ Arabic.
+Listen is off. Turn it on again in Settings, AI ¦ Luisteren is uit. Zet het weer aan in Instellingen, AI ¦ الاستماع متوقف. شغّله من الإعدادات، الذكاء الاصطناعي
+My library, switch library ¦ Mijn bibliotheek, wissel bibliotheek ¦ مكتبتي، تبديل المكتبة
+Hide sidebar ¦ Verberg navigatiekolom ¦ إخفاء الشريط الجانبي
+Pinned, 6 ¦ Vastgezet, 6 ¦ المثبّتة، 6
+Sync status: Synced · up to date ¦ Synchronisatie: bijgewerkt ¦ حالة المزامنة: متزامنة
+Voice notes, 4 ¦ Spraaknotities, 4 ¦ الملاحظات الصوتية، 4
+Tasks, 7 ¦ Taken, 7 ¦ المهام، 7
+Study, 23 ¦ Studie, 23 ¦ الدراسة، 23
+All notes, 48 ¦ Alle notities, 48 ¦ كل الملاحظات، 48
+Play or pause ¦ Speel of pauzeer ¦ تشغيل أو إيقاف مؤقت
+Password ¦ Wachtwoord ¦ كلمة السر
+Red ¦ Rood ¦ أحمر
+Blue ¦ Blauw ¦ أزرق
+Royal blue ¦ Koningsblauw ¦ أزرق ملكي
+Both ¦ Beide ¦ كلاهما
+Green ¦ Groen ¦ أخضر
+Teal ¦ Blauwgroen ¦ أزرق مخضر
+Graphite ¦ Grafiet ¦ غرافيت
+Burgundy ¦ Bordeaux ¦ عنابي
+Sienna ¦ Siena ¦ سيينا
+Margin grey ¦ Marge-grijs ¦ رمادي الهامش
+Yellow ¦ Geel ¦ أصفر
+Pink ¦ Roze ¦ وردي
+Precise ¦ Precies ¦ دقيق
+Whole stroke ¦ Hele streek ¦ الخط كاملًا
+Select, move, convert ¦ Selecteer, verplaats, zet om ¦ تحديد ونقل وتحويل
+Hold at the end of a line ¦ Houd vast aan het eind van een lijn ¦ اضغط مطولًا في نهاية الخط
+Type on the page ¦ Typ op de pagina ¦ اكتب على الصفحة
+Lines snap to the edge ¦ Lijnen klikken aan de rand ¦ تلتصق الخطوط بالحافة
+Tap to reveal ¦ Tik om te tonen ¦ اضغط للإظهار
+Paints under the ink ¦ Kleurt onder de inkt ¦ يلوّن تحت الحبر
+Custom colour ¦ Eigen kleur ¦ لون مخصص
+Straight line ¦ Rechte lijn ¦ خط مستقيم
+Fill within lines ¦ Vul binnen lijnen ¦ تعبئة داخل الخطوط
+Other eraser mode ¦ Andere gummodus ¦ وضع الممحاة الآخر
+Nothing ¦ Niets ¦ لا شيء
+Edited ¦ Gewijzigd ¦ معدّلة
+Save to Files ¦ Bewaar in Bestanden ¦ حفظ في الملفات
+Turn off ¦ Zet uit ¦ إيقاف
+Checks ¦ Ruitjes ¦ مربعات
+Tap anywhere on the page to pick up its colour ¦ Tik ergens op de pagina om de kleur over te nemen ¦ اضغط في أي مكان في الصفحة لأخذ لونه
+Slide to a tool and lift ¦ Schuif naar een tool en laat los ¦ اسحب إلى أداة ثم ارفع
+One finger draws, two scroll ¦ Eén vinger tekent, twee scrollen ¦ إصبع يرسم وإصبعان للتمرير
+Draw with finger is off. A finger scrolls ¦ Tekenen met vinger is uit. Een vinger scrolt ¦ الرسم بالإصبع متوقف. الإصبع يمرّر
+Star ¦ Ster ¦ نجمة
+Heart ¦ Hart ¦ قلب
+Duplicate ¦ Dupliceer ¦ تكرار
+Callout ¦ Kader ¦ وسيلة شرح
+Images ¦ Afbeeldingen ¦ الصور
+Selection rule ¦ Selectieregel ¦ قاعدة التحديد
+Mostly inside ¦ Grotendeels binnen ¦ معظمه بالداخل
+Fully inside ¦ Helemaal binnen ¦ بالكامل بالداخل
+Circle ¦ Cirkel ¦ دائرة
+Tray handle: drag to move the tray, tap to fold it ¦ Greep: sleep om te verplaatsen, tik om in te klappen ¦ المقبض: اسحب لنقل الدرج، اضغط لطيّه
+Width in tenths of a millimetre ¦ Breedte in tienden van een millimeter ¦ العرض بأعشار المليمتر
+Contrast ¦ Contrast ¦ التباين
+Sharp ¦ Scherp ¦ حاد
+Wetness ¦ Natheid ¦ الرطوبة
+Dry ¦ Droog ¦ جاف
+Wet ¦ Nat ¦ رطب
+Paper grain ¦ Papierstructuur ¦ ملمس الورق
+Erase ¦ Gum ¦ مسح
+Freeform ¦ Vrije vorm ¦ حر
+Rectangle ¦ Rechthoek ¦ مستطيل
+Pick a colour from the page ¦ Kies een kleur van de pagina ¦ اختر لونًا من الصفحة
+Use ¦ Gebruik ¦ استخدام
+Hue ¦ Tint ¦ تدرج اللون
+Saturation ¦ Verzadiging ¦ التشبع
+Lightness ¦ Helderheid ¦ السطوع
+Tabs ¦ Tabbladen ¦ علامات التبويب
+Dutch ¦ Nederlands ¦ الهولندية
+Back 15 seconds ¦ 15 seconden terug ¦ رجوع 15 ثانية
+Forward 15 seconds ¦ 15 seconden vooruit ¦ تقديم 15 ثانية
+Rename… ¦ Wijzig naam… ¦ إعادة التسمية…
+New password ¦ Nieuw wachtwoord ¦ كلمة سر جديدة
+Repeat password ¦ Herhaal wachtwoord ¦ أعد كتابة كلمة السر
+That is not the current password. ¦ Dat is niet het huidige wachtwoord. ¦ هذه ليست كلمة السر الحالية.
+Password strength ¦ Wachtwoordsterkte ¦ قوة كلمة السر
+Very weak ¦ Heel zwak ¦ ضعيفة جدًا
+Weak ¦ Zwak ¦ ضعيفة
+Fair ¦ Redelijk ¦ مقبولة
+Strong ¦ Sterk ¦ قوية
+The two passwords are not the same. ¦ De twee wachtwoorden zijn niet gelijk. ¦ كلمتا السر غير متطابقتين.
+Needs at least Fair. Four unrelated words work well. ¦ Minstens Redelijk nodig. Vier losse woorden werken goed. ¦ تحتاج إلى «مقبولة» على الأقل. أربع كلمات غير مترابطة تفي بالغرض.
+Four unrelated words you can remember work well. ¦ Vier losse woorden die je onthoudt werken goed. ¦ أربع كلمات غير مترابطة تتذكرها تفي بالغرض.
+Set up and lock ¦ Stel in en vergrendel ¦ إعداد وقفل
+Course ¦ Vak ¦ المقرر
+Discard ¦ Gooi weg ¦ تجاهل
+Not now ¦ Niet nu ¦ ليس الآن
+Pairing code as a QR code ¦ Koppelcode als QR-code ¦ رمز الإقران كرمز QR
+Move to Trash ¦ Zet in prullenmand ¦ نقل إلى سلة المهملات
+Template ¦ Sjabloon ¦ القالب
+Move ¦ Verplaats ¦ نقل
+Before a large change ¦ Voor een grote wijziging ¦ قبل تغيير كبير
+Image ¦ Afbeelding ¦ صورة
+Blank paper ¦ Blanco papier ¦ ورق فارغ
+Lined paper ¦ Gelinieerd papier ¦ ورق مسطّر
+Dotted paper ¦ Stippenpapier ¦ ورق منقّط
+Grid paper ¦ Ruitjespapier ¦ ورق مربعات
+Archive ¦ Archiveer ¦ أرشفة
+Created ¦ Aangemaakt ¦ الإنشاء
+Cloze ¦ Gatentekst ¦ ملء الفراغ
+Close Listen ¦ Sluit Luisteren ¦ إغلاق الاستماع
+Stripes ¦ Strepen ¦ خطوط
+Washi ¦ Washi ¦ واشي
+Ask AI ¦ Vraag AI ¦ اسأل الذكاء الاصطناعي
+No highlights on this page ¦ Geen markeringen op deze pagina ¦ لا تمييزات في هذه الصفحة
+Previous page ¦ Vorige pagina ¦ الصفحة السابقة
+Next page ¦ Volgende pagina ¦ الصفحة التالية
+Scribble to erase ¦ Krabbel om te gummen ¦ اشخبط للمسح
+Held finger ¦ Vastgehouden vinger ¦ إصبع مثبّت
+Send ¦ Stuur ¦ إرسال
+Aids ¦ Hulpmiddelen ¦ أدوات مساعدة
+Set square ¦ Geodriehoek ¦ مثلث قائم
+Protractor ¦ Gradenboog ¦ منقلة
+Left–right ¦ Links–rechts ¦ يمين–يسار
+Top–bottom ¦ Boven–onder ¦ أعلى–أسفل
+Four ways ¦ Vier kanten ¦ أربعة اتجاهات
+What the eraser takes ¦ Wat de gum wist ¦ ما تمسحه الممحاة
+Ink ¦ Inkt ¦ الحبر
+Highlights ¦ Markeringen ¦ التمييزات
+Only this colour ¦ Alleen deze kleur ¦ هذا اللون فقط
+Clear page ¦ Wis pagina ¦ مسح الصفحة
+What it picks up ¦ Wat het pakt ¦ ما يلتقطه
+Stickers ¦ Stickers ¦ الملصقات
+Circle with the pen to select ¦ Omcirkel met de pen om te selecteren ¦ ارسم دائرة بالقلم للتحديد
+Line ¦ Lijn ¦ خط
+Arrow ¦ Pijl ¦ سهم
+Double arrow ¦ Dubbele pijl ¦ سهم مزدوج
+Curved arrow ¦ Gebogen pijl ¦ سهم منحنٍ
+Rounded rectangle ¦ Afgeronde rechthoek ¦ مستطيل مستدير
+Ellipse ¦ Ellips ¦ قطع ناقص
+Triangle ¦ Driehoek ¦ مثلث
+Right triangle ¦ Rechthoekige driehoek ¦ مثلث قائم الزاوية
+Diamond ¦ Ruit ¦ معيّن
+Parallelogram ¦ Parallellogram ¦ متوازي أضلاع
+Trapezoid ¦ Trapezium ¦ شبه منحرف
+Pentagon ¦ Vijfhoek ¦ خماسي
+Hexagon ¦ Zeshoek ¦ سداسي
+Cloud ¦ Wolk ¦ سحابة
+Speech bubble ¦ Tekstballon ¦ فقاعة كلام
+Cylinder ¦ Cilinder ¦ أسطوانة
+Cube ¦ Kubus ¦ مكعب
+Polyline ¦ Polylijn ¦ خط متعدد
+Curve ¦ Curve ¦ منحنى
+Arc ¦ Boog ¦ قوس
+Wave ¦ Golf ¦ موجة
+Axes ¦ Assen ¦ محاور
+Pie ¦ Taart ¦ دائري
+Braces ¦ Accolades ¦ أقواس
+No fill ¦ Geen vulling ¦ بلا تعبئة
+Fill ¦ Vulling ¦ تعبئة
+Solid ¦ Doorgetrokken ¦ متصل
+Dashed ¦ Gestreept ¦ متقطع
+Pattern ¦ Patroon ¦ نقش
+Snap strokes to the edge ¦ Klik streken aan de rand ¦ ألصق الخطوط بالحافة
+Rotate 15° ¦ Draai 15° ¦ تدوير 15°
+AI is off ¦ AI is uit ¦ الذكاء الاصطناعي متوقف
+Rename tag ¦ Wijzig tagnaam ¦ إعادة تسمية الوسم
+Topic ¦ Onderwerp ¦ الموضوع
+Serves ¦ Porties ¦ الحصص
+Show the welcome again ¦ Toon het welkom opnieuw ¦ إظهار الترحيب مرة أخرى
+That recovery code does not open this library. ¦ Die herstelcode opent deze bibliotheek niet. ¦ رمز الاسترداد هذا لا يفتح هذه المكتبة.
+Prototype: any 24 letters and digits work as the code. ¦ Prototype: elke 24 letters en cijfers werken als code. ¦ نموذج أولي: أي 24 حرفًا ورقمًا تصلح رمزًا.
+Unlock and set new password ¦ Ontgrendel en kies nieuw wachtwoord ¦ فتح القفل وتعيين كلمة سر جديدة
+Backed up · 1.42 GB, encrypted ¦ Reservekopie · 1,42 GB, versleuteld ¦ نُسخ احتياطيًا · ‏1.42 غ.ب، مشفّرة
+Sheet ¦ Vel ¦ ورقة
+Just now ¦ Zojuist ¦ الآن
+How this PDF opens ¦ Hoe deze PDF opent ¦ كيف يُفتح ملف PDF هذا
+Use this for all PDFs ¦ Gebruik dit voor alle PDF's ¦ استخدم هذا لكل ملفات PDF
+Change it later in Settings › PDF and ePub. ¦ Wijzig het later in Instellingen › PDF en ePub. ¦ غيّره لاحقًا في الإعدادات › PDF وePub.
+Weekly review ¦ Weekoverzicht ¦ المراجعة الأسبوعية
+Waiting ¦ Wacht ¦ قيد الانتظار
+Keep both ¦ Bewaar beide ¦ الاحتفاظ بالاثنين
+Physics 201 · Notebook ¦ Physics 201 · Notitieboek ¦ ‏Physics 201 · دفتر
+Thesis · Notebook ¦ Thesis · Notitieboek ¦ ‏Thesis · دفتر
+Monday ¦ Maandag ¦ الاثنين
+New view ¦ Nieuwe weergave ¦ عرض جديد
+View name ¦ Naam weergave ¦ اسم العرض
+Previous month ¦ Vorige maand ¦ الشهر السابق
+Next month ¦ Volgende maand ¦ الشهر التالي
+7 December ¦ 7 december ¦ 7 ديسمبر
+Sample ¦ Voorbeeld ¦ عيّنة
+Color 1 ¦ Kleur 1 ¦ اللون 1
+Color 2 ¦ Kleur 2 ¦ اللون 2
+Color 3 ¦ Kleur 3 ¦ اللون 3
+Color 4 ¦ Kleur 4 ¦ اللون 4
+Color 5 ¦ Kleur 5 ¦ اللون 5
+Color 6 ¦ Kleur 6 ¦ اللون 6
+Color 7 ¦ Kleur 7 ¦ اللون 7
+Color 8 ¦ Kleur 8 ¦ اللون 8
+New tag ¦ Nieuwe tag ¦ وسم جديد
+Name this version ¦ Geef deze versie een naam ¦ سمِّ هذه النسخة
+Save a web page ¦ Bewaar een webpagina ¦ حفظ صفحة ويب
+Web address ¦ Webadres ¦ عنوان الويب
+Download pictures ¦ Download afbeeldingen ¦ تنزيل الصور
+Restore this version? ¦ Deze versie terugzetten? ¦ استعادة هذه النسخة؟
+Cream ¦ Crème ¦ كريمي
+Gray ¦ Grijs ¦ رمادي
+Endless ¦ Eindeloos ¦ بلا نهاية
+Portrait ¦ Staand ¦ عمودي
+Landscape ¦ Liggend ¦ أفقي
+Use for new pages ¦ Gebruik voor nieuwe pagina's ¦ استخدمه للصفحات الجديدة
+Music ¦ Muziek ¦ موسيقى
+All 12 ¦ Alle 12 ¦ الكل 12
+Copy as a new notebook ¦ Kopieer als nieuw notitieboek ¦ نسخ كدفتر جديد
+Exam prep ¦ Examenvoorbereiding ¦ التحضير للامتحان
+Duplicated ¦ Gedupliceerd ¦ تم التكرار
+Another device ¦ Ander apparaat ¦ جهاز آخر
+Show only ¦ Toon alleen ¦ إظهار فقط
+New notebook ¦ Nieuw notitieboek ¦ دفتر جديد
+Set up encryption ¦ Stel versleuteling in ¦ إعداد التشفير
+Make a recovery code ¦ Maak een herstelcode ¦ إنشاء رمز استرداد
+Opens your encrypted notes if you forget the password. ¦ Opent je versleutelde notities als je het wachtwoord vergeet. ¦ يفتح ملاحظاتك المشفّرة إن نسيت كلمة السر.
+Save your recovery code ¦ Bewaar je herstelcode ¦ احفظ رمز الاسترداد
+I saved my recovery code ¦ Ik heb mijn herstelcode bewaard ¦ حفظت رمز الاسترداد
+Recovery code copied · clears from the clipboard in 60 s ¦ Herstelcode gekopieerd · weg van klembord na 60 s ¦ نُسخ رمز الاسترداد · يُمسح من الحافظة بعد 60 ث
+Saved as Inkstead recovery code.pdf ¦ Bewaard als Inkstead recovery code.pdf ¦ حُفظ باسم ‎Inkstead recovery code.pdf
+Lab group ¦ Labgroep ¦ مجموعة المختبر
+Address ¦ Adres ¦ العنوان
+Math ¦ Wiskunde ¦ الرياضيات
+As a conversation ¦ Als gesprek ¦ كمحادثة
+Save as recording ¦ Bewaar als opname ¦ حفظ كتسجيل
+Lecture notes ¦ Collegenotities ¦ ملاحظات المحاضرة
+Insert at top ¦ Voeg bovenaan in ¦ إدراج في الأعلى
+Insert as new note ¦ Voeg in als nieuwe notitie ¦ إدراج كملاحظة جديدة
+Turn off Listen ¦ Zet Luisteren uit ¦ إيقاف الاستماع
+Speed ¦ Snelheid ¦ السرعة
+Cornell ¦ Cornell ¦ كورنيل
+Exported as PDF ¦ Geëxporteerd als PDF ¦ صُدّر بصيغة PDF
+Heading ¦ Kop ¦ عنوان
+Problems ¦ Problemen ¦ المشكلات
+AI drafts ¦ AI-concepten ¦ مسودات الذكاء الاصطناعي
+First ¦ Eerste ¦ الأول
+Preview ¦ Voorvertoning ¦ معاينة
+Encryption ¦ Versleuteling ¦ التشفير
+Also save as Markdown ¦ Bewaar ook als Markdown ¦ الحفظ بصيغة Markdown أيضًا
+AI draft ¦ AI-concept ¦ مسودة ذكاء اصطناعي
+Type the answer ¦ Typ het antwoord ¦ اكتب الإجابة
+Quiz draft saved next to the note ¦ Quizconcept bewaard naast de notitie ¦ حُفظت مسودة الاختبار بجانب الملاحظة
+Quiz from a note is off ¦ Quiz uit een notitie is uit ¦ الاختبار من ملاحظة متوقف
+New task ¦ Nieuwe taak ¦ مهمة جديدة
+Drift ¦ Drift ¦ الانجراف
+Get ¦ Haal op ¦ تنزيل
+Zoom out ¦ Zoom uit ¦ تصغير
+Zoom in ¦ Zoom in ¦ تكبير
+Fold the pen tray ¦ Klap de penbalk in ¦ طيّ درج الأقلام
+Pen settings ¦ Peninstellingen ¦ إعدادات القلم
+Pen tray ¦ Penbalk ¦ درج الأقلام
+All colours ¦ Alle kleuren ¦ كل الألوان
+Add page ¦ Voeg pagina toe ¦ إضافة صفحة
+Nib angle ¦ Punthoek ¦ زاوية السن
+Pen options ¦ Penopties ¦ خيارات القلم
+Circle to select ¦ Omcirkel om te selecteren ¦ ارسم دائرة للتحديد
+Keep a finger on the screen while you write ¦ Houd een vinger op het scherm terwijl je schrijft ¦ أبقِ إصبعًا على الشاشة أثناء الكتابة
+Rotate left ¦ Draai naar links ¦ تدوير لليسار
+Rotate right ¦ Draai naar rechts ¦ تدوير لليمين
+Recognized text ¦ Herkende tekst ¦ النص المتعرَّف عليه
+Left to right ¦ Links naar rechts ¦ من اليسار لليمين
+Right to left ¦ Rechts naar links ¦ من اليمين لليسار
+Measure ¦ Meet ¦ قياس
+Where ¦ Waar ¦ المكان
+Nothing to paste ¦ Niets om te plakken ¦ لا شيء للصق
+Type here ¦ Typ hier ¦ اكتب هنا
+Paste ¦ Plak ¦ لصق
+Lecturer ¦ Docent ¦ المحاضر
+Pause or resume ¦ Pauzeer of hervat ¦ إيقاف مؤقت أو استئناف
+Show ink while playing ¦ Toon inkt tijdens afspelen ¦ إظهار الحبر أثناء التشغيل
+Follow page ¦ Volg pagina ¦ تتبّع الصفحة
+Turns pages with the audio ¦ Slaat pagina's om met de audio ¦ يقلب الصفحات مع الصوت
+Lead-in when you tap a stroke ¦ Aanloop als je op een streek tikt ¦ تمهيد عند الضغط على خط
+Starts 2 seconds early ¦ Begint 2 seconden eerder ¦ يبدأ قبل ثانيتين
+Skip silence ¦ Sla stilte over ¦ تخطي الصمت
+Keep playing after leaving the notebook ¦ Speel door na het notitieboek ¦ متابعة التشغيل بعد مغادرة الدفتر
+Paused ¦ Gepauzeerd ¦ متوقف مؤقتًا
+Bring to front ¦ Zet vooraan ¦ إحضار إلى الأمام
+Send to back ¦ Zet achteraan ¦ إرسال إلى الخلف
+Lock in place ¦ Zet vast ¦ تثبيت في مكانه
+Highlighted ¦ Gemarkeerd ¦ تم التمييز
+Show in library ¦ Toon in bibliotheek ¦ إظهار في المكتبة
+Recognize text ¦ Herken tekst ¦ التعرّف على النص
+Yes ¦ Ja ¦ نعم
+Original ¦ Origineel ¦ الأصل
+Laser pointer ¦ Laseraanwijzer ¦ مؤشر الليزر
+FSRS parameters ¦ FSRS-parameters ¦ معاملات FSRS
+Show scratch area ¦ Toon kladruimte ¦ إظهار مساحة المسودة
+Show next interval on buttons ¦ Toon volgende interval op knoppen ¦ إظهار الفاصل التالي على الأزرار
+Test connection ¦ Test verbinding ¦ اختبار الاتصال
+Server address ¦ Serveradres ¦ عنوان الخادم
+Diagnostics ¦ Diagnose ¦ التشخيص
+Export a log ¦ Exporteer een log ¦ تصدير سجل
+Every week ¦ Elke week ¦ كل أسبوع
+Very fast ¦ Heel snel ¦ سريع جدًا
+Accurate ¦ Nauwkeurig ¦ دقيق
+Transcript ready ¦ Transcript klaar ¦ النص المكتوب جاهز
+Files ¦ Bestanden ¦ الملفات
+Leave ¦ Verlaat ¦ مغادرة
+Smaller text ¦ Kleinere tekst ¦ نص أصغر
+Larger text ¦ Grotere tekst ¦ نص أكبر
+Check ¦ Controleer ¦ تحقق
+Remember ¦ Onthoud ¦ تذكّر
+Dentist ¦ Tandarts ¦ طبيب الأسنان
+Select all ¦ Selecteer alles ¦ تحديد الكل
+Search by voice ¦ Zoek met stem ¦ البحث بالصوت
+Modified ¦ Gewijzigd ¦ التعديل
+Inspector ¦ Inspecteur ¦ المفتش
+Notes, selected ¦ Notities, geselecteerd ¦ الملاحظات، محددة
+Current tool ¦ Huidige tool ¦ الأداة الحالية
+Turn on AI ¦ Zet AI aan ¦ تشغيل الذكاء الاصطناعي
+AI is turned off by Riverside University ¦ AI is uitgezet door Riverside University ¦ أوقفت Riverside University الذكاء الاصطناعي
+Managed off ¦ Beheerd: uit ¦ متوقف بإدارة
+Not in your notes. ¦ Niet in je notities. ¦ ليس في ملاحظاتك.
+Kept up to date ¦ Blijft bijgewerkt ¦ يبقى محدّثًا
+Keep card ¦ Bewaar kaart ¦ الاحتفاظ بالبطاقة
+Jump to 00:18 ¦ Ga naar 00:18 ¦ الانتقال إلى 00:18
+Insert at the top ¦ Voeg bovenaan in ¦ إدراج في الأعلى
+Save as note ¦ Bewaar als notitie ¦ حفظ كملاحظة
+Send to an external engine? ¦ Naar een externe engine sturen? ¦ إرسال إلى محرك خارجي؟
+Passages from your notes ¦ Passages uit je notities ¦ مقاطع من ملاحظاتك
+Send this passage ¦ Stuur deze passage ¦ إرسال هذا المقطع
+Ask me again ¦ Vraag het opnieuw ¦ اسألني مجددًا
+Every time ¦ Elke keer ¦ في كل مرة
+For this chat ¦ Voor dit gesprek ¦ لهذه المحادثة
+For these notes ¦ Voor deze notities ¦ لهذه الملاحظات
+Request ¦ Verzoek ¦ الطلب
+When ¦ Wanneer ¦ الوقت
+Tokens sent ¦ Tokens verstuurd ¦ الرموز المرسلة
+Exactly what was sent ¦ Precies wat er is verstuurd ¦ ما أُرسل بالضبط
+Answer from ¦ Antwoord van ¦ الإجابة من
+This note ¦ Deze notitie ¦ هذه الملاحظة
+Add a tag ¦ Voeg een tag toe ¦ إضافة وسم
+View made · saved next to the note ¦ Weergave gemaakt · bewaard naast de notitie ¦ أُنشئ العرض · حُفظ بجانب الملاحظة
+Cards added to Thermodynamics · first review tomorrow ¦ Kaarten toegevoegd aan Thermodynamics · eerste herhaling morgen ¦ أُضيفت البطاقات إلى Thermodynamics · أول مراجعة غدًا
+Choose a folder in the list ¦ Kies een map in de lijst ¦ اختر مجلدًا من القائمة
+Log cleared ¦ Log gewist ¦ مُسح السجل
+Summary inserted · marked as AI ¦ Samenvatting ingevoegd · gemarkeerd als AI ¦ أُدرج الملخص · موسوم كذكاء اصطناعي
+Nothing was sent ¦ Er is niets verstuurd ¦ لم يُرسل شيء
+Mistral with your key · asks before sending ¦ Mistral met je sleutel · vraagt voor verzenden ¦ ‏Mistral بمفتاحك · يسأل قبل الإرسال
+Your server studio.local · asks before sending ¦ Je server studio.local · vraagt voor verzenden ¦ خادمك studio.local · يسأل قبل الإرسال
+Your server ¦ Je server ¦ خادمك
+Today 9:38 ¦ Vandaag 9:38 ¦ اليوم 9:38
+Show or hide controls ¦ Toon of verberg regelaars ¦ إظهار عناصر التحكم أو إخفاؤها
+Back to The Overstory ¦ Terug naar The Overstory ¦ العودة إلى The Overstory
+Naskh ¦ Naskh ¦ نسخ
+Search looks at the whole book, not your notes. ¦ Zoeken kijkt in het hele boek, niet in je notities. ¦ يبحث في الكتاب كله، لا في ملاحظاتك.
+No highlights yet ¦ Nog geen markeringen ¦ لا تمييزات بعد
+Select a sentence to highlight it. ¦ Selecteer een zin om hem te markeren. ¦ حدد جملة لتمييزها.
+Write a note ¦ Schrijf een notitie ¦ اكتب ملاحظة
+502 (estimated for this text size) ¦ 502 (geschat voor deze tekstgrootte) ¦ 502 (تقديرًا لحجم النص هذا)
+Pages follow the text size. Chapter starts stay fixed. ¦ Pagina's volgen de tekstgrootte. Hoofdstukken beginnen vast. ¦ الصفحات تتبع حجم النص. بدايات الفصول ثابتة.
+End of this sample ¦ Einde van dit fragment ¦ نهاية هذه العيّنة
+Not opened ¦ Niet geopend ¦ لم يُفتح
+That chapter is outside this sample ¦ Dat hoofdstuk valt buiten dit fragment ¦ هذا الفصل خارج العيّنة
+Page 344 is outside this sample ¦ Pagina 344 valt buiten dit fragment ¦ الصفحة 344 خارج العيّنة
+Copied with the book and page ¦ Gekopieerd met boek en pagina ¦ نُسخ مع الكتاب والصفحة
+Flashcard added to Reading ¦ Kaart toegevoegd aan Reading ¦ أُضيفت البطاقة إلى Reading
+Ink notes hidden ¦ Inktnotities verborgen ¦ ملاحظات الحبر مخفية
+Write in the margin with Apple Pencil ¦ Schrijf in de marge met Apple Pencil ¦ اكتب في الهامش بقلم Apple Pencil
+Pen box is in your notebooks ¦ Pennenbak staat in je notitieboeken ¦ علبة الأقلام في دفاترك
+Cleared the ink notes on this page. Undo brings them back ¦ Inktnotities op deze pagina gewist. Herstel zet ze terug ¦ مُسحت ملاحظات الحبر في هذه الصفحة. التراجع يعيدها
+Reading position synced from iPhone ¦ Leespositie gesynchroniseerd van iPhone ¦ زُومن موضع القراءة من iPhone
+Page 209 ¦ Pagina 209 ¦ الصفحة 209
+Trash is empty ¦ Prullenmand is leeg ¦ سلة المهملات فارغة
+Deleted notes stay here for 30 days. ¦ Verwijderde notities blijven hier 30 dagen. ¦ تبقى الملاحظات المحذوفة هنا 30 يومًا.
+Delete forever ¦ Verwijder definitief ¦ حذف نهائي
+Tag options ¦ Tagopties ¦ خيارات الوسم
+How should it come back? ¦ Hoe moet het terugkomen? ¦ كيف تريد استعادتها؟
+As a second library ¦ Als tweede bibliotheek ¦ كمكتبة ثانية
+Nothing here changes. Open it from the library switcher. ¦ Hier verandert niets. Open het via de bibliotheekwisselaar. ¦ لا يتغير شيء هنا. افتحها من مبدّل المكتبات.
+Replace this library ¦ Vervang deze bibliotheek ¦ استبدال هذه المكتبة
+Restored · 48 notes ¦ Teruggezet · 48 notities ¦ استُعيدت · 48 ملاحظة
+Pull down in the library to see Recent ¦ Trek omlaag in de bibliotheek voor Recent ¦ اسحب للأسفل في المكتبة لرؤية الأخيرة
+Still stuck? ¦ Kom je er niet uit? ¦ ما زلت عالقًا؟
+Send a question with diagnostics ¦ Stuur een vraag met diagnose ¦ أرسل سؤالًا مع التشخيص
+You see everything before it is sent ¦ Je ziet alles voordat het wordt verstuurd ¦ ترى كل شيء قبل إرساله
+Face ID, prototype: tap to succeed ¦ Face ID, prototype: tik om te slagen ¦ ‏Face ID، نموذج أولي: اضغط للنجاح
+Prototype: passcode accepted ¦ Prototype: toegangscode geaccepteerd ¦ نموذج أولي: قُبل رمز الدخول
+Wrong password. ¦ Verkeerd wachtwoord. ¦ كلمة سر خاطئة.
+Safe mode. ¦ Veilige modus. ¦ الوضع الآمن.
+Leave safe mode ¦ Verlaat veilige modus ¦ الخروج من الوضع الآمن
+Mood ¦ Stemming ¦ المزاج
+Dish ¦ Gerecht ¦ الطبق
+Project ¦ Project ¦ المشروع
+The questions are written in the template file itself. ¦ De vragen staan in het sjabloonbestand zelf. ¦ الأسئلة مكتوبة في ملف القالب نفسه.
+Encrypted backup ¦ Versleutelde reservekopie ¦ نسخة احتياطية مشفّرة
+Type the notes password to check that it opens. ¦ Typ het notitiewachtwoord om te controleren of het opent. ¦ اكتب كلمة سر الملاحظات للتحقق من أنها تفتح.
+Backup password ¦ Wachtwoord reservekopie ¦ كلمة سر النسخة الاحتياطية
+That password does not open this backup. ¦ Dat wachtwoord opent deze reservekopie niet. ¦ كلمة السر هذه لا تفتح هذه النسخة.
+The password works. 48 notes, 1.42 GB. ¦ Het wachtwoord werkt. 48 notities, 1,42 GB. ¦ كلمة السر تعمل. 48 ملاحظة، ‏1.42 غ.ب.
+Check password ¦ Controleer wachtwoord ¦ التحقق من كلمة السر
+Prototype: the password is “ink”. ¦ Prototype: het wachtwoord is “ink”. ¦ نموذج أولي: كلمة السر هي «ink».
+Tag color ¦ Tagkleur ¦ لون الوسم
+Show notes ¦ Toon notities ¦ إظهار الملاحظات
+Merge into #ideas ¦ Voeg samen met #ideas ¦ دمج في ‎#ideas
+Color… ¦ Kleur… ¦ اللون…
+Delete tag ¦ Verwijder tag ¦ حذف الوسم
+Delete forever? ¦ Definitief verwijderen? ¦ حذف نهائيًا؟
+This can’t be undone. It is removed from all your devices. ¦ Dit kan niet ongedaan worden. Het verdwijnt van al je apparaten. ¦ لا يمكن التراجع عن هذا. سيُزال من كل أجهزتك.
+Empty Trash? ¦ Prullenmand legen? ¦ إفراغ سلة المهملات؟
+Empty Trash ¦ Leeg prullenmand ¦ إفراغ سلة المهملات
+Enter your Inkstead passcode ¦ Voer je Inkstead-toegangscode in ¦ أدخل رمز دخول Inkstead
+Prototype passcode: 1025 ¦ Prototype-toegangscode: 1025 ¦ رمز الدخول في النموذج: 1025
+Other notes stay hidden while locked. ¦ Andere notities blijven verborgen zolang vergrendeld. ¦ تبقى الملاحظات الأخرى مخفية أثناء القفل.
+Blank notebook made ¦ Blanco notitieboek gemaakt ¦ أُنشئ دفتر فارغ
+Lined notebook made ¦ Gelinieerd notitieboek gemaakt ¦ أُنشئ دفتر مسطّر
+Grid notebook made ¦ Ruitjesnotitieboek gemaakt ¦ أُنشئ دفتر مربعات
+Dotted notebook made ¦ Stippennotitieboek gemaakt ¦ أُنشئ دفتر منقّط
+Cornell notes notebook made ¦ Cornell-notitieboek gemaakt ¦ أُنشئ دفتر ملاحظات كورنيل
+Week planner notebook made ¦ Weekplanner gemaakt ¦ أُنشئ مخطط أسبوعي
+Music staff notebook made ¦ Notenbalkboek gemaakt ¦ أُنشئ دفتر مدرج موسيقي
+Mail draft made · log attached, no note text ¦ Mailconcept gemaakt · log bijgevoegd, geen notitietekst ¦ أُنشئت مسودة بريد · السجل مرفق، بلا نص ملاحظات
+Fix ¦ Herstel ¦ إصلاح
+Report sent · thank you ¦ Melding verstuurd · bedankt ¦ أُرسل البلاغ · شكرًا
+Notebook made from the template ¦ Notitieboek gemaakt van sjabloon ¦ أُنشئ دفتر من القالب
+Back to normal ¦ Weer normaal ¦ عاد إلى الوضع العادي
+Merged into #ideas ¦ Samengevoegd met #ideas ¦ دُمج في ‎#ideas
+Tag removed from notes · notes kept ¦ Tag verwijderd · notities bewaard ¦ أُزيل الوسم · بقيت الملاحظات
+Restoring as a second library… ¦ Terugzetten als tweede bibliotheek… ¦ الاستعادة كمكتبة ثانية…
+Replacing this library… ¦ Deze bibliotheek vervangen… ¦ استبدال هذه المكتبة…
+Checking files… ¦ Bestanden controleren… ¦ فحص الملفات…
+Chosen: ¦ Gekozen: ¦ المختار:
+Which hand do you write with? ¦ Met welke hand schrijf je? ¦ بأي يد تكتب؟
+Left hand ¦ Linkerhand ¦ اليد اليسرى
+Right hand ¦ Rechterhand ¦ اليد اليمنى
+Suggested ¦ Voorgesteld ¦ مقترح
+Practice strip · not saved ¦ Oefenstrook · niet bewaard ¦ شريط تدريب · لا يُحفظ
+How should your devices sync? ¦ Hoe moeten je apparaten synchroniseren? ¦ كيف تريد مزامنة أجهزتك؟
+Devices on your network sync directly ¦ Apparaten in je netwerk synchroniseren direct ¦ الأجهزة على شبكتك تتزامن مباشرة
+A folder in iCloud Drive or any cloud folder ¦ Een map in iCloud Drive of een andere cloudmap ¦ مجلد في iCloud Drive أو أي مجلد سحابي
+Dropbox, OneDrive, Google Drive work too ¦ Dropbox, OneDrive en Google Drive werken ook ¦ تعمل Dropbox وOneDrive وGoogle Drive أيضًا
+Inkstead sync service, optional subscription ¦ Inkstead-synchronisatie, optioneel abonnement ¦ خدمة مزامنة Inkstead، اشتراك اختياري
+Does Sam's iPad Air show this code? ¦ Toont Sams iPad Air deze code? ¦ هل يظهر هذا الرمز على iPad Air لدى Sam؟
+No ¦ Nee ¦ لا
+Yes, it matches ¦ Ja, het klopt ¦ نعم، متطابق
+Receiving your library ¦ Je bibliotheek ontvangen ¦ استلام مكتبتك
+Your library is ready ¦ Je bibliotheek is klaar ¦ مكتبتك جاهزة
+Open the library ¦ Open de bibliotheek ¦ فتح المكتبة
+My first notebook ¦ Mijn eerste notitieboek ¦ دفتري الأول
+Apple Pencil connected ¦ Apple Pencil verbonden ¦ ‏Apple Pencil متصل
+Use same Wi-Fi only ¦ Alleen zelfde wifi ¦ الشبكة نفسها فقط
+Continue with iCloud Drive ¦ Ga verder met iCloud Drive ¦ المتابعة مع iCloud Drive
+Connect a server ¦ Verbind een server ¦ ربط خادم
+Continue with Sync Plus ¦ Ga verder met Sync Plus ¦ المتابعة مع Sync Plus
+A welcome notebook shows the basics. ¦ Een welkomstnotitieboek toont de basis. ¦ دفتر ترحيب يعرض الأساسيات.
+Ready to import ¦ Klaar om te importeren ¦ جاهز للاستيراد
+Open these PDFs as ¦ Open deze PDF's als ¦ فتح ملفات PDF هذه كـ
+Keep the folders ¦ Behoud de mappen ¦ الإبقاء على المجلدات
+Otherwise everything goes into one new folder. ¦ Anders gaat alles in één nieuwe map. ¦ وإلا يذهب كل شيء إلى مجلد جديد واحد.
+Keep handwriting as ink ¦ Behoud handschrift als inkt ¦ إبقاء خط اليد حبرًا
+Strokes stay editable. Off: pages come in as pictures. ¦ Streken blijven bewerkbaar. Uit: pagina's komen als afbeeldingen. ¦ تبقى الخطوط قابلة للتحرير. عند الإيقاف: تصل الصفحات صورًا.
+Bring recordings ¦ Neem opnamen mee ¦ جلب التسجيلات
+Audio stays linked to the ink it was written with. ¦ Audio blijft gekoppeld aan de inkt die erbij is geschreven. ¦ يبقى الصوت مرتبطًا بالحبر المكتوب معه.
+Bring tags ¦ Neem tags mee ¦ جلب الوسوم
+Put into ¦ Zet in ¦ وضع في
+Importing ¦ Importeren ¦ الاستيراد
+Continue in background ¦ Ga door op achtergrond ¦ المتابعة في الخلفية
+You can keep writing. A notification says when it is done. ¦ Je kunt doorschrijven. Een melding zegt wanneer het klaar is. ¦ يمكنك متابعة الكتابة. سيُعلمك إشعار عند الانتهاء.
+Very long pages split ¦ Heel lange pagina's gesplitst ¦ قُسّمت الصفحات الطويلة جدًا
+Into 3 pages ¦ In 3 pagina's ¦ إلى 3 صفحات
+Already here, skipped ¦ Al aanwezig, overgeslagen ¦ موجود مسبقًا، تُخطي
+Open the imported folder ¦ Open de geïmporteerde map ¦ فتح المجلد المستورد
+Save report ¦ Bewaar verslag ¦ حفظ التقرير
+Undo import… ¦ Maak import ongedaan… ¦ التراجع عن الاستيراد…
+Sign in to your Microsoft account ¦ Log in bij je Microsoft-account ¦ سجّل الدخول إلى حساب Microsoft
+Sign in and allow reading notebooks ¦ Log in en sta lezen van notitieblokken toe ¦ سجّل الدخول واسمح بقراءة الدفاتر
+Choose notebooks ¦ Kies notitieboeken ¦ اختيار الدفاتر
+86 pages ¦ 86 pagina's ¦ 86 صفحة
+41 pages ¦ 41 pagina's ¦ 41 صفحة
+19 pages ¦ 19 pagina's ¦ 19 صفحة
+18 pages ¦ 18 pagina's ¦ 18 صفحة
+12 pages ¦ 12 pagina's ¦ 12 صفحة
+Personal ¦ Persoonlijk ¦ شخصي
+Encrypted archive ¦ Versleuteld archief ¦ أرشيف مشفّر
+Type the password you chose when you exported it. ¦ Typ het wachtwoord dat je bij het exporteren koos. ¦ اكتب كلمة السر التي اخترتها عند التصدير.
+Archive password ¦ Wachtwoord archief ¦ كلمة سر الأرشيف
+Open archive ¦ Open archief ¦ فتح الأرشيف
+Try the prototype with any password, then with “ink”. ¦ Probeer het prototype met elk wachtwoord, dan met “ink”. ¦ جرّب النموذج بأي كلمة سر، ثم بـ«ink».
+Replace ¦ Vervang ¦ استبدال
+Skip this file ¦ Sla dit bestand over ¦ تخطي هذا الملف
+Stop importing? ¦ Importeren stoppen? ¦ إيقاف الاستيراد؟
+Notes already imported stay. You can import the rest later. ¦ Al geïmporteerde notities blijven. De rest kan later. ¦ تبقى الملاحظات المستوردة. يمكنك استيراد الباقي لاحقًا.
+Keep going ¦ Ga door ¦ المتابعة
+Undo this import? ¦ Deze import ongedaan maken? ¦ التراجع عن هذا الاستيراد؟
+212 notes move to Trash. Notes you changed since then stay. ¦ 212 notities gaan naar de prullenmand. Notities die je sindsdien wijzigde blijven. ¦ تنتقل 212 ملاحظة إلى المهملات. تبقى الملاحظات التي غيّرتها منذ ذلك.
+A new folder “Imported” ¦ Een nieuwe map “Geïmporteerd” ¦ مجلد جديد «مستوردة»
+The top of My library ¦ Bovenaan Mijn bibliotheek ¦ أعلى «مكتبتي»
+Report saved as Import 9 Dec.md ¦ Verslag bewaard als Import 9 Dec.md ¦ حُفظ التقرير باسم ‎Import 9 Dec.md
+212 notes moved to Trash ¦ 212 notities naar prullenmand ¦ نُقلت 212 ملاحظة إلى المهملات
+Import finished · 212 notes ¦ Import klaar · 212 notities ¦ اكتمل الاستيراد · 212 ملاحظة
+Import stopped · 88 notes kept ¦ Import gestopt · 88 notities bewaard ¦ توقف الاستيراد · بقيت 88 ملاحظة
+Notes export ¦ Notities-export ¦ تصدير الملاحظات
+134 notes · 18 folders ¦ 134 notities · 18 mappen ¦ 134 ملاحظة · 18 مجلدًا
+64 pages · ink ¦ 64 pagina's · inkt ¦ 64 صفحة · حبر
+12 pages · 2 recordings ¦ 12 pagina's · 2 opnamen ¦ 12 صفحة · تسجيلان
+6 PDFs · 210 pages ¦ 6 PDF's · 210 pagina's ¦ ‏6 ملفات PDF · ‏210 صفحات
+212 notes · 18 folders · 41 PDFs ¦ 212 notities · 18 mappen · 41 PDF's ¦ 212 ملاحظة · 18 مجلدًا · 41 ملف PDF
+96 notes ¦ 96 notities ¦ 96 ملاحظة
+40 notes ¦ 40 notities ¦ 40 ملاحظة
+Encrypted · 1.3 GB ¦ Versleuteld · 1,3 GB ¦ مشفّر · ‏1.3 غ.ب
+24 slides ¦ 24 dia's ¦ 24 شريحة
+3 pictures, 1 ePub ¦ 3 afbeeldingen, 1 ePub ¦ 3 صور، ‏1 ePub
+Reading files ¦ Bestanden lezen ¦ قراءة الملفات
+Notes and folders ¦ Notities en mappen ¦ الملاحظات والمجلدات
+PDFs and ink pages ¦ PDF's en inktpagina's ¦ ملفات PDF وصفحات الحبر
+41 of 41 ¦ 41 van 41 ¦ 41 من 41
+Links and tags ¦ Links en tags ¦ الروابط والوسوم
+New folder “Imported” ¦ Nieuwe map “Geïmporteerd” ¦ مجلد جديد «مستوردة»
+Waiting for you ¦ Wacht op jou ¦ بانتظارك
+Finishing ¦ Afronden ¦ الإنهاء
+Choose the note at the centre ¦ Kies de notitie in het midden ¦ اختر الملاحظة في المركز
+Link this mention ¦ Koppel deze vermelding ¦ ربط هذه الإشارة
+Daily note settings ¦ Instellingen dagnotitie ¦ إعدادات الملاحظة اليومية
+Previous day ¦ Vorige dag ¦ اليوم السابق
+Next day ¦ Volgende dag ¦ اليوم التالي
+No daily note for this day. ¦ Geen dagnotitie voor deze dag. ¦ لا ملاحظة يومية لهذا اليوم.
+Create a note for this day ¦ Maak een notitie voor deze dag ¦ إنشاء ملاحظة لهذا اليوم
+Columns and grouping ¦ Kolommen en groepering ¦ الأعمدة والتجميع
+View options ¦ Weergaveopties ¦ خيارات العرض
+No notes match ¦ Geen notities gevonden ¦ لا ملاحظات مطابقة
+Change the search or the filters of this view. ¦ Wijzig de zoekopdracht of filters van deze weergave. ¦ غيّر البحث أو مرشحات هذا العرض.
+Clear search and filters ¦ Wis zoekopdracht en filters ¦ مسح البحث والمرشحات
+Merge into… ¦ Voeg samen met… ¦ دمج في…
+Search this tag ¦ Zoek deze tag ¦ البحث في هذا الوسم
+Remove from all notes ¦ Verwijder uit alle notities ¦ إزالة من كل الملاحظات
+Tag name ¦ Tagnaam ¦ اسم الوسم
+Merge into ¦ Voeg samen met ¦ دمج في
+Remove tag ¦ Verwijder tag ¦ إزالة الوسم
+Daily ¦ Dagelijks ¦ يومي
+File name ¦ Bestandsnaam ¦ اسم الملف
+Long date ¦ Lange datum ¦ تاريخ طويل
+Open today’s note at launch ¦ Open notitie van vandaag bij start ¦ فتح ملاحظة اليوم عند التشغيل
+Daily notes sync like every other note. ¦ Dagnotities synchroniseren als elke notitie. ¦ تتزامن الملاحظات اليومية كأي ملاحظة.
+Filters ¦ Filters ¦ المرشحات
+Show notes where ¦ Toon notities waarbij ¦ إظهار الملاحظات حيث
+Status is not Done ¦ Status is niet Klaar ¦ الحالة ليست «منجزة»
+Tags has #thesis ¦ Tags bevat #thesis ¦ الوسوم تتضمن ‎#thesis
+Year is 2010 or later ¦ Jaar is 2010 of later ¦ السنة 2010 أو بعدها
+Filters are saved with this view. ¦ Filters worden met deze weergave bewaard. ¦ تُحفظ المرشحات مع هذا العرض.
+As in the file ¦ Zoals in het bestand ¦ كما في الملف
+Title A to Z ¦ Titel A tot Z ¦ العنوان أ إلى ي
+Newest first ¦ Nieuwste eerst ¦ الأحدث أولًا
+Best rated ¦ Best beoordeeld ¦ الأعلى تقييمًا
+Group by ¦ Groepeer op ¦ التجميع حسب
+No grouping ¦ Geen groepering ¦ بلا تجميع
+New view… ¦ Nieuwe weergave… ¦ عرض جديد…
+Rename view ¦ Wijzig weergavenaam ¦ إعادة تسمية العرض
+Delete view ¦ Verwijder weergave ¦ حذف العرض
+Saved as the note’s status property. ¦ Bewaard als statuseigenschap van de notitie. ¦ يُحفظ كخاصية حالة الملاحظة.
+Cards ¦ Kaarten ¦ البطاقات
+Daily note · Sunday ¦ Dagnotitie · zondag ¦ ملاحظة يومية · الأحد
+Wednesday ¦ Woensdag ¦ الأربعاء
+Tuesday 9 December 2026 ¦ Dinsdag 9 december 2026 ¦ الثلاثاء 9 ديسمبر 2026
+Sunday 7 December ¦ Zondag 7 december ¦ الأحد 7 ديسمبر
+Friday 5 December ¦ Vrijdag 5 december ¦ الجمعة 5 ديسمبر
+Thursday 4 December ¦ Donderdag 4 december ¦ الخميس 4 ديسمبر
+Wednesday 3 December ¦ Woensdag 3 december ¦ الأربعاء 3 ديسمبر
+Tuesday 2 December ¦ Dinsdag 2 december ¦ الثلاثاء 2 ديسمبر
+Monday 1 December ¦ Maandag 1 december ¦ الاثنين 1 ديسمبر
+November 2026 ¦ November 2026 ¦ نوفمبر 2026
+Drag a card to another column ¦ Sleep een kaart naar een andere kolom ¦ اسحب بطاقة إلى عمود آخر
+Rename: type a new name in the view tab ¦ Wijzig naam: typ een nieuwe naam in het tabblad ¦ إعادة التسمية: اكتب اسمًا جديدًا في علامة العرض
+A database view needs at least one view ¦ Een databaseweergave heeft minstens één weergave nodig ¦ يحتاج عرض قاعدة البيانات إلى عرض واحد على الأقل
+The key stays in the Keychain on this iPad only. ¦ De sleutel blijft alleen in de sleutelhanger op deze iPad. ¦ يبقى المفتاح في سلسلة المفاتيح على هذا الـ iPad فقط.
+Keep it somewhere other than this iPad. ¦ Bewaar het ergens anders dan op deze iPad. ¦ احفظه في مكان غير هذا الـ iPad.
+Encrypted ¦ Versleuteld ¦ مشفّر
+Empty ¦ Leeg ¦ فارغ
+Physics 201, 14 items ¦ Physics 201, 14 onderdelen ¦ ‏Physics 201، ‏14 عنصرًا
+Thesis, 9 items ¦ Thesis, 9 onderdelen ¦ ‏Thesis، ‏9 عناصر
+Journal, 31 items ¦ Journal, 31 onderdelen ¦ ‏Journal، ‏31 عنصرًا
+Studio sketches, 7 items ¦ Studio sketches, 7 onderdelen ¦ ‏Studio sketches، ‏7 عناصر
+Recipes, 12 items ¦ Recipes, 12 onderdelen ¦ ‏Recipes، ‏12 عنصرًا
+Nothing of this kind ¦ Niets van deze soort ¦ لا شيء من هذا النوع
+Show everything ¦ Toon alles ¦ إظهار الكل
+This folder is empty. ¦ Deze map is leeg. ¦ هذا المجلد فارغ.
+New in this folder ¦ Nieuw in deze map ¦ جديد في هذا المجلد
+Move here ¦ Verplaats hierheen ¦ نقل إلى هنا
+Selection actions ¦ Selectieacties ¦ إجراءات التحديد
+Pin ¦ Zet vast ¦ تثبيت
+Encrypt this folder… ¦ Versleutel deze map… ¦ تشفير هذا المجلد…
+Open as… ¦ Open als… ¦ فتح كـ…
+Tags… ¦ Tags… ¦ الوسوم…
+Color, symbol and cover… ¦ Kleur, symbool en omslag… ¦ اللون والرمز والغلاف…
+Your ink and highlights stay with the PDF. ¦ Je inkt en markeringen blijven bij de PDF. ¦ يبقى حبرك وتمييزاتك مع ملف PDF.
+Notebook name ¦ Naam notitieboek ¦ اسم الدفتر
+Paper color ¦ Papierkleur ¦ لون الورق
+Size and orientation ¦ Formaat en richting ¦ الحجم والاتجاه
+Pages flow ¦ Paginavolgorde ¦ تدفق الصفحات
+Top to bottom ¦ Boven naar onder ¦ من الأعلى للأسفل
+Side by side ¦ Naast elkaar ¦ جنبًا إلى جنب
+Cover ¦ Omslag ¦ الغلاف
+First page ¦ Eerste pagina ¦ الصفحة الأولى
+Color 9 ¦ Kleur 9 ¦ اللون 9
+Color 10 ¦ Kleur 10 ¦ اللون 10
+No symbol ¦ Geen symbool ¦ بلا رمز
+Book ¦ Boek ¦ كتاب
+Archive box ¦ Archiefdoos ¦ صندوق أرشيف
+Graduation cap ¦ Afstudeerhoed ¦ قبعة التخرج
+Flask ¦ Kolf ¦ دورق
+Light bulb ¦ Gloeilamp ¦ مصباح
+House ¦ Huis ¦ منزل
+Globe ¦ Wereldbol ¦ كرة أرضية
+Search folders ¦ Zoek mappen ¦ البحث في المجلدات
+Move here from… ¦ Verplaats hierheen van… ¦ نقل إلى هنا من…
+Links to it update everywhere. ¦ Links ernaar worden overal bijgewerkt. ¦ تُحدَّث الروابط إليه في كل مكان.
+New name ¦ Nieuwe naam ¦ اسم جديد
+Color, symbol and cover ¦ Kleur, symbool en omslag ¦ اللون والرمز والغلاف
+Notebook cover ¦ Omslag notitieboek ¦ غلاف الدفتر
+Coral dots ¦ Koraalstippen ¦ نقاط مرجانية
+Sand dots ¦ Zandstippen ¦ نقاط رملية
+Ocean stripes ¦ Oceaanstrepen ¦ خطوط محيطية
+Plum stripes ¦ Pruimstrepen ¦ خطوط برقوقية
+Slate grid ¦ Leiraster ¦ شبكة أردوازية
+Teal waves ¦ Blauwgroene golven ¦ أمواج زرقاء مخضرة
+Amber sun ¦ Amberzon ¦ شمس كهرمانية
+Mint blocks ¦ Mintblokken ¦ مكعبات نعناعية
+Ink marble ¦ Inktmarmer ¦ رخام الحبر
+Kraft ¦ Kraft ¦ ورق كرافت
+Picture… ¦ Afbeelding… ¦ صورة…
+Pages with ink and highlights ¦ Pagina's met inkt en markeringen ¦ صفحات بالحبر والتمييزات
+One PNG per page ¦ Eén PNG per pagina ¦ ملف PNG لكل صفحة
+Text and recognized handwriting ¦ Tekst en herkend handschrift ¦ النص وخط اليد المتعرَّف عليه
+Inkstead file, keeps every stroke ¦ Inkstead-bestand, met elke streek ¦ ملف Inkstead، يحفظ كل خط
+A .zip with folders and files ¦ Een .zip met mappen en bestanden ¦ ملف ‎.zip بمجلدات وملفات
+.zip.age with a passphrase ¦ .zip.age met een wachtzin ¦ ‎.zip.age بعبارة مرور
+Include highlights and margins ¦ Met markeringen en marges ¦ تضمين التمييزات والهوامش
+Add a text layer from handwriting ¦ Voeg tekstlaag uit handschrift toe ¦ إضافة طبقة نص من خط اليد
+Passphrase ¦ Wachtzin ¦ عبارة المرور
+Without it, nobody can open the archive. Not even us. ¦ Zonder kan niemand het archief openen. Ook wij niet. ¦ بدونها لا يستطيع أحد فتح الأرشيف. ولا نحن.
+This iPad · page 3 ¦ Deze iPad · pagina 3 ¦ هذا الـ iPad · الصفحة 3
+Sam's iPhone · page 3 ¦ iPhone van Sam · pagina 3 ¦ ‏iPhone لدى Sam · الصفحة 3
+Lasso moved 14 strokes ¦ Lasso verplaatste 14 streken ¦ نقل اللاسو 14 خطًا
+Earlier ¦ Eerder ¦ سابقًا
+Named: “Before exam review” ¦ Naam: “Voor de examenherhaling” ¦ بالاسم: «قبل مراجعة الامتحان»
+Page 1–12 ¦ Pagina 1–12 ¦ الصفحات 1–12
+First version ¦ Eerste versie ¦ النسخة الأولى
+New planner ¦ Nieuwe planner ¦ مخطط جديد
+Planner name ¦ Naam planner ¦ اسم المخطط
+Starts in ¦ Begint in ¦ يبدأ في
+January 2027 ¦ Januari 2027 ¦ يناير 2027
+Weeks start on ¦ Weken beginnen op ¦ يبدأ الأسبوع يوم
+Hijri dates ¦ Hidjri-data ¦ التواريخ الهجرية
+Show appointments ¦ Toon afspraken ¦ إظهار المواعيد
+From calendar.txt and dated tasks ¦ Uit calendar.txt en taken met datum ¦ من calendar.txt والمهام المؤرخة
+Year overview ¦ Jaaroverzicht ¦ نظرة على السنة
+Months ¦ Maanden ¦ الأشهر
+Weeks ¦ Weken ¦ الأسابيع
+Days ¦ Dagen ¦ الأيام
+Week layout and style ¦ Weekindeling en stijl ¦ تخطيط الأسبوع ونمطه
+Rows ¦ Rijen ¦ صفوف
+Calm ¦ Rustig ¦ هادئ
+Colorful ¦ Kleurrijk ¦ ملوّن
+Save as ¦ Bewaar als ¦ حفظ باسم
+Keeps the page readable offline ¦ Houdt de pagina offline leesbaar ¦ يبقي الصفحة مقروءة دون اتصال
+Notebooks 980 MB ¦ Notitieboeken 980 MB ¦ الدفاتر 980 م.ب
+PDFs and books 310 MB ¦ PDF's en boeken 310 MB ¦ ملفات PDF والكتب 310 م.ب
+Audio 130 MB ¦ Audio 130 MB ¦ الصوت 130 م.ب
+61.2 GB available on this iPad ¦ 61,2 GB beschikbaar op deze iPad ¦ ‏61.2 غ.ب متاحة على هذا الـ iPad
+Inkstead cache ¦ Inkstead-cache ¦ ذاكرة Inkstead المؤقتة
+Thumbnails and search index, rebuilt when needed ¦ Miniaturen en zoekindex, opnieuw gemaakt als nodig ¦ الصور المصغرة وفهرس البحث، يُعاد بناؤها عند الحاجة
+Clear cache ¦ Wis cache ¦ مسح الذاكرة المؤقتة
+Largest items ¦ Grootste onderdelen ¦ أكبر العناصر
+Lock this notebook? ¦ Dit notitieboek vergrendelen? ¦ قفل هذا الدفتر؟
+Lock ¦ Vergrendel ¦ قفل
+Encrypt this folder? ¦ Deze map versleutelen? ¦ تشفير هذا المجلد؟
+Encrypt ¦ Versleutel ¦ تشفير
+Encrypt this note? ¦ Deze notitie versleutelen? ¦ تشفير هذه الملاحظة؟
+Remove the lock? ¦ Vergrendeling verwijderen? ¦ إزالة القفل؟
+Remove lock ¦ Verwijder slot ¦ إزالة القفل
+Options for this tab ¦ Opties voor dit tabblad ¦ خيارات علامة التبويب هذه
+Close this tab ¦ Sluit dit tabblad ¦ إغلاق علامة التبويب هذه
+Close other tabs ¦ Sluit andere tabbladen ¦ إغلاق علامات التبويب الأخرى
+No open tabs ¦ Geen open tabbladen ¦ لا علامات تبويب مفتوحة
+Notes you open from the library show up here. ¦ Notities die je uit de bibliotheek opent, staan hier. ¦ تظهر هنا الملاحظات التي تفتحها من المكتبة.
+Close all tabs ¦ Sluit alle tabbladen ¦ إغلاق كل علامات التبويب
+Open this PDF as ¦ Open deze PDF als ¦ فتح ملف PDF هذا كـ
+Recent cleared ¦ Recent gewist ¦ مُسحت الأخيرة
+Tags saved ¦ Tags bewaard ¦ حُفظت الوسوم
+Version named ¦ Versie benoemd ¦ سُمّيت النسخة
+Cache cleared · 212 MB freed ¦ Cache gewist · 212 MB vrij ¦ مُسحت الذاكرة المؤقتة · تحرّر 212 م.ب
+Moved to Trash ¦ In prullenmand ¦ نُقل إلى المهملات
+Folder encrypted. New notes in it are encrypted too ¦ Map versleuteld. Nieuwe notities erin ook ¦ شُفّر المجلد. الملاحظات الجديدة فيه مشفّرة أيضًا
+All tabs closed ¦ Alle tabbladen gesloten ¦ أُغلقت كل علامات التبويب
+Page 3 restored ¦ Pagina 3 teruggezet ¦ استُعيدت الصفحة 3
+Tab closed ¦ Tabblad gesloten ¦ أُغلقت علامة التبويب
+Other tabs closed ¦ Andere tabbladen gesloten ¦ أُغلقت علامات التبويب الأخرى
+Opened side by side ¦ Naast elkaar geopend ¦ فُتحا جنبًا إلى جنب
+Moved to a new window ¦ Naar een nieuw venster ¦ نُقل إلى نافذة جديدة
+Nothing open ¦ Niets geopend ¦ لا شيء مفتوح
+Look updated ¦ Uiterlijk bijgewerkt ¦ حُدّث المظهر
+Index is up to date ¦ Index is bijgewerkt ¦ الفهرس محدّث
+Mon, “Before exam review” ¦ Ma, “Voor de examenherhaling” ¦ الاثنين، «قبل مراجعة الامتحان»
+1 Dec, first version ¦ 1 dec, eerste versie ¦ 1 ديسمبر، النسخة الأولى
+Unpin ¦ Maak los ¦ إلغاء التثبيت
+Remove lock… ¦ Verwijder slot… ¦ إزالة القفل…
+Lock notebook… ¦ Vergrendel notitieboek… ¦ قفل الدفتر…
+Encrypt… ¦ Versleutel… ¦ تشفير…
+The note is encrypted on this device and in sync. ¦ De notitie is versleuteld op dit apparaat en in de sync. ¦ الملاحظة مشفّرة على هذا الجهاز وفي المزامنة.
+Use password ¦ Gebruik wachtwoord ¦ استخدام كلمة السر
+This note can't be opened ¦ Deze notitie kan niet worden geopend ¦ تعذّر فتح هذه الملاحظة
+Bold ¦ Vet ¦ عريض
+Italic ¦ Cursief ¦ مائل
+Strikethrough ¦ Doorhalen ¦ يتوسطه خط
+Highlight ¦ Markeer ¦ تمييز
+Code ¦ Code ¦ رمز برمجي
+Link to a note ¦ Link naar een notitie ¦ رابط إلى ملاحظة
+Bulleted list ¦ Lijst met opsommingstekens ¦ قائمة نقطية
+Numbered list ¦ Genummerde lijst ¦ قائمة مرقّمة
+Quote ¦ Citaat ¦ اقتباس
+Code block ¦ Codeblok ¦ كتلة رمز
+Handwriting block ¦ Handschriftblok ¦ كتلة خط اليد
+Date and reminder ¦ Datum en herinnering ¦ التاريخ والتذكير
+Text style ¦ Tekststijl ¦ نمط النص
+More blocks ¦ Meer blokken ¦ كتل أخرى
+Find in this note ¦ Zoek in deze notitie ¦ البحث في هذه الملاحظة
+Previous match ¦ Vorige treffer ¦ المطابقة السابقة
+Next match ¦ Volgende treffer ¦ المطابقة التالية
+Listen voices and speed ¦ Stemmen en snelheid ¦ أصوات الاستماع وسرعته
+Voices ¦ Stemmen ¦ الأصوات
+Open the recording ¦ Open de opname ¦ فتح التسجيل
+Open the whiteboard ¦ Open het whiteboard ¦ فتح السبورة
+3 highlights and 1 note. Last read today 9:12. ¦ 3 markeringen en 1 notitie. Laatst gelezen vandaag 9:12. ¦ 3 تمييزات وملاحظة واحدة. آخر قراءة اليوم 9:12.
+Open the PDF ¦ Open de PDF ¦ فتح ملف PDF
+More types ¦ Meer soorten ¦ أنواع أخرى
+Dataview query ¦ Dataview-query ¦ استعلام Dataview
+Database view (Base) ¦ Databaseweergave (Base) ¦ عرض قاعدة بيانات (Base)
+Div with a class ¦ Div met een klasse ¦ ‏Div بفئة
+Callout types and macros… ¦ Kadertypen en macro's… ¦ أنواع وسائل الشرح والماكرو…
+Mono ¦ Mono ¦ أحادي المسافة
+Smaller ¦ Kleiner ¦ أصغر
+Larger ¦ Groter ¦ أكبر
+Copy as a new note ¦ Kopieer als nieuwe notitie ¦ نسخ كملاحظة جديدة
+Version name ¦ Naam versie ¦ اسم النسخة
+Sent to Dr. Okafor ¦ Verstuurd naar Dr. Okafor ¦ أُرسل إلى Dr. Okafor
+Move to ¦ Verplaats naar ¦ نقل إلى
+Links to this note keep working after the move. ¦ Links naar deze notitie blijven werken na het verplaatsen. ¦ تبقى الروابط إلى هذه الملاحظة عاملة بعد النقل.
+My templates ¦ Mijn sjablonen ¦ قوالبي
+A blank note ¦ Een lege notitie ¦ ملاحظة فارغة
+No template, just a title. ¦ Geen sjabloon, alleen een titel. ¦ بلا قالب، عنوان فقط.
+Create blank note ¦ Maak lege notitie ¦ إنشاء ملاحظة فارغة
+Key ideas ¦ Kernideeën ¦ الأفكار الرئيسية
+Course, date, topic ¦ Vak, datum, onderwerp ¦ المقرر والتاريخ والموضوع
+Meeting ¦ Vergadering ¦ اجتماع
+Decisions ¦ Besluiten ¦ القرارات
+People, decisions, tasks ¦ Mensen, besluiten, taken ¦ الأشخاص والقرارات والمهام
+Claim ¦ Bewering ¦ الادعاء
+Method ¦ Methode ¦ المنهج
+What I doubt ¦ Wat ik betwijfel ¦ ما أشك فيه
+Paper summary ¦ Samenvatting artikel ¦ ملخص ورقة
+Authors, claim, method ¦ Auteurs, bewering, methode ¦ المؤلفون والادعاء والمنهج
+Stuck on ¦ Vast op ¦ عالق في
+Done, next, stuck ¦ Klaar, volgende, vast ¦ منجز، التالي، عالق
+Ingredients ¦ Ingrediënten ¦ المكونات
+Steps ¦ Stappen ¦ الخطوات
+Ingredients and steps ¦ Ingrediënten en stappen ¦ المكونات والخطوات
+Date format YYYY-MM-DD ¦ Datumnotatie JJJJ-MM-DD ¦ تنسيق التاريخ YYYY-MM-DD
+Physics lecture ¦ Natuurkundecollege ¦ محاضرة فيزياء
+Equations ¦ Vergelijkingen ¦ المعادلات
+Default for Physics 201 ¦ Standaard voor Physics 201 ¦ الافتراضي لـ Physics 201
+Next steps ¦ Volgende stappen ¦ الخطوات التالية
+All templates ¦ Alle sjablonen ¦ كل القوالب
+Fill in the fields, they are highlighted in the note. ¦ Vul de velden in, ze zijn gemarkeerd in de notitie. ¦ املأ الحقول، فهي مميّزة في الملاحظة.
+For example: entropy ¦ Bijvoorbeeld: entropie ¦ مثلًا: الإنتروبيا
+Key ideas · Questions · Summary ¦ Kernideeën · Vragen · Samenvatting ¦ الأفكار الرئيسية · الأسئلة · الملخص
+Use as the default for this folder ¦ Gebruik als standaard voor deze map ¦ استخدامه افتراضيًا لهذا المجلد
+New notes in this folder start from it ¦ Nieuwe notities in deze map beginnen ermee ¦ تبدأ الملاحظات الجديدة في هذا المجلد منه
+From “Thesis outline”. Tick the ones to keep. ¦ Uit “Thesis outline”. Vink aan wat je houdt. ¦ من «Thesis outline». حدّد ما تريد الإبقاء عليه.
+Open Study ¦ Open Studie ¦ فتح الدراسة
+Local model on this iPad · nothing leaves it ¦ Lokaal model op deze iPad · er gaat niets weg ¦ نموذج محلي على هذا الـ iPad · لا شيء يغادره
+Detailed ¦ Uitgebreid ¦ مفصّل
+Summarizing 1,284 words… ¦ 1.284 woorden samenvatten… ¦ تلخيص 1,284 كلمة…
+Stopped. This is a partial result. ¦ Gestopt. Dit is een deelresultaat. ¦ توقف. هذه نتيجة جزئية.
+Reader view text you can edit, next to the PDF ¦ Leesweergave die je kunt bewerken, naast de PDF ¦ نص عرض القارئ القابل للتحرير، بجانب ملف PDF
+Pictures sync with the note ¦ Afbeeldingen synchroniseren met de notitie ¦ تتزامن الصور مع الملاحظة
+Pretend to be offline ¦ Doe alsof je offline bent ¦ محاكاة عدم الاتصال
+Shows the queue for links saved later ¦ Toont de wachtrij voor links die later worden bewaard ¦ يعرض قائمة انتظار الروابط المحفوظة لاحقًا
+You are offline ¦ Je bent offline ¦ أنت غير متصل
+Queued Tue 9:30 ¦ In wachtrij di 9:30 ¦ في الانتظار الثلاثاء 9:30
+Queued now ¦ Nu in wachtrij ¦ في الانتظار الآن
+The page changed ¦ De pagina is veranderd ¦ تغيّرت الصفحة
+CHANGED ¦ GEWIJZIGD ¦ مُعدّل
+ADDED ¦ TOEGEVOEGD ¦ مُضاف
+REMOVED ¦ VERWIJDERD ¦ محذوف
+YOUR EDIT, KEPT ¦ JOUW WIJZIGING, BEWAARD ¦ تعديلك، محفوظ
+Keep mine ¦ Bewaar de mijne ¦ الإبقاء على نسختي
+Update the note ¦ Werk de notitie bij ¦ تحديث الملاحظة
+Writing questions from 1,284 words… ¦ Vragen maken uit 1.284 woorden… ¦ كتابة أسئلة من 1,284 كلمة…
+Quiz draft saved ¦ Quizconcept bewaard ¦ حُفظت مسودة الاختبار
+Voice and speed per language ¦ Stem en snelheid per taal ¦ الصوت والسرعة لكل لغة
+Two voices take turns, paragraph by paragraph ¦ Twee stemmen wisselen af, per alinea ¦ صوتان يتناوبان فقرة بفقرة
+M4A in Voice › Recordings, with the voices above ¦ M4A in Spraak › Opnamen, met de stemmen hierboven ¦ ‏M4A في الصوت › التسجيلات، بالأصوات أعلاه
+All languages ¦ Alle talen ¦ كل اللغات
+Second voice, for conversations ¦ Tweede stem, voor gesprekken ¦ صوت ثانٍ للمحادثات
+Math macros ¦ Wiskundemacro's ¦ ماكرو الرياضيات
+Your callout types ¦ Jouw kadertypen ¦ أنواع وسائل الشرح لديك
+New callout type ¦ Nieuw kadertype ¦ نوع وسيلة شرح جديد
+Built in · 13 types ¦ Ingebouwd · 13 typen ¦ مضمّنة · 13 نوعًا
+Callout name ¦ Naam kader ¦ اسم وسيلة الشرح
+Also known as ¦ Ook bekend als ¦ يُعرف أيضًا بـ
+Aliases ¦ Aliassen ¦ الأسماء البديلة
+Icon ¦ Pictogram ¦ الرمز
+In a note: ¦ In een notitie: ¦ في ملاحظة:
+Save callout type ¦ Bewaar kadertype ¦ حفظ نوع وسيلة الشرح
+Macros ¦ Macro's ¦ الماكرو
+New macro ¦ Nieuwe macro ¦ ماكرو جديد
+Macro name ¦ Naam macro ¦ اسم الماكرو
+Expands to ¦ Wordt ¦ يتوسع إلى
+Expansion ¦ Uitwerking ¦ التوسيع
+Arguments ¦ Argumenten ¦ الوسائط
+Try it ¦ Probeer het ¦ جرّبه
+Save macro ¦ Bewaar macro ¦ حفظ الماكرو
+Choose a day ¦ Kies een dag ¦ اختر يومًا
+Dots mark days that have a daily note. ¦ Stippen tonen dagen met een dagnotitie. ¦ تشير النقاط إلى الأيام التي فيها ملاحظة يومية.
+Create daily note ¦ Maak dagnotitie ¦ إنشاء ملاحظة يومية
+How do you want to write? ¦ Hoe wil je schrijven? ¦ كيف تريد أن تكتب؟
+Like a plain notes app. ¦ Zoals een gewone notitie-app. ¦ مثل تطبيق ملاحظات بسيط.
+Both write the same Markdown file. You can switch in More. ¦ Beide schrijven hetzelfde Markdown-bestand. Wissel via Meer. ¦ كلاهما يكتب ملف Markdown نفسه. يمكنك التبديل من «المزيد».
+Rename note ¦ Wijzig notitienaam ¦ إعادة تسمية الملاحظة
+Update links? ¦ Links bijwerken? ¦ تحديث الروابط؟
+Update links ¦ Werk links bij ¦ تحديث الروابط
+Don't update ¦ Niet bijwerken ¦ عدم التحديث
+It goes to Trash for 30 days. 3 notes link to it. ¦ Het gaat 30 dagen naar de prullenmand. 3 notities linken ernaar. ¦ تذهب إلى المهملات 30 يومًا. ترتبط بها 3 ملاحظات.
+Dates use YYYY-MM-DD. Lists use brackets. ¦ Data als JJJJ-MM-DD. Lijsten tussen haken. ¦ التواريخ بتنسيق YYYY-MM-DD. القوائم بين أقواس.
+4 notes ¦ 4 notities ¦ 4 ملاحظات
+6 notes ¦ 6 notities ¦ 6 ملاحظات
+Methods only ¦ Alleen methoden ¦ المنهج فقط
+Instruction ¦ Instructie ¦ التعليمات
+Saved next to the note. It updates with the other views. ¦ Bewaard naast de notitie. Werkt mee met de andere weergaven. ¦ يُحفظ بجانب الملاحظة. يتحدث مع العروض الأخرى.
+Drafting ¦ Concept ¦ قيد الصياغة
+Order of work ¦ Volgorde van werk ¦ ترتيب العمل
+Related notes ¦ Verwante notities ¦ ملاحظات ذات صلة
+Yesterday 18:20 ¦ Gisteren 18:20 ¦ أمس 18:20
+Path ¦ Pad ¦ المسار
+Bake day ¦ Bakdag ¦ يوم الخَبز
+Efficiency ¦ Rendement ¦ الكفاءة
+On this note ¦ In deze notitie ¦ في هذه الملاحظة
+Math block ¦ Wiskundeblok ¦ كتلة رياضيات
+Diagram (Mermaid) ¦ Diagram (Mermaid) ¦ مخطط (Mermaid)
+Two columns ¦ Twee kolommen ¦ عمودان
+Three columns ¦ Drie kolommen ¦ ثلاثة أعمدة
+Embed a note or file ¦ Sluit een notitie of bestand in ¦ تضمين ملاحظة أو ملف
+Yesterday 11:02 ¦ Gisteren 11:02 ¦ أمس 11:02
+Changed outside Inkstead ¦ Buiten Inkstead gewijzigd ¦ تغيّر خارج Inkstead
+Restored ¦ Teruggezet ¦ مستعادة
+214 words ¦ 214 woorden ¦ 214 كلمة
+Compare ¦ Vergelijk ¦ مقارنة
+Enter ¦ Invoer ¦ إدخال
+Renamed. Links in 3 notes updated ¦ Naam gewijzigd. Links in 3 notities bijgewerkt ¦ أُعيدت التسمية. حُدّثت الروابط في 3 ملاحظات
+Renamed. Old links now point nowhere ¦ Naam gewijzigd. Oude links wijzen nergens heen ¦ أُعيدت التسمية. الروابط القديمة لا تشير لشيء
+Summary inserted at the top ¦ Samenvatting bovenaan ingevoegd ¦ أُدرج الملخص في الأعلى
+Overview updated ¦ Overzicht bijgewerkt ¦ حُدّثت النظرة العامة
+Copied to the note as a callout ¦ Als kader naar de notitie gekopieerd ¦ نُسخ إلى الملاحظة كوسيلة شرح
+3 tasks added to todo.txt ¦ 3 taken toegevoegd aan todo.txt ¦ أُضيفت 3 مهام إلى todo.txt
+Web page added as a source ¦ Webpagina toegevoegd als bron ¦ أُضيفت صفحة الويب كمصدر
+Chat saved in “AI chats” ¦ Gesprek bewaard in “AI-gesprekken” ¦ حُفظت المحادثة في «محادثات الذكاء الاصطناعي»
+Save later ¦ Bewaar later ¦ حفظ لاحقًا
+Kept your version. Checked again on the next refresh ¦ Jouw versie bewaard. Opnieuw gecontroleerd bij vernieuwen ¦ أُبقيت نسختك. يُعاد الفحص عند التحديث التالي
+Note updated. Your 2 edits were kept ¦ Notitie bijgewerkt. Je 2 wijzigingen bleven ¦ حُدّثت الملاحظة. أُبقي تعديلاك
+Tue 9 December 2026 ¦ Di 9 december 2026 ¦ الثلاثاء 9 ديسمبر 2026
+Wed 10 December 2026 ¦ Wo 10 december 2026 ¦ الأربعاء 10 ديسمبر 2026
+Mon 8 December 2026 ¦ Ma 8 december 2026 ¦ الاثنين 8 ديسمبر 2026
+Fri 12 December 2026 ¦ Vr 12 december 2026 ¦ الجمعة 12 ديسمبر 2026
+Simple editor. Change it any time in More ¦ Eenvoudige editor. Wijzig het altijd via Meer ¦ المحرر البسيط. غيّره متى شئت من «المزيد»
+Advanced editor ¦ Geavanceerde editor ¦ المحرر المتقدم
+Sent as Thesis outline.md ¦ Verstuurd als Thesis outline.md ¦ أُرسل باسم ‎Thesis outline.md
+Exported as HTML ¦ Geëxporteerd als HTML ¦ صُدّر بصيغة HTML
+Copied [[Thesis outline]] ¦ [[Thesis outline]] gekopieerd ¦ نُسخ ‎[[Thesis outline]]
+Added #chapter4 ¦ #chapter4 toegevoegd ¦ أُضيف ‎#chapter4
+Property “reader” added ¦ Eigenschap “reader” toegevoegd ¦ أُضيفت الخاصية «reader»
+Properties saved ¦ Eigenschappen bewaard ¦ حُفظت الخصائص
+Jumped to the section ¦ Naar de sectie gesprongen ¦ انتقل إلى القسم
+New note “Untitled” in Thesis ¦ Nieuwe notitie “Naamloos” in Thesis ¦ ملاحظة جديدة «بلا عنوان» في Thesis
+Enhanced · on this device ¦ Verbeterd · op dit apparaat ¦ محسّن · على هذا الجهاز
+British English ¦ Brits-Engels ¦ الإنجليزية البريطانية
+Belgian Dutch ¦ Belgisch-Nederlands ¦ الهولندية البلجيكية
+Definition ¦ Definitie ¦ تعريف
+Proof ¦ Bewijs ¦ برهان
+Tick at least one question ¦ Vink minstens één vraag aan ¦ حدّد سؤالًا واحدًا على الأقل
+Saved as a recording in Voice › Recordings ¦ Bewaard als opname in Spraak › Opnamen ¦ حُفظ كتسجيل في الصوت › التسجيلات
+Back to the notebook ¦ Terug naar het notitieboek ¦ العودة إلى الدفتر
+Tap lines to select ¦ Tik op regels om te selecteren ¦ اضغط على الأسطر لتحديدها
+Copy LaTeX ¦ Kopieer LaTeX ¦ نسخ LaTeX
+Ask AI about this line ¦ Vraag AI over deze regel ¦ اسأل الذكاء الاصطناعي عن هذا السطر
+Clear selection ¦ Wis selectie ¦ مسح التحديد
+Pick what you wrote. Answers update. ¦ Kies wat je schreef. Antwoorden werken mee. ¦ اختر ما كتبته. تتحدث الإجابات.
+Your handwriting ¦ Je handschrift ¦ خط يدك
+Other readings ¦ Andere lezingen ¦ قراءات أخرى
+Evaluate ¦ Bereken ¦ احسب
+Solve for x ¦ Los op voor x ¦ حلّ لإيجاد x
+Symbols ¦ Symbolen ¦ الرموز
+Insert result ¦ Voeg resultaat in ¦ إدراج النتيجة
+Copy as text ¦ Kopieer als tekst ¦ نسخ كنص
+Angles ¦ Hoeken ¦ الزوايا
+Radians ¦ Radialen ¦ راديان
+Degrees ¦ Graden ¦ درجات
+Numbers ¦ Getallen ¦ الأعداد
+2 decimals ¦ 2 decimalen ¦ منزلتان عشريتان
+Fraction ¦ Breuk ¦ كسر
+Answer pen colour ¦ Penkleur antwoord ¦ لون قلم الإجابة
+Better math reading ¦ Betere wiskundeherkenning ¦ قراءة أفضل للرياضيات
+Download the math model · 38 MB · runs on this device ¦ Download het wiskundemodel · 38 MB · draait op dit apparaat ¦ تنزيل نموذج الرياضيات · 38 م.ب · يعمل على هذا الجهاز
+Downloading the math model ¦ Wiskundemodel downloaden ¦ تنزيل نموذج الرياضيات
+Math model ¦ Wiskundemodel ¦ نموذج الرياضيات
+Downloaded · 38 MB · used for all formulas ¦ Gedownload · 38 MB · voor alle formules ¦ نُزّل · 38 م.ب · يُستخدم لكل الصيغ
+Insert as formula ¦ Voeg in als formule ¦ إدراج كصيغة
+Graph. Tap to trace. ¦ Grafiek. Tik om te volgen. ¦ رسم بياني. اضغط للتتبع.
+Show or hide the first function ¦ Toon of verberg de eerste functie ¦ إظهار الدالة الأولى أو إخفاؤها
+Show or hide the second function ¦ Toon of verberg de tweede functie ¦ إظهار الدالة الثانية أو إخفاؤها
+Live math on ¦ Live rekenen aan ¦ الرياضيات الحية مفعّلة
+Value ¦ Waarde ¦ القيمة
+Needs a value for b ¦ Heeft een waarde voor b nodig ¦ يحتاج قيمة لـ b
+Nothing to solve: there is no unknown here ¦ Niets op te lossen: er is geen onbekende ¦ لا شيء للحل: لا مجهول هنا
+Inserted the result on the page ¦ Resultaat op de pagina ingevoegd ¦ أُدرجت النتيجة في الصفحة
+Inserted as a typed formula ¦ Ingevoegd als getypte formule ¦ أُدرجت كصيغة مكتوبة
+Math model ready ¦ Wiskundemodel klaar ¦ نموذج الرياضيات جاهز
+Math model deleted · 38 MB freed ¦ Wiskundemodel verwijderd · 38 MB vrij ¦ حُذف نموذج الرياضيات · تحرّر 38 م.ب
+Graph inserted on the page ¦ Grafiek ingevoegd op de pagina ¦ أُدرج الرسم البياني في الصفحة
+Tap Math in the bar to read the selection as a formula ¦ Tik op Wiskunde in de balk om de selectie als formule te lezen ¦ اضغط «الرياضيات» في الشريط لقراءة التحديد كصيغة
+Close inspector ¦ Sluit inspecteur ¦ إغلاق المفتش
+Write on the page. ¦ Schrijf op de pagina. ¦ اكتب على الصفحة.
+Tap the active pen again for its settings. ¦ Tik nogmaals op de actieve pen voor instellingen. ¦ اضغط القلم النشط مرة أخرى لإعداداته.
+Ask AI about the selection ¦ Vraag AI over de selectie ¦ اسأل الذكاء الاصطناعي عن التحديد
+Cut ¦ Knip ¦ قص
+Colour and width ¦ Kleur en breedte ¦ اللون والعرض
+More for the selection ¦ Meer voor de selectie ¦ المزيد للتحديد
+Ungroup sticky note ¦ Splits notitieblaadje ¦ فك تجميع الملاحظة اللاصقة
+Ungroup ¦ Splits groep ¦ فك التجميع
+Photo · tap to choose ¦ Foto · tik om te kiezen ¦ صورة · اضغط للاختيار
+Crop · Alt text ¦ Snijd bij · Alt-tekst ¦ قص · نص بديل
+Process ¦ Proces ¦ العملية
+Row ¦ Rij ¦ صف
+Copy as Markdown ¦ Kopieer als Markdown ¦ نسخ كـ Markdown
+Copy for a spreadsheet ¦ Kopieer voor een rekenblad ¦ نسخ لجدول بيانات
+Ink on this video: ¦ Inkt op deze video: ¦ الحبر على هذا الفيديو:
+Sticker: star ¦ Sticker: ster ¦ ملصق: نجمة
+This page is locked ¦ Deze pagina is vergrendeld ¦ هذه الصفحة مقفلة
+Locked pages can be read but not changed. ¦ Vergrendelde pagina's kun je lezen maar niet wijzigen. ¦ الصفحات المقفلة تُقرأ ولا تُعدّل.
+Pages, bookmarks, outline and layers ¦ Pagina's, bladwijzers, overzicht en lagen ¦ الصفحات والإشارات والمخطط والطبقات
+Record ¦ Neem op ¦ تسجيل
+Deleted pages ¦ Verwijderde pagina's ¦ الصفحات المحذوفة
+No bookmarks yet ¦ Nog geen bladwijzers ¦ لا إشارات مرجعية بعد
+Tap the ribbon at the top right of a page. ¦ Tik op het lint rechtsboven op een pagina. ¦ اضغط الشريط أعلى يمين الصفحة.
+Add heading ¦ Voeg kop toe ¦ إضافة عنوان
+Sort by page ¦ Sorteer op pagina ¦ الترتيب حسب الصفحة
+Headings come from lines you write larger or underline. ¦ Koppen komen van regels die je groter schrijft of onderstreept. ¦ تأتي العناوين من أسطر تكتبها أكبر أو تضع تحتها خطًا.
+Opacity of the active layer ¦ Dekking van de actieve laag ¦ عتامة الطبقة النشطة
+Add layer ¦ Voeg laag toe ¦ إضافة طبقة
+Merge down ¦ Voeg samen omlaag ¦ دمج للأسفل
+Paper colour ¦ Papierkleur ¦ لون الورق
+White paper ¦ Wit papier ¦ ورق أبيض
+Cream paper ¦ Crème papier ¦ ورق كريمي
+Gray paper ¦ Grijs papier ¦ ورق رمادي
+Dark paper ¦ Donker papier ¦ ورق داكن
+Page flow ¦ Paginaverloop ¦ تدفق الصفحات
+Vertical ¦ Verticaal ¦ عمودي
+Horizontal ¦ Horizontaal ¦ أفقي
+Reading direction ¦ Leesrichting ¦ اتجاه القراءة
+Answers appear after “=” in your handwriting. ¦ Antwoorden verschijnen na “=” in je handschrift. ¦ تظهر الإجابات بعد «=» بخط يدك.
+Lock page ¦ Vergrendel pagina ¦ قفل الصفحة
+Page label ¦ Paginalabel ¦ تسمية الصفحة
+4 versions ¦ 4 versies ¦ 4 نسخ
+Duplicate page ¦ Dupliceer pagina ¦ تكرار الصفحة
+Delete page ¦ Verwijder pagina ¦ حذف الصفحة
+Notebook · Physics 201 ¦ Notitieboek · Physics 201 ¦ دفتر · Physics 201
+Synced · 3 devices ¦ Gesynchroniseerd · 3 apparaten ¦ متزامن · 3 أجهزة
+Today, 9:41 ¦ Vandaag, 9:41 ¦ اليوم، 9:41
+Where it lives ¦ Waar het staat ¦ مكان الحفظ
+iCloud · up to date ¦ iCloud · bijgewerkt ¦ ‏iCloud · محدّث
+In this notebook ¦ In dit notitieboek ¦ في هذا الدفتر
+Flashcards made here ¦ Kaarten hier gemaakt ¦ بطاقات أُنشئت هنا
+Searchable ¦ Doorzoekbaar ¦ قابل للبحث
+Stop recording ¦ Stop opname ¦ إيقاف التسجيل
+Player ¦ Speler ¦ المشغّل
+Position ¦ Positie ¦ الموضع
+Close player ¦ Sluit speler ¦ إغلاق المشغّل
+Find in this notebook ¦ Zoek in dit notitieboek ¦ البحث في هذا الدفتر
+Previous result ¦ Vorig resultaat ¦ النتيجة السابقة
+Next result ¦ Volgend resultaat ¦ النتيجة التالية
+Edit ¦ Wijzig ¦ تعديل
+Width 0.2 mm ¦ Breedte 0,2 mm ¦ العرض 0.2 مم
+Width 0.4 mm ¦ Breedte 0,4 mm ¦ العرض 0.4 مم
+Width 0.6 mm ¦ Breedte 0,6 mm ¦ العرض 0.6 مم
+Width 1.0 mm ¦ Breedte 1,0 mm ¦ العرض 1.0 مم
+Width 1.5 mm ¦ Breedte 1,5 mm ¦ العرض 1.5 مم
+About your selection ¦ Over je selectie ¦ عن تحديدك
+Page 3 ¦ Pagina 3 ¦ الصفحة 3
+Insert as text box ¦ Voeg in als tekstvak ¦ إدراج كمربع نص
+Ask more ¦ Vraag meer ¦ اسأل المزيد
+Restyle · Tidier ¦ Herschrijf · Netter ¦ إعادة التنسيق · أكثر ترتيبًا
+Live preview on the page. Your original stays saved. ¦ Live voorbeeld op de pagina. Je origineel blijft bewaard. ¦ معاينة حية في الصفحة. يبقى أصلك محفوظًا.
+Tidy amount ¦ Mate van netheid ¦ مقدار الترتيب
+Restore original ¦ Zet origineel terug ¦ استعادة الأصل
+Converted to text ¦ Omgezet naar tekst ¦ حُوّل إلى نص
+Keep handwriting ¦ Behoud handschrift ¦ إبقاء خط اليد
+To text ¦ Naar tekst ¦ إلى نص
+Make card ¦ Maak kaart ¦ إنشاء بطاقة
+Solve or graph in Math ¦ Los op of plot in Wiskunde ¦ حلّ أو ارسم في الرياضيات
+Straighten ¦ Maak recht ¦ تقويم
+Restyle (Tidier)… ¦ Herschrijf (netter)… ¦ إعادة التنسيق (أكثر ترتيبًا)…
+Reflow to width ¦ Pas aan breedte aan ¦ إعادة التدفق بالعرض
+Convert to shapes ¦ Zet om naar vormen ¦ تحويل إلى أشكال
+Translate ¦ Vertaal ¦ ترجمة
+Search web ¦ Zoek op web ¦ البحث في الويب
+Move to page… ¦ Verplaats naar pagina… ¦ نقل إلى صفحة…
+Move to layer… ¦ Verplaats naar laag… ¦ نقل إلى طبقة…
+Save as sticker ¦ Bewaar als sticker ¦ حفظ كملصق
+Add link… ¦ Voeg link toe… ¦ إضافة رابط…
+Arrange and lock… ¦ Schik en zet vast… ¦ الترتيب والتثبيت…
+Align left ¦ Lijn links uit ¦ محاذاة لليسار
+Space evenly ¦ Verdeel gelijk ¦ توزيع متساوٍ
+Group ¦ Groepeer ¦ تجميع
+Insert space above ¦ Voeg ruimte boven in ¦ إدراج مسافة أعلاه
+Replay look ¦ Uiterlijk replay ¦ مظهر الإعادة
+Playback options… ¦ Afspeelopties… ¦ خيارات التشغيل…
+Page label… ¦ Paginalabel… ¦ تسمية الصفحة…
+Insert math… ¦ Voeg wiskunde in… ¦ إدراج رياضيات…
+Fit content ¦ Pas inhoud in ¦ ملاءمة المحتوى
+Add whiteboard page ¦ Voeg whiteboardpagina toe ¦ إضافة صفحة سبورة
+Move up ¦ Omhoog ¦ نقل للأعلى
+Move down ¦ Omlaag ¦ نقل للأسفل
+Saved pens ¦ Bewaarde pennen ¦ الأقلام المحفوظة
+Save the current pen ¦ Bewaar de huidige pen ¦ حفظ القلم الحالي
+How hard you press against how wide the line gets ¦ Hoe hard je drukt tegen hoe breed de lijn wordt ¦ قوة الضغط مقابل عرض الخط
+Linear ¦ Lineair ¦ خطي
+Custom curve ¦ Eigen curve ¦ منحنى مخصص
+Keep a finger on the screen while you draw ¦ Houd een vinger op het scherm terwijl je tekent ¦ أبقِ إصبعًا على الشاشة أثناء الرسم
+Close gaps up to ¦ Sluit gaten tot ¦ سد الفجوات حتى
+Paper texture ¦ Papiertextuur ¦ ملمس الورق
+Pencil grain is the same on every device ¦ Potloodkorrel is op elk apparaat gelijk ¦ حبيبات القلم الرصاص متماثلة على كل جهاز
+Palette, spectrum, eyedropper, recent ¦ Palet, spectrum, pipet, recent ¦ اللوحة والطيف والقطارة والأخيرة
+Orientation ¦ Richting ¦ الاتجاه
+After this page ¦ Na deze pagina ¦ بعد هذه الصفحة
+Before ¦ Voor ¦ قبل
+At the end ¦ Aan het eind ¦ في النهاية
+Endless pages grow as you write. ¦ Eindeloze pagina's groeien mee als je schrijft. ¦ تنمو الصفحات اللانهائية مع الكتابة.
+Scan paper into new pages ¦ Scan papier naar nieuwe pagina's ¦ مسح الورق إلى صفحات جديدة
+Planner pages ¦ Plannerpagina's ¦ صفحات المخطط
+Year, month, week and day pages with links ¦ Jaar-, maand-, week- en dagpagina's met links ¦ صفحات سنة وشهر وأسبوع ويوم بروابط
+Restore this page ¦ Zet deze pagina terug ¦ استعادة هذه الصفحة
+Name version ¦ Geef versie een naam ¦ تسمية النسخة
+Page overview ¦ Paginaoverzicht ¦ نظرة على الصفحات
+Tap pages to select them. ¦ Tik op pagina's om ze te selecteren. ¦ اضغط الصفحات لتحديدها.
+selected ¦ geselecteerd ¦ محددة
+Move to notebook… ¦ Verplaats naar notitieboek… ¦ نقل إلى دفتر…
+New pages get ¦ Nieuwe pagina's krijgen ¦ تحصل الصفحات الجديدة على
+Open in read mode ¦ Open in leesmodus ¦ فتح في وضع القراءة
+Live math on every page ¦ Live rekenen op elke pagina ¦ الرياضيات الحية في كل صفحة
+Recording replay ¦ Opname-replay ¦ إعادة التسجيل
+Dim ¦ Gedimd ¦ خافت
+Scribble over ink to remove it ¦ Krabbel over inkt om te wissen ¦ اشخبط فوق الحبر لإزالته
+Draw a closed loop around ink with the pen ¦ Teken met de pen een lus om inkt ¦ ارسم حلقة مغلقة حول الحبر بالقلم
+All pen and handwriting settings ¦ Alle pen- en handschriftinstellingen ¦ كل إعدادات القلم وخط اليد
+PNG images ¦ PNG-afbeeldingen ¦ صور PNG
+Inkstead notebook ¦ Inkstead-notitieboek ¦ دفتر Inkstead
+Markdown and images ¦ Markdown en afbeeldingen ¦ ‏Markdown وصور
+Choose… ¦ Kies… ¦ اختيار…
+Include ¦ Neem op ¦ تضمين
+Links and bookmarks ¦ Links en bladwijzers ¦ الروابط والإشارات
+Makes the PDF searchable ¦ Maakt de PDF doorzoekbaar ¦ يجعل ملف PDF قابلًا للبحث
+Hidden layers ¦ Verborgen lagen ¦ الطبقات المخفية
+Lecture 14 audio, 38 MB ¦ Audio Lecture 14, 38 MB ¦ صوت Lecture 14، ‏38 م.ب
+Front · your selection ¦ Voorkant · je selectie ¦ الوجه · تحديدك
+Card kind ¦ Soort kaart ¦ نوع البطاقة
+Occlusion cards from tape ¦ Afdekkaarten van tape ¦ بطاقات إخفاء من الشريط
+Covers each tape strip on this page ¦ Dekt elke tapestrook op deze pagina af ¦ يغطي كل شريط في هذه الصفحة
+Recordings in this notebook ¦ Opnamen in dit notitieboek ¦ التسجيلات في هذا الدفتر
+Play Lecture 14 audio ¦ Speel audio Lecture 14 ¦ تشغيل صوت Lecture 14
+Today 9:00 · 1:12:40 · transcript · 3 marks ¦ Vandaag 9:00 · 1:12:40 · transcript · 3 markeringen ¦ اليوم 9:00 · 1:12:40 · نص مكتوب · 3 علامات
+Play ¦ Speel ¦ تشغيل
+Just now · no transcript yet ¦ Zojuist · nog geen transcript ¦ الآن · لا نص مكتوب بعد
+Write along with import ¦ Schrijf mee met import ¦ اكتب مع الاستيراد
+Import audio… ¦ Importeer audio… ¦ استيراد صوت…
+M4A or AAC ¦ M4A of AAC ¦ ‏M4A أو AAC
+Clear audio time stamps ¦ Wis audiotijdstempels ¦ مسح طوابع وقت الصوت
+Audio on this device: 71 MB for this notebook. ¦ Audio op dit apparaat: 71 MB voor dit notitieboek. ¦ الصوت على هذا الجهاز: 71 م.ب لهذا الدفتر.
+12 pages · about 9 min ¦ 12 pagina's · ongeveer 9 min ¦ 12 صفحة · نحو 9 دقائق
+Two voices talk the note through ¦ Twee stemmen bespreken de notitie ¦ صوتان يناقشان الملاحظة
+Ava (English) ¦ Ava (Engels) ¦ ‏Ava (الإنجليزية)
+Adds it to Recordings in this notebook ¦ Voegt het toe aan Opnamen in dit notitieboek ¦ يضيفه إلى التسجيلات في هذا الدفتر
+Drafts from pages 1–12. Tick the ones to keep. ¦ Concepten van pagina 1–12. Vink aan wat je houdt. ¦ مسودات من الصفحات 1–12. حدّد ما تريد الإبقاء عليه.
+Add 4 cards ¦ Voeg 4 kaarten toe ¦ إضافة 4 بطاقات
+Key points · from your handwriting, 12 pages ¦ Kernpunten · uit je handschrift, 12 pagina's ¦ النقاط الرئيسية · من خط يدك، 12 صفحة
+Search stickers ¦ Zoek stickers ¦ البحث في الملصقات
+Study pack ¦ Studiepakket ¦ حزمة الدراسة
+Export as zip ¦ Exporteer als zip ¦ تصدير كـ zip
+Add star sticker ¦ Voeg sterrensticker toe ¦ إضافة ملصق نجمة
+Add bolt sticker ¦ Voeg bliksemsticker toe ¦ إضافة ملصق برق
+Add lightbulb sticker ¦ Voeg lampsticker toe ¦ إضافة ملصق مصباح
+Add heart sticker ¦ Voeg hartsticker toe ¦ إضافة ملصق قلب
+Science pack ¦ Wetenschapspakket ¦ حزمة العلوم
+Hide pack ¦ Verberg pakket ¦ إخفاء الحزمة
+Add flag sticker ¦ Voeg vlagsticker toe ¦ إضافة ملصق علم
+Add target sticker ¦ Voeg doelsticker toe ¦ إضافة ملصق هدف
+1 pack hidden. ¦ 1 pakket verborgen. ¦ حزمة واحدة مخفية.
+Show it ¦ Toon het ¦ إظهارها
+Import a pack… ¦ Importeer een pakket… ¦ استيراد حزمة…
+Sticker from a picture (PNG)… ¦ Sticker van een afbeelding (PNG)… ¦ ملصق من صورة (PNG)…
+Sticker from a lasso selection ¦ Sticker van een lassoselectie ¦ ملصق من تحديد باللاسو
+For example: Exercises ¦ Bijvoorbeeld: Oefeningen ¦ مثلًا: تمارين
+Add link ¦ Voeg link toe ¦ إضافة رابط
+Note or file ¦ Notitie of bestand ¦ ملاحظة أو ملف
+Web ¦ Web ¦ الويب
+Link to a page ¦ Link naar een pagina ¦ رابط إلى صفحة
+Kept for 30 days ¦ 30 dagen bewaard ¦ يُحفظ 30 يومًا
+Clear this page? ¦ Deze pagina wissen? ¦ مسح هذه الصفحة؟
+It stays in Deleted pages for 30 days. ¦ Het blijft 30 dagen in Verwijderde pagina's. ¦ تبقى في الصفحات المحذوفة 30 يومًا.
+This notebook can’t be opened ¦ Dit notitieboek kan niet worden geopend ¦ تعذّر فتح هذا الدفتر
+Open the last backup ¦ Open de laatste reservekopie ¦ فتح آخر نسخة احتياطية
+Read only · shared by Lena as Reader ¦ Alleen lezen · gedeeld door Lena als lezer ¦ للقراءة فقط · شاركته Lena كقارئ
+Empty page ¦ Lege pagina ¦ صفحة فارغة
+Page duplicated ¦ Pagina gedupliceerd ¦ كُررت الصفحة
+Page moved to Deleted pages ¦ Pagina naar Verwijderde pagina's ¦ نُقلت الصفحة إلى المحذوفة
+Page restored ¦ Pagina teruggezet ¦ استُعيدت الصفحة
+Ungrouped: the text is now its own text box ¦ Gesplitst: de tekst is nu een eigen tekstvak ¦ فُك التجميع: النص الآن مربع نص مستقل
+Page locked ¦ Pagina vergrendeld ¦ قُفلت الصفحة
+Page unlocked ¦ Pagina ontgrendeld ¦ فُتح قفل الصفحة
+Exercises ¦ Oefeningen ¦ تمارين
+Straightened onto the line ¦ Recht op de lijn gezet ¦ قُوّم على السطر
+Tidied ¦ Netter gemaakt ¦ رُتّب
+Reflowed to the page width ¦ Aangepast aan paginabreedte ¦ أُعيد تدفقه بعرض الصفحة
+Converted to shapes ¦ Omgezet naar vormen ¦ حُوّل إلى أشكال
+Opening Look Up ¦ Opzoeken openen ¦ فتح «البحث عن»
+Opening Translate ¦ Vertalen openen ¦ فتح «الترجمة»
+Searching the web for the selection ¦ Web doorzoeken naar de selectie ¦ البحث في الويب عن التحديد
+Tap a page to move the selection there ¦ Tik op een pagina om de selectie te verplaatsen ¦ اضغط صفحة لنقل التحديد إليها
+Saved as a sticker ¦ Bewaard als sticker ¦ حُفظ كملصق
+Selection ready to share as an image ¦ Selectie klaar om als afbeelding te delen ¦ التحديد جاهز للمشاركة كصورة
+Brought to front ¦ Naar voren ¦ أُحضر إلى الأمام
+Sent to back ¦ Naar achteren ¦ أُرسل إلى الخلف
+Grouped ¦ Gegroepeerd ¦ جُمّع
+Locked in place ¦ Vastgezet ¦ ثُبّت في مكانه
+Aligned left ¦ Links uitgelijnd ¦ حُوذي لليسار
+Spaced evenly ¦ Gelijk verdeeld ¦ وُزّع بالتساوي
+Drag down to insert space above ¦ Sleep omlaag om ruimte in te voegen ¦ اسحب للأسفل لإدراج مسافة أعلاه
+Copied as Mermaid ¦ Gekopieerd als Mermaid ¦ نُسخ كـ Mermaid
+Unticked ¦ Uitgevinkt ¦ أُلغي التحديد
+Ticked. Tasks shows it as done (read only) ¦ Aangevinkt. Taken toont het als klaar (alleen lezen) ¦ حُدد. تعرضه المهام منجزًا (للقراءة فقط)
+Copied the table as Markdown ¦ Tabel gekopieerd als Markdown ¦ نُسخ الجدول كـ Markdown
+Copied for a spreadsheet (tab separated) ¦ Gekopieerd voor rekenblad (tabs) ¦ نُسخ لجدول بيانات (مفصول بعلامات جدولة)
+Opens the course page in the browser ¦ Opent de vakpagina in de browser ¦ يفتح صفحة المقرر في المتصفح
+Jumped to 0:42, where this ink was written ¦ Naar 0:42, waar deze inkt is geschreven ¦ انتقل إلى 0:42 حيث كُتب هذا الحبر
+Jumped to 1:15, where this ink was written ¦ Naar 1:15, waar deze inkt is geschreven ¦ انتقل إلى 1:15 حيث كُتب هذا الحبر
+Science pack hidden. Show it again in Manage packs ¦ Wetenschapspakket verborgen. Toon het via Beheer pakketten ¦ أُخفيت حزمة العلوم. أظهرها من إدارة الحزم
+Exported Study pack as a zip ¦ Studiepakket geëxporteerd als zip ¦ صُدّرت حزمة الدراسة كـ zip
+Choose a sticker pack (.zip) to import ¦ Kies een stickerpakket (.zip) om te importeren ¦ اختر حزمة ملصقات (‎.zip) لاستيرادها
+Lasso ink first, then choose Make sticker ¦ Lasso eerst inkt en kies dan Maak sticker ¦ حدّد الحبر باللاسو أولًا ثم اختر «إنشاء ملصق»
+Change paper ¦ Wijzig papier ¦ تغيير الورق
+Zoomed to fit everything on the page ¦ Ingezoomd zodat alles past ¦ كُبّر لملاءمة كل ما في الصفحة
+Unlocked with Face ID ¦ Ontgrendeld met Face ID ¦ فُتح بـ Face ID
+Passcode accepted ¦ Toegangscode geaccepteerd ¦ قُبل رمز الدخول
+Replaying the strokes on this page ¦ Streken op deze pagina opnieuw afspelen ¦ إعادة تشغيل الخطوط في هذه الصفحة
+Page cleared · Undo brings it back ¦ Pagina gewist · Herstel zet het terug ¦ مُسحت الصفحة · التراجع يعيدها
+No results ¦ Geen resultaten ¦ لا نتائج
+Rotated left ¦ Naar links gedraaid ¦ دُوّر لليسار
+Rotated right ¦ Naar rechts gedraaid ¦ دُوّر لليمين
+Paper changed to Lined · Cream ¦ Papier gewijzigd in Gelinieerd · Crème ¦ تغيّر الورق إلى مسطّر · كريمي
+Moved to Deleted pages ¦ Naar Verwijderde pagina's ¦ نُقل إلى الصفحات المحذوفة
+Write a line larger or underline it to add a heading ¦ Schrijf een regel groter of onderstreep hem voor een kop ¦ اكتب سطرًا أكبر أو ضع تحته خطًا لإضافة عنوان
+Ink from 9:00 ¦ Inkt van 9:00 ¦ حبر من 9:00
+Your ink ¦ Je inkt ¦ حبرك
+Under the ink ¦ Onder de inkt ¦ تحت الحبر
+Layer duplicated ¦ Laag gedupliceerd ¦ كُررت الطبقة
+Merged into the layer below ¦ Samengevoegd met de laag eronder ¦ دُمجت في الطبقة السفلى
+Layer moved to Deleted layers · kept for 30 days ¦ Laag naar Verwijderde lagen · 30 dagen bewaard ¦ نُقلت الطبقة إلى المحذوفة · تُحفظ 30 يومًا
+Scratch page ¦ Kladpagina ¦ صفحة مسودة
+Restored as the last page ¦ Teruggezet als laatste pagina ¦ استُعيدت كآخر صفحة
+AI: ask about what was said so far (Ask during a recording) ¦ AI: vraag naar wat er tot nu toe is gezegd ¦ الذكاء الاصطناعي: اسأل عمّا قيل حتى الآن
+Recording keeps going in the status bar ¦ Opname loopt door in de statusbalk ¦ يستمر التسجيل في شريط الحالة
+Audio time stamps cleared for this notebook ¦ Audiotijdstempels gewist voor dit notitieboek ¦ مُسحت طوابع وقت الصوت لهذا الدفتر
+Choose an M4A file to import ¦ Kies een M4A-bestand om te importeren ¦ اختر ملف M4A لاستيراده
+Current version ¦ Huidige versie ¦ النسخة الحالية
+Today, 9:20 ¦ Vandaag, 9:20 ¦ اليوم، 9:20
+4 lines and the diagram added after this ¦ Hierna 4 regels en het diagram toegevoegd ¦ أُضيفت 4 أسطر والمخطط بعد هذا
+Today, 9:05 ¦ Vandaag, 9:05 ¦ اليوم، 9:05
+Edited on Sam's iPhone ¦ Gewijzigd op iPhone van Sam ¦ عُدّل على iPhone لدى Sam
+Changed on another device ¦ Gewijzigd op een ander apparaat ¦ تغيّر على جهاز آخر
+Named: Before the lecture ¦ Naam: Voor het college ¦ بالاسم: قبل المحاضرة
+Empty page with the title ¦ Lege pagina met de titel ¦ صفحة فارغة بالعنوان
+Card added to Thermodynamics · first review tomorrow ¦ Kaart toegevoegd aan Thermodynamics · eerste herhaling morgen ¦ أُضيفت البطاقة إلى Thermodynamics · أول مراجعة غدًا
+4 cards added to Thermodynamics ¦ 4 kaarten toegevoegd aan Thermodynamics ¦ أُضيفت 4 بطاقات إلى Thermodynamics
+Summary inserted at the top of page 1 ¦ Samenvatting bovenaan pagina 1 ingevoegd ¦ أُدرج الملخص أعلى الصفحة 1
+Cannot open ¦ Kan niet openen ¦ تعذّر الفتح
+Read only ¦ Alleen lezen ¦ للقراءة فقط
+Laser: trail fades after 1.5 s ¦ Laser: spoor vervaagt na 1,5 s ¦ الليزر: يتلاشى الأثر بعد 1.5 ث
+Insert space: drag down from where you want room ¦ Ruimte invoegen: sleep omlaag vanaf waar je ruimte wilt ¦ إدراج مسافة: اسحب للأسفل من حيث تريد مساحة
+Drag tools into the tray. Up to 16 slots. ¦ Sleep tools naar de balk. Tot 16 plekken. ¦ اسحب الأدوات إلى الدرج. حتى 16 خانة.
+48 pages · 6.1 MB ¦ 48 pagina's · 6,1 MB ¦ 48 صفحة · ‏6.1 م.ب
+That password is not right. ¦ Dat wachtwoord klopt niet. ¦ كلمة السر غير صحيحة.
+Underline ¦ Onderstreep ¦ تسطير
+Contents and pages ¦ Inhoud en pagina's ¦ المحتويات والصفحات
+Add a page after this one ¦ Voeg een pagina toe na deze ¦ إضافة صفحة بعد هذه
+Highlight fields ¦ Markeer velden ¦ تمييز الحقول
+This PDF has no contents ¦ Deze PDF heeft geen inhoudsopgave ¦ لا فهرس في ملف PDF هذا
+Add your own headings with Add a heading on this page. ¦ Voeg eigen koppen toe met Voeg een kop toe op deze pagina. ¦ أضف عناوينك بخيار «إضافة عنوان في هذه الصفحة».
+No bookmarked pages ¦ Geen pagina's met bladwijzer ¦ لا صفحات بإشارة مرجعية
+Tap the bookmark at the top to keep a page here. ¦ Tik bovenaan op de bladwijzer om een pagina hier te bewaren. ¦ اضغط الإشارة في الأعلى للاحتفاظ بصفحة هنا.
+No notes on this PDF yet ¦ Nog geen notities bij deze PDF ¦ لا ملاحظات على ملف PDF هذا بعد
+For this PDF ¦ Voor deze PDF ¦ لملف PDF هذا
+Excerpt ¦ Fragment ¦ مقتطف
+Pages you add ¦ Pagina's die je toevoegt ¦ الصفحات التي تضيفها
+It stays a PDF ¦ Het blijft een PDF ¦ يبقى ملف PDF
+Text layer ¦ Tekstlaag ¦ طبقة النص
+Copying text ¦ Tekst kopiëren ¦ نسخ النص
+Allowed ¦ Toegestaan ¦ مسموح
+Your work on it ¦ Jouw werk erop ¦ عملك عليه
+Saved in ¦ Bewaard in ¦ محفوظ في
+Listen to page 12 ¦ Luister naar pagina 12 ¦ الاستماع إلى الصفحة 12
+Ava (English) · 1× · skips figure captions ¦ Ava (Engels) · 1× · slaat bijschriften over ¦ ‏Ava (الإنجليزية) · 1× · تتخطى تعليقات الأشكال
+In this book · 4 places ¦ In dit boek · 4 plekken ¦ في هذا الكتاب · 4 مواضع
+In your notes · 2 ¦ In je notities · 2 ¦ في ملاحظاتك · 2
+All 38 ¦ Alle 38 ¦ الكل 38
+Range ¦ Bereik ¦ النطاق
+Page range ¦ Paginabereik ¦ نطاق الصفحات
+Include summary pages ¦ Met samenvattingspagina's ¦ تضمين صفحات الملخص
+Your notes and highlights at the end ¦ Je notities en markeringen aan het eind ¦ ملاحظاتك وتمييزاتك في النهاية
+Searchable text ¦ Doorzoekbare tekst ¦ نص قابل للبحث
+Keeps the text layer, adds it for ink ¦ Behoudt de tekstlaag, voegt er een toe voor inkt ¦ يبقي طبقة النص ويضيفها للحبر
+Flatten annotations ¦ Maak aantekeningen plat ¦ دمج التعليقات التوضيحية
+Ink, highlights and form values become part of the page ¦ Inkt, markeringen en formulierwaarden worden deel van de pagina ¦ يصبح الحبر والتمييزات وقيم النماذج جزءًا من الصفحة
+Export password ¦ Exportwachtwoord ¦ كلمة سر التصدير
+Your inserted page 12a and the extra margin are included. ¦ Je ingevoegde pagina 12a en de extra marge gaan mee. ¦ تُضمَّن صفحتك المدرجة 12a والهامش الإضافي.
+All 38 pages are searchable ¦ Alle 38 pagina's zijn doorzoekbaar ¦ كل الصفحات الـ 38 قابلة للبحث
+Make a note ¦ Maak een notitie ¦ إنشاء ملاحظة
+Annotation history ¦ Geschiedenis aantekeningen ¦ سجل التعليقات التوضيحية
+Changes ¦ Wijzigingen ¦ التغييرات
+Page labels ¦ Paginalabels ¦ تسميات الصفحات
+Pages 1 to 12 ¦ Pagina 1 tot 12 ¦ الصفحات 1 إلى 12
+Pages 13 to 38 ¦ Pagina 13 tot 38 ¦ الصفحات 13 إلى 38
+Your page after 12 ¦ Jouw pagina na 12 ¦ صفحتك بعد 12
+Show labels instead of numbers ¦ Toon labels in plaats van nummers ¦ إظهار التسميات بدل الأرقام
+Your outline ¦ Jouw overzicht ¦ مخططك
+Subheading ¦ Subkop ¦ عنوان فرعي
+Remove from your outline ¦ Verwijder uit je overzicht ¦ إزالة من مخططك
+PDF version ¦ PDF-versie ¦ إصدار PDF
+Form fields ¦ Formuliervelden ¦ حقول النموذج
+Annotations ¦ Aantekeningen ¦ التعليقات التوضيحية
+From your 3 highlights ¦ Uit je 3 markeringen ¦ من تمييزاتك الثلاثة
+Add 3 cards ¦ Voeg 3 kaarten toe ¦ إضافة 3 بطاقات
+Opened. Ch. 2 continues as Ch. 3 in this sample ¦ Geopend. H2 gaat in dit fragment verder als H3 ¦ فُتح. يستمر الفصل 2 كفصل 3 في هذه العيّنة
+Underlined ¦ Onderstreept ¦ سُطّر
+Struck through ¦ Doorgehaald ¦ شُطب
+Note added ¦ Notitie toegevoegd ¦ أُضيفت ملاحظة
+Cleared your ink on this page. Undo brings it back ¦ Je inkt op deze pagina gewist. Herstel zet hem terug ¦ مُسح حبرك في هذه الصفحة. التراجع يعيده
+Reading. Your writing stays on the pages ¦ Lezen. Je schrift blijft op de pagina's ¦ القراءة. تبقى كتابتك على الصفحات
+Back to reading ¦ Terug naar lezen ¦ العودة إلى القراءة
+Your page · between PDF pages 12 and 13 ¦ Jouw pagina · tussen PDF-pagina 12 en 13 ¦ صفحتك · بين صفحتي PDF ‏12 و13
+Physics 201 · Page 1 of 2 ¦ Physics 201 · Pagina 1 van 2 ¦ ‏Physics 201 · الصفحة 1 من 2
+Journal · Page 1 of 4 ¦ Journal · Pagina 1 van 4 ¦ ‏Journal · الصفحة 1 من 4
+Flashcard added to Physics 201 ¦ Kaart toegevoegd aan Physics 201 ¦ أُضيفت البطاقة إلى Physics 201
+Added to the excerpt collection ¦ Toegevoegd aan de fragmentverzameling ¦ أُضيف إلى مجموعة المقتطفات
+Show page strip ¦ Toon paginastrook ¦ إظهار شريط الصفحات
+Excerpt added to the collection ¦ Fragment toegevoegd aan de verzameling ¦ أُضيف المقتطف إلى المجموعة
+Your page added after page 12 ¦ Jouw pagina toegevoegd na pagina 12 ¦ أُضيفت صفحتك بعد الصفحة 12
+Today 9:12 ¦ Vandaag 9:12 ¦ اليوم 9:12
+3 highlights, 1 note, ink on 2 pages ¦ 3 markeringen, 1 notitie, inkt op 2 pagina's ¦ 3 تمييزات وملاحظة وحبر في صفحتين
+Yesterday 21:40 ¦ Gisteren 21:40 ¦ أمس 21:40
+2 highlights, ink on 1 page ¦ 2 markeringen, inkt op 1 pagina ¦ تمييزان وحبر في صفحة واحدة
+Page 12a added ¦ Pagina 12a toegevoegd ¦ أُضيفت الصفحة 12a
+First annotations ¦ Eerste aantekeningen ¦ أول التعليقات التوضيحية
+Annotations restored. The PDF itself is not changed ¦ Aantekeningen teruggezet. De PDF zelf is niet gewijzigd ¦ استُعيدت التعليقات. ملف PDF نفسه لم يتغير
+Version named “Before the exam” ¦ Versie benoemd “Voor het examen” ¦ سُمّيت النسخة «قبل الامتحان»
+3 cards added to Physics 201 ¦ 3 kaarten toegevoegd aan Physics 201 ¦ أُضيفت 3 بطاقات إلى Physics 201
+Removed from your outline. The PDF is not changed ¦ Uit je overzicht verwijderd. De PDF is niet gewijzigd ¦ أُزيل من مخططك. ملف PDF لم يتغير
+Shared a copy with annotations ¦ Kopie met aantekeningen gedeeld ¦ شُوركت نسخة مع التعليقات
+Capture page ¦ Leg pagina vast ¦ التقاط الصفحة
+Camera ¦ Camera ¦ الكاميرا
+Review scan ¦ Controleer scan ¦ مراجعة المسح
+Crop corner ¦ Snijhoek ¦ زاوية القص
+Page tools ¦ Paginatools ¦ أدوات الصفحة
+Crop to the detected edges ¦ Snijd bij tot de gevonden randen ¦ القص حتى الحواف المكتشفة
+No crop ¦ Niet bijsnijden ¦ بلا قص
+Retake ¦ Opnieuw ¦ إعادة الالتقاط
+Pages, drag to reorder ¦ Pagina's, sleep om te ordenen ¦ الصفحات، اسحب لإعادة الترتيب
+Scan more pages ¦ Scan meer pagina's ¦ مسح صفحات أخرى
+Saving and reading the text ¦ Bewaren en tekst lezen ¦ الحفظ وقراءة النص
+You can leave. Recognition goes on in the background. ¦ Je kunt weggaan. Herkenning gaat door op de achtergrond. ¦ يمكنك المغادرة. يستمر التعرّف في الخلفية.
+Scan more ¦ Scan meer ¦ مسح المزيد
+Scan pages with the camera ¦ Scan pagina's met de camera ¦ مسح الصفحات بالكاميرا
+“Inkstead” would like to access the camera ¦ “Inkstead” wil toegang tot de camera ¦ يطلب «Inkstead» الوصول إلى الكاميرا
+To scan paper pages into notes and PDFs. ¦ Om papieren pagina's te scannen naar notities en PDF's. ¦ لمسح الصفحات الورقية إلى ملاحظات وملفات PDF.
+Don’t Allow ¦ Sta niet toe ¦ عدم السماح
+Allow ¦ Sta toe ¦ سماح
+Camera access is off ¦ Cameratoegang staat uit ¦ الوصول إلى الكاميرا متوقف
+Import photos instead ¦ Importeer liever foto's ¦ استيراد صور بدلًا من ذلك
+Save scan ¦ Bewaar scan ¦ حفظ المسح
+Notebook pages ¦ Notitieboekpagina's ¦ صفحات الدفتر
+Lecture 14 · after page 12 ¦ Lecture 14 · na pagina 12 ¦ ‏Lecture 14 · بعد الصفحة 12
+Makes the scan searchable. Runs on this device. ¦ Maakt de scan doorzoekbaar. Draait op dit apparaat. ¦ يجعل المسح قابلًا للبحث. يعمل على هذا الجهاز.
+Recognition languages ¦ Herkenningstalen ¦ لغات التعرّف
+Receipts ¦ Bonnetjes ¦ الإيصالات
+French ¦ Frans ¦ الفرنسية
+They are not saved anywhere yet. ¦ Ze zijn nog nergens bewaard. ¦ لم تُحفظ في أي مكان بعد.
+Keep scanning ¦ Blijf scannen ¦ متابعة المسح
+Permission ¦ Toestemming ¦ الإذن
+Camera off ¦ Camera uit ¦ الكاميرا متوقفة
+Review ¦ Controle ¦ المراجعة
+Saving ¦ Bewaren ¦ الحفظ
+Hold steady: looking for the page edges ¦ Stilhouden: zoekt de paginaranden ¦ ثبّت الجهاز: البحث عن حواف الصفحة
+Manual: tap the shutter ¦ Handmatig: tik op de sluiter ¦ يدوي: اضغط زر الالتقاط
+Page deleted ¦ Pagina verwijderd ¦ حُذفت الصفحة
+One PDF with a text layer, in the folder you choose. ¦ Eén PDF met tekstlaag, in de map die je kiest. ¦ ملف PDF واحد بطبقة نص في المجلد الذي تختاره.
+Copied the recognized text ¦ Herkende tekst gekopieerd ¦ نُسخ النص المتعرَّف عليه
+Clear search ¦ Wis zoekopdracht ¦ مسح البحث
+Remove tag filter ¦ Verwijder tagfilter ¦ إزالة مرشح الوسم
+Remove kind filter ¦ Verwijder soortfilter ¦ إزالة مرشح النوع
+Search operators ¦ Zoekoperatoren ¦ عوامل البحث
+Not searchable yet ¦ Nog niet doorzoekbaar ¦ غير قابل للبحث بعد
+Reading now… ¦ Nu aan het lezen… ¦ القراءة الآن…
+Recognize now ¦ Herken nu ¦ التعرّف الآن
+Smart folder name ¦ Naam slimme map ¦ اسم المجلد الذكي
+Searching My library and Lab group ¦ Zoekt in Mijn bibliotheek en Lab group ¦ البحث في «مكتبتي» وLab group
+Recent searches cleared ¦ Recente zoekopdrachten gewist ¦ مُسحت عمليات البحث الأخيرة
+Only in Physics 201 ¦ Alleen in Physics 201 ¦ في Physics 201 فقط
+Only in Thesis ¦ Alleen in Thesis ¦ في Thesis فقط
+Only in Journal ¦ Alleen in Journal ¦ في Journal فقط
+Only in Studio sketches ¦ Alleen in Studio sketches ¦ في Studio sketches فقط
+Only in Recipes ¦ Alleen in Recipes ¦ في Recipes فقط
+Reading 3 pages now ¦ Leest nu 3 pagina's ¦ قراءة 3 صفحات الآن
+Saved “Carnot everywhere” ¦ “Carnot everywhere” bewaard ¦ حُفظ «Carnot everywhere»
+Opened, 7 days ¦ Geopend, 7 dagen ¦ مفتوحة، 7 أيام
+Created, 7 days ¦ Gemaakt, 7 dagen ¦ مُنشأة، 7 أيام
+Created, 30 days ¦ Gemaakt, 30 dagen ¦ مُنشأة، 30 يومًا
+Audio on this iPad ¦ Audio op deze iPad ¦ الصوت على هذا الـ iPad
+Pages in dark theme ¦ Pagina's in donker thema ¦ الصفحات في المظهر الداكن
+Lock after ¦ Vergrendel na ¦ القفل بعد
+Privacy and security ¦ Privacy en beveiliging ¦ الخصوصية والأمان
+Titles in Spotlight ¦ Titels in Spotlight ¦ العناوين في Spotlight
+Notifications ¦ Meldingen ¦ الإشعارات
+Fonts ¦ Lettertypen ¦ الخطوط
+Accessibility ¦ Toegankelijkheid ¦ تسهيلات الاستخدام
+About Inkstead ¦ Over Inkstead ¦ حول Inkstead
+Selection menu ¦ Selectiemenu ¦ قائمة التحديد
+Search the web with ¦ Zoek op het web met ¦ البحث في الويب بـ
+Own ¦ Eigen ¦ مخصص
+Own search address ¦ Eigen zoekadres ¦ عنوان بحث مخصص
+%s is replaced by the selected text. ¦ %s wordt vervangen door de geselecteerde tekst. ¦ يُستبدل %s بالنص المحدد.
+Tips ¦ Tips ¦ النصائح
+Show tips ¦ Toon tips ¦ إظهار النصائح
+One at a time, for example “Tap with two fingers to undo”. ¦ Eén tegelijk, bijvoorbeeld “Tik met twee vingers om te herstellen”. ¦ واحدة في كل مرة، مثل «اضغط بإصبعين للتراجع».
+Show tips again ¦ Toon tips opnieuw ¦ إظهار النصائح مجددًا
+Restore General defaults ¦ Herstel standaard Algemeen ¦ استعادة إعدادات «عام» الافتراضية
+Strength ¦ Sterkte ¦ القوة
+Schedule ¦ Schema ¦ الجدول
+Sunset to sunrise · in 6 h 12 min ¦ Zonsondergang tot -opkomst · over 6 u 12 min ¦ من الغروب إلى الشروق · بعد 6 س 12 د
+Scribble over a word to remove it. ¦ Krabbel over een woord om het te wissen. ¦ اشخبط فوق كلمة لإزالتها.
+Show what the pen does ¦ Toon wat de pen doet ¦ إظهار ما يفعله القلم
+A small chip names the tool for a moment. ¦ Een klein label noemt de tool even. ¦ شارة صغيرة تسمّي الأداة لحظة.
+Squeeze ¦ Knijp ¦ الضغط
+Add to selection ¦ Voeg toe aan selectie ¦ إضافة إلى التحديد
+Keep proportions ¦ Behoud verhoudingen ¦ الحفاظ على النسب
+Use a held finger ¦ Gebruik een vastgehouden vinger ¦ استخدام إصبع مثبّت
+Hold a finger on the screen to change what the pen does. ¦ Houd een vinger op het scherm om te wijzigen wat de pen doet. ¦ أبقِ إصبعًا على الشاشة لتغيير ما يفعله القلم.
+Fill closes gaps up to ¦ Vulling sluit gaten tot ¦ تسد التعبئة الفجوات حتى
+Taps ¦ Tikken ¦ النقرات
+Switch zoom ¦ Wissel zoom ¦ تبديل التكبير
+Four-finger tap ¦ Tik met vier vingers ¦ نقر بأربعة أصابع
+Fit everything ¦ Pas alles in ¦ ملاءمة الكل
+Tidy and aids ¦ Netheid en hulpmiddelen ¦ الترتيب والأدوات المساعدة
+Tidy strength ¦ Mate van netheid ¦ قوة الترتيب
+Keep “Restore original” after tidying ¦ Houd “Zet origineel terug” na netter maken ¦ إبقاء «استعادة الأصل» بعد الترتيب
+Snap to ruler, set square and protractor ¦ Klik aan liniaal, geodriehoek en gradenboog ¦ الالتصاق بالمسطرة والمثلث والمنقلة
+Mirror drawing ¦ Spiegeltekenen ¦ الرسم المتناظر
+Left-right ¦ Links-rechts ¦ يمين-يسار
+Top-bottom ¦ Boven-onder ¦ أعلى-أسفل
+Sticker packs ¦ Stickerpakketten ¦ حزم الملصقات
+3 packs · manage in a notebook ¦ 3 pakketten · beheer in een notitieboek ¦ 3 حزم · إدارتها في دفتر
+Lasso, ruler and presenting ¦ Lasso, liniaal en presenteren ¦ اللاسو والمسطرة والعرض
+Ruler unit ¦ Eenheid liniaal ¦ وحدة المسطرة
+inches ¦ inch ¦ بوصة
+Laser trail ¦ Laserspoor ¦ أثر الليزر
+Trail ¦ Spoor ¦ أثر
+Dot ¦ Stip ¦ نقطة
+Zoom window for writing small ¦ Zoomvenster voor klein schrijven ¦ نافذة تكبير للكتابة الصغيرة
+Reflow direction ¦ Richting herschikken ¦ اتجاه إعادة التدفق
+Optimized ¦ Geoptimaliseerd ¦ محسّن
+Restore Pen and handwriting defaults ¦ Herstel standaard Pen en handschrift ¦ استعادة إعدادات القلم وخط اليد الافتراضية
+Back to the default toolbar ¦ Terug naar de standaardbalk ¦ العودة إلى الشريط الافتراضي
+The toolbar is kept on this device only. ¦ De balk wordt alleen op dit apparaat bewaard. ¦ يُحفظ الشريط على هذا الجهاز فقط.
+Daily notes folder ¦ Map dagnotities ¦ مجلد الملاحظات اليومية
+File name format ¦ Notatie bestandsnaam ¦ تنسيق اسم الملف
+YYYY-MM-DD (Moment format) ¦ JJJJ-MM-DD (Moment-notatie) ¦ YYYY-MM-DD (تنسيق Moment)
+Default template per folder ¦ Standaardsjabloon per map ¦ القالب الافتراضي لكل مجلد
+Open today's note at launch ¦ Open notitie van vandaag bij start ¦ فتح ملاحظة اليوم عند التشغيل
+Stack columns on narrow screens ¦ Stapel kolommen op smalle schermen ¦ تكديس الأعمدة على الشاشات الضيقة
+Tasks and reminders ¦ Taken en herinneringen ¦ المهام والتذكيرات
+Reminders on this device ¦ Herinneringen op dit apparaat ¦ التذكيرات على هذا الجهاز
+Default reminder time ¦ Standaardtijd herinnering ¦ وقت التذكير الافتراضي
+Time sensitive ¦ Tijdgevoelig ¦ حساس للوقت
+Can break through a Focus. ¦ Kan door een focus heen breken. ¦ يمكنه تجاوز وضع التركيز.
+Names and terms are recognized better. ¦ Namen en termen worden beter herkend. ¦ يُتعرّف على الأسماء والمصطلحات بشكل أفضل.
+Count: automatic ¦ Aantal: automatisch ¦ العدد: تلقائي
+Small · 38 MB ¦ Klein · 38 MB ¦ صغير · 38 م.ب
+Automatic (4) ¦ Automatisch (4) ¦ تلقائي (4)
+Transcript export ¦ Transcript-export ¦ تصدير النص المكتوب
+WebVTT and SRT ¦ WebVTT en SRT ¦ ‏WebVTT وSRT
+75 MB · Fits easily ¦ 75 MB · Past ruim ¦ 75 م.ب · يتسع بسهولة
+Installed ¦ Geïnstalleerd ¦ مثبّت
+466 MB · Recommended ¦ 466 MB · Aanbevolen ¦ 466 م.ب · مستحسن
+1.5 GB · Needs 2 GB memory ¦ 1,5 GB · Vraagt 2 GB geheugen ¦ ‏1.5 غ.ب · يحتاج ذاكرة 2 غ.ب
+English only, small ¦ Alleen Engels, klein ¦ الإنجليزية فقط، صغير
+244 MB · Unused for 90 days ¦ 244 MB · 90 dagen niet gebruikt ¦ 244 م.ب · غير مستخدم منذ 90 يومًا
+2.3 GB in 31 notebooks ¦ 2,3 GB in 31 notitieboeken ¦ ‏2.3 غ.ب في 31 دفترًا
+Repair recordings ¦ Herstel opnamen ¦ إصلاح التسجيلات
+Clear audio timestamps… ¦ Wis audiotijdstempels… ¦ مسح طوابع وقت الصوت…
+Provider ¦ Aanbieder ¦ المزوّد
+Saved in the Keychain ¦ Bewaard in de sleutelhanger ¦ محفوظ في سلسلة المفاتيح
+My model reads pictures ¦ Mijn model leest afbeeldingen ¦ نموذجي يقرأ الصور
+Writing tools ¦ Schrijfhulp ¦ أدوات الكتابة
+Per feature ¦ Per functie ¦ لكل ميزة
+Engine per feature ¦ Engine per functie ¦ محرك لكل ميزة
+Same for all ¦ Gelijk voor alles ¦ واحد للجميع
+Views for new notes ¦ Weergaven voor nieuwe notities ¦ عروض الملاحظات الجديدة
+Summary, Key points ¦ Samenvatting, Kernpunten ¦ الملخص، النقاط الرئيسية
+Allow web sources in note views ¦ Sta webbronnen toe in weergaven ¦ السماح بمصادر الويب في العروض
+Off: views use only your notes. ¦ Uit: weergaven gebruiken alleen je notities. ¦ عند الإيقاف: تستخدم العروض ملاحظاتك فقط.
+Write change notes for views ¦ Schrijf wijzigingsnotities voor weergaven ¦ كتابة ملاحظات التغيير للعروض
+Local model size ¦ Grootte lokaal model ¦ حجم النموذج المحلي
+Consent and privacy ¦ Toestemming en privacy ¦ الموافقة والخصوصية
+Ask before sending ¦ Vraag voor verzenden ¦ السؤال قبل الإرسال
+Every request ¦ Elk verzoek ¦ كل طلب
+Once a session ¦ Eens per sessie ¦ مرة كل جلسة
+Once per note ¦ Eens per notitie ¦ مرة لكل ملاحظة
+Never send notes tagged ¦ Stuur nooit notities met tag ¦ عدم إرسال الملاحظات الموسومة
+Never send folders ¦ Stuur nooit mappen ¦ عدم إرسال المجلدات
+Local model may read #private notes ¦ Lokaal model mag #private-notities lezen ¦ يمكن للنموذج المحلي قراءة ملاحظات ‎#private
+12 requests · kept 30 days ¦ 12 verzoeken · 30 dagen bewaard ¦ 12 طلبًا · تُحفظ 30 يومًا
+Keep request text in the log ¦ Bewaar verzoektekst in de log ¦ الاحتفاظ بنص الطلب في السجل
+Context length ¦ Contextlengte ¦ طول السياق
+Temperature ¦ Temperatuur ¦ درجة الحرارة
+Search by meaning ¦ Zoek op betekenis ¦ البحث بالمعنى
+Turn off and remove downloaded models (2.6 GB) ¦ Zet uit en verwijder modellen (2,6 GB) ¦ إيقاف وإزالة النماذج المنزّلة (2.6 غ.ب)
+No AI buttons anywhere. Turn it on above when you want it. ¦ Nergens AI-knoppen. Zet het hierboven aan als je het wilt. ¦ لا أزرار ذكاء اصطناعي في أي مكان. شغّله أعلاه متى شئت.
+Train automatically ¦ Train automatisch ¦ التدريب التلقائي
+Fits the scheduler to your reviews once a month. ¦ Past de planner eens per maand aan je herhalingen aan. ¦ يضبط المجدول وفق مراجعاتك مرة شهريًا.
+Train now ¦ Train nu ¦ التدريب الآن
+Train ¦ Train ¦ تدريب
+Reset parameters ¦ Herstel parameters ¦ إعادة ضبط المعاملات
+Backlog and focus ¦ Achterstand en focus ¦ المتأخرات والتركيز
+Spread a backlog over ¦ Spreid een achterstand over ¦ توزيع المتأخرات على
+5 days ¦ 5 dagen ¦ 5 أيام
+Turn Focus back off after studying ¦ Zet focus uit na het studeren ¦ إيقاف التركيز بعد الدراسة
+Reviewing ¦ Herhalen ¦ المراجعة
+Automatic backup ¦ Automatische reservekopie ¦ النسخ الاحتياطي التلقائي
+Back up ¦ Maak reservekopie ¦ نسخ احتياطي
+Encrypt backup ¦ Versleutel reservekopie ¦ تشفير النسخة الاحتياطية
+Uses your notes password. ¦ Gebruikt je notitiewachtwoord. ¦ يستخدم كلمة سر ملاحظاتك.
+Keeps the last 7 daily, 4 weekly and 12 monthly backups. ¦ Bewaart de laatste 7 dag-, 4 week- en 12 maandkopieën. ¦ يحتفظ بآخر 7 نسخ يومية و4 أسبوعية و12 شهرية.
+Last backup ¦ Laatste reservekopie ¦ آخر نسخة احتياطية
+Restore from a backup… ¦ Zet terug uit reservekopie… ¦ الاستعادة من نسخة احتياطية…
+Export library as .zip ¦ Exporteer bibliotheek als .zip ¦ تصدير المكتبة كـ ‎.zip
+Export as an encrypted .zip.age ¦ Exporteer als versleutelde .zip.age ¦ تصدير كـ ‎.zip.age مشفّر
+App lock ¦ Appvergrendeling ¦ قفل التطبيق
+Lock Inkstead ¦ Vergrendel Inkstead ¦ قفل Inkstead
+Face ID or passcode when you come back. ¦ Face ID of toegangscode als je terugkomt. ¦ ‏Face ID أو رمز الدخول عند عودتك.
+Right away ¦ Meteen ¦ فورًا
+1 min ¦ 1 min ¦ 1 د
+15 min ¦ 15 min ¦ 15 د
+Allow quick capture while locked ¦ Snel vastleggen toestaan als vergrendeld ¦ السماح بالالتقاط السريع أثناء القفل
+Hide content in the app switcher ¦ Verberg inhoud in appkiezer ¦ إخفاء المحتوى في مبدّل التطبيقات
+Preview lock screen ¦ Voorvertoning toegangsscherm ¦ معاينة شاشة القفل
+Titles only. Encrypted and locked items are never listed. ¦ Alleen titels. Versleutelde en vergrendelde onderdelen nooit. ¦ العناوين فقط. لا تُعرض العناصر المشفّرة والمقفلة أبدًا.
+Show notes to Siri and Shortcuts ¦ Toon notities aan Siri en Opdrachten ¦ إظهار الملاحظات لـ Siri والاختصارات
+Find, open and add to notes by voice. Locked notes never. ¦ Zoek, open en vul notities aan met je stem. Vergrendelde nooit. ¦ ابحث وافتح وأضف إلى الملاحظات بالصوت. المقفلة أبدًا.
+Shortcuts actions ¦ Opdrachten-acties ¦ إجراءات الاختصارات
+Add task, Add to note, Find, Open ¦ Taak toevoegen, Aan notitie toevoegen, Zoek, Open ¦ إضافة مهمة، إضافة إلى ملاحظة، بحث، فتح
+Handoff ¦ Handoff ¦ ‏Handoff
+Continue a note on your other Apple devices. ¦ Ga verder met een notitie op je andere Apple-apparaten. ¦ تابع ملاحظة على أجهزة Apple الأخرى.
+Inkstead has no analytics and no tracking. ¦ Inkstead heeft geen analyse en geen tracking. ¦ لا تحليلات ولا تتبّع في Inkstead.
+Crash reports ¦ Crashrapporten ¦ تقارير الأعطال
+Send reports to ¦ Stuur rapporten naar ¦ إرسال التقارير إلى
+Saved reports ¦ Bewaarde rapporten ¦ التقارير المحفوظة
+1 · View exactly what is sent ¦ 1 · Bekijk precies wat er wordt verstuurd ¦ 1 · عرض ما يُرسل بالضبط
+Encryption is not set up ¦ Versleuteling is niet ingesteld ¦ التشفير غير مُعدّ
+Set up encryption… ¦ Stel versleuteling in… ¦ إعداد التشفير…
+Encrypted notes are unlocked ¦ Versleutelde notities zijn ontgrendeld ¦ الملاحظات المشفّرة مفتوحة
+Lock now ¦ Vergrendel nu ¦ القفل الآن
+Face ID or the password opens them. ¦ Face ID of het wachtwoord opent ze. ¦ يفتحها Face ID أو كلمة السر.
+Unlock… ¦ Ontgrendel… ¦ فتح القفل…
+Change password… ¦ Wijzig wachtwoord… ¦ تغيير كلمة السر…
+Lock automatically ¦ Vergrendel automatisch ¦ القفل التلقائي
+After no use ¦ Na geen gebruik ¦ بعد عدم الاستخدام
+1 h ¦ 1 u ¦ 1 س
+Show titles of locked notebooks ¦ Toon titels van vergrendelde notitieboeken ¦ إظهار عناوين الدفاتر المقفلة
+Off shows “Locked notebook” in the library and on tabs. ¦ Uit toont “Vergrendeld notitieboek” in bibliotheek en tabbladen. ¦ عند الإيقاف يظهر «دفتر مقفل» في المكتبة وعلامات التبويب.
+Made 2 Sep ¦ Gemaakt 2 sep ¦ أُنشئ 2 سبتمبر
+Make a new recovery code… ¦ Maak een nieuwe herstelcode… ¦ إنشاء رمز استرداد جديد…
+Forgot the password… ¦ Wachtwoord vergeten… ¦ نسيت كلمة السر…
+Remove recovery code ¦ Verwijder herstelcode ¦ إزالة رمز الاسترداد
+Make a recovery code… ¦ Maak een herstelcode… ¦ إنشاء رمز استرداد…
+Locked and encrypted ¦ Vergrendeld en versleuteld ¦ مقفلة ومشفّرة
+Notebook · opens with Face ID, Touch ID or the passcode ¦ Notitieboek · opent met Face ID, Touch ID of de toegangscode ¦ دفتر · يُفتح بـ Face ID أو Touch ID أو رمز الدخول
+Task reminders ¦ Taakherinneringen ¦ تذكيرات المهام
+Study reminder ¦ Studieherinnering ¦ تذكير الدراسة
+8:00 every day ¦ Elke dag 8:00 ¦ 8:00 كل يوم
+When sync stops ¦ Als sync stopt ¦ عند توقف المزامنة
+When someone asks to join ¦ Als iemand vraagt mee te doen ¦ عندما يطلب أحد الانضمام
+Search fonts ¦ Zoek lettertypen ¦ البحث في الخطوط
+Fonts in this library ¦ Lettertypen in deze bibliotheek ¦ الخطوط في هذه المكتبة
+Used in 12 notes ¦ Gebruikt in 12 notities ¦ مستخدم في 12 ملاحظة
+Used in 31 notes ¦ Gebruikt in 31 notities ¦ مستخدم في 31 ملاحظة
+Handwriting font · 4 notes ¦ Handschriftfont · 4 notities ¦ خط يد · 4 ملاحظات
+Remove unused fonts ¦ Verwijder ongebruikte lettertypen ¦ إزالة الخطوط غير المستخدمة
+More fonts · signed catalog ¦ Meer lettertypen · ondertekende catalogus ¦ خطوط أخرى · كتالوج موقّع
+Sans · 64 KB ¦ Schreefloos · 64 KB ¦ بلا تذييل · 64 ك.ب
+Download ¦ Download ¦ تنزيل
+Serif · 210 KB ¦ Schreef · 210 KB ¦ بتذييل · 210 ك.ب
+Mono · 180 KB ¦ Mono · 180 KB ¦ أحادي المسافة · 180 ك.ب
+Arabic · 320 KB ¦ Arabisch · 320 KB ¦ عربي · 320 ك.ب
+Download over mobile data ¦ Download via mobiele data ¦ التنزيل عبر بيانات الجوال
+Seeing and moving ¦ Zien en bewegen ¦ الرؤية والحركة
+Increase contrast ¦ Verhoog contrast ¦ زيادة التباين
+Stronger separators and text. ¦ Sterkere scheidingslijnen en tekst. ¦ فواصل ونصوص أوضح.
+Reduce motion ¦ Verminder beweging ¦ تقليل الحركة
+Cross-fades instead of slides and flips. ¦ Overvloeiers in plaats van schuiven en draaien. ¦ تلاشٍ متقاطع بدل الانزلاق والقلب.
+Reduce transparency ¦ Verminder transparantie ¦ تقليل الشفافية
+Solid bars instead of glass. ¦ Effen balken in plaats van glas. ¦ أشرطة مصمتة بدل الزجاج.
+Colors for color blindness ¦ Kleuren voor kleurenblindheid ¦ ألوان لعمى الألوان
+Say the tool when it changes ¦ Noem de tool als die wisselt ¦ نطق الأداة عند تغيّرها
+Say when another device adds to the page ¦ Meld als een ander apparaat iets toevoegt ¦ الإعلان عند إضافة جهاز آخر إلى الصفحة
+Read recognized handwriting aloud ¦ Lees herkend handschrift voor ¦ قراءة خط اليد المتعرَّف عليه بصوت عالٍ
+Version 1.0 (1025) · core 1.0.0 ¦ Versie 1.0 (1025) · core 1.0.0 ¦ الإصدار 1.0 (1025) · core 1.0.0
+Your notes, by pen, in plain files. ¦ Je notities, met de pen, als bestanden. ¦ ملاحظاتك، بالقلم، في ملفات عادية.
+What's new ¦ Nieuw ¦ الجديد
+Licenses ¦ Licenties ¦ التراخيص
+214 open-source packages ¦ 214 opensourcepakketten ¦ 214 حزمة مفتوحة المصدر
+Source code ¦ Broncode ¦ الشيفرة المصدرية
+Switch to previous tool ¦ Wissel naar vorige tool ¦ التبديل إلى الأداة السابقة
+Context palette ¦ Contextpalet ¦ لوحة السياق
+Held finger with the pen ¦ Vastgehouden vinger met de pen ¦ إصبع مثبّت مع القلم
+Remove from selection ¦ Verwijder uit selectie ¦ إزالة من التحديد
+From center ¦ Vanuit midden ¦ من المركز
+Undo / Redo ¦ Herstel / Opnieuw ¦ تراجع / إعادة
+Pens from the pen box ¦ Pennen uit de pennenbak ¦ أقلام من علبة الأقلام
+Open a library in a cloud folder… ¦ Open een bibliotheek in een cloudmap… ¦ فتح مكتبة في مجلد سحابي…
+iCloud Drive, Dropbox, Google Drive, OneDrive ¦ iCloud Drive, Dropbox, Google Drive, OneDrive ¦ ‏iCloud Drive وDropbox وGoogle Drive وOneDrive
+Cloud folder library · tap for status ¦ Cloudmapbibliotheek · tik voor status ¦ مكتبة مجلد سحابي · اضغط للحالة
+New library in a folder… ¦ Nieuwe bibliotheek in een map… ¦ مكتبة جديدة في مجلد…
+Check now ¦ Controleer nu ¦ التحقق الآن
+Crash report ¦ Crashrapport ¦ تقرير عطل
+Mon 8 Dec 22:14 · exactly this text is sent, nothing else. ¦ Ma 8 dec 22:14 · precies deze tekst gaat mee, verder niets. ¦ الاثنين 8 ديسمبر 22:14 · يُرسل هذا النص بالضبط، لا غير.
+Delete this report ¦ Verwijder dit rapport ¦ حذف هذا التقرير
+Remove the recovery code? ¦ Herstelcode verwijderen? ¦ إزالة رمز الاسترداد؟
+Open in a cloud folder ¦ Open in een cloudmap ¦ فتح في مجلد سحابي
+Cloud folder library ¦ Cloudmapbibliotheek ¦ مكتبة مجلد سحابي
+48 items · 1.42 GB ¦ 48 onderdelen · 1,42 GB ¦ 48 عنصرًا · ‏1.42 غ.ب
+Checking ¦ Controleren ¦ التحقق
+Check the folder now ¦ Controleer de map nu ¦ فحص المجلد الآن
+Download 3 items now ¦ Download nu 3 onderdelen ¦ تنزيل 3 عناصر الآن
+Devices writing to this library ¦ Apparaten die naar deze bibliotheek schrijven ¦ الأجهزة التي تكتب في هذه المكتبة
+iOS · last wrote 9:12 ¦ iOS · laatst geschreven 9:12 ¦ ‏iOS · آخر كتابة 9:12
+Android · last wrote yesterday ¦ Android · laatst geschreven gisteren ¦ ‏Android · آخر كتابة أمس
+Conflict copies ¦ Conflictkopieën ¦ نسخ التعارض
+Physics 201 · kept next to the original ¦ Physics 201 · bewaard naast het origineel ¦ ‏Physics 201 · محفوظة بجانب الأصل
+On Android ¦ Op Android ¦ على Android
+Built in ¦ Ingebouwd ¦ مضمّن
+OpenAI-compatible ¦ OpenAI-compatibel ¦ متوافق مع OpenAI
+Custom adapters ¦ Eigen adapters ¦ محوّلات مخصصة
+My gateway ¦ Mijn gateway ¦ بوابتي
+my-gateway · custom JSON adapter ¦ my-gateway · eigen JSON-adapter ¦ ‏my-gateway · محوّل JSON مخصص
+Add a custom adapter… ¦ Voeg een eigen adapter toe… ¦ إضافة محوّل مخصص…
+Custom adapter ¦ Eigen adapter ¦ محوّل مخصص
+Paste the adapter JSON. Format ¦ Plak de adapter-JSON. Formaat ¦ الصق JSON المحوّل. التنسيق
+Adapter JSON ¦ Adapter-JSON ¦ ‏JSON المحوّل
+Paste from clipboard ¦ Plak van klembord ¦ لصق من الحافظة
+Open adapter file… ¦ Open adapterbestand… ¦ فتح ملف المحوّل…
+Change password ¦ Wijzig wachtwoord ¦ تغيير كلمة السر
+Current password ¦ Huidig wachtwoord ¦ كلمة السر الحالية
+Prototype: the current password is “ink”. ¦ Prototype: het huidige wachtwoord is “ink”. ¦ نموذج أولي: كلمة السر الحالية «ink».
+Forgot the password ¦ Wachtwoord vergeten ¦ نسيت كلمة السر
+Back up to ¦ Reservekopie naar ¦ النسخ الاحتياطي إلى
+Your own server (WebDAV) ¦ Je eigen server (WebDAV) ¦ خادمك الخاص (WebDAV)
+https required ¦ https vereist ¦ يتطلب https
+Sign in through your Nextcloud page. No password typed here. ¦ Log in via je Nextcloud-pagina. Hier typ je geen wachtwoord. ¦ سجّل الدخول عبر صفحة Nextcloud. لا تُكتب كلمة سر هنا.
+Tips reset ¦ Tips hersteld ¦ أُعيد ضبط النصائح
+General settings restored ¦ Algemene instellingen hersteld ¦ استُعيدت الإعدادات العامة
+Appearance settings restored ¦ Weergave-instellingen hersteld ¦ استُعيدت إعدادات المظهر
+Pen and handwriting settings restored ¦ Pen- en handschriftinstellingen hersteld ¦ استُعيدت إعدادات القلم وخط اليد
+Default toolbar restored ¦ Standaardbalk hersteld ¦ استُعيد الشريط الافتراضي
+New PDFs ask how to open ¦ Nieuwe PDF's vragen hoe te openen ¦ ملفات PDF الجديدة تسأل كيف تُفتح
+New PDFs open as a PDF ¦ Nieuwe PDF's openen als PDF ¦ ملفات PDF الجديدة تُفتح كـ PDF
+New PDFs open as a notebook ¦ Nieuwe PDF's openen als notitieboek ¦ ملفات PDF الجديدة تُفتح كدفتر
+Downloading on Wi-Fi ¦ Downloadt via wifi ¦ التنزيل عبر Wi-Fi
+Recordings checked · 1 repaired ¦ Opnamen gecontroleerd · 1 hersteld ¦ فُحصت التسجيلات · أُصلح واحد
+Audio kept · ink no longer linked to time ¦ Audio bewaard · inkt niet meer aan tijd gekoppeld ¦ بقي الصوت · لم يعد الحبر مرتبطًا بالوقت
+Connected · 210 ms ¦ Verbonden · 210 ms ¦ متصل · 210 م.ث
+AI is off. Models removed. ¦ AI is uit. Modellen verwijderd. ¦ الذكاء الاصطناعي متوقف. أُزيلت النماذج.
+Parameters reset to FSRS-6 defaults ¦ Parameters hersteld naar FSRS-6-standaard ¦ أُعيدت المعاملات إلى افتراضيات FSRS-6
+Face ID checked · encrypted notes unlocked ¦ Face ID gecontroleerd · versleutelde notities ontgrendeld ¦ تُحقق بـ Face ID · فُتحت الملاحظات المشفّرة
+No unused fonts ¦ Geen ongebruikte lettertypen ¦ لا خطوط غير مستخدمة
+Atkinson Hyperlegible downloaded and kept in the library ¦ Atkinson Hyperlegible gedownload en bewaard in de bibliotheek ¦ نُزّل Atkinson Hyperlegible وحُفظ في المكتبة
+EB Garamond downloaded and kept in the library ¦ EB Garamond gedownload en bewaard in de bibliotheek ¦ نُزّل EB Garamond وحُفظ في المكتبة
+JetBrains Mono downloaded and kept in the library ¦ JetBrains Mono gedownload en bewaard in de bibliotheek ¦ نُزّل JetBrains Mono وحُفظ في المكتبة
+Noto Naskh Arabic downloaded and kept in the library ¦ Noto Naskh Arabic gedownload en bewaard in de bibliotheek ¦ نُزّل Noto Naskh Arabic وحُفظ في المكتبة
+Library checked · nothing to fix ¦ Bibliotheek gecontroleerd · niets te herstellen ¦ فُحصت المكتبة · لا شيء للإصلاح
+Report sent ¦ Rapport verstuurd ¦ أُرسل التقرير
+Report deleted ¦ Rapport verwijderd ¦ حُذف التقرير
+Asked iCloud Drive to download 3 items ¦ iCloud Drive gevraagd 3 onderdelen te downloaden ¦ طُلب من iCloud Drive تنزيل 3 عناصر
+Opened both versions side by side ¦ Beide versies naast elkaar geopend ¦ فُتحت النسختان جنبًا إلى جنب
+Adapter “my-gateway” removed ¦ Adapter “my-gateway” verwijderd ¦ أُزيل المحوّل «my-gateway»
+Files picker ¦ Bestandskiezer ¦ منتقي الملفات
+Recovery code removed ¦ Herstelcode verwijderd ¦ أُزيل رمز الاسترداد
+Encrypted notes locked ¦ Versleutelde notities vergrendeld ¦ قُفلت الملاحظات المشفّرة
+Training on 4,812 reviews… ¦ Trainen op 4.812 herhalingen… ¦ التدريب على 4,812 مراجعة…
+Trained · error 3.9% → 2.7% ¦ Getraind · fout 3,9% → 2,7% ¦ تم التدريب · الخطأ 3.9% ← 2.7%
+Not set up ¦ Niet ingesteld ¦ غير مُعدّ
+On · unlocked ¦ Aan · ontgrendeld ¦ مفعّل · مفتوح
+On · locked ¦ Aan · vergrendeld ¦ مفعّل · مقفل
+Checking the folder… ¦ Map controleren… ¦ فحص المجلد…
+My gateway (custom) ¦ Mijn gateway (eigen) ¦ بوابتي (مخصصة)
+Trained today · error 2.7% (was 3.9%) ¦ Vandaag getraind · fout 2,7% (was 3,9%) ¦ دُرّب اليوم · الخطأ 2.7% (كان 3.9%)
+Last trained 3 Nov · 4,812 reviews since ¦ Laatst getraind 3 nov · sindsdien 4.812 herhalingen ¦ آخر تدريب 3 نوفمبر · 4,812 مراجعة منذئذ
+Backing up 1.42 GB… ¦ Reservekopie van 1,42 GB… ¦ نسخ 1.42 غ.ب احتياطيًا…
+Today 9:41 · iCloud Drive › Backups · encrypted ¦ Vandaag 9:41 · iCloud Drive › Backups · versleuteld ¦ اليوم 9:41 · iCloud Drive › Backups · مشفّرة
+Today 3:00 · iCloud Drive › Backups · encrypted ¦ Vandaag 3:00 · iCloud Drive › Backups · versleuteld ¦ اليوم 3:00 · iCloud Drive › Backups · مشفّرة
+1 stroke ¦ 1 streek ¦ خط واحد
+Circles ¦ Kringen ¦ الدوائر
+New circle… ¦ Nieuwe kring… ¦ دائرة جديدة…
+Send a copy ¦ Stuur een kopie ¦ إرسال نسخة
+Export a document… ¦ Exporteer een document… ¦ تصدير مستند…
+PDF, Markdown, image, .ink, archive ¦ PDF, Markdown, afbeelding, .ink, archief ¦ ‏PDF وMarkdown وصورة و‎.ink وأرشيف
+Open a shared note ¦ Open een gedeelde notitie ¦ فتح ملاحظة مشتركة
+See who is writing now ¦ Zie wie nu schrijft ¦ معرفة من يكتب الآن
+Save to Inkstead from other apps ¦ Bewaar in Inkstead vanuit andere apps ¦ الحفظ في Inkstead من تطبيقات أخرى
+What the share sheet shows in Safari ¦ Wat het deelpaneel toont in Safari ¦ ما تعرضه ورقة المشاركة في Safari
+Joined just now ¦ Zojuist toegevoegd ¦ انضم الآن
+In shared notes ¦ In gedeelde notities ¦ في الملاحظات المشتركة
+Show who wrote what ¦ Toon wie wat schreef ¦ إظهار من كتب ماذا
+Colors ink and text by author. ¦ Kleurt inkt en tekst per auteur. ¦ يلوّن الحبر والنص حسب الكاتب.
+Hide me from others ¦ Verberg mij voor anderen ¦ إخفائي عن الآخرين
+Others do not see where you are. You still see them. ¦ Anderen zien niet waar je bent. Jij ziet hen wel. ¦ لا يرى الآخرون مكانك. وما زلت تراهم.
+Tell me when someone joins ¦ Meld als iemand meedoet ¦ أعلمني عند انضمام أحد
+Stop sharing Thesis… ¦ Stop delen van Thesis… ¦ إيقاف مشاركة Thesis…
+Everyone else keeps a read-only copy of what they had. ¦ Iedereen houdt een alleen-lezen kopie van wat ze hadden. ¦ يحتفظ الآخرون بنسخة للقراءة فقط مما لديهم.
+Add someone… ¦ Voeg iemand toe… ¦ إضافة شخص…
+Shared with the circle ¦ Gedeeld met de kring ¦ مشتركة مع الدائرة
+23 notes ¦ 23 notities ¦ 23 ملاحظة
+Presence options ¦ Aanwezigheidsopties ¦ خيارات الحضور
+Following Priya. Her page and zoom are shown here. ¦ Je volgt Priya. Haar pagina en zoom staan hier. ¦ تتابع Priya. تظهر صفحتها وتكبيرها هنا.
+Invite link ¦ Uitnodigingslink ¦ رابط الدعوة
+Waiting to be let in ¦ Wacht op toelating ¦ بانتظار السماح بالدخول
+Lena Vogel sees your request. Check that she sees this code: ¦ Lena Vogel ziet je verzoek. Controleer of ze deze code ziet: ¦ ترى Lena Vogel طلبك. تحقّق من أنها ترى هذا الرمز:
+Lena let me in ¦ Lena liet me toe ¦ سمحت لي Lena بالدخول
+Save to Inkstead ¦ Bewaar in Inkstead ¦ الحفظ في Inkstead
+Web page ¦ Webpagina ¦ صفحة ويب
+Add to a note… ¦ Voeg toe aan notitie… ¦ إضافة إلى ملاحظة…
+Invite to Thesis ¦ Nodig uit voor Thesis ¦ دعوة إلى Thesis
+Role ¦ Rol ¦ الدور
+Invite and remove people, change roles. ¦ Nodig mensen uit, verwijder ze, wijzig rollen. ¦ دعوة الأشخاص وإزالتهم وتغيير الأدوار.
+Write, add and move notes. ¦ Schrijf, voeg toe en verplaats notities. ¦ الكتابة وإضافة الملاحظات ونقلها.
+Read and search. Can copy into their own library. ¦ Lees en zoek. Kan kopiëren naar eigen bibliotheek. ¦ القراءة والبحث. يمكن النسخ إلى مكتبتهم.
+Link ends ¦ Link verloopt ¦ ينتهي الرابط
+1 day ¦ 1 dag ¦ يوم واحد
+7 days ¦ 7 dagen ¦ 7 أيام
+How many people can use it ¦ Hoeveel mensen hem kunnen gebruiken ¦ عدد من يمكنهم استخدامه
+Fewer ¦ Minder ¦ أقل
+I approve each person ¦ Ik keur ieder goed ¦ أوافق على كل شخص
+People who open the link ask to join first. ¦ Wie de link opent, vraagt eerst toegang. ¦ من يفتح الرابط يطلب الانضمام أولًا.
+Make invite link ¦ Maak uitnodigingslink ¦ إنشاء رابط دعوة
+Copy link ¦ Kopieer link ¦ نسخ الرابط
+Roles ¦ Rollen ¦ الأدوار
+Everything, including deleting the folder. One owner. ¦ Alles, ook de map verwijderen. Eén eigenaar. ¦ كل شيء، بما فيه حذف المجلد. مالك واحد.
+All 6 ¦ Alle 6 ¦ الكل 6
+Paper background ¦ Papierachtergrond ¦ خلفية الورق
+Lined, as shown ¦ Gelinieerd, zoals getoond ¦ مسطّر، كما يظهر
+Include highlights and comments ¦ Met markeringen en opmerkingen ¦ تضمين التمييزات والتعليقات
+Make the handwriting searchable ¦ Maak het handschrift doorzoekbaar ¦ جعل خط اليد قابلًا للبحث
+Adds the recognized text as an invisible layer. ¦ Voegt de herkende tekst toe als onzichtbare laag. ¦ يضيف النص المتعرَّف عليه كطبقة غير مرئية.
+Include pictures and drawings ¦ Met afbeeldingen en tekeningen ¦ تضمين الصور والرسوم
+Saved next to the .md file as PNG. ¦ Bewaard naast het .md-bestand als PNG. ¦ تُحفظ بجانب ملف ‎.md بصيغة PNG.
+Recognized text and a picture ¦ Herkende tekst en een afbeelding ¦ النص المتعرَّف عليه وصورة
+Transparent background ¦ Transparante achtergrond ¦ خلفية شفافة
+Opens in ¦ Opent in ¦ يُفتح في
+Inkstead on any device ¦ Inkstead op elk apparaat ¦ ‏Inkstead على أي جهاز
+Include page history ¦ Met paginageschiedenis ¦ تضمين سجل الصفحة
+Contains ¦ Bevat ¦ يحتوي
+Plain files, folders kept ¦ Gewone bestanden, mappen behouden ¦ ملفات عادية، مع المجلدات
+Encrypt with a passphrase ¦ Versleutel met een wachtzin ¦ التشفير بعبارة مرور
+Saved as .zip.age. ¦ Bewaard als .zip.age. ¦ يُحفظ كـ ‎.zip.age.
+Messages ¦ Berichten ¦ الرسائل
+Mail ¦ Mail ¦ البريد
+Print ¦ Druk af ¦ طباعة
+Library name ¦ Naam bibliotheek ¦ اسم المكتبة
+Remove from Thesis ¦ Verwijder uit Thesis ¦ إزالة من Thesis
+In this note ¦ In deze notitie ¦ في هذه الملاحظة
+Copy to My library ¦ Kopieer naar Mijn bibliotheek ¦ نسخ إلى «مكتبتي»
+Stop this link? ¦ Deze link stoppen? ¦ إيقاف هذا الرابط؟
+Nobody new can join with it. People who joined stay. ¦ Niemand nieuw kan er nog mee meedoen. Wie al meedoet, blijft. ¦ لن ينضم به أحد جديد. يبقى من انضموا.
+Stop link ¦ Stop link ¦ إيقاف الرابط
+Stop sharing Thesis? ¦ Delen van Thesis stoppen? ¦ إيقاف مشاركة Thesis؟
+Stop sharing ¦ Stop delen ¦ إيقاف المشاركة
+Leave Lab notes? ¦ Lab notes verlaten? ¦ مغادرة Lab notes؟
+It disappears from My library. Lena can invite you again. ¦ Het verdwijnt uit Mijn bibliotheek. Lena kan je opnieuw uitnodigen. ¦ يختفي من «مكتبتي». يمكن لـ Lena دعوتك مجددًا.
+Circle made · add people next ¦ Kring gemaakt · voeg nu mensen toe ¦ أُنشئت الدائرة · أضف أشخاصًا
+Declined · Tom is told ¦ Geweigerd · Tom krijgt bericht ¦ رُفض · أُبلغ Tom
+Tom Becker joined as Reader ¦ Tom Becker doet mee als lezer ¦ انضم Tom Becker كقارئ
+Link copied ¦ Link gekopieerd ¦ نُسخ الرابط
+Sent with AirDrop ¦ Verstuurd met AirDrop ¦ أُرسل عبر AirDrop
+Sent with Messages ¦ Verstuurd met Berichten ¦ أُرسل عبر الرسائل
+Sent with Mail ¦ Verstuurd met Mail ¦ أُرسل عبر البريد
+Sent with Notes ¦ Verstuurd met Notities ¦ أُرسل عبر الملاحظات
+Saved to Files ¦ Bewaard in Bestanden ¦ حُفظ في الملفات
+Shared library made · invite people next ¦ Gedeelde bibliotheek gemaakt · nodig nu mensen uit ¦ أُنشئت مكتبة مشتركة · ادعُ أشخاصًا
+Circle made ¦ Kring gemaakt ¦ أُنشئت الدائرة
+Copied to My library ¦ Gekopieerd naar Mijn bibliotheek ¦ نُسخ إلى «مكتبتي»
+You joined Lab group ¦ Je doet mee met Lab group ¦ انضممت إلى Lab group
+Saved to Inbox ¦ Bewaard in Inbox ¦ حُفظ في الوارد
+Link stopped ¦ Link gestopt ¦ أُوقف الرابط
+Thesis is private again ¦ Thesis is weer privé ¦ عاد Thesis خاصًا
+You left Lab notes ¦ Je hebt Lab notes verlaten ¦ غادرت Lab notes
+Looks the same everywhere. Good for printing and sending. ¦ Ziet er overal hetzelfde uit. Goed om af te drukken en te versturen. ¦ يبدو متماثلًا في كل مكان. مناسب للطباعة والإرسال.
+Plain text with formatting marks. Opens in any notes app. ¦ Gewone tekst met opmaaktekens. Opent in elke notitie-app. ¦ نص عادي بعلامات تنسيق. يُفتح في أي تطبيق ملاحظات.
+One picture per page. ¦ Eén afbeelding per pagina. ¦ صورة لكل صفحة.
+Keeps every stroke editable. For people who use Inkstead. ¦ Houdt elke streek bewerkbaar. Voor wie Inkstead gebruikt. ¦ يبقي كل خط قابلًا للتحرير. لمستخدمي Inkstead.
+The note and its attachments as plain files. ¦ De notitie en bijlagen als gewone bestanden. ¦ الملاحظة ومرفقاتها كملفات عادية.
+No limit ¦ Geen limiet ¦ بلا حد
+Priya is writing · Lena is reading · you are hidden ¦ Priya schrijft · Lena leest · jij bent verborgen ¦ ‏Priya تكتب · Lena تقرأ · أنت مخفي
+Shrunk to fit ¦ Verkleind om te passen ¦ صُغّر ليلائم
+Scrolls ¦ Scrolt ¦ يتمرر
+No slides yet ¦ Nog geen dia's ¦ لا شرائح بعد
+Separate slides with a line of three dashes (---) ¦ Scheid dia's met een regel van drie streepjes (---) ¦ افصل الشرائح بسطر من ثلاث شرطات (---)
+Split by headings ¦ Splits op koppen ¦ التقسيم حسب العناوين
+Back to the note ¦ Terug naar de notitie ¦ العودة إلى الملاحظة
+Choose a note ¦ Kies een notitie ¦ اختيار ملاحظة
+Elapsed time ¦ Verstreken tijd ¦ الوقت المنقضي
+Reset timer ¦ Zet timer terug ¦ إعادة ضبط المؤقت
+Current slide. Tap to go to the next slide. ¦ Huidige dia. Tik voor de volgende dia. ¦ الشريحة الحالية. اضغط للانتقال للتالية.
+Previous slide ¦ Vorige dia ¦ الشريحة السابقة
+Next slide ¦ Volgende dia ¦ الشريحة التالية
+Clear marks on this slide ¦ Wis markeringen op deze dia ¦ مسح العلامات في هذه الشريحة
+End of slides ¦ Einde van de dia's ¦ نهاية الشرائح
+Making the PDF ¦ PDF maken ¦ إنشاء ملف PDF
+PDF ready ¦ PDF klaar ¦ ملف PDF جاهز
+Keep your pen marks? ¦ Je penmarkeringen bewaren? ¦ الاحتفاظ بعلامات القلم؟
+Export PDF with marks ¦ Exporteer PDF met markeringen ¦ تصدير PDF بالعلامات
+Discard marks ¦ Gooi markeringen weg ¦ تجاهل العلامات
+Keep presenting ¦ Blijf presenteren ¦ متابعة العرض
+Presenting ¦ Presenteren ¦ العرض
+No slides ¦ Geen dia's ¦ لا شرائح
+One long slide. Scroll as you talk. ¦ Eén lange dia. Scrol terwijl je praat. ¦ شريحة طويلة واحدة. مرّر أثناء الحديث.
+No speaker notes. ¦ Geen sprekersnotities. ¦ لا ملاحظات للمتحدث.
+This is the last slide ¦ Dit is de laatste dia ¦ هذه آخر شريحة
+Timer reset ¦ Timer teruggezet ¦ أُعيد ضبط المؤقت
+Pen marks discarded ¦ Penmarkeringen weggegooid ¦ تُجوهلت علامات القلم
+No slides to export ¦ Geen dia's om te exporteren ¦ لا شرائح للتصدير
+Export cancelled ¦ Export geannuleerd ¦ أُلغي التصدير
+Saved to Files · Inkstead / Exports ¦ Bewaard in Bestanden · Inkstead / Exports ¦ حُفظ في الملفات · Inkstead / Exports
+All done for today ¦ Klaar voor vandaag ¦ انتهيت لهذا اليوم
+The next card comes back tomorrow at 8:00. ¦ De volgende kaart komt morgen om 8:00 terug. ¦ تعود البطاقة التالية غدًا الساعة 8:00.
+Reviews in the last 3 months ¦ Herhalingen in de laatste 3 maanden ¦ المراجعات في آخر 3 أشهر
+No flashcards yet ¦ Nog geen kaarten ¦ لا بطاقات بعد
+Quizzes ¦ Quizzen ¦ الاختبارات
+End session ¦ Beëindig sessie ¦ إنهاء الجلسة
+Undo last rating ¦ Herstel laatste beoordeling ¦ التراجع عن آخر تقييم
+Read aloud ¦ Lees voor ¦ القراءة بصوت عالٍ
+Star this card ¦ Geef deze kaart een ster ¦ تمييز هذه البطاقة بنجمة
+blank ¦ leeg ¦ فراغ
+Your answer ¦ Je antwoord ¦ إجابتك
+Wrong ¦ Fout ¦ خطأ
+Session done ¦ Sessie klaar ¦ انتهت الجلسة
+Streak ¦ Reeks ¦ السلسلة
+Retention today ¦ Onthouden vandaag ¦ الاحتفاظ اليوم
+End quiz ¦ Beëindig quiz ¦ إنهاء الاختبار
+Answer: ¦ Antwoord: ¦ الإجابة:
+Tap an item on the left, then its match. ¦ Tik links op een item en dan op de match. ¦ اضغط عنصرًا على اليسار ثم ما يطابقه.
+Save draft ¦ Bewaar concept ¦ حفظ المسودة
+See results ¦ Bekijk resultaten ¦ عرض النتائج
+Counts as a review for the cards it used. ¦ Telt als herhaling voor de gebruikte kaarten. ¦ يُحتسب مراجعة للبطاقات المستخدمة.
+Practice mistakes ¦ Oefen fouten ¦ التدرب على الأخطاء
+BACK ¦ ACHTERKANT ¦ الخلف
+Read as text for search; the card keeps your handwriting. ¦ Gelezen als tekst voor zoeken; de kaart houdt je handschrift. ¦ يُقرأ كنص للبحث؛ وتحتفظ البطاقة بخط يدك.
+Hide all, guess one ¦ Verberg alles, raad er één ¦ أخفِ الكل وخمّن واحدًا
+Hide one, guess one ¦ Verberg er één, raad er één ¦ أخفِ واحدًا وخمّنه
+Edit card ¦ Wijzig kaart ¦ تعديل البطاقة
+Bury until tomorrow ¦ Stel uit tot morgen ¦ تأجيل حتى الغد
+Suspend ¦ Schort op ¦ تعليق
+Open source ¦ Open bron ¦ فتح المصدر
+Update from source ¦ Werk bij vanuit bron ¦ تحديث من المصدر
+Front, then back ¦ Voorkant, dan achterkant ¦ الوجه ثم الخلف
+Two cards: front to back and back to front ¦ Twee kaarten: voor naar achter en andersom ¦ بطاقتان: من الوجه للخلف والعكس
+Checked as right, almost or wrong ¦ Gecontroleerd als goed, bijna of fout ¦ يُصحَّح: صحيح أو تقريبًا أو خطأ
+==gap== or curly braces in the text ¦ ==gat== of accolades in de tekst ¦ ‎==فراغ== أو أقواس معقوفة في النص
+Hide parts of a drawing or picture ¦ Verberg delen van een tekening of afbeelding ¦ إخفاء أجزاء من رسم أو صورة
+Lasso the question and the answer on a page ¦ Lasso vraag en antwoord op een pagina ¦ حدّد السؤال والإجابة باللاسو في صفحة
+Exam cram ¦ Examenblokken ¦ مراجعة مكثفة للامتحان
+Languages ¦ Talen ¦ اللغات
+Gentle ¦ Rustig ¦ هادئ
+Desired retention ¦ Gewenst onthouden ¦ نسبة الاحتفاظ المرغوبة
+Limits and steps ¦ Limieten en stappen ¦ الحدود والخطوات
+New cards a day ¦ Nieuwe kaarten per dag ¦ بطاقات جديدة يوميًا
+Less ¦ Minder ¦ أقل
+New cards ¦ Nieuwe kaarten ¦ البطاقات الجديدة
+In order added ¦ Op volgorde toegevoegd ¦ بترتيب الإضافة
+Random ¦ Willekeurig ¦ عشوائي
+Reviews ¦ Herhalingen ¦ المراجعات
+Due date ¦ Vervaldatum ¦ تاريخ الاستحقاق
+By deck ¦ Per stapel ¦ حسب الرزمة
+Again · Hard · Good · Easy ¦ Opnieuw · Moeilijk · Goed · Makkelijk ¦ مجددًا · صعب · جيد · سهل
+Wrong · Right ¦ Fout · Goed ¦ خطأ · صحيح
+For example “Good · 10m” ¦ Bijvoorbeeld “Goed · 10m” ¦ مثلًا «جيد · 10د»
+Bury related cards until tomorrow ¦ Stel verwante kaarten uit tot morgen ¦ تأجيل البطاقات المرتبطة حتى الغد
+The other side of a card waits a day ¦ De andere kant van een kaart wacht een dag ¦ ينتظر الوجه الآخر للبطاقة يومًا
+Mark leeches ¦ Markeer bloedzuigers ¦ تمييز البطاقات العالقة
+Tag #leech and suspend a card that keeps failing ¦ Tag #leech en schort een kaart op die blijft falen ¦ وسم ‎#leech وتعليق بطاقة تتكرر أخطاؤها
+After this many lapses ¦ Na zoveel missers ¦ بعد هذا العدد من الإخفاقات
+Optimizing on this device… ¦ Optimaliseren op dit apparaat… ¦ التحسين على هذا الجهاز…
+Optimize once a month ¦ Optimaliseer eens per maand ¦ التحسين مرة شهريًا
+From your reviews, on this device ¦ Uit je herhalingen, op dit apparaat ¦ من مراجعاتك، على هذا الجهاز
+Reset parameters… ¦ Herstel parameters… ¦ إعادة ضبط المعاملات…
+Spread backlog over days… ¦ Spreid achterstand over dagen… ¦ توزيع المتأخرات على أيام…
+Card syntax… ¦ Kaartsyntaxis… ¦ صيغة البطاقات…
+Separators, cloze, deck by tag or folder ¦ Scheidingstekens, gatentekst, stapel per tag of map ¦ الفواصل وملء الفراغ والرزمة حسب الوسم أو المجلد
+Reset parameters? ¦ Parameters herstellen? ¦ إعادة ضبط المعاملات؟
+Separators ¦ Scheidingstekens ¦ الفواصل
+Separator ¦ Scheidingsteken ¦ فاصل
+Multi-line ¦ Meerdere regels ¦ متعدد الأسطر
+? on its own line ¦ ? op een eigen regel ¦ ‏? في سطر مستقل
+==Highlighted text== ¦ ==Gemarkeerde tekst== ¦ ‎==نص مميّز==
+Curly braces around the gap ¦ Accolades rond het gat ¦ أقواس معقوفة حول الفراغ
+**Bold text** ¦ **Vette tekst** ¦ ‎**نص عريض**
+Deck from ¦ Stapel uit ¦ الرزمة من
+Tag #flashcards ¦ Tag #flashcards ¦ الوسم ‎#flashcards
+Read and write Obsidian review comments ¦ Lees en schrijf Obsidian-herhaalopmerkingen ¦ قراءة وكتابة تعليقات مراجعة Obsidian
+stays in your notes ¦ blijft in je notities ¦ يبقى في ملاحظاتك
+Spread backlog ¦ Spreid achterstand ¦ توزيع المتأخرات
+64 cards are overdue ¦ 64 kaarten zijn achterstallig ¦ 64 بطاقة متأخرة
+Spread over ¦ Spreid over ¦ التوزيع على
+Handwriting read on this device ¦ Handschrift gelezen op dit apparaat ¦ قُرئ خط اليد على هذا الجهاز
+Writing questions from 12 pages… ¦ Vragen maken uit 12 pagina's… ¦ كتابة أسئلة من 12 صفحة…
+By question kind ¦ Per soort vraag ¦ حسب نوع السؤال
+5 drafts · tick the ones to keep ¦ 5 concepten · vink aan wat je houdt ¦ 5 مسودات · حدّد ما تريد الإبقاء عليه
+Last 12 months ¦ Laatste 12 maanden ¦ آخر 12 شهرًا
+Practice · not rated ¦ Oefenen · niet beoordeeld ¦ تدريب · بلا تقييم
+Focus block done. Time for a break. ¦ Focusblok klaar. Tijd voor pauze. ¦ انتهت كتلة التركيز. وقت الاستراحة.
+Both ways · reverse ¦ Beide kanten · omgekeerd ¦ الاتجاهان · معكوس
+Almost: check the spelling ¦ Bijna: let op de spelling ¦ تقريبًا: تحقق من الإملاء
+Not quite ¦ Net niet ¦ ليس تمامًا
+Reaction mechanisms ¦ Reactiemechanismen ¦ آليات التفاعل
+10 years ¦ 10 jaar ¦ 10 سنوات
+5 years ¦ 5 jaar ¦ 5 سنوات
+Not shared yet. Choosing it moves only this deck to Gentle. ¦ Nog niet gedeeld. Kiezen zet alleen deze stapel op Rustig. ¦ غير مشترك بعد. اختياره ينقل هذه الرزمة فقط إلى «هادئ».
+128 cards · 14 due today ¦ 128 kaarten · 14 vandaag ¦ 128 بطاقة · 14 مستحقة اليوم
+64 cards · nothing due until tomorrow ¦ 64 kaarten · niets tot morgen ¦ 64 بطاقة · لا شيء مستحق قبل الغد
+210 cards · nothing due until Thu ¦ 210 kaarten · niets tot do ¦ 210 بطاقات · لا شيء مستحق قبل الخميس
+New deck · no cards yet ¦ Nieuwe stapel · nog geen kaarten ¦ رزمة جديدة · لا بطاقات بعد
+Buried until tomorrow ¦ Uitgesteld tot morgen ¦ أُجّلت حتى الغد
+Suspended. Find it in the deck under Suspended. ¦ Opgeschort. Je vindt hem in de stapel onder Opgeschort. ¦ عُلّقت. تجدها في الرزمة تحت «المعلّقة».
+Card updated from Lecture 9 — Alkenes ¦ Kaart bijgewerkt uit Lecture 9 — Alkenes ¦ حُدّثت البطاقة من Lecture 9 — Alkenes
+Ended before the first card. 23 cards still wait. ¦ Gestopt voor de eerste kaart. 23 kaarten wachten nog. ¦ انتهت قبل البطاقة الأولى. ما زالت 23 بطاقة تنتظر.
+Card saved ¦ Kaart bewaard ¦ حُفظت البطاقة
+Drag over the parts to hide. Each shape is a card. ¦ Sleep over de delen die je verbergt. Elke vorm is een kaart. ¦ اسحب فوق الأجزاء لإخفائها. كل شكل بطاقة.
+Card added to Thermodynamics ¦ Kaart toegevoegd aan Thermodynamics ¦ أُضيفت البطاقة إلى Thermodynamics
+More reviews, and you remember more. Good before an exam. ¦ Meer herhalingen, en je onthoudt meer. Goed voor een examen. ¦ مراجعات أكثر وتذكّر أكثر. مناسب قبل الامتحان.
+A good balance of reviews and memory. ¦ Een goede balans tussen herhalen en onthouden. ¦ توازن جيد بين المراجعة والتذكّر.
+Fewer reviews, and you forget a little more. ¦ Minder herhalingen, en je vergeet iets meer. ¦ مراجعات أقل ونسيان أكثر قليلًا.
+Optimizing… ¦ Optimaliseren… ¦ التحسين…
+Optimize again ¦ Optimaliseer opnieuw ¦ التحسين مجددًا
+Optimize now ¦ Optimaliseer nu ¦ التحسين الآن
+Parameters reset to the FSRS-6 defaults ¦ Parameters hersteld naar FSRS-6-standaard ¦ أُعيدت المعاملات إلى افتراضيات FSRS-6
+Almost ¦ Bijna ¦ تقريبًا
+True ¦ Waar ¦ صح
+False ¦ Onwaar ¦ خطأ
+Quiz exported as one offline HTML file ¦ Quiz geëxporteerd als één offline HTML-bestand ¦ صُدّر الاختبار كملف HTML واحد دون اتصال
+Quiz draft saved next to Lecture 14 ¦ Quizconcept bewaard naast Lecture 14 ¦ حُفظت مسودة الاختبار بجانب Lecture 14
+Mon 8 Dec · 6 min ¦ Ma 8 dec · 6 min ¦ الاثنين 8 ديسمبر · 6 د
+Thu 4 Dec · 5 min ¦ Do 4 dec · 5 min ¦ الخميس 4 ديسمبر · 5 د
+Sun 30 Nov · 4 min ¦ Zo 30 nov · 4 min ¦ الأحد 30 نوفمبر · 4 د
+Note · AI draft ¦ Notitie · AI-concept ¦ ملاحظة · مسودة ذكاء اصطناعي
+Practising the questions you missed ¦ Oefenen met de gemiste vragen ¦ التدرب على الأسئلة التي أخطأتها
+Draft saved next to the note ¦ Concept bewaard naast de notitie ¦ حُفظت المسودة بجانب الملاحظة
+Start quiz ¦ Start quiz ¦ بدء الاختبار
+Write a draft quiz ¦ Schrijf een conceptquiz ¦ كتابة مسودة اختبار
+Writing… ¦ Schrijven… ¦ الكتابة…
+Play the quiz ¦ Speel de quiz ¦ تشغيل الاختبار
+Tick at least one question to play ¦ Vink minstens één vraag aan om te spelen ¦ حدّد سؤالًا واحدًا على الأقل للتشغيل
+Needs a look ¦ Even bekijken ¦ يحتاج نظرة
+Two versions of 2 files ¦ Twee versies van 2 bestanden ¦ نسختان من ملفين
+Changed outside Inkstead while offline ¦ Buiten Inkstead gewijzigd terwijl offline ¦ تغيّر خارج Inkstead أثناء عدم الاتصال
+Security ¦ Beveiliging ¦ الأمان
+Keys and recovery code ¦ Sleutels en herstelcode ¦ المفاتيح ورمز الاسترداد
+Move to another server ¦ Verhuis naar een andere server ¦ النقل إلى خادم آخر
+Pause sync for 1 hour ¦ Pauzeer sync 1 uur ¦ إيقاف المزامنة مؤقتًا ساعة
+Looking on this Wi-Fi… ¦ Zoeken op deze wifi… ¦ البحث في شبكة Wi-Fi هذه…
+Open Inkstead on the other device and keep it nearby. ¦ Open Inkstead op het andere apparaat en houd het dichtbij. ¦ افتح Inkstead على الجهاز الآخر وأبقه قريبًا.
+macOS 26 · Inkstead 1.0 · ready to join ¦ macOS 26 · Inkstead 1.0 · klaar om mee te doen ¦ ‏macOS 26 · Inkstead 1.0 · جاهز للانضمام
+Type the code from the other device ¦ Typ de code van het andere apparaat ¦ اكتب الرمز من الجهاز الآخر
+Six digits, shown under “Show a code”. ¦ Zes cijfers, getoond onder “Toon een code”. ¦ ستة أرقام تظهر تحت «إظهار رمز».
+Pairing code ¦ Koppelcode ¦ رمز الإقران
+Do both screens show this code? ¦ Tonen beide schermen deze code? ¦ هل تعرض الشاشتان هذا الرمز؟
+No, cancel ¦ Nee, annuleer ¦ لا، إلغاء
+Yes, they match ¦ Ja, ze kloppen ¦ نعم، متطابقان
+Sending your library ¦ Je bibliotheek versturen ¦ إرسال مكتبتك
+You can keep writing. This continues in the background. ¦ Je kunt doorschrijven. Dit gaat door op de achtergrond. ¦ يمكنك متابعة الكتابة. يستمر هذا في الخلفية.
+Sam's MacBook Air is added ¦ MacBook Air van Sam is toegevoegd ¦ أُضيف MacBook Air لدى Sam
+48 notes are on it. New changes now sync both ways. ¦ Er staan 48 notities op. Nieuwe wijzigingen gaan nu twee kanten op. ¦ عليه 48 ملاحظة. تتزامن التغييرات الجديدة الآن في الاتجاهين.
+Cloud folder ¦ Cloudmap ¦ مجلد سحابي
+Choose ¦ Kies ¦ اختيار
+Sync through a cloud folder ¦ Sync via een cloudmap ¦ المزامنة عبر مجلد سحابي
+Stored there ¦ Daar opgeslagen ¦ مخزّن هناك
+214 encrypted pieces · 1.1 GB ¦ 214 versleutelde stukken · 1,1 GB ¦ 214 جزءًا مشفّرًا · ‏1.1 غ.ب
+Last change seen ¦ Laatste wijziging gezien ¦ آخر تغيير مرئي
+Conflict copies in the folder ¦ Conflictkopieën in de map ¦ نسخ التعارض في المجلد
+Made by Dropbox on Pixel 9 Pro Fold ¦ Gemaakt door Dropbox op Pixel 9 Pro Fold ¦ أنشأها Dropbox على Pixel 9 Pro Fold
+Made by iCloud Drive ¦ Gemaakt door iCloud Drive ¦ أنشأها iCloud Drive
+Waiting for you to approve Inkstead in the Nextcloud page… ¦ Wacht tot je Inkstead goedkeurt op de Nextcloud-pagina… ¦ بانتظار موافقتك على Inkstead في صفحة Nextcloud…
+Or any WebDAV server ¦ Of elke WebDAV-server ¦ أو أي خادم WebDAV
+User name ¦ Gebruikersnaam ¦ اسم المستخدم
+Use this server ¦ Gebruik deze server ¦ استخدام هذا الخادم
+Reached the server ¦ Server bereikt ¦ تم الوصول إلى الخادم
+https certificate ¦ https-certificaat ¦ شهادة https
+Valid until Mar 2027 ¦ Geldig tot mrt 2027 ¦ صالحة حتى مارس 2027
+Can write and read back ¦ Kan schrijven en teruglezen ¦ يمكن الكتابة والقراءة
+Free space ¦ Vrije ruimte ¦ المساحة الحرة
+Sync anywhere, in seconds ¦ Sync overal, in seconden ¦ مزامنة في أي مكان خلال ثوانٍ
+Page history for 1 year ¦ Paginageschiedenis voor 1 jaar ¦ سجل الصفحات لسنة
+Share folders with other people ¦ Deel mappen met anderen ¦ مشاركة المجلدات مع الآخرين
+End-to-end encrypted, like every route ¦ End-to-end versleuteld, zoals elke route ¦ مشفّر من طرف إلى طرف كأي طريقة
+See plans ¦ Bekijk abonnementen ¦ عرض الخطط
+Restore purchase ¦ Herstel aankoop ¦ استعادة الشراء
+Two versions ¦ Twee versies ¦ نسختان
+2 versions ¦ 2 versies ¦ نسختان
+Today 9:12 · 1,204 words ¦ Vandaag 9:12 · 1.204 woorden ¦ اليوم 9:12 · 1,204 كلمة
+Yesterday 22:08 · 1,187 words ¦ Gisteren 22:08 · 1.187 woorden ¦ أمس 22:08 · 1,187 كلمة
+Keep the chosen one ¦ Bewaar de gekozen versie ¦ الإبقاء على المختارة
+Thesis outline.md is settled. ¦ Thesis outline.md is opgelost. ¦ حُسم ‎Thesis outline.md.
+Keys and recovery ¦ Sleutels en herstel ¦ المفاتيح والاسترداد
+End-to-end encrypted ¦ End-to-end versleuteld ¦ مشفّر من طرف إلى طرف
+Show with Face ID ¦ Toon met Face ID ¦ إظهار بـ Face ID
+Check that I have it ¦ Controleer of ik hem heb ¦ التحقق من أنه لديّ
+Make a new recovery code ¦ Maak een nieuwe herstelcode ¦ إنشاء رمز استرداد جديد
+Make new keys for all devices ¦ Maak nieuwe sleutels voor alle apparaten ¦ إنشاء مفاتيح جديدة لكل الأجهزة
+Approved on the other device ¦ Goedgekeurd op het andere apparaat ¦ تمت الموافقة على الجهاز الآخر
+Type next word ¦ Typ volgend woord ¦ اكتب الكلمة التالية
+Restore key ¦ Zet sleutel terug ¦ استعادة المفتاح
+Checking and saving the key in the Keychain… ¦ Sleutel controleren en bewaren in de sleutelhanger… ¦ التحقق من المفتاح وحفظه في سلسلة المفاتيح…
+Sync key is back ¦ Sync-sleutel is terug ¦ عاد مفتاح المزامنة
+Syncing 3 waiting changes now. ¦ 3 wachtende wijzigingen worden nu gesynchroniseerd. ¦ مزامنة 3 تغييرات منتظرة الآن.
+Where should sync go? ¦ Waar moet sync naartoe? ¦ إلى أين تذهب المزامنة؟
+Another cloud folder ¦ Een andere cloudmap ¦ مجلد سحابي آخر
+Dropbox, OneDrive, Google Drive ¦ Dropbox, OneDrive, Google Drive ¦ ‏Dropbox وOneDrive وGoogle Drive
+Inkstead sync service ¦ Inkstead-syncdienst ¦ خدمة مزامنة Inkstead
+Copy to the new place ¦ Kopieer naar de nieuwe plek ¦ النسخ إلى المكان الجديد
+The old place keeps working until every device has moved. ¦ De oude plek werkt door tot elk apparaat is verhuisd. ¦ يبقى المكان القديم عاملًا حتى تنتقل كل الأجهزة.
+Keep the old copy for 30 days ¦ Bewaar de oude kopie 30 dagen ¦ الاحتفاظ بالنسخة القديمة 30 يومًا
+Start moving ¦ Begin verhuizen ¦ بدء النقل
+iPhone reachable · 12 ms ¦ iPhone bereikbaar · 12 ms ¦ ‏iPhone متاح · 12 م.ث
+iCloud Drive folder ¦ iCloud Drive-map ¦ مجلد iCloud Drive
+Readable and writable ¦ Lezen en schrijven ¦ قابل للقراءة والكتابة
+Keychain ¦ Sleutelhanger ¦ سلسلة المفاتيح
+Library key present ¦ Bibliotheeksleutel aanwezig ¦ مفتاح المكتبة موجود
+Clock ¦ Klok ¦ الساعة
+In step (0.2 s) ¦ Gelijk (0,2 s) ¦ متزامنة (0.2 ث)
+Recent events ¦ Recente gebeurtenissen ¦ الأحداث الأخيرة
+Rebuild sync state ¦ Bouw syncstatus opnieuw op ¦ إعادة بناء حالة المزامنة
+Sending 3 changes… ¦ 3 wijzigingen versturen… ¦ إرسال 3 تغييرات…
+Sign in to your server again ¦ Log opnieuw in bij je server ¦ سجّل الدخول إلى خادمك مجددًا
+Rename device ¦ Wijzig apparaatnaam ¦ إعادة تسمية الجهاز
+Shown on all your devices. ¦ Getoond op al je apparaten. ¦ يظهر على كل أجهزتك.
+Make a new recovery code? ¦ Een nieuwe herstelcode maken? ¦ إنشاء رمز استرداد جديد؟
+Make new code ¦ Maak nieuwe code ¦ إنشاء رمز جديد
+Make new keys? ¦ Nieuwe sleutels maken? ¦ إنشاء مفاتيح جديدة؟
+Make new keys ¦ Maak nieuwe sleutels ¦ إنشاء مفاتيح جديدة
+Start over with new keys? ¦ Opnieuw beginnen met nieuwe sleutels? ¦ البدء من جديد بمفاتيح جديدة؟
+Notes stay here. Other devices keep syncing with each other. ¦ Notities blijven hier. Andere apparaten blijven onderling synchroniseren. ¦ تبقى الملاحظات هنا. تستمر الأجهزة الأخرى في المزامنة معًا.
+Rebuild sync state? ¦ Syncstatus opnieuw opbouwen? ¦ إعادة بناء حالة المزامنة؟
+Rebuild ¦ Bouw opnieuw ¦ إعادة البناء
+Check your recovery code ¦ Controleer je herstelcode ¦ تحقّق من رمز الاسترداد
+You have it. Keep it somewhere safe and offline. ¦ Je hebt hem. Bewaar hem veilig en offline. ¦ إنه لديك. احفظه في مكان آمن غير متصل.
+Sync folder ¦ Syncmap ¦ مجلد المزامنة
+Same Wi-Fi is on ¦ Zelfde wifi staat aan ¦ «الشبكة نفسها» مفعّلة
+Sync paused until 10:41 ¦ Sync gepauzeerd tot 10:41 ¦ المزامنة متوقفة حتى 10:41
+New code made · the old one stopped working ¦ Nieuwe code gemaakt · de oude werkt niet meer ¦ أُنشئ رمز جديد · توقف القديم
+Pairing cancelled. Nothing was shared. ¦ Koppelen geannuleerd. Er is niets gedeeld. ¦ أُلغي الإقران. لم يُشارك شيء.
+Syncing through nextcloud.rivera.home ¦ Sync via nextcloud.rivera.home ¦ المزامنة عبر nextcloud.rivera.home
+Plans open in the App Store sheet ¦ Abonnementen openen in het App Store-paneel ¦ تُفتح الخطط في ورقة App Store
+No purchase found for this Apple Account ¦ Geen aankoop gevonden voor dit Apple-account ¦ لم يُعثر على شراء لحساب Apple هذا
+Version kept · the other is in Version history ¦ Versie bewaard · de andere staat in Versiegeschiedenis ¦ أُبقيت النسخة · الأخرى في سجل النسخ
+Newest version kept · the other is in Version history ¦ Nieuwste versie bewaard · de andere staat in Versiegeschiedenis ¦ أُبقيت الأحدث · الأخرى في سجل النسخ
+Log saved · no note text or titles inside ¦ Log bewaard · zonder notitietekst of titels ¦ حُفظ السجل · بلا نص ملاحظات أو عناوين
+Name saved ¦ Naam bewaard ¦ حُفظ الاسم
+New recovery code made ¦ Nieuwe herstelcode gemaakt ¦ أُنشئ رمز استرداد جديد
+New keys sent to 3 devices ¦ Nieuwe sleutels naar 3 apparaten ¦ أُرسلت مفاتيح جديدة إلى 3 أجهزة
+Signed in to Nextcloud · app password saved in the Keychain ¦ Ingelogd bij Nextcloud · appwachtwoord in sleutelhanger ¦ سُجّل الدخول إلى Nextcloud · حُفظت كلمة سر التطبيق في سلسلة المفاتيح
+Removed · new keys sent to your other devices ¦ Verwijderd · nieuwe sleutels naar je andere apparaten ¦ أُزيل · أُرسلت مفاتيح جديدة إلى أجهزتك الأخرى
+Moved · devices switch the next time they sync ¦ Verhuisd · apparaten wisselen bij de volgende sync ¦ نُقل · تتحول الأجهزة عند المزامنة التالية
+Not that one. Try again. ¦ Niet die. Probeer opnieuw. ¦ ليست هذه. حاول مجددًا.
+Settled ¦ Opgelost ¦ حُسم
+1 left ¦ Nog 1 ¦ بقي 1
+Keep newest ¦ Bewaar nieuwste ¦ الإبقاء على الأحدث
+All 48 notes sent ¦ Alle 48 notities verstuurd ¦ أُرسلت كل الملاحظات الـ 48
+Moved to nextcloud.rivera.home ¦ Verhuisd naar nextcloud.rivera.home ¦ نُقل إلى nextcloud.rivera.home
+Copying 214 pieces… ¦ 214 stukken kopiëren… ¦ نسخ 214 جزءًا…
+Errands ¦ Boodschappen ¦ المشاوير
+· goes to todo.txt ¦ · gaat naar todo.txt ¦ · يذهب إلى todo.txt
+Sourdough ratios · Every day ¦ Sourdough ratios · Elke dag ¦ ‏Sourdough ratios · كل يوم
+Nothing left to do ¦ Niets meer te doen ¦ لا شيء متبقٍ
+Every task for today is done. Tomorrow has 1. ¦ Alle taken voor vandaag zijn klaar. Morgen staat er 1. ¦ أُنجزت كل مهام اليوم. لغدٍ مهمة واحدة.
+15 minutes earlier ¦ 15 minuten eerder ¦ قبل 15 دقيقة
+15 minutes later ¦ 15 minuten later ¦ بعد 15 دقيقة
+Flag ¦ Markeer ¦ علم
+Every weekday ¦ Elke werkdag ¦ كل يوم عمل
+Every 2 weeks ¦ Elke 2 weken ¦ كل أسبوعين
+Every month ¦ Elke maand ¦ كل شهر
+Every year ¦ Elk jaar ¦ كل سنة
+Marked not done ¦ Gemarkeerd als niet klaar ¦ عُلّمت غير منجزة
+1 done task moved to done.txt ¦ 1 afgeronde taak naar done.txt ¦ نُقلت مهمة منجزة إلى done.txt
+Notifications on ¦ Meldingen aan ¦ الإشعارات مفعّلة
+Later, in 1 hour ¦ Later, over 1 uur ¦ لاحقًا، بعد ساعة
+Moved to today ¦ Naar vandaag ¦ نُقلت إلى اليوم
+Saved view “Exam week” in the sidebar ¦ Weergave “Exam week” bewaard in de navigatiekolom ¦ حُفظ العرض «Exam week» في الشريط الجانبي
+Wed 10 Dec ¦ Wo 10 dec ¦ الأربعاء 10 ديسمبر
+Mon 15 Dec ¦ Ma 15 dec ¦ الاثنين 15 ديسمبر
+Mon 15 ¦ Ma 15 ¦ الاثنين 15
+No time ¦ Geen tijd ¦ بلا وقت
+Today, selected ¦ Vandaag, geselecteerd ¦ اليوم، محدد
+Thursday 11 December ¦ Donderdag 11 december ¦ الخميس 11 ديسمبر
+Friday 12 December ¦ Vrijdag 12 december ¦ الجمعة 12 ديسمبر
+Saturday 13 December ¦ Zaterdag 13 december ¦ السبت 13 ديسمبر
+Sunday 14 December ¦ Zondag 14 december ¦ الأحد 14 ديسمبر
+Dismiss ¦ Sluit ¦ تجاهل
+Type a line for today's note ¦ Typ een regel voor de notitie van vandaag ¦ اكتب سطرًا لملاحظة اليوم
+Nothing due today. ¦ Niets voor vandaag. ¦ لا شيء مستحق اليوم.
+4 more this week in Tasks. ¦ Nog 4 deze week in Taken. ¦ 4 أخرى هذا الأسبوع في المهام.
+Recording · 42:18 · Transcript ¦ Opname · 42:18 · Transcript ¦ تسجيل · 42:18 · نص مكتوب
+Page 12 of 38 · on Sam's iPhone 8:20 ¦ Pagina 12 van 38 · op iPhone van Sam 8:20 ¦ الصفحة 12 من 38 · على iPhone لدى Sam ‏8:20
+Agenda options ¦ Agenda-opties ¦ خيارات جدول الأعمال
+From Calendar · read only ¦ Uit Agenda · alleen lezen ¦ من التقويم · للقراءة فقط
+Opened or edited today ¦ Vandaag geopend of gewijzigd ¦ فُتح أو عُدّل اليوم
+Entry ¦ Item ¦ إدخال
+Open in Calendar ¦ Open in Agenda ¦ فتح في التقويم
+Put on page ¦ Zet op pagina ¦ وضع في الصفحة
+Open task ¦ Open taak ¦ فتح المهمة
+Added Dentist, Thu 11 Dec 10:00 ¦ Tandarts toegevoegd, do 11 dec 10:00 ¦ أُضيف طبيب الأسنان، الخميس 11 ديسمبر 10:00
+Opens the Calendar app ¦ Opent de Agenda-app ¦ يفتح تطبيق التقويم
+Opens calendar.txt ¦ Opent calendar.txt ¦ يفتح calendar.txt
+Opens the task ¦ Opent de taak ¦ يفتح المهمة
+Put on page as a text box ¦ Zet op pagina als tekstvak ¦ وضع في الصفحة كمربع نص
+Task done ¦ Taak klaar ¦ أُنجزت المهمة
+No voice notes found ¦ Geen spraaknotities gevonden ¦ لم يُعثر على ملاحظات صوتية
+Try other words. Search looks at every transcript. ¦ Probeer andere woorden. Zoeken kijkt in elk transcript. ¦ جرّب كلمات أخرى. يبحث في كل نص مكتوب.
+2 running ¦ 2 bezig ¦ 2 قيد التشغيل
+Import audio ¦ Importeer audio ¦ استيراد صوت
+M4A or AAC · or write along with it ¦ M4A of AAC · of schrijf mee ¦ ‏M4A أو AAC · أو اكتب معه
+Say it, and it is written down ¦ Zeg het, en het staat er ¦ قلها وتُكتب
+Message options ¦ Berichtopties ¦ خيارات الرسالة
+Play voice note ¦ Speel spraaknotitie ¦ تشغيل الملاحظة الصوتية
+Transcribing on this device… ¦ Uitschrijven op dit apparaat… ¦ التفريغ على هذا الجهاز…
+Release to add · move away to cancel ¦ Laat los om toe te voegen · schuif weg om te annuleren ¦ ارفع للإضافة · ابتعد للإلغاء
+Listening… ¦ Luisteren… ¦ الاستماع…
+Add photo ¦ Voeg foto toe ¦ إضافة صورة
+Type a note ¦ Typ een notitie ¦ اكتب ملاحظة
+Hold to record ¦ Houd vast om op te nemen ¦ اضغط مطولًا للتسجيل
+New recording ¦ Nieuwe opname ¦ تسجيل جديد
+Playback speed ¦ Afspeelsnelheid ¦ سرعة التشغيل
+Playback options ¦ Afspeelopties ¦ خيارات التشغيل
+Label moments ¦ Label momenten ¦ تسمية اللحظات
+Yellow highlighter ¦ Gele markeerstift ¦ قلم تمييز أصفر
+Green highlighter ¦ Groene markeerstift ¦ قلم تمييز أخضر
+Pink highlighter ¦ Roze markeerstift ¦ قلم تمييز وردي
+Blue highlighter ¦ Blauwe markeerstift ¦ قلم تمييز أزرق
+Writing along with ¦ Meeschrijven met ¦ الكتابة مع
+Export transcript ¦ Exporteer transcript ¦ تصدير النص المكتوب
+Ask about this recording ¦ Vraag over deze opname ¦ اسأل عن هذا التسجيل
+In the transcription queue ¦ In de uitschrijfwachtrij ¦ في قائمة انتظار التفريغ
+Starts after Interview.m4a. ¦ Begint na Interview.m4a. ¦ يبدأ بعد ‎Interview.m4a.
+Show the queue ¦ Toon de wachtrij ¦ إظهار قائمة الانتظار
+Your recording goes first in the queue. ¦ Je opname gaat als eerste in de wachtrij. ¦ تسجيلك أول قائمة الانتظار.
+Transcript comes later ¦ Transcript volgt later ¦ النص المكتوب لاحقًا
+Resume ¦ Hervat ¦ استئناف
+Show recording ¦ Toon opname ¦ إظهار التسجيل
+Same settings ¦ Zelfde instellingen ¦ الإعدادات نفسها
+Another model ¦ Ander model ¦ نموذج آخر
+Another language ¦ Andere taal ¦ لغة أخرى
+The new transcript replaces this one. ¦ Het nieuwe transcript vervangt dit. ¦ يحل النص الجديد محل هذا.
+At the end of a note ¦ Aan het eind van een notitie ¦ في نهاية ملاحظة
+Edited Mon ¦ Gewijzigd ma ¦ عُدّل الاثنين
+Text block on page 3 ¦ Tekstblok op pagina 3 ¦ كتلة نص في الصفحة 3
+In the same folder as this conversation ¦ In dezelfde map als dit gesprek ¦ في مجلد هذه المحادثة نفسه
+Edit transcript ¦ Wijzig transcript ¦ تعديل النص المكتوب
+The audio stays as it was. ¦ De audio blijft zoals hij was. ¦ يبقى الصوت كما هو.
+Delete this voice note? ¦ Deze spraaknotitie verwijderen? ¦ حذف هذه الملاحظة الصوتية؟
+The audio goes to Trash for 30 days. ¦ De audio gaat 30 dagen naar de prullenmand. ¦ يذهب الصوت إلى المهملات 30 يومًا.
+Speed 1 ¦ Snelheid 1 ¦ السرعة 1
+Speed 1.25 ¦ Snelheid 1,25 ¦ السرعة 1.25
+Speed 1.5 ¦ Snelheid 1,5 ¦ السرعة 1.5
+Speed 2 ¦ Snelheid 2 ¦ السرعة 2
+The playback position is remembered on every device. ¦ De afspeelpositie wordt op elk apparaat onthouden. ¦ يُتذكّر موضع التشغيل على كل جهاز.
+Summary of a transcript, with times ¦ Samenvatting van een transcript, met tijden ¦ ملخص نص مكتوب بالأوقات
+Questions answered from the transcript ¦ Vragen beantwoord uit het transcript ¦ أسئلة مُجابة من النص المكتوب
+Rename recording ¦ Wijzig opnamenaam ¦ إعادة تسمية التسجيل
+Export audio ¦ Exporteer audio ¦ تصدير الصوت
+Copy time link ¦ Kopieer tijdlink ¦ نسخ رابط الوقت
+Make flashcard ¦ Maak kaart ¦ إنشاء بطاقة
+Audio usage ¦ Audiogebruik ¦ استخدام الصوت
+Clear audio timestamps ¦ Wis audiotijdstempels ¦ مسح طوابع وقت الصوت
+Transcript as ¦ Transcript als ¦ النص المكتوب كـ
+Plain text ¦ Gewone tekst ¦ نص عادي
+Times ¦ Tijden ¦ الأوقات
+Speaker names ¦ Namen sprekers ¦ أسماء المتحدثين
+Audio ¦ Audio ¦ الصوت
+Export audio only ¦ Exporteer alleen audio ¦ تصدير الصوت فقط
+M4A · 38 MB ¦ M4A · 38 MB ¦ ‏M4A · ‏38 م.ب
+Export with transcript ¦ Exporteer met transcript ¦ تصدير مع النص المكتوب
+M4A and the transcript in one folder ¦ M4A en het transcript in één map ¦ ‏M4A والنص المكتوب في مجلد واحد
+How many people speak ¦ Hoeveel mensen spreken ¦ كم شخصًا يتحدث
+Name this speaker ¦ Geef deze spreker een naam ¦ سمِّ هذا المتحدث
+Speaker name ¦ Naam spreker ¦ اسم المتحدث
+People in this recording ¦ Mensen in deze opname ¦ الأشخاص في هذا التسجيل
+Name Lena ¦ Noem Lena ¦ تسمية Lena
+Recording name ¦ Naam opname ¦ اسم التسجيل
+Delete recording only ¦ Verwijder alleen opname ¦ حذف التسجيل فقط
+Delete recording and time stamps ¦ Verwijder opname en tijdstempels ¦ حذف التسجيل وطوابع الوقت
+Clear audio timestamps? ¦ Audiotijdstempels wissen? ¦ مسح طوابع وقت الصوت؟
+All notebooks ¦ Alle notitieboeken ¦ كل الدفاتر
+No recordings left in this notebook ¦ Geen opnamen meer in dit notitieboek ¦ لا تسجيلات متبقية في هذا الدفتر
+Timestamps ¦ Tijdstempels ¦ طوابع الوقت
+Timestamps cleared ¦ Tijdstempels gewist ¦ مُسحت طوابع الوقت
+Ink here no longer plays audio ¦ Inkt hier speelt geen audio meer ¦ لم يعد الحبر هنا يشغّل الصوت
+Recordings and ink stay ¦ Opnamen en inkt blijven ¦ تبقى التسجيلات والحبر
+By notebook ¦ Per notitieboek ¦ حسب الدفتر
+23 voice notes in 4 conversations ¦ 23 spraaknotities in 4 gesprekken ¦ 23 ملاحظة صوتية في 4 محادثات
+Recordings are AAC, 48 kHz mono. ¦ Opnamen zijn AAC, 48 kHz mono. ¦ التسجيلات بصيغة AAC، ‏48 ك.هرتز أحادية.
+Clean up ¦ Ruim op ¦ تنظيف
+Check recordings ¦ Controleer opnamen ¦ فحص التسجيلات
+Repairs recordings cut off by a crash ¦ Herstelt opnamen die door een crash zijn afgebroken ¦ يصلح التسجيلات المنقطعة بسبب عطل
+Checked 8 recordings ¦ 8 opnamen gecontroleerd ¦ فُحصت 8 تسجيلات
+2 leftover pieces removed · 3.1 MB freed. ¦ 2 restanten verwijderd · 3,1 MB vrij. ¦ أُزيلت قطعتان متبقيتان · تحرّر 3.1 م.ب.
+Inkstead also does this when it starts after a crash. ¦ Inkstead doet dit ook bij starten na een crash. ¦ يفعل Inkstead هذا أيضًا عند التشغيل بعد عطل.
+Moments ¦ Momenten ¦ اللحظات
+Add a label ¦ Voeg een label toe ¦ إضافة تسمية
+From the transcript ¦ Uit het transcript ¦ من النص المكتوب
+Summarizing… ¦ Samenvatten… ¦ التلخيص…
+Add to the note ¦ Voeg toe aan de notitie ¦ إضافة إلى الملاحظة
+Answers come from the transcript, also while you record. ¦ Antwoorden komen uit het transcript, ook tijdens opnemen. ¦ تأتي الإجابات من النص المكتوب، حتى أثناء التسجيل.
+Ask a question ¦ Stel een vraag ¦ اطرح سؤالًا
+Play from 0:18 ¦ Speel vanaf 0:18 ¦ التشغيل من 0:18
+The question is kept in the transcript file. ¦ De vraag blijft in het transcriptbestand. ¦ يُحفظ السؤال في ملف النص المكتوب.
+Not enough memory ¦ Niet genoeg geheugen ¦ لا ذاكرة كافية
+Cancel this recording? ¦ Deze opname annuleren? ¦ إلغاء هذا التسجيل؟
+The audio recorded so far is discarded. ¦ De audio tot nu toe wordt weggegooid. ¦ يُتجاهل الصوت المسجّل حتى الآن.
+Keep recording ¦ Blijf opnemen ¦ متابعة التسجيل
+Name this moment ¦ Geef dit moment een naam ¦ سمِّ هذه اللحظة
+Moment name ¦ Naam moment ¦ اسم اللحظة
+Booking ¦ Reservering ¦ الحجز
+Built-in microphone ¦ Ingebouwde microfoon ¦ الميكروفون المدمج
+USB microphone ¦ USB-microfoon ¦ ميكروفون USB
+Microphone access is off ¦ Microfoontoegang staat uit ¦ الوصول إلى الميكروفون متوقف
+What do you want to do? ¦ Wat wil je doen? ¦ ماذا تريد أن تفعل؟
+Add to Recordings ¦ Voeg toe aan Opnamen ¦ إضافة إلى التسجيلات
+Transcribed on this device, then searchable ¦ Uitgeschreven op dit apparaat, daarna doorzoekbaar ¦ يُفرّغ على هذا الجهاز ثم يصبح قابلًا للبحث
+Write along in a notebook ¦ Schrijf mee in een notitieboek ¦ اكتب معه في دفتر
+Play it and take notes. Your ink gets its times. ¦ Speel af en maak notities. Je inkt krijgt de tijden. ¦ شغّله ودوّن. يأخذ حبرك أوقاته.
+Write along in ¦ Schrijf mee in ¦ الكتابة معه في
+New page after page 3 ¦ Nieuwe pagina na pagina 3 ¦ صفحة جديدة بعد الصفحة 3
+New page at the end ¦ Nieuwe pagina aan het eind ¦ صفحة جديدة في النهاية
+Recent files ¦ Recente bestanden ¦ الملفات الأخيرة
+M4A and ADTS AAC files. ¦ M4A- en ADTS AAC-bestanden. ¦ ملفات M4A وADTS AAC.
+Yesterday 16:20 ¦ Gisteren 16:20 ¦ أمس 16:20
+Yesterday 16:24 ¦ Gisteren 16:24 ¦ أمس 16:24
+Voice note discarded ¦ Spraaknotitie weggegooid ¦ تُجوهلت الملاحظة الصوتية
+Transcribing again with Accurate ¦ Opnieuw uitschrijven met Nauwkeurig ¦ إعادة التفريغ بـ «دقيق»
+Transcribing again in German ¦ Opnieuw uitschrijven in het Duits ¦ إعادة التفريغ بالألمانية
+Transcribing again ¦ Opnieuw uitschrijven ¦ إعادة التفريغ
+Saved. Transcribing on this device. ¦ Bewaard. Uitschrijven op dit apparaat. ¦ حُفظ. التفريغ على هذا الجهاز.
+Voice note ¦ Spraaknotitie ¦ ملاحظة صوتية
+No voice notes yet ¦ Nog geen spraaknotities ¦ لا ملاحظات صوتية بعد
+Transcribed in German ¦ Uitgeschreven in het Duits ¦ فُرّغ بالألمانية
+Transcribed with Accurate ¦ Uitgeschreven met Nauwkeurig ¦ فُرّغ بـ «دقيق»
+Your recording goes first ¦ Je opname gaat eerst ¦ تسجيلك أولًا
+Running 42 % ¦ Bezig 42 % ¦ قيد التشغيل 42 %
+Paused while the iPad cools down ¦ Gepauzeerd tot de iPad is afgekoeld ¦ متوقف مؤقتًا حتى يبرد الـ iPad
+English · Standard · 2 speakers ¦ Engels · Standaard · 2 sprekers ¦ الإنجليزية · قياسي · متحدثان
+Queued ¦ In wachtrij ¦ في الانتظار
+Starts after Interview.m4a ¦ Begint na Interview.m4a ¦ يبدأ بعد Interview.m4a
+Needs a speech model for German ¦ Heeft een spraakmodel voor Duits nodig ¦ يحتاج نموذج كلام للألمانية
+Nothing to transcribe ¦ Niets uit te schrijven ¦ لا شيء للتفريغ
+Failed ¦ Mislukt ¦ فشل
+Queued again ¦ Weer in wachtrij ¦ في الانتظار مجددًا
+The audio file is damaged ¦ Het audiobestand is beschadigd ¦ ملف الصوت تالف
+Fast ¦ Snel ¦ سريع
+Very accurate ¦ Heel nauwkeurig ¦ دقيق جدًا
+English-only ¦ Alleen Engels ¦ الإنجليزية فقط
+Standard updated ¦ Standaard bijgewerkt ¦ حُدّث القياسي
+Text copied ¦ Tekst gekopieerd ¦ نُسخ النص
+Voice note deleted. The audio is in Trash. ¦ Spraaknotitie verwijderd. De audio staat in de prullenmand. ¦ حُذفت الملاحظة الصوتية. الصوت في المهملات.
+Added at the end of Thesis outline ¦ Toegevoegd aan het eind van Thesis outline ¦ أُضيف في نهاية Thesis outline
+Added at the end of Lecture 14 — Thermodynamics ¦ Toegevoegd aan het eind van Lecture 14 — Thermodynamics ¦ أُضيف في نهاية Lecture 14 — Thermodynamics
+New note “Voice note 10 Dec” created ¦ Nieuwe notitie “Spraaknotitie 10 dec” gemaakt ¦ أُنشئت ملاحظة جديدة «ملاحظة صوتية 10 ديسمبر»
+Transcript saved ¦ Transcript bewaard ¦ حُفظ النص المكتوب
+Write along is off ¦ Meeschrijven is uit ¦ الكتابة المصاحبة متوقفة
+Write along: new ink gets this recording’s times ¦ Meeschrijven: nieuwe inkt krijgt de tijden van deze opname ¦ الكتابة المصاحبة: يأخذ الحبر الجديد أوقات هذا التسجيل
+Speaker named Lena in the whole transcript ¦ Spreker heet Lena in het hele transcript ¦ سُمّي المتحدث Lena في النص كله
+Identifying speakers. This runs on this device. ¦ Sprekers herkennen. Dit draait op dit apparaat. ¦ التعرّف على المتحدثين. يعمل على هذا الجهاز.
+Transcript copied ¦ Transcript gekopieerd ¦ نُسخ النص المكتوب
+Recording renamed ¦ Opname hernoemd ¦ أُعيدت تسمية التسجيل
+Recording and its time stamps deleted ¦ Opname en tijdstempels verwijderd ¦ حُذف التسجيل وطوابع وقته
+Recording deleted. The ink keeps its place. ¦ Opname verwijderd. De inkt blijft staan. ¦ حُذف التسجيل. يبقى الحبر مكانه.
+0:13 clip added to Thermodynamics ¦ Fragment van 0:13 toegevoegd aan Thermodynamics ¦ أُضيف مقطع 0:13 إلى Thermodynamics
+Importing Interview.m4a. It joins the transcription queue. ¦ Interview.m4a importeren. Het gaat in de uitschrijfwachtrij. ¦ استيراد Interview.m4a. ينضم إلى قائمة التفريغ.
+Playing from 0:18 ¦ Speelt vanaf 0:18 ¦ التشغيل من 0:18
+Recording cancelled ¦ Opname geannuleerd ¦ أُلغي التسجيل
+Using the built-in microphone ¦ Ingebouwde microfoon in gebruik ¦ استخدام الميكروفون المدمج
+Switched to AirPods Pro. Recording continues. ¦ Gewisseld naar AirPods Pro. Opname loopt door. ¦ تحوّل إلى AirPods Pro. يستمر التسجيل.
+Switched to USB microphone. Recording continues. ¦ Gewisseld naar USB-microfoon. Opname loopt door. ¦ تحوّل إلى ميكروفون USB. يستمر التسجيل.
+Model ready. Waiting recordings are queued. ¦ Model klaar. Wachtende opnamen staan in de rij. ¦ النموذج جاهز. التسجيلات المنتظرة في القائمة.
+Imported now ¦ Nu geïmporteerd ¦ استورد الآن
+Press play and write along ¦ Druk op afspelen en schrijf mee ¦ اضغط تشغيل واكتب معه
+Moment labels saved ¦ Momentlabels bewaard ¦ حُفظت تسميات اللحظات
+Audio timestamps cleared ¦ Audiotijdstempels gewist ¦ مُسحت طوابع وقت الصوت
+Shape text ¦ Vormtekst ¦ نص الشكل
+Label ¦ Label ¦ تسمية
+An empty board ¦ Een leeg bord ¦ سبورة فارغة
+Add a sticky note, a shape or write anywhere. ¦ Voeg een notitieblaadje of vorm toe, of schrijf waar je wilt. ¦ أضف ملاحظة لاصقة أو شكلًا أو اكتب في أي مكان.
+Pinch to zoom, drag to move around. ¦ Knijp om te zoomen, sleep om te bewegen. ¦ اقرص للتكبير واسحب للتنقل.
+Board tools ¦ Bordtools ¦ أدوات السبورة
+Select and move ¦ Selecteer en verplaats ¦ تحديد ونقل
+Add text, frame or photo ¦ Voeg tekst, kader of foto toe ¦ إضافة نص أو إطار أو صورة
+Minimap: tap to jump ¦ Minikaart: tik om te springen ¦ الخريطة المصغرة: اضغط للانتقال
+Zoom options ¦ Zoomopties ¦ خيارات التكبير
+Connect to another note ¦ Verbind met een ander blaadje ¦ ربط بملاحظة أخرى
+More for this note ¦ Meer voor dit blaadje ¦ المزيد لهذه الملاحظة
+Straight ¦ Recht ¦ مستقيم
+Elbow ¦ Haaks ¦ بزاوية
+Curved ¦ Gebogen ¦ منحنٍ
+yes ¦ ja ¦ نعم
+no ¦ nee ¦ لا
+Remove label ¦ Verwijder label ¦ إزالة التسمية
+Delete connector ¦ Verwijder verbinding ¦ حذف الموصل
+Copy link to this note ¦ Kopieer link naar dit blaadje ¦ نسخ رابط هذه الملاحظة
+Copy board as Mermaid ¦ Kopieer bord als Mermaid ¦ نسخ السبورة كـ Mermaid
+Clear the board ¦ Wis het bord ¦ مسح السبورة
+Sticky note colour ¦ Kleur notitieblaadje ¦ لون الملاحظة اللاصقة
+New connectors ¦ Nieuwe verbindingen ¦ الموصلات الجديدة
+Export board ¦ Exporteer bord ¦ تصدير السبورة
+PNG image ¦ PNG-afbeelding ¦ صورة PNG
+Area ¦ Gebied ¦ المنطقة
+Whole board ¦ Hele bord ¦ السبورة كلها
+This view ¦ Deze weergave ¦ هذا العرض
+Include background ¦ Met achtergrond ¦ تضمين الخلفية
+Clear the whole board? ¦ Het hele bord wissen? ¦ مسح السبورة كلها؟
+Removes every note, shape and stroke. Undo brings them back. ¦ Verwijdert elk blaadje, elke vorm en streek. Herstel zet ze terug. ¦ يزيل كل ملاحظة وشكل وخط. التراجع يعيدها.
+Deleted. Undo brings it back. ¦ Verwijderd. Herstel zet het terug. ¦ حُذف. التراجع يعيده.
+Empty board ¦ Leeg bord ¦ سبورة فارغة
+Tap the board to add text ¦ Tik op het bord om tekst toe te voegen ¦ اضغط السبورة لإضافة نص
+Tap the board to add a frame ¦ Tik op het bord om een kader toe te voegen ¦ اضغط السبورة لإضافة إطار
+Tap the board to place a photo ¦ Tik op het bord om een foto te plaatsen ¦ اضغط السبورة لوضع صورة
+Now tap the second note ¦ Tik nu op het tweede blaadje ¦ اضغط الآن الملاحظة الثانية
+Locked in place. Unlock from the same menu. ¦ Vastgezet. Maak los via hetzelfde menu. ¦ ثُبّت. ألغِ التثبيت من القائمة نفسها.
+Link copied to this note ¦ Link naar dit blaadje gekopieerd ¦ نُسخ رابط هذه الملاحظة
+Added as a whiteboard page to Lecture 14 ¦ Toegevoegd als whiteboardpagina aan Lecture 14 ¦ أُضيفت كصفحة سبورة إلى Lecture 14
+Version history: Today 9:41, Fri 16:20, Thu 11:05 ¦ Versiegeschiedenis: vandaag 9:41, vr 16:20, do 11:05 ¦ سجل النسخ: اليوم 9:41، الجمعة 16:20، الخميس 11:05
+Board unlocked ¦ Bord ontgrendeld ¦ فُتح قفل السبورة
+Board locked: you can pan and zoom, not edit ¦ Bord vergrendeld: schuiven en zoomen, niet bewerken ¦ السبورة مقفلة: يمكنك التحريك والتكبير لا التعديل
+Board cleared. Undo brings it back. ¦ Bord gewist. Herstel zet het terug. ¦ مُسحت السبورة. التراجع يعيدها.
+The key stays in the Keychain on this iPhone only. ¦ De sleutel blijft alleen in de sleutelhanger op deze iPhone. ¦ يبقى المفتاح في سلسلة المفاتيح على هذا الـ iPhone فقط.
+Keep it somewhere other than this iPhone. ¦ Bewaar het ergens anders dan op deze iPhone. ¦ احفظه في مكان غير هذا الـ iPhone.
+Details ¦ Details ¦ التفاصيل
+All pens and tools ¦ Alle pennen en tools ¦ كل الأقلام والأدوات
+Audio on this iPhone ¦ Audio op deze iPhone ¦ الصوت على هذا الـ iPhone
+This leaves your iPad: ¦ Dit verlaat je iPad: ¦ هذا يغادر الـ iPad:
+AI is on · runs on this iPad ¦ AI staat aan · draait op deze iPad ¦ الذكاء الاصطناعي مفعّل · يعمل على هذا الـ iPad
+Runs on the system model · stays on this iPad ¦ Draait op het systeemmodel · blijft op deze iPad ¦ يعمل بنموذج النظام · يبقى على هذا الـ iPad
+Summary of Lecture 14 (stayed on this iPad) ¦ Samenvatting van Lecture 14 (bleef op deze iPad) ¦ ملخص Lecture 14 (بقي على هذا الـ iPad)
+Deselect ¦ Deselecteer ¦ إلغاء التحديد
+Ink notes ¦ Inktnotities ¦ ملاحظات الحبر
+Enter iPad passcode ¦ Voer iPad-toegangscode in ¦ أدخل رمز دخول الـ iPad
+Only this iPad. Change it in Settings. ¦ Alleen deze iPad. Wijzig het in Instellingen. ¦ هذا الـ iPad فقط. غيّره في الإعدادات.
+All notes, 48, selected ¦ Alle notities, 48, geselecteerd ¦ كل الملاحظات، 48، محددة
+Choose a database view ¦ Kies een databaseweergave ¦ اختيار عرض قاعدة بيانات
+Prototype: drop a PDF on the library ¦ Prototype: sleep een PDF naar de bibliotheek ¦ نموذج أولي: أفلت ملف PDF على المكتبة
+9 items · in Physics 201 ¦ 9 onderdelen · in Physics 201 ¦ 9 عناصر · في Physics 201
+Empty · in All notes ¦ Leeg · in Alle notities ¦ فارغ · في كل الملاحظات
+Show as grid or list ¦ Toon als raster of lijst ¦ العرض كشبكة أو قائمة
+Open in New Window ¦ Open in nieuw venster ¦ فتح في نافذة جديدة
+Open in split view ¦ Open in Split View ¦ فتح في العرض المقسّم
+Picture in picture ¦ Beeld-in-beeld ¦ صورة داخل صورة
+Move to a new window ¦ Verplaats naar een nieuw venster ¦ نقل إلى نافذة جديدة
+Width of the left side ¦ Breedte van de linkerkant ¦ عرض الجانب الأيسر
+Floats over the other tabs. Drag it to a corner. ¦ Zweeft boven de andere tabbladen. Sleep het naar een hoek. ¦ يطفو فوق علامات التبويب الأخرى. اسحبه إلى زاوية.
+Stop floating ¦ Stop zweven ¦ إيقاف الطفو
+Window 2 ¦ Venster 2 ¦ النافذة 2
+Split view closed ¦ Split View gesloten ¦ أُغلق العرض المقسّم
+Back in the tab row ¦ Terug in de tabbladrij ¦ عاد إلى صف علامات التبويب
+Window closed and forgotten ¦ Venster gesloten en vergeten ¦ أُغلقت النافذة ونُسيت
+All open notes ¦ Alle open notities ¦ كل الملاحظات المفتوحة
+View: Live, Source or Reading ¦ Weergave: Live, Bron of Lezen ¦ العرض: حي أو مصدر أو قراءة
+Line width ¦ Regelbreedte ¦ عرض السطر
+Readable ¦ Leesbaar ¦ مقروء
+Local model on this iPad · nothing leaves it. ¦ Lokaal model op deze iPad · er gaat niets weg. ¦ نموذج محلي على هذا الـ iPad · لا شيء يغادره.
+Bookmark this page ¦ Zet bladwijzer op deze pagina ¦ وضع إشارة مرجعية على هذه الصفحة
+Insert ¦ Voeg in ¦ إدراج
+Inspector: pen, page and info ¦ Inspecteur: pen, pagina en info ¦ المفتش: القلم والصفحة والمعلومات
+Leave focus mode ¦ Verlaat focusmodus ¦ الخروج من وضع التركيز
+Document panel ¦ Documentpaneel ¦ لوحة المستند
+Close panel ¦ Sluit paneel ¦ إغلاق اللوحة
+Ask AI about the lecture so far ¦ Vraag AI over het college tot nu toe ¦ اسأل الذكاء الاصطناعي عن المحاضرة حتى الآن
+Reading. Pens are off; swipe to turn pages. ¦ Lezen. Pennen staan uit; veeg om te bladeren. ¦ القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.
+Side ¦ Zijkant ¦ الجانب
+Strike ¦ Doorhalen ¦ شطب
+Read or write ¦ Lezen of schrijven ¦ قراءة أو كتابة
+Extra margin ¦ Extra marge ¦ هامش إضافي
+Extra margin for ink ¦ Extra marge voor inkt ¦ هامش إضافي للحبر
+Widen the page on the right ¦ Verbreed de pagina rechts ¦ توسيع الصفحة من اليمين
+NOTE SIDE BY SIDE ¦ NOTITIE ERNAAST ¦ ملاحظة جنبًا إلى جنب
+Close side by side ¦ Sluit naast elkaar ¦ إغلاق العرض جنبًا إلى جنب
+Note side by side ¦ Notitie ernaast ¦ ملاحظة جنبًا إلى جنب
+Narrower ¦ Smaller ¦ أضيق
+Wider ¦ Breder ¦ أعرض
+All pages ¦ Alle pagina's ¦ كل الصفحات
+Remove the margin ¦ Verwijder de marge ¦ إزالة الهامش
+Greyscale ¦ Grijstinten ¦ تدرج رمادي
+Black and white ¦ Zwart-wit ¦ أبيض وأسود
+Use for all pages ¦ Gebruik voor alle pagina's ¦ استخدامه لكل الصفحات
+Search, selected ¦ Zoek, geselecteerd ¦ البحث، محدد
+Speech models on this iPad ¦ Spraakmodellen op deze iPad ¦ نماذج الكلام على هذا الـ iPad
+Uses a small embedding model on this iPad. ¦ Gebruikt een klein embeddingmodel op deze iPad. ¦ يستخدم نموذج تضمين صغيرًا على هذا الـ iPad.
+What leaves this iPad ¦ Wat deze iPad verlaat ¦ ما يغادر هذا الـ iPad
+Notifications are allowed in iPadOS Settings. ¦ Meldingen worden toegestaan in iPadOS-instellingen. ¦ يُسمح بالإشعارات في إعدادات iPadOS.
+Files › On My iPad › Inkstead · 1.42 GB ¦ Bestanden › Op mijn iPad › Inkstead · 1,42 GB ¦ الملفات › على الـ iPad › Inkstead · ‏1.42 غ.ب
+iPadOS · writing now ¦ iPadOS · schrijft nu ¦ ‏iPadOS · يكتب الآن
+Sam’s iPhone ¦ iPhone van Sam ¦ ‏iPhone لدى Sam
+Library on this iPad ¦ Bibliotheek op deze iPad ¦ المكتبة على هذا الـ iPad
+Checked · 2 changes from Sam’s iPhone merged ¦ Gecontroleerd · 2 wijzigingen van iPhone van Sam samengevoegd ¦ فُحص · دُمج تغييران من iPhone لدى Sam
+Slide controls ¦ Diaregelaars ¦ عناصر تحكم الشرائح
+Study, 23, selected ¦ Studie, 23, geselecteerd ¦ الدراسة، 23، محددة
+31 cards tomorrow ¦ 31 kaarten morgen ¦ 31 بطاقة غدًا
+Coming back soon ¦ Komt binnenkort terug ¦ تعود قريبًا
+Back to Study ¦ Terug naar Studie ¦ العودة إلى الدراسة
+4:32 left ¦ Nog 4:32 ¦ بقي 4:32
+Sync status: Offline · 3 changes waiting ¦ Synchronisatie: offline · 3 wijzigingen wachten ¦ حالة المزامنة: غير متصل · 3 تغييرات منتظرة
+Sync status: Syncing · 3 changes ¦ Synchronisatie: bezig · 3 wijzigingen ¦ حالة المزامنة: جارية · 3 تغييرات
+Key kept in the Keychain on this iPad only ¦ Sleutel alleen in de sleutelhanger op deze iPad ¦ المفتاح في سلسلة المفاتيح على هذا الـ iPad فقط
+Turn off sync on this iPad… ¦ Zet sync uit op deze iPad… ¦ إيقاف المزامنة على هذا الـ iPad…
+This iPad 9:02 · iCloud Drive copy 8:58 ¦ Deze iPad 9:02 · iCloud Drive-kopie 8:58 ¦ هذا الـ iPad ‏9:02 · نسخة iCloud Drive ‏8:58
+Open Inkstead on Sam's iPhone ¦ Open Inkstead op iPhone van Sam ¦ افتح Inkstead على iPhone لدى Sam
+It will ask you to approve this iPad. Check that it shows: ¦ Het vraagt om deze iPad goed te keuren. Controleer of het toont: ¦ سيطلب الموافقة على هذا الـ iPad. تحقّق من أنه يعرض:
+3 changes waiting on this iPad ¦ 3 wijzigingen wachten op deze iPad ¦ 3 تغييرات منتظرة على هذا الـ iPad
+Turn off sync on this iPad? ¦ Sync uitzetten op deze iPad? ¦ إيقاف المزامنة على هذا الـ iPad؟
+Tasks, 7, selected ¦ Taken, 7, geselecteerd ¦ المهام، 7، محددة
+Task details ¦ Taakdetails ¦ تفاصيل المهمة
+Voice notes, 4, selected ¦ Spraaknotities, 4, geselecteerd ¦ الملاحظات الصوتية، 4، محددة
+iPad Microphone ¦ iPad-microfoon ¦ ميكروفون الـ iPad
+Only the model on this iPhone. External engines never. ¦ Alleen het model op deze iPhone. Nooit externe engines. ¦ النموذج على هذا الـ iPhone فقط. لا محركات خارجية أبدًا.
+Stayed on this iPhone ¦ Bleef op deze iPhone ¦ بقي على هذا الـ iPhone
+This leaves your iPhone: ¦ Dit verlaat je iPhone: ¦ هذا يغادر الـ iPhone:
+AI is on · runs on this iPhone ¦ AI staat aan · draait op deze iPhone ¦ الذكاء الاصطناعي مفعّل · يعمل على هذا الـ iPhone
+Runs on the system model · stays on this iPhone ¦ Draait op het systeemmodel · blijft op deze iPhone ¦ يعمل بنموذج النظام · يبقى على هذا الـ iPhone
+Summary of Lecture 14 (stayed on this iPhone) ¦ Samenvatting van Lecture 14 (bleef op deze iPhone) ¦ ملخص Lecture 14 (بقي على هذا الـ iPhone)
+Enter iPhone passcode ¦ Voer iPhone-toegangscode in ¦ أدخل رمز دخول الـ iPhone
+Only this iPhone. Change it in Settings. ¦ Alleen deze iPhone. Wijzig het in Instellingen. ¦ هذا الـ iPhone فقط. غيّره في الإعدادات.
+Merge ¦ Voeg samen ¦ دمج
+Share folder ¦ Deel map ¦ مشاركة المجلد
+Empty folder ¦ Lege map ¦ مجلد فارغ
+Switch note ¦ Wissel notitie ¦ تبديل الملاحظة
+Linked ¦ Gekoppeld ¦ مرتبطة
+Full screen ¦ Schermvullend ¦ ملء الشاشة
+Section “This week” changed ¦ Sectie “This week” gewijzigd ¦ تغيّر القسم «This week»
+Since this view was made yesterday ¦ Sinds deze weergave gisteren is gemaakt ¦ منذ إنشاء هذا العرض أمس
+Update ¦ Werk bij ¦ تحديث
+Make tasks from action items ¦ Maak taken van actiepunten ¦ إنشاء مهام من بنود العمل
+Copy to note as callout ¦ Kopieer naar notitie als kader ¦ نسخ إلى الملاحظة كوسيلة شرح
+Add a web page as a source ¦ Voeg een webpagina toe als bron ¦ إضافة صفحة ويب كمصدر
+Sources ¦ Bronnen ¦ المصادر
+Keep views up to date ¦ Houd weergaven bij ¦ إبقاء العروض محدّثة
+Views update when the note changes ¦ Weergaven werken mee als de notitie verandert ¦ تتحدث العروض عند تغيّر الملاحظة
+Default views for new notes ¦ Standaardweergaven voor nieuwe notities ¦ العروض الافتراضية للملاحظات الجديدة
+Overview and Key points ¦ Overzicht en Kernpunten ¦ النظرة العامة والنقاط الرئيسية
+Passages per question ¦ Passages per vraag ¦ المقاطع لكل سؤال
+I could not find that in this note. ¦ Dat kon ik niet vinden in deze notitie. ¦ لم أجد ذلك في هذه الملاحظة.
+Local model on this iPhone · nothing leaves it. ¦ Lokaal model op deze iPhone · er gaat niets weg. ¦ نموذج محلي على هذا الـ iPhone · لا شيء يغادره.
+Move the box ¦ Verplaats het vak ¦ نقل المربع
+Next line ¦ Volgende regel ¦ السطر التالي
+Close zoom window ¦ Sluit zoomvenster ¦ إغلاق نافذة التكبير
+Reading. Pens are off. ¦ Lezen. Pennen staan uit. ¦ القراءة. الأقلام متوقفة.
+Look ¦ Uiterlijk ¦ المظهر
+Notebook info ¦ Info notitieboek ¦ معلومات الدفتر
+Grey ¦ Grijs ¦ رمادي
+B&W ¦ Z/W ¦ أ/أ
+Use for all ¦ Voor alle ¦ للكل
+Speech models on this iPhone ¦ Spraakmodellen op deze iPhone ¦ نماذج الكلام على هذا الـ iPhone
+Uses a small embedding model on this iPhone. ¦ Gebruikt een klein embeddingmodel op deze iPhone. ¦ يستخدم نموذج تضمين صغيرًا على هذا الـ iPhone.
+What leaves this iPhone ¦ Wat deze iPhone verlaat ¦ ما يغادر هذا الـ iPhone
+Notifications are allowed in iOS Settings. ¦ Meldingen worden toegestaan in iOS-instellingen. ¦ يُسمح بالإشعارات في إعدادات iOS.
+Files › On My iPhone › Inkstead · 1.42 GB ¦ Bestanden › Op mijn iPhone › Inkstead · 1,42 GB ¦ الملفات › على الـ iPhone › Inkstead · ‏1.42 غ.ب
+iOS · writing now ¦ iOS · schrijft nu ¦ ‏iOS · يكتب الآن
+Sam’s iPad ¦ iPad van Sam ¦ ‏iPad لدى Sam
+Library on this iPhone ¦ Bibliotheek op deze iPhone ¦ المكتبة على هذا الـ iPhone
+Checked · 2 changes from Sam’s iPad merged ¦ Gecontroleerd · 2 wijzigingen van iPad van Sam samengevoegd ¦ فُحص · دُمج تغييران من iPad لدى Sam
+Slide options ¦ Dia-opties ¦ خيارات الشريحة
+Study, selected ¦ Studie, geselecteerd ¦ الدراسة، محددة
+Focus · notifications wait ¦ Focus · meldingen wachten ¦ تركيز · الإشعارات منتظرة
+31 tomorrow ¦ 31 morgen ¦ 31 غدًا
+Back soon ¦ Zo terug ¦ تعود قريبًا
+Lecture 14 · page 3 ¦ Lecture 14 · pagina 3 ¦ ‏Lecture 14 · الصفحة 3
+Key kept in the Keychain on this iPhone only ¦ Sleutel alleen in de sleutelhanger op deze iPhone ¦ المفتاح في سلسلة المفاتيح على هذا الـ iPhone فقط
+Turn off sync on this iPhone… ¦ Zet sync uit op deze iPhone… ¦ إيقاف المزامنة على هذا الـ iPhone…
+Sync status ¦ Synchronisatie ¦ حالة المزامنة
+This iPhone 9:02 · iCloud Drive copy 8:58 ¦ Deze iPhone 9:02 · iCloud Drive-kopie 8:58 ¦ هذا الـ iPhone ‏9:02 · نسخة iCloud Drive ‏8:58
+Open Inkstead on Sam's iPad Air ¦ Open Inkstead op iPad Air van Sam ¦ افتح Inkstead على iPad Air لدى Sam
+It will ask you to approve this iPhone. Check that it shows: ¦ Het vraagt om deze iPhone goed te keuren. Controleer of het toont: ¦ سيطلب الموافقة على هذا الـ iPhone. تحقّق من أنه يعرض:
+3 changes waiting on this iPhone ¦ 3 wijzigingen wachten op deze iPhone ¦ 3 تغييرات منتظرة على هذا الـ iPhone
+Turn off sync on this iPhone? ¦ Sync uitzetten op deze iPhone? ¦ إيقاف المزامنة على هذا الـ iPhone؟
+Tasks, selected ¦ Taken, geselecteerd ¦ المهام، محددة
+Voice, selected ¦ Spraak, geselecteerd ¦ الصوت، محدد
+iPhone Microphone ¦ iPhone-microfoon ¦ ميكروفون الـ iPhone
+Orange ¦ Oranje ¦ برتقالي
+Purple ¦ Paars ¦ بنفسجي

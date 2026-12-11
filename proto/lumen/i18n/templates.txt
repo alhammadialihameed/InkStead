@@ -1,0 +1,91 @@
+Reading {0} notes on this iPad…
+{0} · Lecture 14 — Thermodynamics
+Recording {0}
+Notes changed after {0} move to Trash.
+Tip {0} of 6
+Open “{0}”
+Backup from {0}
+{0} items are deleted for good on all your devices.
+Every note with {0} is updated, in the files too.
+Importing in the background · {0}
+Linked mentions · {0}
+Unlinked mentions · {0}
+{0} is replaced by the tag you pick, in every note.
+Today’s note is named “{0}”.
+No {0} in All notes yet.
+{0} selected
+Open “{0}” as
+Page 3 · {0}
+Move {0} items to Trash?
+Left side {0} of the width
+Page 3 goes back to {0}. The current page stays in the history, and the change syncs like any edit.
+24 pages · text you can search · into {0}
+Drop to add to {0}
+Editor: {0}
+{0} pt
+Changes against now · {0}
+The note goes back to {0}. The current text stays in the history, and the restore syncs to your other devices.
+Waiting to be saved ({0})
+From “{0}”. Check the questions before you keep them.
+The draft is saved as “{0} quiz.md” next to the note. Study lists it under Quiz.
+{0} questions · Study › Quiz › From a note
+Save “{0}” as a recording
+Used whenever Listen reads {0} text.
+3 notes link to “{0}”. Update them to the new name?
+Delete “{0}”?
+Erase all highlights · {0}
+Hold to shape: {0}
+Drag the ruler with two fingers · {0}
+Pressure curve · {0}
+Held finger · {0}
+Page {0} only. Every page keeps its own versions.
+Deleted {0}
+Removes all your ink on page {0}. Undo brings it back.
+Delete page {0}?
+38, plus {0} of yours
+No results for “{0}”
+Did you mean “{0}”?
+{0} on the right, for ink
+Page {0}
+{0} · drag corners to crop
+Saved “{0}”
+Save {0}
+Discard {0}?
+{0} mm
+{0} tokens
+Making {0}…
+Split: {0}
+Slide {0} of {1}
+{0} of 40 cards
+Streak of {0} days
+{0} days
+Reviews · {0}
+Organic chemistry · {0}
+You wrote “{0}”
+Quiz · {0} · {1} of {2}
+Quiz · {0}
+Draft · {0}
+Last sync {0} · end-to-end encrypted
+Code works for {0}
+Last sync {0}
+Remove {0}?
+Which is word {0}?
+todo.txt · {0}
+Transcribing on this device · {0}
+{0} is in the transcription queue. Writing along works now.
+Ink in {0} stops linking to its recordings. The recordings and the ink stay.
+Clip {0} – 0:13 later
+From page {0} · Ava (English) · 1×
+Text size {0}
+PAGE {0}
+Reading {0} notes on this iPhone…
+Around {0}
+{0} linked · {1} unlinked
+Linked mentions ({0})
+Unlinked mentions ({0})
+{0} of at most 300 notes. Tags and folders filter in the full graph.
+Live math · {0}
+{0} of {1}
+{0} of 40
+Quiz · {0} of {1}
+{0} open, from 6 notes and files

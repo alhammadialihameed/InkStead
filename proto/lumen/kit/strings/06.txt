@@ -1,0 +1,215 @@
+# Places shared chrome: sidebar, week strip, status words
+My library ¦ Bibliotheek ¦ مكتبتي
+Study ¦ Leren ¦ المذاكرة
+Tasks ¦ Taken ¦ المهام
+Synced ¦ Gesynchroniseerd ¦ متزامن
+Up to date · 3 devices ¦ Actueel · 3 apparaten ¦ محدّث · 3 أجهزة
+Voice ¦ Spraak ¦ الصوت
+Notebook ¦ Notitieboek ¦ دفتر
+Knowledge ¦ Kennis ¦ المعرفة
+Inbox ¦ Inbox ¦ الوارد
+Light ¦ Licht ¦ فاتح
+Dark ¦ Donker ¦ داكن
+Automatic ¦ Automatisch ¦ تلقائي
+Off ¦ Uit ¦ إيقاف
+Offline ¦ Offline ¦ غير متصل
+Yesterday ¦ Gisteren ¦ أمس
+Same Wi-Fi ¦ Zelfde wifi ¦ شبكة Wi-Fi نفسها
+Devices on this network sync directly ¦ Apparaten op dit netwerk synchroniseren rechtstreeks ¦ الأجهزة على هذه الشبكة تتزامن مباشرة
+A folder in iCloud Drive ¦ Een map in iCloud Drive ¦ مجلد في iCloud Drive
+Tue 9 Dec ¦ di 9 dec ¦ الثلاثاء 9 ديسمبر
+Tuesday 9 December ¦ dinsdag 9 december ¦ الثلاثاء 9 ديسمبر
+Mon ¦ ma ¦ إثن
+Tue ¦ di ¦ ثلا
+Wed ¦ wo ¦ أرب
+Thu ¦ do ¦ خمي
+Fri ¦ vr ¦ جمع
+Sat ¦ za ¦ سبت
+Sun ¦ zo ¦ أحد
+# Tasks
+Upcoming ¦ Gepland ¦ القادمة
+Flagged ¦ Gemarkeerd ¦ المُعلَّمة
+Saved views ¦ Bewaarde weergaven ¦ العروض المحفوظة
+Text files ¦ Tekstbestanden ¦ ملفات نصية
+Library root ¦ Hoofdmap bibliotheek ¦ جذر المكتبة
+3 this week ¦ 3 deze week ¦ 3 هذا الأسبوع
+Reminders ¦ Herinneringen ¦ التذكيرات
+By folder ¦ Per map ¦ حسب المجلد
+Filter and sort ¦ Filter en sorteer ¦ التصفية والفرز
+Priority ¦ Prioriteit ¦ الأولوية
+Show done ¦ Toon voltooid ¦ إظهار المنجزة
+Overdue · none ¦ Te laat · geen ¦ المتأخرة · لا شيء
+New task, e.g. “Call Lena tomorrow at 5pm +thesis” ¦ Nieuwe taak, bv. “Bel Lena morgen om 17 uur +thesis” ¦ مهمة جديدة، مثلًا «اتصل بـ Lena غدًا الساعة 5 مساءً ‎+thesis»
+Handwritten in Lecture 14 — Thermodynamics ¦ Geschreven in Lecture 14 — Thermodynamics ¦ مكتوبة بخط اليد في Lecture 14 — Thermodynamics
+Handwritten in Morning pages ¦ Geschreven in Morning pages ¦ مكتوبة بخط اليد في Morning pages
+Done this week ¦ Deze week voltooid ¦ أُنجزت هذا الأسبوع
+Physics 201 · done Mon ¦ Physics 201 · voltooid ma ¦ Physics 201 · أُنجزت الاثنين
+Recipes · done Sat ¦ Recipes · voltooid za ¦ Recipes · أُنجزت السبت
+Done tasks stay in their notes, ticked. In todo.txt they can move to done.txt. ¦ Voltooide taken blijven aangevinkt in hun notities. In todo.txt kunnen ze naar done.txt. ¦ تبقى المهام المنجزة في ملاحظاتها مع علامة. في todo.txt يمكن نقلها إلى done.txt.
+Move done tasks to done.txt ¦ Verplaats voltooide taken naar done.txt ¦ نقل المهام المنجزة إلى done.txt
+Format: (A) priority, +project, @context, due:YYYY-MM-DD, rec:1d. Any app that reads todo.txt can use this file. ¦ Opmaak: (A) prioriteit, +project, @context, due:JJJJ-MM-DD, rec:1d. Elke app die todo.txt leest, kan dit bestand gebruiken. ¦ الصيغة: ‎(A)‎ أولوية، ‎+project‎، ‎@context‎، ‎due:YYYY-MM-DD‎، ‎rec:1d‎. يمكن لأي تطبيق يقرأ todo.txt استخدام هذا الملف.
+Week ¦ Week ¦ أسبوع
+Month ¦ Maand ¦ شهر
+Add an entry ¦ Voeg een item toe ¦ إضافة عنصر
+“10:00-11:00 Dentist @clinic” ¦ “10:00-11:00 Tandarts @clinic” ¦ «10:00-11:00 طبيب الأسنان ‎@clinic»
+Generate a year of dates… ¦ Maak een jaar aan datums… ¦ إنشاء سنة من التواريخ…
+Notifications are off for Inkstead. ¦ Meldingen staan uit voor Inkstead. ¦ الإشعارات متوقفة لـ Inkstead.
+Reminders will not ring. ¦ Herinneringen gaan niet af. ¦ لن ترن التذكيرات.
+Turn on ¦ Zet aan ¦ تشغيل
+Today 13:30 · 30 min before ¦ Vandaag 13:30 · 30 min van tevoren ¦ اليوم 13:30 · قبل 30 دقيقة
+Every day 19:00 ¦ Elke dag 19:00 ¦ كل يوم 19:00
+Thu 9:00 ¦ do 9:00 ¦ الخميس 9:00
+Could not be read ¦ Kon niet worden gelezen ¦ تعذرت القراءة
+Morning pages · the date is unclear ¦ Morning pages · de datum is onduidelijk ¦ Morning pages · التاريخ غير واضح
+Reminder · 13:30 ¦ Herinnering · 13:30 ¦ تذكير · 13:30
+By date ¦ Op datum ¦ حسب التاريخ
+By priority ¦ Op prioriteit ¦ حسب الأولوية
+Folder… ¦ Map… ¦ مجلد…
+Tag or project… ¦ Tag of project… ¦ وسم أو مشروع…
+Priority A only ¦ Alleen prioriteit A ¦ الأولوية A فقط
+Save view… ¦ Bewaar weergave… ¦ حفظ العرض…
+Wed 10 Dec 17:00 ¦ wo 10 dec 17:00 ¦ الأربعاء 10 ديسمبر 17:00
+Tomorrow 17:00 ¦ Morgen 17:00 ¦ غدًا 17:00
+Added to todo.txt ¦ Toegevoegd aan todo.txt ¦ أُضيفت إلى todo.txt
+Task ¦ Taak ¦ مهمة
+From ¦ Uit ¦ من
+Show the task ¦ Toon de taak ¦ إظهار المهمة
+Due ¦ Deadline ¦ الاستحقاق
+Next week ¦ Volgende week ¦ الأسبوع القادم
+Other… ¦ Anders… ¦ غير ذلك…
+Time ¦ Tijd ¦ الوقت
+Steps of 15 minutes ¦ Stappen van 15 minuten ¦ خطوات من 15 دقيقة
+Reminder ¦ Herinnering ¦ تذكير
+Rings on this device ¦ Gaat af op dit apparaat ¦ يرن على هذا الجهاز
+Repeat ¦ Herhaal ¦ التكرار
+Start date ¦ Begindatum ¦ تاريخ البدء
+Scheduled ¦ Gepland ¦ مجدولة
+Projects, contexts and tags ¦ Projecten, contexten en tags ¦ المشاريع والسياقات والوسوم
+Move to today ¦ Verplaats naar vandaag ¦ النقل إلى اليوم
+Later (snooze 1 hour) ¦ Later (sluimer 1 uur) ¦ لاحقًا (غفوة ساعة)
+# Today
+Continue · from Sam's iPhone, 2 min ago ¦ Ga verder · vanaf Sam's iPhone, 2 min geleden ¦ المتابعة · من iPhone الخاص بـ Sam، قبل دقيقتين
+Continue reading ¦ Lees verder ¦ متابعة القراءة
+32% read ¦ 32% gelezen ¦ قُرئ 32%
+About 40 min left ¦ Nog ca. 40 min ¦ بقي نحو 40 دقيقة
+Today's note ¦ Dagnotitie ¦ ملاحظة اليوم
+cards due ¦ kaarten klaar ¦ بطاقات مستحقة
+About 9 min · 3 decks · streak 12 days ¦ Ongeveer 9 min · 3 stapels · reeks 12 dagen ¦ نحو 9 دقائق · 3 مجموعات · سلسلة 12 يومًا
+Tasks for today ¦ Taken voor vandaag ¦ مهام اليوم
+Agenda ¦ Agenda ¦ جدول الأعمال
+Task · every day ¦ Taak · elke dag ¦ مهمة · كل يوم
+Add to calendar.txt ¦ Voeg toe aan calendar.txt ¦ إضافة إلى calendar.txt
+Latest recording ¦ Laatste opname ¦ أحدث تسجيل
+REC ¦ REC ¦ تسجيل
+From Sam's iPhone · 2 min ago ¦ Vanaf Sam's iPhone · 2 min geleden ¦ من iPhone الخاص بـ Sam · قبل دقيقتين
+Note for Monday ¦ Notitie voor maandag ¦ ملاحظة الاثنين
+Done that day ¦ Die dag voltooid ¦ أُنجز ذلك اليوم
+Wednesday 10 December ¦ woensdag 10 december ¦ الأربعاء 10 ديسمبر
+No note for Wednesday yet ¦ Nog geen notitie voor wo ¦ لا ملاحظة ليوم الأربعاء بعد
+Made from your Daily template in Journal ¦ Gemaakt met je dagsjabloon in Journal ¦ أُنشئت من قالبك اليومي في Journal
+11 December 2026 ¦ 11 december 2026 ¦ 11 ديسمبر 2026
+12 December 2026 ¦ 12 december 2026 ¦ 12 ديسمبر 2026
+13 December 2026 ¦ 13 december 2026 ¦ 13 ديسمبر 2026
+14 December 2026 ¦ 14 december 2026 ¦ 14 ديسمبر 2026
+Thursday ¦ donderdag ¦ الخميس
+Friday ¦ vrijdag ¦ الجمعة
+Saturday ¦ zaterdag ¦ السبت
+Sunday ¦ zondag ¦ الأحد
+Nothing planned. ¦ Niets gepland. ¦ لا شيء مخطط.
+No tasks or calendar entries for this day. ¦ Geen taken of agenda-items voor deze dag. ¦ لا مهام ولا مواعيد في هذا اليوم.
+Create a note ¦ Maak een notitie ¦ إنشاء ملاحظة
+Go to a date ¦ Ga naar een datum ¦ الانتقال إلى تاريخ
+Days with a dot have a daily note. Dates also open from links like [[2026-12-09]]. ¦ Dagen met een stip hebben een dagnotitie. Datums openen ook via links als [[2026-12-09]]. ¦ الأيام ذات النقطة لها ملاحظة يومية. تُفتح التواريخ أيضًا من روابط مثل ‎[[2026-12-09]]‎.
+Ink on 3 pages is linked to this audio. Tap ink to hear that moment. ¦ Inkt op 3 pagina's is gekoppeld aan deze audio. Tik op inkt om dat moment te horen. ¦ الحبر في 3 صفحات مرتبط بهذا الصوت. اضغط على الحبر لسماع تلك اللحظة.
+Type a line for today ¦ Typ een regel voor vandaag ¦ اكتب سطرًا لليوم
+This week in the planner ¦ Deze week in de planner ¦ هذا الأسبوع في المخطِّط
+Show events from Calendar ¦ Toon activiteiten uit Agenda ¦ إظهار الأحداث من التقويم
+Open calendar.txt ¦ Open calendar.txt ¦ فتح calendar.txt
+Week view ¦ Weekweergave ¦ عرض الأسبوع
+New planner notebook… ¦ Nieuw plannernotitieboek… ¦ دفتر مخطِّط جديد…
+Read as ¦ Gelezen als ¦ قُرئ كـ
+Natural dates work in English, Dutch and Arabic: “tomorrow at 5pm”, “morgen om 9 uur”. The line is saved in calendar.txt in your library. ¦ Gewone datums werken in het Engels, Nederlands en Arabisch: “tomorrow at 5pm”, “morgen om 9 uur”. De regel wordt bewaard in calendar.txt in je bibliotheek. ¦ التواريخ الطبيعية تعمل بالإنجليزية والهولندية والعربية: «غدًا الساعة 5 مساءً»، «morgen om 9 uur». يُحفظ السطر في calendar.txt في مكتبتك.
+# Voice
+Conversations ¦ Gesprekken ¦ المحادثات
+Waiting for model ¦ Wacht op model ¦ بانتظار النموذج
+No speech ¦ Geen spraak ¦ لا كلام
+Search voice notes ¦ Zoek in spraaknotities ¦ البحث في الملاحظات الصوتية
+Type a note, Enter to add ¦ Typ een notitie, Enter om toe te voegen ¦ اكتب ملاحظة، ثم Enter للإضافة
+New conversation ¦ Nieuw gesprek ¦ محادثة جديدة
+For example per course or project. ¦ Bijvoorbeeld per vak of project. ¦ مثلًا لكل مادة أو مشروع.
+Moment ¦ Moment ¦ لحظة
+Labels ¦ Labels ¦ التسميات
+Identify speakers ¦ Herken sprekers ¦ تمييز المتحدثين
+To note ¦ Naar notitie ¦ إلى ملاحظة
+Speaker 3 ¦ Spreker 3 ¦ المتحدث 3
+Tap to name ¦ Tik om te benoemen ¦ اضغط للتسمية
+Search the transcript ¦ Zoek in de transcriptie ¦ البحث في النص المفرّغ
+Tap a stroke to play from the moment it was written. Replay mode is kept per notebook. ¦ Tik op een streek om af te spelen vanaf het moment dat hij is geschreven. De afspeelmodus geldt per notitieboek. ¦ اضغط على خط للتشغيل من لحظة كتابته. يُحفظ وضع الإعادة لكل دفتر.
+Write along with this recording ¦ Schrijf mee met deze opname ¦ اكتب بالتزامن مع هذا التسجيل
+Transcription is waiting for a speech model ¦ Transcriptie wacht op een spraakmodel ¦ التفريغ بانتظار نموذج كلام
+This recording is in German. Download a model that knows it, and it is transcribed on this device. ¦ Deze opname is in het Duits. Download een model dat Duits kent, dan wordt hij op dit apparaat getranscribeerd. ¦ هذا التسجيل بالألمانية. نزّل نموذجًا يعرفها ليُفرَّغ على هذا الجهاز.
+Download a model ¦ Download een model ¦ تنزيل نموذج
+No speech found in this recording ¦ Geen spraak gevonden in deze opname ¦ لم يُعثر على كلام في هذا التسجيل
+It may be noise from a pocket or a bag. You can keep the audio or delete it. ¦ Misschien is het geluid uit een zak of tas. Je kunt de audio bewaren of verwijderen. ¦ قد يكون ضجيجًا من جيب أو حقيبة. يمكنك الاحتفاظ بالصوت أو حذفه.
+Delete recording ¦ Verwijder opname ¦ حذف التسجيل
+Copy text ¦ Kopieer tekst ¦ نسخ النص
+Edit text ¦ Wijzig tekst ¦ تحرير النص
+Make task ¦ Maak taak ¦ إنشاء مهمة
+Move to note ¦ Verplaats naar notitie ¦ النقل إلى ملاحظة
+Transcribe again ¦ Transcribeer opnieuw ¦ إعادة التفريغ
+Delete ¦ Verwijder ¦ حذف
+Take photo ¦ Maak foto ¦ التقاط صورة
+Choose photo ¦ Kies foto ¦ اختيار صورة
+Hold the microphone to record. Under half a second is discarded. ¦ Houd de microfoon vast om op te nemen. Korter dan een halve seconde wordt weggegooid. ¦ اضغط مطولًا على الميكروفون للتسجيل. يُتجاهل ما هو أقل من نصف ثانية.
+Now ¦ Nu ¦ الآن
+Mark moment ¦ Markeer moment ¦ تمييز لحظة
+Pause ¦ Pauzeer ¦ إيقاف مؤقت
+Microphone ¦ Microfoon ¦ الميكروفون
+Hide ¦ Verberg ¦ إخفاء
+Transcription queue ¦ Transcriptiewachtrij ¦ قائمة انتظار التفريغ
+Pause when the device is hot or low on battery ¦ Pauzeer als het apparaat warm is of de batterij bijna leeg ¦ الإيقاف المؤقت عند سخونة الجهاز أو انخفاض البطارية
+Options for new transcripts ¦ Opties voor nieuwe transcripties ¦ خيارات النصوص المفرّغة الجديدة
+Detect language ¦ Herken taal ¦ اكتشاف اللغة
+German ¦ Duits ¦ الألمانية
+Translate to English ¦ Vertaal naar Engels ¦ الترجمة إلى الإنجليزية
+Use words from the note ¦ Gebruik woorden uit de notitie ¦ استخدام كلمات من الملاحظة
+Names and terms from the notebook help the model ¦ Namen en termen uit het notitieboek helpen het model ¦ الأسماء والمصطلحات من الدفتر تساعد النموذج
+Model ¦ Model ¦ النموذج
+Threads ¦ Threads ¦ مسارات المعالجة
+Speech models ¦ Spraakmodellen ¦ نماذج الكلام
+Speech is turned into text on this device. Three models are suggested for this iPad. ¦ Spraak wordt op dit apparaat omgezet in tekst. Er worden drie modellen voorgesteld voor deze iPad. ¦ يُحوَّل الكلام إلى نص على هذا الجهاز. تُقترح ثلاثة نماذج لهذا الـ iPad.
+Speaker model ¦ Sprekermodel ¦ نموذج المتحدثين
+Download on Wi-Fi only ¦ Download alleen via wifi ¦ التنزيل عبر Wi-Fi فقط
+The Apple on-device recognizer is used while no model is downloaded. ¦ De Apple-herkenning op het apparaat wordt gebruikt zolang er geen model is gedownload. ¦ يُستخدم مُعرِّف Apple على الجهاز ما دام لم يُنزَّل أي نموذج.
+New ink gets this recording’s times ¦ Nieuwe inkt krijgt de tijden van deze opname ¦ يحصل الحبر الجديد على أوقات هذا التسجيل
+# Whiteboard
+Tap to choose · Crop · Alt text ¦ Tik om te kiezen · Bijsnijden · Alt-tekst ¦ اضغط للاختيار · قص · نص بديل
+Whiteboard · 5 notes · 66% ¦ Whiteboard · 5 notities · 66% ¦ السبورة · 5 ملاحظات · 66%
+Whiteboard · 5 notes · 53% ¦ Whiteboard · 5 notities · 53% ¦ السبورة · 5 ملاحظات · 53%
+Whiteboard · 5 notes · 83% ¦ Whiteboard · 5 notities · 83% ¦ السبورة · 5 ملاحظات · 83%
+Copy as Mermaid ¦ Kopieer als Mermaid ¦ نسخ كـ Mermaid
+Add to a notebook ¦ Voeg toe aan een notitieboek ¦ إضافة إلى دفتر
+Present frames ¦ Presenteer kaders ¦ تقديم الإطارات
+Dots ¦ Stippen ¦ نقاط
+Plain ¦ Leeg ¦ سادة
+Snap to grid ¦ Lijn uit op raster ¦ المحاذاة إلى الشبكة
+Minimap ¦ Minikaart ¦ الخريطة المصغّرة
+Lock board ¦ Vergrendel bord ¦ قفل السبورة
+Share… ¦ Deel… ¦ مشاركة…
+Clear board ¦ Wis bord ¦ مسح السبورة
+Tap the board to add a sticky note ¦ Tik op het bord om een plakbriefje toe te voegen ¦ اضغط على السبورة لإضافة ملاحظة لاصقة
+Tap the board to add a box ¦ Tik op het bord om een vak toe te voegen ¦ اضغط على السبورة لإضافة مربع
+Tap a note, then another to connect them ¦ Tik op een notitie en dan op een andere om ze te verbinden ¦ اضغط على ملاحظة ثم أخرى لربطهما
+Shape ¦ Vorm ¦ شكل
+Connector ¦ Verbinding ¦ موصل
+Frame ¦ Kader ¦ إطار
+Fit the board ¦ Pas het bord in ¦ احتواء السبورة
+# App Icon (Settings > Appearance). Icon names are names and stay as they are.
+App Icon ¦ App-symbool ¦ أيقونة التطبيق
+Default ¦ Standaard ¦ الافتراضية
+You have changed the icon for Inkstead. ¦ Je hebt het symbool voor Inkstead gewijzigd. ¦ لقد غيّرت أيقونة Inkstead.
+Eye comfort ¦ Oogcomfort ¦ راحة العين
+Warm tint ¦ Warme tint ¦ تلوين دافئ
+Scheduled ¦ Gepland ¦ مجدولة
+Restore Appearance defaults ¦ Herstel standaardinstellingen voor Weergave ¦ استعادة الإعدادات الافتراضية للمظهر
+Welcome to Inkstead ¦ Welkom bij Inkstead ¦ مرحبًا بك في Inkstead

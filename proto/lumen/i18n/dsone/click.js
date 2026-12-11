@@ -1,0 +1,33 @@
+// Drives a DS board through its own control row: AR, then a device from the pull-down, then Dark.
+'use strict';
+const R = '/tmp/claude-1000/-home-aliha-Dev-InkStead/5316d28f-4c28-49a3-b7e3-3cd852c9ae40/scratchpad/render';
+const puppeteer = require(R + '/node_modules/puppeteer-core');
+const path = require('path'), fs = require('fs'), http = require('http');
+const P = path.resolve(__dirname, '../..', 'project'); const RT = path.join(R, 'dc-runtime.js');
+const [board, dev, out] = process.argv.slice(2);
+const server = http.createServer((req, res) => { const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/support.js')) return fs.readFile(RT, (e, d) => { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(d); });
+  fs.readFile(path.join(P, p), 'utf8', (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'text/html' }); res.end(d); }); }).listen(0);
+(async () => {
+  const browser = await puppeteer.launch({ executablePath: path.join(R, 'chrome/chrome-headless-shell-linux64/chrome-headless-shell'), args: ['--no-sandbox'], env: { ...process.env, LD_LIBRARY_PATH: path.join(R, 'libs') } });
+  const page = await browser.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  await page.setViewport({ width: 1440, height: 1100 });
+  await page.goto(`http://127.0.0.1:${server.address().port}/system/${board}.dc.html`, { waitUntil: 'networkidle0' });
+  const click = async (sel, txt) => { const ok = await page.evaluate((s, t) => { const b = [...document.querySelectorAll(s)].find((x) => x.textContent.trim() === t && x.getClientRects().length); if (b) { b.click(); return true; } return false; }, sel, txt); await new Promise((r) => setTimeout(r, 350)); return ok; };
+  const r = [];
+  r.push(['pull', await page.evaluate(() => { const b = document.querySelector('.ds-dev .seg-pull'); if (b && b.getClientRects().length) { b.click(); return true; } return false; })]);
+  await new Promise((r) => setTimeout(r, 300));
+  r.push(['dev', await click('.ds-dev .menu-item', dev)]);
+  r.push(['AR', await click('.ds-lang button', 'AR')]);
+  r.push(['dir', await page.evaluate(() => document.querySelector('.lm').getAttribute('dir'))]);
+  r.push(['devAttr', await page.evaluate(() => document.querySelector('.lm').dataset.dev + '/' + document.querySelector('.lm').dataset.sc)]);
+  await page.screenshot({ path: out + '-ar.png' });
+  r.push(['dark', await click('.ds-ctl .seg button', 'داكن')]);
+  r.push(['theme', await page.evaluate(() => document.querySelector('.lm').dataset.theme)]);
+  await page.screenshot({ path: out + '-ar-dark.png' });
+  r.push(['EN', await click('.ds-lang button', 'EN')]);
+  r.push(['dir2', await page.evaluate(() => document.querySelector('.lm').getAttribute('dir'))]);
+  await page.screenshot({ path: out + '-en-dark.png' });
+  console.log(JSON.stringify(r), errs.slice(0, 3));
+  await browser.close(); server.close();
+})();

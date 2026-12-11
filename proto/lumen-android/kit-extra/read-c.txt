@@ -1,0 +1,28 @@
+# Review round: text templates with holes and the logic values that fill them (English ¦ Dutch ¦ Arabic).
+Whiteboard · {0} ¦ Whiteboard · {0} ¦ سبورة · {0}
+14 slides · by {0} ¦ 14 dia's · op {0} ¦ 14 شريحة · حسب {0}
+Slides from the note · 14 slides · split by {0} ¦ Dia's uit de notitie · 14 dia's · gesplitst op {0} ¦ شرائح من الملاحظة · 14 شريحة · مقسّمة حسب {0}
+slide breaks ¦ diascheidingen ¦ فواصل الشرائح
+level 1 headings ¦ koppen van niveau 1 ¦ عناوين المستوى 1
+level 2 headings ¦ koppen van niveau 2 ¦ عناوين المستوى 2
+one scrolling slide ¦ één scrollende dia ¦ شريحة واحدة قابلة للتمرير
+Audience screen: {0} · slide only ¦ Publieksscherm: {0} · alleen dia ¦ شاشة الجمهور: {0} · الشريحة فقط
+Page {0} of 14 · 16:9 · with speaker notes off ¦ Pagina {0} van 14 · 16:9 · sprekersnotities uit ¦ الصفحة {0} من 14 · ‏16:9 · ملاحظات المتحدث متوقفة
+Physics 201 · Page {0} of 12 ¦ Physics 201 · Pagina {0} van 12 ¦ Physics 201 · الصفحة {0} من 12
+Page {0} of 38 · Physics 201 ¦ Pagina {0} van 38 · Physics 201 ¦ الصفحة {0} من 38 · Physics 201
+Bound to PDF page {0} ¦ Gekoppeld aan PDF-pagina {0} ¦ مرتبطة بصفحة PDF رقم {0}
+Problem set 6 has 4 fields and 2 checkboxes. {0} of 6 filled. ¦ Problem set 6 heeft 4 velden en 2 selectievakjes. {0} van 6 ingevuld. ¦ في Problem set 6 أربعة حقول ومربعا اختيار. تمّ ملء {0} من 6.
+{0} of 38 · on this device ¦ {0} van 38 · op dit apparaat ¦ {0} من 38 · على هذا الجهاز
+On this device · English, Dutch · page {0} of 2 ¦ Op dit apparaat · Engels, Nederlands · pagina {0} van 2 ¦ على هذا الجهاز · الإنجليزية، الهولندية · الصفحة {0} من 2
+The {0} pages you took are not saved. ¦ De {0} pagina's die je hebt gemaakt, zijn niet bewaard. ¦ الصفحات التي التقطتها ({0}) غير محفوظة.
+Card {0} of 23 · {1} min left ¦ Kaart {0} van 23 · nog {1} min ¦ البطاقة {0} من 23 · بقي {1} د
+Inbox · {0} ¦ Inbox · {0} ¦ الوارد · {0}
+Phone microphone ¦ Telefoonmicrofoon ¦ ميكروفون الهاتف
+Headset ¦ Headset ¦ سماعة الرأس
+{0} · Richard Powers ¦ {0} · Richard Powers ¦ {0} · Richard Powers
+Page {0} of 502 · {1} % · 5 h 15 min left in book ¦ Pagina {0} van 502 · {1} % · nog 5 u 15 min in boek ¦ الصفحة {0} من 502 · ‏{1}% · بقي 5 س 15 د في الكتاب
+1.5 GB · 99 languages · installed ¦ 1,5 GB · 99 talen · geïnstalleerd ¦ ‏1.5 GB · ‏99 لغة · مثبّت
+1.5 GB · 99 languages · best for meetings ¦ 1,5 GB · 99 talen · het best voor vergaderingen ¦ ‏1.5 GB · ‏99 لغة · الأفضل للاجتماعات
+Downloading · 40 % ¦ Downloaden · 40 % ¦ جارٍ التنزيل · ‏40%
+Handwriting · “thesis outline due” ¦ Handschrift · “thesis outline due” ¦ الكتابة اليدوية · «thesis outline due»
+6 of 40 ¦ 6 van 40 ¦ 6 من 40

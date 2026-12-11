@@ -1,0 +1,621 @@
+# Android screen boards, places (Agent 1): English ¦ Dutch ¦ Arabic
+. Existing .md files there stay as they are and show up in your library. ¦ . Bestaande .md-bestanden daar blijven zoals ze zijn en verschijnen in je bibliotheek. ¦ . ملفات .md الموجودة هناك تبقى كما هي وتظهر في مكتبتك.
+. Untick any passage to leave it out. ¦ . Haal het vinkje weg bij een passage om die weg te laten. ¦ . ألغِ تحديد أي مقطع لاستبعاده.
+.goodnotes or PDF export ¦ .goodnotes of PDF-export ¦ ملف .goodnotes أو تصدير PDF
+.inkj archive ¦ .inkj-archief ¦ أرشيف .inkj
+.md and .inkj ¦ .md en .inkj ¦ .md و .inkj
+.one files or a OneNote export ¦ .one-bestanden of een OneNote-export ¦ ملفات .one أو تصدير من OneNote
+.sdocx export from Samsung Notes ¦ .sdocx-export van Samsung Notes ¦ تصدير .sdocx من Samsung Notes
+.zip from another Inkstead ¦ .zip van een andere Inkstead ¦ ملف .zip من Inkstead آخر
+1 204 items ¦ 1 204 items ¦ 1 204 عنصر
+12 built-in views, kept up to date ¦ 12 ingebouwde weergaven, altijd actueel ¦ 12 عرضًا مدمجًا، محدّثة دائمًا
+12 days ago ¦ 12 dagen geleden ¦ قبل 12 يومًا
+12 tags ¦ 12 tags ¦ 12 وسمًا
+18 days left ¦ Nog 18 dagen ¦ متبقٍ 18 يومًا
+18 templates ¦ 18 sjablonen ¦ 18 قالبًا
+2 h ago ¦ 2 uur geleden ¦ قبل 2 ساعة
+2 here now ¦ 2 nu hier ¦ 2 هنا الآن
+2 matches in locked notes. Unlock to see them. ¦ 2 treffers in vergrendelde notities. Ontgrendel om ze te zien. ¦ 2 نتائج في الملاحظات المقفلة. افتح القفل لعرضها.
+2 need a look ¦ 2 hebben aandacht nodig ¦ 2 تحتاج إلى مراجعة
+22 of 24 imported ¦ 22 van 24 geïmporteerd ¦ تم استيراد 22 من 24
+3 items are deleted for good. This cannot be undone. ¦ 3 items worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt. ¦ سيتم حذف 3 عناصر نهائيًا. لا يمكن التراجع عن ذلك.
+3 sub-folders ¦ 3 submappen ¦ 3 مجلدات فرعية
+380 MB of 1.1 GB · over Wi-Fi ¦ 380 MB van 1.1 GB · via wifi ¦ 380 MB من 1.1 GB · عبر Wi-Fi
+A quick note goes to Inbox without unlocking. You cannot read other notes from here. ¦ Een snelle notitie komt zonder ontgrendelen in Inbox. Je kunt hier geen andere notities lezen. ¦ تُحفظ الملاحظة السريعة في الوارد دون فتح القفل. لا يمكنك قراءة ملاحظات أخرى من هنا.
+A folder of .md files ¦ Een map met .md-bestanden ¦ مجلد يحتوي على ملفات .md
+A folder you already sync ¦ Een map die je al synchroniseert ¦ مجلد تزامنه بالفعل
+A quiet start ¦ Een rustige start ¦ بداية هادئة
+AI is turned off by your organisation ¦ AI is uitgeschakeld door je organisatie ¦ تم إيقاف AI من قِبل مؤسستك
+AI voice · 1.0× ¦ AI-stem · 1.0× ¦ صوت AI · 1.0×
+About 34 reviews a day at this setting. ¦ Ongeveer 34 herhalingen per dag met deze instelling. ¦ حوالي 34 مراجعة يوميًا بهذا الإعداد.
+About 620 tokens. Saved in the AI log with the exact text. ¦ Ongeveer 620 tokens. Opgeslagen in het AI-logboek met de exacte tekst. ¦ حوالي 620 رمزًا. يُحفظ في سجل AI مع النص الدقيق.
+Active ¦ Actief ¦ نشط
+Add a tag or folder ¦ Voeg een tag of map toe ¦ أضف وسمًا أو مجلدًا
+Add a task ¦ Taak toevoegen ¦ إضافة مهمة
+Add and change notes ¦ Notities toevoegen en wijzigen ¦ إضافة الملاحظات وتغييرها
+Add to a note ¦ Aan een notitie toevoegen ¦ إضافة إلى ملاحظة
+Added ¦ Toegevoegd ¦ تمت الإضافة
+All 17 ¦ Alle 17 ¦ الكل 17
+All kinds ¦ Alle soorten ¦ كل الأنواع
+Allow Inkstead to access files in Inkstead sync? ¦ Toestaan dat Inkstead toegang krijgt tot bestanden in Inkstead sync? ¦ هل تسمح لـ Inkstead بالوصول إلى الملفات في Inkstead sync؟
+Allow Inkstead to access files in Notes? ¦ Toestaan dat Inkstead toegang krijgt tot bestanden in Notes? ¦ هل تسمح لـ Inkstead بالوصول إلى الملفات في Notes؟
+Allow Inkstead to record audio? ¦ Toestaan dat Inkstead audio opneemt? ¦ هل تسمح لـ Inkstead بتسجيل الصوت؟
+Allow Inkstead to send you notifications? ¦ Toestaan dat Inkstead je meldingen stuurt? ¦ هل تسمح لـ Inkstead بإرسال إشعارات إليك؟
+Allow Inkstead to take pictures and record video? ¦ Toestaan dat Inkstead foto's maakt en video opneemt? ¦ هل تسمح لـ Inkstead بالتقاط الصور وتسجيل الفيديو؟
+Allow notifications ¦ Meldingen toestaan ¦ السماح بالإشعارات
+Already here (same content). Skipped. ¦ Staat er al (zelfde inhoud). Overgeslagen. ¦ موجود بالفعل (المحتوى نفسه). تم التخطي.
+Also follows Remove animations in Android ¦ Volgt ook Animaties verwijderen in Android ¦ يتبع أيضًا خيار إزالة الرسوم المتحركة في Android
+An outside engine is only used after you see the exact text it would get and say yes. ¦ Een externe engine wordt alleen gebruikt nadat je de exacte tekst hebt gezien die hij zou krijgen en ja zegt. ¦ لا يُستخدم محرك خارجي إلا بعد أن ترى النص الدقيق الذي سيحصل عليه وتوافق.
+Android BiometricPrompt · BIOMETRIC_STRONG or device credential ¦ Android BiometricPrompt · BIOMETRIC_STRONG of apparaatgegevens ¦ Android BiometricPrompt · BIOMETRIC_STRONG أو بيانات اعتماد الجهاز
+Android Keystore · hardware-backed · this phone only ¦ Android Keystore · hardwarematig beveiligd · alleen deze telefoon ¦ Android Keystore · مدعوم بالأجهزة · هذا الهاتف فقط
+Android asks this once. Sync then keeps going while the screen is off. It uses little battery: one short check every 15 minutes. ¦ Android vraagt dit één keer. Synchronisatie loopt dan door als het scherm uit is. Het gebruikt weinig batterij: elke 15 minuten één korte controle. ¦ يسأل Android عن هذا مرة واحدة. تستمر المزامنة بعد ذلك والشاشة مطفأة. يستهلك القليل من البطارية: فحص قصير واحد كل 15 دقيقة.
+Android blocked notifications for Inkstead. Tasks still show here; you just will not get a reminder. ¦ Android heeft meldingen voor Inkstead geblokkeerd. Taken blijven hier zichtbaar; je krijgt alleen geen herinnering. ¦ حظر Android الإشعارات لتطبيق Inkstead. تظل المهام ظاهرة هنا، لكنك لن تتلقى تذكيرًا.
+Android file picker · ACTION_OPEN_DOCUMENT ¦ Android-bestandskiezer · ACTION_OPEN_DOCUMENT ¦ منتقي ملفات Android · ACTION_OPEN_DOCUMENT
+Android file picker · ACTION_OPEN_DOCUMENT_TREE ¦ Android-bestandskiezer · ACTION_OPEN_DOCUMENT_TREE ¦ منتقي ملفات Android · ACTION_OPEN_DOCUMENT_TREE
+Android gave read-only access to Syncthing › Notes. Choose the folder again and allow access, or keep the library on this device. ¦ Android heeft alleen-lezentoegang gegeven tot Syncthing › Notes. Kies de map opnieuw en geef toegang, of bewaar de bibliotheek op dit apparaat. ¦ منح Android وصولًا للقراءة فقط إلى Syncthing › Notes. اختر المجلد مرة أخرى واسمح بالوصول، أو احتفظ بالمكتبة على هذا الجهاز.
+Android may pause sync in the background to save battery. Let Inkstead sync while the screen is off? ¦ Android kan synchronisatie op de achtergrond pauzeren om batterij te sparen. Inkstead laten synchroniseren terwijl het scherm uit is? ¦ قد يوقف Android المزامنة في الخلفية لتوفير البطارية. هل تسمح لـ Inkstead بالمزامنة والشاشة مطفأة؟
+Android no longer lets Inkstead open Syncthing › Notes. This happens after the folder moves or its app is reinstalled. Nothing was deleted. ¦ Android laat Inkstead Syncthing › Notes niet meer openen. Dit gebeurt nadat de map is verplaatst of de app opnieuw is geïnstalleerd. Er is niets verwijderd. ¦ لم يعد Android يسمح لـ Inkstead بفتح Syncthing › Notes. يحدث هذا بعد نقل المجلد أو إعادة تثبيت تطبيقه. لم يتم حذف أي شيء.
+Android notifications for Inkstead are off. Tasks still work; reminders will not ring. ¦ Meldingen van Inkstead zijn uitgeschakeld in Android. Taken werken nog; herinneringen gaan niet af. ¦ إشعارات Inkstead متوقفة في Android. لا تزال المهام تعمل، لكن التذكيرات لن تنبّهك.
+Android restored your library but not the keys: they never leave the Keystore. Enter your recovery code, or pair with another device. Inkstead will not make new keys on its own. ¦ Android heeft je bibliotheek hersteld, maar niet de sleutels: die verlaten de Keystore nooit. Voer je herstelcode in of koppel met een ander apparaat. Inkstead maakt niet zelf nieuwe sleutels aan. ¦ استعاد Android مكتبتك ولكن ليس المفاتيح: فهي لا تغادر Keystore أبدًا. أدخل رمز الاسترداد أو اقترن بجهاز آخر. لن ينشئ Inkstead مفاتيح جديدة من تلقاء نفسه.
+Android sharesheet · Intent.ACTION_SEND ¦ Android-deelmenu · Intent.ACTION_SEND ¦ قائمة المشاركة في Android · Intent.ACTION_SEND
+Android shows a notification while Inkstead works in the background. Without it, keep the app open until the import ends. ¦ Android toont een melding terwijl Inkstead op de achtergrond werkt. Zonder melding laat je de app open tot de import klaar is. ¦ يعرض Android إشعارًا أثناء عمل Inkstead في الخلفية. وبدونه، أبقِ التطبيق مفتوحًا حتى ينتهي الاستيراد.
+Android system dialog (POST_NOTIFICATIONS, Android 13 and later) ¦ Android-systeemdialoogvenster (POST_NOTIFICATIONS, Android 13 en hoger) ¦ مربع حوار نظام Android (POST_NOTIFICATIONS، Android 13 والإصدارات الأحدث)
+Android system dialog · CAMERA ¦ Android-systeemdialoogvenster · CAMERA ¦ مربع حوار نظام Android · CAMERA
+Android system dialog · POST_NOTIFICATIONS ¦ Android-systeemdialoogvenster · POST_NOTIFICATIONS ¦ مربع حوار نظام Android · POST_NOTIFICATIONS
+Android system dialog · RECORD_AUDIO ¦ Android-systeemdialoogvenster · RECORD_AUDIO ¦ مربع حوار نظام Android · RECORD_AUDIO
+Android system dialog · persistable URI permission ¦ Android-systeemdialoogvenster · persistente URI-toestemming ¦ مربع حوار نظام Android · إذن URI دائم
+Android's own cloud backup leaves out your keys and the search index on purpose. ¦ De eigen cloudback-up van Android laat je sleutels en de zoekindex bewust weg. ¦ النسخ الاحتياطي السحابي الخاص بـ Android يستثني مفاتيحك وفهرس البحث عمدًا.
+Answers come from your own notes, with the places they came from. Everything works without AI. ¦ Antwoorden komen uit je eigen notities, met de plekken waar ze vandaan komen. Alles werkt ook zonder AI. ¦ تأتي الإجابات من ملاحظاتك أنت، مع الأماكن التي جاءت منها. كل شيء يعمل بدون AI.
+Any folder the Android file picker can open: SD card, Syncthing, Nextcloud, a USB drive ¦ Elke map die de Android-bestandskiezer kan openen: sd-kaart, Syncthing, Nextcloud, een usb-stick ¦ أي مجلد يمكن لمنتقي ملفات Android فتحه: بطاقة SD أو Syncthing أو Nextcloud أو محرك USB
+Any time ¦ Op elk moment ¦ في أي وقت
+Anyone with this code can read your library. Keep it on paper, not in a photo. ¦ Iedereen met deze code kan je bibliotheek lezen. Bewaar hem op papier, niet in een foto. ¦ يمكن لأي شخص لديه هذا الرمز قراءة مكتبتك. احتفظ به على الورق، وليس في صورة.
+App language ¦ Taal van de app ¦ لغة التطبيق
+App lock uses your Android screen lock. Set a PIN, pattern or fingerprint first. ¦ Appvergrendeling gebruikt je Android-schermvergrendeling. Stel eerst een pincode, patroon of vingerafdruk in. ¦ يستخدم قفل التطبيق قفل شاشة Android. اضبط رقم PIN أو نمطًا أو بصمة أولًا.
+App password ¦ App-wachtwoord ¦ كلمة مرور التطبيق
+Arabic and Dutch ¦ Arabisch en Nederlands ¦ العربية والهولندية
+Archive password is wrong ¦ Wachtwoord van het archief is onjuist ¦ كلمة مرور الأرشيف غير صحيحة
+Ask Lena ¦ Vraag het aan Lena ¦ اسأل Lena
+Ask me ¦ Vraag het me ¦ اسألني
+Ask me before someone joins ¦ Vraag het me voordat iemand zich aanmeldt ¦ اسألني قبل انضمام أي شخص
+BOOX and other e-paper screens ¦ BOOX en andere e-paperschermen ¦ BOOX وشاشات الورق الإلكتروني الأخرى
+Background sync ¦ Synchronisatie op de achtergrond ¦ المزامنة في الخلفية
+Backup and restore ¦ Back-up en herstel ¦ النسخ الاحتياطي والاستعادة
+Battery optimisation ¦ Batterij-optimalisatie ¦ تحسين البطارية
+Better with accents. Download over Wi-Fi. ¦ Beter met accenten. Download via wifi. ¦ أفضل مع اللهجات. نزّل عبر Wi-Fi.
+Both screens show the same six digits when nobody is in between. ¦ Op beide schermen staan dezelfde zes cijfers als niemand ertussen zit. ¦ تعرض الشاشتان الأرقام الستة نفسها عندما لا يتدخل أحد بينهما.
+Camera is off for Inkstead ¦ Camera staat uit voor Inkstead ¦ الكاميرا متوقفة لتطبيق Inkstead
+Channel: Study · 8:00 ¦ Kanaal: Studie · 8:00 ¦ القناة: الدراسة · 8:00
+Channel: Sync ¦ Kanaal: Synchronisatie ¦ القناة: المزامنة
+Channel: Tasks ¦ Kanaal: Taken ¦ القناة: المهام
+Check and save ¦ Controleren en opslaan ¦ تحقق واحفظ
+Checking the server ¦ Server controleren ¦ جارٍ فحص الخادم
+Checking who has access ¦ Controleren wie toegang heeft ¦ جارٍ التحقق ممن لديه حق الوصول
+Choose a folder… ¦ Kies een map… ¦ اختر مجلدًا…
+Choose again ¦ Opnieuw kiezen ¦ اختر مرة أخرى
+Choose files ¦ Kies bestanden ¦ اختر الملفات
+Choose the folder ¦ Kies de map ¦ اختر المجلد
+Choose the folder again ¦ Kies de map opnieuw ¦ اختر المجلد مرة أخرى
+ChromeOS and keyboards. Hold Ctrl to see these in any screen. ¦ ChromeOS en toetsenborden. Houd Ctrl ingedrukt om deze in elk scherm te zien. ¦ ChromeOS ولوحات المفاتيح. اضغط مع الاستمرار على Ctrl لعرضها في أي شاشة.
+ChromeOS · 3 days ago ¦ ChromeOS · 3 dagen geleden ¦ ChromeOS · قبل 3 أيام
+Circles… ¦ Cirkels… ¦ دوائر…
+Code from the other device ¦ Code van het andere apparaat ¦ الرمز من الجهاز الآخر
+Colour and symbol… ¦ Kleur en symbool… ¦ اللون والرمز…
+Conflicts kept as copies ¦ Conflicten bewaard als kopieën ¦ تُحفظ التعارضات كنسخ
+Contact us ¦ Neem contact met ons op ¦ اتصل بنا
+Copy report ¦ Rapport kopiëren ¦ نسخ التقرير
+Create and share ¦ Maken en delen ¦ إنشاء ومشاركة
+Created 12 Sep. Shown once; keep it on paper. ¦ Gemaakt op 12 sep. Eenmalig getoond; bewaar het op papier. ¦ أُنشئ في 12 سبتمبر. يظهر مرة واحدة؛ احتفظ به على الورق.
+Ctrl K, Ctrl N, Ctrl F and more ¦ Ctrl K, Ctrl N, Ctrl F en meer ¦ Ctrl K وCtrl N وCtrl F والمزيد
+Ctrl shortcuts, right-click ¦ Ctrl-sneltoetsen, rechtsklik ¦ اختصارات Ctrl والنقر بزر الماوس الأيمن
+Daily review ¦ Dagelijkse herhaling ¦ المراجعة اليومية
+Daily review reminder ¦ Herinnering voor dagelijkse herhaling ¦ تذكير المراجعة اليومية
+Dark paper with light ink at night; exports stay white ¦ Donker papier met lichte inkt 's nachts; exports blijven wit ¦ ورق داكن بحبر فاتح ليلًا؛ تبقى الصادرات بيضاء
+Data ¦ Gegevens ¦ البيانات
+Days with a dot have a daily note. ¦ Dagen met een stip hebben een dagnotitie. ¦ الأيام التي تحمل نقطة لها ملاحظة يومية.
+Default text ¦ Standaardtekst ¦ النص الافتراضي
+Deleted items stay here for 30 days. ¦ Verwijderde items blijven hier 30 dagen staan. ¦ تبقى العناصر المحذوفة هنا لمدة 30 يومًا.
+Deny ¦ Weigeren ¦ رفض
+Device keys ¦ Apparaatsleutels ¦ مفاتيح الجهاز
+Device keys stay in the Android Keystore on this phone. Nothing is sent to Google. ¦ Apparaatsleutels blijven in de Android Keystore op deze telefoon. Er wordt niets naar Google gestuurd. ¦ تبقى مفاتيح الجهاز في Android Keystore على هذا الهاتف. لا يُرسل أي شيء إلى Google.
+Devices find each other on your network (no internet needed) ¦ Apparaten vinden elkaar op je netwerk (geen internet nodig) ¦ تعثر الأجهزة على بعضها في شبكتك (لا حاجة إلى الإنترنت)
+Display name ¦ Weergavenaam ¦ الاسم المعروض
+Does Pixel 8 show the same code? ¦ Toont Pixel 8 dezelfde code? ¦ هل يعرض Pixel 8 الرمز نفسه؟
+Does Sam's tablet show this code? ¦ Toont de tablet van Sam deze code? ¦ هل يعرض جهاز Sam اللوحي هذا الرمز؟
+Don't allow ¦ Niet toestaan ¦ عدم السماح
+Don't send ¦ Niet verzenden ¦ عدم الإرسال
+Done 41 ¦ Klaar 41 ¦ تم 41
+Downloading the on-device model ¦ Model op het apparaat downloaden ¦ جارٍ تنزيل النموذج على الجهاز
+Downloads ¦ Downloads ¦ التنزيلات
+Drag notes here, or make something new in this folder. ¦ Sleep notities hierheen of maak iets nieuws in deze map. ¦ اسحب الملاحظات إلى هنا، أو أنشئ شيئًا جديدًا في هذا المجلد.
+Drag the divider: 20 to 80 percent ¦ Sleep de scheiding: 20 tot 80 procent ¦ اسحب الفاصل: من 20 إلى 80 بالمئة
+Drop to add Problem set 7.pdf ¦ Laat los om Problem set 7.pdf toe te voegen ¦ أفلت لإضافة Problem set 7.pdf
+Dynamic colour follows your wallpaper on Android 12 and later. Ink and highlighter colours never change. ¦ Dynamische kleur volgt je achtergrond op Android 12 en hoger. Inkt- en markeerstiftkleuren veranderen nooit. ¦ تتبع الألوان الديناميكية خلفيتك على Android 12 والإصدارات الأحدث. لا تتغير ألوان الحبر وقلم التمييز أبدًا.
+Each kind is its own Android notification channel, so you can tune sound and priority there. ¦ Elk soort is een eigen Android-meldingskanaal, zodat je daar geluid en prioriteit kunt aanpassen. ¦ كل نوع هو قناة إشعارات مستقلة في Android، لذا يمكنك ضبط الصوت والأولوية هناك.
+Editor link ¦ Link voor bewerkers ¦ رابط المحرر
+Email ¦ E-mail ¦ البريد الإلكتروني
+Emptied after 30 days ¦ Geleegd na 30 dagen ¦ يُفرَّغ بعد 30 يومًا
+Empty trash ¦ Prullenbak legen ¦ إفراغ المهملات
+Empty trash? ¦ Prullenbak legen? ¦ إفراغ المهملات؟
+Empty trash… ¦ Prullenbak legen… ¦ إفراغ المهملات…
+English, Dutch, Arabic ¦ Engels, Nederlands, Arabisch ¦ الإنجليزية والهولندية والعربية
+Enter Open ¦ Enter Openen ¦ Enter فتح
+Enter recovery code ¦ Voer herstelcode in ¦ أدخل رمز الاسترداد
+Error ¦ Fout ¦ خطأ
+Esc Close ¦ Esc Sluiten ¦ Esc إغلاق
+Even ¦ Even ¦ زوجي
+Every Sunday to Internal storage › Backups ¦ Elke zondag naar Interne opslag › Backups ¦ كل يوم أحد إلى وحدة التخزين الداخلية › Backups
+Every request, with its exact text ¦ Elk verzoek, met de exacte tekst ¦ كل طلب، مع نصه الدقيق
+Every route is end-to-end encrypted. None needs Google Play services or an account with Google. ¦ Elke route is end-to-end versleuteld. Geen enkele heeft Google Play-diensten of een Google-account nodig. ¦ كل مسار مشفّر من طرف إلى طرف. لا يحتاج أي منها إلى خدمات Google Play أو حساب لدى Google.
+Exam prep is empty ¦ Examenvoorbereiding is leeg ¦ قسم الاستعداد للامتحان فارغ
+Exam topics ¦ Examenonderwerpen ¦ مواضيع الامتحان
+Expires ¦ Verloopt ¦ تنتهي الصلاحية
+Expires in 7 days · 3 of 10 uses ¦ Verloopt over 7 dagen · 3 van 10 keer gebruikt ¦ تنتهي خلال 7 أيام · 3 من 10 استخدامات
+Export Lecture 14 as PDF ¦ Lecture 14 exporteren als PDF ¦ تصدير Lecture 14 بصيغة PDF
+Export subtitles as ¦ Ondertitels exporteren als ¦ تصدير الترجمات كـ
+Extras · Phone portrait · ¦ Extra's · Telefoon staand · ¦ إضافات · الهاتف عموديًا ·
+Extras · Tablet landscape · ¦ Extra's · Tablet liggend · ¦ إضافات · الجهاز اللوحي أفقيًا ·
+FLAG_SECURE on locked notes ¦ FLAG_SECURE op vergrendelde notities ¦ FLAG_SECURE على الملاحظات المقفلة
+FSRS, 90% retention ¦ FSRS, 90% retentie ¦ FSRS، احتفاظ بنسبة 90%
+Fingerprint, face or PIN ¦ Vingerafdruk, gezicht of pincode ¦ بصمة الإصبع أو الوجه أو رمز PIN
+FirstRun · Phone portrait · ¦ FirstRun · Telefoon staand · ¦ FirstRun · الهاتف عموديًا ·
+FirstRun · Tablet landscape · ¦ FirstRun · Tablet liggend · ¦ FirstRun · الجهاز اللوحي أفقيًا ·
+Flagged 2 ¦ Gemarkeerd 2 ¦ المميّزة 2
+Flagged first ¦ Gemarkeerd eerst ¦ المميّزة أولًا
+Follows Android font size; Largest text is shown with the board settings ¦ Volgt de lettergrootte van Android; Grootste tekst wordt getoond met de bordinstellingen ¦ يتبع حجم خط Android؛ يظهر أكبر نص مع إعدادات اللوحة
+For BOOX and other e-paper screens: no animation, no glow, larger targets ¦ Voor BOOX en andere e-paperschermen: geen animatie, geen gloed, grotere tikdoelen ¦ لشاشات BOOX والورق الإلكتروني الأخرى: بلا رسوم متحركة ولا توهج وأهداف لمس أكبر
+Forgot password ¦ Wachtwoord vergeten ¦ نسيت كلمة المرور
+Format not supported (.3ga). Kept as an attachment. ¦ Indeling wordt niet ondersteund (.3ga). Bewaard als bijlage. ¦ التنسيق غير مدعوم (.3ga). تم الاحتفاظ به كمرفق.
+Four-finger tap fits everything ¦ Tikken met vier vingers past alles ¦ النقر بأربعة أصابع يعرض كل شيء
+From Files · ChromeOS and split-screen drag and drop ¦ Uit Bestanden · ChromeOS en slepen en neerzetten in gesplitst scherm ¦ من الملفات · ChromeOS والسحب والإفلات في وضع تقسيم الشاشة
+From Physics 201 › Lab report 6, line 3 ¦ Uit Physics 201 › Lab report 6, regel 3 ¦ من Physics 201 › Lab report 6، السطر 3
+From Sam's phone ¦ Van de telefoon van Sam ¦ من هاتف Sam
+From your calendar · read only ¦ Uit je agenda · alleen lezen ¦ من تقويمك · للقراءة فقط
+Full interface and handwriting search ¦ Volledige interface en zoeken in handschrift ¦ الواجهة الكاملة والبحث في خط اليد
+Full notebook, editable in Inkstead ¦ Volledig notitieboek, bewerkbaar in Inkstead ¦ دفتر كامل، قابل للتعديل في Inkstead
+Gestures ¦ Gebaren ¦ الإيماءات
+Get a reminder when a task is due. Inkstead asks Android once. ¦ Krijg een herinnering als een taak moet worden gedaan. Inkstead vraagt het één keer aan Android. ¦ احصل على تذكير عند استحقاق مهمة. يطلب Inkstead الإذن من Android مرة واحدة.
+Handwriting is read in the background while the phone is idle or charging. ¦ Handschrift wordt op de achtergrond gelezen terwijl de telefoon inactief is of oplaadt. ¦ تتم قراءة خط اليد في الخلفية عندما يكون الهاتف في وضع الخمول أو قيد الشحن.
+Handwriting is read in the background while the tablet is idle or charging. ¦ Handschrift wordt op de achtergrond gelezen terwijl de tablet inactief is of oplaadt. ¦ تتم قراءة خط اليد في الخلفية عندما يكون الجهاز اللوحي في وضع الخمول أو قيد الشحن.
+Handwriting languages ¦ Handschrifttalen ¦ لغات خط اليد
+Hide content in recent apps ¦ Inhoud verbergen in recente apps ¦ إخفاء المحتوى في التطبيقات الأخيرة
+Hide me from presence ¦ Verberg mijn aanwezigheid ¦ إخفاء حالة تواجدي
+Highlights and notes in the margin. ¦ Markeringen en notities in de kantlijn. ¦ التظليلات والملاحظات في الهامش.
+Highlights and notes in the margin. The file stays as it is. ¦ Markeringen en notities in de kantlijn. Het bestand blijft zoals het is. ¦ التظليلات والملاحظات في الهامش. يبقى الملف كما هو.
+Hold to erase (S Pen, USI, BOOX side button) ¦ Houd vast om te wissen (S Pen, USI, BOOX-zijknop) ¦ اضغط مطولًا للمحو (S Pen وUSI والزر الجانبي في BOOX)
+Hold to make a shape ¦ Houd vast om een vorm te maken ¦ اضغط مطولًا لإنشاء شكل
+How it syncs ¦ Hoe synchronisatie werkt ¦ كيف تعمل المزامنة
+I found nothing about a budget for the mount. ¦ Ik vond niets over een budget voor de houder. ¦ لم أجد شيئًا عن ميزانية الحامل.
+Ignore touches near the pen ¦ Negeer aanrakingen bij de pen ¦ تجاهل اللمسات القريبة من القلم
+Import deck… ¦ Kaartenset importeren… ¦ استيراد مجموعة بطاقات…
+Import more ¦ Meer importeren ¦ استيراد المزيد
+Imported › Samsung Notes ¦ Geïmporteerd › Samsung Notes ¦ تم الاستيراد › Samsung Notes
+Importing 14 of 24 ¦ 14 van 24 importeren ¦ استيراد 14 من 24
+Importing 17 of 24 ¦ 17 van 24 importeren ¦ استيراد 17 من 24
+Importing 21 of 24 ¦ 21 van 24 importeren ¦ استيراد 21 من 24
+Importing 24 of 24 ¦ 24 van 24 importeren ¦ استيراد 24 من 24
+In Android Keystore on this device. Never in backups or files. ¦ In Android Keystore op dit apparaat. Nooit in back-ups of bestanden. ¦ في Android Keystore على هذا الجهاز. ليس في النسخ الاحتياطية أو الملفات أبدًا.
+In Android Keystore on this phone ¦ In Android Keystore op deze telefoon ¦ في Android Keystore على هذا الهاتف
+In Imported › Samsung Notes ¦ In Geïmporteerd › Samsung Notes ¦ في المستورد › Samsung Notes
+In Samsung Notes ¦ In Samsung Notes ¦ في Samsung Notes
+In a shared note ¦ In een gedeelde notitie ¦ في ملاحظة مشتركة
+In app storage, 84 MB. Never in your folder. ¦ In app-opslag, 84 MB. Nooit in je map. ¦ في تخزين التطبيق، 84 MB. ليس في مجلدك أبدًا.
+In use ¦ In gebruik ¦ قيد الاستخدام
+Ink imported as an image: the pen type is unknown ¦ Inkt als afbeelding geïmporteerd: het pentype is onbekend ¦ تم استيراد الحبر كصورة: نوع القلم غير معروف
+Inkstead appears in the Android sharesheet of every app. Offline, the link is kept and the page is fetched later. ¦ Inkstead verschijnt in het Android-deelmenu van elke app. Offline wordt de link bewaard en de pagina later opgehaald. ¦ يظهر Inkstead في قائمة المشاركة في Android بكل تطبيق. دون اتصال، يُحفظ الرابط وتُجلب الصفحة لاحقًا.
+Inkstead archive.zip is encrypted. Try the password again; nothing was imported yet. ¦ Inkstead archive.zip is versleuteld. Probeer het wachtwoord opnieuw; er is nog niets geïmporteerd. ¦ الملف Inkstead archive.zip مشفّر. جرّب كلمة المرور مرة أخرى؛ لم يتم استيراد أي شيء بعد.
+Inkstead cannot write to that folder ¦ Inkstead kan niet naar die map schrijven ¦ لا يستطيع Inkstead الكتابة في ذلك المجلد
+Inkstead lost access to the library folder. ¦ Inkstead heeft geen toegang meer tot de bibliotheekmap. ¦ فقد Inkstead الوصول إلى مجلد المكتبة.
+Inkstead lost access to your library folder ¦ Inkstead heeft geen toegang meer tot je bibliotheekmap ¦ فقد Inkstead الوصول إلى مجلد مكتبتك
+Inkstead sync ¦ Inkstead-synchronisatie ¦ مزامنة Inkstead
+Inkstead works fully without it. Turn it on to ask about your notes and make summaries, on this device. ¦ Inkstead werkt volledig zonder. Zet het aan om vragen over je notities te stellen en samenvattingen te maken, op dit apparaat. ¦ يعمل Inkstead بالكامل بدونه. فعّله لطرح أسئلة عن ملاحظاتك وإنشاء ملخصات على هذا الجهاز.
+Inkstead · Importing 14 of 24 ¦ Inkstead · 14 van 24 importeren ¦ Inkstead · استيراد 14 من 24
+Internal storage ¦ Interne opslag ¦ التخزين الداخلي
+Internal storage › Documents › Inkstead ¦ Interne opslag › Documents › Inkstead ¦ التخزين الداخلي › Documents › Inkstead
+Invite people and change roles ¦ Nodig mensen uit en wijzig rollen ¦ دعوة أشخاص وتغيير الأدوار
+It expired or reached its uses. Ask Lena for a new one. ¦ Hij is verlopen of het maximum aantal keren is bereikt. Vraag Lena om een nieuwe. ¦ انتهت صلاحيته أو بلغ حد الاستخدام. اطلب من Lena رابطًا جديدًا.
+It keeps what it has but gets nothing new. The library key changes on your other devices. ¦ Het behoudt wat het heeft maar krijgt niets nieuws. De bibliotheeksleutel verandert op je andere apparaten. ¦ يحتفظ بما لديه لكنه لا يتلقى أي جديد. يتغير مفتاح المكتبة على أجهزتك الأخرى.
+It opens with your fingerprint, face or screen lock. The first lock sets up the library password once; keep the recovery code somewhere safe. ¦ Het opent met je vingerafdruk, gezicht of schermvergrendeling. De eerste vergrendeling stelt eenmalig het bibliotheekwachtwoord in; bewaar de herstelcode op een veilige plek. ¦ يُفتح ببصمة إصبعك أو وجهك أو قفل الشاشة. يُعدّ القفل الأول كلمة مرور المكتبة مرة واحدة؛ احفظ رمز الاسترداد في مكان آمن.
+It shows up as a smart folder in the drawer, under Saved searches. ¦ Het verschijnt als slimme map in het paneel, onder Opgeslagen zoekopdrachten. ¦ تظهر كمجلد ذكي في القائمة الجانبية، ضمن عمليات البحث المحفوظة.
+It was interrupted while the phone shut down. Your notes are fine; only search is affected. Rebuilding takes about a minute. ¦ Het werd onderbroken toen de telefoon uitging. Je notities zijn in orde; alleen zoeken is getroffen. Opnieuw opbouwen duurt ongeveer een minuut. ¦ توقف أثناء إيقاف تشغيل الهاتف. ملاحظاتك سليمة؛ البحث فقط هو المتأثر. تستغرق إعادة البناء نحو دقيقة.
+Keep folders ¦ Mappen behouden ¦ الإبقاء على المجلدات
+Keep ink as ink (not images) ¦ Inkt als inkt bewaren (niet als afbeeldingen) ¦ الإبقاء على الحبر كحبر (وليس كصور)
+Keep the app open ¦ Houd de app open ¦ أبقِ التطبيق مفتوحًا
+Keep the text of AI requests in the log ¦ Bewaar de tekst van AI-verzoeken in het logboek ¦ الاحتفاظ بنص طلبات AI في السجل
+Key terms ¦ Kernbegrippen ¦ المصطلحات الرئيسية
+Keyboard and mouse ¦ Toetsenbord en muis ¦ لوحة المفاتيح والماوس
+Keys stay in noBackupFilesDir and the Keystore, so a restored phone asks for the recovery code ¦ Sleutels blijven in noBackupFilesDir en de Keystore, dus een hersteld toestel vraagt om de herstelcode ¦ تبقى المفاتيح في noBackupFilesDir وKeystore، لذا يطلب الهاتف المستعاد رمز الاسترداد
+Largest text ¦ Grootste tekst ¦ أكبر نص
+Last backup Sunday ¦ Laatste back-up zondag ¦ آخر نسخة احتياطية يوم الأحد
+Leave AI off ¦ AI uitgeschakeld laten ¦ إبقاء AI متوقفًا
+Leave library ¦ Bibliotheek verlaten ¦ مغادرة المكتبة
+Leave out of AI ¦ Uitsluiten van AI ¦ استبعاد من AI
+Lecture 12.inkj could not be read ¦ Lecture 12.inkj kon niet worden gelezen ¦ تعذرت قراءة Lecture 12.inkj
+Lecture 12.inkj could not be read. The other 47 items are fine. ¦ Lecture 12.inkj kon niet worden gelezen. De overige 47 items zijn in orde. ¦ تعذرت قراءة Lecture 12.inkj. العناصر الـ47 الأخرى سليمة.
+Lecture 14 and 11 more ¦ College 14 en nog 11 ¦ المحاضرة 14 و11 أخرى
+Lecture 14 audio ¦ College 14-audio ¦ صوت المحاضرة 14
+Lecture 7 audio ¦ College 7-audio ¦ صوت المحاضرة 7
+Lecture number ¦ Collegenummer ¦ رقم المحاضرة
+Lecture slides, papers, books ¦ Collegeslides, artikelen, boeken ¦ شرائح المحاضرات والأوراق البحثية والكتب
+Left out: folder Journal is excluded ¦ Uitgesloten: map Journal is uitgesloten ¦ مستبعد: المجلد Journal مستبعد
+Lena is on page 3 of Lab protocol ¦ Lena staat op pagina 3 van Lab protocol ¦ Lena في الصفحة 3 من Lab protocol
+Let Inkstead run in the background? ¦ Inkstead op de achtergrond laten draaien? ¦ هل تسمح لـ Inkstead بالعمل في الخلفية؟
+Let Noor Haddad in? ¦ Noor Haddad toelaten? ¦ هل تسمح لـ Noor Haddad بالدخول؟
+Let in as Editor ¦ Toelaten als bewerker ¦ السماح بالدخول كمحرر
+Library folder ¦ Bibliotheekmap ¦ مجلد المكتبة
+Library folder, language, PDFs ¦ Bibliotheekmap, taal, pdf's ¦ مجلد المكتبة واللغة وملفات PDF
+Licence ¦ Licentie ¦ الترخيص
+Line 14 has a date Inkstead does not understand. The rest of Today still works. ¦ Regel 14 heeft een datum die Inkstead niet begrijpt. De rest van Vandaag werkt nog. ¦ يحتوي السطر 14 على تاريخ لا يفهمه Inkstead. بقية "اليوم" ما زالت تعمل.
+Line 42 is not valid todo.txt. The file is untouched; other tasks still show. ¦ Regel 42 is geen geldige todo.txt. Het bestand is ongewijzigd; andere taken worden nog getoond. ¦ السطر 42 ليس بصيغة todo.txt صالحة. الملف لم يتغير؛ ما زالت المهام الأخرى تظهر.
+Loading ¦ Laden ¦ جارٍ التحميل
+Lock Inkstead with your screen lock ¦ Vergrendel Inkstead met je schermvergrendeling ¦ اقفل Inkstead بقفل الشاشة
+Locked in Samsung Notes. Unlock it there and export again. ¦ Vergrendeld in Samsung Notes. Ontgrendel het daar en exporteer opnieuw. ¦ مقفل في Samsung Notes. افتح قفله هناك ثم صدّر مرة أخرى.
+Long imports need a notification ¦ Lange imports hebben een melding nodig ¦ تحتاج عمليات الاستيراد الطويلة إلى إشعار
+Looking on Same Wi-Fi… found ¦ Zoeken op Zelfde wifi… gevonden ¦ جارٍ البحث على نفس شبكة Wi-Fi… تم العثور
+Mail, no account needed ¦ Mail, geen account nodig ¦ البريد، لا حاجة إلى حساب
+Make a new code ¦ Nieuwe code maken ¦ إنشاء رمز جديد
+Making the folder, the welcome notebook and the search index. ¦ De map, het welkomstnotitieboek en de zoekindex worden gemaakt. ¦ جارٍ إنشاء المجلد ودفتر الترحيب وفهرس البحث.
+Max uses ¦ Max. aantal keren ¦ الحد الأقصى للاستخدام
+Menu for a tile or selection ¦ Menu voor een tegel of selectie ¦ قائمة لعنصر أو تحديد
+Microphone is off for Inkstead ¦ Microfoon staat uit voor Inkstead ¦ الميكروفون متوقف لـ Inkstead
+Move notes here ¦ Verplaats notities hierheen ¦ نقل الملاحظات إلى هنا
+Move to another server… ¦ Verplaatsen naar een andere server… ¦ النقل إلى خادم آخر…
+Name or code ¦ Naam of code ¦ الاسم أو الرمز
+Nearby Share ¦ Delen met apparaten in de buurt ¦ المشاركة مع الأجهزة المجاورة
+Nearby devices permission is off ¦ Toestemming voor apparaten in de buurt staat uit ¦ إذن الأجهزة المجاورة متوقف
+Never expires · unlimited ¦ Verloopt nooit · onbeperkt ¦ لا تنتهي صلاحيته أبدًا · غير محدود
+New invite link ¦ Nieuwe uitnodigingslink ¦ رابط دعوة جديد
+New sub-folder ¦ Nieuwe submap ¦ مجلد فرعي جديد
+No Google Play services ¦ Geen Google Play-diensten ¦ بدون خدمات Google Play
+No account. No tracking. No Google services needed. ¦ Geen account. Geen tracking. Geen Google-services nodig. ¦ بلا حساب. بلا تتبّع. بلا حاجة إلى خدمات Google.
+No network right now. Pick a route; Inkstead connects when you are back online. ¦ Nu geen netwerk. Kies een route; Inkstead maakt verbinding zodra je weer online bent. ¦ لا توجد شبكة حاليًا. اختر مسارًا؛ سيتصل Inkstead عند عودتك إلى الإنترنت.
+No permission ¦ Geen toestemming ¦ لا يوجد إذن
+No results for “carnto” ¦ Geen resultaten voor “carnto” ¦ لا توجد نتائج عن «carnto»
+No screen lock on this device ¦ Geen schermvergrendeling op dit apparaat ¦ لا يوجد قفل شاشة على هذا الجهاز
+No tags yet ¦ Nog geen tags ¦ لا توجد وسوم بعد
+Noor Haddad asks to join. Check code 274 019. ¦ Noor Haddad vraagt om lid te worden. Controleer code 274 019. ¦ يطلب Noor Haddad الانضمام. تحقق من الرمز 274 019.
+Not enough memory for the model ¦ Onvoldoende geheugen voor het model ¦ لا توجد ذاكرة كافية للنموذج
+Not in Android backups ¦ Niet in Android-back-ups ¦ ليس في النسخ الاحتياطية لنظام Android
+Notes stay on this phone. Other devices keep syncing with each other. ¦ Notities blijven op deze telefoon. Andere apparaten blijven met elkaar synchroniseren. ¦ تبقى الملاحظات على هذا الهاتف. تواصل الأجهزة الأخرى المزامنة فيما بينها.
+Nothing shared yet ¦ Nog niets gedeeld ¦ لا شيء مشترك بعد
+Nothing to do ¦ Niets te doen ¦ لا شيء لفعله
+Nothing to search yet ¦ Nog niets om te zoeken ¦ لا شيء للبحث عنه بعد
+Notifications are off for Inkstead in Android settings. ¦ Meldingen staan uit voor Inkstead in de Android-instellingen. ¦ الإشعارات متوقفة لـ Inkstead في إعدادات Android.
+Notifications are off, so reminders cannot ring. ¦ Meldingen staan uit, dus herinneringen kunnen niet afgaan. ¦ الإشعارات متوقفة، لذا لا يمكن للتذكيرات أن ترنّ.
+Obsidian or Markdown ¦ Obsidian of Markdown ¦ Obsidian أو Markdown
+Off: one finger scrolls, the pen draws ¦ Uit: één vinger scrolt, de pen tekent ¦ متوقف: إصبع واحد يمرّر والقلم يرسم
+Office hours, Dr. Okafor ¦ Spreekuur, dr. Okafor ¦ ساعات الاستقبال، د. Okafor
+Offline. 4 changes wait on this device. ¦ Offline. 4 wijzigingen wachten op dit apparaat. ¦ لا يوجد اتصال. 4 تغييرات بانتظار هذا الجهاز.
+Offline. Everything here works; changes sync when you are back. ¦ Offline. Alles hier werkt; wijzigingen worden gesynchroniseerd zodra je weer online bent. ¦ لا يوجد اتصال. كل شيء هنا يعمل؛ تتم مزامنة التغييرات عند عودتك.
+Offline. Files on this device import fine; cloud folders wait. ¦ Offline. Bestanden op dit apparaat importeren prima; cloudmappen wachten. ¦ لا يوجد اتصال. يمكن استيراد الملفات على هذا الجهاز؛ مجلدات السحابة بانتظار الاتصال.
+Offline. Invites and role changes go out when you are back. ¦ Offline. Uitnodigingen en rolwijzigingen gaan eruit zodra je weer online bent. ¦ لا يوجد اتصال. تُرسل الدعوات وتغييرات الأدوار عند عودتك.
+Offline. Search works on this device; Search all libraries waits for a connection. ¦ Offline. Zoeken werkt op dit apparaat; Zoeken in alle bibliotheken wacht op een verbinding. ¦ لا يوجد اتصال. يعمل البحث على هذا الجهاز؛ البحث في كل المكتبات بانتظار الاتصال.
+Offline. Settings that sync will update on your other devices later. ¦ Offline. Instellingen die synchroniseren worden later op je andere apparaten bijgewerkt. ¦ لا يوجد اتصال. ستُحدَّث الإعدادات المتزامنة على أجهزتك الأخرى لاحقًا.
+Offline. Tasks work on this device; changes sync later. ¦ Offline. Taken werken op dit apparaat; wijzigingen worden later gesynchroniseerd. ¦ لا يوجد اتصال. تعمل المهام على هذا الجهاز؛ تتم مزامنة التغييرات لاحقًا.
+Offline. The on-device engine still works; outside engines wait. ¦ Offline. De engine op het apparaat werkt nog; externe engines wachten. ¦ لا يوجد اتصال. ما زال المحرك على الجهاز يعمل؛ المحركات الخارجية بانتظار الاتصال.
+Offline. Today shows what is on this device; changes sync later. ¦ Offline. Vandaag toont wat op dit apparaat staat; wijzigingen worden later gesynchroniseerd. ¦ لا يوجد اتصال. تعرض "اليوم" ما هو على هذا الجهاز؛ تتم مزامنة التغييرات لاحقًا.
+Offline. Trash, tags and backups all work on this device. ¦ Offline. Prullenbak, tags en back-ups werken allemaal op dit apparaat. ¦ لا يوجد اتصال. تعمل المهملات والوسوم والنسخ الاحتياطية كلها على هذا الجهاز.
+On device ¦ Op apparaat ¦ على الجهاز
+On the new device: Inkstead › I already use Inkstead, then scan this code. ¦ Op het nieuwe apparaat: Inkstead › Ik gebruik Inkstead al, scan dan deze code. ¦ على الجهاز الجديد: Inkstead › أستخدم Inkstead بالفعل، ثم امسح هذا الرمز ضوئيًا.
+On this device ¦ Op dit apparaat ¦ على هذا الجهاز
+On this device · 2 passages · 412 tokens ¦ Op dit apparaat · 2 passages · 412 tokens ¦ على هذا الجهاز · 2 مقاطع · 412 رمزًا
+On this device · 2 sources ¦ Op dit apparaat · 2 bronnen ¦ على هذا الجهاز · 2 مصادر
+On this phone only, never synced. Up to 24. ¦ Alleen op deze telefoon, nooit gesynchroniseerd. Maximaal 24. ¦ على هذا الهاتف فقط، ولا تتم مزامنته أبدًا. حتى 24.
+On this tablet only, never synced. Up to 24. ¦ Alleen op deze tablet, nooit gesynchroniseerd. Maximaal 24. ¦ على هذا الجهاز اللوحي فقط، ولا تتم مزامنته أبدًا. حتى 24.
+On, on this device ¦ Aan, op dit apparaat ¦ مفعّل، على هذا الجهاز
+Once per chat ¦ Eén keer per chat ¦ مرة واحدة لكل محادثة
+Once you write, type or import, everything becomes searchable here, handwriting included. ¦ Zodra je schrijft, typt of importeert, wordt alles hier doorzoekbaar, inclusief handschrift. ¦ بمجرد أن تكتب أو تطبع أو تستورد، يصبح كل شيء قابلًا للبحث هنا، بما في ذلك خط اليد.
+One .zip, encrypted with a password you choose ¦ Eén .zip, versleuteld met een wachtwoord naar keuze ¦ ملف .zip واحد، مشفّر بكلمة مرور تختارها
+One build for Play, F-Droid, BOOX and Huawei ¦ Eén build voor Play, F-Droid, BOOX en Huawei ¦ إصدار واحد لـ Play وF-Droid وBOOX وHuawei
+Only after you read and approve each one ¦ Pas nadat je elk item hebt gelezen en goedgekeurd ¦ فقط بعد أن تقرأ كل عنصر وتوافق عليه
+Only after you see the exact text and say yes ¦ Pas nadat je de exacte tekst hebt gezien en ja zegt ¦ فقط بعد أن ترى النص بالضبط وتوافق
+Only this phone. Change it in Settings. ¦ Alleen deze telefoon. Wijzig dit in Instellingen. ¦ هذا الهاتف فقط. غيّر ذلك من الإعدادات.
+Only this time ¦ Alleen deze keer ¦ هذه المرة فقط
+Only you ¦ Alleen jij ¦ أنت فقط
+Open Android security settings ¦ Android-beveiligingsinstellingen openen ¦ فتح إعدادات الأمان في Android
+Open Android settings ¦ Android-instellingen openen ¦ فتح إعدادات Android
+Open Ch. 3 next to Lecture 14 ¦ Open H. 3 naast College 14 ¦ افتح الفصل 3 بجوار المحاضرة 14
+Open a note, tap ⋮ › Save as file › Samsung Notes file. ¦ Open een notitie, tik op ⋮ › Opslaan als bestand › Samsung Notes-bestand. ¦ افتح ملاحظة، ثم اضغط على ⋮ › حفظ كملف › ملف Samsung Notes.
+Open an encrypted notebook ¦ Een versleuteld notitieboek openen ¦ فتح دفتر مشفّر
+Open from ¦ Openen vanuit ¦ فتح من
+Open imported notes ¦ Geïmporteerde notities openen ¦ فتح الملاحظات المستوردة
+Open in new window ¦ Openen in nieuw venster ¦ فتح في نافذة جديدة
+Open questions ¦ Open vragen ¦ أسئلة مفتوحة
+Open settings ¦ Instellingen openen ¦ فتح الإعدادات
+Open source licences ¦ Open-sourcelicenties ¦ تراخيص المصادر المفتوحة
+Open todo.txt ¦ todo.txt openen ¦ فتح todo.txt
+Opening your library ¦ Je bibliotheek openen ¦ جارٍ فتح مكتبتك
+Opens with your screen lock ¦ Opent met je schermvergrendeling ¦ يُفتح بقفل الشاشة
+Outside engine ¦ Externe engine ¦ محرك خارجي
+Outside engine · you approved 3 passages ¦ Externe engine · je hebt 3 passages goedgekeurd ¦ محرك خارجي · وافقت على 3 مقاطع
+PDF from Files ¦ Pdf uit Bestanden ¦ PDF من الملفات
+Pages 11 and 12 ¦ Pagina 11 en 12 ¦ الصفحتان 11 و12
+Pages become notebook pages you can ink on. ¦ Pagina's worden notitieboekpagina's waarop je kunt schrijven. ¦ تصبح الصفحات صفحات دفتر يمكنك الكتابة عليها بالحبر.
+Pages become notebook pages you can ink on. The PDF itself is kept. ¦ Pagina's worden notitieboekpagina's waarop je kunt schrijven. Het pdf-bestand zelf blijft behouden. ¦ تصبح الصفحات صفحات دفتر يمكنك الكتابة عليها بالحبر. ويبقى ملف PDF نفسه محفوظًا.
+Pages in dark ¦ Pagina's in donker ¦ الصفحات بالوضع الداكن
+Pages with ink, flattened ¦ Pagina's met inkt, samengevoegd ¦ الصفحات مع الحبر، مدمجة
+Pair with a code ¦ Koppelen met een code ¦ الاقتران برمز
+Pair with another device ¦ Koppelen met een ander apparaat ¦ الاقتران بجهاز آخر
+Palm rejection ¦ Handpalmonderdrukking ¦ تجاهل راحة اليد
+Palm rejection is on. The side button erases while held; on BOOX the side button does the same. USI pens work the same way. ¦ Handpalmonderdrukking staat aan. De zijknop wist zolang je hem vasthoudt; op BOOX doet de zijknop hetzelfde. USI-pennen werken op dezelfde manier. ¦ تجاهل راحة اليد مفعّل. يمحو الزر الجانبي أثناء الضغط عليه؛ وفي BOOX يفعل الزر الجانبي الشيء نفسه. وتعمل أقلام USI بالطريقة نفسها.
+Paste another link ¦ Plak nog een link ¦ الصق رابطًا آخر
+Pending changes ¦ Openstaande wijzigingen ¦ تغييرات معلّقة
+Permanent drawer ¦ Vast paneel ¦ درج ثابت
+Phone portrait · ¦ Telefoon staand · ¦ الهاتف عموديًا ·
+Photos ¦ Foto's ¦ الصور
+Physics 201 folder ¦ Physics 201-map ¦ مجلد Physics 201
+Physics 201 · 25 days ago · 5 days left ¦ Physics 201 · 25 dagen geleden · nog 5 dagen ¦ Physics 201 · قبل 25 يومًا · تبقّت 5 أيام
+Physics 201 · 3 days ago · 27 days left ¦ Physics 201 · 3 dagen geleden · nog 27 dagen ¦ Physics 201 · قبل 3 أيام · تبقّت 27 يومًا
+Physics notes.sdocx · converting ink ¦ Physics notes.sdocx · inkt wordt geconverteerd ¦ Physics notes.sdocx · جارٍ تحويل الحبر
+Pick one now or later. Every route is end-to-end encrypted. None needs an account with us or Google. ¦ Kies er nu een of later. Elke route is end-to-end versleuteld. Geen enkele vereist een account bij ons of Google. ¦ اختر واحدًا الآن أو لاحقًا. كل مسار مشفّر من طرف إلى طرف. لا يتطلب أي منها حسابًا لدينا أو لدى Google.
+Pick the .zip in the file picker ¦ Kies het .zip-bestand in de bestandskiezer ¦ اختر ملف .zip في منتقي الملفات
+Pick where your notes are now. Inkstead copies them; the originals stay where they are. ¦ Kies waar je notities nu staan. Inkstead kopieert ze; de originelen blijven waar ze zijn. ¦ اختر مكان ملاحظاتك الآن. ينسخها Inkstead؛ وتبقى الأصول في مكانها.
+Planner ¦ Planner ¦ المخطط
+Pressure and tilt. Palm rejection on. ¦ Druk en kanteling. Handpalmonderdrukking aan. ¦ الضغط والإمالة. تجاهل راحة اليد مفعّل.
+Pressure, tilt and the side button to erase ¦ Druk, kanteling en de zijknop om te wissen ¦ الضغط والإمالة والزر الجانبي للمحو
+Problem set 5 handed in. Lab slot moved to Tuesday 13:00. ¦ Opgavenset 5 ingeleverd. Labslot verplaatst naar dinsdag 13:00. ¦ تم تسليم مجموعة المسائل 5. نُقل موعد المختبر إلى الثلاثاء 13:00.
+Problem set 6, questions 1–4 ¦ Opgavenset 6, vragen 1–4 ¦ مجموعة المسائل 6، الأسئلة 1–4
+Problem set 7.pdf added from Files. ¦ Problem set 7.pdf toegevoegd uit Bestanden. ¦ تمت إضافة Problem set 7.pdf من الملفات.
+Propene + HBr: which product? ¦ Propeen + HBr: welk product? ¦ بروبين + HBr: ما الناتج؟
+Read and search only ¦ Alleen lezen en zoeken ¦ القراءة والبحث فقط
+Read and send ¦ Lezen en verzenden ¦ القراءة والإرسال
+Read chapter 9 before Thursday ¦ Lees hoofdstuk 9 vóór donderdag ¦ اقرأ الفصل 9 قبل الخميس
+Read handwriting aloud with TalkBack ¦ Handschrift voorlezen met TalkBack ¦ قراءة خط اليد بصوت عالٍ باستخدام TalkBack
+Read only. Shared with you by Dr. Okafor; you can read and copy. ¦ Alleen lezen. Gedeeld door dr. Okafor; je kunt lezen en kopiëren. ¦ للقراءة فقط. شاركها معك د. Okafor؛ يمكنك القراءة والنسخ.
+Reader link ¦ Leeslink ¦ رابط القارئ
+Readers cannot invite people ¦ Lezers kunnen geen mensen uitnodigen ¦ لا يمكن للقرّاء دعوة أشخاص
+Reading 24 files ¦ 24 bestanden lezen ¦ قراءة 24 ملفًا
+Reading 48 files in Syncthing › Notes ¦ 48 bestanden lezen in Syncthing › Notes ¦ قراءة 48 ملفًا في Syncthing › Notes
+Reading calendar.txt and tasks ¦ calendar.txt en taken lezen ¦ قراءة calendar.txt والمهام
+Reading todo.txt and your notes ¦ todo.txt en je notities lezen ¦ قراءة todo.txt وملاحظاتك
+Real engines lose to friction and finite-time transfer. ¦ Echte motoren verliezen aan wrijving en overdracht in eindige tijd. ¦ المحركات الحقيقية تخسر بسبب الاحتكاك والانتقال في زمن محدود.
+Rebuild index ¦ Index opnieuw opbouwen ¦ إعادة بناء الفهرس
+Recording in progress ¦ Opname bezig ¦ التسجيل جارٍ
+Remind me ¦ Herinner mij ¦ ذكّرني
+Reminders are blocked ¦ Herinneringen zijn geblokkeerd ¦ التذكيرات محظورة
+Reminders are off. Turn on notifications for Inkstead in Android settings. ¦ Herinneringen staan uit. Zet meldingen voor Inkstead aan in de Android-instellingen. ¦ التذكيرات متوقفة. فعّل الإشعارات لتطبيق Inkstead من إعدادات Android.
+Reminders need notifications ¦ Herinneringen hebben meldingen nodig ¦ تحتاج التذكيرات إلى الإشعارات
+Remove from library ¦ Verwijderen uit bibliotheek ¦ إزالة من المكتبة
+Remove this device… ¦ Dit apparaat verwijderen… ¦ إزالة هذا الجهاز…
+Removing stops it from receiving new changes and rotates the library key. ¦ Na verwijderen ontvangt het apparaat geen nieuwe wijzigingen meer en wordt de bibliotheeksleutel vernieuwd. ¦ تؤدي الإزالة إلى إيقاف تلقي التغييرات الجديدة وتجديد مفتاح المكتبة.
+Restore 2 Dec version ¦ Versie van 2 dec herstellen ¦ استعادة نسخة 2 ديسمبر
+Restoring backup ¦ Back-up herstellen ¦ جارٍ استعادة النسخة الاحتياطية
+Review the cards before they are saved ¦ Controleer de kaarten voordat ze worden opgeslagen ¦ راجع البطاقات قبل حفظها
+Route ¦ Route ¦ المسار
+S Pen and USI pens ¦ S Pen en USI-pennen ¦ أقلام S Pen وUSI
+S Pen connected ¦ S Pen verbonden ¦ تم توصيل S Pen
+S Pen, palm rejection, pressure ¦ S Pen, handpalmherkenning, druk ¦ S Pen ورفض راحة اليد والضغط
+SD card ¦ SD-kaart ¦ بطاقة SD
+Salt 10 g · 2% ¦ Zout 10 g · 2% ¦ ملح 10 g · 2%
+Same Wi-Fi needs Android's Nearby devices permission to find your other devices. Other routes still work. ¦ Voor hetzelfde wifi-netwerk is de Android-toestemming Apparaten in de buurt nodig om je andere apparaten te vinden. Andere routes werken nog steeds. ¦ يتطلب الاتصال عبر شبكة Wi-Fi نفسها إذن «الأجهزة المجاورة» في Android للعثور على أجهزتك الأخرى. تظل المسارات الأخرى تعمل.
+Same Wi-Fi, your server or a synced folder ¦ Hetzelfde wifi-netwerk, je eigen server of een gesynchroniseerde map ¦ شبكة Wi-Fi نفسها أو خادمك أو مجلد متزامن
+Save as a web page note ¦ Opslaan als webpaginanotitie ¦ حفظ كملاحظة صفحة ويب
+Save to Downloads, then pick the files here. ¦ Sla op in Downloads en kies de bestanden dan hier. ¦ احفظ في التنزيلات، ثم اختر الملفات هنا.
+Save to Inbox ¦ Opslaan in Postvak IN ¦ حفظ في الوارد
+Save view ¦ Weergave opslaan ¦ حفظ العرض
+Saved to todo.txt ¦ Opgeslagen in todo.txt ¦ تم الحفظ في todo.txt
+Scanning the pairing code needs the camera. You can type the six-digit code instead, or turn the camera on in Android settings. ¦ Voor het scannen van de koppelcode is de camera nodig. Je kunt de code van zes cijfers ook typen of de camera aanzetten in de Android-instellingen. ¦ يتطلب مسح رمز الاقتران استخدام الكاميرا. يمكنك كتابة الرمز المكوّن من ستة أرقام بدلًا من ذلك، أو تفعيل الكاميرا من إعدادات Android.
+Screen lock, encryption ¦ Schermvergrendeling, versleuteling ¦ قفل الشاشة والتشفير
+Search everything for “mount” ¦ Alles doorzoeken op “mount” ¦ البحث في كل شيء عن «mount»
+Search for “carnot” ¦ Zoeken naar “carnot” ¦ البحث عن «carnot»
+Search in book ¦ Zoeken in boek ¦ البحث في الكتاب
+Search in transcript ¦ Zoeken in transcript ¦ البحث في النص المفرَّغ
+Search index and cache ¦ Zoekindex en cache ¦ فهرس البحث والذاكرة المؤقتة
+Search notes ¦ Notities zoeken ¦ البحث في الملاحظات
+Searching 48 items ¦ 48 items doorzoeken ¦ جارٍ البحث في 48 عنصرًا
+Section 2 ¦ Sectie 2 ¦ القسم 2
+Select files ¦ Bestanden selecteren ¦ اختيار الملفات
+Send crash reports ¦ Crashrapporten verzenden ¦ إرسال تقارير الأعطال
+Send to an outside engine? ¦ Naar een externe engine sturen? ¦ إرسال إلى محرك خارجي؟
+Set new password ¦ Nieuw wachtwoord instellen ¦ تعيين كلمة مرور جديدة
+Set up an outside engine ¦ Een externe engine instellen ¦ إعداد محرك خارجي
+Set up sync ¦ Synchronisatie instellen ¦ إعداد المزامنة
+Set · recovery code saved ¦ Ingesteld · herstelcode opgeslagen ¦ تم الإعداد · تم حفظ رمز الاسترداد
+Setting up your library ¦ Je bibliotheek wordt ingesteld ¦ جارٍ إعداد مكتبتك
+Share Lab notes ¦ Labnotities delen ¦ مشاركة ملاحظات المختبر
+Share a folder ¦ Een map delen ¦ مشاركة مجلد
+Share a folder with people you trust. They need Inkstead; no account with us. ¦ Deel een map met mensen die je vertrouwt. Zij hebben Inkstead nodig; een account bij ons is niet nodig. ¦ شارك مجلدًا مع أشخاص تثق بهم. يحتاجون إلى Inkstead، ولا حاجة إلى حساب لدينا.
+Share a page or text from your browser to Inkstead ¦ Deel een pagina of tekst vanuit je browser naar Inkstead ¦ شارك صفحة أو نصًا من متصفحك إلى Inkstead
+Share folder… ¦ Map delen… ¦ مشاركة المجلد…
+Share or export ¦ Delen of exporteren ¦ مشاركة أو تصدير
+Shared from your browser ¦ Gedeeld vanuit je browser ¦ تمت المشاركة من متصفحك
+Shared library ¦ Gedeelde bibliotheek ¦ مكتبة مشتركة
+Shared with 4 people · you are Owner ¦ Gedeeld met 4 personen · jij bent eigenaar ¦ مشتركة مع 4 أشخاص · أنت المالك
+Shared with you ¦ Met jou gedeeld ¦ تمت مشاركتها معك
+Show events from your calendar ¦ Afspraken uit je agenda tonen ¦ عرض الأحداث من تقويمك
+Show notes in Android search and sharing ¦ Notities tonen in zoeken en delen van Android ¦ عرض الملاحظات في بحث Android والمشاركة
+Show that for an adiabat pV ¦ Toon dat voor een adiabaat pV ¦ أثبت أنه لعملية كظومة pV
+Shown while a recording runs (required by Android) ¦ Wordt getoond tijdens een opname (vereist door Android) ¦ يظهر أثناء التسجيل (يتطلبه Android)
+Simulate: Inkstead closed unexpectedly ¦ Simuleren: Inkstead onverwacht gesloten ¦ محاكاة: أُغلق Inkstead بشكل غير متوقع
+Simulate: PDF dropped from another app ¦ Simuleren: pdf neergezet vanuit een andere app ¦ محاكاة: إفلات ملف PDF من تطبيق آخر
+Simulate: finger recognised ¦ Simuleren: vinger herkend ¦ محاكاة: التعرّف على الإصبع
+Simulate: phone restored from a backup ¦ Simuleren: telefoon hersteld vanuit een back-up ¦ محاكاة: استعادة الهاتف من نسخة احتياطية
+Small model, 1.1 GB · works offline ¦ Klein model, 1,1 GB · werkt offline ¦ نموذج صغير، 1.1 GB · يعمل دون اتصال
+Sort: due date ¦ Sorteren: vervaldatum ¦ الترتيب: تاريخ الاستحقاق
+Speech is recognised on this phone. Nothing is sent anywhere. ¦ Spraak wordt op deze telefoon herkend. Er wordt niets verzonden. ¦ يتم التعرف على الكلام على هذا الهاتف. لا يُرسل أي شيء إلى أي مكان.
+Speech is recognised on this tablet. Nothing is sent anywhere. ¦ Spraak wordt op deze tablet herkend. Er wordt niets verzonden. ¦ يتم التعرف على الكلام على هذا الجهاز اللوحي. لا يُرسل أي شيء إلى أي مكان.
+Speech model: Small ¦ Spraakmodel: klein ¦ نموذج الكلام: صغير
+Start a notebook to write by hand, a note to type, or bring your notes from another app. ¦ Begin een notitieboek om met de hand te schrijven, een notitie om te typen, of haal je notities uit een andere app. ¦ ابدأ دفترًا للكتابة بخط اليد، أو ملاحظة للكتابة بلوحة المفاتيح، أو انقل ملاحظاتك من تطبيق آخر.
+Start today's note ¦ Begin de notitie van vandaag ¦ ابدأ ملاحظة اليوم
+State ¦ Status ¦ الحالة
+Stochastic thermodynamics ¦ Stochastische thermodynamica ¦ الديناميكا الحرارية العشوائية
+Storage used ¦ Gebruikte opslag ¦ مساحة التخزين المستخدمة
+Strength: Good ¦ Sterkte: goed ¦ القوة: جيدة
+Stronger outlines, no glow ¦ Sterkere contouren, geen gloed ¦ حدود أوضح بلا توهج
+Stylus ¦ Stylus ¦ القلم
+Stylus found: S Pen ¦ Stylus gevonden: S Pen ¦ تم العثور على قلم: S Pen
+Summaries and note views ¦ Samenvattingen en notitieweergaven ¦ الملخصات وعروض الملاحظات
+Summarize Lecture 14 ¦ Les 14 samenvatten ¦ تلخيص المحاضرة 14
+Sync Plus ¦ Sync Plus ¦ Sync Plus
+Sync is off on this device ¦ Synchronisatie staat uit op dit apparaat ¦ المزامنة متوقفة على هذا الجهاز
+Sync paused ¦ Synchronisatie gepauzeerd ¦ تم إيقاف المزامنة مؤقتًا
+Sync problems ¦ Synchronisatieproblemen ¦ مشاكل المزامنة
+Sync without Google ¦ Synchroniseren zonder Google ¦ المزامنة بدون Google
+Syncing 12 changes ¦ 12 wijzigingen synchroniseren ¦ مزامنة 12 تغييرًا
+Syncthing, Nextcloud app or any folder in the file picker ¦ Syncthing, de Nextcloud-app of een willekeurige map in de bestandskiezer ¦ Syncthing أو تطبيق Nextcloud أو أي مجلد في منتقي الملفات
+Syncthing, the Nextcloud app or any folder from the file picker ¦ Syncthing, de Nextcloud-app of een willekeurige map uit de bestandskiezer ¦ Syncthing أو تطبيق Nextcloud أو أي مجلد من منتقي الملفات
+Tablet landscape · ¦ Tablet liggend · ¦ الجهاز اللوحي أفقيًا ·
+Tablet portrait · ¦ Tablet staand · ¦ الجهاز اللوحي عموديًا ·
+Tag #private, folder Journal ¦ Label #private, map Journal ¦ الوسم #private، المجلد Journal
+Tag and its children ¦ Label en onderliggende labels ¦ الوسم والوسوم الفرعية
+TalkBack, text size, motion ¦ TalkBack, tekstgrootte, beweging ¦ TalkBack وحجم النص والحركة
+Tasks and reviews ¦ Taken en herhalingen ¦ المهام والمراجعات
+Tell Lena this check code: ¦ Geef Lena deze controlecode: ¦ أخبر Lena برمز التحقق هذا:
+Text and images, readable offline ¦ Tekst en afbeeldingen, offline leesbaar ¦ نصوص وصور، قابلة للقراءة دون اتصال
+That password is not right. 4 tries left before a short wait. ¦ Dat wachtwoord is onjuist. Nog 4 pogingen voordat je even moet wachten. ¦ كلمة المرور غير صحيحة. تبقّت 4 محاولات قبل الانتظار لفترة قصيرة.
+The Carnot cycle bounds every heat engine. ¦ De Carnot-cyclus begrenst elke warmtemotor. ¦ دورة كارنو تحدّ كل محرك حراري.
+The Carnot cycle — Wikipedia ¦ De Carnot-cyclus — Wikipedia ¦ دورة كارنو — ويكيبيديا
+The file ends early, probably from an interrupted copy. Inkstead kept it untouched. The last good version is from 2 Dec. ¦ Het bestand eindigt te vroeg, waarschijnlijk door een onderbroken kopie. Inkstead heeft het ongewijzigd gelaten. De laatste goede versie is van 2 dec. ¦ ينتهي الملف مبكرًا، غالبًا بسبب نسخ منقطع. تركه Inkstead دون تغيير. آخر نسخة سليمة بتاريخ 2 ديسمبر.
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions. ¦ De druk die een gas op de wanden van zijn vat uitoefent, ontstaat door ontelbare botsingen van moleculen. ¦ ينشأ الضغط الذي يمارسه الغاز على جدران وعائه من تصادمات جزيئية لا حصر لها.
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions. Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force ¦ De druk die een gas op de wanden van zijn vat uitoefent, ontstaat door ontelbare botsingen van moleculen. Elk molecuul dat een wand raakt, keert zijn impulscomponent loodrecht op de wand om, en de gemiddelde frequentie van deze botsingen levert een constante kracht op ¦ ينشأ الضغط الذي يمارسه الغاز على جدران وعائه من تصادمات جزيئية لا حصر لها. كل جزيء يصطدم بجدار يعكس مركّبة زخمه العمودية على الجدار، ويُنتج معدل هذه التصادمات، بمتوسطه عبر الزمن، قوة ثابتة
+The search index needs a rebuild ¦ De zoekindex moet opnieuw worden opgebouwd ¦ يحتاج فهرس البحث إلى إعادة بناء
+The server said 507: storage full. Nothing was lost. ¦ De server meldde 507: opslag vol. Er is niets verloren gegaan. ¦ أبلغ الخادم عن الخطأ 507: التخزين ممتلئ. لم يُفقد شيء.
+Their screen shows 274 019. Only let them in if it matches. ¦ Op hun scherm staat 274 019. Laat ze alleen toe als dit overeenkomt. ¦ تعرض شاشتهم 274 019. اسمح لهم بالدخول فقط إذا تطابق الرمز.
+Then pick an app in the Android sharesheet ¦ Kies daarna een app in het Android-deelmenu ¦ ثم اختر تطبيقًا من ورقة المشاركة في Android
+Thesis journal ¦ Scriptiejournaal ¦ يوميات الأطروحة
+Thesis journal is encrypted ¦ Scriptiejournaal is versleuteld ¦ يوميات الأطروحة مشفّرة
+They are safe on this device and go out when you are back online. ¦ Ze staan veilig op dit apparaat en worden verzonden zodra je weer online bent. ¦ هي محفوظة بأمان على هذا الجهاز وتُرسل عند عودتك إلى الاتصال.
+This backup is from a newer Inkstead ¦ Deze back-up komt van een nieuwere versie van Inkstead ¦ هذه النسخة الاحتياطية من إصدار أحدث من Inkstead
+This exact text goes to ¦ Precies deze tekst gaat naar ¦ هذا النص بعينه يُرسل إلى
+This invite link no longer works ¦ Deze uitnodigingslink werkt niet meer ¦ رابط الدعوة هذا لم يعد يعمل
+This item cannot be restored afterwards. ¦ Dit item kan daarna niet worden hersteld. ¦ لا يمكن استعادة هذا العنصر بعد ذلك.
+This page as PNG ¦ Deze pagina als PNG ¦ هذه الصفحة بصيغة PNG
+This phone ¦ Deze telefoon ¦ هذا الهاتف
+This phone has 4 GB of RAM; the on-device model needs 6 GB. You can use an outside engine with consent, or leave AI off. ¦ Deze telefoon heeft 4 GB RAM; het model op het apparaat heeft 6 GB nodig. Je kunt met toestemming een externe engine gebruiken, of AI uitgeschakeld laten. ¦ يحتوي هذا الهاتف على 4 GB من الذاكرة، بينما يحتاج النموذج المحلي إلى 6 GB. يمكنك استخدام محرك خارجي بموافقتك، أو إبقاء AI متوقفًا.
+This phone has no sync keys ¦ Deze telefoon heeft geen synchronisatiesleutels ¦ لا يحتوي هذا الهاتف على مفاتيح مزامنة
+This will let Inkstead access current and future content stored in Inkstead sync. ¦ Hiermee krijgt Inkstead toegang tot huidige en toekomstige inhoud in Inkstead-synchronisatie. ¦ سيتيح هذا لـ Inkstead الوصول إلى المحتوى الحالي والمستقبلي المخزَّن في مزامنة Inkstead.
+This will let Inkstead access current and future content stored in Notes. ¦ Hiermee krijgt Inkstead toegang tot huidige en toekomstige inhoud in Notities. ¦ سيتيح هذا لـ Inkstead الوصول إلى المحتوى الحالي والمستقبلي المخزَّن في الملاحظات.
+Today 5 ¦ Vandaag 5 ¦ اليوم 5
+Today fills in as you write, add tasks and plan. Your daily note is one tap away. ¦ Vandaag vult zich terwijl je schrijft, taken toevoegt en plant. Je dagelijkse notitie is één tik verwijderd. ¦ تمتلئ صفحة اليوم أثناء كتابتك وإضافتك للمهام وتخطيطك. ملاحظتك اليومية على بُعد نقرة واحدة.
+Touch the fingerprint sensor ¦ Raak de vingerafdruksensor aan ¦ المس مستشعر بصمة الإصبع
+Tue 9 Dec ¦ di 9 dec ¦ الثلاثاء 9 ديسمبر
+Turn it on in Android Settings to record. Everything else keeps working. ¦ Zet dit aan in de Android-instellingen om op te nemen. Al het andere blijft werken. ¦ فعّله من إعدادات Android للتسجيل. يستمر كل شيء آخر في العمل.
+Turn it on in Android Settings to record. Playing and reading transcripts keeps working. ¦ Zet dit aan in de Android-instellingen om op te nemen. Afspelen en transcripten lezen blijft werken. ¦ فعّله من إعدادات Android للتسجيل. يستمر التشغيل وقراءة النصوص المفرَّغة في العمل.
+Turn off sync on this device? ¦ Synchronisatie uitzetten op dit apparaat? ¦ إيقاف المزامنة على هذا الجهاز؟
+Turn off sync on this device… ¦ Synchronisatie uitzetten op dit apparaat… ¦ إيقاف المزامنة على هذا الجهاز…
+Two fingers scroll, pinch to zoom, four-finger tap fits ¦ Twee vingers scrollen, knijp om te zoomen, tik met vier vingers om te passen ¦ إصبعان للتمرير، والقرص للتكبير، والنقر بأربعة أصابع للملاءمة
+Two moles of an ideal gas expand isothermally at 300 K until the volume doubles. Find W and Q. ¦ Twee mol van een ideaal gas zet isotherm uit bij 300 K tot het volume verdubbelt. Bepaal W en Q. ¦ يتمدد مولان من غاز مثالي بثبوت درجة الحرارة عند 300 K حتى يتضاعف الحجم. أوجد W وQ.
+Type a code instead ¦ Typ in plaats daarvan een code ¦ اكتب رمزًا بدلًا من ذلك
+Type instead ¦ Typ in plaats daarvan ¦ اكتب بدلًا من ذلك
+Type the code ¦ Typ de code ¦ اكتب الرمز
+Type the code instead ¦ Typ in plaats daarvan de code ¦ اكتب الرمز بدلًا من ذلك
+Typed text and image of ink ¦ Getypte tekst en afbeelding van inkt ¦ النص المكتوب وصورة للحبر
+Unlock Inkstead ¦ Inkstead ontgrendelen ¦ فتح قفل Inkstead
+Unlock to see the title ¦ Ontgrendel om de titel te zien ¦ افتح القفل لعرض العنوان
+Unlock with your fingerprint, face or PIN ¦ Ontgrendel met je vingerafdruk, gezicht of pincode ¦ افتح القفل ببصمة الإصبع أو الوجه أو رمز PIN
+Upcoming 9 ¦ Binnenkort 9 ¦ القادمة 9
+Update Inkstead to restore it. Nothing on this device changed. ¦ Werk Inkstead bij om het te herstellen. Er is niets gewijzigd op dit apparaat. ¦ حدّث Inkstead لاستعادتها. لم يتغير شيء على هذا الجهاز.
+Use PIN ¦ Pincode gebruiken ¦ استخدام رمز PIN
+Use a folder on this device ¦ Een map op dit apparaat gebruiken ¦ استخدام مجلد على هذا الجهاز
+Use this device ¦ Dit apparaat gebruiken ¦ استخدام هذا الجهاز
+Use this folder ¦ Deze map gebruiken ¦ استخدام هذا المجلد
+Use your recovery code ¦ Gebruik je herstelcode ¦ استخدم رمز الاسترداد
+Uses the recognised text ¦ Gebruikt de herkende tekst ¦ يستخدم النص المُتعرَّف عليه
+Using Inkstead with TalkBack ¦ Inkstead gebruiken met TalkBack ¦ استخدام Inkstead مع TalkBack
+Version ¦ Versie ¦ الإصدار
+Versions to keep ¦ Te bewaren versies ¦ الإصدارات المراد الاحتفاظ بها
+Voice search needs the microphone. Type your search, or turn the microphone on in Android settings. ¦ Voor zoeken met stem is de microfoon nodig. Typ je zoekopdracht of zet de microfoon aan in de Android-instellingen. ¦ يتطلب البحث الصوتي استخدام الميكروفون. اكتب بحثك، أو فعّل الميكروفون من إعدادات Android.
+Want reminders for tasks and reviews? Android asks once. ¦ Herinneringen voor taken en herhalingen? Android vraagt het één keer. ¦ هل تريد تذكيرات للمهام والمراجعات؟ يسأل Android مرة واحدة.
+Warmer pages from 22:00 to 7:00 ¦ Warmere pagina's van 22:00 tot 7:00 ¦ صفحات أدفأ من 22:00 إلى 7:00
+Water 375 g · 75% ¦ Water 375 g · 75% ¦ ماء 375 g · 75%
+WebDAV or Nextcloud ¦ WebDAV of Nextcloud ¦ WebDAV أو Nextcloud
+Weekly planner ¦ Weekplanner ¦ مخطط أسبوعي
+What did Okafor say about the trap calibration? ¦ Wat zei Okafor over de kalibratie van de val? ¦ ماذا قال Okafor عن معايرة المصيدة؟
+While using the app ¦ Tijdens gebruik van de app ¦ أثناء استخدام التطبيق
+Whole notebook ¦ Heel notitieboek ¦ الدفتر كاملًا
+Why phase noise matters ¦ Waarom faseruis ertoe doet ¦ لماذا يهم ضجيج الطور
+WorkManager · every 15 min ¦ WorkManager · elke 15 min ¦ WorkManager · كل 15 دقيقة
+Write #word in a note or notebook and it shows up here. ¦ Schrijf #woord in een notitie of notitieboek en het verschijnt hier. ¦ اكتب #word في ملاحظة أو دفتر وسيظهر هنا.
+Write [ ] in any note, or add a task above. Tasks from todo.txt and calendar.txt show up here too. ¦ Schrijf [ ] in een notitie, of voeg hierboven een taak toe. Taken uit todo.txt en calendar.txt verschijnen hier ook. ¦ اكتب [ ] في أي ملاحظة، أو أضف مهمة أعلاه. تظهر هنا أيضًا المهام من todo.txt وcalendar.txt.
+Write on them like notebooks ¦ Schrijf erop als in notitieboeken ¦ اكتب عليها مثل الدفاتر
+Write the discussion ¦ De discussie schrijven ¦ اكتب قسم المناقشة
+Wrong password ¦ Onjuist wachtwoord ¦ كلمة مرور خاطئة
+You ¦ Jij ¦ أنت
+You are a Reader in Reading group. Ask an Owner or Admin to invite someone. ¦ Je bent lezer in Reading group. Vraag een eigenaar of beheerder om iemand uit te nodigen. ¦ أنت قارئ في Reading group. اطلب من المالك أو المشرف دعوة شخص ما.
+You can move the library later in Settings › General › Library. The search index stays in app storage, never in your folder. ¦ Je kunt de bibliotheek later verplaatsen via Instellingen › Algemeen › Bibliotheek. De zoekindex blijft in de appopslag, nooit in je map. ¦ يمكنك نقل المكتبة لاحقًا من الإعدادات › عام › المكتبة. يبقى فهرس البحث في مساحة تخزين التطبيق، ولا يوضع أبدًا في مجلدك.
+You in Lab notes ¦ Jij in Labnotities ¦ أنت في ملاحظات المختبر
+Your library is empty ¦ Je bibliotheek is leeg ¦ مكتبتك فارغة
+Your library stays on this phone. Turn sync on as the first device, or join a library you already have. ¦ Je bibliotheek blijft op deze telefoon. Zet synchronisatie aan als eerste apparaat, of word lid van een bestaande bibliotheek. ¦ تبقى مكتبتك على هذا الهاتف. فعّل المزامنة كأول جهاز، أو انضم إلى مكتبة موجودة لديك.
+Your notes are saved. You can send a report: you will see every line before it goes. Safe mode starts without add-ons and custom fonts. ¦ Je notities zijn opgeslagen. Je kunt een rapport verzenden: je ziet elke regel voordat het wordt verzonden. De veilige modus start zonder add-ons en aangepaste lettertypen. ¦ تم حفظ ملاحظاتك. يمكنك إرسال تقرير: سترى كل سطر قبل إرساله. يبدأ الوضع الآمن بدون إضافات وخطوط مخصصة.
+Your notes, by pen, in plain files that stay yours. ¦ Je notities, met de pen, in gewone bestanden die van jou blijven. ¦ ملاحظاتك بالقلم، في ملفات عادية تبقى ملكك.
+Your own server ¦ Je eigen server ¦ خادمك الخاص
+Your work profile does not allow AI features. Everything else works as usual. ¦ Je werkprofiel staat geen AI-functies toe. Al het andere werkt zoals gewoonlijk. ¦ لا يسمح ملف العمل الخاص بك بميزات AI. يعمل كل شيء آخر كالمعتاد.
+calendar.txt could not be read ¦ calendar.txt kan niet worden gelezen ¦ تعذّرت قراءة calendar.txt
+cycle is the upper bound, nothing beats it…” ¦ cyclus is de bovengrens, niets doet het beter…” ¦ الدورة هي الحد الأعلى، ولا شيء يتفوق عليها…”
+emptied after 30 days ¦ na 30 dagen geleegd ¦ تُفرَّغ بعد 30 يومًا
+engine depends only on the temperatures of the two reservoirs… ¦ motor hangt alleen af van de temperaturen van de twee reservoirs… ¦ المحرك يعتمد فقط على درجتي حرارة الخزانين…
+engines and the optical trap ¦ motoren en de optische val ¦ المحركات والمصيدة الضوئية
+fast, good for lectures ¦ snel, goed voor colleges ¦ سريع، مناسب للمحاضرات
+from Sam's phone, 2 min ago ¦ van Sams telefoon, 2 min geleden ¦ من هاتف Sam، قبل دقيقتين
+from Sam's tablet over Same Wi-Fi ¦ van Sams tablet via hetzelfde wifi-netwerk ¦ من جهاز Sam اللوحي عبر شبكة Wi-Fi نفسها
+is constant. ¦ is constant. ¦ ثابت.
+on Sam's phone 8:20 ¦ op Sams telefoon 8:20 ¦ على هاتف Sam 8:20
+on this phone ¦ op deze telefoon ¦ على هذا الهاتف
+on this tablet ¦ op deze tablet ¦ على هذا الجهاز اللوحي
+results ¦ resultaten ¦ النتائج
+settings.json in your library could not be read. Defaults are in use; your file is untouched. ¦ settings.json in je bibliotheek kan niet worden gelezen. De standaardwaarden worden gebruikt; je bestand is ongewijzigd. ¦ تعذّرت قراءة settings.json في مكتبتك. يتم استخدام الإعدادات الافتراضية، وملفك لم يتغير.
+shared ¦ gedeeld ¦ مشترك
+this library ¦ deze bibliotheek ¦ هذه المكتبة
+todo.txt could not be read ¦ todo.txt kan niet worden gelezen ¦ تعذّرت قراءة todo.txt
+“Calibrate the trap stiffness before each session…” ¦ “Kalibreer de stijfheid van de val vóór elke sessie…” ¦ “اضبط صلابة المصيدة قبل كل جلسة…”
+“Laser warm-up drift after 20 min…” ¦ “Drift van laseropwarming na 20 min…” ¦ “انحراف تسخين الليزر بعد 20 دقيقة…”
+“…so the ¦ “…dus de ¦ “…لذا فإن
+…the efficiency of a ¦ …het rendement van een ¦ …كفاءة
+↑↓ Move ¦ ↑↓ Verplaatsen ¦ ↑↓ نقل
+Import deck… ¦ Stapel importeren… ¦ استيراد مجموعة…
+Search notes ¦ Zoek in notities ¦ ابحث في الملاحظات
+Read only. Shared with you by Dr. Okafor; you can read and copy. ¦ Alleen lezen. Met je gedeeld door Dr. Okafor; je kunt lezen en kopiëren. ¦ للقراءة فقط. شاركها معك Dr. Okafor؛ يمكنك القراءة والنسخ.
+Version 1.0 ¦ Versie 1.0 ¦ الإصدار 1.0
+Version 1.0 · GPL-3.0 ¦ Versie 1.0 · GPL-3.0 ¦ الإصدار 1.0 · GPL-3.0
+Lab notes ¦ Labnotities ¦ ملاحظات المختبر
+Reading group ¦ Leesgroep ¦ مجموعة القراءة
+Reading list ¦ Leeslijst ¦ قائمة القراءة
+Lumen blue · Automatic ¦ Lumen-blauw · Automatisch ¦ أزرق Lumen · تلقائي
+A signed catalogue of open fonts, downloaded once into your library ¦ Een ondertekende catalogus van open lettertypen, één keer gedownload naar je bibliotheek ¦ كتالوج موقَّع من الخطوط المفتوحة، يُنزَّل مرة واحدة إلى مكتبتك
+Android system ¦ Android-systeem ¦ نظام Android
+Find, open and add to notes through Android App Functions. Never encrypted or locked notes. ¦ Notities vinden, openen en aanvullen via Android App Functions. Nooit versleutelde of vergrendelde notities. ¦ ابحث عن الملاحظات وافتحها وأضف إليها عبر Android App Functions. لا تُعرض الملاحظات المشفّرة أو المقفلة أبدًا.
+Markazi Text, Noto Naskh Arabic · used by 14 notes ¦ Markazi Text, Noto Naskh Arabic · gebruikt in 14 notities ¦ Markazi Text وNoto Naskh Arabic · مستخدمة في 14 ملاحظة
+More fonts… ¦ Meer lettertypen… ¦ مزيد من الخطوط…
+Note titles only, through AppSearch. Encrypted and locked items are never listed. ¦ Alleen titels van notities, via AppSearch. Versleutelde en vergrendelde items worden nooit getoond. ¦ عناوين الملاحظات فقط، عبر AppSearch. لا تُدرج العناصر المشفّرة أو المقفلة أبدًا.
+Show notes to the assistant ¦ Notities tonen aan de assistent ¦ إظهار الملاحظات للمساعد
+Titles in system search ¦ Titels in systeemzoekopdrachten ¦ العناوين في بحث النظام
+Today’s note is ready in Journal › Daily. ¦ De notitie van vandaag staat klaar in Journal › Daily. ¦ ملاحظة اليوم جاهزة في Journal › Daily.
+# Review round: text templates with holes and the values that fill them.
+{0} A welcome notebook shows the basics. ¦ {0} Een welkomstnotitieboek toont de basis. ¦ {0} دفتر ترحيب يعرض الأساسيات.
+{0} · set in Android settings ¦ {0} · ingesteld in Android-instellingen ¦ {0} · مضبوطة في إعدادات Android
+AI is off, on this phone ¦ AI staat uit, op deze telefoon ¦ الذكاء الاصطناعي متوقف على هذا الهاتف
+AI is on, on this tablet ¦ AI staat aan, op deze tablet ¦ الذكاء الاصطناعي مفعّل على هذا الجهاز اللوحي
+AI is off, on this tablet ¦ AI staat uit, op deze tablet ¦ الذكاء الاصطناعي متوقف على هذا الجهاز اللوحي
+Received from Sam's tablet. Syncing over Same Wi-Fi. ¦ Ontvangen van Sams tablet. Synchroniseert via hetzelfde wifi. ¦ استُلمت من جهاز Sam اللوحي. المزامنة عبر شبكة Wi-Fi نفسها.
+Your notes stay on this phone. ¦ Je notities blijven op deze telefoon. ¦ تبقى ملاحظاتك على هذا الهاتف.
+Syncing over Same Wi-Fi. ¦ Synchroniseert via hetzelfde wifi. ¦ المزامنة عبر شبكة Wi-Fi نفسها.
+Syncing with Sync Plus. ¦ Synchroniseert met Sync Plus. ¦ المزامنة عبر Sync Plus.
+Syncing through your folder. ¦ Synchroniseert via je map. ¦ المزامنة عبر مجلدك.
+Syncing with your own server. ¦ Synchroniseert met je eigen server. ¦ المزامنة مع خادمك الخاص.
+Opens Today ¦ Opent Vandaag ¦ يفتح اليوم
+Opens Library ¦ Opent Bibliotheek ¦ يفتح المكتبة
+Opens Settings ¦ Opent Instellingen ¦ يفتح الإعدادات
+Opens Search ¦ Opent Zoek ¦ يفتح البحث
+Nothing due today ¦ Niets voor vandaag ¦ لا شيء مستحق اليوم
+Everything for today is done. Finished tasks wait in Done. ¦ Alles voor vandaag is gedaan. Afgeronde taken staan onder Gereed. ¦ اكتمل كل ما لليوم. تنتظر المهام المنجزة في «تم».
+Nothing coming up ¦ Niets gepland ¦ لا شيء قادم
+Tasks with a later date show up here. ¦ Taken met een latere datum staan hier. ¦ تظهر هنا المهام ذات التاريخ اللاحق.
+No flagged tasks ¦ Geen gemarkeerde taken ¦ لا توجد مهام مُعلَّمة
+Flag a task to keep it close. ¦ Markeer een taak om hem bij de hand te houden. ¦ علّم مهمة لإبقائها في متناولك.
+9 open, from 6 notes and files ¦ 9 open, uit 6 notities en bestanden ¦ 9 مفتوحة، من 6 ملاحظات وملفات
+Opens Sync ¦ Opent Sync ¦ يفتح المزامنة
+Opens Pinned ¦ Opent Vastgezet ¦ يفتح المثبتة
+Opens Tags ¦ Opent Tags ¦ يفتح الوسوم
+Opens Thesis ¦ Opent Thesis ¦ يفتح Thesis
+Opens Journal ¦ Opent Journal ¦ يفتح Journal
+Opens Studio sketches ¦ Opent Studio sketches ¦ يفتح Studio sketches
+Opens Recipes ¦ Opent Recipes ¦ يفتح Recipes
+Opens Lab group ¦ Opent Labgroep ¦ يفتح مجموعة المختبر
+Opens todo.txt ¦ Opent todo.txt ¦ يفتح todo.txt
+Opens Listen ¦ Opent Luisteren ¦ يفتح الاستماع
+Opens Voice ¦ Opent Spraak ¦ يفتح الصوت
+This tablet ¦ Deze tablet ¦ هذا الجهاز اللوحي
+Sam's phone ¦ Telefoon van Sam ¦ هاتف Sam
+Android Keystore · hardware-backed · this tablet only ¦ Android Keystore · hardwarematig beveiligd · alleen deze tablet ¦ Android Keystore · مدعوم بالأجهزة · هذا الجهاز اللوحي فقط
+Your library stays on this tablet. Turn sync on as the first device, or join a library you already have. ¦ Je bibliotheek blijft op deze tablet. Zet synchronisatie aan als eerste apparaat, of word lid van een bestaande bibliotheek. ¦ تبقى مكتبتك على هذا الجهاز اللوحي. فعّل المزامنة كأول جهاز، أو انضم إلى مكتبة موجودة لديك.
+This tablet has no sync keys ¦ Deze tablet heeft geen synchronisatiesleutels ¦ لا يحتوي هذا الجهاز اللوحي على مفاتيح مزامنة
+Notes stay on this tablet. Other devices keep syncing with each other. ¦ Notities blijven op deze tablet. Andere apparaten blijven met elkaar synchroniseren. ¦ تبقى الملاحظات على هذا الجهاز اللوحي. تواصل الأجهزة الأخرى المزامنة فيما بينها.

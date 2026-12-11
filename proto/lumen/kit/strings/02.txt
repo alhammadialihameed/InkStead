@@ -1,0 +1,278 @@
+After a crash ¦ Na een crash ¦ بعد التعطل
+Report prompt and safe mode ¦ Melding en veilige modus ¦ طلب الإبلاغ والوضع الآمن
+Open a locked notebook ¦ Open een vergrendeld schrift ¦ فتح دفتر مقفل
+Face ID, Touch ID or the device passcode ¦ Face ID, Touch ID of toegangscode ¦ Face ID أو Touch ID أو رمز دخول الجهاز
+Open an encrypted note ¦ Open een versleutelde notitie ¦ فتح ملاحظة مشفّرة
+Encrypted notes locked: password or Face ID, forgot password ¦ Versleutelde notities vergrendeld: wachtwoord of Face ID, wachtwoord vergeten ¦ الملاحظات المشفّرة مقفلة: كلمة السر أو Face ID، نسيت كلمة السر
+Toasts ¦ Meldingen ¦ الإشعارات المؤقتة
+Items are deleted for good after 30 days. Until then they still sync, so you can restore them on any device. ¦ Onderdelen worden na 30 dagen definitief verwijderd. Tot die tijd synchroniseren ze nog, zodat je ze op elk apparaat kunt terugzetten. ¦ تُحذف العناصر نهائيًا بعد 30 يومًا. وحتى ذلك الحين تبقى متزامنة، فيمكنك استعادتها من أي جهاز.
+From Thesis · deleted 3 days ago · 27 days left ¦ Uit Thesis · 3 dagen geleden · nog 27 dagen ¦ من Thesis · حُذف قبل 3 أيام · بقي 27 يومًا
+Restore ¦ Zet terug ¦ استعادة
+From Physics 201 · deleted 6 days ago · 24 days left ¦ Uit Physics 201 · 6 dagen geleden · nog 24 dagen ¦ من Physics 201 · حُذف قبل 6 أيام · بقي 24 يومًا
+From Thesis · deleted 11 days ago · 19 days left ¦ Uit Thesis · 11 dagen geleden · nog 19 dagen ¦ من Thesis · حُذف قبل 11 يومًا · بقي 19 يومًا
+From Recipes · deleted 19 days ago · 11 days left ¦ Uit Recipes · 19 dagen geleden · nog 11 dagen ¦ من Recipes · حُذف قبل 19 يومًا · بقي 11 يومًا
+From Studio sketches · deleted 27 days ago · 3 days left ¦ Uit Studio sketches · 27 dagen geleden verwijderd · nog 3 dagen ¦ من Studio sketches · حُذف قبل 27 يومًا · بقيت 3 أيام
+Restore all ¦ Zet alles terug ¦ استعادة الكل
+Empty Trash… ¦ Leeg prullenmand… ¦ إفراغ سلة المهملات…
+Tags are written into the files as #tags, so they work in other apps too. Nested tags use a slash. ¦ Tags staan als #tags in de bestanden, zodat ze ook in andere apps werken. Geneste tags gebruiken een schuine streep. ¦ تُكتب الوسوم في الملفات بصيغة ‎#tags، فتعمل في التطبيقات الأخرى أيضًا. الوسوم المتداخلة تستخدم شرطة مائلة.
+Search tags ¦ Zoek tags ¦ البحث في الوسوم
+With questions ¦ Met vragen ¦ مع أسئلة
+Mine ¦ Van mij ¦ قوالبي
+Blank ¦ Leeg ¦ فارغ
+Lined ¦ Gelinieerd ¦ مسطّر
+Dotted ¦ Gestippeld ¦ منقّط
+Cornell notes ¦ Cornell-notities ¦ ملاحظات كورنيل
+Asks ¦ Vraagt ¦ يسأل
+Lecture ¦ College ¦ محاضرة
+Meeting notes ¦ Vergadernotities ¦ ملاحظات اجتماع
+Daily journal ¦ Dagboek ¦ يوميات
+Week planner ¦ Weekplanner ¦ مخطط أسبوعي
+Recipe ¦ Recept ¦ وصفة
+Music staff ¦ Notenbalk ¦ مدرج موسيقي
+Project page ¦ Projectpagina ¦ صفحة مشروع
+Templates live in the Templates folder as plain files. “Asks” templates fill in a few answers for you. ¦ Sjablonen staan als gewone bestanden in de map Templates. Sjablonen met “Vraagt” vullen een paar antwoorden voor je in. ¦ تُحفظ القوالب في مجلد Templates كملفات عادية. القوالب التي «تسأل» تملأ بعض الإجابات عنك.
+Daily · encrypted · 1.42 GB · iCloud Drive › Backups ¦ Dagelijks · versleuteld · 1,42 GB · iCloud ¦ يومي · مشفّر · 1.42 غ.ب · iCloud Drive › Backups
+Mon 3:00 ¦ ma 3:00 ¦ الاثنين 3:00
+Daily · encrypted · 1.41 GB · iCloud Drive › Backups ¦ Dagelijks · versleuteld · 1,41 GB · iCloud ¦ يومي · مشفّر · 1.41 غ.ب · iCloud Drive › Backups
+Sun 3:00 ¦ zo 3:00 ¦ الأحد 3:00
+Weekly · encrypted · 1.40 GB · iCloud Drive › Backups ¦ Wekelijks · versleuteld · 1,40 GB · iCloud Drive › Backups ¦ أسبوعي · مشفّر · 1.40 غ.ب · iCloud Drive › Backups
+1 Dec ¦ 1 dec ¦ 1 ديسمبر
+Monthly · encrypted · 1.36 GB · iCloud Drive › Backups ¦ Maandelijks · versleuteld · 1,36 GB · iCloud Drive › Backups ¦ شهري · مشفّر · 1.36 غ.ب · iCloud Drive › Backups
+Backups keep your plain files and settings. Sync keys are never in a backup; you add devices again after a restore. ¦ Reservekopieën bewaren je gewone bestanden en instellingen. Synchronisatiesleutels zitten nooit in een reservekopie; na terugzetten voeg je apparaten opnieuw toe. ¦ تحفظ النسخ الاحتياطية ملفاتك العادية وإعداداتك. مفاتيح المزامنة لا تكون في نسخة احتياطية أبدًا؛ تضيف أجهزتك من جديد بعد الاستعادة.
+Back up now ¦ Maak nu reservekopie ¦ نسخ احتياطي الآن
+Choose a backup file… ¦ Kies een reservekopie… ¦ اختيار ملف نسخة احتياطية…
+What's new in Inkstead 1.0 ¦ Nieuw in Inkstead 1.0 ¦ الجديد في Inkstead 1.0
+Pen that feels like paper ¦ Een pen die voelt als papier ¦ قلم كأنك تكتب على الورق
+Pressure, tilt and palm rejection tuned for Apple Pencil. ¦ Druk, kanteling en handpalmherkenning afgestemd op Apple Pencil. ¦ الضغط والإمالة وتجاهل راحة اليد مضبوطة لـ Apple Pencil.
+Plain files ¦ Gewone bestanden ¦ ملفات عادية
+Your library is a folder of .md, .ink and .pdf files you own. ¦ Je bibliotheek is een map met .md-, .ink- en .pdf-bestanden die van jou zijn. ¦ مكتبتك مجلد من ملفات ‎.md و‎.ink و‎.pdf تملكها أنت.
+Sync without an account ¦ Synchroniseer zonder account ¦ مزامنة بلا حساب
+Same Wi-Fi, a cloud folder or your own server. ¦ Hetzelfde wifi-netwerk, een cloudmap of je eigen server. ¦ شبكة Wi-Fi نفسها أو مجلد سحابي أو خادمك الخاص.
+Study from your notes ¦ Leer van je notities ¦ ذاكر من ملاحظاتك
+Cards with FSRS-6 scheduling. ¦ Kaarten met FSRS-6-planning. ¦ بطاقات بجدولة FSRS-6.
+AI that asks first ¦ AI die eerst vraagt ¦ ذكاء اصطناعي يستأذن أولًا
+Runs on your device. Labelled, and easy to turn off. ¦ Draait op je apparaat. Herkenbaar, en eenvoudig uit te zetten. ¦ يعمل على جهازك. واضح التسمية وسهل الإيقاف.
+Tip ¦ Tip ¦ نصيحة
+of 6 ¦ van 6 ¦ من 6
+Tap with two fingers to undo ¦ Tik met twee vingers om ongedaan te maken ¦ اضغط بإصبعين للتراجع
+Getting started ¦ Aan de slag ¦ لنبدأ
+Writing and the pen tools ¦ Schrijven en de pennen ¦ الكتابة وأدوات القلم
+Where your notes are stored ¦ Waar je notities staan ¦ أين تُحفظ ملاحظاتك
+Syncing without an account ¦ Synchroniseren zonder account ¦ المزامنة بلا حساب
+Bringing notes from other apps ¦ Notities uit andere apps meenemen ¦ نقل الملاحظات من تطبيقات أخرى
+All tips ¦ Alle tips ¦ كل النصائح
+Hold the pen still at the end of a stroke to make a clean shape ¦ Houd de pen stil aan het eind van een streep voor een strakke vorm ¦ أبقِ القلم ثابتًا في نهاية الخط لرسم شكل منتظم
+Circle ink and hold to select it ¦ Omcirkel inkt en houd vast om te selecteren ¦ أحِط الحبر بدائرة واضغط مطولًا لتحديده
+Scribble over a word to erase it ¦ Kras over een woord om het te wissen ¦ اشخبط فوق كلمة لمسحها
+Search help ¦ Zoek in Help ¦ البحث في المساعدة
+Inkstead is locked ¦ Inkstead is vergrendeld ¦ Inkstead مقفل
+Looking for your face… ¦ Je gezicht wordt gezocht… ¦ جارٍ البحث عن وجهك…
+Use passcode ¦ Gebruik toegangscode ¦ استخدام رمز الدخول
+Face ID matched ¦ Face ID herkend ¦ تمت المطابقة عبر Face ID
+Quick note ¦ Snelle notitie ¦ ملاحظة سريعة
+Inkstead closed unexpectedly ¦ Inkstead is onverwacht gestopt ¦ أُغلق Inkstead بشكل غير متوقع
+Your notes are safe. The last change was saved at 22:13. You can send a report so this gets fixed. ¦ Je notities zijn veilig. De laatste wijziging is om 22:13 bewaard. Je kunt een rapport sturen zodat dit wordt opgelost. ¦ ملاحظاتك بأمان. حُفظ آخر تغيير في 22:13. يمكنك إرسال تقرير ليُصلح الخلل.
+See exactly what is sent ¦ Bekijk precies wat er wordt verstuurd ¦ اعرض بالضبط ما سيُرسل
+Send report ¦ Stuur rapport ¦ إرسال التقرير
+Start in safe mode ¦ Start in veilige modus ¦ البدء في الوضع الآمن
+Don’t send ¦ Niet sturen ¦ عدم الإرسال
+Face ID ¦ Face ID ¦ Face ID
+Open “ ¦ Open “ ¦ فتح «
+Prototype: tap the face to succeed. ¦ Prototype: tik op het gezicht om te slagen. ¦ نموذج أولي: اضغط على الوجه للنجاح.
+Encrypted notes are locked ¦ Versleutelde notities zijn vergrendeld ¦ الملاحظات المشفّرة مقفلة
+“Thesis notes” is encrypted with your library password. Unlocking opens all encrypted notes until they lock again. ¦ “Thesis notes” is versleuteld met je bibliotheekwachtwoord. Ontgrendelen opent alle versleutelde notities tot ze weer vergrendelen. ¦ «Thesis notes» مشفّرة بكلمة سر مكتبتك. فتح القفل يفتح كل الملاحظات المشفّرة حتى تُقفل من جديد.
+Unlock with Face ID ¦ Ontgrendel met Face ID ¦ فتح القفل باستخدام Face ID
+Unlock ¦ Ontgrendel ¦ فتح القفل
+Forgot the password? ¦ Wachtwoord vergeten? ¦ نسيت كلمة السر؟
+Prototype: the password is “ink”. Face ID works here because the key is kept in the Keychain on this iPad; Settings › Encryption turns that off. ¦ Prototype: het wachtwoord is “ink”. Face ID werkt hier omdat de sleutel in de sleutelhanger van deze iPad staat; Instellingen › Versleuteling zet dat uit. ¦ نموذج أولي: كلمة السر هي «ink». يعمل Face ID هنا لأن المفتاح محفوظ في سلسلة المفاتيح على هذا الـ iPad؛ يمكن إيقاف ذلك من الإعدادات › التشفير.
+Library password ¦ Bibliotheekwachtwoord ¦ كلمة سر المكتبة
+Moved “Lecture 14” to Trash ¦ “Lecture 14” naar prullenmand verplaatst ¦ نُقلت «Lecture 14» إلى سلة المهملات
+With “Undo” ¦ Met “Herstel” ¦ مع «تراجع»
+Copied ¦ Gekopieerd ¦ تم النسخ
+No action ¦ Geen actie ¦ بلا إجراء
+Offline · changes wait on this iPad ¦ Offline · wijzigingen wachten op deze iPad ¦ غير متصل · التغييرات تنتظر على هذا الـ iPad
+Sync stopped · sign in to your server ¦ Synchronisatie gestopt · log in bij je server ¦ توقفت المزامنة · سجّل الدخول إلى خادمك
+With “Fix” ¦ Met “Los op” ¦ مع «إصلاح»
+Recognized text is ready ¦ Herkende tekst is klaar ¦ النص المتعرَّف عليه جاهز
+With “Show” ¦ Met “Toon” ¦ مع «إظهار»
+3 cards added to Thermodynamics ¦ 3 kaarten toegevoegd aan Thermodynamics ¦ أُضيفت 3 بطاقات إلى Thermodynamics
+Toasts sit above the bottom bar, last 3 seconds, and never cover the page you write on. VoiceOver reads them once. ¦ Meldingen staan boven de onderste balk, blijven 3 seconden en bedekken nooit de pagina waarop je schrijft. VoiceOver leest ze één keer voor. ¦ تظهر الإشعارات المؤقتة فوق الشريط السفلي لمدة 3 ثوانٍ ولا تغطي أبدًا الصفحة التي تكتب عليها. يقرؤها VoiceOver مرة واحدة.
+Type tag:physics in Search to filter ¦ Typ tag:physics in Zoek om te filteren ¦ اكتب tag:physics في البحث للتصفية
+Prototype: the password is “ink”. Face ID works here because the key is kept in the Keychain on this iPhone; Settings › Encryption turns that off. ¦ Prototype: het wachtwoord is “ink”. Face ID werkt hier omdat de sleutel in de sleutelhanger van deze iPhone staat; Instellingen › Versleuteling zet dat uit. ¦ نموذج أولي: كلمة السر هي «ink». يعمل Face ID هنا لأن المفتاح محفوظ في سلسلة المفاتيح على هذا الـ iPhone؛ يمكن إيقاف ذلك من الإعدادات › التشفير.
+Offline · changes wait on this iPhone ¦ Offline · wijzigingen wachten op deze iPhone ¦ غير متصل · التغييرات تنتظر على هذا الـ iPhone
+Your notes, by pen, ¦ Je notities, met de pen, ¦ ملاحظاتك بالقلم،
+in plain files. ¦ als gewone bestanden. ¦ في ملفات عادية.
+Every notebook is a file you can open without us ¦ Elk schrift is een bestand dat je zonder ons kunt openen ¦ كل دفتر ملف يمكنك فتحه من دوننا
+Works offline, syncs when you want it to ¦ Werkt offline, synchroniseert wanneer jij wilt ¦ يعمل دون اتصال، ويتزامن متى أردت
+Bring your notes from the app you use now ¦ Neem je notities mee uit de app die je nu gebruikt ¦ انقل ملاحظاتك من التطبيق الذي تستخدمه الآن
+I already use Inkstead ¦ Ik gebruik Inkstead al ¦ أستخدم Inkstead بالفعل
+No account. No tracking. · ¦ Geen account. Geen tracking. · ¦ بلا حساب. بلا تتبع. ·
+Where should your notes live? ¦ Waar moeten je notities staan? ¦ أين تريد حفظ ملاحظاتك؟
+Inkstead keeps your library as a normal folder. You can move it later. ¦ Inkstead bewaart je bibliotheek als een gewone map. Je kunt hem later verplaatsen. ¦ يحفظ Inkstead مكتبتك كمجلد عادي. يمكنك نقله لاحقًا.
+Files › On My iPad › Inkstead ¦ Bestanden › Op mijn iPad › Inkstead ¦ الملفات › على الـ iPad › Inkstead
+Also visible in Files on your Mac ¦ Ook zichtbaar in Bestanden op je Mac ¦ يظهر أيضًا في الملفات على جهاز Mac
+Another folder… ¦ Andere map… ¦ مجلد آخر…
+Dropbox, an Obsidian vault, a USB drive ¦ Dropbox, een Obsidian-kluis, een USB-stick ¦ Dropbox أو خزنة Obsidian أو قرص USB
+From another device ¦ Van een ander apparaat ¦ من جهاز آخر
+Pair with a device that has your library ¦ Koppel met een apparaat waarop je bibliotheek staat ¦ اقترن بجهاز عليه مكتبتك
+You can move the library later in Settings › General › Library. ¦ Je kunt de bibliotheek later verplaatsen in Instellingen › Algemeen › Bibliotheek. ¦ يمكنك نقل المكتبة لاحقًا من الإعدادات › عام › المكتبة.
+Join your library ¦ Koppel je bibliotheek ¦ انضم إلى مكتبتك
+On a device that already has Inkstead, open Settings › Sync and devices › Add a device. ¦ Open op een apparaat dat Inkstead al heeft Instellingen › Synchronisatie en apparaten › Voeg een apparaat toe. ¦ على جهاز فيه Inkstead، افتح الإعدادات › المزامنة والأجهزة › إضافة جهاز.
+Point the camera at the code ¦ Richt de camera op de code ¦ وجّه الكاميرا نحو الرمز
+Code found ¦ Code gevonden ¦ تم العثور على الرمز
+Files › On My iPhone › Inkstead ¦ Bestanden › Op mijn iPhone › Inkstead ¦ الملفات › على الـ iPhone › Inkstead
+Bring your notes along ¦ Neem je notities mee ¦ أحضر ملاحظاتك معك
+Pick where your notes are now. Nothing is changed there. You can import again later; notes that are already here are noticed. ¦ Kies waar je notities nu staan. Daar verandert niets. Je kunt later opnieuw importeren; notities die er al zijn worden herkend. ¦ اختر مكان ملاحظاتك الآن. لن يتغير شيء هناك. يمكنك الاستيراد مجددًا لاحقًا؛ ويُتعرَّف على الملاحظات الموجودة هنا.
+Notes, folders, checklists, drawings ¦ Notities, mappen, lijsten, tekeningen ¦ ملاحظات ومجلدات وقوائم تحقق ورسومات
+Sign in with Microsoft or pick a file ¦ Log in met Microsoft of kies een bestand ¦ سجّل الدخول عبر Microsoft أو اختر ملفًا
+Notebooks with handwriting ¦ Schriften met handschrift ¦ دفاتر بخط اليد
+Noteful, StarNote and other PDFs ¦ Noteful, StarNote en PDF's ¦ Noteful وStarNote وPDF
+Exported PDF notebooks ¦ Geëxporteerde PDF-schriften ¦ دفاتر PDF مصدّرة
+Obsidian or a Markdown folder ¦ Obsidian of Markdown-map ¦ Obsidian أو مجلد Markdown
+A vault or any folder of .md files ¦ Een kluis of een map met .md-bestanden ¦ خزنة أو أي مجلد من ملفات ‎.md
+.enex export ¦ .enex-export ¦ تصدير ‎.enex
+Inkstead archive ¦ Inkstead-archief ¦ أرشيف Inkstead
+.zip or encrypted .zip.age ¦ .zip of versleuteld .zip.age ¦ ‎.zip أو ‎.zip.age مشفّر
+Word, PowerPoint and Excel ¦ Word, PowerPoint en Excel ¦ Word وPowerPoint وExcel
+Other files ¦ Andere bestanden ¦ ملفات أخرى
+Pictures, audio, ePub, text ¦ Afbeeldingen, audio, ePub, tekst ¦ صور وصوت وePub ونص
+Earlier imports ¦ Eerdere imports ¦ عمليات استيراد سابقة
+3 Dec · 212 notes · 14 things to look at ¦ 3 dec · 212 notities · 14 punten om te bekijken ¦ 3 ديسمبر · 212 ملاحظة · 14 أمرًا للمراجعة
+28 Nov · all fine ¦ 28 nov · alles goed ¦ 28 نوفمبر · كل شيء سليم
+Import ¦ Importeer ¦ استيراد
+Share notes from Apple Notes to Inkstead, or choose the folder you exported on a Mac. ¦ Deel notities vanuit Apple Notities naar Inkstead, of kies de map die je op een Mac hebt geëxporteerd. ¦ شارك الملاحظات من تطبيق الملاحظات إلى Inkstead، أو اختر المجلد الذي صدّرته على Mac.
+Choose files… ¦ Kies bestanden… ¦ اختيار ملفات…
+Sign in to bring whole notebooks, or choose a .onepkg file. ¦ Log in om hele notitieblokken mee te nemen, of kies een .onepkg-bestand. ¦ سجّل الدخول لنقل دفاتر كاملة، أو اختر ملف ‎.onepkg.
+Sign in with Microsoft ¦ Log in met Microsoft ¦ تسجيل الدخول عبر Microsoft
+A Microsoft page opens. Inkstead only reads notebooks. ¦ Er opent een pagina van Microsoft. Inkstead leest alleen notitieblokken. ¦ تُفتح صفحة من Microsoft. يقرأ Inkstead الدفاتر فقط.
+Choose a .onepkg file ¦ Kies een .onepkg-bestand ¦ اختيار ملف ‎.onepkg
+Choose .goodnotes or .note files. Handwriting comes in as editable ink where the file keeps strokes. ¦ Kies .goodnotes- of .note-bestanden. Handschrift komt binnen als bewerkbare inkt als het bestand de streken bewaart. ¦ اختر ملفات ‎.goodnotes أو ‎.note. يُستورد خط اليد كحبر قابل للتعديل إن كان الملف يحفظ الخطوط.
+Choose the PDFs you exported. Pages stay as they are; you can write on them. ¦ Kies de PDF's die je hebt geëxporteerd. Pagina's blijven zoals ze zijn; je kunt erop schrijven. ¦ اختر ملفات PDF التي صدّرتها. تبقى الصفحات كما هي؛ ويمكنك الكتابة عليها.
+Choose the vault folder. Links, tags and front matter come along. Plugins are not run. ¦ Kies de kluismap. Links, tags en front matter gaan mee. Plug-ins worden niet uitgevoerd. ¦ اختر مجلد الخزنة. تنتقل الروابط والوسوم والبيانات الأمامية. لا تُشغَّل الإضافات.
+Choose one or more .enex files exported from Evernote. ¦ Kies een of meer .enex-bestanden die uit Evernote zijn geëxporteerd. ¦ اختر ملف ‎.enex أو أكثر صُدّرت من Evernote.
+Choose an archive made with Export. Encrypted archives ask for their password. ¦ Kies een archief dat met Exporteer is gemaakt. Versleutelde archieven vragen om hun wachtwoord. ¦ اختر أرشيفًا أُنشئ عبر التصدير. الأرشيفات المشفّرة تطلب كلمة سرها.
+Each file becomes a note or a slide notebook you can write on. ¦ Elk bestand wordt een notitie of een diaschrift waarop je kunt schrijven. ¦ يصبح كل ملف ملاحظة أو دفتر شرائح يمكنك الكتابة عليه.
+Anything else goes into the library as it is. ¦ Al het andere gaat zoals het is de bibliotheek in. ¦ كل ما عدا ذلك يدخل المكتبة كما هو.
+Import finished ¦ Import voltooid ¦ اكتمل الاستيراد
+212 notes are in your library ¦ 212 notities staan in je bibliotheek ¦ 212 ملاحظة في مكتبتك الآن
+41 PDFs · 6 recordings · 18 folders · 2 min 10 s ¦ 41 PDF's · 6 opnamen · 18 mappen · 2 min 10 s ¦ 41 ملف PDF · 6 تسجيلات · 18 مجلدًا · 2 د 10 ث
+Ink pages ¦ Inktpagina's ¦ صفحات الحبر
+21 things to look at ¦ 21 punten om te bekijken ¦ 21 أمرًا للمراجعة
+Links that point to missing notes ¦ Links naar ontbrekende notities ¦ روابط تشير إلى ملاحظات مفقودة
+Kept as text with a mark ¦ Bewaard als tekst met een markering ¦ حُفظت كنص مع علامة
+Obsidian plugin blocks not run ¦ Blokken van Obsidian-plug-ins niet uitgevoerd ¦ لم تُشغَّل كتل إضافات Obsidian
+Dataview and Templater blocks kept as code ¦ Dataview- en Templater-blokken bewaard als code ¦ حُفظت كتل Dataview وTemplater كرمز
+Handwriting kept as a picture ¦ Handschrift bewaard als afbeelding ¦ حُفظ خط اليد كصورة
+The file stored pixels, not strokes ¦ Het bestand bewaarde pixels, geen streken ¦ حفظ الملف بكسلات لا خطوطًا
+Password-protected PDF skipped ¦ PDF met wachtwoord overgeslagen ¦ تم تخطي ملف PDF محمي بكلمة سر
+Open it with its password to import ¦ Open het met het wachtwoord om te importeren ¦ افتحه بكلمة سره لاستيراده
+Attachments not found ¦ Bijlagen niet gevonden ¦ لم يُعثر على المرفقات
+Fonts replaced ¦ Lettertypen vervangen ¦ استُبدلت الخطوط
+Avenir Next became Inter ¦ Avenir Next werd Inter ¦ أصبح Avenir Next ‏Inter
+Embedded files not supported ¦ Ingesloten bestanden niet ondersteund ¦ الملفات المضمّنة غير مدعومة
+Visio drawings kept as a picture ¦ Visio-tekeningen bewaard als afbeelding ¦ حُفظت رسومات Visio كصورة
+Encrypted Evernote text not imported ¦ Versleutelde Evernote-tekst niet geïmporteerd ¦ لم يُستورد نص Evernote المشفّر
+Decrypt it in Evernote first ¦ Ontsleutel het eerst in Evernote ¦ فك تشفيره في Evernote أولًا
+Daily notes ¦ Dagnotities ¦ الملاحظات اليومية
+Databases ¦ Databases ¦ قواعد البيانات
+Filters · depth 2 ¦ Filters · diepte 2 ¦ عوامل التصفية · العمق 2
+8 December ¦ 8 december ¦ 8 ديسمبر
+File ¦ Bestand ¦ ملف
+Daily note ¦ Dagnotitie ¦ ملاحظة يومية
+Missing ¦ Ontbreekt ¦ مفقودة
+Centre of the graph ¦ Midden van de grafiek ¦ مركز الرسم البياني
+Thesis · Note · edited yesterday ¦ Thesis · Notitie · gisteren bewerkt ¦ Thesis · ملاحظة · عُدّلت أمس
+Linked mentions · ¦ Gelinkte vermeldingen · ¦ إشارات مرتبطة ·
+Thesis · Recording · 42:18 ¦ Thesis · Opname · 42:18 ¦ Thesis · تسجيل · 42:18
+Thesis · Whiteboard · Fri ¦ Thesis · Whiteboard · vr ¦ Thesis · سبورة · الجمعة
+Journal · Notebook · 7:12 ¦ Journal · Schrift · 7:12 ¦ Journal · دفتر · 7:12
+Daily note · Monday ¦ Dagnotitie · maandag ¦ ملاحظة يومية · الاثنين
+Thesis · Note shown as slides ¦ Thesis · Notitie als dia's ¦ Thesis · ملاحظة معروضة كشرائح
+Today’s note ¦ Dagnotitie ¦ ملاحظة اليوم
+No note for today yet. It uses the Daily template and is saved in Journal › Daily. ¦ Nog geen notitie voor vandaag. Ze gebruikt het dagsjabloon en wordt bewaard in Journal › Daily. ¦ لا توجد ملاحظة لليوم بعد. تستخدم قالب اليوميات وتُحفظ في Journal › Daily.
+Create today’s note ¦ Maak de notitie van vandaag ¦ إنشاء ملاحظة اليوم
+Journal · 23 notes ¦ Journal · 23 notities ¦ Journal · 23 ملاحظة
+Calendar ¦ Agenda ¦ التقويم
+Explore ¦ Verken ¦ استكشاف
+Around ¦ Rondom ¦ ما حولها
+Linked and unlinked mentions ¦ Gelinkte en niet-gelinkte vermeldingen ¦ الإشارات المرتبطة وغير المرتبطة
+linked · ¦ gelinkt · ¦ مرتبطة ·
+unlinked ¦ niet gelinkt ¦ غير مرتبطة
+Calendar of every day ¦ Agenda van elke dag ¦ تقويم لكل يوم
+Database views ¦ Databaseweergaven ¦ عروض قواعد البيانات
+Thesis › Chapters · 4 notes ¦ Thesis › Chapters · 4 notities ¦ Thesis › Chapters · 4 ملاحظات
+Create one from New › New database view in any folder. ¦ Maak er een via Nieuw › Nieuwe databaseweergave in een willekeurige map. ¦ أنشئ واحدًا من جديد › عرض قاعدة بيانات جديد في أي مجلد.
+Nested tags like #physics/thermo count toward #physics. Search finds them with tag:physics. ¦ Geneste tags zoals #physics/thermo tellen mee voor #physics. Zoek vindt ze met tag:physics. ¦ الوسوم المتداخلة مثل ‎#physics/thermo تُحسب ضمن ‎#physics. يجدها البحث باستخدام tag:physics.
+18 items ¦ 18 onderdelen ¦ 18 عنصرًا
+Show in graph ¦ Toon in grafiek ¦ إظهار في الرسم البياني
+Physics 201 · Notebook · today ¦ Physics 201 · Schrift · vandaag ¦ Physics 201 · دفتر · اليوم
+Physics 201 · PDF · page 12 of 38 ¦ Physics 201 · PDF · pagina 12 van 38 ¦ Physics 201 · PDF · الصفحة 12 من 38
+Physics 201 · Notebook · Mon ¦ Physics 201 · Schrift · ma ¦ Physics 201 · دفتر · الاثنين
+Thesis · Web note · #physics/thermo ¦ Thesis · Webnotitie · #physics/thermo ¦ Thesis · ملاحظة ويب · ‎#physics/thermo
+Thesis · Notebook · #physics/lab ¦ Thesis · Schrift · #physics/lab ¦ Thesis · دفتر · ‎#physics/lab
+MON ¦ MA ¦ اثنين
+TUE ¦ DI ¦ ثلاثاء
+WED ¦ WO ¦ أربعاء
+THU ¦ DO ¦ خميس
+FRI ¦ VR ¦ جمعة
+SAT ¦ ZA ¦ سبت
+SUN ¦ ZO ¦ أحد
+Days with a daily note ¦ Dagen met een dagnotitie ¦ أيام فيها ملاحظة يومية
+Open note ¦ Open notitie ¦ فتح الملاحظة
+By status ¦ Op status ¦ حسب الحالة
+Shelf ¦ Plank ¦ رف
+Quick list ¦ Snelle lijst ¦ قائمة سريعة
+View ¦ Weergave ¦ العرض
+Columns ¦ Kolommen ¦ الأعمدة
+Title ¦ Titel ¦ العنوان
+Author ¦ Auteur ¦ المؤلف
+Rating ¦ Beoordeling ¦ التقييم
+To read ¦ Te lezen ¦ للقراءة
+Search in this view ¦ Zoek in deze weergave ¦ البحث في هذا العرض
+Show the graph of ¦ Toon de grafiek van ¦ إظهار الرسم البياني لـ
+Reset ¦ Herstel ¦ إعادة تعيين
+Graph filters ¦ Grafiekfilters ¦ عوامل تصفية الرسم البياني
+Depth ¦ Diepte ¦ العمق
+1 step ¦ 1 stap ¦ خطوة واحدة
+2 steps ¦ 2 stappen ¦ خطوتان
+3 steps ¦ 3 stappen ¦ 3 خطوات
+Missing notes ¦ Ontbrekende notities ¦ ملاحظات مفقودة
+Links to notes that do not exist yet ¦ Links naar notities die nog niet bestaan ¦ روابط لملاحظات لم تُنشأ بعد
+Notebooks and handwriting pages ¦ Schriften en handschriftpagina's ¦ الدفاتر وصفحات خط اليد
+PDFs and files ¦ PDF's en bestanden ¦ ملفات PDF وغيرها
+Also recordings and scans ¦ Ook opnamen en scans ¦ والتسجيلات والمسوحات أيضًا
+Any tag ¦ Elke tag ¦ أي وسم
+Shows up to 300 notes. The graph is laid out on this device. ¦ Toont maximaal 300 notities. De grafiek wordt op dit apparaat opgebouwd. ¦ يعرض حتى 300 ملاحظة. يُرسم الرسم البياني على هذا الجهاز.
+Unlinked mentions · ¦ Niet-gelinkte vermeldingen · ¦ إشارات غير مرتبطة ·
+The title is not written anywhere without a link. ¦ De titel staat nergens zonder link. ¦ لا يرد العنوان في أي مكان دون رابط.
+Thesis · Note · Thu ¦ Thesis · Notitie · do ¦ Thesis · ملاحظة · الخميس
+No other note links here yet. ¦ Nog geen andere notitie linkt hierheen. ¦ لا توجد ملاحظة أخرى ترتبط هنا بعد.
+Thesis · Web note · Fri 5 Dec ¦ Thesis · Webnotitie · vr 5 dec ¦ Thesis · ملاحظة ويب · الجمعة 5 ديسمبر
+Thesis › Chapters · Note ¦ Thesis › Chapters · Notitie ¦ Thesis › Chapters · ملاحظة
+Thesis · Notebook · 41 pages ¦ Thesis · Schrift · 41 pagina's ¦ Thesis · دفتر · 41 صفحة
+Not created yet ¦ Nog niet gemaakt ¦ لم تُنشأ بعد
+Create this note ¦ Maak deze notitie ¦ إنشاء هذه الملاحظة
+Thesis › Papers · Note ¦ Thesis › Papers · Notitie ¦ Thesis › Papers · ملاحظة
+Physics 201 · Notebook · 12 pages ¦ Physics 201 · Schrift · 12 pagina's ¦ Physics 201 · دفتر · 12 صفحة
+Link all ¦ Link alles ¦ ربط الكل
+Created from the Daily template · Journal › Daily ¦ Gemaakt met het dagsjabloon · Journal › Daily ¦ أُنشئت من قالب اليوميات · Journal › Daily
+Open today’s note ¦ Open de notitie van vandaag ¦ فتح ملاحظة اليوم
+Today’s note created in Journal › Daily ¦ Notitie van vandaag gemaakt in Journal › Daily ¦ أُنشئت ملاحظة اليوم في Journal › Daily
+Filters · depth 1 ¦ Filters · diepte 1 ¦ عوامل التصفية · العمق 1
+Linked mentions ¦ Gelinkte vermeldingen ¦ الإشارات المرتبطة
+Unlinked mentions ¦ Niet-gelinkte vermeldingen ¦ الإشارات غير المرتبطة
+Mentions ¦ Vermeldingen ¦ الإشارات
+Physics 201 · Notebook · 9 pages ¦ Physics 201 · Schrift · 9 pagina's ¦ Physics 201 · دفتر · 9 صفحات
+Board ¦ Bord ¦ لوحة
+Chapter ¦ Hoofdstuk ¦ الفصل
+Words ¦ Woorden ¦ الكلمات
+Draft ¦ Concept ¦ مسودة
+Waiting for data ¦ Wacht op gegevens ¦ في انتظار البيانات
+4 of 4 notes · 3,410 words ¦ 4 van 4 notities · 3.410 woorden ¦ 4 من 4 ملاحظات · 3,410 كلمة
+48 notebooks, notes, PDFs and books ¦ 48 schriften, notities, PDF's en boeken ¦ 48 دفترًا وملاحظة وملف PDF وكتابًا
+Prototype · drop a PDF ¦ Prototype · sleep een PDF hierheen ¦ نموذج أولي · أفلت ملف PDF
+Updating index: ¦ Index bijwerken: ¦ تحديث الفهرس:
+of 48 · handwriting becomes searchable as it goes ¦ van 48 · handschrift wordt gaandeweg doorzoekbaar ¦ من 48 · يصبح خط اليد قابلًا للبحث تدريجيًا
+Physics 201 · Edited 9:41 ¦ Physics 201 · Bewerkt 9:41 ¦ Physics 201 · عُدّل 9:41
+PDF · Page 12 of 38 ¦ PDF · Pagina 12 van 38 ¦ PDF · الصفحة 12 من 38
+New folder ¦ Nieuwe map ¦ مجلد جديد

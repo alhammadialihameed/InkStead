@@ -1,0 +1,247 @@
+14 slides · Slide breaks ¦ 14 dia's · Diascheidingen ¦ 14 شريحة · فواصل الشرائح
+Split: ¦ Splitsen: ¦ التقسيم:
+Slide breaks ¦ Diascheidingen ¦ فواصل الشرائح
+End ¦ Einde ¦ إنهاء
+Presenter view ¦ Presentatorweergave ¦ عرض المقدّم
+Slide only ¦ Alleen dia ¦ الشريحة فقط
+of ¦ van ¦ من
+Speaker notes ¦ Sprekersnotities ¦ ملاحظات المتحدث
+Present a note ¦ Presenteer een notitie ¦ تقديم ملاحظة
+Open the note ¦ Open de notitie ¦ فتح الملاحظة
+Split into slides ¦ Verdeel in dia's ¦ التقسيم إلى شرائح
+Choose where a new slide starts. The note itself does not change. ¦ Kies waar een nieuwe dia begint. De notitie zelf verandert niet. ¦ اختر أين تبدأ الشريحة الجديدة. الملاحظة نفسها لا تتغير.
+Slide breaks (---) ¦ Diascheidingen (---) ¦ فواصل الشرائح (---)
+A line of three dashes starts a new slide ¦ Een regel met drie streepjes begint een nieuwe dia ¦ سطر من ثلاث شرطات يبدأ شريحة جديدة
+14 slides ¦ 14 dia's ¦ 14 شريحة
+Level 1 headings ¦ Koppen van niveau 1 ¦ عناوين المستوى 1
+Each # heading starts a new slide ¦ Elke #-kop begint een nieuwe dia ¦ كل عنوان # يبدأ شريحة جديدة
+4 slides ¦ 4 dia's ¦ 4 شرائح
+Level 2 headings ¦ Koppen van niveau 2 ¦ عناوين المستوى 2
+Each ## heading starts a new slide ¦ Elke ##-kop begint een nieuwe dia ¦ كل عنوان ## يبدأ شريحة جديدة
+11 slides ¦ 11 dia's ¦ 11 شريحة
+One scrolling slide ¦ Eén scrollende dia ¦ شريحة واحدة قابلة للتمرير
+The whole note on one slide that scrolls ¦ De hele notitie op één dia die scrolt ¦ الملاحظة كاملة على شريحة واحدة تُمرَّر
+1 slide ¦ 1 dia ¦ شريحة واحدة
++8 more ¦ +8 meer ¦ +8 أخرى
+Layout ¦ Indeling ¦ التخطيط
+With notes ¦ Met notities ¦ مع الملاحظات
+Handout ¦ Hand-out ¦ نشرة
+14 pages ¦ 14 pagina's ¦ 14 صفحة
+Options ¦ Opties ¦ الخيارات
+Include pen marks ¦ Neem penstreken mee ¦ تضمين علامات القلم
+No pen marks yet ¦ Nog geen penstreken ¦ لا توجد علامات قلم بعد
+Slide numbers ¦ Dianummers ¦ أرقام الشرائح
+Export PDF ¦ Exporteer PDF ¦ تصدير PDF
+Slide title ¦ Diatitel ¦ عنوان الشريحة
+Split into slides… ¦ Verdeel in dia's… ¦ التقسيم إلى شرائح…
+Choose a note… ¦ Kies een notitie… ¦ اختيار ملاحظة…
+3 decks · 402 cards · retention 91 % ¦ 3 stapels · 402 kaarten · retentie 91 % ¦ 3 مجموعات · 402 بطاقة · نسبة التذكّر 91%
+Today · Organic chemistry ¦ Vandaag · Organic chemistry ¦ اليوم · Organic chemistry
+23 cards are waiting, about 9 minutes. ¦ 23 kaarten, ongeveer 9 minuten. ¦ 23 بطاقة في الانتظار، نحو 9 دقائق.
+5 new · 4 learning · 14 to review ¦ 5 nieuw · 4 in leerfase · 14 te herhalen ¦ 5 جديدة · 4 قيد التعلّم · 14 للمراجعة
+Start studying ¦ Begin met leren ¦ ابدأ المذاكرة
+Practice ¦ Oefen ¦ تدريب
+of 40 ¦ van 40 ¦ من 40
+days ¦ dagen ¦ أيام
+Streak · best 31 ¦ Reeks · beste 31 ¦ السلسلة · الأفضل 31
+Daily goal ¦ Dagdoel ¦ الهدف اليومي
+of 40 cards ¦ van 40 kaarten ¦ من 40 بطاقة
+Make cards from a note ¦ Maak kaarten van een notitie ¦ إنشاء بطاقات من ملاحظة
+Drafts you go through first ¦ Concepten om na te kijken ¦ مسودات تراجعها أولًا
+From handwriting ¦ Uit handschrift ¦ من خط اليد
+Lasso a question and its answer ¦ Selecteer een vraag en het antwoord ¦ حدّد سؤالًا وإجابته
+Quiz ¦ Quiz ¦ اختبار
+Choice, true or false, typed, match ¦ Keuze, waar of niet waar, typen, koppelen ¦ اختيار، صح أو خطأ، كتابة، مطابقة
+Study timer ¦ Leertimer ¦ مؤقت المذاكرة
+Focus 25 min, then a break ¦ 25 min focus, dan pauze ¦ تركيز 25 دقيقة ثم استراحة
+Last 3 months ¦ Afgelopen 3 maanden ¦ آخر 3 أشهر
+Streak of ¦ Reeks van ¦ سلسلة من
+Best 31 · study days 74 of 90 ¦ Beste 31 · leerdagen 74 van 90 ¦ الأفضل 31 · أيام المذاكرة 74 من 90
+Statistics ¦ Statistieken ¦ الإحصاءات
+Next 7 days ¦ Komende 7 dagen ¦ الأيام السبعة القادمة
+New deck ¦ Nieuwe stapel ¦ مجموعة جديدة
+5 new, 4 learning, 14 due · 128 cards ¦ 5 nieuw, 4 in leerfase, 14 te herhalen · 128 kaarten ¦ 5 جديدة، 4 قيد التعلّم، 14 مستحقة · 128 بطاقة
+Nothing due · next tomorrow · 64 cards ¦ Niets te herhalen · volgende morgen · 64 kaarten ¦ لا شيء مستحق · التالي غدًا · 64 بطاقة
+Nothing due · next Thu · 210 cards ¦ Niets te herhalen · volgende do · 210 kaarten ¦ لا شيء مستحق · التالي الخميس · 210 بطاقات
+1 of 23 ¦ 1 van 23 ¦ 1 من 23
+About 10 min left ¦ Nog ongeveer 10 min ¦ بقي نحو 10 دقائق
+Organic chemistry · ¦ Organic chemistry · ¦ Organic chemistry ·
+Question and answer ¦ Vraag en antwoord ¦ سؤال وجواب
+ANSWER ¦ ANTWOORD ¦ الجواب
+Show answer ¦ Toon antwoord ¦ إظهار الجواب
+Practice · 1 of 23 ¦ Oefenen · 1 van 23 ¦ تدريب · 1 من 23
+12 pages · handwriting ¦ 12 pagina's · handschrift ¦ 12 صفحة · خط اليد
+Reading handwriting… 7 of 12 pages ¦ Handschrift lezen… 7 van 12 pagina's ¦ قراءة خط اليد… 7 من 12 صفحة
+Runs on this device. Nothing leaves it. ¦ Draait op dit apparaat. Er gaat niets weg. ¦ يعمل على هذا الجهاز. لا شيء يغادره.
+Lecture 14 — Thermodynamics · page 3 ¦ Lecture 14 — Thermodynamics · pagina 3 ¦ Lecture 14 — Thermodynamics · الصفحة 3
+Picture with covers ¦ Afbeelding met afdekkingen ¦ صورة مع أغطية
+Lasso the question on the page ¦ Selecteer de vraag op de pagina ¦ حدّد السؤال على الصفحة
+Now lasso its answer ¦ Selecteer nu het antwoord ¦ حدّد الآن إجابته
+Check the card and add it ¦ Controleer de kaart en voeg hem toe ¦ راجع البطاقة وأضفها
+Direction ¦ Richting ¦ الاتجاه
+Q → A ¦ V → A ¦ س ← ج
+Both ways ¦ Beide kanten op ¦ في الاتجاهين
+Include the page background ¦ Neem de paginaachtergrond mee ¦ تضمين خلفية الصفحة
+Quick mode ¦ Snelle modus ¦ الوضع السريع
+Question, answer, next: no checks ¦ Vraag, antwoord, volgende: geen controles ¦ سؤال، جواب، التالي: بلا مراجعة
+Deck ¦ Stapel ¦ المجموعة
+Start over ¦ Begin opnieuw ¦ البدء من جديد
+Add card ¦ Voeg kaart toe ¦ إضافة بطاقة
+Questions from ¦ Vragen uit ¦ أسئلة من
+A deck ¦ Een stapel ¦ مجموعة
+A note (AI) ¦ Een notitie (AI) ¦ ملاحظة (ذكاء اصطناعي)
+128 cards ¦ 128 kaarten ¦ 128 بطاقة
+Question kinds ¦ Soorten vragen ¦ أنواع الأسئلة
+Choice ¦ Keuze ¦ اختيار
+True or false ¦ Waar of niet waar ¦ صح أو خطأ
+Match ¦ Koppel ¦ مطابقة
+Hard cards only ¦ Alleen moeilijke kaarten ¦ البطاقات الصعبة فقط
+Shuffle answers ¦ Schud antwoorden ¦ خلط الإجابات
+Counts as a review ¦ Telt als herhaling ¦ تُحسب كمراجعة
+Time limit ¦ Tijdslimiet ¦ حد زمني
+5 min ¦ 5 min ¦ 5 دقائق
+10 min ¦ 10 min ¦ 10 دقائق
+Earlier quizzes ¦ Eerdere quizzen ¦ اختبارات سابقة
+Mon 8 Dec · 6 min · Deck ¦ ma 8 dec · 6 min · Stapel ¦ الاثنين 8 ديسمبر · 6 دقائق · مجموعة
+8 of 10 ¦ 8 van 10 ¦ 8 من 10
+Thu 4 Dec · 5 min · Note · AI draft ¦ do 4 dec · 5 min · Notitie · AI-concept ¦ الخميس 4 ديسمبر · 5 دقائق · ملاحظة · مسودة ذكاء اصطناعي
+6 of 8 ¦ 6 van 8 ¦ 6 من 8
+11 of 12 ¦ 11 van 12 ¦ 11 من 12
+Focus ¦ Focus ¦ تركيز
+Short break ¦ Korte pauze ¦ استراحة قصيرة
+Long break ¦ Lange pauze ¦ استراحة طويلة
+Stopwatch ¦ Stopwatch ¦ ساعة إيقاف
+Block 2 of 4 · long break after 4 ¦ Blok 2 van 4 · lange pauze na 4 ¦ الكتلة 2 من 4 · استراحة طويلة بعد 4
+Skip ¦ Sla over ¦ تخطٍّ
+Do Not Disturb during focus, restored after ¦ Niet storen tijdens focus, daarna hersteld ¦ عدم الإزعاج أثناء التركيز، ويُستعاد بعده
+Long break every ¦ Lange pauze elke ¦ استراحة طويلة كل
+focus blocks ¦ focusblokken ¦ كتل تركيز
+Continue automatically ¦ Ga automatisch door ¦ المتابعة تلقائيًا
+Today · 3 sessions · 1 h 15 min ¦ Vandaag · 3 sessies · 1 u 15 min ¦ اليوم · 3 جلسات · 1 س 15 د
+All decks · FSRS-6 ¦ Alle stapels · FSRS-6 ¦ كل المجموعات · FSRS-6
+3 months ¦ 3 maanden ¦ 3 أشهر
+Reviews · ¦ Herhalingen · ¦ المراجعات ·
+43 a day ¦ 43 per dag ¦ 43 يوميًا
+Retention · target 90 % ¦ Retentie · doel 90 % ¦ نسبة التذكّر · الهدف 90%
+14 min ¦ 14 min ¦ 14 دقيقة
+Time a day ¦ Tijd per dag ¦ الوقت يوميًا
+27 of 30 ¦ 27 van 30 ¦ 27 من 30
+Study days ¦ Leerdagen ¦ أيام المذاكرة
+Reviews a day ¦ Herhalingen per dag ¦ المراجعات يوميًا
+Last 30 days ¦ Afgelopen 30 dagen ¦ آخر 30 يومًا
+Again ¦ Opnieuw ¦ مجددًا
+Hard ¦ Moeilijk ¦ صعب
+Good ¦ Goed ¦ جيد
+Easy ¦ Makkelijk ¦ سهل
+Cards by state ¦ Kaarten per status ¦ البطاقات حسب الحالة
+Learning ¦ Leerfase ¦ قيد التعلّم
+Young ¦ Jong ¦ حديثة
+Mature ¦ Volgroeid ¦ راسخة
+Suspended ¦ Gepauzeerd ¦ معلّقة
+Next 30 days · cards due ¦ Komende 30 dagen · te herhalen kaarten ¦ الأيام الثلاثون القادمة · البطاقات المستحقة
+23 today ¦ 23 vandaag ¦ 23 اليوم
+Study time per subject ¦ Leertijd per vak ¦ وقت المذاكرة لكل مادة
+Stability ¦ Stabiliteit ¦ الثبات
+How long cards stay remembered ¦ Hoe lang kaarten onthouden blijven ¦ مدة بقاء البطاقات في الذاكرة
+Difficulty ¦ Moeilijkheid ¦ الصعوبة
+1 easy · 10 hard ¦ 1 makkelijk · 10 moeilijk ¦ 1 سهل · 10 صعب
+Heatmap ¦ Heatmap ¦ خريطة حرارية
+Cards come from ¦ Kaarten komen uit ¦ مصدر البطاقات
+Notes with a tag ¦ Notities met een tag ¦ ملاحظات بوسم
+A folder ¦ Een map ¦ مجلد
+Preset ¦ Voorinstelling ¦ الإعداد المسبق
+Create deck ¦ Maak stapel ¦ إنشاء مجموعة
+128 cards · 5 new, 4 learning, 14 due · tag #flashcards ¦ 128 kaarten · 5 nieuw, 4 in leerfase, 14 te herhalen · tag #flashcards ¦ 128 بطاقة · 5 جديدة، 4 قيد التعلّم، 14 مستحقة · الوسم ‎#flashcards
+23 cards ¦ 23 kaarten ¦ 23 بطاقة
+Fill in the blank ¦ Vul het gat in ¦ املأ الفراغ
+Deck options ¦ Stapelopties ¦ خيارات المجموعة
+Study now ¦ Leer nu ¦ ذاكر الآن
+Quiz this deck ¦ Quiz deze stapel ¦ اختبار هذه المجموعة
+Open deck ¦ Open stapel ¦ فتح المجموعة
+64 cards · from Lecture 14 — Thermodynamics · nothing due until tomorrow ¦ 64 kaarten · uit Lecture 14 — Thermodynamics · niets te herhalen tot morgen ¦ 64 بطاقة · من Lecture 14 — Thermodynamics · لا شيء مستحق حتى الغد
+5 cards ¦ 5 kaarten ¦ 5 بطاقات
+210 cards · tag #german · nothing due until Thu ¦ 210 kaarten · tag #german · niets te herhalen tot do ¦ 210 بطاقات · الوسم ‎#german · لا شيء مستحق حتى الخميس
+Card syntax ¦ Kaartsyntaxis ¦ صيغة البطاقات
+Spread backlog… ¦ Spreid achterstand… ¦ توزيع المتراكم…
+Practice more ¦ Oefen meer ¦ تدرّب أكثر
+Card type ¦ Kaarttype ¦ نوع البطاقة
+Question ¦ Vraag ¦ السؤال
+Answer ¦ Antwoord ¦ الجواب
+Sync · 3 other devices ¦ Synchronisatie · 3 andere apparaten ¦ المزامنة · 3 أجهزة أخرى
+Synced, up to date ¦ Gesynchroniseerd, bijgewerkt ¦ متزامن ومحدّث
+Last sync ¦ Laatste synchronisatie ¦ آخر مزامنة
+· end-to-end encrypted ¦ · end-to-end versleuteld ¦ · مشفّر من طرف إلى طرف
+Sync now ¦ Synchroniseer nu ¦ المزامنة الآن
+Prototype · show state ¦ Prototype · toon status ¦ نموذج أولي · إظهار الحالة
+Problem ¦ Probleem ¦ مشكلة
+Sync off ¦ Synchronisatie uit ¦ المزامنة متوقفة
+Key missing ¦ Sleutel ontbreekt ¦ المفتاح مفقود
+iPadOS 26 · This device ¦ iPadOS 26 · Dit apparaat ¦ iPadOS 26 · هذا الجهاز
+iOS 26 · Last seen 2 min ago ¦ iOS 26 · 2 min geleden gezien ¦ iOS 26 · آخر ظهور قبل دقيقتين
+Android 16 · Last seen Yesterday 22:10 ¦ Android 16 · Gisteren 22:10 gezien ¦ Android 16 · آخر ظهور أمس 22:10
+Android 12 · e-ink · Last seen Sun ¦ Android 12 · e-ink · zondag gezien ¦ Android 12 · حبر إلكتروني · آخر ظهور الأحد
+A device joins only after you compare a code on both screens. ¦ Een apparaat doet pas mee nadat je op beide schermen een code hebt vergeleken. ¦ لا ينضم جهاز إلا بعد مقارنة رمز على الشاشتين.
+How your devices sync ¦ Hoe je apparaten synchroniseren ¦ كيف تتزامن أجهزتك
+iOS 26 · This device ¦ iOS 26 · Dit apparaat ¦ iOS 26 · هذا الجهاز
+iPadOS 26 · Last seen 2 min ago ¦ iPadOS 26 · 2 min geleden gezien ¦ iPadOS 26 · آخر ظهور قبل دقيقتين
+Sync ¦ Synchronisatie ¦ المزامنة
+Sending 3 changes · Same Wi-Fi ¦ 3 wijzigingen versturen · Zelfde wifi ¦ إرسال 3 تغييرات · شبكة Wi-Fi نفسها
+Show a code ¦ Toon een code ¦ إظهار رمز
+Type a code ¦ Typ een code ¦ كتابة رمز
+Scan with the other device ¦ Scan met het andere apparaat ¦ امسح بالجهاز الآخر
+On the new device, open Inkstead and choose “I already use Inkstead”. Point the camera at this code. ¦ Open Inkstead op het nieuwe apparaat en kies “Ik gebruik Inkstead al”. Richt de camera op deze code. ¦ على الجهاز الجديد، افتح Inkstead واختر «أستخدم Inkstead بالفعل». وجّه الكاميرا نحو هذا الرمز.
+Code works for ¦ Code werkt nog ¦ الرمز صالح لمدة
+Show a new code ¦ Toon een nieuwe code ¦ إظهار رمز جديد
+The other device scanned it ¦ Het andere apparaat heeft hem gescand ¦ مسحه الجهاز الآخر
+No Wi-Fi and no internet ¦ Geen wifi en geen internet ¦ لا Wi-Fi ولا إنترنت
+Try again ¦ Probeer opnieuw ¦ إعادة المحاولة
+Changed here ¦ Hier gewijzigd ¦ تغيّر هنا
+Your changes are safe on this iPad. They are sent when a sync route is back. ¦ Je wijzigingen zijn veilig op deze iPad. Ze worden verstuurd zodra er weer een synchronisatieroute is. ¦ تغييراتك بأمان على هذا الـ iPad. تُرسل عند عودة مسار للمزامنة.
+Sync stopped ¦ Synchronisatie gestopt ¦ توقفت المزامنة
+Your own server answered “401 Unauthorized” ¦ Je eigen server antwoordde “401 Unauthorized” ¦ ردّ خادمك بـ «401 Unauthorized»
+The app password for nextcloud.rivera.home was revoked. Sign in again to continue. Nothing was lost. ¦ Het app-wachtwoord voor nextcloud.rivera.home is ingetrokken. Log opnieuw in om door te gaan. Er is niets verloren. ¦ أُلغيت كلمة سر التطبيق لـ nextcloud.rivera.home. سجّل الدخول مجددًا للمتابعة. لم يُفقد شيء.
+Sign in ¦ Log in ¦ تسجيل الدخول
+Sync is off ¦ Synchronisatie staat uit ¦ المزامنة متوقفة
+Your notes are only on this iPad. Turn sync on to keep other devices in step. ¦ Je notities staan alleen op deze iPad. Zet synchronisatie aan om andere apparaten bij te houden. ¦ ملاحظاتك على هذا الـ iPad فقط. شغّل المزامنة لتبقى أجهزتك الأخرى محدّثة.
+This is my first device ¦ Dit is mijn eerste apparaat ¦ هذا أول جهاز لي
+Choose how to sync ¦ Kies hoe je synchroniseert ¦ اختر طريقة المزامنة
+I use Inkstead on another device ¦ Ik gebruik Inkstead op een ander apparaat ¦ أستخدم Inkstead على جهاز آخر
+Join, or restore with a recovery code ¦ Doe mee, of zet terug met een herstelcode ¦ انضم، أو استعد برمز الاسترداد
+Sync key missing ¦ Synchronisatiesleutel ontbreekt ¦ مفتاح المزامنة مفقود
+This iPad lost its sync key ¦ Deze iPad is zijn synchronisatiesleutel kwijt ¦ فقد هذا الـ iPad مفتاح المزامنة
+This happens after restoring a backup to a new device: keys stay in the Keychain of the old one. Your notes here are fine. Sync is waiting until you bring the key back. ¦ Dit gebeurt na het terugzetten van een reservekopie op een nieuw apparaat: sleutels blijven in de sleutelhanger van het oude. Je notities hier zijn in orde. Synchronisatie wacht tot je de sleutel terugbrengt. ¦ يحدث هذا بعد استعادة نسخة احتياطية على جهاز جديد: تبقى المفاتيح في سلسلة مفاتيح الجهاز القديم. ملاحظاتك هنا سليمة. تنتظر المزامنة حتى تعيد المفتاح.
+Bring the key back ¦ Breng de sleutel terug ¦ إعادة المفتاح
+Approve from another device ¦ Keur goed vanaf een ander apparaat ¦ الموافقة من جهاز آخر
+Sam's iPhone was online 2 min ago ¦ Sam's iPhone was 2 min geleden online ¦ كان iPhone الخاص بـ Sam متصلًا قبل دقيقتين
+Type your recovery code ¦ Typ je herstelcode ¦ اكتب رمز الاسترداد
+Six words ¦ Zes woorden ¦ ست كلمات
+Start over with new keys… ¦ Begin opnieuw met nieuwe sleutels… ¦ البدء من جديد بمفاتيح جديدة…
+Only if both are gone. Your other devices then need to be added again. ¦ Alleen als beide weg zijn. Je andere apparaten moeten dan opnieuw worden toegevoegd. ¦ فقط إن فُقد الاثنان. عندها يجب إضافة أجهزتك الأخرى من جديد.
+Device ¦ Apparaat ¦ الجهاز
+iOS 26 · added 2 Sep ¦ iOS 26 · toegevoegd 2 sep ¦ iOS 26 · أُضيف 2 سبتمبر
+Last seen ¦ Laatst gezien ¦ آخر ظهور
+Synced through ¦ Gesynchroniseerd via ¦ المزامنة عبر
+Same Wi-Fi, iCloud Drive folder ¦ Zelfde wifi, iCloud Drive-map ¦ شبكة Wi-Fi نفسها، مجلد iCloud Drive
+Device key ¦ Apparaatsleutel ¦ مفتاح الجهاز
+Verified 2 Sep ¦ Geverifieerd 2 sep ¦ تم التحقق 2 سبتمبر
+Fingerprint ¦ Vingerafdruk ¦ البصمة
+Remove this device ¦ Verwijder dit apparaat ¦ إزالة هذا الجهاز
+Removing makes new keys for the remaining devices. The removed device keeps what it already has but gets nothing new. ¦ Verwijderen maakt nieuwe sleutels voor de overige apparaten. Het verwijderde apparaat houdt wat het al heeft, maar krijgt niets nieuws. ¦ الإزالة تُنشئ مفاتيح جديدة للأجهزة الباقية. يحتفظ الجهاز المُزال بما لديه لكنه لا يتلقى شيئًا جديدًا.
+Android 16 · added 14 Oct ¦ Android 16 · toegevoegd 14 okt ¦ Android 16 · أُضيف 14 أكتوبر
+Verified 14 Oct ¦ Geverifieerd 14 okt ¦ تم التحقق 14 أكتوبر
+Android 12 · e-ink · added 30 Oct ¦ Android 12 · e-ink · toegevoegd 30 okt ¦ Android 12 · حبر إلكتروني · أُضيف 30 أكتوبر
+Verified 30 Oct ¦ Geverifieerd 30 okt ¦ تم التحقق 30 أكتوبر
+Sync on the same Wi-Fi ¦ Synchroniseer via hetzelfde wifi ¦ المزامنة عبر شبكة Wi-Fi نفسها
+Devices talk to each other directly. Nothing goes through the internet. ¦ Apparaten praten rechtstreeks met elkaar. Er gaat niets via internet. ¦ تتواصل الأجهزة مباشرة. لا يمر شيء عبر الإنترنت.
+Only while charging ¦ Alleen tijdens opladen ¦ أثناء الشحن فقط
+Network ¦ Netwerk ¦ الشبكة
+Seen on this network ¦ Gezien op dit netwerk ¦ شوهد على هذه الشبكة
+Here now · synced 9:40 ¦ Nu hier · gesynchroniseerd 9:40 ¦ هنا الآن · تمت المزامنة 9:40
+Not here · last 22:10 yesterday ¦ Niet hier · laatst gisteren 22:10 ¦ ليس هنا · آخر مرة أمس 22:10
+Not here · last Sunday ¦ Niet hier · laatst zondag ¦ ليس هنا · آخر مرة الأحد
+Local network access is allowed in Settings. ¦ Toegang tot het lokale netwerk is toegestaan in Instellingen. ¦ الوصول إلى الشبكة المحلية مسموح في الإعدادات.
+Your changes are safe on this iPhone. They are sent when a sync route is back. ¦ Je wijzigingen zijn veilig op deze iPhone. Ze worden verstuurd zodra er weer een synchronisatieroute is. ¦ تغييراتك بأمان على هذا الـ iPhone. تُرسل عند عودة مسار للمزامنة.
+Your notes are only on this iPhone. Turn sync on to keep other devices in step. ¦ Je notities staan alleen op deze iPhone. Zet synchronisatie aan om andere apparaten bij te houden. ¦ ملاحظاتك على هذا الـ iPhone فقط. شغّل المزامنة لتبقى أجهزتك الأخرى محدّثة.
+This iPhone lost its sync key ¦ Deze iPhone is zijn synchronisatiesleutel kwijt ¦ فقد هذا الـ iPhone مفتاح المزامنة
+Sam's iPad Air was online 2 min ago ¦ Sam's iPad Air was 2 min geleden online ¦ كان iPad Air الخاص بـ Sam متصلًا قبل دقيقتين
+iPadOS 26 · added 2 Sep ¦ iPadOS 26 · toegevoegd 2 sep ¦ iPadOS 26 · أُضيف 2 سبتمبر

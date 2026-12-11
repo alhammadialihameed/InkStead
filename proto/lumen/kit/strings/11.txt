@@ -1,0 +1,45 @@
+# Last pass: text built in logic with values (read through _t), and the last NL/AR shortenings. English ¦ Dutch ¦ Arabic.
+{0} requests · {1} sent outside · kept 30 days ¦ {0} verzoeken · {1} extern · 30 dagen bewaard ¦ {0} طلبًا · {1} للخارج · يُحفظ 30 يومًا
+Add 1 card ¦ Voeg 1 kaart toe ¦ إضافة بطاقة واحدة
+Add {0} cards ¦ Voeg {0} kaarten toe ¦ إضافة {0} بطاقات
+About {0} tokens · {1} of 3 passages ¦ Ca. {0} tokens · {1} van 3 passages ¦ نحو {0} رمز · {1} من 3 مقاطع
+Saved page {0} ¦ Pagina {0} bewaard ¦ حُفظت الصفحة {0}
+Retake page {0} ¦ Pagina {0} opnieuw ¦ إعادة التقاط الصفحة {0}
+1 page ¦ 1 pagina ¦ صفحة واحدة
+{0} pages ¦ {0} pagina's ¦ {0} صفحات
+Page {0} of {1} ¦ Pagina {0} van {1} ¦ الصفحة {0} من {1}
+Applied to all {0} pages ¦ Toegepast op alle {0} pagina's ¦ طُبّق على كل الصفحات ({0})
+Recognizing text: {0} of {1} pages ¦ Tekst herkennen: {0} van {1} ¦ التعرّف على النص: {0} من {1}
+{0} of 6 digits ¦ {0} van 6 cijfers ¦ {0} من 6 أرقام
+Sending {0} of 48 notes · encrypted on the way ¦ {0} van 48 notities verstuurd · versleuteld ¦ إرسال {0} من 48 ملاحظة · مشفّرة في الطريق
+Sending {0} of 3 changes ¦ {0} van 3 wijzigingen verstuurd ¦ إرسال {0} من 3 تغييرات
+{0} questions · tick the ones to keep ¦ {0} vragen · vink aan wat je houdt ¦ {0} أسئلة · علّم ما تريد إبقاءه
+{0} finished ¦ {0} klaar ¦ {0} مكتملة
+{0} of {1} ¦ {0} van {1} ¦ {0} من {1}
+{0} of {1} right ¦ {0} van {1} goed ¦ {0} من {1} صحيحة
+{0} of {1} questions kept ¦ {0} van {1} vragen gehouden ¦ أُبقي {0} من {1} أسئلة
+{0} of 24 open on this iPad · never synced ¦ {0} van 24 open op deze iPad · nooit gesynct ¦ {0} من 24 مفتوحة على هذا الـ iPad · لا تُزامن
+{0} of 24 open on this iPhone · never synced ¦ {0} van 24 open op deze iPhone · nooit gesynct ¦ {0} من 24 مفتوحة على هذا الـ iPhone · لا تُزامن
+1 tab ¦ 1 tabblad ¦ علامة تبويب واحدة
+{0} tabs ¦ {0} tabbladen ¦ {0} علامات تبويب
+Page {0} added ¦ Pagina {0} toegevoegd ¦ أُضيفت الصفحة {0}
+Cut 1 stroke ¦ 1 streek geknipt ¦ قُصّ خط واحد
+Cut {0} strokes ¦ {0} streken geknipt ¦ قُصّت {0} خطوط
+Copied 1 stroke ¦ 1 streek gekopieerd ¦ نُسخ خط واحد
+Copied {0} strokes ¦ {0} streken gekopieerd ¦ نُسخت {0} خطوط
+Pasted {0} strokes ¦ {0} streken geplakt ¦ لُصقت {0} خطوط
+Whiteboard · {0} notes · {1}% ¦ Whiteboard · {0} notities · {1}% ¦ السبورة · {0} ملاحظات · ‏{1}%
+Copied as Mermaid · {0} lines ¦ Gekopieerd als Mermaid · {0} regels ¦ نُسخ كـ Mermaid · {0} أسطر
+Scribbled out 1 stroke ¦ 1 streek weggekrast ¦ شُطب خط واحد
+Scribbled out {0} strokes ¦ {0} streken weggekrast ¦ شُطبت {0} خطوط
+Erased {0} highlights ¦ {0} markeringen gewist ¦ مُسح {0} تظليلات
+# Shorter NL/AR where the English line count or width was exceeded (last compare)
+Make cards from a note ¦ Maak kaarten van een notitie ¦ بطاقات ملاحظة
+Back to library ¦ Naar bibliotheek ¦ العودة إلى المكتبة
+3 folders · 14 items ¦ 17 onderdelen ¦ 3 مجلدات · 14 عنصرًا
+2 folders · 9 items ¦ 11 onderdelen ¦ مجلدان · 9 عناصر
+From Lena Vogel · Editor · shown in My library ¦ Van Lena Vogel · Bewerker · in Bibliotheek ¦ من Lena Vogel · محرر · تظهر في مكتبتي
+Devices on this network sync directly ¦ Synct direct op dit netwerk ¦ الأجهزة على هذه الشبكة تتزامن مباشرة
+AI answers can be wrong. Each answer shows the notes it used, so you can check. ¦ AI-antwoorden kunnen fout zijn. Elk antwoord toont zijn bronnen, zodat je het kunt nagaan. ¦ قد تكون إجابات الذكاء الاصطناعي خاطئة. تعرض كل إجابة الملاحظات التي استخدمتها لتتحقق منها.
+Titles also show in Spotlight search. Encrypted and locked notes never do. ¦ Titels staan ook in Spotlight. Versleuteld of vergrendeld: nooit. ¦ تظهر العناوين أيضًا في بحث Spotlight. الملاحظات المشفّرة والمقفلة لا تظهر أبدًا.
+Bullets ¦ Lijst ¦ نقاط

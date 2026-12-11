@@ -1,0 +1,450 @@
+Macro name
+\R
+Expands to
+Expansion
+\mathbb{R}
+Arguments
+Try it
+Save macro
+Choose a day
+Dots mark days that have a daily note.
+Journal · format YYYY-MM-DD · template Daily note
+Create daily note
+How do you want to write?
+Groceries
+Rye flour
+Eggs
+Aa B • ☐ link photo
+Like a plain notes app.
+Plot spread
+[[Reading list]]
+η = 1 − Tc/Th
+Both write the same Markdown file. You can switch in More.
+Rename note
+Update links?
+Update links
+Don't update
+It goes to Trash for 30 days. 3 notes link to it.
+Dates use YYYY-MM-DD. Lists use brackets.
+chap
+#chapter4
+#thesis/chapters
+4 notes
+6 notes
+Methods only
+Instruction
+Saved next to the note. It updates with the other views.
+Drafting
+1 Feb 2027
+“…put it in the [[Thesis outline]] as chapter 4”
+Handwriting, page 2 · “thesis outline first”
+“…before I finish the thesis outline”
+Handwriting · “thesis outline due”
+Order of work
+Related notes
+12 Sep 2026
+Yesterday 18:20
+Path
+Thesis/Thesis outline.md
+2 loaves
+Handwriting · “bread from [[Sourdough ratios]]”
+Voice note · “sourdough ratios for rye”
+Bake day
+2 Mar 2026
+Sun 21:04
+Recipes/Sourdough ratios.md
+Web note · Saved Fri 5 Dec
+Fri 5 Dec 14:12
+Dataview “Related notes”
+Efficiency
+Thesis/Carnot heat engine.md
+Physics 201 · From the PDF
+Physics 201/Ch. 3 — Kinetic theory.pdf.md
+Physics 201 · Edited Tue 8:05
+Tue 8:05
+Physics 201/ملاحظات المحاضرة 14.md
+Journal · Locked
+Journal/Letters to Lena.md
+On this note
+Journal · Edited now
+Journal/Field notes, typed.md
+Math block
+Diagram (Mermaid)
+Two columns
+Three columns
+Embed a note or file
+Yesterday 11:02
+Changed outside Inkstead
+Mon 8 Dec 16:40
+Fri 5 Dec 09:15
+Restored
+12 Sep
+214 words
+Compare
+What is the main question of the thesis?
+What causes the drift of 40 nm over ten minutes?
+Thermal drift: the mount warms up in the first hour.
+T_c / T_h
+At maximum power the efficiency is 1 − [ … ]
+Which chapter waits for data?
+Chapter 4, Results.
+Enter
+What is still blocking chapter 4?
+Linked. “
+Copied as “Thesis outline (
+Renamed. Links in 3 notes updated
+Renamed. Old links now point nowhere
+'SF Mono',ui-monospace,Menlo,monospace
+Summary inserted at the top
+Saved as “Thesis outline, summary”
+Overview updated
+Copied to the note as a callout
+3 tasks added to todo.txt
+Web page added as a source
+Chat saved in “AI chats”
+Who is the second reader?
+Saved “Carnot heat engine” as a note
+Save later
+Kept your version. Checked again on the next refresh
+Note updated. Your 2 edits were kept
+Tue 9 December 2026
+Wed 10 December 2026
+Mon 8 December 2026
+Fri 12 December 2026
+Created “2026-12-
+Simple editor. Change it any time in More
+Advanced editor
+Sent as Thesis outline.md
+Exported as HTML
+Copied [[Thesis outline]]
+Added #chapter4
+Property “reader” added
+Properties saved
+Jumped to the section
+New note “Untitled” in Thesis
+What does the thesis ask about the Carnot bound?
+Whether it still holds when the cycle runs in seconds
+The 40 nm drift comes from the laser.
+False: the mount warms up, so it is thermal
+Efficiency at maximum power is 1 − √x. What is x?
+Tc / Th
+Which chapter waits for new drift data?
+Chapter 4, Results
+Match each chapter with its topic.
+2 Theory · 3 Setup · 4 Results
+Ava
+Enhanced · on this device
+Noah
+Daniel
+British English
+Fenna
+Xander
+Ellen
+Belgian Dutch
+Laila
+Majed
+Tarik
+Anna
+Markus
+Petra
+Definition
+Proof
+Save quiz draft (
+Tick at least one question
+Saved as a recording in Voice › Recordings
+Back to the notebook
+Tap lines to select
+Copy LaTeX
+Ask AI about this line
+Clear selection
+Pick what you wrote. Answers update.
+Your handwriting
+LaTeX
+Other readings
+Evaluate
+Solve for x
+Symbols
+Insert π
+π
+Insert √
+Insert ∫
+Insert Σ
+Σ
+Insert θ
+θ
+Insert ≤
+Insert ≥
+Insert ±
+Insert ∞
+Insert α
+α
+Insert β
+β
+Insert Δ
+Δ
+Insert ·
+Insert ÷
+Insert ²
+Insert °
+Insert result
+Copy as text
+Angles
+Radians
+Degrees
+Numbers
+2 decimals
+Fraction
+Answer pen colour
+Better math reading
+Download the math model · 38 MB · runs on this device
+Downloading the math model
+Math model
+Downloaded · 38 MB · used for all formulas
+Insert as formula
+Graph. Tap to trace.
+y = x² − 5x + 6
+Show or hide the first function
+y = a · sin x
+Show or hide the second function
+a
+Live math on
+Value
+Needs a value for b
+Nothing to solve: there is no unknown here
+Inserted the result on the page
+Inserted as a typed formula
+Math model ready
+Math model deleted · 38 MB freed
+Graph inserted on the page
+Cls
+Tap Math in the bar to read the selection as a formula
+Close inspector
+Write on the page.
+Tap the active pen again for its settings.
+Ask AI about the selection
+Cut
+Colour and width
+More for the selection
+Ungroup sticky note
+Ungroup
+Photo · tap to choose
+Crop · Alt text
+Process
+Q
+A to B
+Qh
+nRTh ln(VB/VA)
+C to D
+−Qc
+nRTc ln(VD/VC)
+Row
+Copy as Markdown
+Copy for a spreadsheet
+Course page · Physics 201
+Lecture slides, problem sets and the reading list
+physics201.example.org
+Piston demo · 5:12
+Ink on this video:
+Sticker: star
+This page is locked
+Locked pages can be read but not changed.
+Pages, bookmarks, outline and layers
+Record
+Deleted pages
+No bookmarks yet
+Tap the ribbon at the top right of a page.
+Add heading
+Sort by page
+Headings come from lines you write larger or underline.
+Opacity of the active layer
+Add layer
+Merge down
+Paper colour
+White paper
+Cream paper
+Gray paper
+Dark paper
+Page flow
+Vertical
+Horizontal
+Reading direction
+Answers appear after “=” in your handwriting.
+Lock page
+Page label
+4 versions
+Duplicate page
+Delete page
+Notebook · Physics 201
+Synced · 3 devices
+Tue 9 Sep
+Today, 9:41
+#physics #exam
+Where it lives
+iCloud · up to date
+In this notebook
+Flashcards made here
+Searchable
+PHYS 201
+Prof. Adeyemi
+Stop recording
+Player
+Position
+Close player
+Find in this notebook
+Previous result
+Next result
+Edit
+Width 0.2 mm
+Width 0.4 mm
+Width 0.6 mm
+Width 1.0 mm
+Width 1.5 mm
+About your selection
+Page 3
+Ch. 3, p. 14
+Insert as text box
+Ask more
+Restyle · Tidier
+Live preview on the page. Your original stays saved.
+Tidy amount
+Restore original
+Converted to text
+Keep handwriting
+To text
+Make card
+Solve or graph in Math
+Straighten
+Restyle (Tidier)…
+Reflow to width
+Convert to shapes
+Translate
+Search web
+Move to page…
+Move to layer…
+Save as sticker
+Add link…
+Arrange and lock…
+Align left
+Space evenly
+Group
+Insert space above
+Replay look
+Playback options…
+Page label…
+Insert math…
+Fit content
+Add whiteboard page
+Move up
+Move down
+Saved pens
+Save the current pen
+How hard you press against how wide the line gets
+Linear
+Custom curve
+Keep a finger on the screen while you draw
+Close gaps up to
+Paper texture
+Pencil grain is the same on every device
+Palette, spectrum, eyedropper, recent
+Orientation
+After this page
+Before
+At the end
+Endless pages grow as you write.
+Scan paper into new pages
+Planner pages
+Year, month, week and day pages with links
+Restore this page
+Name version
+Page overview
+Tap pages to select them.
+selected
+Move to notebook…
+New pages get
+Open in read mode
+Live math on every page
+Recording replay
+Dim
+Scribble over ink to remove it
+Draw a closed loop around ink with the pen
+All pen and handwriting settings
+PNG images
+Inkstead notebook
+Markdown and images
+Choose…
+Include
+Links and bookmarks
+Makes the PDF searchable
+Hidden layers
+Lecture 14 audio, 38 MB
+Front · your selection
+Card kind
+Occlusion cards from tape
+Covers each tape strip on this page
+Recordings in this notebook
+Play Lecture 14 audio
+Today 9:00 · 1:12:40 · transcript · 3 marks
+Play
+Just now · no transcript yet
+Write along with import
+Import audio…
+M4A or AAC
+Clear audio time stamps
+Audio on this device: 71 MB for this notebook.
+12 pages · about 9 min
+Two voices talk the note through
+Ava (English)
+Adds it to Recordings in this notebook
+Drafts from pages 1–12. Tick the ones to keep.
+ΔU = Q − W: energy is conserved.
+When is W positive?
+When the gas expands and does work.
+Which processes make up a Carnot cycle?
+Two isothermal and two adiabatic steps.
+Add 4 cards
+Key points · from your handwriting, 12 pages
+The first law: ΔU = Q − W, with W the work done by the gas.
+Isothermal: ΔU = 0 so Q = W. Adiabatic: Q = 0 so ΔU = −W.
+Entropy: dS = δQrev / T, and ΔS ≥ 0 for an isolated system.
+To do: read Ch. 3.4 before Thursday; ask about exam Q3.
+Search stickers
+Study pack
+Export as zip
+Add star sticker
+Add bolt sticker
+Add lightbulb sticker
+Add heart sticker
+Science pack
+Hide pack
+Add flag sticker
+Add target sticker
+1 pack hidden.
+Show it
+Import a pack…
+Sticker from a picture (PNG)…
+Sticker from a lasso selection
+For example: Exercises
+Add link
+Note or file
+Web
+Link to a page
+Page 4 · Carnot cycle, step by step
+Page 7 · Entropy
+Ch. 3 — Kinetic theory, page 14
+Linked from: Thesis outline, Problem set 6.
+Kept for 30 days
+Clear this page?
+It stays in Deleted pages for 30 days.
+Lecture 14 is locked
+This notebook can’t be opened
+Open the last backup
+Read only · shared by Lena as Reader
+Empty page
+Page duplicated
+Page moved to Deleted pages
+Page restored
+Ask about Q3
+Email the lab report
+Ungrouped: the text is now its own text box
+Page locked
+Page unlocked

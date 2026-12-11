@@ -1,0 +1,280 @@
+Today ¦ Vandaag ¦ اليوم
+Search ¦ Zoek ¦ بحث
+Recent ¦ Recent ¦ الأخيرة
+All notes ¦ Alle notities ¦ كل الملاحظات
+Cancel ¦ Annuleer ¦ إلغاء
+Done ¦ Gereed ¦ تم
+Tags ¦ Tags ¦ الوسوم
+Pinned ¦ Vastgezet ¦ المثبتة
+Folders ¦ Mappen ¦ المجلدات
+More ¦ Meer ¦ المزيد
+Voice notes ¦ Spraaknotities ¦ الملاحظات الصوتية
+Trash ¦ Prullenmand ¦ سلة المهملات
+Notes ¦ Notities ¦ الملاحظات
+All ¦ Alle ¦ الكل
+AI ¦ AI ¦ الذكاء الاصطناعي
+Recording ¦ Opname ¦ تسجيل
+Listen ¦ Luister ¦ استماع
+Name ¦ Naam ¦ الاسم
+Ask about your notes ¦ Vraag iets over je notities ¦ اسأل عن ملاحظاتك
+This iPad ¦ Deze iPad ¦ هذا الـ iPad
+This iPhone ¦ Deze iPhone ¦ هذا الـ iPhone
+Stop ¦ Stop ¦ إيقاف
+Recordings ¦ Opnamen ¦ التسجيلات
+Folder ¦ Map ¦ مجلد
+Graph ¦ Grafiek ¦ رسم بياني
+Create ¦ Maak ¦ إنشاء
+Back ¦ Terug ¦ رجوع
+Fountain pen ¦ Vulpen ¦ قلم حبر
+Pressure ¦ Druk ¦ الضغط
+Firm ¦ Stevig ¦ قوي
+Text ¦ Tekst ¦ نص
+Language ¦ Taal ¦ اللغة
+Summarize ¦ Vat samen ¦ تلخيص
+Note views ¦ Notitieweergaven ¦ عروض الملاحظة
+Outline ¦ Overzicht ¦ المخطط
+Ask ¦ Vraag ¦ اسأل
+Medium ¦ Gemiddeld ¦ متوسط
+Continue ¦ Ga door ¦ متابعة
+Show ¦ Toon ¦ إظهار
+Grid ¦ Raster ¦ شبكة
+English ¦ Engels ¦ الإنجليزية
+Start ¦ Start ¦ ابدأ
+PDFs ¦ PDF's ¦ ملفات PDF
+Note ¦ Notitie ¦ ملاحظة
+Settings ¦ Instellingen ¦ الإعدادات
+Tag ¦ Tag ¦ وسم
+All folders ¦ Alle mappen ¦ كل المجلدات
+Link ¦ Link ¦ رابط
+Notebooks ¦ Schriften ¦ الدفاتر
+New ¦ Nieuw ¦ جديد
+Present ¦ Presenteer ¦ عرض تقديمي
+AI · turn off in Settings ¦ AI · uit te zetten in Instellingen ¦ ذكاء اصطناعي · يمكن إيقافه من الإعدادات
+Close ¦ Sluit ¦ إغلاق
+Version history ¦ Versiegeschiedenis ¦ سجل النسخ
+Advanced ¦ Geavanceerd ¦ متقدم
+Width ¦ Breedte ¦ العرض
+Opacity ¦ Dekking ¦ العتامة
+Natural ¦ Natuurlijk ¦ طبيعي
+Soft ¦ Zacht ¦ ناعم
+Info ¦ Info ¦ معلومات
+Draw with finger ¦ Teken met vinger ¦ الرسم بالإصبع
+Pen ¦ Pen ¦ القلم
+Photo ¦ Foto ¦ صورة
+Palette ¦ Palet ¦ لوحة الألوان
+Spectrum ¦ Spectrum ¦ الطيف
+Write ¦ Schrijf ¦ كتابة
+Add ¦ Voeg toe ¦ إضافة
+None ¦ Geen ¦ لا شيء
+Transcript ¦ Transcriptie ¦ النص المكتوب
+This page ¦ Deze pagina ¦ هذه الصفحة
+Make cards ¦ Maak kaarten ¦ إنشاء بطاقات
+Ask during a recording ¦ Vraag tijdens een opname ¦ اسأل أثناء التسجيل
+Runs on ¦ Draait op ¦ يعمل على
+Short ¦ Kort ¦ قصير
+Long ¦ Lang ¦ طويل
+30 days ¦ 30 dagen ¦ 30 يومًا
+Summary ¦ Samenvatting ¦ ملخص
+Live transcript ¦ Live transcriptie ¦ نص مباشر
+Templates ¦ Sjablonen ¦ القوالب
+Paper ¦ Papier ¦ الورق
+Next ¦ Volgende ¦ التالي
+On this iPhone ¦ Op deze iPhone ¦ على هذا الـ iPhone
+Rename ¦ Wijzig naam ¦ إعادة تسمية
+Reading ¦ Lezen ¦ القراءة
+Year ¦ Jaar ¦ السنة
+Status ¦ Status ¦ الحالة
+Filter ¦ Filter ¦ تصفية
+Sort ¦ Sorteer ¦ ترتيب
+Open ¦ Open ¦ فتح
+December 2026 ¦ December 2026 ¦ ديسمبر 2026
+Monday 8 December ¦ Maandag 8 december ¦ الاثنين 8 ديسمبر
+Books ¦ Boeken ¦ الكتب
+9 items ¦ 9 onderdelen ¦ 9 عناصر
+Scans ¦ Scans ¦ المسوحات
+Show all ¦ Toon alles ¦ عرض الكل
+Kind ¦ Soort ¦ النوع
+Decks ¦ Stapels ¦ المجموعات
+List ¦ Lijst ¦ قائمة
+Make cards from this note ¦ Maak kaarten van deze notitie ¦ إنشاء بطاقات من هذه الملاحظة
+Undone ¦ Ongedaan gemaakt ¦ تم التراجع
+Redone ¦ Opnieuw gedaan ¦ تمت الإعادة
+Share library… ¦ Deel bibliotheek… ¦ مشاركة المكتبة…
+New note ¦ Nieuwe notitie ¦ ملاحظة جديدة
+Export as PDF ¦ Exporteer als PDF ¦ تصدير كملف PDF
+Got it ¦ Begrepen ¦ حسنًا
+Zero ¦ Nul ¦ صفر
+Bookmarks ¦ Bladwijzers ¦ العلامات المرجعية
+0.6 mm · Blue-black ¦ 0,6 mm · Blauwzwart ¦ 0.6 مم · أزرق داكن
+Save to Pen box ¦ Bewaar in pennenbak ¦ حفظ في علبة الأقلام
+Table ¦ Tabel ¦ جدول
+Pages ¦ Pagina's ¦ الصفحات
+Bookmark removed ¦ Bladwijzer verwijderd ¦ أزيلت العلامة المرجعية
+Page ¦ Pagina ¦ صفحة
+Now 62% ¦ Nu 62% ¦ الآن 62%
+Colour ¦ Kleur ¦ اللون
+Blue-black ¦ Blauwzwart ¦ أزرق داكن
+Open side by side ¦ Open naast elkaar ¦ فتح جنبًا إلى جنب
+Shapes ¦ Vormen ¦ الأشكال
+More tools ¦ Meer gereedschap ¦ أدوات أخرى
+Laser ¦ Laser ¦ مؤشر الليزر
+Focus mode ¦ Focusmodus ¦ وضع التركيز
+Sticky note ¦ Plakbriefje ¦ ورقة لاصقة
+Export… ¦ Exporteer… ¦ تصدير…
+Contents ¦ Inhoud ¦ المحتويات
+OK ¦ OK ¦ حسنًا
+Go to page… ¦ Ga naar pagina… ¦ الانتقال إلى صفحة…
+Pen, page and info ¦ Pen, pagina en info ¦ القلم والصفحة والمعلومات
+Copy ¦ Kopieer ¦ نسخ
+Export as PDF… ¦ Exporteer als PDF… ¦ تصدير كملف PDF…
+New flashcard ¦ Nieuwe kaart ¦ بطاقة جديدة
+Front ¦ Voorkant ¦ الوجه
+On ¦ Aan ¦ تشغيل
+Handwriting ¦ Handschrift ¦ الكتابة اليدوية
+Save ¦ Bewaar ¦ حفظ
+Text and display ¦ Tekst en weergave ¦ النص والعرض
+Text size ¦ Tekstgrootte ¦ حجم النص
+Normal ¦ Normaal ¦ عادي
+Ballpoint ¦ Balpen ¦ قلم جاف
+Pencil ¦ Potlood ¦ قلم رصاص
+Editor ¦ Editor ¦ المحرر
+Slide ¦ Dia ¦ شريحة
+Simple ¦ Eenvoudig ¦ بسيط
+Sync and devices ¦ Sync en apparaten ¦ المزامنة والأجهزة
+Devices ¦ Apparaten ¦ الأجهزة
+Add a device ¦ Voeg een apparaat toe ¦ إضافة جهاز
+Never ¦ Nooit ¦ أبدًا
+Standard ¦ Standaard ¦ قياسي
+Follow ¦ Volg ¦ متابعة
+Dim the future ¦ Dim wat nog komt ¦ تعتيم ما لم يأتِ بعد
+Build up ¦ Bouw op ¦ إظهار تدريجي
+Live transcript while recording ¦ Live transcriptie tijdens opname ¦ نص مباشر أثناء التسجيل
+Questions ¦ Vragen ¦ الأسئلة
+Wed ¦ wo ¦ الأربعاء
+Type ¦ Typ ¦ كتابة بلوحة المفاتيح
+Draw with finger is on ¦ Teken met vinger staat aan ¦ الرسم بالإصبع مفعّل
+AI in Inkstead ¦ AI in Inkstead ¦ ذكاء اصطناعي
+Runs on this iPad · Qwen 3 4B · nothing leaves it ¦ Draait op deze iPad · Qwen 3 4B · er gaat niets weg ¦ يعمل على هذا الـ iPad · Qwen 3 4B · لا شيء يغادره
+Summarize a note ¦ Vat een notitie samen ¦ تلخيص ملاحظة
+Answers only from your notes, with sources ¦ Antwoorden alleen uit je notities, met bronnen ¦ إجابات من ملاحظاتك فقط، مع المصادر
+A page, a note or a selection ¦ Een pagina, een notitie of een selectie ¦ صفحة أو ملاحظة أو تحديد
+12 ways to see a note ¦ 12 manieren om een notitie te bekijken ¦ 12 طريقة لعرض ملاحظة
+Questions for Study from a note ¦ Vragen voor Studie uit een notitie ¦ أسئلة للدراسة من ملاحظة
+Two voices talk through a note ¦ Twee stemmen bespreken een notitie ¦ صوتان يتحدثان عن ملاحظة
+While a lecture is recorded ¦ Terwijl een college wordt opgenomen ¦ أثناء تسجيل محاضرة
+Privacy ¦ Privacy ¦ الخصوصية
+Never sent to AI ¦ Nooit naar AI gestuurd ¦ لا تُرسل أبدًا إلى الذكاء الاصطناعي
+#private, #health · Journal folder ¦ #private, #health · map Journal ¦ ‎#private‎، ‎#health‎ · مجلد Journal
+AI log ¦ AI-logboek ¦ سجل الذكاء الاصطناعي
+12 requests · 2 sent outside · kept 30 days ¦ 12 verzoeken · 2 naar buiten gestuurd · 30 dagen bewaard ¦ 12 طلبًا · 2 أُرسلا للخارج · يُحفظ 30 يومًا
+AI settings ¦ AI-instellingen ¦ إعدادات الذكاء الاصطناعي
+AI answers can be wrong. Each answer shows the notes it used, so you can check. ¦ AI-antwoorden kunnen fout zijn. Elk antwoord toont de notities die het gebruikte, zodat je kunt controleren. ¦ قد تكون إجابات الذكاء الاصطناعي خاطئة. تعرض كل إجابة الملاحظات التي استخدمتها لتتحقق منها.
+Runs on this iPhone · Qwen 3 4B · nothing leaves it ¦ Draait op deze iPhone · Qwen 3 4B · er gaat niets weg ¦ يعمل على هذا الـ iPhone · Qwen 3 4B · لا شيء يغادره
+This iPad · Qwen 3 4B ¦ Deze iPad · Qwen 3 4B ¦ هذا الـ iPad · Qwen 3 4B
+System model ¦ Systeemmodel ¦ نموذج النظام
+Mistral · your key ¦ Mistral · je eigen sleutel ¦ Mistral · مفتاحك
+studio.local · your server ¦ studio.local · je eigen server ¦ studio.local · خادمك
+Save chat ¦ Bewaar gesprek ¦ حفظ المحادثة
+New chat ¦ Nieuw gesprek ¦ محادثة جديدة
+Answers come only from your library and show where they come from. ¦ Antwoorden komen alleen uit je bibliotheek en tonen waar ze vandaan komen. ¦ تأتي الإجابات من مكتبتك فقط وتُظهر مصدرها.
+What did Lecture 14 say about entropy? ¦ Wat zei Lecture 14 over entropie? ¦ ماذا قالت Lecture 14 عن الإنتروبيا؟
+When is the thermodynamics exam? ¦ Wanneer is het tentamen thermodynamica? ¦ متى امتحان الديناميكا الحرارية؟
+What is my favourite pizza? ¦ Wat is mijn favoriete pizza? ¦ ما البيتزا المفضلة لدي؟
+Scope ¦ Bereik ¦ النطاق
+Lecture 14 — Thermodynamics · runs on this iPad ¦ Lecture 14 — Thermodynamics · draait op deze iPad ¦ Lecture 14 — Thermodynamics · يعمل على هذا الـ iPad
+Format ¦ Vorm ¦ التنسيق
+Bullets ¦ Opsomming ¦ نقاط
+Paragraph ¦ Alinea ¦ فقرة
+Whole note ¦ Hele notitie ¦ الملاحظة كاملة
+Selection ¦ Selectie ¦ التحديد
+Length ¦ Lengte ¦ الطول
+Same as the note ¦ Zelfde als de notitie ¦ مثل الملاحظة
+Key points ¦ Kernpunten ¦ النقاط الرئيسية
+Questions to test yourself ¦ Vragen om jezelf te toetsen ¦ أسئلة لاختبار نفسك
+Glossary ¦ Woordenlijst ¦ مسرد المصطلحات
+Timeline ¦ Tijdlijn ¦ خط زمني
+Action items ¦ Actiepunten ¦ مهام للتنفيذ
+Formulas ¦ Formules ¦ الصيغ
+Explain simply ¦ Leg eenvoudig uit ¦ شرح مبسّط
+Pros and cons ¦ Voor- en nadelen ¦ الإيجابيات والسلبيات
+Mind map ¦ Mindmap ¦ خريطة ذهنية
+Study guide ¦ Studiegids ¦ دليل مذاكرة
+Keep up to date ¦ Houd bij ¦ تحديث تلقائي
+Remade after the note changes, on this iPad, while charging. ¦ Opnieuw gemaakt als de notitie verandert, op deze iPad, tijdens het opladen. ¦ يُعاد إنشاؤه بعد تغيّر الملاحظة، على هذا الـ iPad، أثناء الشحن.
+· check each card before adding. ¦ · controleer elke kaart voor je hem toevoegt. ¦ · راجع كل بطاقة قبل إضافتها.
+Deck: Thermodynamics ¦ Stapel: Thermodynamics ¦ المجموعة: Thermodynamics
+Add 5 cards ¦ Voeg 5 kaarten toe ¦ إضافة 5 بطاقات
+Lecture 14, talked through ¦ Lecture 14, besproken ¦ Lecture 14 في حوار
+Two AI voices · made on this iPad · 6 min ¦ Twee AI-stemmen · gemaakt op deze iPad · 6 min ¦ صوتان بالذكاء الاصطناعي · أُنشئ على هذا الـ iPad · 6 دقائق
+Voices: Maya and Theo, both local. Change in Settings › Audio and speech. ¦ Stemmen: Maya en Theo, allebei lokaal. Wijzig in Instellingen › Audio en spraak. ¦ الأصوات: Maya وTheo، كلاهما محلي. غيّرها من الإعدادات › الصوت والكلام.
+What did she just say about the drift? ¦ Wat zei ze net over de drift? ¦ ماذا قالت للتو عن الانحراف؟
+Recording keeps going while you ask. Answers use only what was said so far and your notes. ¦ De opname loopt door terwijl je vraagt. Antwoorden gebruiken alleen wat tot nu toe is gezegd en je notities. ¦ يستمر التسجيل أثناء سؤالك. تستخدم الإجابات ما قيل حتى الآن وملاحظاتك فقط.
+Notes here are never read by AI and never sent anywhere. They also stay out of Ask, summaries, views and cards. ¦ Notities hier worden nooit door AI gelezen en nooit verstuurd. Ze blijven ook buiten Vraag, samenvattingen, weergaven en kaarten. ¦ لا يقرأ الذكاء الاصطناعي الملاحظات هنا ولا تُرسل إلى أي مكان. وتبقى خارج الأسئلة والملخصات والعروض والبطاقات.
+9 notes ¦ 9 notities ¦ 9 ملاحظات
+Remove ¦ Verwijder ¦ إزالة
+3 notes ¦ 3 notities ¦ 3 ملاحظات
+Add a tag… ¦ Voeg een tag toe… ¦ إضافة وسم…
+31 notes ¦ 31 notities ¦ 31 ملاحظة
+Add a folder… ¦ Voeg een map toe… ¦ إضافة مجلد…
+Local model may read #private ¦ Lokaal model mag #private lezen ¦ يمكن للنموذج المحلي قراءة ‎#private
+Only the model on this iPad. External engines never. ¦ Alleen het model op deze iPad. Externe engines nooit. ¦ النموذج الموجود على هذا الـ iPad فقط. المحركات الخارجية أبدًا.
+Ask · 9:38 ¦ Vraag · 9:38 ¦ سؤال · 9:38
+Stayed on this iPad ¦ Bleef op deze iPad ¦ بقي على هذا الـ iPad
+Summary · 9:12 ¦ Samenvatting · 9:12 ¦ ملخص · 9:12
+Ask · Mon 21:40 ¦ Vraag · ma 21:40 ¦ سؤال · الاثنين 21:40
+Sent · consent: this time · 1,240 tokens ¦ Verstuurd · toestemming: deze keer · 1.240 tokens ¦ أُرسل · الموافقة: هذه المرة · 1,240 رمزًا
+Cards · Mon 21:02 ¦ Kaarten · ma 21:02 ¦ بطاقات · الاثنين 21:02
+Note view · Sun 18:15 ¦ Notitieweergave · zo 18:15 ¦ عرض ملاحظة · الأحد 18:15
+Sent · consent: this note · 3,880 tokens ¦ Verstuurd · toestemming: deze notitie · 3.880 tokens ¦ أُرسل · الموافقة: هذه الملاحظة · 3,880 رمزًا
+Keep the log ¦ Bewaar het logboek ¦ الاحتفاظ بالسجل
+Clear the log ¦ Wis het logboek ¦ مسح السجل
+The log holds what was sent and where. It stays on this iPad. ¦ Het logboek houdt bij wat waarheen is gestuurd. Het blijft op deze iPad. ¦ يحفظ السجل ما أُرسل وإلى أين. ويبقى على هذا الـ iPad.
+This iPhone · Qwen 3 4B ¦ Deze iPhone · Qwen 3 4B ¦ هذا الـ iPhone · Qwen 3 4B
+Lecture 14 — Thermodynamics · runs on this iPhone ¦ Lecture 14 — Thermodynamics · draait op deze iPhone ¦ Lecture 14 — Thermodynamics · يعمل على هذا الـ iPhone
+Remade after the note changes, on this iPhone, while charging. ¦ Opnieuw gemaakt als de notitie verandert, op deze iPhone, tijdens het opladen. ¦ يُعاد إنشاؤه بعد تغيّر الملاحظة، على هذا الـ iPhone، أثناء الشحن.
+Two AI voices · made on this iPhone · 6 min ¦ Twee AI-stemmen · gemaakt op deze iPhone · 6 min ¦ صوتان بالذكاء الاصطناعي · أُنشئ على هذا الـ iPhone · 6 دقائق
+Page 205 of 502 · 41 % · 5 h 15 min left in book ¦ Pagina 205 van 502 · 41 % · nog 5 u 15 min in boek ¦ الصفحة 205 من 502 · ‏41% · بقي 5 س 15 د في الكتاب
+Tap the middle of the page for controls, the sides to turn pages. ¦ Tik midden op de pagina voor de bediening, op de zijkanten om te bladeren. ¦ اضغط وسط الصفحة لإظهار عناصر التحكم، والجانبين لتقليب الصفحات.
+Page 206 ¦ Pagina 206 ¦ الصفحة 206
+Page 120 ¦ Pagina 120 ¦ الصفحة 120
+Search in this book ¦ Zoek in dit boek ¦ البحث في هذا الكتاب
+3 results ¦ 3 resultaten ¦ 3 نتائج
+Page 205 ¦ Pagina 205 ¦ الصفحة 205
+Page 207 ¦ Pagina 207 ¦ الصفحة 207
+Page 344 ¦ Pagina 344 ¦ الصفحة 344
+Publisher ¦ Uitgever ¦ الناشر
+Serif ¦ Schreef ¦ مذيّل
+Sans ¦ Schreefloos ¦ غير مذيّل
+Dyslexia ¦ Dyslexie ¦ عسر القراءة
+Arabic ¦ Arabisch ¦ العربية
+Line spacing ¦ Regelafstand ¦ تباعد الأسطر
+Tight ¦ Krap ¦ ضيق
+Loose ¦ Ruim ¦ واسع
+Margins ¦ Marges ¦ الهوامش
+Narrow ¦ Smal ¦ ضيقة
+Wide ¦ Breed ¦ عريضة
+Theme ¦ Thema ¦ السمة
+Like the app ¦ Zoals de app ¦ مثل التطبيق
+Sepia ¦ Sepia ¦ بني داكن
+Black ¦ Zwart ¦ أسود
+Justify ¦ Uitvullen ¦ ضبط
+Hyphenation ¦ Afbreken ¦ الواصلة
+Two columns in landscape ¦ Twee kolommen in liggende stand ¦ عمودان في الوضع الأفقي
+Scroll instead of turning pages ¦ Scrol in plaats van bladeren ¦ التمرير بدلًا من تقليب الصفحات
+Bookmark added on page 205 ¦ Bladwijzer toegevoegd op pagina 205 ¦ أُضيفت علامة مرجعية في الصفحة 205
+Highlights and notes ¦ Markeringen en notities ¦ التظليلات والملاحظات
+PAGE ¦ PAGINA ¦ الصفحة
+PAGE 205 · INK IN THE MARGIN ¦ PAGINA 205 · INKT IN DE MARGE ¦ الصفحة 205 · حبر في الهامش
+Save as a Markdown note ¦ Bewaar als Markdown-notitie ¦ حفظ كملاحظة Markdown
+Ink notes beside the text ¦ Inktnotities naast de tekst ¦ ملاحظات بالحبر بجانب النص
+Book info ¦ Boekinfo ¦ معلومات الكتاب
+Sync reading position ¦ Synchroniseer leespositie ¦ مزامنة موضع القراءة
+Ink notes beside the text are on iPad. ¦ Inktnotities naast de tekst staan op iPad. ¦ ملاحظات الحبر بجانب النص متاحة على iPad.
+Backups ¦ Reservekopieën ¦ النسخ الاحتياطية
+Today 3:00 ¦ Vandaag 3:00 ¦ اليوم 3:00
+Help ¦ Help ¦ المساعدة
+What's new in 1.0 ¦ Nieuw in 1.0 ¦ الجديد في 1.0
+Help and tips ¦ Help en tips ¦ المساعدة والنصائح
+Prototype · system screens ¦ Prototype · systeemschermen ¦ نموذج أولي · شاشات النظام
+Lock screen ¦ Toegangsscherm ¦ شاشة القفل
+Face ID, passcode, quick note while locked ¦ Face ID, toegangscode, snelle notitie ¦ Face ID ورمز الدخول وملاحظة سريعة أثناء القفل

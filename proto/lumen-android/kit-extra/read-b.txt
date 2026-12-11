@@ -1,0 +1,132 @@
+Use this filter for all pages ¦ Gebruik dit filter voor alle pagina's ¦ استخدم عامل التصفية هذا لكل الصفحات
+Connected · 1920 × 1080 ¦ Verbonden · 1920 × 1080 ¦ متصل · 1920 × 1080
+End of the deck ¦ Einde van de presentatie ¦ نهاية العرض التقديمي
+Exporting slides ¦ Dia's exporteren ¦ تصدير الشرائح
+Present on a connected screen ¦ Presenteer op een verbonden scherm ¦ العرض على شاشة متصلة
+Saved in the note’s properties as slides: breaks. ¦ Bewaard in de eigenschappen van de notitie als slides: breaks. ¦ يُحفظ في خصائص الملاحظة باسم slides: breaks.
+Show as one scrolling slide ¦ Toon als één scrollende dia ¦ إظهار كشريحة واحدة قابلة للتمرير
+Slides come from the note: --- starts a new slide, and a line that starts with “Note:” goes to the speaker notes. Edit the note and the slides follow. ¦ Dia's komen uit de notitie: --- start een nieuwe dia en een regel die met “Note:” begint, gaat naar de sprekersnotities. Pas de notitie aan en de dia's volgen. ¦ تأتي الشرائح من الملاحظة: يبدأ --- شريحة جديدة، والسطر الذي يبدأ بـ «Note:» يذهب إلى ملاحظات المتحدث. عدّل الملاحظة فتتبعها الشرائح.
+Slides from the note ¦ Dia's uit de notitie ¦ شرائح من الملاحظة
+Split by level 2 headings ¦ Splits op kopjes van niveau 2 ¦ التقسيم حسب عناوين المستوى 2
+Split slides by ¦ Splits dia's op ¦ تقسيم الشرائح حسب
+The audience sees the slide only. Notes, next slide and timer stay on this screen. Works with Android wireless display and cables; no Google Cast needed. ¦ Het publiek ziet alleen de dia. Notities, volgende dia en timer blijven op dit scherm. Werkt met draadloos scherm van Android en met kabels; Google Cast is niet nodig. ¦ يرى الجمهور الشريحة فقط. تبقى الملاحظات والشريحة التالية والمؤقت على هذه الشاشة. يعمل مع العرض اللاسلكي في Android وبالكابلات؛ ولا حاجة إلى Google Cast.
+This note has no slide breaks or headings. Add --- between parts, or split by headings, and the note becomes slides. ¦ Deze notitie heeft geen dia-einden of kopjes. Voeg --- toe tussen delen, of splits op kopjes, en de notitie wordt dia's. ¦ لا تحتوي هذه الملاحظة على فواصل شرائح أو عناوين. أضف --- بين الأجزاء، أو قسّم حسب العناوين، فتتحول الملاحظة إلى شرائح.
+USB-C display ¦ USB-C-scherm ¦ شاشة USB-C
+Wireless display ¦ Draadloos scherm ¦ شاشة لاسلكية
+1 easy to 10 hard (FSRS) ¦ 1 makkelijk tot 10 moeilijk (FSRS) ¦ من 1 سهل إلى 10 صعب (FSRS)
+14 to review ¦ 14 te herhalen ¦ 14 للمراجعة
+4 learning ¦ 4 in leerfase ¦ 4 قيد التعلّم
+5 new ¦ 5 nieuw ¦ 5 جديدة
+6 drafts. Nothing is added until you keep it. ¦ 6 concepten. Er wordt niets toegevoegd tot je het bewaart. ¦ 6 مسودات. لا يُضاف شيء حتى تحتفظ بها.
+A reminder at 8:00 when cards are due. Android asks once whether Inkstead may send notifications. ¦ Een herinnering om 8:00 als er kaarten aan de beurt zijn. Android vraagt één keer of Inkstead meldingen mag sturen. ¦ تذكير عند 8:00 حين يحين موعد مراجعة البطاقات. يسأل Android مرة واحدة هل يسمح لـ Inkstead بإرسال الإشعارات.
+Answer in handwriting ¦ Antwoord met handschrift ¦ الإجابة بخط اليد
+Average 21 ¦ Gemiddeld 21 ¦ المتوسط 21
+Backlog ¦ Achterstand ¦ المتراكم
+Browse cards ¦ Blader door kaarten ¦ تصفح البطاقات
+Card states ¦ Kaartstatussen ¦ حالات البطاقات
+Card syntax in notes ¦ Kaartsyntaxis in notities ¦ صيغة البطاقات في الملاحظات
+Cards from “Lecture 9 — Alkenes” ¦ Kaarten uit “Lecture 9 — Alkenes” ¦ بطاقات من «Lecture 9 — Alkenes»
+Cards stay in your note as plain text; Study finds them. ¦ Kaarten blijven als gewone tekst in je notitie; Leren vindt ze. ¦ تبقى البطاقات في ملاحظتك كنص عادي؛ تجدها المذاكرة.
+Days until recall falls to 90 % (FSRS) ¦ Dagen tot je het nog maar 90 % weet (FSRS) ¦ أيام حتى ينخفض التذكّر إلى 90 % (FSRS)
+Decks (.apkg, .csv) ¦ Stapels (.apkg, .csv) ¦ مجموعات (.apkg, .csv)
+Desired 90 % · true retention, last month ¦ Gewenst 90 % · werkelijke retentie, afgelopen maand ¦ المطلوب 90 % · نسبة التذكّر الفعلية، الشهر الماضي
+Exam ¦ Examen ¦ امتحان
+Focus for 25 minutes, then a 5 minute break. Android shows the time left in a notification. ¦ Focus 25 minuten, daarna 5 minuten pauze. Android toont de resterende tijd in een melding. ¦ ركّز لمدة 25 دقيقة ثم استرح 5 دقائق. يعرض Android الوقت المتبقي في إشعار.
+Forecast ¦ Voorspelling ¦ التوقعات
+Four answer buttons ¦ Vier antwoordknoppen ¦ أربعة أزرار للإجابة
+From Lecture 14 ¦ Uit Lecture 14 ¦ من Lecture 14
+Good or Easy ¦ Goed of Makkelijk ¦ جيد أو سهل
+Image occlusion ¦ Afbeelding afdekken ¦ إخفاء أجزاء من الصورة
+Import deck… ¦ Importeer stapel… ¦ استيراد مجموعة…
+Keep 4 cards ¦ Bewaar 4 kaarten ¦ الاحتفاظ بـ 4 بطاقات
+Make cards from any note, lasso a question in your handwriting, or start an empty deck. ¦ Maak kaarten van elke notitie, omcirkel een vraag in je handschrift met de lasso, of begin met een lege stapel. ¦ أنشئ بطاقات من أي ملاحظة، أو حدّد سؤالًا بخط يدك باللاسو، أو ابدأ بمجموعة فارغة.
+Next review tomorrow ¦ Volgende herhaling morgen ¦ المراجعة التالية غدًا
+No decks yet ¦ Nog geen stapels ¦ لا توجد مجموعات بعد
+Nothing due today ¦ Vandaag niets te herhalen ¦ لا شيء للمراجعة اليوم
+New card order ¦ Volgorde nieuwe kaarten ¦ ترتيب البطاقات الجديدة
+Off: Again and Good only ¦ Uit: alleen Opnieuw en Goed ¦ متوقف: مجددًا وجيد فقط
+Optimize from my reviews ¦ Optimaliseer op basis van mijn herhalingen ¦ تحسين بناءً على مراجعاتي
+Practice anyway ¦ Toch oefenen ¦ تدرّب على أي حال
+Question 2 of 10 ¦ Vraag 2 van 10 ¦ السؤال 2 من 10
+Quiz results ¦ Quizresultaten ¦ نتائج الاختبار
+Relaxed ¦ Ontspannen ¦ مريح
+Reset deck ¦ Herstel stapel ¦ إعادة تعيين المجموعة
+Retention ¦ Retentie ¦ نسبة التذكّر
+Retention this session ¦ Retentie deze sessie ¦ نسبة التذكّر في هذه الجلسة
+Show the source page ¦ Toon de bronpagina ¦ إظهار الصفحة المصدر
+Space ¦ Space ¦ Space
+Suspend card ¦ Pauzeer kaart ¦ تعليق البطاقة
+You are done for today. Next review: Organic chemistry, tomorrow at 8:00. ¦ Je bent klaar voor vandaag. Volgende herhaling: Organic chemistry, morgen om 8:00. ¦ انتهيت لهذا اليوم. المراجعة التالية: Organic chemistry، غدًا عند 8:00.
+options ¦ opties ¦ خيارات
+streak 13 days ¦ reeks van 13 dagen ¦ سلسلة 13 يومًا
+240 MB · 99 languages · installed ¦ 240 MB · 99 talen · geïnstalleerd ¦ 240 MB · 99 لغة · مثبّت
+75 MB · English and Dutch · installed ¦ 75 MB · Engels en Nederlands · geïnstalleerd ¦ 75 MB · الإنجليزية والهولندية · مثبّت
+Android shows a notification while Inkstead records in the background, with Pause and Stop. ¦ Android toont een melding terwijl Inkstead op de achtergrond opneemt, met Pauze en Stop. ¦ يعرض Android إشعارًا أثناء تسجيل Inkstead في الخلفية، مع إيقاف مؤقت وإيقاف.
+Audio (M4A, AAC) ¦ Audio (M4A, AAC) ¦ صوت (M4A, AAC)
+Audio on this device ¦ Audio op dit apparaat ¦ الصوت على هذا الجهاز
+Choose a model ¦ Kies een model ¦ اختيار نموذج
+Clean up recordings ¦ Ruim opnamen op ¦ تنظيف التسجيلات
+Clear time stamps ¦ Wis tijdstempels ¦ مسح الطوابع الزمنية
+Download a speech model ¦ Download een spraakmodel ¦ تنزيل نموذج كلام
+Hold the microphone to talk to yourself. Notes are transcribed and kept in conversations. ¦ Houd de microfoon vast om tegen jezelf te praten. Notities worden getranscribeerd en bewaard in gesprekken. ¦ اضغط مطولًا على الميكروفون للتحدث إلى نفسك. تُفرَّغ الملاحظات وتُحفظ في المحادثات.
+Inkstead uses the microphone only while you record. Audio and text stay on this device. ¦ Inkstead gebruikt de microfoon alleen terwijl je opneemt. Audio en tekst blijven op dit apparaat. ¦ يستخدم Inkstead الميكروفون أثناء التسجيل فقط. يبقى الصوت والنص على هذا الجهاز.
+Keeps recording with the screen off. Pause or stop from the notification. ¦ Blijft opnemen met het scherm uit. Pauzeer of stop via de melding. ¦ يستمر التسجيل والشاشة مطفأة. أوقف مؤقتًا أو أوقف من الإشعار.
+On this device, offline. This tablet can run every tier; Accurate needs 1.6 GB of memory. ¦ Op dit apparaat, offline. Deze tablet kan elk niveau draaien; Nauwkeurig heeft 1.6 GB geheugen nodig. ¦ على هذا الجهاز، دون اتصال. يمكن لهذا الجهاز اللوحي تشغيل كل المستويات؛ يحتاج «دقيق» إلى 1.6 GB من الذاكرة.
+Pause on battery saver ¦ Pauzeer bij batterijbesparing ¦ إيقاف مؤقت عند توفير الطاقة
+Record with the screen off? ¦ Opnemen met het scherm uit? ¦ التسجيل والشاشة مطفأة؟
+Record without text ¦ Opnemen zonder tekst ¦ تسجيل بدون نص
+Rename speakers ¦ Wijzig namen van sprekers ¦ إعادة تسمية المتحدثين
+Replay with ink ¦ Speel opnieuw af met inkt ¦ إعادة التشغيل مع الحبر
+Talk to yourself ¦ Praat tegen jezelf ¦ تحدث إلى نفسك
+Time stamps ¦ Tijdstempels ¦ الطوابع الزمنية
+Voice notes are transcribed on this device ¦ Spraaknotities worden op dit apparaat getranscribeerd ¦ تُفرَّغ الملاحظات الصوتية على هذا الجهاز
+Voice notes are transcribed on this device. Pick a model once; it works offline after that. No audio leaves the device. ¦ Spraaknotities worden op dit apparaat getranscribeerd. Kies één keer een model; daarna werkt het offline. Er verlaat geen audio het apparaat. ¦ تُفرَّغ الملاحظات الصوتية على هذا الجهاز. اختر نموذجًا مرة واحدة؛ ثم يعمل دون اتصال. لا يغادر أي صوت الجهاز.
+Waiting for the Accurate model ¦ Wachten op het model Nauwkeurig ¦ بانتظار النموذج «دقيق»
+voice note ¦ spraaknotitie ¦ ملاحظة صوتية
+Add a sticky note, a shape or write anywhere. Pinch to zoom, drag with two fingers to move around. ¦ Voeg een plakbriefje of vorm toe, of schrijf overal. Knijp om te zoomen, sleep met twee vingers om te verplaatsen. ¦ أضف ورقة لاصقة أو شكلًا أو اكتب في أي مكان. اقرص للتكبير، واسحب بإصبعين للتنقل.
+Android photo picker · Inkstead only sees the photo you pick ¦ Android-fotokiezer · Inkstead ziet alleen de foto die je kiest ¦ أداة اختيار الصور في Android · يرى Inkstead الصورة التي تختارها فقط
+Insert in a note ¦ Voeg in een notitie in ¦ إدراج في ملاحظة
+Note or file… ¦ Notitie of bestand… ¦ ملاحظة أو ملف…
+Notes and files ¦ Notities en bestanden ¦ الملاحظات والملفات
+Photo… ¦ Foto… ¦ صورة…
+Select a photo ¦ Kies een foto ¦ اختيار صورة
+Sticky note here ¦ Plakbriefje hier ¦ ورقة لاصقة هنا
+Tap to choose a photo ¦ Tik om een foto te kiezen ¦ اضغط لاختيار صورة
+AI voice · 1.0× ¦ AI-stem · 1.0× ¦ صوت الذكاء الاصطناعي · 1.0×
+Also the page keys on BOOX and other e-readers ¦ Ook de paginatoetsen op BOOX en andere e-readers ¦ وكذلك مفاتيح الصفحات في BOOX وقارئات الكتب الإلكترونية الأخرى
+Books (ePub) ¦ Boeken (ePub) ¦ الكتب (ePub)
+E-ink: clears ghosting ¦ E-ink: wist nabeelden ¦ الحبر الإلكتروني: يزيل بقايا الصورة السابقة
+Export as Markdown ¦ Exporteer als Markdown ¦ تصدير كملف Markdown
+Full refresh every ¦ Volledig vernieuwen elke ¦ تحديث كامل كل
+It uses copy protection (DRM) that Inkstead can't open. Open it in the app you bought it from. ¦ Het gebruikt kopieerbeveiliging (DRM) die Inkstead niet kan openen. Open het in de app waarin je het hebt gekocht. ¦ يستخدم حماية النسخ (DRM) التي لا يستطيع Inkstead فتحها. افتحه في التطبيق الذي اشتريته منه.
+Justify text ¦ Tekst uitvullen ¦ ضبط النص
+Listening · Roots ¦ Luisteren · Roots ¦ استماع · Roots
+Make cards from highlights ¦ Maak kaarten van markeringen ¦ إنشاء بطاقات من التظليلات
+Open another book ¦ Open een ander boek ¦ فتح كتاب آخر
+Open another book… ¦ Open een ander boek… ¦ فتح كتاب آخر…
+Opening “Middlemarch.epub” ¦ “Middlemarch.epub” openen ¦ فتح «Middlemarch.epub»
+Preparing 86 chapters for this screen ¦ 86 hoofdstukken voorbereiden voor dit scherm ¦ تجهيز 86 فصلًا لهذه الشاشة
+Search in book ¦ Zoek in boek ¦ البحث في الكتاب
+System sans ¦ Systeem schreefloos ¦ خط النظام بلا تذييل
+Volume keys turn pages ¦ Volumetoetsen bladeren om ¦ مفاتيح مستوى الصوت تقلّب الصفحات
+“Bought book.epub” is protected ¦ “Bought book.epub” is beveiligd ¦ «Bought book.epub» محمي
+“Field guide.epub” can't be opened ¦ “Field guide.epub” kan niet worden geopend ¦ تعذّر فتح «Field guide.epub»
+Links, tags, days and database views ¦ Links, tags, dagen en databaseweergaven ¦ الروابط والوسوم والأيام وعروض قاعدة البيانات
+Next view ¦ Volgende weergave ¦ العرض التالي
+App ¦ App ¦ التطبيق
+Switch view ¦ Wissel van weergave ¦ تبديل العرض
+Read the selected line ¦ Lees de geselecteerde regel voor ¦ قراءة السطر المحدد بصوت عالٍ
+Internal storage ¦ Interne opslag ¦ التخزين الداخلي
+SD card ¦ SD-kaart ¦ بطاقة SD
+Take photo (volume key) ¦ Maak foto (volumetoets) ¦ التقاط صورة (مفتاح مستوى الصوت)
+Back 10 seconds ¦ 10 seconden terug ¦ رجوع 10 ثوانٍ
+Faster ¦ Sneller ¦ أسرع
+Forward 10 seconds ¦ 10 seconden vooruit ¦ تقديم 10 ثوانٍ
+Mark this moment ¦ Markeer dit moment ¦ وضع علامة على هذه اللحظة
+Draw ¦ Teken ¦ رسم
+Zoom in or out ¦ Zoom in of uit ¦ تكبير أو تصغير
+Display ¦ Weergave ¦ العرض
+Ink notes in the margin ¦ Inktnotities in de marge ¦ ملاحظات بالحبر في الهامش
+Red pen ¦ Rode pen ¦ قلم أحمر
+Blue pen ¦ Blauwe pen ¦ قلم أزرق
+Yellow pen ¦ Gele pen ¦ قلم أصفر

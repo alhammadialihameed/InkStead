@@ -1,0 +1,6 @@
+# DS one-system pass: the board control row and the Languages live card.
+Board settings ¦ Bordinstellingen ¦ إعدادات اللوحة
+Switch the language in the header: these are the kit controls the screens use. In Arabic they mirror; the pen tray keeps its dock. ¦ Wissel de taal bovenaan: dit zijn de kitonderdelen die de schermen gebruiken. In het Arabisch spiegelen ze; de penbalk blijft waar hij gedockt is. ¦ بدّل اللغة في الأعلى: هذه عناصر الحزمة التي تستخدمها الشاشات. في العربية تنعكس، ويبقى درج الأقلام في موضعه.
+Bars, search and filters ¦ Balken, zoeken en filters ¦ الأشرطة والبحث والمرشحات
+Lists, switches and sliders ¦ Lijsten, schakelaars en schuifknoppen ¦ القوائم والمفاتيح وأشرطة التمرير
+Places and the pen tray ¦ Plekken en de penbalk ¦ الأماكن ودرج الأقلام

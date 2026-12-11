@@ -1,0 +1,1980 @@
+Tags
+Pinned
+Folders
+More
+Voice notes
+Trash
+Notes
+All
+AI
+Recording
+Listen
+Name
+Ask about your notes
+This iPad
+This iPhone
+Stop
+Recordings
+Folder
+Graph
+Create
+Back
+Fountain pen
+Pressure
+Firm
+Text
+Language
+Summarize
+Note views
+Outline
+Ask
+Medium
+T
+Continue
+Show
+Grid
+English
+Start
+PDFs
+Note
+Settings
+Tag
+All folders
+Link
+Notebooks
+New
+Present
+AI · turn off in Settings
+Close
+Version history
+Advanced
+Width
+0.6 mm
+Opacity
+Natural
+Soft
+Info
+Draw with finger
+Pen
+Photo
+Palette
+Spectrum
+Write
+Add
+None
+Transcript
+This page
+Make cards
+Ask during a recording
+Runs on
+Short
+Long
+30 days
+M
+Summary
+Live transcript
+Templates
+Paper
+Next
+On this iPhone
+Stochastic thermodynamics
+Carnot heat engine
+Rename
+Reading
+Efficiency at maximum power
+Year
+Status
+Filter
+Sort
+Open
+December 2026
+Monday 8 December
+Books
+9 items
+Scans
+Finite-time
+Show all
+Lab group
+Kind
+Decks
+List
+Make cards from this note
+Undone
+Redone
+Share library…
+New note
+Export as PDF
+Got it
+Zero
+Bookmarks
+0.6 mm · Blue-black
+Save to Pen box
+Table
+Pages
+Bookmark removed
+Page
+Now 62%
+Colour
+Blue-black
+Open side by side
+Shapes
+More tools
+Laser
+Focus mode
+Sticky note
+Export…
+Contents
+OK
+Go to page…
+Pen, page and info
+Carnot
+Copy
+Export as PDF…
+New flashcard
+Front
+On
+Handwriting
+Save
+Text and display
+Text size
+Normal
+Ballpoint
+Pencil
+Editor
+Slide
+Simple
+Sync and devices
+Devices
+Add a device
+Never
+Standard
+Follow
+Dim the future
+Build up
+Live transcript while recording
+Questions
+C
+Wed
+Type
+Dentist
+Draw with finger is on
+AI in Inkstead
+Runs on this iPad · Qwen 3 4B · nothing leaves it
+Summarize a note
+Answers only from your notes, with sources
+A page, a note or a selection
+12 ways to see a note
+Questions for Study from a note
+Two voices talk through a note
+While a lecture is recorded
+Privacy
+Never sent to AI
+#private, #health · Journal folder
+AI log
+12 requests · 2 sent outside · kept 30 days
+AI settings
+AI answers can be wrong. Each answer shows the notes it used, so you can check.
+Runs on this iPhone · Qwen 3 4B · nothing leaves it
+This iPad · Qwen 3 4B
+System model
+Mistral · your key
+studio.local · your server
+Save chat
+New chat
+Answers come only from your library and show where they come from.
+What did Lecture 14 say about entropy?
+When is the thermodynamics exam?
+What is my favourite pizza?
+Scope
+Lecture 14 — Thermodynamics · runs on this iPad
+Format
+Bullets
+Paragraph
+Whole note
+Selection
+Length
+Same as the note
+Key points
+Questions to test yourself
+Glossary
+Timeline
+Action items
+Formulas
+Explain simply
+Pros and cons
+Mind map
+Study guide
+· Lecture 14 — Thermodynamics
+Keep up to date
+Remade after the note changes, on this iPad, while charging.
+From Lecture 14 — Thermodynamics ·
+· check each card before adding.
+What does entropy count?
+The number of microstates Ω that fit the macrostate (S = k ln Ω).
+dS for a reversible process?
+δQ / T
+Second law for an isolated system?
+ΔS ≥ 0
+Carnot efficiency?
+1 − Tc / Th
+Steps of the Carnot cycle?
+Isothermal expansion, adiabatic expansion, isothermal compression, adiabatic compression
+Unit of entropy?
+J/K
+Deck: Thermodynamics
+Add 5 cards
+Lecture 14, talked through
+Two AI voices · made on this iPad · 6 min
+Maya
+So the lecture opens with a strange question: why does a hot cup of tea never get hotter by itself?
+Theo
+And the answer is counting. There are just many more ways for the energy to be spread out.
+Which is what entropy measures. S equals k log omega.
+Then it gets practical with the Carnot cycle, the best any heat engine can do.
+Voices: Maya and Theo, both local. Change in Settings › Audio and speech.
+Lab meeting
+Dr. Okafor:
+Sam:
+Lena:
+What did she just say about the drift?
+Recording keeps going while you ask. Answers use only what was said so far and your notes.
+Notes here are never read by AI and never sent anywhere. They also stay out of Ask, summaries, views and cards.
+#private
+9 notes
+Remove
+#health
+3 notes
+Add a tag…
+31 notes
+Add a folder…
+Local model may read #private
+Only the model on this iPad. External engines never.
+Ask · 9:38
+Stayed on this iPad
+Summary · 9:12
+Ask · Mon 21:40
+Sent · consent: this time · 1,240 tokens
+Cards · Mon 21:02
+Note view · Sun 18:15
+Sent · consent: this note · 3,880 tokens
+Keep the log
+Clear the log
+The log holds what was sent and where. It stays on this iPad.
+This iPhone · Qwen 3 4B
+Lecture 14 — Thermodynamics · runs on this iPhone
+Remade after the note changes, on this iPhone, while charging.
+Two AI voices · made on this iPhone · 6 min
+Roots
+· Richard Powers
+Page 205 of 502 · 41 % · 5 h 15 min left in book
+Tap the middle of the page for controls, the sides to turn pages.
+Prologue
+The east field
+The shoe boxes
+Trunk
+Crown
+Seeds
+Page 206
+Roots · Sat
+Page 120
+Roots · Nov
+Bought book.epub
+Field guide.epub
+Search in this book
+3 results
+Page 205
+Her grandfather photographed it on the first day of every month.
+Page 207
+…and inside the box were the photographs, all of them…
+Page 344
+The last photograph was not in the drawer.
+Publisher
+Serif
+Sans
+Dyslexia
+Arabic
+Line spacing
+Tight
+Loose
+Margins
+Narrow
+Wide
+Theme
+Aa
+Like the app
+Sepia
+Black
+Justify
+Hyphenation
+Two columns in landscape
+Scroll instead of turning pages
+Bookmark added on page 205
+Highlights and notes
+PAGE
+By September it had dropped half its crown, and in April it leafed out anyway, a week before the woods.
+He never said whether it was stubbornness or faith.
+PAGE 205 · INK IN THE MARGIN
+a bucket at a time
+Save as a Markdown note
+Ink notes beside the text
+Book info
+Sync reading position
+Ink notes beside the text are on iPad.
+Backups
+Today 3:00
+Help
+What's new in 1.0
+Help and tips
+Prototype · system screens
+Lock screen
+Face ID, passcode, quick note while locked
+After a crash
+Report prompt and safe mode
+Open a locked notebook
+Face ID, Touch ID or the device passcode
+Open an encrypted note
+Encrypted notes locked: password or Face ID, forgot password
+Toasts
+Items are deleted for good after 30 days. Until then they still sync, so you can restore them on any device.
+Draft abstract v1
+From Thesis · deleted 3 days ago · 27 days left
+Restore
+Lecture 12 (copy)
+From Physics 201 · deleted 6 days ago · 24 days left
+Old lab notes.pdf
+From Thesis · deleted 11 days ago · 19 days left
+Shopping list
+From Recipes · deleted 19 days ago · 11 days left
+Sketch 14
+From Studio sketches · deleted 27 days ago · 3 days left
+Restore all
+Empty Trash…
+#physics/thermo
+#physics/optics
+#thesis/methods
+#idea
+Tags are written into the files as #tags, so they work in other apps too. Nested tags use a slash.
+Search tags
+With questions
+Mine
+Blank
+Lined
+Dotted
+Cornell notes
+Asks
+Lecture
+Meeting notes
+Daily journal
+Week planner
+Recipe
+Music staff
+Project page
+Templates live in the Templates folder as plain files. “Asks” templates fill in a few answers for you.
+Daily · encrypted · 1.42 GB · iCloud Drive › Backups
+Mon 3:00
+Daily · encrypted · 1.41 GB · iCloud Drive › Backups
+Sun 3:00
+Weekly · encrypted · 1.40 GB · iCloud Drive › Backups
+1 Dec
+Monthly · encrypted · 1.36 GB · iCloud Drive › Backups
+Backups keep your plain files and settings. Sync keys are never in a backup; you add devices again after a restore.
+Back up now
+Choose a backup file…
+What's new in Inkstead 1.0
+Pen that feels like paper
+Pressure, tilt and palm rejection tuned for Apple Pencil.
+Plain files
+Your library is a folder of .md, .ink and .pdf files you own.
+Sync without an account
+Same Wi-Fi, a cloud folder or your own server.
+Study from your notes
+Cards with FSRS-6 scheduling.
+AI that asks first
+Runs on your device. Labelled, and easy to turn off.
+Tip
+of 6
+Tap with two fingers to undo
+Getting started
+Writing and the pen tools
+Where your notes are stored
+Syncing without an account
+Bringing notes from other apps
+All tips
+Hold the pen still at the end of a stroke to make a clean shape
+Circle ink and hold to select it
+Scribble over a word to erase it
+Search help
+Inkstead is locked
+Looking for your face…
+Use passcode
+Face ID matched
+Quick note
+Inkstead closed unexpectedly
+Your notes are safe. The last change was saved at 22:13. You can send a report so this gets fixed.
+See exactly what is sent
+Send report
+Start in safe mode
+Don’t send
+Face ID
+Open “
+Prototype: tap the face to succeed.
+Encrypted notes are locked
+“Thesis notes” is encrypted with your library password. Unlocking opens all encrypted notes until they lock again.
+Unlock with Face ID
+Unlock
+Forgot the password?
+Prototype: the password is “ink”. Face ID works here because the key is kept in the Keychain on this iPad; Settings › Encryption turns that off.
+Library password
+Moved “Lecture 14” to Trash
+With “Undo”
+Copied
+No action
+Offline · changes wait on this iPad
+Sync stopped · sign in to your server
+With “Fix”
+Recognized text is ready
+With “Show”
+3 cards added to Thermodynamics
+Toasts sit above the bottom bar, last 3 seconds, and never cover the page you write on. VoiceOver reads them once.
+Type tag:physics in Search to filter
+Prototype: the password is “ink”. Face ID works here because the key is kept in the Keychain on this iPhone; Settings › Encryption turns that off.
+Offline · changes wait on this iPhone
+Your notes, by pen,
+in plain files.
+Every notebook is a file you can open without us
+Works offline, syncs when you want it to
+Bring your notes from the app you use now
+I already use Inkstead
+No account. No tracking. ·
+Where should your notes live?
+Inkstead keeps your library as a normal folder. You can move it later.
+Files › On My iPad › Inkstead
+Also visible in Files on your Mac
+Another folder…
+Dropbox, an Obsidian vault, a USB drive
+From another device
+Pair with a device that has your library
+You can move the library later in Settings › General › Library.
+Join your library
+On a device that already has Inkstead, open Settings › Sync and devices › Add a device.
+Point the camera at the code
+Code found
+Nederlands
+العربية
+Files › On My iPhone › Inkstead
+Bring your notes along
+Pick where your notes are now. Nothing is changed there. You can import again later; notes that are already here are noticed.
+Apple Notes
+Notes, folders, checklists, drawings
+OneNote
+Sign in with Microsoft or pick a file
+GoodNotes and Notability
+Notebooks with handwriting
+Noteful, StarNote and other PDFs
+Exported PDF notebooks
+Obsidian or a Markdown folder
+A vault or any folder of .md files
+Evernote
+.enex export
+Inkstead archive
+.zip or encrypted .zip.age
+Word, PowerPoint and Excel
+.docx, .pptx, .xlsx
+Other files
+Pictures, audio, ePub, text
+Earlier imports
+Obsidian vault “Uni”
+3 Dec · 212 notes · 14 things to look at
+6 PDFs from Noteful
+28 Nov · all fine
+Import
+Share notes from Apple Notes to Inkstead, or choose the folder you exported on a Mac.
+Choose files…
+Sign in to bring whole notebooks, or choose a .onepkg file.
+Sign in with Microsoft
+A Microsoft page opens. Inkstead only reads notebooks.
+Choose a .onepkg file
+Choose .goodnotes or .note files. Handwriting comes in as editable ink where the file keeps strokes.
+Choose the PDFs you exported. Pages stay as they are; you can write on them.
+Choose the vault folder. Links, tags and front matter come along. Plugins are not run.
+Choose one or more .enex files exported from Evernote.
+Choose an archive made with Export. Encrypted archives ask for their password.
+Each file becomes a note or a slide notebook you can write on.
+Anything else goes into the library as it is.
+Import finished
+212 notes are in your library
+41 PDFs · 6 recordings · 18 folders · 2 min 10 s
+Ink pages
+21 things to look at
+Links that point to missing notes
+Kept as text with a mark
+Obsidian plugin blocks not run
+Dataview and Templater blocks kept as code
+Handwriting kept as a picture
+The file stored pixels, not strokes
+Password-protected PDF skipped
+Open it with its password to import
+Attachments not found
+Paper scan.jpg in “Lab week 3”
+Fonts replaced
+Avenir Next became Inter
+Embedded files not supported
+Visio drawings kept as a picture
+Encrypted Evernote text not imported
+Decrypt it in Evernote first
+Daily notes
+Databases
+Filters · depth 2
+Chapter 4 — Results
+8 December
+Finite-time Carnot…
+Schmiedl and Seife…
+Blickle and Bechin…
+Curzon–Ahlborn bound
+Lecture 14 — Therm…
+File
+Daily note
+Missing
+Centre of the graph
+Thesis · Note · edited yesterday
+Linked mentions ·
+Thesis · Recording · 42:18
+“…put it in the
+as chapter 4.” · 31:05
+Thesis · Whiteboard · Fri
+Frame “Chapters” links the
+Journal · Notebook · 7:12
+Handwriting, page 2 · “
+first, then mail Okafor”
+Daily note · Monday
+“Rewrote the chapter order in
+Thesis · Note shown as slides
+Slide 2 · “From the
+Today’s note
+No note for today yet. It uses the Daily template and is saved in Journal › Daily.
+Create today’s note
+Journal · 23 notes
+Calendar
+Explore
+Around
+Linked and unlinked mentions
+linked ·
+unlinked
+Calendar of every day
+Database views
+Thesis chapters
+Thesis › Chapters · 4 notes
+Create one from New › New database view in any folder.
+#thermo
+#lab
+Nested tags like #physics/thermo count toward #physics. Search finds them with tag:physics.
+18 items
+Show in graph
+Physics 201 · Notebook · today
+Physics 201 · PDF · page 12 of 38
+Physics 201 · Notebook · Mon
+Thesis · Web note · #physics/thermo
+Thesis · Notebook · #physics/lab
+MON
+TUE
+WED
+THU
+FRI
+SAT
+SUN
+Days with a daily note
+Rewrote the chapter order in
+Lab slot 13:00, ask Lena for the calibration file
+Problem set 6, questions 1 to 3
+Rye flour, 1 kilo
+Open note
+By status
+Shelf
+Quick list
+View
+Columns
+Title
+Author
+Rating
+Schmiedl, Seifert
+A micrometre-sized heat engine
+Blickle, Bechinger
+A single-atom heat engine
+Roßnagel et al.
+To read
+Efficiency of a Carnot engine at maximum power
+Curzon, Ahlborn
+Brownian Carnot engine
+Martínez et al.
+Seifert
+Thermodynamics of information
+Parrondo, Horowitz, Sagawa
+Colloidal heat engines
+Martínez, Roldán et al.
+The Order of Time
+Optical tweezers, a primer
+Jones, Maragò, Volpe
+Search in this view
+Show the graph of
+Blickle and Bechinger 2012
+Reset
+Graph filters
+Depth
+1 step
+2 steps
+3 steps
+Missing notes
+Links to notes that do not exist yet
+Notebooks and handwriting pages
+PDFs and files
+Also recordings and scans
+Any tag
+Shows up to 300 notes. The graph is laid out on this device.
+Unlinked mentions ·
+The title is not written anywhere without a link.
+Thesis · Note · Thu
+No other note links here yet.
+Ch. 3 — Kinetic th…
+Thesis · Web note · Fri 5 Dec
+Thesis › Chapters · Note
+Frame “Results” links
+Thesis · Notebook · 41 pages
+“Numbers are in the
+, 3 Dec.”
+Schmiedl and Seifert 2008
+Not created yet
+Create this note
+Thesis › Papers · Note
+“Next:
+, the colloid engine.”
+“Compare with
+, figure 3.”
+Physics 201 · Notebook · 12 pages
+“Worked example in
+, page 3.”
+Link all
+Handwriting, page 4 · “redo lecture 14 problems”
+Created from the Daily template · Journal › Daily
+Open today’s note
+Today’s note created in Journal › Daily
+Filters · depth 1
+Linked mentions
+Unlinked mentions
+Mentions
+“…before I finish the thesis outline.”
+Physics 201 · Notebook · 9 pages
+Handwriting, page 9 · “thesis outline due Friday”
+Fluctuation theorems
+Board
+Chapter
+Words
+1 Introduction
+Draft
+2 Theory
+3 Setup
+4 Results
+Waiting for data
+4 of 4 notes · 3,410 words
+48 notebooks, notes, PDFs and books
+Prototype · drop a PDF
+Updating index:
+of 48 · handwriting becomes searchable as it goes
+Physics 201 · Edited 9:41
+Chapter 3 · Kinetic theory
+3.2 Pressure from molecular motion
+Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force. If the molecules move randomly and the gas is dilute, the average ki
+The pressure a gas exerts on the walls of its container arises from countless molecular collisions. Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force
+so that pV = ⅓Nm⟨v²⟩.
+es from countless molecular collisions. Each molecule that strikes a wall reverses its momentum component normal to the wall, and the rate of these impacts, averaged over time, produces a steady force. If the molecules move randomly and the
+PDF · Page 12 of 38
+THE
+OVERSTORY
+RICHARD POWERS
+1. Introduction
+Why phase noise matters
+in small heat engines
+2. Background
+3. Methods
+Optical trap setup
+Calibration, drift
+New folder
+3 folders · 14 items
+2 folders · 9 items
+31 items
+7 items
+12 items
+Shared
+Shared · Dr. Okafor
+Everything else
+Date edited
+Whiteboards
+4 tabs
+Search typed text and handwriting
+· Up to date · 3 devices
+The last 50 things you opened.
+Clear Recent
+Earlier this week
+Pinned items also stay on top of All notes.
+Propene + HBr: which product?
+23 due
+14 items · 3 folders
+Share
+Color and symbol
+3 items
+2 items
+Due Fri 12 Dec
+Two moles of an ideal gas expand isothermally at 300 K until the volume doubles. Find W and Q.
+Show that for an adiabat pV
+γ
+is constant.
+A Carnot engine runs between 500 K and 300 K. What is its efficiency? Sketch the cycle.
+Explain why no engine can beat the Carnot bound.
+9 items · 2 folders
+4 items
+Lab group protocols
+is shared with you and shown inside Thesis.
+Manage
+Locked
+Feynman, Vol. 1, ch. 39
+Callen, Thermodynamics
+Seifert 2012, review
+Carnot engines
+Group meeting · Sam Rivera
+Seven Brief Lessons
+Entangled Life
+Braiding Sweetgrass
+The Dispossessed
+Piranesi
+Flour 500 g · 100%
+Water 375 g · 75%
+Levain 100 g · 20%
+Salt 10 g · 2%
+Bulk 4 h at 24 °C
+Fold every 30 min
+Drop to add to
+Problem set 7.pdf
+Exam prep
+In All notes
+Color
+Symbol
+Folder name
+Sort by
+Date created
+Size
+Ascending
+Descending
+Folders first
+Open tabs
+4 of 24 open on this iPad · never synced
+Notebook · page 3
+· in front
+PDF · page 12 of 38
+· split view
+Markdown note
+Locked notebook
+Opens with Face ID
+Split view
+Lecture 14 — Thermodynamics | Ch. 3 — Kinetic theory
+Left side
+of the width
+Divider
+Swap sides
+Close split view
+Windows
+This window
+Each window keeps its own tabs. Up to 16 windows are remembered and open again after a restart.
+Select
+Quick switcher ⌘K
+Import…
+Export library as .zip…
+Storage…
+Update index
+Prototype · no library password yet
+Quick note to Inbox
+Scan document
+PDF from Files…
+Import PDF, ePub or files…
+Deck of flashcards
+Planner…
+Checklist
+Database view
+Web page…
+From a template…
+48 items
+14 items
+is shared with you and shown here.
+Thesis · Edited yesterday 18:20
+Live
+Note · Thesis · Thu
+12 papers. Reading now: Schmiedl and Seifert, Efficiency at maximum power. Next: Blickle and Bechinger, Realization of a micrometre-sized stochastic heat engine.
+Open in Reading log
+Recipes · Edited Sun 21:04
+Open notes
+Notes on Ch. 3 — Kinetic theory
+Letters to Lena
+Field notes, typed
+Old export.md
+Source
+Send as Markdown file
+Export as HTML
+Copy note link
+Find in note
+⌘F
+Editor:
+Move to…
+Insert template
+Font
+Callouts and math
+Quiz from this note
+Ask about this note
+From template…
+Daily note…
+Save a web page…
+New database view
+Note info
+Properties
+Edit as YAML
+status
+Drafting
+due
+1 Feb 2027
+supervisor
+Add property
+#outline
+Add tag
+Linked mentions (
+“…put it in the [[Thesis outline]] as chapter 4”
+Whiteboard · frame “Chapters”
+Handwriting, page 2 · “thesis outline first”
+Unlinked mentions (
+“…before I finish the thesis outline”
+Physics 201 · Page 2 of 4
+Live math
+Answers appear after “=”
+Tap a line to read it as a formula, solve it or graph it. Tap a wrong reading to fix it.
+Live math ·
+Live math off
+Live math on for this page · 4 answers
+Live math on for the whole notebook · 4 answers
+Minimum
+Maximum
+Intersection
+Reset view
+Functions
+y = x² − 5x + 6
+y = a · sin x
+Sliders
+a
+Tap the graph to trace a point.
+Insert graph
+Math settings…
+Graph…
+Open in notebook
+Physics 201 · Page 3 of 12
+Pen draws, finger scrolls
+Two fingers tap to undo, three to redo. Tap the active pen again for its settings.
+Lecture 14
+Page 3 of 12
+Layers
+Add page…
+Text box
+Sticker…
+Checkbox
+Link card
+Video
+Formula
+Link…
+Scan pages
+Whiteboard page
+Copy link to this page
+Export this page…
+Export notebook…
+Share with people…
+Pen box
+Find
+Bookmark
+Overview
+Replay
+Change paper…
+Version history of this page
+Recordings and transcript
+Read mode
+Ask about this notebook
+Notebook settings
+Lock this notebook
+Physics 201 · Page 2 of 12
+Physics 201 · Page 4 of 12
+All pen settings
+A finger scrolls
+Pens
+Brush
+Marker
+Calligraphy
+Watercolor
+SoftPaint
+Tape
+Tools
+Insert space
+Zoom window
+Mirror
+Customize toolbar…
+Colours you pick show up here.
+Pages, bookmarks, outline
+Pens and tools
+For this notebook
+Ruler
+Zoom
+Flashcard
+Look up
+Physics 201 · Page 12 of 38
+Read
+Annotate
+Annotated
+Bookmarked
+iii
+Highlighted · page 12
+Underlined · page 12
+Struck through · page 12
+Note added · page 12
+Copied with a link to page 12
+What is the mean free path?
+The average distance a molecule travels between two collisions.
+Linked to page 12. Deck: Physics 201.
+Look up “mean free path”
+Define
+Search this book
+My notes
+Search the web
+Ask about the selection
+It is the typical distance between collisions. At room pressure it is about 68 nm, so molecules hit each other far more often than the walls of a large box.
+p12
+Send to
+Add to collection
+New note…
+Recent documents
+Lab safety.pdf
+Scan 0412.pdf
+Old handout.pdf
+Writing · Page 12 of 38
+Still a PDF: the text stays selectable and searchable.
+Hex #1B2547 · used on 9 pages
+Whole book
+This section
+5 results
+Page 12
+…the pressure a gas exerts… a
+engine in 3.4…
+Page 14
+…can be more efficient than a
+engine, whose…
+engine is reversible: run backwards…
+Page 17
+…the
+cycle as a loop in the T-S plane…
+Page 22
+Problem 3.8. A
+refrigerator…
+Search in this PDF
+Share with annotations
+Annotations as Markdown
+Copy page link
+Write like a notebook
+Hide page strip
+Extra margin…
+Excerpt collection
+Open annotations
+Recognize text…
+Insert page after
+Page labels…
+Document info
+3 Kinetic theory
+3.1 Molecules and moles
+3.2 The pressure of an ideal gas
+Derivation, done by hand
+12a
+3.3 The distribution of speeds
+3.4 Heat engines and the second law
+Thesis link
+3.5 Entropy
+Problems
+Add a heading on this page
+Blue entries are your own outline. They are kept with your annotations; the PDF is not changed.
+PAGE 12 · HIGHLIGHT
+PAGE 12 · INK
+cf. Lecture 14, page 2
+PAGE 14 · NOTE
+Thesis chapter 2 starts from this.
+Export annotations as Markdown
+Open “Ch. 3 — Kinetic theory.pdf.md”
+Page iii is outside this sample
+Page 11 is outside this sample
+Physics 201 · Page 13 of 38
+Physics 201 · Page 14 of 38
+Page 15 is outside this sample
+Go to page
+Go
+This PDF numbers its first pages i to xii. Type a label or the page number.
+Page number or label, like 14 or iv
+Side by side, extra margins and the excerpt collection are on iPad.
+Opto Mechanics GmbH
+Laserweg 12 · 07745 Jena
+Invoice 2025-118
+Date 4 Dec 2025 · Customer: Physics Dept., Lab 3
+Item
+Qty
+Amount
+Kinematic trap mount KM100
+Post holder, 40 mm
+Objective adapter M32
+Total
+Pay within 30 days to DE12 3456 7890 1234 5678 90
+Auto
+Manual
+Page found · tap to capture
+Save 0
+Scan closed
+Nothing was saved.
+Back to library
+Scan again
+Capture a page first
+Terms and delivery
+Delivered to
+Physics Dept., Lab 3 · Room 2.114
+Received, signature
+Page 2 of 2
+Looking for the page edges
+Save 1
+Auto capture
+Auto capture: holds still, then takes the page
+Quick switcher
+⌘K
+All tags
+Any date
+Has audio
+Titles only
+Typed
+Spoken
+results · titles first · accents and case ignored
+Save search
+Matched a likely reading · “Carnot: n = 1 - Tc/Th”
+Page 14 · your highlight
+…no engine operating between two reservoirs can be more efficient than a
+engine…
+## Background
+bound, finite time. Why the bound only holds on average for one bead.
+12:04 · Dr. Okafor said
+…so the
+limit only holds on average for one bead…
+engines
+Title · Slide 1
+3 pages are not searchable yet.
+Handwriting in Lecture 14, pages 10–12 is still being read.
+Search, also handwriting
+All libraries
+esc
+Lec
+ture 14 — Thermodynamics
+ture 13
+Thesis · locked
+Physics 201 › Lectures
+Commands
+Create note “lec”
+Open Settings
+Go to a note, notebook or folder
+Search finds typed text, handwriting, PDF text, scans and spoken words, in every note.
+Recent searches
+Clear
+Saved searches
+tag:exam OR tag:physics
+kind:pdf -tag:read
+Search with operators
+All operators
+"exact phrase"
+Words in this order
+carnot OR entropy
+Either word
+-draft
+Leave out a word
+therm*
+Words that start with
+tag:physics
+Has a tag (and its children)
+folder:Thesis
+Inside a folder (also path:)
+kind:notebook
+note, notebook, file, md, ink
+title:lecture
+Only in titles
+Titles also show in Spotlight search. Encrypted and locked notes never do.
+Dictation: “carnot”
+Date
+Opened in the last 7 days
+Created in the last 7 days
+Created in the last 30 days
+Choose dates…
+2 locked notes were skipped. Unlock them to search inside.
+No results for “
+Check the spelling, try another source tab, or remove a filter.
+Search all libraries
+Clear filters
+It shows up as a smart folder in the sidebar, under Saved searches.
+General
+Appearance
+Pen and handwriting
+Toolbar
+Gestures and keyboard
+PDF and ePub
+Audio and speech
+On · this iPad
+Backup and export
+Always light
+Follows you
+Keep pages light
+In Dark: a dark interface with white paper, so ink colours look as written.
+Warm paper look
+Cream interface and pages in Light.
+Ink colours never change in your files. Only how they are shown.
+This iPad only
+pt
+E-ink mode
+No animation, high contrast, larger buttons. Turned on by itself on BOOX and other e-ink screens.
+App icon
+Search settings
+On · this iPhone
+Language and startup
+Works fully after you reopen the app.
+Open at startup
+Last notebook
+Library
+Resume where you left off
+Library location
+Storage
+1.42 GB
+Show the Welcome notebook
+Add it again any time.
+Quick capture
+A capture makes
+For example 2026-12-09 09.41
+YYYY-MM-DD HH.mm
+Quick note now
+From the widget, Control Center, the Lock Screen, Shortcuts or the New menu in the library. While Inkstead is locked only if Privacy and security allows it.
+Check your pen
+Apple Pencil detected · pressure and tilt work · palm rejection on
+Writing
+Writing hand
+Left
+How hard you press before the line gets thick.
+Custom
+Pen and touch
+Automatic: the finger scrolls while a pen is paired.
+Always
+Palm size
+Small
+Large
+Hold to shape
+Short (0.5 s)
+Long (1 s)
+Circle to lasso
+A held loop around ink selects it instead of drawing.
+Toolbar position
+Top
+Floating
+On the toolbar · 9 of 16
+Highlighter
+Eraser
+Lasso
+Calligraphy pen
+Two-finger tap
+Undo
+Three-finger tap
+Redo
+Double tap
+Page width
+Tap timeout
+Keyboard
+Keyboard shortcuts
+Editor for new notes
+Formulas, diagrams and code
+Show formulas
+Show Mermaid diagrams
+Line numbers in code
+Wrap long lines
+Tab width
+4 spaces
+Math macros (KaTeX)
+3 macros
+Callout types
+13 built in · 2 yours
+Code languages
+42 highlighted
+Run Dataview blocks
+Read-only results from your notes.
+Templates and daily notes
+Templates folder
+Opening a new PDF
+Ask each time
+Read as PDF
+Opens in the reader. Highlight, write in the margins, fill forms.
+Write on it like a notebook
+Every notebook tool. Stays a PDF, text stays searchable, you can add pages.
+Syncs to your other devices. To switch one file, choose Open as… in its menu in the library. Your ink and highlights stay with the PDF either way.
+Theme for new books
+White
+Scroll instead of pages
+Page turn
+Curl
+Show the page strip
+Offer to recognize text in scans
+Two-finger tap in a PDF
+Extra margin for notes
+Right · 30%
+Quality
+High
+Resume after a call
+Long recordings, up to 8 h
+While playing back
+How ink written during a recording is shown.
+Playback
+Default speed
+Skip step
+15 s
+Keep playing in the background
+Speech
+Pauses on low power.
+Transcribe
+After a recording
+While charging
+AI features
+Off means every AI button is hidden. Notes, search and study work the same without it.
+Engine
+System
+API key
+Server
+Local model
+Qwen 3 4B · 2.6 GB
+A local model never sends anything. An external engine asks before it sends.
+Features
+Summaries
+Ask about a selection
+Listen (read aloud)
+Generate cards
+Daily study
+New cards per day
+Reviews per day
+Show streak
+Daily reminder
+Preset · Default (3 decks)
+Target retention
+Estimated workload
+About 18 min a day at 90% · higher retention means more reviews
+Learning steps
+1m 10m
+Relearning steps
+Maximum interval
+365 days
+Order
+Reviews first
+Mixed
+New first
+Answer buttons
+Again Hard Good Easy
+Again Good
+Same Wi-Fi and iCloud Drive folder · 4 devices · last sync 9:40
+Recovery code
+Saved
+Tell me when sync stops
+Always dark
+Follows iPadOS. Now Light
+This iPhone only
+Detect automatically
+Sharing
+TB
+Tom Becker asks to join Thesis
+Used your invite link · needs your OK
+Libraries
+48 notes · on this iPad
+Shared library · Lena Vogel is the owner · 5 people
+Family recipes
+Circle · 4 people
+New shared library
+Join with a link
+Open a library in a folder
+Shared by me
+3 people · 1 invite link
+PN
+LV
+AO
+Read-only link · 12 views
+Shared with me
+Lab notes
+From Lena Vogel · Editor · shown in My library
+From Priya Nair · Reader
+48 notes · on this iPhone
+Share Thesis
+9 notes · end-to-end encrypted for everyone in it
+Invite
+Asks to join
+Tom Becker
+tom.becker@uni-freiburg.de · via link “Thesis readers” · asks as Reader
+Decline
+Approve
+People
+(you)
+Owner
+Priya Nair
+Writing now
+Lena Vogel
+Last opened yesterday
+Admin
+Dr. Ade Okafor
+Last opened Fri
+Reader
+What each role can do
+Invite links
+Thesis readers
+Reader · ends 16 Dec · 3 of 10 uses · needs approval
+New invite link…
+People who join through a link get the role it carries. Stopping a link does not remove anyone who already joined.
+Switched to My library
+Switched to Lab group
+Switched to Family recipes
+A shared library is a separate library with its own key. Notes you move into it can be read by everyone in it.
+Collaboration
+Or make a circle
+Join a shared library
+Your name
+Ask to join
+From Lena Vogel's library “Lab group” · you are an Editor
+Show in My library
+Appears as a folder in the sidebar with a people badge. Its notes stay in Lena’s library.
+Shown as
+Folders › Lab notes
+Keep a copy on this iPad
+1 note · 3.4 MB
+Search, tasks and cards from a shown folder appear with yours, marked “Lab notes”.
+You in Lab group
+Your name here
+Sam R.
+Others see
+Name, color and where you are
+Open Lab notes
+Leave Lab notes…
+Export
+Priya is writing · Lena is reading
+Follow Priya
+Shared from Priya Nair · you can read and copy. Presence is end-to-end encrypted like the note.
+Keep a copy on this iPhone
+Slides come from the note. Edit the note to change them; nothing here changes the note.
+Edit the note
+How fast can a heat engine run before its efficiency drops?
+Physics 201 seminar · 9 December
+Why finite time?
+A Carnot cycle reaches η = 1 − T
+c
+/ T
+h
+only when it runs infinitely slowly
+Infinitely slow means zero power
+Real engines give up some efficiency to deliver power
+The Carnot limit
+η
+= 1 − T
+With 500 K and 300 K: η
+The endoreversible model
+Heat flows through finite thermal conductances
+The working fluid itself runs reversibly
+Introduced by Curzon and Ahlborn in 1975
+Heat flow on the hot side
+Q̇
+= κ
+(T
+− T
+hw
+is the working fluid temperature on the hot side
+Power against efficiency
+CA
+= 1 − √(T
+It does not depend on the conductances
+Our example: 500 K and 300 K
+Carnot limit
+At maximum power
+Real power plants
+Plant
+Observed
+West Thurrock, coal (UK)
+298 K
+838 K
+CANDU, nuclear (Canada)
+573 K
+Larderello, geothermal (Italy)
+353 K
+523 K
+Curzon and Ahlborn, 1975
+Where entropy is produced
+At the hot contact: heat crosses T
+At the cold contact: heat crosses T
+cw
+Faster cycles mean larger gaps and more entropy
+Low-dissipation engines
+/ 2 ≤ η* ≤ η
+/ (2 − η
+Esposito, Kawai, Lindenberg and Van den Broeck, 2010
+Bounds for our example
+0.20 ≤ η* ≤ 0.25
+= 0.225 lies inside the bounds
+Takeaways
+Maximum power sets a practical efficiency well below the Carnot limit
+14 slides · Slide breaks
+Split:
+Slide breaks
+End
+Presenter view
+Slide only
+of
+Next: Why finite time?
+Speaker notes
+Welcome. One question for the next fifteen minutes: what does it cost to run a heat engine at a useful speed?
+Next: The Carnot limit
+Stress the paradox: the most efficient engine is useless because it never finishes a cycle.
+Next: The endoreversible model
+Same numbers as problem set 6, question 2. Ask who got 0.4.
+Next: Heat flow on the hot side
+All irreversibility sits in the two heat contacts. Inside, everything is ideal.
+Next: Power against efficiency
+Newton cooling. The gap T<sub>h</sub> − T<sub>hw</sub> is what lets heat flow in finite time.
+Next: Efficiency at maximum power
+Walk along the loop: zero power at both ends, a maximum in between.
+Next: Our example: 500 K and 300 K
+This is the result people remember. Point out the square root.
+Next: Real power plants
+Almost half of the Carnot efficiency is lost when we ask for maximum power.
+Next: Where entropy is produced
+Data from the 1975 paper. Observed efficiencies sit close to η<sub>CA</sub>, far from η<sub>C</sub>.
+Next: Low-dissipation engines
+Connect to the second law lecture from week 4.
+Next: Bounds for our example
+A wider class of engines. Curzon-Ahlborn falls inside these bounds.
+Next: Takeaways
+matches real plants within a few percent
+The bounds hold for a wide class of engines
+Quick check with the 500 K and 300 K numbers.
+Present a note
+Reading notes · week 6
+Open the note
+Split into slides
+Choose where a new slide starts. The note itself does not change.
+Slide breaks (---)
+A line of three dashes starts a new slide
+14 slides
+Level 1 headings
+Each # heading starts a new slide
+4 slides
+Level 2 headings
+Each ## heading starts a new slide
+11 slides
+One scrolling slide
+The whole note on one slide that scrolls
+1 slide
++8 more
+Layout
+With notes
+Handout
+14 pages
+Options
+Include pen marks
+No pen marks yet
+Slide numbers
+Export PDF
+Slide title
+Split into slides…
+Choose a note…
+3 decks · 402 cards · retention 91 %
+Today · Organic chemistry
+23 cards are waiting, about 9 minutes.
+5 new · 4 learning · 14 to review
+Start studying
+Practice
+of 40
+days
+Streak · best 31
+Daily goal
+of 40 cards
+Make cards from a note
+Drafts you go through first
+From handwriting
+Lasso a question and its answer
+Quiz
+Choice, true or false, typed, match
+Study timer
+Focus 25 min, then a break
+Last 3 months
+Streak of
+Best 31 · study days 74 of 90
+Statistics
+Next 7 days
+New deck
+5 new, 4 learning, 14 due · 128 cards
+Nothing due · next tomorrow · 64 cards
+Nothing due · next Thu · 210 cards
+1 of 23
+About 10 min left
+Organic chemistry ·
+Question and answer
+Which carbon does H⁺ add to in an alkene?
+ANSWER
+From Lecture 9 — Alkenes, page 2
+Show answer
+Practice · 1 of 23
+12 pages · handwriting
+Reading handwriting… 7 of 12 pages
+Runs on this device. Nothing leaves it.
+Lecture 14 — Thermodynamics · page 3
+Picture with covers
+Lasso the question on the page
+Now lasso its answer
+Check the card and add it
+Direction
+Q → A
+Both ways
+Include the page background
+Quick mode
+Question, answer, next: no checks
+Deck
+Start over
+Add card
+Questions from
+A deck
+A note (AI)
+128 cards
+Question kinds
+Choice
+True or false
+Match
+Hard cards only
+Shuffle answers
+Counts as a review
+Time limit
+5 min
+10 min
+Earlier quizzes
+Mon 8 Dec · 6 min · Deck
+8 of 10
+Thu 4 Dec · 5 min · Note · AI draft
+6 of 8
+11 of 12
+Focus
+Short break
+Long break
+Stopwatch
+Block 2 of 4 · long break after 4
+Skip
+Do Not Disturb during focus, restored after
+Long break every
+focus blocks
+Continue automatically
+Today · 3 sessions · 1 h 15 min
+All decks · FSRS-6
+3 months
+Reviews ·
+43 a day
+Retention · target 90 %
+14 min
+Time a day
+27 of 30
+Study days
+Reviews a day
+Last 30 days
+Again
+Cards by state
+Learning
+Young
+Mature
+Suspended
+Next 30 days · cards due
+23 today
+Study time per subject
+Stability
+How long cards stay remembered
+1–3d
+3–7d
+1–2w
+2–4w
+1–3m
+3–6m
+>6m
+Difficulty
+1 easy · 10 hard
+Heatmap
+Cards come from
+Notes with a tag
+A folder
+#reactions
+Preset
+Create deck
+128 cards · 5 new, 4 learning, 14 due · tag #flashcards
+23 cards
+Name CH₃–CH=CH₂.
+Fill in the blank
+alkyl groups
+Toluene + Br₂ with FeBr₃: where does Br go?
+An alcohol (acid catalyst, H₂O).
+Type the answer: name CH₃–CH₂–OH.
+Ethanol
+Why do alkenes undergo addition reactions?
+The π bond is weaker than the σ bond, so it breaks and two new σ bonds form.
+Deck options
+Study now
+Quiz this deck
+Open deck
+64 cards · from Lecture 14 — Thermodynamics · nothing due until tomorrow
+5 cards
+First law of thermodynamics
+ΔU = Q − W
+Carnot efficiency
+η = 1 − Tc / Th
+Isothermal ideal gas: ΔU?
+Work in an isobaric process
+W = p ΔV
+Entropy change of a reversible cycle
+18 Dec
+210 cards · tag #german · nothing due until Thu
+sich erinnern an
+to remember
+abfahren (fuhr ab, ist abgefahren)
+to depart
+sich bewerben um
+to apply for
+verschieben
+to postpone
+zunehmen
+to increase; to gain weight
+20 Dec
+Card syntax
+Spread backlog…
+Practice more
+Card type
+Question
+Answer
+Sync · 3 other devices
+Synced, up to date
+Last sync
+· end-to-end encrypted
+Sync now
+Prototype · show state
+Problem
+Sync off
+Key missing
+iPadOS 26 · This device
+iOS 26 · Last seen 2 min ago
+Android 16 · Last seen Yesterday 22:10
+Android 12 · e-ink · Last seen Sun
+A device joins only after you compare a code on both screens.
+How your devices sync
+iOS 26 · This device
+iPadOS 26 · Last seen 2 min ago
+Sync
+Sending 3 changes · Same Wi-Fi
+Show a code
+Type a code
+Scan with the other device
+On the new device, open Inkstead and choose “I already use Inkstead”. Point the camera at this code.
+Code works for
+Show a new code
+The other device scanned it
+No Wi-Fi and no internet
+Try again
+Changed here
+Your changes are safe on this iPad. They are sent when a sync route is back.
+Sync stopped
+Your own server answered “401 Unauthorized”
+The app password for nextcloud.rivera.home was revoked. Sign in again to continue. Nothing was lost.
+Sign in
+Sync is off
+Your notes are only on this iPad. Turn sync on to keep other devices in step.
+This is my first device
+Choose how to sync
+I use Inkstead on another device
+Join, or restore with a recovery code
+Sync key missing
+This iPad lost its sync key
+This happens after restoring a backup to a new device: keys stay in the Keychain of the old one. Your notes here are fine. Sync is waiting until you bring the key back.
+Bring the key back
+Approve from another device
+Sam's iPhone was online 2 min ago
+Type your recovery code
+Six words
+Start over with new keys…
+Only if both are gone. Your other devices then need to be added again.
+Device
+iOS 26 · added 2 Sep
+Last seen
+Synced through
+Same Wi-Fi, iCloud Drive folder
+Device key
+Verified 2 Sep
+Fingerprint
+7F2A 19C4 E0B8
+Remove this device
+Removing makes new keys for the remaining devices. The removed device keeps what it already has but gets nothing new.
+Android 16 · added 14 Oct
+Verified 14 Oct
+A3D1 0E77 5B2C
+Android 12 · e-ink · added 30 Oct
+Verified 30 Oct
+4C90 E13F 8A26
+Sync on the same Wi-Fi
+Devices talk to each other directly. Nothing goes through the internet.
+Only while charging
+Network
+Rivera Home 5G
+Seen on this network
+Here now · synced 9:40
+Not here · last 22:10 yesterday
+Not here · last Sunday
+Local network access is allowed in Settings.
+Your changes are safe on this iPhone. They are sent when a sync route is back.
+Your notes are only on this iPhone. Turn sync on to keep other devices in step.
+This iPhone lost its sync key
+Sam's iPad Air was online 2 min ago
+iPadOS 26 · added 2 Sep
+open, from 6 notes and files
+Upcoming
+Flagged
+Saved views
+Errands
+@home @shop
+Text files
+Library root
+calendar.txt
+3 this week
+Reminders
+By folder
+Filter and sort
+Priority
+Show done
+Overdue · none
+Sourdough ratios · Every day
+New task, e.g. “Call Lena tomorrow at 5pm +thesis”
+Handwritten in Lecture 14 — Thermodynamics
+Handwritten in Morning pages
+Done this week
+Physics 201 · done Mon
+Recipes · done Sat
+Done tasks stay in their notes, ticked. In todo.txt they can move to done.txt.
+Move done tasks to done.txt
+Format: (A) priority, +project, @context, due:YYYY-MM-DD, rec:1d. Any app that reads todo.txt can use this file.
+Week
+Month
+9:00–10:30 · Room B12
+13:00–15:00 · Lab 2.14
+16:30–17:00 · Room 3.08
+10:00–11:00 · @clinic
+Optical trap, full run
+13:00–17:00 · Lab 2.14
+Add an entry
+“10:00-11:00 Dentist @clinic”
+Generate a year of dates…
+Notifications are off for Inkstead.
+Reminders will not ring.
+Turn on
+Today 13:30 · 30 min before
+Every day 19:00
+Book the optical trap
+Thu 9:00
+Could not be read
+“ask lena re calib ⏰ thrsday”
+Morning pages · the date is unclear
+Reminder · 13:30
+By date
+By priority
+Folder…
+Tag or project…
+Priority A only
+Save view…
+Call Lena
+todo.txt ·
+Wed 10 Dec 17:00
+Tomorrow 17:00
+Added to todo.txt
+Task
+From
+Show the task
+Due
+Next week
+Other…
+Time
+Steps of 15 minutes
+Reminder
+Rings on this device
+Repeat
+Start date
+Scheduled
+Projects, contexts and tags
++physics
+@desk
+Move to today
+Later (snooze 1 hour)
+Continue · from Sam's iPhone, 2 min ago
+Ch. 3 — Kinetic theory, page 12
+Physics 201 · PDF · 3 highlights since yesterday
+Continue reading
+32% read
+About 40 min left
+Today's note
+Journal · Morning pages
+cards due
+About 9 min · 3 decks · streak 12 days
+Tasks for today
+Physics 201 · Problem set 6.pdf ·
+Agenda
+Task · every day
+Add to calendar.txt
+Latest recording
+REC
+From Sam's iPhone · 2 min ago
+Note for Monday
+Done that day
+Lecture 13 · Thermodynamics
+Wednesday 10 December
+No note for Wednesday yet
+Made from your Daily template in Journal
+Handwritten in Lecture 14 · read as “Read Ch. 3.4 before Thursday”
+Lecture 15 · Entropy
+Thesis writing block
+Library, 3rd floor
+11 December 2026
+Thursday
+Nothing planned.
+No tasks or calendar entries for this day.
+Create a note
+12 December 2026
+Friday
+13 December 2026
+Saturday
+14 December 2026
+Sunday
+Go to a date
+W
+F
+S
+Days with a dot have a daily note. Dates also open from links like [[2026-12-09]].
+Thesis · Lab meeting 3 Dec
+Recipes · Sourdough ratios ·
+Ink on 3 pages is linked to this audio. Tap ink to hear that moment.
+Type a line for today
+This week in the planner
+Show events from Calendar
+Open calendar.txt
+Week view
+New planner notebook…
+Read as
+@clinic
+Natural dates work in English, Dutch and Arabic: “tomorrow at 5pm”, “morgen om 9 uur”. The line is saved in calendar.txt in your library.
+Conversations
+Ask about the efficiency question in office hours, Thursday 14:00.
+Keep the 10^5 cycle run as the main data set.
+Starter doubled in 5 hours at 24 °C.
+Wed 3 Dec · 42:18 · Thesis
+Today 9:00 · 1:12:40 · Lecture 14 — Thermodynamics
+Seminar 5 Dec
+Fri 5 Dec · 55:02 · Thesis
+Waiting for model
+Pocket 2 Dec
+Tue 2 Dec · 0:47 · Inbox
+No speech
+Whiteboard after the group meeting
+Search voice notes
+Type a note, Enter to add
+New conversation
+For example per course or project.
+Q3 sign of W: clockwise loop means net work by the gas. Check the textbook convention before the exam.
+Yesterday 16:20
+Yesterday 16:24
+Chapter 4 needs the efficiency spread plot first. Then the drift section, then the cycle count.
+Mon 11:05
+Mon 11:09
+Sun 9:12
+Wed 3 Dec · 42:18 · in Thesis
+Drift
+Booking
+Moment
+Chapter 4
+Labels
+Identify speakers
+To note
+Speaker 3
+Tap to name
+Search the transcript
+Today 9:00 · 1:12:40 · in Lecture 14 — Thermodynamics
+Carnot loop
+Efficiency
+Lecture 14 — Thermodynamics, page 3
+Tap a stroke to play from the moment it was written. Replay mode is kept per notebook.
+Write along with this recording
+Fri 5 Dec · 55:02 · in Thesis
+Transcription is waiting for a speech model
+This recording is in German. Download a model that knows it, and it is transcribed on this device.
+Download a model
+Tue 2 Dec · 0:47 · in Inbox
+No speech found in this recording
+It may be noise from a pocket or a bag. You can keep the audio or delete it.
+Delete recording
+Copy text
+Edit text
+Make task
+Move to note
+Transcribe again
+Delete
+Take photo
+Choose photo
+Hold the microphone to record. Under half a second is discarded.
+Now
+Mark moment
+Pause
+Microphone
+Hide
+So
+Transcription queue
+Pause when the device is hot or low on battery
+Options for new transcripts
+Detect language
+German
+Translate to English
+Use words from the note
+Names and terms from the notebook help the model
+Model
+Threads
+Speech models
+Speech is turned into text on this device. Three models are suggested for this iPad.
+Speaker model
+Download on Wi-Fi only
+The Apple on-device recognizer is used while no model is downloaded.
+New ink gets this recording’s times
+yes
+no
+Chapter 3 · Method
+Enough data?
+Write chapter 4
+Trap photo
+Tap to choose · Crop · Alt text
+Sketch: lens focuses the laser on one bead
+Whiteboard · 5 notes · 66%
+Copy as Mermaid
+Add to a notebook
+Present frames
+Dots
+Plain
+Snap to grid
+Minimap
+Lock board
+Share…
+Clear board
+Tap the board to add a sticky note
+Tap the board to add a box
+Tap a note, then another to connect them
+Shape
+Connector
+Frame
+Fit the board
+Whiteboard · 5 notes · 53%
+Whiteboard · 5 notes · 83%

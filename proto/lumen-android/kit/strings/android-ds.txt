@@ -1,0 +1,695 @@
+# Android design-system boards: board prose, captions and specimen labels. English ¦ Dutch ¦ Arabic
+# ---- shared: header, devices, board names ----
+Lumen on Android · Design system ¦ Lumen op Android · Ontwerpsysteem ¦ Lumen على Android · نظام التصميم
+ds:Lumen on Android ¦ Lumen op Android ¦ Lumen على Android
+ds:Ink and pen tray ¦ Inkt en pennenbak ¦ الحبر ودرج الأقلام
+ds:Navigation by width class ¦ Navigatie per breedteklasse ¦ التنقل حسب فئة العرض
+ds:Motion ¦ Beweging ¦ الحركة
+ds:Languages and RTL ¦ Talen en RTL ¦ اللغات والكتابة من اليمين
+ds:Components ¦ Componenten ¦ المكوّنات
+ds:Patterns ¦ Patronen ¦ الأنماط
+ds:Glow ¦ Gloed ¦ التوهج
+ds:Icons ¦ Symbolen ¦ الرموز
+ds:Colors ¦ Kleuren ¦ الألوان
+ds:Type ¦ Typografie ¦ الخطوط
+ds:Overview ¦ Overzicht ¦ نظرة عامة
+Canvas ¦ Canvas ¦ اللوحة
+Phone portrait ¦ Telefoon staand ¦ هاتف عمودي
+Phone landscape ¦ Telefoon liggend ¦ هاتف أفقي
+Tablet portrait ¦ Tablet staand ¦ جهاز لوحي عمودي
+Tablet landscape ¦ Tablet liggend ¦ جهاز لوحي أفقي
+Compact width ¦ Compacte breedte ¦ عرض مضغوط
+Medium width ¦ Middelbreed ¦ عرض متوسط
+Expanded width ¦ Brede weergave ¦ عرض موسَّع
+Compact height ¦ Compacte hoogte ¦ ارتفاع مضغوط
+Device ¦ Apparaat ¦ الجهاز
+Board settings ¦ Bordinstellingen ¦ إعدادات اللوحة
+Rules ¦ Regels ¦ القواعد
+# ---- Overview ----
+Stays Lumen ¦ Blijft Lumen ¦ يبقى Lumen
+Becomes Android ¦ Wordt Android ¦ يصبح Android
+Put the Android and the Apple app side by side and you say: same app, other system. ¦ Zet de Android- en de Apple-app naast elkaar en je zegt: dezelfde app, een ander systeem. ¦ ضع تطبيق Android بجانب تطبيق Apple وستقول: التطبيق نفسه بنظام آخر.
+Material 3 Expressive where the system has an answer; Lumen where the content lives. ¦ Material 3 Expressive waar het systeem een antwoord heeft; Lumen waar de inhoud woont. ¦ Material 3 Expressive حيث يملك النظام جوابًا، وLumen حيث يعيش المحتوى.
+Lumen blue. ¦ Lumen-blauw. ¦ أزرق Lumen.
+Primary is #1F5EFF in light and #5B8CFF in dark; dynamic colour is an option the user turns on. ¦ Primair is #1F5EFF in licht en #5B8CFF in donker; dynamische kleur is een optie die de gebruiker aanzet. ¦ اللون الأساسي ‎#1F5EFF‎ في الوضع الفاتح و‎#5B8CFF‎ في الداكن، والألوان الديناميكية خيار يفعّله المستخدم.
+Content. ¦ Inhoud. ¦ المحتوى.
+Pages, paper, ink colours, highlighters, folder colours, pen figures, reading type and handwriting are the same on every platform. ¦ Pagina's, papier, inktkleuren, markeerstiften, mapkleuren, penfiguren, leesletter en handschrift zijn op elk platform hetzelfde. ¦ الصفحات والورق وألوان الحبر وأقلام التظليل وألوان المجلدات ورسوم الأقلام وخط القراءة والكتابة اليدوية واحدة على كل منصة.
+Glow. ¦ Gloed. ¦ التوهج.
+Only in its six places: Today, Study, Study complete, First run, Sync and the AI hero cards. ¦ Alleen op zijn zes plekken: Vandaag, Leren, Leren voltooid, Eerste start, Synchronisatie en de AI-hoofdkaarten. ¦ في أماكنه الستة فقط: اليوم، والمذاكرة، واكتمال المذاكرة، والتشغيل الأول، والمزامنة، وبطاقات الذكاء الاصطناعي الرئيسية.
+Structure. ¦ Structuur. ¦ البنية.
+Screen order, hero cards, Recent, Folders and Everything else, and the drawer with the whole library at expanded width. ¦ Volgorde van schermen, hoofdkaarten, Recent, Mappen en Al het andere, en het paneel met de hele bibliotheek bij brede weergave. ¦ ترتيب الشاشات، والبطاقات الرئيسية، والأحدث والمجلدات وكل ما عدا ذلك، والدرج الذي يضم المكتبة كاملة في العرض الموسَّع.
+Pen tray. ¦ Pennenbak. ¦ درج الأقلام.
+Docks bottom, left, right or top, collapses to a mini pen, shows colours inline and holds Draw with finger. ¦ Dockt onder, links, rechts of boven, klapt in tot een minipen, toont kleuren in de rij en bevat Tekenen met vinger. ¦ يرسو في الأسفل أو اليسار أو اليمين أو الأعلى، وينطوي إلى قلم صغير، ويعرض الألوان في صفه، ويضم الرسم بالإصبع.
+Identity. ¦ Identiteit. ¦ الهوية.
+The Lumen Arch icon, Light, Dark and Automatic, Warm paper, and English, Dutch and Arabic with right to left. ¦ Het Lumen Arch-symbool, Licht, Donker en Automatisch, Warm papier, en Engels, Nederlands en Arabisch met rechts-naar-links. ¦ أيقونة Lumen Arch، والفاتح والداكن والتلقائي، والورق الدافئ، والإنجليزية والهولندية والعربية مع الاتجاه من اليمين إلى اليسار.
+Material 3 Expressive. ¦ Material 3 Expressive. ¦ ‏Material 3 Expressive.
+Round buttons that morph on press, connected button groups, segmented lists, the FAB menu, wavy progress and the loading indicator. ¦ Ronde knoppen die bij indrukken van vorm veranderen, verbonden knopgroepen, gesegmenteerde lijsten, het FAB-menu, golvende voortgang en de laadindicator. ¦ أزرار مستديرة يتغيّر شكلها عند الضغط، ومجموعات أزرار متصلة، وقوائم مجزّأة، وقائمة زر الإجراء العائم، وتقدّم متموّج، ومؤشر التحميل.
+Interface type. ¦ Interfaceletter. ¦ خط الواجهة.
+The system font of the phone, with Noto Sans Arabic for Arabic. Nothing is bundled. ¦ Het systeemlettertype van de telefoon, met Noto Sans Arabic voor Arabisch. Er wordt niets meegeleverd. ¦ خط النظام في الهاتف، مع Noto Sans Arabic للعربية. لا يُضمَّن أي خط مع التطبيق.
+Icons. ¦ Symbolen. ¦ الرموز.
+Material Symbols Rounded, our own Android set; no Apple drawings. ¦ Material Symbols Rounded, onze eigen Android-set; geen Apple-tekeningen. ¦ ‏Material Symbols Rounded، مجموعتنا الخاصة على Android، بلا رسوم Apple.
+Navigation by width class. ¦ Navigatie per breedteklasse. ¦ التنقل حسب فئة العرض.
+Navigation bar under 600 dp with Today first, rail from 600 to 839 dp, permanent drawer from 840 dp. ¦ Navigatiebalk onder 600 dp met Vandaag eerst, rail van 600 tot 839 dp, vast paneel vanaf 840 dp. ¦ شريط تنقل تحت ⁦600 dp⁩ يبدأ باليوم، وشريط جانبي من 600 إلى ⁦839 dp⁩، ودرج دائم من ⁦840 dp⁩.
+System parts. ¦ Systeemonderdelen. ¦ أجزاء النظام.
+Top app bars, search bar, bottom and side sheets, dialogs, snackbars and predictive back replace glass capsules, popovers and alerts. ¦ App-balken, zoekbalk, onder- en zijbladen, dialoogvensters, snackbars en voorspellend terug vervangen glazen capsules, popovers en meldingen. ¦ أشرطة التطبيق العلوية، وشريط البحث، والأوراق السفلية والجانبية، ومربعات الحوار، والإشعارات القصيرة، والرجوع التنبّئي تحل محل الكبسولات الزجاجية والنوافذ المنبثقة والتنبيهات.
+Words. ¦ Woorden. ¦ الكلمات.
+TalkBack, Ctrl, Share and Files. Google Play is only one of the stores; no Google Play Services anywhere. ¦ TalkBack, Ctrl, Delen en Bestanden. Google Play is maar een van de winkels; nergens Google Play Services. ¦ ‏TalkBack وCtrl والمشاركة والملفات. Google Play مجرد متجر من المتاجر، ولا وجود لخدمات Google Play في أي مكان.
+At a glance ¦ In één oogopslag ¦ لمحة سريعة
+Live kit parts. The controls above change theme, look, e-ink, contrast, motion, language and device. ¦ Live onderdelen van de kit. De knoppen hierboven wijzigen thema, uiterlijk, e-ink, contrast, beweging, taal en apparaat. ¦ أجزاء حيّة من الحزمة. تغيّر عناصر التحكم أعلاه المظهر واللون والحبر الإلكتروني والتباين والحركة واللغة والجهاز.
+Phone, compact width: large top app bar, glow hero card, connected Write, Type and Photo group, segmented list, extended FAB, navigation bar with Today first. ¦ Telefoon, compacte breedte: grote app-balk, hoofdkaart met gloed, verbonden groep Schrijven, Typen en Foto, gesegmenteerde lijst, uitgebreide FAB, navigatiebalk met Vandaag eerst. ¦ الهاتف بعرض مضغوط: شريط تطبيق علوي كبير، وبطاقة رئيسية متوهجة، ومجموعة متصلة للكتابة اليدوية والطباعة والصورة، وقائمة مجزّأة، وزر إجراء عائم ممتد، وشريط تنقل يبدأ باليوم.
+Tablet, expanded width: permanent drawer with the library, search bar, wavy index progress, filter chips, extended FAB. ¦ Tablet, brede weergave: vast paneel met de bibliotheek, zoekbalk, golvende indexvoortgang, filterchips, uitgebreide FAB. ¦ الجهاز اللوحي بعرض موسَّع: درج دائم يضم المكتبة، وشريط البحث، وتقدّم الفهرسة المتموّج، وشرائح التصفية، وزر إجراء عائم ممتد.
+Key decisions ¦ Belangrijke keuzes ¦ القرارات الرئيسية
+Topic ¦ Onderwerp ¦ الموضوع
+Decision ¦ Keuze ¦ القرار
+Interface font ¦ Interfacelettertype ¦ خط الواجهة
+The system font (FontFamily.Default); nothing bundled. Arabic: Noto Sans Arabic. Reading: Source Serif 4 and Markazi Text; Arabic on e-ink: Noto Naskh Arabic. ¦ Het systeemlettertype (FontFamily.Default); niets meegeleverd. Arabisch: Noto Sans Arabic. Lezen: Source Serif 4 en Markazi Text; Arabisch op e-ink: Noto Naskh Arabic. ¦ خط النظام FontFamily.Default دون أي خط مضمَّن. العربية: Noto Sans Arabic. القراءة: Source Serif 4 وMarkazi Text، والعربية على الحبر الإلكتروني: Noto Naskh Arabic.
+Navigation ¦ Navigatie ¦ التنقل
+Compact under 600 dp: navigation bar with five places, Today first. Medium 600 to 839 dp: rail, whose menu button opens the modal drawer. Expanded from 840 dp: permanent drawer of 296 dp. A phone in landscape uses the rail. ¦ Compact onder 600 dp: navigatiebalk met vijf plekken, Vandaag eerst. Middel 600 tot 839 dp: rail, waarvan de menuknop het modale paneel opent. Breed vanaf 840 dp: vast paneel van 296 dp. Een liggende telefoon gebruikt de rail. ¦ المضغوط تحت ⁦600 dp⁩: شريط تنقل بخمسة أماكن يبدأ باليوم. المتوسط من 600 إلى ⁦839 dp⁩: شريط جانبي يفتح زر القائمة فيه الدرج المشروط. الموسَّع من ⁦840 dp⁩: درج دائم بعرض ⁦296 dp⁩. والهاتف الأفقي يستخدم الشريط الجانبي.
+Shapes ¦ Vormen ¦ الأشكال
+Expressive scale 4, 8, 12, 16, 20, 28, 32, 48 and full. Buttons, search and switches are round; cards 16; hero cards, sheets and dialogs 28; segmented lists 20 outside and 4 inside; page tiles keep 8. ¦ Expressieve schaal 4, 8, 12, 16, 20, 28, 32, 48 en vol. Knoppen, zoeken en schakelaars zijn rond; kaarten 16; hoofdkaarten, bladen en dialoogvensters 28; gesegmenteerde lijsten 20 buiten en 4 binnen; paginategels houden 8. ¦ مقياس تعبيري 4 و8 و12 و16 و20 و28 و32 و48 ودائري كامل. الأزرار والبحث والمفاتيح مستديرة، والبطاقات 16، والبطاقات الرئيسية والأوراق ومربعات الحوار 28، والقوائم المجزّأة 20 من الخارج و4 من الداخل، وبلاطات الصفحات تبقى 8.
+Dark primary ¦ Primair in donker ¦ الأساسي الداكن
+Lumen blue #5B8CFF with a dark label (#00133F, 6:1). Apple uses white on #2E66FF; Android follows the Material tone rule. ¦ Lumen-blauw #5B8CFF met een donker label (#00133F, 6:1). Apple gebruikt wit op #2E66FF; Android volgt de Material-toonregel. ¦ أزرق Lumen ‎#5B8CFF‎ مع نص داكن ‎#00133F‎ بتباين 6:1. تستخدم Apple الأبيض على ‎#2E66FF‎، ويتبع Android قاعدة الدرجات في Material.
+Dynamic colour ¦ Dynamische kleur ¦ ألوان ديناميكية
+Off by default. When the user turns it on, only interface roles change and the glow follows the new primary. Ink, highlighters, folders, pages and the AI label never change. ¦ Standaard uit. Zet de gebruiker het aan, dan veranderen alleen interfacerollen en volgt de gloed de nieuwe primaire kleur. Inkt, markeerstiften, mappen, pagina's en het AI-label veranderen nooit. ¦ متوقفة افتراضيًا. حين يفعّلها المستخدم تتغيّر أدوار الواجهة فقط ويتبع التوهج اللون الأساسي الجديد. لا يتغيّر الحبر ولا أقلام التظليل ولا المجلدات ولا الصفحات ولا شارة الذكاء الاصطناعي.
+E-ink ¦ E-ink ¦ حبر إلكتروني
+Greyscale roles, outlines instead of shadows and tints, no glow, no motion, 56 dp targets, Noto Naskh Arabic for Arabic reading text. ¦ Grijstinten, omlijningen in plaats van schaduwen en tinten, geen gloed, geen beweging, doelen van 56 dp, Noto Naskh Arabic voor Arabische leestekst. ¦ أدوار رمادية، وحدود بدل الظلال والتلوين، بلا توهج ولا حركة، وأهداف لمس ⁦56 dp⁩، وNoto Naskh Arabic لنص القراءة العربي.
+Motion ¦ Beweging ¦ الحركة
+Material 3 Expressive spring values, kept as Inkstead tokens. Every Lumen motion has its spring on the Motion board. ¦ Veerwaarden van Material 3 Expressive, bewaard als Inkstead-tokens. Elke Lumen-beweging heeft zijn veer op het bord Beweging. ¦ قيم النوابض في Material 3 Expressive، محفوظة كرموز Inkstead. لكل حركة في Lumen نابضها على لوحة الحركة.
+Owner decisions ¦ Besluiten van de eigenaar ¦ قرارات المالك
+Approved for this kit. ¦ Goedgekeurd voor deze kit. ¦ معتمدة لهذه الحزمة.
+Expanded width: ¦ Brede weergave: ¦ العرض الموسَّع:
+the permanent drawer of 296 dp, not the wide rail. ¦ het vaste paneel van 296 dp, niet de brede rail. ¦ الدرج الدائم بعرض ⁦296 dp⁩، لا الشريط الجانبي العريض.
+Glow and dynamic colour: ¦ Gloed en dynamische kleur: ¦ التوهج والألوان الديناميكية:
+the glow follows dynamic colour only when the user turns dynamic colour on; Lumen blue is the default. ¦ de gloed volgt dynamische kleur alleen als de gebruiker die aanzet; Lumen-blauw is de standaard. ¦ يتبع التوهج الألوان الديناميكية فقط حين يفعّلها المستخدم، والأزرق Lumen هو الافتراضي.
+Interface font: ¦ Interfacelettertype: ¦ خط الواجهة:
+the system font, Noto Sans Arabic for Arabic; Google Sans Flex is not bundled. ¦ het systeemlettertype, Noto Sans Arabic voor Arabisch; Google Sans Flex wordt niet meegeleverd. ¦ خط النظام، وNoto Sans Arabic للعربية، ولا يُضمَّن Google Sans Flex.
+Direction A: ¦ Richting A: ¦ الاتجاه A:
+the phone bar starts with Today, icons are Material Symbols Rounded, and there are no Google Play Services. ¦ de telefoonbalk begint met Vandaag, symbolen zijn Material Symbols Rounded en er zijn geen Google Play Services. ¦ يبدأ شريط الهاتف باليوم، والرموز من Material Symbols Rounded، ولا توجد خدمات Google Play.
+Boards in this set ¦ Borden in deze set ¦ اللوحات في هذه المجموعة
+Screen boards follow, ported from the Apple Lumen boards with this kit. ¦ Schermborden volgen, overgezet van de Apple Lumen-borden met deze kit. ¦ تليها لوحات الشاشات، منقولة من لوحات Lumen على Apple بهذه الحزمة.
+Direction A, Lumen first, with three details from B: segmented lists, the connected Write, Type and Photo group, and the wavy index progress. One design system for every Android device: it reuses the Lumen tokens and string tables and replaces Apple chrome with Material 3 Expressive. ¦ Richting A, Lumen eerst, met drie details uit B: gesegmenteerde lijsten, de verbonden groep Schrijven, Typen en Foto, en de golvende indexvoortgang. Eén ontwerpsysteem voor elk Android-apparaat: het hergebruikt de Lumen-tokens en tekstentabellen en vervangt de Apple-schil door Material 3 Expressive. ¦ الاتجاه A، ‏Lumen أولًا، مع ثلاث تفاصيل من B: القوائم المجزّأة، والمجموعة المتصلة للكتابة اليدوية والطباعة والصورة، وتقدّم الفهرسة المتموّج. نظام تصميم واحد لكل أجهزة Android: يعيد استخدام رموز Lumen وجداول النصوص، ويضع Material 3 Expressive مكان واجهة Apple.
+ds:Lumen ¦ Lumen ¦ Lumen
+Navigation by width class ¦ Navigatie per breedteklasse ¦ التنقل حسب فئة العرض
+Ink and pen tray ¦ Inkt en pennenbak ¦ الحبر ودرج الأقلام
+Languages and RTL ¦ Talen en RTL ¦ اللغات والكتابة من اليمين
+# ---- Colors ----
+Colour roles ¦ Kleurrollen ¦ أدوار الألوان
+Material role names with Lumen values; the AI label is tertiary. Every swatch reads the live variables, so the controls above change them. ¦ Material-rolnamen met Lumen-waarden; het AI-label is tertiair. Elk staal leest de live variabelen, dus de knoppen hierboven wijzigen ze. ¦ أسماء أدوار Material بقيم Lumen، وشارة الذكاء الاصطناعي هي الدور الثالث. كل عيّنة تقرأ المتغيرات الحيّة، فتغيّرها عناصر التحكم أعلاه.
+Schemes side by side ¦ Schema's naast elkaar ¦ الأنظمة جنبًا إلى جنب
+Each frame pins one scheme. Light and Dark follow the system (Automatic) or the choice in Settings, Appearance. ¦ Elk kader zet één schema vast. Licht en Donker volgen het systeem (Automatisch) of de keuze in Instellingen, Weergave. ¦ كل إطار يثبّت نظامًا واحدًا. يتبع الفاتح والداكن النظام في الوضع التلقائي، أو اختيارك في الإعدادات، المظهر.
+Dynamic colour, sample ¦ Dynamische kleur, voorbeeld ¦ ألوان ديناميكية، عيّنة
+Hero glow ¦ Gloed van de hoofdkaart ¦ توهج البطاقة الرئيسية
+Contrast ¦ Contrast ¦ التباين
+WCAG ratios computed from the tokens. Text pairs need 4.5:1; control outlines, the last row, need 3:1. ¦ WCAG-verhoudingen berekend uit de tokens. Tekstparen hebben 4,5:1 nodig; omlijningen van bediening, de laatste rij, 3:1. ¦ نسب WCAG محسوبة من الرموز. تحتاج أزواج النص إلى 4.5:1، وحدود عناصر التحكم في الصف الأخير إلى 3:1.
+Pair ¦ Paar ¦ الزوج
+fails ¦ te laag ¦ غير كافٍ
+From Lumen to Material roles ¦ Van Lumen naar Material-rollen ¦ من Lumen إلى أدوار Material
+Lumen token ¦ Lumen-token ¦ رمز Lumen
+Android role ¦ Android-rol ¦ دور Android
+Note ¦ Opmerking ¦ ملاحظة
+Filled buttons; the FAB container uses primary container. ¦ Gevulde knoppen; de FAB gebruikt de primaire container. ¦ الأزرار الممتلئة، ويستخدم زر الإجراء العائم حاوية الأساسي.
+Selected navigation item, chips, menu selection. ¦ Gekozen navigatie-item, chips, menuselectie. ¦ عنصر التنقل المحدد، والشرائح، والتحديد في القوائم.
+Lists and cards sit on container low. ¦ Lijsten en kaarten liggen op container laag. ¦ القوائم والبطاقات على الحاوية المنخفضة.
+Secondary text, 7:1. ¦ Secundaire tekst, 7:1. ¦ النص الثانوي، 7:1.
+Dividers; segmented lists use 2 dp gaps instead. ¦ Scheidingslijnen; gesegmenteerde lijsten gebruiken daarvoor tussenruimtes van 2 dp. ¦ الفواصل، وتستخدم القوائم المجزّأة بدلها فراغات بعرض ⁦2 dp⁩.
+Destructive actions. ¦ Destructieve acties. ¦ الإجراءات الهدّامة.
+The AI label only, never a gradient. ¦ Alleen het AI-label, nooit een verloop. ¦ شارة الذكاء الاصطناعي فقط، دون تدرّج أبدًا.
+Floating toolbars and the pen tray; no blur on Android. ¦ Zwevende werkbalken en de pennenbak; geen vervaging op Android. ¦ أشرطة الأدوات العائمة ودرج الأقلام، بلا تمويه على Android.
+Ink colours ¦ Inktkleuren ¦ ألوان الحبر
+Stored in the file as the light value; dark pages show the night value. The same on every platform. ¦ Opgeslagen in het bestand als de lichte waarde; donkere pagina's tonen de nachtwaarde. Op elk platform hetzelfde. ¦ تُحفظ في الملف بقيمتها الفاتحة، وتعرض الصفحات الداكنة القيمة الليلية. واحدة على كل منصة.
+Highlighters and folders ¦ Markeerstiften en mappen ¦ أقلام التظليل والمجلدات
+They never follow dynamic colour. ¦ Ze volgen nooit dynamische kleur. ¦ لا تتبع الألوان الديناميكية أبدًا.
+Settings, Appearance, Colour: Lumen blue (the default) or Dynamic colour, on Android 12 and later. ¦ Instellingen, Weergave, Kleur: Lumen-blauw (de standaard) of Dynamische kleur, op Android 12 en later. ¦ الإعدادات، المظهر، اللون: أزرق Lumen وهو الافتراضي، أو الألوان الديناميكية على Android 12 وما بعده.
+Only interface roles change: primary, containers, surfaces and outlines. ¦ Alleen interfacerollen veranderen: primair, containers, oppervlakken en omlijningen. ¦ تتغيّر أدوار الواجهة فقط: الأساسي والحاويات والأسطح والحدود.
+Ink, highlighters, folder colours, paper and pages never change. ¦ Inkt, markeerstiften, mapkleuren, papier en pagina's veranderen nooit. ¦ لا يتغيّر الحبر ولا أقلام التظليل ولا ألوان المجلدات ولا الورق ولا الصفحات.
+The AI label keeps its tertiary purple so it stays recognisable. ¦ Het AI-label houdt zijn tertiaire paars, zodat het herkenbaar blijft. ¦ تحتفظ شارة الذكاء الاصطناعي بلونها البنفسجي لتبقى مميَّزة.
+The glow follows the new primary only while dynamic colour is on. ¦ De gloed volgt de nieuwe primaire kleur alleen zolang dynamische kleur aan staat. ¦ يتبع التوهج اللون الأساسي الجديد فقط ما دامت الألوان الديناميكية مفعّلة.
+Older Huawei phones (EMUI) and BOOX have no dynamic colour, so the option is hidden. ¦ Oudere Huawei-telefoons (EMUI) en BOOX hebben geen dynamische kleur, dus de optie is verborgen. ¦ لا تدعم هواتف Huawei الأقدم بنظام EMUI وأجهزة BOOX الألوان الديناميكية، فيُخفى الخيار.
+E-ink on BOOX ¦ E-ink op BOOX ¦ الحبر الإلكتروني على BOOX
+Turns on by itself on known e-ink devices; a switch in Settings, Display. ¦ Gaat vanzelf aan op bekende e-ink-apparaten; een schakelaar in Instellingen, Scherm. ¦ يعمل تلقائيًا على أجهزة الحبر الإلكتروني المعروفة، مع مفتاح في الإعدادات، العرض.
+Greyscale roles: black primary, white surfaces, grey containers. ¦ Grijstinten: zwart primair, witte oppervlakken, grijze containers. ¦ أدوار رمادية: أساسي أسود وأسطح بيضاء وحاويات رمادية.
+Black outlines of 1.5 dp replace shadows, tints and the glow. ¦ Zwarte omlijningen van 1,5 dp vervangen schaduwen, tinten en de gloed. ¦ حدود سوداء بسماكة ⁦1.5 dp⁩ تحل محل الظلال والتلوين والتوهج.
+Selected states are black with white text, not tinted. ¦ Gekozen toestanden zijn zwart met witte tekst, niet getint. ¦ الحالات المحددة سوداء بنص أبيض، بلا تلوين.
+Coloured ink shows as greys on screen and keeps its colour in the file. ¦ Gekleurde inkt toont als grijs op het scherm en houdt zijn kleur in het bestand. ¦ يظهر الحبر الملوّن رماديًا على الشاشة ويحتفظ بلونه في الملف.
+No animation: state changes jump, and wavy progress becomes the flat bar. ¦ Geen animatie: toestanden springen, en golvende voortgang wordt de vlakke balk. ¦ بلا حركة: تقفز تغيّرات الحالة، ويصبح التقدّم المتموّج شريطًا مستويًا.
+Lumen blue as the source colour, mapped onto Material 3 colour roles. Light, Dark and Automatic; Warm paper; dynamic colour as an option; more contrast and e-ink. ¦ Lumen-blauw als bronkleur, afgebeeld op de kleurrollen van Material 3. Licht, Donker en Automatisch; Warm papier; dynamische kleur als optie; meer contrast en e-ink. ¦ أزرق Lumen لونًا مصدرًا، موزَّعًا على أدوار الألوان في Material 3. فاتح وداكن وتلقائي، وورق دافئ، وألوان ديناميكية كخيار، وتباين أعلى وحبر إلكتروني.
+# ---- Type ----
+Type roles ¦ Tekstrollen ¦ أدوار النص
+The Material 3 type scale with Lumen emphasis. Left: Latin; right: Arabic in Noto Sans Arabic at the same role. ¦ De typeschaal van Material 3 met Lumen-nadruk. Links: Latijns; rechts: Arabisch in Noto Sans Arabic bij dezelfde rol. ¦ سلّم الخطوط في Material 3 بتشديد Lumen. على جانب: اللاتيني، وعلى الآخر: العربي بخط Noto Sans Arabic في الدور نفسه.
+Not used in app UI (first run only) ¦ Niet in de app-interface (alleen eerste start) ¦ لا يُستخدم في واجهة التطبيق، إلا في التشغيل الأول
+Today number, study count ¦ Getal op Vandaag, aantal om te leren ¦ رقم اليوم، وعدد المذاكرة
+Large top app bar title: Today, Notes ¦ Titel van de grote app-balk: Vandaag, Notities ¦ عنوان شريط التطبيق الكبير: اليوم، الملاحظات
+Expanded-width screen titles ¦ Schermtitels bij brede weergave ¦ عناوين الشاشات في العرض الموسَّع
+Hero card title, dialog title ¦ Titel van hoofdkaart en dialoogvenster ¦ عنوان البطاقة الرئيسية، وعنوان مربع الحوار
+Section heads (Recent, Folders) ¦ Sectiekoppen (Recent, Mappen) ¦ رؤوس الأقسام: الأحدث، المجلدات
+Top app bar title in editors, card titles ¦ App-balktitel in editors, kaarttitels ¦ عنوان شريط التطبيق في المحررات، وعناوين البطاقات
+Group labels, tab labels ¦ Groeplabels, tablabels ¦ تسميات المجموعات وعلامات التبويب
+List rows, search field ¦ Lijstrijen, zoekveld ¦ صفوف القوائم، وحقل البحث
+Supporting text, metadata ¦ Ondersteunende tekst, metadata ¦ النص المساعد، والبيانات الوصفية
+Captions ¦ Bijschriften ¦ التعليقات التوضيحية
+Buttons, chips ¦ Knoppen, chips ¦ الأزرار والشرائح
+Navigation bar and rail labels, badges ¦ Labels van navigatiebalk en rail, badges ¦ تسميات شريط التنقل والشريط الجانبي، والشارات
+Over-lines ¦ Bovenregels ¦ الأسطر العلوية
+Reading and handwriting ¦ Lezen en handschrift ¦ القراءة والكتابة اليدوية
+Content type is the same as on Apple. ¦ De letter van inhoud is dezelfde als op Apple. ¦ خط المحتوى هو نفسه على Apple.
+Source Serif 4, Latin reading ¦ Source Serif 4, Latijns lezen ¦ ‏Source Serif 4، قراءة لاتينية
+Markazi Text, Arabic reading at optical parity, 12% larger ¦ Markazi Text, Arabisch lezen op optisch gelijke grootte, 12% groter ¦ ‏Markazi Text، قراءة عربية بحجم بصري مماثل، أكبر بنسبة 12%
+Noto Naskh Arabic, the e-ink default ¦ Noto Naskh Arabic, standaard op e-ink ¦ ‏Noto Naskh Arabic، الافتراضي على الحبر الإلكتروني
+Caveat stands in for handwriting on boards; in the app it is ink. ¦ Caveat staat op borden voor handschrift; in de app is het inkt. ¦ يمثّل Caveat الكتابة اليدوية على اللوحات، وفي التطبيق هي حبر.
+Interface. ¦ Interface. ¦ الواجهة.
+The system font of the phone (FontFamily.Default), so the app matches the phone. Nothing is bundled; boards draw it with Roboto Flex. ¦ Het systeemlettertype van de telefoon (FontFamily.Default), zodat de app bij de telefoon past. Er wordt niets meegeleverd; borden tekenen het met Roboto Flex. ¦ خط النظام في الهاتف FontFamily.Default ليشبه التطبيق الهاتف. لا يُضمَّن أي خط، وترسمه اللوحات بخط Roboto Flex.
+Arabic interface. ¦ Arabische interface. ¦ الواجهة العربية.
+Noto Sans Arabic from the system, 15% more line height, no letter spacing, no capitals, no italics. Western digits in data; Arabic-Indic digits only when the system asks for them. ¦ Noto Sans Arabic van het systeem, 15% meer regelhoogte, geen letterafstand, geen hoofdletters, geen cursief. Westerse cijfers in gegevens; Arabisch-Indische cijfers alleen als het systeem erom vraagt. ¦ ‏Noto Sans Arabic من النظام، بارتفاع سطر أكبر بنسبة 15%، بلا تباعد بين الحروف ولا حروف كبيرة ولا مائل. أرقام غربية في البيانات، والأرقام الهندية فقط حين يطلبها النظام.
+Emphasized roles. ¦ Nadrukrollen. ¦ الأدوار المشدَّدة.
+The bold headline and title roles carry the Lumen rhythm: big bold titles and 22 sp section heads. ¦ De vette kop- en titelrollen dragen het Lumen-ritme: grote vette titels en sectiekoppen van 22 sp. ¦ تحمل أدوار العناوين العريضة إيقاع Lumen: عناوين كبيرة عريضة، ورؤوس أقسام بحجم ⁦22 sp⁩.
+Font size. ¦ Lettergrootte. ¦ حجم الخط.
+All roles are in sp, and layouts are tested at 200%. Long Dutch words may hyphenate before they wrap. ¦ Alle rollen zijn in sp, en indelingen worden getest op 200%. Lange Nederlandse woorden mogen afbreken voordat ze teruglopen. ¦ كل الأدوار بوحدة sp، وتُختبر التخطيطات عند 200%. يجوز تقسيم الكلمات الهولندية الطويلة بشرطة قبل التفافها.
+Reading text. ¦ Leestekst. ¦ نص القراءة.
+Never the interface font: Source Serif 4 for Latin, Markazi Text for Arabic at optical parity, Noto Naskh Arabic in e-ink mode. ¦ Nooit het interfacelettertype: Source Serif 4 voor Latijns, Markazi Text voor Arabisch op optisch gelijke grootte, Noto Naskh Arabic in e-ink-modus. ¦ ليس خط الواجهة أبدًا: Source Serif 4 للاتينية، وMarkazi Text للعربية بحجم بصري مماثل، وNoto Naskh Arabic في وضع الحبر الإلكتروني.
+The interface uses the system font with Material 3 type roles; reading and handwriting stay Lumen. Arabic: Noto Sans Arabic for the interface, Markazi Text for reading, Noto Naskh Arabic on e-ink. ¦ De interface gebruikt het systeemlettertype met de tekstrollen van Material 3; lezen en handschrift blijven Lumen. Arabisch: Noto Sans Arabic voor de interface, Markazi Text voor lezen, Noto Naskh Arabic op e-ink. ¦ تستخدم الواجهة خط النظام مع أدوار النص في Material 3، وتبقى القراءة والكتابة اليدوية من Lumen. العربية: Noto Sans Arabic للواجهة، وMarkazi Text للقراءة، وNoto Naskh Arabic على الحبر الإلكتروني.
+# ---- Icons ----
+Icons ¦ Symbolen ¦ الرموز
+States and sizes ¦ Toestanden en maten ¦ الحالات والأحجام
+Material Symbols Rounded, weight 400, grade 0 (100 with More contrast), optical size 24. Outlined by default; filled only for the selected place and status marks. ¦ Material Symbols Rounded, gewicht 400, graad 0 (100 met Meer contrast), optische grootte 24. Standaard omlijnd; gevuld alleen voor de gekozen plek en statustekens. ¦ ‏Material Symbols Rounded، بوزن 400 ودرجة 0، أو 100 مع التباين الأعلى، وحجم بصري 24. محدّدة افتراضيًا، وممتلئة فقط للمكان المحدد وعلامات الحالة.
+Default, outlined ¦ Standaard, omlijnd ¦ افتراضي، محدَّد
+Selected, filled ¦ Gekozen, gevuld ¦ محدد، ممتلئ
+In the nav indicator ¦ In de navigatie-indicator ¦ داخل مؤشر التنقل
+20 dp in chips and menus ¦ 20 dp in chips en menu's ¦ ‏⁦20 dp⁩ في الشرائح والقوائم
+36 dp in the large FAB ¦ 36 dp in de grote FAB ¦ ‏⁦36 dp⁩ في زر الإجراء العائم الكبير
+Mirror in right to left ¦ Spiegelen bij rechts-naar-links ¦ تنعكس من اليمين إلى اليسار
+Never mirror ¦ Nooit spiegelen ¦ لا تنعكس أبدًا
+Lumen Arch, adaptive icon ¦ Lumen Arch, adaptief symbool ¦ ‏Lumen Arch، أيقونة متكيّفة
+Icons come from Material Symbols Rounded (Apache 2.0), bundled as a subset font or vector drawables. No Apple drawings and no lookalikes of them. ¦ Symbolen komen uit Material Symbols Rounded (Apache 2.0), meegeleverd als deelset-lettertype of vectortekeningen. Geen Apple-tekeningen en geen namaak ervan. ¦ تأتي الرموز من Material Symbols Rounded برخصة Apache 2.0، مضمَّنة كخط جزئي أو رسوم متجهة. لا رسوم Apple ولا ما يشبهها.
+The small label under each glyph is the Lumen icon name the Apple kit uses, so screens port one to one. ¦ Het kleine label onder elk teken is de Lumen-symboolnaam uit de Apple-kit, zodat schermen één op één over te zetten zijn. ¦ التسمية الصغيرة تحت كل رمز هي اسم رمز Lumen في حزمة Apple، لتُنقل الشاشات واحدًا بواحد.
+Directional icons mirror in right to left: back, forward, chevrons, undo and redo, indent, send. Media, clocks, search and checkmarks never mirror. ¦ Richtingssymbolen spiegelen bij rechts-naar-links: terug, vooruit, punthaken, ongedaan maken en opnieuw, inspringen, versturen. Media, klokken, zoeken en vinkjes spiegelen nooit. ¦ تنعكس الرموز الاتجاهية من اليمين إلى اليسار: الرجوع والتقدّم والأسهم والتراجع والإعادة والإزاحة والإرسال. ولا تنعكس الوسائط والساعات والبحث وعلامات الاختيار أبدًا.
+Pen figures in the tray are Lumen drawings, the same on every platform; they are content, not icons. ¦ Penfiguren in de bak zijn Lumen-tekeningen, op elk platform hetzelfde; ze zijn inhoud, geen symbolen. ¦ رسوم الأقلام في الدرج رسوم Lumen، واحدة على كل منصة، فهي محتوى لا رموز.
+Every icon-only button has a TalkBack label that names the action, such as Search by voice, not the glyph. ¦ Elke knop met alleen een symbool heeft een TalkBack-label dat de actie noemt, zoals Zoeken met stem, niet het teken. ¦ لكل زر برمز فقط تسمية TalkBack تسمّي الإجراء، مثل البحث بالصوت، لا الرمز.
+Material Symbols Rounded, mapped from the Lumen icon names, so every Apple board ports without guessing. ¦ Material Symbols Rounded, gekoppeld aan de Lumen-symboolnamen, zodat elk Apple-bord zonder gissen over te zetten is. ¦ ‏Material Symbols Rounded، مربوطة بأسماء رموز Lumen، لتُنقل كل لوحة Apple دون تخمين.
+Actions ¦ Acties ¦ الإجراءات
+Kinds ¦ Soorten ¦ الأنواع
+Media and reading ¦ Media en lezen ¦ الوسائط والقراءة
+Sync, security, AI ¦ Synchronisatie, beveiliging, AI ¦ المزامنة والأمان والذكاء الاصطناعي
+Places ¦ Plekken ¦ الأماكن
+# ---- Components ----
+Material 3 Expressive components in Lumen colours and type. Buttons are round and morph toward square on press; lists are segmented; progress can be wavy. ¦ Componenten van Material 3 Expressive in Lumen-kleuren en -letters. Knoppen zijn rond en worden bij indrukken hoekiger; lijsten zijn gesegmenteerd; voortgang kan golven. ¦ مكوّنات Material 3 Expressive بألوان Lumen وخطوطه. الأزرار مستديرة وتميل إلى المربع عند الضغط، والقوائم مجزّأة، والتقدّم قد يكون متموّجًا.
+Sizes XS 32, S 40 and M 56 dp. Round by default, square on request; a press morphs the corners. ¦ Maten XS 32, S 40 en M 56 dp. Standaard rond, vierkant op verzoek; indrukken verandert de hoeken. ¦ الأحجام XS 32 وS 40 وM ⁦56 dp⁩. مستديرة افتراضيًا ومربعة عند الطلب، والضغط يغيّر الزوايا.
+Button groups ¦ Knopgroepen ¦ مجموعات الأزرار
+Connected button group, from B: one choice of Write, Type or Photo ¦ Verbonden knopgroep, uit B: één keuze uit Schrijven, Typen of Foto ¦ مجموعة أزرار متصلة من B: اختيار واحد بين الكتابة اليدوية والطباعة والصورة
+Standard button group: independent actions ¦ Standaard knopgroep: losse acties ¦ مجموعة أزرار عادية: إجراءات مستقلة
+FAB, extended FAB, large FAB ¦ FAB, uitgebreide FAB, grote FAB ¦ زر الإجراء العائم، الممتد، الكبير
+FAB menu: New opens up to six actions. Tap the FAB. ¦ FAB-menu: Nieuw opent tot zes acties. Tik op de FAB. ¦ قائمة الزر العائم: جديد يفتح حتى ستة إجراءات. انقر الزر.
+Icon buttons and chips ¦ Symboolknoppen en chips ¦ أزرار الرموز والشرائح
+48 dp target, 40 dp visual; 56 dp in e-ink. ¦ Doel van 48 dp, zichtbaar 40 dp; 56 dp op e-ink. ¦ هدف لمس ⁦48 dp⁩ ومظهر ⁦40 dp⁩، و⁦56 dp⁩ على الحبر الإلكتروني.
+Filter chips. Tap them. ¦ Filterchips. Tik erop. ¦ شرائح التصفية. انقرها.
+Assist and input chips ¦ Hulp- en invoerchips ¦ شرائح المساعدة والإدخال
+Summarise this page ¦ Vat deze pagina samen ¦ لخّص هذه الصفحة
+Switches and sliders ¦ Schakelaars en schuifregelaars ¦ المفاتيح وأشرطة التمرير
+Pen draws, finger scrolls when off ¦ Uit: pen tekent, vinger scrollt ¦ عند الإيقاف: القلم يرسم والإصبع يمرّر
+Labelled AI; core flows work without ¦ Gemarkeerd als AI; de kern werkt zonder ¦ موسوم بالذكاء الاصطناعي، والمهام الأساسية تعمل دونه
+Sync over mobile data ¦ Synchroniseren via mobiele data ¦ المزامنة عبر بيانات الجوال
+Sliders: thick track, bar handle, stop dot ¦ Schuifregelaars: dik spoor, staafgreep, stoppunt ¦ أشرطة التمرير: مسار سميك، ومقبض عمودي، ونقطة توقف
+Segmented list, from B ¦ Gesegmenteerde lijst, uit B ¦ قائمة مجزّأة من B
+Segmented lists replace grouped lists everywhere (Settings, Library, sheets). ¦ Gesegmenteerde lijsten vervangen gegroepeerde lijsten overal (Instellingen, Bibliotheek, bladen). ¦ تحل القوائم المجزّأة محل القوائم المجمّعة في كل مكان: الإعدادات والمكتبة والأوراق.
+Top app bars and search ¦ App-balken en zoeken ¦ أشرطة التطبيق والبحث
+Small top app bar, in editors ¦ Kleine app-balk, in editors ¦ شريط تطبيق صغير في المحررات
+Large flexible top app bar for top-level places; it collapses to small on scroll ¦ Grote flexibele app-balk voor hoofdplekken; hij klapt in tot klein bij scrollen ¦ شريط تطبيق كبير مرن للأماكن الرئيسية، ينطوي إلى صغير عند التمرير
+Search app bar, on the phone in Notes ¦ Zoekbalk, op de telefoon in Notities ¦ شريط البحث في الهاتف ضمن الملاحظات
+Tabs and progress ¦ Tabbladen en voortgang ¦ علامات التبويب والتقدّم
+Wavy linear, from B: index and import ¦ Golvend lineair, uit B: index en importeren ¦ خطي متموّج من B: الفهرسة والاستيراد
+Flat linear: reduced motion and e-ink ¦ Vlak lineair: minder beweging en e-ink ¦ خطي مستوٍ: حركة أقل وحبر إلكتروني
+Circular ¦ Rond ¦ دائري
+Wavy circular, in Study ¦ Golvend rond, in Leren ¦ دائري متموّج في المذاكرة
+Loading indicator ¦ Laadindicator ¦ مؤشر التحميل
+Contained, for pull to refresh ¦ In een vlak, voor trekken om te vernieuwen ¦ ضمن حاوية، للسحب للتحديث
+Badge ¦ Badge ¦ شارة
+Tooltips ¦ Knopinfo ¦ التلميحات
+Rich tooltip replaces the Apple popover for tips. ¦ Uitgebreide knopinfo vervangt de Apple-popover voor tips. ¦ التلميح الغني يحل محل نافذة Apple المنبثقة للنصائح.
+Plain tooltip ¦ Eenvoudige knopinfo ¦ تلميح بسيط
+Menus and snackbars ¦ Menu's en snackbars ¦ القوائم والإشعارات القصيرة
+Menus: 16 dp corners, grouped with gaps, selected item tinted. Ctrl shortcuts shown on keyboards. ¦ Menu's: hoeken van 16 dp, gegroepeerd met tussenruimte, gekozen item getint. Ctrl-sneltoetsen zichtbaar bij toetsenborden. ¦ القوائم: زوايا ⁦16 dp⁩، مجمّعة بفراغات، والعنصر المحدد ملوّن. تظهر اختصارات Ctrl مع لوحات المفاتيح.
+Dialogs ¦ Dialoogvensters ¦ مربعات الحوار
+Short confirmations only; forms open as full-screen dialogs on compact and as dialogs from medium. ¦ Alleen korte bevestigingen; formulieren openen schermvullend op compact en als dialoogvenster vanaf middel. ¦ للتأكيدات القصيرة فقط، وتُفتح النماذج بملء الشاشة في العرض المضغوط وكمربع حوار من العرض المتوسط.
+Sheets ¦ Bladen ¦ الأوراق
+Bottom sheet on compact; side sheet from medium (600 dp). Both follow predictive back. ¦ Onderblad op compact; zijblad vanaf middel (600 dp). Beide volgen voorspellend terug. ¦ ورقة سفلية في العرض المضغوط، وورقة جانبية من العرض المتوسط ⁦600 dp⁩. وكلتاهما تتبعان الرجوع التنبّئي.
+Bottom sheet, compact width ¦ Onderblad, compacte breedte ¦ ورقة سفلية، عرض مضغوط
+Side sheet, medium width and up ¦ Zijblad, middelbreed en breder ¦ ورقة جانبية، عرض متوسط فأكبر
+Date and time pickers ¦ Datum- en tijdkiezers ¦ منتقيا التاريخ والوقت
+Calendar entries (calendar.txt) and reminders. The time field is always left-to-right. ¦ Agenda-items (calendar.txt) en herinneringen. Het tijdveld is altijd links-naar-rechts. ¦ مواعيد التقويم في calendar.txt والتذكيرات. حقل الوقت دائمًا من اليسار إلى اليمين.
+Tue, 9 Dec ¦ di 9 dec. ¦ الثلاثاء 9 ديسمبر
+AM ¦ AM ¦ ص
+PM ¦ PM ¦ م
+from Sam's phone ¦ vanaf de telefoon van Sam ¦ من هاتف Sam
+Continue · from Sam's phone ¦ Ga verder · vanaf de telefoon van Sam ¦ المتابعة · من هاتف Sam
+23 cards due ¦ 23 kaarten te leren ¦ 23 بطاقة مستحقة
+About 9 min ¦ Ongeveer 9 min ¦ نحو 9 دقائق
+About 9 min · 3 decks ¦ Ongeveer 9 min · 3 stapels ¦ نحو 9 دقائق · 3 مجموعات
+38 of 48 · handwriting becomes searchable as it goes ¦ 38 van 48 · handschrift wordt gaandeweg doorzoekbaar ¦ ‏38 من 48 · يصبح خط اليد قابلًا للبحث أولًا بأول
+12 pages · page 3 open ¦ 12 pagina's · pagina 3 open ¦ 12 صفحة · الصفحة 3 مفتوحة
+3 highlights since yesterday ¦ 3 markeringen sinds gisteren ¦ 3 تظليلات منذ أمس
+2 bookmarks ¦ 2 bladwijzers ¦ إشارتان مرجعيتان
+# ---- Ink and pen tray ----
+Pen tray on a live page ¦ Pennenbak op een live pagina ¦ درج الأقلام على صفحة حيّة
+Draw on the page. Pens, colours, dock, collapse and Draw with finger all work. Ink stays physical in right to left. ¦ Teken op de pagina. Pennen, kleuren, docken, inklappen en Tekenen met vinger werken allemaal. Inkt blijft fysiek bij rechts-naar-links. ¦ ارسم على الصفحة. الأقلام والألوان والإرساء والطي والرسم بالإصبع كلها تعمل. يبقى الحبر في مكانه الفعلي في الاتجاه من اليمين إلى اليسار.
+Dock ¦ Docken ¦ الإرساء
+Collapse ¦ Inklappen ¦ طيّ
+Behaviour ¦ Gedrag ¦ السلوك
+Same behaviour as Apple. ¦ Hetzelfde gedrag als op Apple. ¦ السلوك نفسه كما على Apple.
+The tray docks bottom, left, right or top (drag the grip; it snaps), collapses to a mini pen that shows the current pen and colour, and shows colours inline next to the pens. ¦ De bak dockt onder, links, rechts of boven (sleep aan de greep; hij klikt vast), klapt in tot een minipen met de huidige pen en kleur, en toont kleuren naast de pennen. ¦ يرسو الدرج في الأسفل أو اليسار أو اليمين أو الأعلى، اسحب المقبض فيستقر، وينطوي إلى قلم صغير يعرض القلم واللون الحاليين، ويعرض الألوان بجانب الأقلام.
+Floating toolbar. ¦ Zwevende werkbalk. ¦ شريط أدوات عائم.
+The Material 3 Expressive floating toolbar in surfaceContainerHigh, 34 dp corners when horizontal, 28 dp when vertical. No blur, no glass. ¦ De zwevende werkbalk van Material 3 Expressive in surfaceContainerHigh, hoeken van 34 dp horizontaal en 28 dp verticaal. Geen vervaging, geen glas. ¦ شريط الأدوات العائم في Material 3 Expressive بلون surfaceContainerHigh، بزوايا ⁦34 dp⁩ أفقيًا و⁦28 dp⁩ عموديًا. بلا تمويه ولا زجاج.
+Active pen. ¦ Actieve pen. ¦ القلم النشط.
+It rises out of the tray; tap it again for width, pressure and colour, in a side sheet from medium width and a bottom sheet on compact. ¦ Hij komt uit de bak omhoog; tik nogmaals voor dikte, druk en kleur, in een zijblad vanaf middelbreed en een onderblad op compact. ¦ يرتفع من الدرج، وانقره مرة أخرى للسماكة والضغط واللون، في ورقة جانبية من العرض المتوسط وورقة سفلية في المضغوط.
+Draw with finger. ¦ Tekenen met vinger. ¦ الرسم بالإصبع.
+In the tray and in Settings, Pen and handwriting. Off: the pen draws, a finger scrolls and pinches. The core decides what a touch means (ADR 0001), never the platform. ¦ In de bak en in Instellingen, Pen en handschrift. Uit: de pen tekent, een vinger scrollt en knijpt. De kern beslist wat een aanraking betekent (ADR 0001), nooit het platform. ¦ في الدرج وفي الإعدادات، القلم والكتابة اليدوية. عند الإيقاف: القلم يرسم والإصبع يمرّر ويقرّب. النواة تقرّر معنى اللمس وفق ADR 0001، لا المنصة.
+Stylus button. ¦ Stylusknop. ¦ زر القلم.
+S Pen, USI and BOOX pens: hold for the eraser by default; change it in Settings. Palm rejection comes from the core arbiter. ¦ S Pen, USI- en BOOX-pennen: standaard ingedrukt houden voor de gum; wijzig het in Instellingen. Handpalmherkenning komt van de kernarbiter. ¦ أقلام S Pen وUSI وBOOX: اضغط مطولًا للممحاة افتراضيًا، وغيّر ذلك من الإعدادات. ويأتي تجاهل راحة اليد من حَكَم النواة.
+Right to left. ¦ Rechts naar links. ¦ من اليمين إلى اليسار.
+The dock is physical: left stays left. The order inside the tray follows the reading direction. ¦ Het docken is fysiek: links blijft links. De volgorde in de bak volgt de leesrichting. ¦ الإرساء فعلي: اليسار يبقى يسارًا، وترتيب ما داخل الدرج يتبع اتجاه القراءة.
+Pen figures ¦ Penfiguren ¦ رسوم الأقلام
+Lumen drawings, the same on every platform: content, not icons. ¦ Lumen-tekeningen, op elk platform hetzelfde: inhoud, geen symbolen. ¦ رسوم Lumen، واحدة على كل منصة: محتوى لا رموز.
+E-ink: greyscale, a black outline, no shadow, no motion ¦ E-ink: grijstinten, een zwarte omlijning, geen schaduw, geen beweging ¦ الحبر الإلكتروني: رمادي، وحد أسود، بلا ظل ولا حركة
+Pens, ink and the tray are Lumen; the container is a Material 3 floating toolbar. Ink colours never follow dynamic colour. ¦ Pennen, inkt en de bak zijn Lumen; de houder is een zwevende werkbalk van Material 3. Inktkleuren volgen nooit dynamische kleur. ¦ الأقلام والحبر والدرج من Lumen، والحاوية شريط أدوات عائم من Material 3. لا تتبع ألوان الحبر الألوان الديناميكية أبدًا.
+Fountain pen ¦ Vulpen ¦ قلم حبر
+Ballpoint ¦ Balpen ¦ قلم جاف
+Pencil ¦ Potlood ¦ قلم رصاص
+Brush ¦ Penseel ¦ فرشاة
+Marker ¦ Stift ¦ قلم عريض
+Highlighter ¦ Markeerstift ¦ قلم تظليل
+Calligraphy ¦ Kalligrafie ¦ خط
+Eraser ¦ Gum ¦ ممحاة
+Lasso ¦ Lasso ¦ أداة التحديد الحر
+Ruler ¦ Liniaal ¦ مسطرة
+Shapes ¦ Vormen ¦ الأشكال
+Finger draws ¦ Vinger tekent ¦ الإصبع يرسم
+# ---- Glow ----
+The six places ¦ De zes plekken ¦ الأماكن الستة
+One soft blue light behind the one hero card of a top-level screen. Toggle Dark, Dynamic colour, More contrast and E-ink above to see how it behaves. ¦ Eén zacht blauw licht achter de ene hoofdkaart van een hoofdscherm. Zet Donker, Dynamische kleur, Meer contrast en E-ink hierboven aan om te zien hoe het zich gedraagt. ¦ ضوء أزرق ناعم واحد خلف البطاقة الرئيسية الوحيدة في شاشة رئيسية. بدّل الداكن والألوان الديناميكية والتباين الأعلى والحبر الإلكتروني أعلاه لترى سلوكه.
+Today, hero card ¦ Vandaag, hoofdkaart ¦ اليوم، البطاقة الرئيسية
+Study, hero card ¦ Leren, hoofdkaart ¦ المذاكرة، البطاقة الرئيسية
+Study, session complete ¦ Leren, sessie voltooid ¦ المذاكرة، اكتملت الجلسة
+First run, welcome card ¦ Eerste start, welkomstkaart ¦ التشغيل الأول، بطاقة الترحيب
+Sync, status hero ¦ Synchronisatie, statuskaart ¦ المزامنة، بطاقة الحالة
+AI, intro and status hero ¦ AI, intro- en statuskaart ¦ الذكاء الاصطناعي، بطاقة التعريف والحالة
+Session complete ¦ Sessie voltooid ¦ اكتملت الجلسة
+23 cards reviewed ¦ 23 kaarten herhaald ¦ رُوجعت 23 بطاقة
+Next review tomorrow · streak 13 days ¦ Volgende herhaling morgen · reeks van 13 dagen ¦ المراجعة التالية غدًا · سلسلة 13 يومًا
+Review mistakes ¦ Fouten herhalen ¦ راجع الأخطاء
+Welcome to Inkstead ¦ Welkom bij Inkstead ¦ مرحبًا بك في Inkstead
+Your notes are plain files in a folder you choose. ¦ Je notities zijn gewone bestanden in een map die jij kiest. ¦ ملاحظاتك ملفات عادية في مجلد تختاره.
+Choose a folder ¦ Kies een map ¦ اختر مجلدًا
+last change 9:41 ¦ laatste wijziging 9:41 ¦ آخر تغيير 9:41
+End-to-end encrypted · last change 9:41 ¦ End-to-end versleuteld · laatste wijziging 9:41 ¦ مشفّر من طرف إلى طرف · آخر تغيير 9:41
+AI is on, on this phone ¦ AI staat aan, op deze telefoon ¦ الذكاء الاصطناعي مفعّل على هذا الهاتف
+Summaries and search help. Everything works without it. ¦ Samenvattingen en hulp bij zoeken. Alles werkt ook zonder. ¦ ملخصات ومساعدة في البحث. كل شيء يعمل دونه.
+Lists, settings, menus ¦ Lijsten, instellingen, menu's ¦ القوائم والإعدادات والقوائم المنسدلة
+Plain surfaces. No light behind rows or chips. ¦ Gewone oppervlakken. Geen licht achter rijen of chips. ¦ أسطح عادية. لا ضوء خلف الصفوف أو الشرائح.
+Pages, PDFs, books, ink ¦ Pagina's, pdf's, boeken, inkt ¦ الصفحات وملفات PDF والكتب والحبر
+Content is never lit; the page colour is sacred. ¦ Inhoud wordt nooit belicht; de paginakleur is heilig. ¦ لا يُضاء المحتوى أبدًا، فلون الصفحة مقدّس.
+Sheets, dialogs, pen tray ¦ Bladen, dialoogvensters, pennenbak ¦ الأوراق ومربعات الحوار ودرج الأقلام
+Floating parts use elevation and shape only. ¦ Zwevende delen gebruiken alleen hoogte en vorm. ¦ الأجزاء العائمة تستخدم الارتفاع والشكل فقط.
+At most one glow per screen, on the hero card only, at the Study strength. ¦ Hoogstens één gloed per scherm, alleen op de hoofdkaart, op de sterkte van Leren. ¦ توهج واحد على الأكثر في كل شاشة، على البطاقة الرئيسية فقط، بقوة توهج المذاكرة.
+The card is a Material card of 28 dp in surfaceContainerLow; the glow sits inside it, clipped by the shape. ¦ De kaart is een Material-kaart van 28 dp in surfaceContainerLow; de gloed zit erin, afgesneden door de vorm. ¦ البطاقة بطاقة Material بزوايا ⁦28 dp⁩ بلون surfaceContainerLow، والتوهج داخلها مقصوص بشكلها.
+With dynamic colour on, the glow follows the new primary; otherwise it is Lumen blue. ¦ Met dynamische kleur aan volgt de gloed de nieuwe primaire kleur; anders is hij Lumen-blauw. ¦ مع تفعيل الألوان الديناميكية يتبع التوهج اللون الأساسي الجديد، وإلا فهو أزرق Lumen.
+More contrast and e-ink: no glow; the card keeps its shape and outline. ¦ Meer contrast en e-ink: geen gloed; de kaart houdt vorm en omlijning. ¦ التباين الأعلى والحبر الإلكتروني: بلا توهج، وتحتفظ البطاقة بشكلها وحدّها.
+The glow never moves. No pulsing, no parallax. ¦ De gloed beweegt nooit. Geen pulseren, geen parallax. ¦ التوهج لا يتحرك أبدًا. لا نبض ولا اختلاف منظر.
+Implementation note ¦ Implementatienotitie ¦ ملاحظة التنفيذ
+Two radial gradients drawn behind the card content in primary at 36% and 18% alpha (40% and 20% in dark), clipped to the card shape. The geometry matches the Apple glow, so screenshots match. ¦ Twee radiale verlopen achter de kaartinhoud in primair met 36% en 18% dekking (40% en 20% in donker), afgesneden op de kaartvorm. De geometrie is gelijk aan de Apple-gloed, dus schermafbeeldingen komen overeen. ¦ تدرّجان شعاعيان خلف محتوى البطاقة باللون الأساسي بشفافية 36% و18%، و40% و20% في الداكن، مقصوصان بشكل البطاقة. الشكل الهندسي يطابق توهج Apple فتتطابق لقطات الشاشة.
+The Lumen light, carried over unchanged: one blue light, only behind the hero card in six places. ¦ Het Lumen-licht, ongewijzigd overgenomen: één blauw licht, alleen achter de hoofdkaart op zes plekken. ¦ ضوء Lumen منقولًا دون تغيير: ضوء أزرق واحد خلف البطاقة الرئيسية فقط في ستة أماكن.
+# ---- Navigation ----
+BOOX Note and Tab, about 600 to 840 dp: medium layout with e-ink mode on and 56 dp targets. ¦ BOOX Note en Tab, ongeveer 600 tot 840 dp: middelbrede indeling met e-inkmodus aan en doelen van 56 dp. ¦ أجهزة BOOX Note وTab، نحو 600 إلى ⁦840 dp⁩: تخطيط متوسط مع تفعيل وضع الحبر الإلكتروني وأهداف لمس ⁦56 dp⁩.
+Badges: the Study due count only. Never a dot for sync. ¦ Badges: alleen het aantal te leren kaarten bij Leren. Nooit een stip voor synchronisatie. ¦ الشارات: عدد بطاقات المذاكرة المستحقة فقط. لا نقطة للمزامنة أبدًا.
+Bottom sheets up to 640 dp wide, dialogs ¦ Onderbladen tot 640 dp breed, dialoogvensters ¦ أوراق سفلية بعرض حتى ⁦640 dp⁩، ومربعات حوار
+Bottom sheets, full-screen dialogs ¦ Onderbladen, schermvullende dialoogvensters ¦ أوراق سفلية، ومربعات حوار بملء الشاشة
+Breakpoints ¦ Breekpunten ¦ نقاط التحوّل
+ChromeOS and keyboards: Ctrl shortcuts, focus rings and hover states; a right click opens the same menu as a long press, and resizable windows step through the classes live. ¦ ChromeOS en toetsenborden: Ctrl-sneltoetsen, focusringen en hoverstatussen; rechtsklikken opent hetzelfde menu als lang indrukken, en schaalbare vensters wisselen live van klasse. ¦ ChromeOS ولوحات المفاتيح: اختصارات Ctrl وحلقات التركيز وحالات التمرير. النقر بالزر الأيمن يفتح القائمة نفسها التي يفتحها الضغط المطوّل، والنوافذ القابلة لتغيير الحجم تنتقل بين الفئات مباشرة.
+Extended FAB at the bottom end ¦ Uitgebreide FAB onder aan de eindzijde ¦ زر عائم ممتد في أسفل جهة النهاية
+Extended FAB; it collapses to a FAB on scroll ¦ Uitgebreide FAB; bij scrollen klapt hij in tot een FAB ¦ زر عائم ممتد، ينطوي إلى زر عائم عند التمرير
+FAB in the rail ¦ FAB in de rail ¦ زر عائم في الشريط الجانبي
+Five places on every width, in the iPhone order: Today, Notes, Study, Tasks, Voice. ¦ Vijf plekken op elke breedte, in de volgorde van de iPhone: Vandaag, Notities, Leren, Taken, Spraak. ¦ خمسة أماكن في كل عرض، بترتيب iPhone: اليوم، الملاحظات، المذاكرة، المهام، الصوت.
+Foldables, ChromeOS, BOOX ¦ Vouwtoestellen, ChromeOS, BOOX ¦ الأجهزة القابلة للطي وChromeOS وBOOX
+Foldables: the layout follows the window class, not the device. In book posture an open fold puts list and detail on either side of the hinge. ¦ Vouwtoestellen: de indeling volgt de vensterklasse, niet het toestel. In boekhouding staan lijst en detail aan weerszijden van het scharnier. ¦ الأجهزة القابلة للطي: التخطيط يتبع فئة النافذة لا الجهاز. وفي وضعية الكتاب تقع القائمة والتفاصيل على جانبي المفصل.
+Jetpack WindowSizeClass from material3-adaptive. A compact height, a phone in landscape, wins over the width: rail, small top app bar, no large top app bar. ¦ Jetpack WindowSizeClass uit material3-adaptive. Een compacte hoogte, een liggende telefoon, gaat voor de breedte: rail, kleine app-balk, geen grote app-balk. ¦ WindowSizeClass من Jetpack في material3-adaptive. الارتفاع المضغوط، أي الهاتف الأفقي، يتقدّم على العرض: شريط جانبي، وشريط تطبيق صغير، دون شريط تطبيق كبير.
+Large tablets, ChromeOS full screen ¦ Grote tablets, ChromeOS schermvullend ¦ الأجهزة اللوحية الكبيرة، وChromeOS بملء الشاشة
+Navigation bar with five places and a FAB ¦ Navigatiebalk met vijf plekken en een FAB ¦ شريط تنقّل بخمسة أماكن وزر عائم
+Navigation rail and a small top app bar ¦ Navigatierail en een kleine app-balk ¦ شريط تنقّل جانبي وشريط تطبيق صغير
+Navigation rail; its menu button opens the modal drawer ¦ Navigatierail; de menuknop opent de modale lade ¦ شريط تنقّل جانبي، وزر القائمة فيه يفتح الدرج المشروط
+Older Huawei phones with HarmonyOS 2 to 4 or EMUI: the same build without Google services; navigation is identical. ¦ Oudere Huawei-telefoons met HarmonyOS 2 tot 4 of EMUI: dezelfde build zonder Google-diensten; de navigatie is gelijk. ¦ هواتف Huawei الأقدم بنظام HarmonyOS من 2 إلى 4 أو EMUI: البنية نفسها دون خدمات Google، والتنقّل مطابق.
+On a device the board picks the class of that device. Medium and compact height: tap the menu button in the rail to open the modal drawer with the folders. ¦ Op een toestel kiest het bord de klasse van dat toestel. Middelbreed en compacte hoogte: tik op de menuknop in de rail om de modale lade met de mappen te openen. ¦ على جهاز ما تختار اللوحة فئة ذلك الجهاز. في العرض المتوسط والارتفاع المضغوط: انقر زر القائمة في الشريط الجانبي لفتح الدرج المشروط بالمجلدات.
+One app, one set of components, sized by window class: the navigation bar on phones, the rail on medium windows and phones in landscape, the permanent drawer with the whole library from 840 dp, list and detail panes from 1200 dp. ¦ Eén app, één set componenten, op maat per vensterklasse: de navigatiebalk op telefoons, de rail op middelbrede vensters en liggende telefoons, de vaste lade met de hele bibliotheek vanaf 840 dp, lijst- en detailvensters vanaf 1200 dp. ¦ تطبيق واحد ومجموعة مكوّنات واحدة بمقاس حسب فئة النافذة: شريط التنقّل في الهواتف، والشريط الجانبي في النوافذ المتوسطة والهواتف الأفقية، والدرج الدائم بالمكتبة كاملة من ⁦840 dp⁩، ولوحتا القائمة والتفاصيل من ⁦1200 dp⁩.
+Permanent drawer and list-detail panes ¦ Vaste lade en lijst-detailvensters ¦ درج دائم ولوحتا القائمة والتفاصيل
+Permanent drawer of 296 dp, collapsible to the rail ¦ Vaste lade van 296 dp, in te klappen tot de rail ¦ درج دائم بعرض ⁦296 dp⁩، قابل للطي إلى الشريط الجانبي
+Phones in landscape ¦ Liggende telefoons ¦ الهواتف في الوضع الأفقي
+Phones, foldable cover screens ¦ Telefoons, buitenschermen van vouwtoestellen ¦ الهواتف، والشاشات الخارجية للأجهزة القابلة للطي
+Pick a window class ¦ Kies een vensterklasse ¦ اختر فئة نافذة
+Places and order ¦ Plekken en volgorde ¦ الأماكن وترتيبها
+Settings opens from the top app bar of Notes on a phone and from the foot of the rail on medium width. ¦ Instellingen open je via de app-balk van Notities op een telefoon en onder aan de rail op middelbreed. ¦ تُفتح الإعدادات من شريط تطبيق الملاحظات في الهاتف، ومن أسفل الشريط الجانبي في العرض المتوسط.
+Side sheets, dialogs ¦ Zijbladen, dialoogvensters ¦ أوراق جانبية، ومربعات حوار
+Tablets in landscape, ChromeOS windows ¦ Liggende tablets, ChromeOS-vensters ¦ الأجهزة اللوحية الأفقية، ونوافذ ChromeOS
+Tablets in portrait, unfolded foldables, BOOX Note ¦ Staande tablets, opengevouwen vouwtoestellen, BOOX Note ¦ الأجهزة اللوحية العمودية، والأجهزة المطوية بعد فتحها، وBOOX Note
+The drawer adds the library: Recent, Pinned, All notes, Folders, Tags and Trash, with the sync status and Settings at the bottom. ¦ De lade voegt de bibliotheek toe: Recent, Vastgezet, Alle notities, Mappen, Tags en Prullenbak, met de synchronisatiestatus en Instellingen onderaan. ¦ يضيف الدرج المكتبة: الأخيرة، والمثبّتة، وكل الملاحظات، والمجلدات، والوسوم، والمهملات، مع حالة المزامنة والإعدادات في الأسفل.
+Typical devices ¦ Typische toestellen ¦ أجهزة نموذجية
+Window class ¦ Vensterklasse ¦ فئة النافذة
+# ---- Languages ----
+Compose takes the layout direction from the locale. Use start and end, never left and right, and the AutoMirrored icons for directional glyphs. ¦ Compose neemt de indelingsrichting over van de taalinstelling. Gebruik start en end, nooit left en right, en de AutoMirrored-symbolen voor richtingtekens. ¦ يأخذ Compose اتجاه التخطيط من الإعدادات المحلية. استخدم start وend، لا left وright أبدًا، ورموز AutoMirrored للرموز الاتجاهية.
+Digits follow the locale: Arabic with Western digits unless the system asks for Arabic-Indic ones. ¦ Cijfers volgen de taalinstelling: Arabisch met westerse cijfers, tenzij het systeem om Arabisch-Indische vraagt. ¦ الأرقام تتبع الإعدادات المحلية: العربية بأرقام غربية ما لم يطلب النظام الأرقام الهندية العربية.
+Files, the system file picker, keeps file and folder names as they are; only the interface around them mirrors. ¦ Bestanden, de bestandskiezer van het systeem, laat bestands- en mapnamen zoals ze zijn; alleen de interface eromheen spiegelt. ¦ تطبيق الملفات، منتقي الملفات في النظام، يُبقي أسماء الملفات والمجلدات كما هي، وتنعكس الواجهة حولها فقط.
+Headings: 26 sp Latin pairs with 30 sp Markazi; body: 17 sp with 21 sp. Line height is 1.25 times the Latin line. ¦ Koppen: 26 sp Latijns hoort bij 30 sp Markazi; tekst: 17 sp bij 21 sp. De regelhoogte is 1,25 keer de Latijnse regel. ¦ العناوين: ⁦26 sp⁩ باللاتينية يقابلها ⁦30 sp⁩ بخط Markazi، والنص: ⁦17 sp⁩ يقابلها ⁦21 sp⁩. وارتفاع السطر 1.25 ضعف السطر اللاتيني.
+Inkstead follows the system language, and the per-app language in Android Settings (Android 13 and later). locales_config lists English, Dutch and Arabic. ¦ Inkstead volgt de systeemtaal en de taal per app in de Android-instellingen (Android 13 en later). locales_config noemt Engels, Nederlands en Arabisch. ¦ يتبع Inkstead لغة النظام ولغة كل تطبيق في إعدادات Android، من الإصدار 13 فأحدث. ويسرد locales_config الإنجليزية والهولندية والعربية.
+Layout follows the reading direction: start and end, never left and right. ¦ De indeling volgt de leesrichting: begin en eind, nooit links en rechts. ¦ التخطيط يتبع اتجاه القراءة: البداية والنهاية، لا اليسار واليمين أبدًا.
+Navigation labels: a short word that fits ¦ Navigatielabels: een kort woord dat past ¦ تسميات التنقّل: كلمة قصيرة تتسع
+Navigation rail, drawer and side sheet sides ¦ Zijden van navigatierail, lade en zijblad ¦ جوانب شريط التنقّل الجانبي والدرج والورقة الجانبية
+Never an ellipsis on a navigation label ¦ Nooit een beletselteken in een navigatielabel ¦ لا علامة حذف في تسمية تنقّل أبدًا
+Noto Sans Arabic, the Android system face for Arabic, with 15% more line height. Nothing is bundled. ¦ Noto Sans Arabic, de systeemletter van Android voor Arabisch, met 15% meer regelhoogte. Er wordt niets meegeleverd. ¦ خط Noto Sans Arabic، خط نظام Android للعربية، مع زيادة 15% في ارتفاع السطر. لا يُضمَّن أي خط.
+Reading, Arabic: Markazi Text, 21 sp ¦ Lezen, Arabisch: Markazi Text, 21 sp ¦ القراءة بالعربية: Markazi Text بحجم ⁦21 sp⁩
+Reading, Latin: Source Serif 4, 17 sp ¦ Lezen, Latijns: Source Serif 4, 17 sp ¦ القراءة باللاتينية: Source Serif 4 بحجم ⁦17 sp⁩
+Screen titles, navigation labels and buttons never truncate: choose a shorter translation. ¦ Schermtitels, navigatielabels en knoppen worden nooit afgekapt: kies een kortere vertaling. ¦ لا تُقتطع عناوين الشاشات وتسميات التنقّل والأزرار أبدًا: اختر ترجمة أقصر.
+Shortcuts read left to right in every language and use the Android key names: Ctrl, Alt, Shift. ¦ Sneltoetsen lees je in elke taal van links naar rechts, met de Android-toetsnamen: Ctrl, Alt, Shift. ¦ تُقرأ الاختصارات من اليسار إلى اليمين في كل لغة وتستخدم أسماء مفاتيح Android: Ctrl وAlt وShift.
+TalkBack reads the Arabic labels; every icon-only button names its action in each language. ¦ TalkBack leest de Arabische labels voor; elke knop met alleen een symbool noemt zijn actie in elke taal. ¦ يقرأ TalkBack التسميات العربية، وكل زر برمز فقط يسمّي إجراءه في كل لغة.
+Test every screen in Dutch, in Arabic and at font size 200%. ¦ Test elk scherm in het Nederlands, in het Arabisch en op lettergrootte 200%. ¦ اختبر كل شاشة بالهولندية وبالعربية وبحجم خط 200%.
+Text aligns to the start edge; numbers inside a sentence go with the sentence. ¦ Tekst lijnt uit op de beginrand; getallen in een zin gaan mee met de zin. ¦ يُحاذى النص إلى حافة البداية، والأرقام داخل الجملة تتبع الجملة.
+Text isolation: BidiFormatter for strings built in code; in Compose, the text direction of each paragraph follows its first strong character. ¦ Tekstisolatie: BidiFormatter voor tekst die in code wordt opgebouwd; in Compose volgt de richting van elke alinea het eerste sterke teken. ¦ عزل النص: BidiFormatter للنصوص المبنية في الشيفرة، وفي Compose يتبع اتجاه كل فقرة أول حرف قوي فيها.
+The noun changes with the number. The table in the kit does it for every count. ¦ Het zelfstandig naamwoord verandert met het getal. De tabel in de kit doet dat voor elk aantal. ¦ يتغيّر الاسم مع العدد، والجدول في الطقم يفعل ذلك لكل عدد.
+Tue 9 Dec ¦ di 9 dec ¦ الثلاثاء 9 ديسمبر
+Where the system does the work, and the names to use. ¦ Waar het systeem het werk doet, en welke namen je gebruikt. ¦ أين يتولّى النظام العمل، والأسماء التي تُستخدم.
+# ---- Motion ----
+A sheet or the tray follows the finger and settles from its current speed. ¦ Een blad of de bak volgt de vinger en komt tot rust vanuit de huidige snelheid. ¦ تتبع الورقة أو الدرج الإصبع وتستقر انطلاقًا من سرعتها الحالية.
+A tick on a pen change and a dock snap; never on scroll. ¦ Een tik bij een penwissel en bij vastklikken; nooit bij scrollen. ¦ نقرة اهتزاز عند تغيير القلم وعند الإرساء، ولا تكون أبدًا عند التمرير.
+Android token ¦ Android-token ¦ رمز Android
+Apple timing ¦ Timing op Apple ¦ التوقيت على Apple
+Becomes ¦ Wordt ¦ يصبح
+Bottom sheet, side sheet ¦ Onderblad, zijblad ¦ ورقة سفلية، ورقة جانبية
+Bottom sheet: spatialDefault ¦ Onderblad: spatialDefault ¦ ورقة سفلية: spatialDefault
+Bounce allowed (expressive); e-ink: jump ¦ Veren mag (expressive); e-ink: springen ¦ الارتداد مسموح في النمط المعبّر، وعلى الحبر الإلكتروني قفزة
+Card flip (Study) ¦ Kaart omdraaien (Leren) ¦ قلب البطاقة في المذاكرة
+Checked against androidx.compose.material3 1.4.0, the version that Compose BOM 2026.06.01 in android/ pins: ExpressiveMotionTokens and StandardMotionTokens. ¦ Gecontroleerd tegen androidx.compose.material3 1.4.0, de versie die Compose BOM 2026.06.01 in android/ vastlegt: ExpressiveMotionTokens en StandardMotionTokens. ¦ رُوجعت مقابل androidx.compose.material3 1.4.0، الإصدار الذي يثبّته Compose BOM 2026.06.01 في android/: ExpressiveMotionTokens وStandardMotionTokens.
+Colour and opacity on press. ¦ Kleur en dekking bij indrukken. ¦ اللون والشفافية عند الضغط.
+Colour and opacity; button shape morph uses spatialFast ¦ Kleur en dekking; de vormverandering van knoppen gebruikt spatialFast ¦ اللون والشفافية، وتغيّر شكل الزر يستخدم spatialFast
+Content never moves. ¦ Inhoud beweegt nooit. ¦ المحتوى لا يتحرك أبدًا.
+Cross-fade only ¦ Alleen overvloeien ¦ تلاشٍ متقاطع فقط
+Damping · stiffness ¦ Demping · stijfheid ¦ التخميد · الصلابة
+E-ink. ¦ E-ink. ¦ الحبر الإلكتروني.
+Expressive: damping · stiffness ¦ Expressive: demping · stijfheid ¦ المعبّر: التخميد · الصلابة
+FAB menu: spatialFast, the items stagger ¦ FAB-menu: spatialFast, de items verschijnen na elkaar ¦ قائمة الزر العائم: spatialFast، وتظهر العناصر تباعًا
+Follows the finger; predictive back scales to 90% ¦ Volgt de vinger; voorspellend terug schaalt naar 90% ¦ يتبع الإصبع، والرجوع التنبّئي يصغّر إلى 90%
+From Lumen motions to Android ¦ Van Lumen-bewegingen naar Android ¦ من حركات Lumen إلى Android
+From the app today to the tokens ¦ Van de app van nu naar de tokens ¦ من التطبيق الحالي إلى الرموز
+Full screen: opening a notebook, container transform. ¦ Schermvullend: een notitieboek openen, containertransformatie. ¦ ملء الشاشة: فتح دفتر، بتحويل الحاوية.
+In the app today ¦ Nu in de app ¦ في التطبيق حاليًا
+Interruptible. ¦ Onderbreekbaar. ¦ قابلة للمقاطعة.
+Items stagger 20 ms; reduced motion: fade 150 ms ¦ Items volgen elkaar op met 20 ms; minder beweging: vervagen in 150 ms ¦ تتتابع العناصر بفارق ⁦20 ms⁩، ومع تقليل الحركة: تلاشٍ خلال ⁦150 ms⁩
+Lumen motion ¦ Lumen-beweging ¦ حركة Lumen
+Material 3 Expressive springs next to the Lumen motions they replace: physics where things move, quick fades where only colour changes. ¦ Veren van Material 3 Expressive naast de Lumen-bewegingen die ze vervangen: natuurkunde waar iets beweegt, snel vervagen waar alleen kleur verandert. ¦ نوابض Material 3 Expressive بجانب حركات Lumen التي تحل محلها: فيزياء حيث تتحرك الأشياء، وتلاشٍ سريع حيث يتغيّر اللون فقط.
+Menu, tooltip, FAB menu open ¦ Menu, knopinfo, FAB-menu openen ¦ فتح القائمة والتلميح وقائمة الزر العائم
+No animation at all: state changes jump, and the screen refreshes once after the change. ¦ Helemaal geen animatie: statuswijzigingen springen, en het scherm ververst één keer na de wijziging. ¦ لا حركة إطلاقًا: تقفز تغيّرات الحالة، وتتحدّث الشاشة مرة واحدة بعد التغيير.
+Open notebook, container transform ¦ Notitieboek openen, containertransformatie ¦ فتح دفتر، بتحويل الحاوية
+Pages, ink and text do not bounce. ¦ Pagina's, inkt en tekst veren niet. ¦ الصفحات والحبر والنص لا ترتدّ.
+Pen tray dock, toolbar collapse ¦ Pennenbak docken, werkbalk inklappen ¦ إرساء درج الأقلام، وطيّ شريط الأدوات
+Remove animations. ¦ Animaties verwijderen. ¦ إزالة الصور المتحركة.
+Replay runs the entrance again. Turn on Reduce motion or E-ink above to compare. ¦ Opnieuw speelt de binnenkomst nog eens af. Zet Minder beweging of E-ink hierboven aan om te vergelijken. ¦ إعادة التشغيل تعرض الدخول مرة أخرى. فعّل تقليل الحركة أو الحبر الإلكتروني أعلاه للمقارنة.
+Same as Apple ¦ Gelijk aan Apple ¦ مثل Apple
+Selection, rolling counts, swipe actions ¦ Selectie, rollende tellers, veegacties ¦ التحديد، والعدّادات المتدحرجة، وإجراءات السحب
+Shared element from tile to editor ¦ Gedeeld element van tegel naar editor ¦ عنصر مشترك من البلاطة إلى المحرر
+Sheets, panels, the recent shelf ¦ Bladen, panelen, de plank met recente items ¦ الأوراق واللوحات ورفّ الأخيرة
+Sheets, the pen tray dock, toolbar collapse, the navigation indicator. ¦ Bladen, docken van de pennenbak, werkbalk inklappen, de navigatie-indicator. ¦ الأوراق، وإرساء درج الأقلام، وطيّ شريط الأدوات، ومؤشر التنقّل.
+Small parts: switch thumb, chips, FAB menu items, the shape morph of a pressed button. ¦ Kleine delen: schakelaarknop, chips, items van het FAB-menu, de vormverandering van een ingedrukte knop. ¦ الأجزاء الصغيرة: مقبض المفتاح، والشرائح، وعناصر قائمة الزر العائم، وتغيّر شكل الزر المضغوط.
+Spatial motion uses the expressive springs, colour and fades use the effects springs. Inkstead keeps the values as its own tokens (design/tokens, generated into Tokens.Motion) and calls spring() with them, because MotionScheme and MaterialTheme.motionScheme are internal in material3 1.4.0. ¦ Ruimtelijke beweging gebruikt de expressive-veren, kleur en vervagen de effects-veren. Inkstead bewaart de waarden als eigen tokens (design/tokens, gegenereerd naar Tokens.Motion) en roept er spring() mee aan, want MotionScheme en MaterialTheme.motionScheme zijn intern in material3 1.4.0. ¦ الحركة المكانية تستخدم النوابض المعبّرة، واللون والتلاشي يستخدمان نوابض التأثيرات. يحتفظ Inkstead بالقيم رموزًا خاصة به في design/tokens، تُولَّد إلى Tokens.Motion، ويستدعي بها spring()، لأن MotionScheme وMaterialTheme.motionScheme داخليان في material3 1.4.0.
+Spring tokens ¦ Veertokens ¦ رموز النوابض
+Springs, not durations. ¦ Veren, geen duur. ¦ نوابض لا مُدد.
+Sticky notes, the study streak ¦ Plaknotities, de leerreeks ¦ الملاحظات اللاصقة، وسلسلة المذاكرة
+Switch thumb, connected group, wavy progress, loading indicator ¦ Schakelaarknop, verbonden groep, golvende voortgang, laadindicator ¦ مقبض المفتاح، والمجموعة المتصلة، والتقدّم المتموّج، ومؤشر التحميل
+Tap press, chip select ¦ Tikken, chip kiezen ¦ الضغط بالنقر، وتحديد الشريحة
+The system setting, or Reduce motion in the app: spatial springs become 150 ms fades, wavy progress becomes the flat bar, and the loading indicator stops morphing. ¦ De systeeminstelling, of Minder beweging in de app: ruimtelijke veren worden vervagingen van 150 ms, golvende voortgang wordt de vlakke balk en de laadindicator verandert niet meer van vorm. ¦ إعداد النظام، أو تقليل الحركة في التطبيق: تصبح النوابض المكانية تلاشيًا خلال ⁦150 ms⁩، ويصبح التقدّم المتموّج شريطًا مستويًا، ويتوقف مؤشر التحميل عن تغيير شكله.
+Theme switch, sync state ¦ Thema wisselen, synchronisatiestatus ¦ تبديل السمة، وحالة المزامنة
+Theme switch, sync state, fades. ¦ Thema wisselen, synchronisatiestatus, vervagingen. ¦ تبديل السمة، وحالة المزامنة، والتلاشي.
+Tokens.Motion in inkdesign has three springs of its own. They move to the Material values; the tests in MotionTest change with them. ¦ Tokens.Motion in inkdesign heeft drie eigen veren. Die gaan naar de Material-waarden; de tests in MotionTest veranderen mee. ¦ في Tokens.Motion ضمن inkdesign ثلاثة نوابض خاصة. تنتقل إلى قيم Material، وتتغيّر معها اختبارات MotionTest.
+Used by ¦ Gebruikt door ¦ يستخدمه
+Used for ¦ Gebruikt voor ¦ يُستخدم لـ
+Vibration. ¦ Trillen. ¦ الاهتزاز.
+Wave stops (flat line) under reduced motion and e-ink ¦ Golf stopt (vlakke lijn) bij minder beweging en e-ink ¦ يتوقف التموّج إلى خط مستوٍ مع تقليل الحركة والحبر الإلكتروني
+Wavy progress and the loading indicator. ¦ Golvende voortgang en de laadindicator. ¦ التقدّم المتموّج ومؤشر التحميل.
+Wavy progress, loading indicator ¦ Golvende voortgang, laadindicator ¦ التقدّم المتموّج، ومؤشر التحميل
+# ---- Patterns ----
+"Pen" in the UI ¦ "Pen" in de interface ¦ "القلم" في الواجهة
+A long form, such as Add a device or Import ¦ Een lang formulier, zoals Apparaat toevoegen of Importeren ¦ نموذج طويل، مثل إضافة جهاز أو الاستيراد
+A short form, such as Rename or New folder ¦ Een kort formulier, zoals Naam wijzigen of Nieuwe map ¦ نموذج قصير، مثل إعادة التسمية أو مجلد جديد
+Accessibility labels, help text ¦ Toegankelijkheidslabels, helptekst ¦ تسميات تسهيل الاستخدام، ونص المساعدة
+Android 14+ handwriting into text fields ¦ Handschrift in tekstvelden op Android 14+ ¦ الكتابة اليدوية في حقول النص على Android 14 فأحدث
+Android photo picker, no storage permission ¦ Fotokiezer van Android, geen opslagtoestemming ¦ منتقي الصور في Android، دون إذن التخزين
+Android share sheet (Intent.ACTION_SEND) ¦ Deelblad van Android (Intent.ACTION_SEND) ¦ ورقة المشاركة في Android عبر Intent.ACTION_SEND
+Appearance: Light ¦ Weergave: Licht ¦ المظهر: فاتح
+Back in progress: the page scales to 90% and Today shows behind it ¦ Terug bezig: de pagina schaalt naar 90% en Vandaag verschijnt erachter ¦ الرجوع جارٍ: تصغر الصفحة إلى 90% ويظهر اليوم خلفها
+BiometricPrompt wording ¦ Tekst van BiometricPrompt ¦ صياغة BiometricPrompt
+Bottom sheet ¦ Onderblad ¦ ورقة سفلية
+Bottom sheet at half height ¦ Onderblad op halve hoogte ¦ ورقة سفلية بنصف الارتفاع
+Choose one of a few, such as Paper or Sort ¦ Kies er één uit een paar, zoals Papier of Sorteren ¦ اختيار واحد من خيارات قليلة، مثل الورق أو الترتيب
+Confirm something destructive ¦ Iets onomkeerbaars bevestigen ¦ تأكيد إجراء لا رجعة فيه
+Containers by window class, predictive back and the Android word table. ¦ Houders per vensterklasse, voorspellend terug en de Android-woordentabel. ¦ الحاويات حسب فئة النافذة، والرجوع التنبّئي، وجدول كلمات Android.
+Developer text only; people see "this device" ¦ Alleen ontwikkelaarstekst; mensen zien "dit apparaat" ¦ نص للمطوّرين فقط، ويرى الناس "هذا الجهاز"
+Device names in sync lists use the device model name ¦ Apparaatnamen in synchronisatielijsten gebruiken de modelnaam ¦ أسماء الأجهزة في قوائم المزامنة تستخدم اسم طراز الجهاز
+Dialog ¦ Dialoogvenster ¦ مربع حوار
+Dialog of 560 dp, or a side sheet ¦ Dialoogvenster van 560 dp, of een zijblad ¦ مربع حوار بعرض ⁦560 dp⁩، أو ورقة جانبية
+Dialog with the verb on the button ¦ Dialoogvenster met het werkwoord op de knop ¦ مربع حوار يحمل الزر فيه الفعل
+E-ink and reduced motion: no preview animation; the release jumps. ¦ E-ink en minder beweging: geen voorbeeldanimatie; loslaten springt. ¦ الحبر الإلكتروني وتقليل الحركة: لا حركة معاينة، والإفلات يقفز.
+Every screen supports predictive back on Android 14 and later; the app opts in with android:enableOnBackInvokedCallback in the manifest. ¦ Elk scherm ondersteunt voorspellend terug op Android 14 en later; de app doet mee via android:enableOnBackInvokedCallback in het manifest. ¦ كل شاشة تدعم الرجوع التنبّئي على Android 14 فأحدث، ويفعّله التطبيق عبر android:enableOnBackInvokedCallback في البيان.
+Full-screen dialog ¦ Schermvullend dialoogvenster ¦ مربع حوار بملء الشاشة
+In the editor, back first closes the tray menu or a selection, then leaves the notebook. Saving is continuous, so there is no Save dialog. ¦ In de editor sluit terug eerst het bakmenu of een selectie en verlaat daarna het notitieboek. Opslaan gebeurt doorlopend, dus er is geen opslagdialoog. ¦ في المحرر يغلق الرجوع أولًا قائمة الدرج أو التحديد، ثم يغادر الدفتر. الحفظ مستمر، فلا يوجد مربع حوار للحفظ.
+Lower-case home screen ¦ Startscherm in kleine letters ¦ الشاشة الرئيسية بأحرف صغيرة
+Medium width and up ¦ Middelbreed en breder ¦ العرض المتوسط فأكبر
+Menu, or a bottom sheet up to 640 dp wide ¦ Menu, of een onderblad tot 640 dp breed ¦ قائمة، أو ورقة سفلية بعرض حتى ⁦640 dp⁩
+Mirroring, Arabic type, digits, number agreement, long words and mixed direction have their own board: Languages and RTL. ¦ Spiegelen, Arabische letters, cijfers, getalscongruentie, lange woorden en gemengde richting hebben een eigen bord: Talen en RTL. ¦ للانعكاس والخط العربي والأرقام ومطابقة العدد والكلمات الطويلة والاتجاه المختلط لوحة خاصة: اللغات والاتجاه من اليمين.
+Multi-window ¦ Meerdere vensters ¦ النوافذ المتعددة
+Name the store the build came from, or say "your app store" ¦ Noem de winkel waar de build vandaan komt, of zeg "je appwinkel" ¦ سمِّ المتجر الذي جاءت منه النسخة، أو قل "متجر التطبيقات"
+Need ¦ Behoefte ¦ الحاجة
+Never "swipe from the left edge" ¦ Nooit "veeg vanaf de linkerrand" ¦ لا تقل أبدًا "اسحب من الحافة اليسرى"
+On Apple ¦ Op Apple ¦ على Apple
+Only where the device has it; never required ¦ Alleen waar het toestel het heeft; nooit verplicht ¦ حيث يتوفر في الجهاز فقط، ولا يكون مطلوبًا أبدًا
+Pen and handwriting settings ¦ Instellingen voor pen en handschrift ¦ إعدادات القلم والكتابة اليدوية
+Predictive back ¦ Voorspellend terug ¦ الرجوع التنبّئي
+Release notes only ¦ Alleen releasenotities ¦ ملاحظات الإصدار فقط
+Released: back on Today ¦ Losgelaten: terug op Vandaag ¦ بعد الإفلات: العودة إلى اليوم
+Right to left and long text ¦ Rechts naar links en lange tekst ¦ من اليمين إلى اليسار والنص الطويل
+Settings label; behaviour uses HapticFeedbackConstants ¦ Label in Instellingen; het gedrag gebruikt HapticFeedbackConstants ¦ تسمية في الإعدادات، والسلوك يستخدم HapticFeedbackConstants
+Settings of a tool, such as Pen settings ¦ Instellingen van een gereedschap, zoals Peninstellingen ¦ إعدادات أداة، مثل إعدادات القلم
+Settings open ¦ Instellingen open ¦ الإعدادات مفتوحة
+Sheets and dialogs shrink and follow the finger, then close; the drawer slides closed. ¦ Bladen en dialoogvensters krimpen en volgen de vinger en sluiten dan; de lade schuift dicht. ¦ تنكمش الأوراق ومربعات الحوار وتتبع الإصبع ثم تُغلق، وينزلق الدرج مغلقًا.
+Sheets, dialogs and snackbars ¦ Bladen, dialoogvensters en snackbars ¦ الأوراق ومربعات الحوار والإشعارات القصيرة
+Shortcuts list ¦ Lijst met sneltoetsen ¦ قائمة الاختصارات
+Shortcuts list: Ctrl + Z, Ctrl + Shift + Z ¦ Lijst met sneltoetsen: Ctrl + Z, Ctrl + Shift + Z ¦ ‏قائمة الاختصارات: Ctrl + Z وCtrl + Shift + Z
+Side sheet of 360 dp ¦ Zijblad van 360 dp ¦ ورقة جانبية بعرض ⁦360 dp⁩
+Snackbar ¦ Snackbar ¦ إشعار قصير
+Stylus button, finger drawing ¦ Stylusknop, tekenen met vinger ¦ زر القلم، والرسم بالإصبع
+System contrast level; app keeps its own switch ¦ Contrastniveau van het systeem; de app houdt een eigen schakelaar ¦ مستوى التباين في النظام، ويحتفظ التطبيق بمفتاح خاص
+System file picker and the "Open in Files" action ¦ Bestandskiezer van het systeem en de actie "Openen in Bestanden" ¦ منتقي الملفات في النظام وإجراء "الفتح في الملفات"
+System setting name ¦ Naam van de systeeminstelling ¦ اسم إعداد النظام
+Tablets and ChromeOS ¦ Tablets en ChromeOS ¦ الأجهزة اللوحية وChromeOS
+TalkBack, font size, remove animations ¦ TalkBack, lettergrootte, animaties verwijderen ¦ TalkBack، وحجم الخط، وإزالة الصور المتحركة
+Tell, with Undo ¦ Melden, met Ongedaan maken ¦ إخبار مع التراجع
+The English words. Apple words never appear on Android; Dutch and Arabic use the system terms of their own language. Google Play is named only as one of the stores, and the app never depends on Google Play Services. ¦ De Engelse woorden. Apple-woorden verschijnen nooit op Android; Nederlands en Arabisch gebruiken de systeemtermen van hun eigen taal. Google Play wordt alleen genoemd als een van de winkels, en de app is nooit afhankelijk van Google Play Services. ¦ الكلمات الإنجليزية. لا تظهر كلمات Apple على Android أبدًا، وتستخدم الهولندية والعربية مصطلحات النظام في لغتيهما. يُذكر Google Play متجرًا من المتاجر فقط، ولا يعتمد التطبيق على Google Play Services أبدًا.
+The library is a folder the person picks ¦ De bibliotheek is een map die de persoon kiest ¦ المكتبة مجلد يختاره الشخص
+Up, the arrow in the top app bar, goes to the parent place; back goes to the previous screen. They differ only after a deep link. ¦ Omhoog, de pijl in de app-balk, gaat naar de bovenliggende plek; terug gaat naar het vorige scherm. Ze verschillen alleen na een deeplink. ¦ زر الأعلى، السهم في شريط التطبيق، يذهب إلى المكان الأب، والرجوع يعود إلى الشاشة السابقة. ولا يختلفان إلا بعد رابط عميق.
+When pointing to a system setting ¦ Bij verwijzen naar een systeeminstelling ¦ عند الإشارة إلى إعداد في النظام
+Which container for which job, by window class. ¦ Welke houder voor welke taak, per vensterklasse. ¦ أي حاوية لأي مهمة، حسب فئة النافذة.
+Word table ¦ Woordentabel ¦ جدول الكلمات
+# ---- Ink and pen tray: draggable dock ----
+Draw on the page. Pens, colours, dock, collapse and Draw with finger all work. Drag the tray by its grip. ¦ Teken op de pagina. Pennen, kleuren, docken, inklappen en Tekenen met vinger werken. Sleep de bak aan zijn greep. ¦ ارسم على الصفحة. الأقلام والألوان والإرساء والطي والرسم بالإصبع كلها تعمل. اسحب الدرج من مقبضه.
+Drag the grip: the tray follows the finger, snaps to an edge (bottom, top, left or right) when let go within 48 dp of it, or stays floating where it was dropped. Left and right are physical: the tray follows the writing hand and does not mirror in Arabic. It turns between horizontal and vertical as it changes sides, collapses to a mini pen that shows the current pen and colour, and shows colours inline next to the pens. The dock is kept per device class and synced, the same in every notebook. ¦ Sleep de greep: de bak volgt de vinger, klikt vast aan een rand (onder, boven, links of rechts) als je hem binnen 48 dp ervan loslaat, of blijft zweven waar je hem losliet. Links en rechts zijn echte kanten: de bak volgt de schrijfhand en spiegelt niet in het Arabisch. Hij draait tussen liggend en staand als hij van kant wisselt, klapt in tot een mini-pen met de huidige pen en kleur, en toont de kleuren naast de pennen. De plek geldt per soort toestel en wordt gesynchroniseerd, in elk notitieboek dezelfde. ¦ اسحب المقبض: يتبع الدرج الإصبع، ويثبت على حافة (أسفل أو أعلى أو يسار أو يمين) إذا أُفلت على بُعد 48 dp منها، أو يبقى عائمًا حيث أُفلت. اليسار واليمين جهتان فعليتان: يتبع الدرج اليد الكاتبة ولا ينعكس في العربية. يدور بين الأفقي والعمودي حين يغيّر جانبه، ويُطوى إلى قلم صغير يُظهر القلم واللون الحاليين، ويعرض الألوان بجانب الأقلام. يُحفظ موضعه لكل فئة أجهزة ويُزامَن، وهو نفسه في كل دفتر.
+Docks are logical: start is left in English and right in Arabic, so the tray mirrors with the layout. The order inside the tray follows the reading direction. ¦ Docks zijn logisch: begin is links in het Engels en rechts in het Arabisch, dus de bak spiegelt mee met de indeling. De volgorde in de bak volgt de leesrichting. ¦ مواضع الإرساء منطقية: البداية يسار في الإنجليزية ويمين في العربية، فينعكس الدرج مع التخطيط. ويتبع الترتيب داخل الدرج اتجاه القراءة.
+Compose. ¦ Compose. ¦ Compose.
+A Box with Modifier.offset read from an Animatable<Offset>; pointerInput with detectDragGestures on the grip moves it, and on release animateTo the nearest anchor with spring(dampingRatio 0.8, stiffness 380). AnchoredDraggableState with the four edge anchors works too; floating is the drop point clamped to the window. ¦ Een Box met Modifier.offset uit een Animatable<Offset>; pointerInput met detectDragGestures op de greep verplaatst hem, en bij loslaten animateTo naar het dichtstbijzijnde anker met spring(dampingRatio 0.8, stiffness 380). AnchoredDraggableState met de vier randankers werkt ook; zwevend is het loslaatpunt, binnen het venster gehouden. ¦ Box مع Modifier.offset من Animatable<Offset>؛ يحرّكه pointerInput مع detectDragGestures على المقبض، وعند الإفلات animateTo إلى أقرب مرساة مع spring(dampingRatio 0.8, stiffness 380). يعمل AnchoredDraggableState مع مراسي الحواف الأربع أيضًا؛ والعائم هو نقطة الإفلات ضمن حدود النافذة.
+# ---- motion boards (gen/boards-motion.js) ----
+From Lecture 9 — Alkenes ¦ Uit Lecture 9 — Alkenes ¦ من Lecture 9 — Alkenes
+Show answer turns the card over; rating sends it away and the next card comes up from the deck. One move at a time. ¦ Antwoord tonen draait de kaart om; beoordelen stuurt haar weg en de volgende kaart komt van de stapel. Eén beweging tegelijk. ¦ «إظهار الإجابة» يقلب البطاقة؛ والتقييم يبعدها فتصعد البطاقة التالية من الرزمة. حركة واحدة في كل مرة.
+Show answer, then Again, Hard, Good or Easy (keys Space and 1 to 4). ¦ Antwoord tonen, daarna Opnieuw, Moeilijk, Goed of Makkelijk (toetsen Spatie en 1 tot 4). ¦ «إظهار الإجابة» ثم «مرة أخرى» أو «صعب» أو «جيد» أو «سهل» (المفاتيح Space ومن 1 إلى 4).
+Study review session (phone and tablet). ¦ Herhaalsessie in Studie (telefoon en tablet). ¦ جلسة المراجعة في «الدراسة» (الهاتف والجهاز اللوحي).
+The answer and the next card fade in 150 ms; the card does not turn or leave. ¦ Het antwoord en de volgende kaart vervagen in 150 ms; de kaart draait niet en gaat niet weg. ¦ تظهر الإجابة والبطاقة التالية بتلاشٍ خلال ⁦150 ms⁩؛ لا تنقلب البطاقة ولا تغادر.
+The card turns the other way and a rated card leaves to the left. ¦ De kaart draait de andere kant op en een beoordeelde kaart gaat naar links weg. ¦ تنقلب البطاقة في الاتجاه الآخر، وتغادر البطاقة المقيّمة نحو اليسار.
+Trigger ¦ Aanleiding ¦ المُطلِق
+Compose ¦ Compose ¦ Compose
+On the screens ¦ Op de schermen ¦ على الشاشات
+Spec ¦ Specificatie ¦ المواصفات
+Replay runs it again. Turn on Reduce motion, E-ink or AR above to compare. ¦ Opnieuw speelt het nog eens af. Zet Minder beweging, E-ink of AR hierboven aan om te vergelijken. ¦ «إعادة التشغيل» تعرضها مرة أخرى. فعّل تقليل الحركة أو الحبر الإلكتروني أو AR في الأعلى للمقارنة.
+No motion: the end state shows at once and the screen refreshes once. ¦ Geen beweging: de eindstand staat er meteen en het scherm ververst één keer. ¦ بلا حركة: تظهر الحالة النهائية فورًا وتتحدّث الشاشة مرة واحدة.
+A page that is still rendering shows its cached low-resolution image at once, slightly soft, and sharpens when the real render arrives. No grey boxes and no shimmer. ¦ Een pagina die nog wordt opgebouwd toont meteen haar bewaarde afbeelding in lage resolutie, iets zacht, en wordt scherp zodra de echte weergave er is. Geen grijze vlakken en geen glinstering. ¦ الصفحة التي ما زالت تُرسم تعرض فورًا صورتها المخزّنة بدقة منخفضة، ناعمة قليلًا، ثم تتّضح حين يصل الرسم الحقيقي. لا مربعات رمادية ولا وميض.
+First frame ¦ Eerste beeld ¦ الإطار الأول
+Library tiles, Notebook and PDF pages, page strips. ¦ Tegels in de bibliotheek, pagina's van schriften en pdf's, paginastroken. ¦ مربعات المكتبة، وصفحات الدفاتر وملفات PDF، وشرائط الصفحات.
+Opening a notebook or PDF, scrolling to pages not yet drawn, the Library grid. ¦ Een schrift of pdf openen, scrollen naar pagina's die nog niet getekend zijn, het bibliotheekraster. ¦ فتح دفتر أو ملف PDF، والتمرير إلى صفحات لم تُرسم بعد، وشبكة المكتبة.
+The sharp page replaces the cached one without a fade. ¦ De scherpe pagina vervangt de bewaarde zonder vervagen. ¦ تحلّ الصفحة الواضحة محلّ المخزّنة بلا تلاشٍ.
+Nothing to mirror. ¦ Niets te spiegelen. ¦ لا شيء ينعكس.
+First run Welcome, Import finished. ¦ Welkom bij de eerste start, import klaar. ¦ شاشة الترحيب في التشغيل الأول، وانتهاء الاستيراد.
+FirstRun Welcome (signature), Import result. ¦ Welkom bij de eerste start (handtekening), resultaat van de import. ¦ الترحيب في التشغيل الأول (التوقيع)، ونتيجة الاستيراد.
+Ink mark ¦ Inktlijn ¦ خط الحبر
+The line shows written, no light. ¦ De lijn staat er geschreven, zonder licht. ¦ يظهر الخط مكتوبًا، بلا ضوء.
+The line shows written; the light is still. ¦ De lijn staat er geschreven; het licht staat stil. ¦ يظهر الخط مكتوبًا، والضوء ساكن.
+The one decorative motion: on the first screen and when an import finishes, a pen line is written once under the mark while a soft light blooms behind it. ¦ De enige sierbeweging: op het eerste scherm en als een import klaar is, wordt één keer een penlijn onder het logo geschreven terwijl erachter zacht licht opkomt. ¦ الحركة الزخرفية الوحيدة: في الشاشة الأولى وعند انتهاء الاستيراد يُكتب خط قلم مرة واحدة تحت الشعار بينما يتفتّح خلفه ضوء ناعم.
+The pen line is a drawing and keeps its direction; the text under it mirrors. ¦ De penlijn is een tekening en houdt haar richting; de tekst eronder spiegelt. ¦ خط القلم رسم يحتفظ باتجاهه، أما النص تحته فينعكس.
+A move ends before the next starts; nothing moves while the pen is down. ¦ Een beweging is klaar voordat de volgende begint; niets beweegt terwijl de pen op het scherm staat. ¦ تنتهي الحركة قبل أن تبدأ التالية، ولا يتحرك شيء والقلم على الشاشة.
+All places ¦ Alle plekken ¦ كل الأماكن
+Any result with Undo ¦ Elk resultaat met Ongedaan maken ¦ أي نتيجة فيها «تراجع»
+Apple ¦ Apple ¦ Apple
+CSS stand-in ¦ CSS-benadering ¦ بديل CSS
+Card turns over, rated card leaves, next comes up ¦ Kaart draait om, beoordeelde kaart gaat weg, volgende komt op ¦ تنقلب البطاقة، وتغادر المقيّمة، وتصعد التالية
+Catalog ¦ Catalogus ¦ الكتالوج
+Catalog names are aliases of the Android spring tokens, not a third set. ¦ Catalogusnamen zijn andere namen voor de veertokens van Android, geen derde set. ¦ أسماء الكتالوج أسماء بديلة لرموز النوابض في Android، وليست مجموعة ثالثة.
+Checklist strike from the reading start ¦ Doorhalen in de checklist vanaf het leesbegin ¦ شطب عنصر القائمة من بداية القراءة
+Chip; tile tap; load ¦ Chip; tegel tikken; laden ¦ شريحة؛ نقر مربع؛ تحميل
+Chips, tabs, segmented rows ¦ Chips, tabbladen, gesegmenteerde rijen ¦ الشرائح، وعلامات التبويب، والصفوف المقسّمة
+Continue; Back ¦ Doorgaan; Terug ¦ متابعة؛ رجوع
+Day tap; tick ¦ Dag tikken; afvinken ¦ نقر يوم؛ وضع علامة
+Done before the next read. ¦ Klaar voor het volgende lezen. ¦ تنتهي قبل القراءة التالية.
+Edge swipe ¦ Veeg vanaf de rand ¦ سحب من الحافة
+Every screen motion ¦ Elke beweging per scherm ¦ كل حركة على كل شاشة
+Fade ¦ Vervagen ¦ تلاشٍ
+Fade 150 ms ¦ Vervagen 150 ms ¦ تلاشٍ ⁦150 ms⁩
+Fade through, indicator expands ¦ Doorvervagen, indicator groeit ¦ تلاشٍ عابر، ويتّسع المؤشر
+Fade; sharp at once ¦ Vervagen; meteen scherp ¦ تلاشٍ؛ واضح فورًا
+Fade; strike shown ¦ Vervagen; doorhaling zichtbaar ¦ تلاشٍ؛ الشطب ظاهر
+FirstRun ¦ Eerste start ¦ التشغيل الأول
+Import running; done ¦ Import loopt; klaar ¦ الاستيراد جارٍ؛ انتهى
+Instant; tray jumps ¦ Meteen; bak springt ¦ فوري؛ يقفز الدرج
+Jump; colour fade ¦ Sprong; kleur vervaagt ¦ قفزة؛ تلاشي اللون
+Kind pill, tile to page, first frame on tiles ¦ Soortpil, tegel naar pagina, eerste beeld op tegels ¦ حبة النوع، ومن المربع إلى الصفحة، والإطار الأول على المربعات
+More (Extras) ¦ Meer (Extra's) ¦ المزيد (الإضافات)
+Motion map ¦ Bewegingskaart ¦ خريطة الحركة
+New result ¦ Nieuw resultaat ¦ نتيجة جديدة
+No follow; fade after release ¦ Volgt niet; vervagen na loslaten ¦ لا يتبع؛ تلاشٍ بعد الإفلات
+No move is longer than 500 ms, except the ink mark. ¦ Geen beweging duurt langer dan 500 ms, behalve de inktlijn. ¦ لا تتجاوز أي حركة ⁦500 ms⁩، باستثناء خط الحبر.
+No overshoot on content. ¦ Geen doorschieten op inhoud. ¦ لا تجاوز على المحتوى.
+Notebook, PDF, ePub, Slides, Scan ¦ Schrift, pdf, ePub, Dia's, Scan ¦ الدفتر، PDF، ePub، الشرائح، المسح
+Notes (Library) ¦ Notities (bibliotheek) ¦ الملاحظات (المكتبة)
+Nothing moves on the page while reading or writing ¦ Niets beweegt op de pagina tijdens lezen of schrijven ¦ لا يتحرك شيء على الصفحة أثناء القراءة أو الكتابة
+Nothing on a page moves while it is read or written on. ¦ Niets op een pagina beweegt terwijl erop gelezen of geschreven wordt. ¦ لا يتحرك شيء على الصفحة ما دامت تُقرأ أو يُكتب عليها.
+One light. ¦ Eén licht. ¦ ضوء واحد.
+One thing at a time. ¦ Eén ding tegelijk. ¦ شيء واحد في كل مرة.
+Only controls (tray, FAB menu) use expressive springs; content uses the standard ones. ¦ Alleen bedieningselementen (bak, FAB-menu) gebruiken expressieve veren; inhoud gebruikt de standaardveren. ¦ أدوات التحكم وحدها (الدرج وقائمة FAB) تستخدم النوابض التعبيرية، والمحتوى يستخدم القياسية.
+Open and close ¦ Openen en sluiten ¦ فتح وإغلاق
+Page number rolls; pen tray springs to its dock ¦ Paginanummer rolt; pennenbak veert naar zijn plek ¦ يتدحرج رقم الصفحة، ويرتدّ درج الأقلام إلى موضعه
+Page turn; tray drag ¦ Bladzijde omslaan; bak slepen ¦ قلب الصفحة؛ سحب الدرج
+Pages stay still. ¦ Pagina's staan stil. ¦ الصفحات ثابتة.
+Phone boards. Tablet boards add rows here. ¦ Telefoonborden. Tabletborden voegen hier rijen toe. ¦ لوحات الهاتف. تضيف لوحات الجهاز اللوحي صفوفًا هنا.
+Place ¦ Plek ¦ المكان
+Progress text swaps, result reveals ¦ Voortgangstekst wisselt, resultaat verschijnt ¦ يتبدّل نص التقدّم، وتظهر النتيجة
+Push to a sub-screen, back ¦ Naar een subscherm, terug ¦ الانتقال إلى شاشة فرعية، والرجوع
+Query settles; tab ¦ Zoekvraag staat; tabblad ¦ استقرار البحث؛ علامة تبويب
+Reading and writing surfaces ¦ Lees- en schrijfvlakken ¦ أسطح القراءة والكتابة
+Record; Pause ¦ Opnemen; Pauzeren ¦ تسجيل؛ إيقاف مؤقت
+Recording orb (level, breathe when paused), timer digits roll ¦ Opnamebol (niveau, ademt bij pauze), cijfers van de timer rollen ¦ كرة التسجيل (المستوى، وتتنفس عند الإيقاف المؤقت)، وتتدحرج أرقام المؤقّت
+Restored trash row folds, Undo brings it back ¦ Teruggezette rij in de prullenbak vouwt weg, Ongedaan maken haalt haar terug ¦ ينطوي صف المهملات المستعاد، و«تراجع» يعيده
+Result swaps in ¦ Resultaat wisselt in ¦ تتبدّل النتيجة
+Results stagger, count roll, tab underline ¦ Resultaten na elkaar, aantal rolt, onderstreping van het tabblad ¦ النتائج متتابعة، ويتدحرج العدد، وخط علامة التبويب
+Row leaves at once ¦ Rij gaat meteen weg ¦ يغادر الصف فورًا
+Row or button; back button or gesture ¦ Rij of knop; terugknop of gebaar ¦ صف أو زر؛ زر الرجوع أو الإيماءة
+Sheets, dialogs, menus ¦ Bladen, dialoogvensters, menu's ¦ الأوراق ومربعات الحوار والقوائم
+Show answer; rate ¦ Antwoord tonen; beoordelen ¦ إظهار الإجابة؛ التقييم
+Shown at once ¦ Meteen zichtbaar ¦ يظهر فورًا
+Snackbar stack and Undo ¦ Snackbarstapel en Ongedaan maken ¦ تكدّس الإشعارات القصيرة و«تراجع»
+Spring ¦ Veer ¦ النابض
+Status swap, glow breathes while syncing, state pill ¦ Status wisselt, gloed ademt tijdens synchroniseren, statuspil ¦ تبدّل الحالة، ويتنفس التوهّج أثناء المزامنة، وحبة الحالة
+Step pages along the axis, promises stagger, pen line written ¦ Stappagina's langs de as, beloftes na elkaar, penlijn geschreven ¦ صفحات الخطوات على المحور، والوعود متتابعة، وخط القلم يُكتب
+Still glow ¦ Stilstaande gloed ¦ توهّج ساكن
+Still glow; digits change ¦ Stilstaande gloed; cijfers wisselen ¦ توهّج ساكن؛ الأرقام تتغيّر
+Strike from the reading start, fold, Undo ¦ Doorhalen vanaf het leesbegin, wegvouwen, Ongedaan maken ¦ شطب من بداية القراءة، وانطواء، و«تراجع»
+Sync now; state change ¦ Nu synchroniseren; statuswissel ¦ المزامنة الآن؛ تغيّر الحالة
+Tap a place ¦ Tik op een plek ¦ انقر مكانًا
+The blue glow appears only where something is live: recording, syncing, AI working. ¦ De blauwe gloed verschijnt alleen waar iets bezig is: opnemen, synchroniseren, AI aan het werk. ¦ لا يظهر التوهّج الأزرق إلا حيث يجري شيء الآن: التسجيل أو المزامنة أو عمل الذكاء الاصطناعي.
+Theme card; row ¦ Themakaart; rij ¦ بطاقة السمة؛ صف
+Theme cards crossfade, rows push ¦ Themakaarten vervagen in elkaar, rijen schuiven door ¦ تتلاشى بطاقات السمة بعضها في بعض، وتنتقل الصفوف
+Theme crossfade ¦ Thema vervaagt in elkaar ¦ تلاشي السمة المتقاطع
+Theme or look change ¦ Thema of stijl wijzigt ¦ تغيير السمة أو المظهر
+Tick ¦ Afvinken ¦ وضع علامة
+Tokens ¦ Tokens ¦ الرموز
+Week pill slides, day title swaps, open-task count rolls, task strike ¦ Weekpil schuift, dagtitel wisselt, aantal open taken rolt, taak doorgehaald ¦ تنزلق حبة الأسبوع، ويتبدّل عنوان اليوم، ويتدحرج عدد المهام المفتوحة، وتُشطب المهمة
+What moves ¦ Wat beweegt ¦ ما يتحرك
+What moves on each screen, what starts it, its token and what happens when animations are removed. ¦ Wat er op elk scherm beweegt, wat het start, het token en wat er gebeurt als animaties uit staan. ¦ ما يتحرك على كل شاشة، وما يطلقه، ورمزه، وما يحدث عند إزالة الحركات.
+Written line; fade ¦ Geschreven lijn; vervagen ¦ خط مكتوب؛ تلاشٍ
+Sliding selection ¦ Schuivende selectie ¦ التحديد المنزلق
+A number that changes rolls: up when it grows, down when it shrinks. Only the digits move; the label stays. ¦ Een getal dat verandert rolt: omhoog als het groeit, omlaag als het krimpt. Alleen de cijfers bewegen; het label blijft staan. ¦ الرقم الذي يتغيّر يتدحرج: إلى الأعلى حين يزيد وإلى الأسفل حين ينقص. تتحرك الأرقام وحدها ويبقى الوصف ثابتًا.
+Cards due ¦ Kaarten te doen ¦ البطاقات المستحقة
+Digits stay in their order; Arabic-Indic digits roll the same way. ¦ Cijfers houden hun volgorde; Arabisch-Indische cijfers rollen op dezelfde manier. ¦ تحتفظ الأرقام بترتيبها، والأرقام العربية الهندية تتدحرج بالطريقة نفسها.
+Notebook, PDF, ePub and Slides page numbers; Scan page count; Today open tasks; Search counts; Import progress; Voice timer. ¦ Paginanummers in schrift, pdf, ePub en Dia's; aantal pagina's in Scan; open taken in Vandaag; aantallen in Zoeken; voortgang van import; timer in Spraak. ¦ أرقام الصفحات في الدفتر وPDF وePub والشرائح؛ وعدد صفحات المسح؛ والمهام المفتوحة في «اليوم»؛ وأعداد البحث؛ وتقدّم الاستيراد؛ ومؤقّت الصوت.
+Number roll ¦ Rollend getal ¦ الرقم المتدحرج
+Page turn, a count that changes (cards due, results, items imported), timers. ¦ Bladzijde omslaan, een aantal dat verandert (kaarten te doen, resultaten, geïmporteerde items), timers. ¦ قلب الصفحة، وعدد يتغيّر (البطاقات المستحقة، والنتائج، والعناصر المستوردة)، والمؤقّتات.
+Review one ¦ Eén herhalen ¦ راجع واحدة
+The number changes with a 150 ms fade. ¦ Het getal wisselt met vervagen van 150 ms. ¦ يتغيّر الرقم بتلاشٍ خلال ⁦150 ms⁩.
+A 150 ms crossfade from the grid to the page. ¦ Een overgang van 150 ms van het raster naar de pagina. ¦ تلاشٍ متقاطع خلال ⁦150 ms⁩ من الشبكة إلى الصفحة.
+Library (tile to page overlay), Today, Search results, Settings rows (shared axis instead). ¦ Bibliotheek (tegel naar paginalaag), Vandaag, zoekresultaten, rijen in Instellingen (daar gedeelde as). ¦ المكتبة (من المربع إلى طبقة الصفحة)، و«اليوم»، ونتائج البحث، وصفوف الإعدادات (المحور المشترك بدلًا منها).
+Nothing to mirror: the page grows from where the tile is. ¦ Niets te spiegelen: de pagina groeit vanaf de plek van de tegel. ¦ لا شيء ينعكس: تكبر الصفحة من موضع المربع.
+Tap a notebook, note or PDF tile in Notes, Today or Search. ¦ Tik op een tegel van een schrift, notitie of pdf in Notities, Vandaag of Zoeken. ¦ انقر مربع دفتر أو ملاحظة أو PDF في الملاحظات أو «اليوم» أو البحث.
+The tile grows into the notebook: the page keeps its place under the finger, so it is clear what opened. ¦ De tegel groeit uit tot het schrift: de pagina blijft onder de vinger, zodat duidelijk is wat er openging. ¦ يكبر المربع حتى يصير الدفتر: تبقى الصفحة تحت الإصبع، فيتّضح ما الذي فُتح.
+Docks are logical: start is left in English and right in Arabic. Pen order follows the reading direction. ¦ Plekken zijn logisch: begin is links in het Engels en rechts in het Arabisch. De volgorde van de pennen volgt de leesrichting. ¦ المواضع منطقية: البداية يسار في الإنجليزية ويمين في العربية. وترتيب الأقلام يتبع اتجاه القراءة.
+Drag the grip, tap Collapse, change sides. ¦ Sleep aan de greep, tik op Inklappen, wissel van kant. ¦ اسحب المقبض، أو انقر «طيّ»، أو غيّر الجانب.
+Drag the grip: the tray follows the finger and snaps to an edge when let go within 48 dp of it, or stays floating. Left and right are physical and do not mirror in Arabic. Replay collapses and opens it. ¦ Sleep aan de greep: de bak volgt de vinger en klikt vast aan een rand als je hem binnen 48 dp ervan loslaat, of blijft zweven. Links en rechts zijn echte kanten en spiegelen niet in het Arabisch. Opnieuw klapt hem in en weer open. ¦ اسحب المقبض: يتبع الدرج الإصبع ويثبت على حافة إذا أُفلت على بُعد 48 dp منها، أو يبقى عائمًا. اليسار واليمين جهتان فعليتان ولا تنعكسان في العربية. «إعادة التشغيل» تطويه ثم تفتحه.
+Notebook, PDF, Whiteboard, Math, ePub. ¦ Schrift, pdf, Whiteboard, Wiskunde, ePub. ¦ الدفتر، PDF، السبورة، الرياضيات، ePub.
+The tray already springs between docks (kit/shell.js trayDock). This board shows that motion; it was checked, not rebuilt. ¦ De bak veert al tussen zijn plekken (kit/shell.js trayDock). Dit bord toont die beweging; ze is nagekeken, niet opnieuw gebouwd. ¦ الدرج يرتدّ بين مواضعه أصلًا (kit/shell.js trayDock). تعرض هذه اللوحة تلك الحركة؛ فُحصت ولم يُعَد بناؤها.
+The tray jumps to the dock it lands on; collapse and open fade 150 ms. ¦ De bak springt naar de plek waar hij landt; in- en uitklappen vervagen in 150 ms. ¦ يقفز الدرج إلى الموضع الذي يصل إليه، ويتلاشى الطيّ والفتح خلال ⁦150 ms⁩.
+The tray jumps; no shadow while dragging. ¦ De bak springt; geen schaduw tijdens slepen. ¦ يقفز الدرج، ولا ظل أثناء السحب.
+Back jumps after release. ¦ Terug springt na loslaten. ¦ يقفز الرجوع بعد الإفلات.
+Drag from the start edge of the phone (the blue mark). Replay plays a swipe that commits. ¦ Sleep vanaf de beginrand van de telefoon (het blauwe streepje). Opnieuw speelt een veeg af die doorzet. ¦ اسحب من حافة البداية في الهاتف (العلامة الزرقاء). «إعادة التشغيل» تعرض سحبًا يكتمل.
+Every pushed screen on phone (Places), Library page overlay, Read boards. ¦ Elk geopend subscherm op de telefoon (Plekken), paginalaag in de bibliotheek, Lees-borden. ¦ كل شاشة فرعية على الهاتف (الأماكن)، وطبقة الصفحة في المكتبة، ولوحات القراءة.
+Peek 50 % ¦ Gluren 50 % ¦ إطلالة ⁦50 %⁩
+Swiping in from the edge shows where back goes before it happens: the page shrinks toward the far side, its corners round and the screen behind appears. Let go early and it springs back. ¦ Vegen vanaf de rand laat zien waar terug heen gaat voordat het gebeurt: de pagina krimpt naar de andere kant, de hoeken worden rond en het scherm erachter verschijnt. Laat je vroeg los, dan veert ze terug. ¦ السحب من الحافة يبيّن إلى أين يعود الرجوع قبل حدوثه: تصغر الصفحة نحو الجانب البعيد، وتستدير زواياها، وتظهر الشاشة التي خلفها. وإن أفلتّ مبكرًا ترتدّ.
+The page does not move with the finger; back crossfades 150 ms after release. ¦ De pagina beweegt niet mee met de vinger; terug vervaagt in 150 ms na loslaten. ¦ لا تتحرك الصفحة مع الإصبع، ويتلاشى الرجوع خلال ⁦150 ms⁩ بعد الإفلات.
+The swipe works from both edges; the page moves away from the edge it came from, and the back arrow points right. ¦ De veeg werkt vanaf beide randen; de pagina gaat weg van de rand waar de veeg begon, en de terugpijl wijst naar rechts. ¦ يعمل السحب من الحافتين؛ تبتعد الصفحة عن الحافة التي بدأ منها، ويشير سهم الرجوع إلى اليمين.
+The system back gesture from either edge, or the back button. ¦ Het terug-gebaar van het systeem vanaf een van beide randen, of de terugknop. ¦ إيماءة الرجوع في النظام من أي حافة، أو زر الرجوع.
+No glow; the timer updates once a second. ¦ Geen gloed; de timer werkt één keer per seconde bij. ¦ بلا توهّج، ويتحدّث المؤقّت مرة كل ثانية.
+Nothing mirrors: the timer stays left to right (digits), the controls keep their order around Stop. ¦ Niets spiegelt: de timer blijft van links naar rechts (cijfers), de knoppen houden hun volgorde rond Stop. ¦ لا شيء ينعكس: يبقى المؤقّت من اليسار إلى اليمين (أرقام)، وتحتفظ الأزرار بترتيبها حول «إيقاف».
+Phone microphone ¦ Microfoon van de telefoon ¦ ميكروفون الهاتف
+Record (hold the microphone in a conversation), Pause, Stop. ¦ Opnemen (houd de microfoon ingedrukt in een gesprek), Pauzeren, Stoppen. ¦ التسجيل (اضغط مطوّلًا على الميكروفون في محادثة)، والإيقاف المؤقت، والإيقاف.
+The glow holds still at 70 %; digits change without rolling. ¦ De gloed blijft stil op 70 %; cijfers wisselen zonder te rollen. ¦ يثبت التوهّج عند ⁦70 %⁩، وتتغيّر الأرقام بلا تدحرج.
+The one blue light of Voice: it follows the input level while recording, breathes slowly when paused and settles when the recording is saved. The digits of the timer roll one by one. ¦ Het ene blauwe licht van Spraak: het volgt het geluidsniveau tijdens opnemen, ademt langzaam bij pauze en komt tot rust als de opname is bewaard. De cijfers van de timer rollen één voor één. ¦ الضوء الأزرق الوحيد في «الصوت»: يتبع مستوى الصوت أثناء التسجيل، ويتنفس ببطء عند الإيقاف المؤقت، ويهدأ عند حفظ التسجيل. وتتدحرج أرقام المؤقّت واحدًا واحدًا.
+Voice recorder (phone and tablet); the paused glow also marks the notification. ¦ Spraakrecorder (telefoon en tablet); de gloed bij pauze markeert ook de melding. ¦ مسجّل الصوت (الهاتف والجهاز اللوحي)، والتوهّج عند الإيقاف المؤقت يميّز الإشعار أيضًا.
+Results and count appear at once with a 150 ms fade; the underline jumps. ¦ Resultaten en aantal verschijnen meteen met vervagen van 150 ms; de onderstreping springt. ¦ تظهر النتائج والعدد فورًا بتلاشٍ خلال ⁦150 ms⁩، ويقفز الخط السفلي.
+Results arrive top to bottom, sharpening as they land; the count rolls to the new number and the tab underline slides to the source you picked. ¦ Resultaten komen van boven naar beneden en worden scherp als ze landen; het aantal rolt naar het nieuwe getal en de onderstreping schuift naar de bron die je koos. ¦ تصل النتائج من الأعلى إلى الأسفل وتتّضح حين تستقر؛ ويتدحرج العدد إلى الرقم الجديد، وينزلق خط علامة التبويب إلى المصدر الذي اخترته.
+Search (phone and tablet), Library filters, Today search. ¦ Zoeken (telefoon en tablet), filters in de bibliotheek, zoeken in Vandaag. ¦ البحث (الهاتف والجهاز اللوحي)، ومرشّحات المكتبة، والبحث في «اليوم».
+Tabs run right to left and the underline slides the other way; the list order is the same. ¦ Tabbladen lopen van rechts naar links en de onderstreping schuift de andere kant op; de volgorde van de lijst blijft gelijk. ¦ تمتد علامات التبويب من اليمين إلى اليسار وينزلق الخط في الاتجاه الآخر، ويبقى ترتيب القائمة كما هو.
+Typing settles (300 ms after the last key), a source tab, a filter. ¦ Typen staat stil (300 ms na de laatste toets), een brontabblad, een filter. ¦ توقّف الكتابة (⁦300 ms⁩ بعد آخر مفتاح)، أو علامة تبويب مصدر، أو مرشّح.
+Library kind chips, Search tabs and filters, Today week strip, Tasks lists, Settings choices, FirstRun. ¦ Soortchips in de bibliotheek, tabbladen en filters in Zoeken, weekstrook in Vandaag, lijsten in Taken, keuzes in Instellingen, Eerste start. ¦ شرائح الأنواع في المكتبة، وعلامات التبويب والمرشّحات في البحث، وشريط الأسبوع في «اليوم»، وقوائم المهام، وخيارات الإعدادات، والتشغيل الأول.
+One-of-many row ([data-pill]) ¦ Rij met één keuze uit meer ([data-pill]) ¦ صف لاختيار واحد من عدة ([data-pill])
+Rows run right to left; the mark slides the other way. ¦ Rijen lopen van rechts naar links; de markering schuift de andere kant op. ¦ تمتد الصفوف من اليمين إلى اليسار، وتنزلق العلامة في الاتجاه الآخر.
+Tabs: the underline slides ¦ Tabbladen: de onderstreping schuift ¦ علامات التبويب: ينزلق الخط السفلي
+Tap a chip, a tab or a segment. ¦ Tik op een chip, een tabblad of een segment. ¦ انقر شريحة أو علامة تبويب أو جزءًا.
+The mark appears on the new choice; colours fade 150 ms. ¦ De markering verschijnt op de nieuwe keuze; kleuren vervagen in 150 ms. ¦ تظهر العلامة على الاختيار الجديد، وتتلاشى الألوان خلال ⁦150 ms⁩.
+The selected item turns black at once. ¦ Het gekozen item wordt meteen zwart. ¦ يصير العنصر المحدد أسود فورًا.
+When one of many is picked, its mark slides from the old choice to the new one, so the eye follows the change. Chips, tabs and segmented rows use the same rule. ¦ Als er één uit meer gekozen wordt, schuift de markering van de oude keuze naar de nieuwe, zodat het oog de wissel volgt. Chips, tabbladen en gesegmenteerde rijen volgen dezelfde regel. ¦ حين يُختار واحد من عدة تنزلق علامته من الاختيار القديم إلى الجديد، فتتبع العين التغيير. الشرائح وعلامات التبويب والصفوف المقسّمة تتبع القاعدة نفسها.
+A sheet rises from the bottom edge, a dialog grows a little in place, a menu grows from its button. The page behind stays still. ¦ Een blad komt op vanaf de onderrand, een dialoogvenster groeit een beetje op zijn plek, een menu groeit uit zijn knop. De pagina erachter staat stil. ¦ تصعد الورقة من الحافة السفلية، ويكبر مربع الحوار قليلًا في مكانه، وتنمو القائمة من زرّها. وتبقى الصفحة خلفها ثابتة.
+Closed ¦ Gesloten ¦ مغلق
+Every place: Paper and Share sheets, delete dialogs, overflow menus, the FAB menu. ¦ Elke plek: bladen voor Papier en Delen, verwijderdialogen, overloopmenu's, het FAB-menu. ¦ كل مكان: ورقتا «الورق» و«المشاركة»، ومربعات حوار الحذف، وقوائم المزيد، وقائمة FAB.
+Lecture 14 stays in Trash for 30 days. ¦ Lecture 14 blijft 30 dagen in de prullenbak. ¦ يبقى Lecture 14 في المهملات ⁦30⁩ يومًا.
+Menu ¦ Menu ¦ القائمة
+Menus grow from the top end corner, so top right in English and top left in Arabic. A side sheet comes in from the end. ¦ Menu's groeien uit de bovenste eindhoek, dus rechtsboven in het Engels en linksboven in het Arabisch. Een zijblad komt van het einde. ¦ تنمو القوائم من زاوية النهاية العليا، أي أعلى اليمين في الإنجليزية وأعلى اليسار في العربية. وتدخل الورقة الجانبية من النهاية.
+Move to Trash? ¦ Naar de prullenbak? ¦ نقل إلى المهملات؟
+Paper, Share, Export, More, any confirm. ¦ Papier, Delen, Exporteren, Meer, elke bevestiging. ¦ الورق، والمشاركة، والتصدير، والمزيد، وأي تأكيد.
+Sheet, dialog and menu fade in 150 ms; nothing slides. ¦ Blad, dialoogvenster en menu vervagen in 150 ms; niets schuift. ¦ تظهر الورقة ومربع الحوار والقائمة بتلاشٍ خلال ⁦150 ms⁩، ولا ينزلق شيء.
+Sheets, dialogs and menus ¦ Bladen, dialoogvensters en menu's ¦ الأوراق ومربعات الحوار والقوائم
+Book the trap for Thursday ¦ De val voor donderdag boeken ¦ حجز المصيدة ليوم الخميس
+Email Lena the plots ¦ Lena de grafieken mailen ¦ إرسال الرسوم إلى Lena
+Strike-through and undo ¦ Doorhalen en ongedaan maken ¦ الشطب والتراجع
+Tasks, Today open tasks, Markdown checklists, Notebook task marks. ¦ Taken, open taken in Vandaag, checklists in Markdown, taaktekens in schriften. ¦ المهام، والمهام المفتوحة في «اليوم»، وقوائم Markdown، وعلامات المهام في الدفتر.
+The line and the half tone appear at once; the row leaves without folding. ¦ De lijn en de halve tint verschijnen meteen; de rij gaat weg zonder te vouwen. ¦ يظهر الخط ونصف الدرجة فورًا، ويغادر الصف بلا انطواء.
+The line draws from the right. ¦ De lijn wordt van rechts getrokken. ¦ يُرسم الخط من اليمين.
+Tick a task or a checklist item. ¦ Vink een taak of checklistitem af. ¦ ضع علامة على مهمة أو عنصر في قائمة.
+Ticking a task draws a line through it from where reading starts, the row fades to half, then folds away. Undo brings it back where it was. ¦ Een taak afvinken trekt er een lijn door vanaf waar het lezen begint, de rij vervaagt tot de helft en vouwt dan weg. Ongedaan maken zet haar terug waar ze stond. ¦ وضع علامة على مهمة يرسم خطًا عليها من حيث تبدأ القراءة، ويخفت الصف إلى النصف ثم ينطوي. و«تراجع» يعيدها إلى مكانها.
+Sync and devices hero, the Library sync chip, Today status. ¦ Kopkaart van Synchronisatie en apparaten, de synchronisatiechip in de bibliotheek, status in Vandaag. ¦ البطاقة الرئيسية في المزامنة والأجهزة، وشريحة المزامنة في المكتبة، والحالة في «اليوم».
+Sync now, a change saved, the network coming back. ¦ Nu synchroniseren, een bewaarde wijziging, het netwerk dat terugkomt. ¦ المزامنة الآن، أو حفظ تغيير، أو عودة الشبكة.
+Text and icon mirror with the layout; the glow is round and does not move. ¦ Tekst en pictogram spiegelen met de indeling mee; de gloed is rond en beweegt niet. ¦ ينعكس النص والرمز مع التخطيط، والتوهّج دائري لا يتحرك.
+The line changes with a 150 ms fade; the glow holds still. ¦ De regel wisselt met vervagen van 150 ms; de gloed staat stil. ¦ يتغيّر السطر بتلاشٍ خلال ⁦150 ms⁩، ويثبت التوهّج.
+The server is full. Nothing was lost. ¦ De server is vol. Er is niets verloren. ¦ الخادم ممتلئ. لم يضِع شيء.
+The status line swaps in place. While changes go out the card glows and breathes; when it is done the glow settles. No spinner moves anywhere else. ¦ De statusregel wisselt op zijn plek. Terwijl wijzigingen uitgaan gloeit en ademt de kaart; als het klaar is komt de gloed tot rust. Nergens anders draait iets. ¦ يتبدّل سطر الحالة في مكانه. وبينما تخرج التغييرات تتوهّج البطاقة وتتنفس، وحين ينتهي الأمر يهدأ التوهّج. لا مؤشر يدور في أي مكان آخر.
+They go out when you are back online. ¦ Ze gaan uit zodra je weer online bent. ¦ تخرج حين تعود إلى الاتصال.
+Navigation bar (phone), rail and drawer (tablet): Today, Notes, Study, Tasks, Voice. ¦ Navigatiebalk (telefoon), rail en lade (tablet): Vandaag, Notities, Studie, Taken, Spraak. ¦ شريط التنقل (الهاتف)، والشريط الجانبي والدرج (الجهاز اللوحي): اليوم، الملاحظات، الدراسة، المهام، الصوت.
+Switching places ¦ Van plek wisselen ¦ التنقل بين الأماكن
+Tap a place in the navigation bar, rail or drawer. ¦ Tik op een plek in de navigatiebalk, rail of lade. ¦ انقر مكانًا في شريط التنقل أو الشريط الجانبي أو الدرج.
+The bar runs right to left; the fade has no direction. ¦ De balk loopt van rechts naar links; het vervagen heeft geen richting. ¦ يمتد الشريط من اليمين إلى اليسار، والتلاشي بلا اتجاه.
+The navigation bar switches places with a fade through: the old place fades out, the new one fades in and grows slightly. The active indicator expands from its centre. Pushed screens use the shared axis instead (see Predictive back). ¦ De navigatiebalk wisselt van plek met doorvervagen: de oude plek vervaagt, de nieuwe komt op en groeit iets. De actieve indicator groeit vanuit zijn midden. Geopende subschermen gebruiken in plaats daarvan de gedeelde as (zie Voorspellend terug). ¦ يبدّل شريط التنقل الأماكن بتلاشٍ عابر: يتلاشى المكان القديم، ويظهر الجديد ويكبر قليلًا. ويتّسع المؤشر النشط من وسطه. أما الشاشات الفرعية فتستخدم المحور المشترك (انظر الرجوع التنبّئي).
+The new place appears with a 150 ms fade; the indicator does not expand. ¦ De nieuwe plek verschijnt met vervagen van 150 ms; de indicator groeit niet. ¦ يظهر المكان الجديد بتلاشٍ خلال ⁦150 ms⁩، ولا يتّسع المؤشر.
+Colours change at once. ¦ Kleuren wisselen meteen. ¦ تتغيّر الألوان فورًا.
+Light, dark and automatic crossfade the colours of the whole window once. Nothing moves; ink colours stay what they are. ¦ Licht, donker en automatisch laten de kleuren van het hele venster één keer in elkaar overvloeien. Niets beweegt; inktkleuren blijven zoals ze zijn. ¦ الفاتح والداكن والتلقائي تمزج ألوان النافذة كلها مرة واحدة. لا شيء يتحرك، وتبقى ألوان الحبر كما هي.
+One full refresh after the change. ¦ Eén volledige verversing na de wissel. ¦ تحديث كامل واحد بعد التغيير.
+Settings › Appearance (theme cards), Warm paper and Dynamic colour looks. ¦ Instellingen › Weergave (themakaarten), de stijlen Warm papier en Dynamische kleur. ¦ الإعدادات › المظهر (بطاقات السمة)، ومظهرا «الورق الدافئ» و«اللون الديناميكي».
+Settings, Appearance; the system switching at sunset in Automatic. ¦ Instellingen, Weergave; het systeem dat bij zonsondergang wisselt in Automatisch. ¦ الإعدادات، المظهر؛ وتبديل النظام عند الغروب في الوضع التلقائي.
+Any action with a result or Undo: archive, move, delete, task done. ¦ Elke actie met een resultaat of Ongedaan maken: archiveren, verplaatsen, verwijderen, taak klaar. ¦ أي إجراء له نتيجة أو «تراجع»: الأرشفة، والنقل، والحذف، وإنجاز مهمة.
+Every place with Undo; Read boards use the same stack. ¦ Elke plek met Ongedaan maken; Lees-borden gebruiken dezelfde stapel. ¦ كل مكان فيه «تراجع»، ولوحات القراءة تستخدم التكديس نفسه.
+One snackbar at a time. A new message does not stack a second bar: the old one steps back and fades, the text swaps in place, and Undo always acts on the newest. ¦ Eén snackbar tegelijk. Een nieuw bericht stapelt geen tweede balk: de oude stapt terug en vervaagt, de tekst wisselt op zijn plek en Ongedaan maken werkt altijd op de nieuwste. ¦ إشعار قصير واحد في كل مرة. الرسالة الجديدة لا تضيف شريطًا ثانيًا: يتراجع القديم ويتلاشى، ويتبدّل النص في مكانه، و«تراجع» يعمل دائمًا على الأحدث.
+Snackbar stack ¦ Snackbarstapel ¦ تكدّس الإشعارات القصيرة
+The bar is replaced at once with a 150 ms fade. ¦ De balk wordt meteen vervangen met vervagen van 150 ms. ¦ يُستبدل الشريط فورًا بتلاشٍ خلال ⁦150 ms⁩.
+Undo sits at the end, so on the left in Arabic. ¦ Ongedaan maken staat aan het einde, dus links in het Arabisch. ¦ يقع «تراجع» في النهاية، أي على اليسار في العربية.
+Switch the language in the header: these are the kit controls the screens use. In Arabic they mirror. The pen tray does not: it follows the writing hand, so left stays left. ¦ Wissel de taal in de kop: dit zijn de kitbedieningen die de schermen gebruiken. In het Arabisch spiegelen ze. De pennenbak niet: die volgt de schrijfhand, dus links blijft links. ¦ بدّل اللغة من الترويسة: هذه عناصر التحكم التي تستخدمها الشاشات. في العربية تنعكس. أما درج الأقلام فلا: إنه يتبع اليد الكاتبة، فيبقى اليسار يسارًا.

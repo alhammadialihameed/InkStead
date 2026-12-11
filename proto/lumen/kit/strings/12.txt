@@ -1,0 +1,13 @@
+# RTL quality pass (10 Dec): Arabic corrections only; English and Dutch cells repeat the earlier rows unchanged.
+# Weekdays in lists and meta lines are full names (Apple style); the week strip and charts use wd1: one-letter rows (g1.txt).
+Mon ¦ ma ¦ الإثنين
+Tue ¦ di ¦ الثلاثاء
+Wed ¦ wo ¦ الأربعاء
+Thu ¦ do ¦ الخميس
+Fri ¦ vr ¦ الجمعة
+Sat ¦ za ¦ السبت
+Sun ¦ zo ¦ الأحد
+Make cards from a note ¦ Maak kaarten van een notitie ¦ من ملاحظة
+Write ¦ Schrijf ¦ قلم
+Type ¦ Typ ¦ كتابة
+days ¦ dagen ¦ يومًا

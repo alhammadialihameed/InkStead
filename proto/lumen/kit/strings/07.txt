@@ -1,0 +1,91 @@
+# Templates: text with values. {0}, {1} stand for the values in the order they appear in English.
+Reading {0} notes on this iPad… ¦ {0} notities lezen op deze iPad… ¦ قراءة {0} ملاحظة على هذا الـ iPad…
+Reading {0} notes on this iPhone… ¦ {0} notities lezen op deze iPhone… ¦ قراءة {0} ملاحظة على هذا الـ iPhone…
+Recording {0} ¦ Opname {0} ¦ التسجيل {0}
+Notes changed after {0} move to Trash. ¦ Notities die na {0} zijn gewijzigd, gaan naar de prullenmand. ¦ تنتقل الملاحظات التي تغيّرت بعد {0} إلى سلة المهملات.
+Tip {0} of 6 ¦ Tip {0} van 6 ¦ النصيحة {0} من 6
+Open “{0}” ¦ Open “{0}” ¦ فتح «{0}»
+Backup from {0} ¦ Reservekopie van {0} ¦ نسخة احتياطية من {0}
+{0} items are deleted for good on all your devices. ¦ {0} onderdelen worden definitief verwijderd op al je apparaten. ¦ ستُحذف {0} عناصر نهائيًا من كل أجهزتك.
+Every note with {0} is updated, in the files too. ¦ Elke notitie met {0} wordt bijgewerkt, ook in de bestanden. ¦ تُحدَّث كل ملاحظة فيها {0}، وفي الملفات أيضًا.
+Importing in the background · {0} ¦ Importeren op de achtergrond · {0} ¦ الاستيراد في الخلفية · {0}
+Linked mentions · {0} ¦ Gekoppelde vermeldingen · {0} ¦ الإشارات المرتبطة · {0}
+Unlinked mentions · {0} ¦ Niet-gekoppelde vermeldingen · {0} ¦ الإشارات غير المرتبطة · {0}
+Linked mentions ({0}) ¦ Gekoppelde vermeldingen ({0}) ¦ الإشارات المرتبطة ({0})
+Unlinked mentions ({0}) ¦ Niet-gekoppelde vermeldingen ({0}) ¦ الإشارات غير المرتبطة ({0})
+{0} linked · {1} unlinked ¦ {0} gekoppeld · {1} niet gekoppeld ¦ {0} مرتبطة · {1} غير مرتبطة
+{0} is replaced by the tag you pick, in every note. ¦ {0} wordt in elke notitie vervangen door de tag die je kiest. ¦ يُستبدل {0} بالوسم الذي تختاره في كل ملاحظة.
+Today’s note is named “{0}”. ¦ De notitie van vandaag heet “{0}”. ¦ اسم ملاحظة اليوم «{0}».
+No {0} in All notes yet. ¦ Nog geen {0} in Alle notities. ¦ لا يوجد {0} في كل الملاحظات بعد.
+{0} selected ¦ {0} geselecteerd ¦ {0} محددة
+Open “{0}” as ¦ Open “{0}” als ¦ فتح «{0}» كـ
+Page 3 · {0} ¦ Pagina 3 · {0} ¦ الصفحة 3 · {0}
+Move {0} items to Trash? ¦ {0} onderdelen naar de prullenmand verplaatsen? ¦ نقل {0} عناصر إلى سلة المهملات؟
+Left side {0} of the width ¦ Linkerkant {0} van de breedte ¦ الجانب الأيسر {0} من العرض
+Page 3 goes back to {0}. The current page stays in the history, and the change syncs like any edit. ¦ Pagina 3 gaat terug naar {0}. De huidige pagina blijft in de geschiedenis en de wijziging synchroniseert zoals elke bewerking. ¦ تعود الصفحة 3 إلى {0}. تبقى الصفحة الحالية في السجل، ويُزامَن التغيير مثل أي تعديل.
+24 pages · text you can search · into {0} ¦ 24 pagina's · doorzoekbare tekst · naar {0} ¦ 24 صفحة · نص قابل للبحث · إلى {0}
+Drop to add to {0} ¦ Zet neer om toe te voegen aan {0} ¦ أفلت للإضافة إلى {0}
+Editor: {0} ¦ Editor: {0} ¦ المحرر: {0}
+{0} pt ¦ {0} pt ¦ {0} نقطة
+Changes against now · {0} ¦ Wijzigingen ten opzichte van nu · {0} ¦ التغييرات مقارنة بالآن · {0}
+The note goes back to {0}. The current text stays in the history, and the restore syncs to your other devices. ¦ De notitie gaat terug naar {0}. De huidige tekst blijft in de geschiedenis en het herstel synchroniseert naar je andere apparaten. ¦ تعود الملاحظة إلى {0}. يبقى النص الحالي في السجل، وتُزامَن الاستعادة مع أجهزتك الأخرى.
+Waiting to be saved ({0}) ¦ Wacht op bewaren ({0}) ¦ بانتظار الحفظ ({0})
+From “{0}”. Check the questions before you keep them. ¦ Uit “{0}”. Controleer de vragen voordat je ze bewaart. ¦ من «{0}». راجع الأسئلة قبل الاحتفاظ بها.
+The draft is saved as “{0} quiz.md” next to the note. Study lists it under Quiz. ¦ Het concept wordt bewaard als “{0} quiz.md” naast de notitie. Leren toont het onder Quiz. ¦ تُحفظ المسودة باسم «{0} quiz.md» بجانب الملاحظة. تعرضها المذاكرة تحت الاختبار.
+{0} questions · Study › Quiz › From a note ¦ {0} vragen · Leren › Quiz › Uit een notitie ¦ {0} أسئلة · المذاكرة › اختبار › من ملاحظة
+Save “{0}” as a recording ¦ Bewaar “{0}” als opname ¦ حفظ «{0}» كتسجيل
+Used whenever Listen reads {0} text. ¦ Gebruikt wanneer Luister {0} tekst voorleest. ¦ يُستخدم كلما قرأت ميزة الاستماع نصًا {0}.
+3 notes link to “{0}”. Update them to the new name? ¦ 3 notities linken naar “{0}”. Bijwerken naar de nieuwe naam? ¦ ثلاث ملاحظات ترتبط بـ «{0}». تحديثها إلى الاسم الجديد؟
+Delete “{0}”? ¦ “{0}” verwijderen? ¦ حذف «{0}»؟
+Erase all highlights · {0} ¦ Wis alle markeringen · {0} ¦ مسح كل التظليلات · {0}
+Hold to shape: {0} ¦ Vasthouden voor vorm: {0} ¦ الضغط المطوّل للتشكيل: {0}
+Drag the ruler with two fingers · {0} ¦ Sleep de liniaal met twee vingers · {0} ¦ اسحب المسطرة بإصبعين · {0}
+Pressure curve · {0} ¦ Drukcurve · {0} ¦ منحنى الضغط · {0}
+Held finger · {0} ¦ Vastgehouden vinger · {0} ¦ إصبع مثبّت · {0}
+Page {0} only. Every page keeps its own versions. ¦ Alleen pagina {0}. Elke pagina houdt eigen versies. ¦ الصفحة {0} فقط. لكل صفحة نسخها الخاصة.
+Deleted {0} ¦ {0} verwijderd ¦ حُذف {0}
+Removes all your ink on page {0}. Undo brings it back. ¦ Verwijdert al je inkt op pagina {0}. Herstel brengt hem terug. ¦ يزيل كل حبرك في الصفحة {0}. التراجع يعيده.
+Delete page {0}? ¦ Pagina {0} verwijderen? ¦ حذف الصفحة {0}؟
+38, plus {0} of yours ¦ 38, plus {0} van jou ¦ 38، و{0} من صنعك
+No results for “{0}” ¦ Geen resultaten voor “{0}” ¦ لا نتائج لـ «{0}»
+Did you mean “{0}”? ¦ Bedoelde je “{0}”? ¦ هل تقصد «{0}»؟
+{0} on the right, for ink ¦ {0} rechts, voor inkt ¦ {0} على اليمين، للحبر
+Page {0} ¦ Pagina {0} ¦ الصفحة {0}
+PAGE {0} ¦ PAGINA {0} ¦ الصفحة {0}
+{0} · drag corners to crop ¦ {0} · sleep hoeken om bij te snijden ¦ {0} · اسحب الزوايا للقص
+Saved “{0}” ¦ “{0}” bewaard ¦ حُفظ «{0}»
+Save {0} ¦ Bewaar {0} ¦ حفظ {0}
+Discard {0}? ¦ {0} weggooien? ¦ تجاهل {0}؟
+{0} mm ¦ {0} mm ¦ {0} مم
+{0} tokens ¦ {0} tokens ¦ {0} رمز
+Making {0}… ¦ {0} maken… ¦ جارٍ إنشاء {0}…
+Split: {0} ¦ Splitsen: {0} ¦ التقسيم: {0}
+Slide {0} of {1} ¦ Dia {0} van {1} ¦ الشريحة {0} من {1}
+{0} of 40 cards ¦ {0} van 40 kaarten ¦ {0} من 40 بطاقة
+{0} of 40 ¦ {0} van 40 ¦ {0} من 40
+{0} of {1} ¦ {0} van {1} ¦ {0} من {1}
+Streak of {0} days ¦ Reeks van {0} dagen ¦ سلسلة من {0} يومًا
+{0} days ¦ {0} dagen ¦ {0} يومًا
+Reviews · {0} ¦ Herhalingen · {0} ¦ المراجعات · {0}
+Organic chemistry · {0} ¦ Organic chemistry · {0} ¦ Organic chemistry · {0}
+You wrote “{0}” ¦ Je schreef “{0}” ¦ كتبت «{0}»
+Quiz · {0} · {1} of {2} ¦ Quiz · {0} · {1} van {2} ¦ اختبار · {0} · {1} من {2}
+Quiz · {0} of {1} ¦ Quiz · {0} van {1} ¦ اختبار · {0} من {1}
+Quiz · {0} ¦ Quiz · {0} ¦ اختبار · {0}
+Draft · {0} ¦ Concept · {0} ¦ مسودة · {0}
+Last sync {0} · end-to-end encrypted ¦ Laatste synchronisatie {0} · end-to-end versleuteld ¦ آخر مزامنة {0} · مشفّر من طرف إلى طرف
+Last sync {0} ¦ Laatste synchronisatie {0} ¦ آخر مزامنة {0}
+Code works for {0} ¦ Code werkt nog {0} ¦ الرمز صالح لمدة {0}
+Remove {0}? ¦ {0} verwijderen? ¦ إزالة {0}؟
+Which is word {0}? ¦ Welk is woord {0}? ¦ ما الكلمة رقم {0}؟
+todo.txt · {0} ¦ todo.txt · {0} ¦ todo.txt · {0}
+Transcribing on this device · {0} ¦ Transcriberen op dit apparaat · {0} ¦ التفريغ على هذا الجهاز · {0}
+{0} is in the transcription queue. Writing along works now. ¦ {0} staat in de transcriptiewachtrij. Meeschrijven werkt nu al. ¦ {0} في قائمة انتظار التفريغ. الكتابة بالتزامن تعمل الآن.
+Ink in {0} stops linking to its recordings. The recordings and the ink stay. ¦ Inkt in {0} is dan niet meer gekoppeld aan de opnamen. De opnamen en de inkt blijven. ¦ يتوقف ربط الحبر في {0} بتسجيلاته. تبقى التسجيلات والحبر.
+Clip {0} – 0:13 later ¦ Fragment {0} – 0:13 later ¦ المقطع {0} – بعد 0:13
+From page {0} · Ava (English) · 1× ¦ Vanaf pagina {0} · Ava (Engels) · 1× ¦ من الصفحة {0} · Ava (الإنجليزية) · 1×
+Text size {0} ¦ Tekstgrootte {0} ¦ حجم النص {0}
+Around {0} ¦ Rond {0} ¦ حول {0}
+{0} of at most 300 notes. Tags and folders filter in the full graph. ¦ {0} van maximaal 300 notities. Tags en mappen filteren in de volledige grafiek. ¦ {0} من 300 ملاحظة كحد أقصى. الوسوم والمجلدات تصفّي في المخطط الكامل.
+Live math · {0} ¦ Live rekenen · {0} ¦ الرياضيات الحية · {0}
+{0} open, from 6 notes and files ¦ {0} open, uit 6 notities en bestanden ¦ {0} مفتوحة، من 6 ملاحظات وملفات

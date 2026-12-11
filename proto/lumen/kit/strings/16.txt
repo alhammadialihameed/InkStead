@@ -1,0 +1,106 @@
+# Motion boards: caption chrome and interface strings (RTL parity pass). Dutch cells stay empty for now so the
+# Dutch boards keep their current text; fill them in a Dutch pass.
+Open notebook ¦ Notitieboek openen ¦ فتح دفتر
+The cover grows into the page, 560 ms ¦ De omslag groeit uit tot de pagina, 560 ms ¦ يكبر الغلاف ليصبح الصفحة، 560 م.ث
+Expand, pick red, go bold, write ¦ Uitklappen, rood kiezen, dikker, schrijven ¦ توسيع، اختيار الأحمر، خط عريض، كتابة
+Card flip ¦ Kaart omdraaien ¦ قلب البطاقة
+Flip, rate Good, next card ¦ Omdraaien, Goed kiezen, volgende kaart ¦ قلب، تقييم «جيد»، البطاقة التالية
+Sync state ¦ Synchronisatiestatus ¦ حالة المزامنة
+Offline, syncing, synced ¦ Offline, synchroniseren, gesynchroniseerd ¦ غير متصل، جارٍ المزامنة، متزامن
+Theme switch ¦ Weergave wisselen ¦ تبديل المظهر
+Light, Dark, Automatic (follows iPadOS), 420 ms cross-fade ¦ Licht, Donker, Automatisch (volgt iPadOS), 420 ms overvloei ¦ فاتح، داكن، تلقائي (يتبع iPadOS)، تلاشٍ متقاطع 420 م.ث
+Live waveform, 110 ms ticks ¦ Live golfvorm, tikken van 110 ms ¦ موجة صوتية مباشرة، نبضة كل 110 م.ث
+Search results ¦ Zoekresultaten ¦ نتائج البحث
+Typing, then results arrive in 40 ms steps ¦ Typen, daarna komen resultaten in stappen van 40 ms ¦ الكتابة، ثم تصل النتائج على دفعات كل 40 م.ث
+Question · Organic chemistry ¦ Vraag · Organische chemie ¦ السؤال · Organic chemistry
+Tap to show the answer ¦ Tik om het antwoord te tonen ¦ اضغط لإظهار الجواب
+Stopped ¦ Gestopt ¦ متوقف
+Saved to Thesis · 0:07 ¦ Bewaard in Thesis · 0:07 ¦ حُفظ في Thesis · 0:07
+Recording · Thesis ¦ Opname · Thesis ¦ تسجيل · Thesis
+Dark interface, white paper ¦ Donkere interface, wit papier ¦ واجهة داكنة وورق أبيض
+Waiting to send ¦ Wacht op verzenden ¦ بانتظار الإرسال
+2 pages changed ¦ 2 pagina's gewijzigd ¦ تغيّرت صفحتان
+1 page added ¦ 1 pagina toegevoegd ¦ أُضيفت صفحة واحدة
+3 edits ¦ 3 bewerkingen ¦ 3 تعديلات
+Last seen 9:12 ¦ Laatst gezien 9:12 ¦ آخر ظهور 9:12
+Synced just now ¦ Zojuist gesynchroniseerd ¦ تمت المزامنة الآن
+Done at 9:41 ¦ Klaar om 9:41 ¦ اكتمل في 9:41
+Waiting for a connection ¦ Wacht op verbinding ¦ بانتظار الاتصال
+3 changes waiting · last sync 9:40 ¦ 3 wijzigingen wachten · laatste sync 9:40 ¦ 3 تغييرات بانتظار الإرسال · آخر مزامنة 9:40
+Encrypted on this iPhone ¦ Versleuteld op deze iPhone ¦ مشفّر على هذا الـ iPhone
+Slide 3 ¦ Dia 3 ¦ الشريحة 3
+12:04 · spoken ¦ 12:04 · gesproken ¦ 12:04 · منطوق
+Follows iPadOS. iPadOS turned dark at sunset ¦ Volgt iPadOS. iPadOS werd donker bij zonsondergang ¦ يتبع iPadOS. أصبح iPadOS داكنًا عند الغروب
+8 of 31 · 23 due ¦ 8 van 31 · 23 te doen ¦ 8 من 31 · 23 مستحقة
+9 of 31 · 22 due ¦ 9 van 31 · 22 te doen ¦ 9 من 31 · 22 مستحقة
+14 notebooks and PDFs ¦ 14 notitieboeken en PDF's ¦ 14 دفترًا وملف PDF
+# Motion pass: catalog patterns new for Apple and the motion map
+A pen line written once, 1.2 s; the light blooms behind ¦ Eén keer een penlijn geschreven, 1,2 s; het licht komt erachter op ¦ خط قلم يُكتب مرة واحدة، 1.2 ث؛ ويتفتّح الضوء خلفه
+All places ¦ Alle plekken ¦ كل الأماكن
+Any result with Undo ¦ Elk resultaat met Herstel ¦ أي نتيجة فيها «تراجع»
+Appearance crossfade ¦ Weergave vloeit over ¦ تلاشي المظهر المتقاطع
+Apple token ¦ Apple-token ¦ رمز Apple
+Book the trap for Thursday ¦ De val voor donderdag boeken ¦ حجز المصيدة ليوم الخميس
+Cached page first, sharp render fades in, no shimmer ¦ Eerst de bewaarde pagina, de scherpe weergave vloeit in, geen glinstering ¦ الصفحة المخزّنة أولًا، ثم يظهر الرسم الواضح بتلاشٍ، بلا وميض
+Card flips, rated card leaves, next comes up ¦ Kaart draait om, beoordeelde kaart gaat weg, volgende komt op ¦ تنقلب البطاقة، وتغادر المقيّمة، وتصعد التالية
+Cards due ¦ Kaarten te doen ¦ البطاقات المستحقة
+Catalog ¦ Catalogus ¦ الكتالوج
+Crossfade 160 ms ¦ Overvloei 160 ms ¦ تلاشٍ متقاطع 160 م.ث
+Crossfade; strike shown ¦ Overvloei; doorhaling zichtbaar ¦ تلاشٍ متقاطع؛ الشطب ظاهر
+Crossfade ¦ Overvloei ¦ تلاشٍ متقاطع
+Day tap; tick ¦ Dag tikken; afvinken ¦ نقر يوم؛ وضع علامة
+Day title swaps, open-task count rolls, task strike ¦ Dagtitel wisselt, aantal open taken rolt, taak doorgehaald ¦ يتبدّل عنوان اليوم، ويتدحرج عدد المهام المفتوحة، وتُشطب المهمة
+Email Lena the plots ¦ Lena de grafieken mailen ¦ إرسال الرسوم إلى Lena
+First frame ¦ Eerste beeld ¦ الإطار الأول
+First run ¦ Eerste start ¦ التشغيل الأول
+Ink mark ¦ Inktlijn ¦ خط الحبر
+Jump ¦ Sprong ¦ قفزة
+Light, Dark, Automatic ¦ Licht, Donker, Automatisch ¦ فاتح، داكن، تلقائي
+Line from the reading start, fold, Undo ¦ Lijn vanaf het leesbegin, wegvouwen, Herstel ¦ خط من بداية القراءة، وانطواء، و«تراجع»
+Motion map ¦ Bewegingskaart ¦ خريطة الحركة
+No transition between tabs (iOS): the selection slides only ¦ Geen overgang tussen tabbladen (iOS): alleen de selectie schuift ¦ لا انتقال بين علامات التبويب (iOS): التحديد وحده ينزلق
+Notebook, PDF, ePub, Slides, Scan ¦ Notitieboek, pdf, ePub, Dia's, Scan ¦ الدفتر، PDF، ePub، الشرائح، المسح
+Nothing moves on the page while reading or writing ¦ Niets beweegt op de pagina tijdens lezen of schrijven ¦ لا يتحرك شيء على الصفحة أثناء القراءة أو الكتابة
+Number roll ¦ Rollend getal ¦ الرقم المتدحرج
+Open and close ¦ Openen en sluiten ¦ فتح وإغلاق
+Page number rolls; the pen tray widens into its panel ¦ Paginanummer rolt; de pennenbak wordt breder tot zijn paneel ¦ يتدحرج رقم الصفحة، ويتّسع درج الأقلام ليصير لوحته
+Page turn; tray ¦ Bladzijde omslaan; bak ¦ قلب الصفحة؛ الدرج
+Pen line written under the mark, light blooms ¦ Penlijn onder het logo geschreven, licht komt op ¦ خط قلم يُكتب تحت الشعار، ويتفتّح الضوء
+Place ¦ Plek ¦ المكان
+Push and pop: the page slides in over the list, back slides it out ¦ Openen en terug: de pagina schuift over de lijst, terug schuift haar weg ¦ الدفع والإرجاع: تنزلق الصفحة فوق القائمة، والرجوع يُخرجها
+Push and pop ¦ Openen en terug ¦ الدفع والإرجاع
+Re-run the drift test ¦ De drifttest opnieuw doen ¦ إعادة اختبار الانجراف
+Reading and writing surfaces ¦ Lees- en schrijfvlakken ¦ أسطح القراءة والكتابة
+Record; Pause ¦ Opnemen; Pauzeren ¦ تسجيل؛ إيقاف مؤقت
+Recording orb follows the level, breathes when paused; timer digits roll ¦ Opnamebol volgt het niveau, ademt bij pauze; cijfers van de timer rollen ¦ كرة التسجيل تتبع المستوى وتتنفس عند الإيقاف المؤقت، وتتدحرج أرقام المؤقّت
+Results arrive in steps, count rolls ¦ Resultaten komen in stappen, aantal rolt ¦ تصل النتائج على دفعات، ويتدحرج العدد
+Row, Back, edge swipe ¦ Rij, Terug, veeg vanaf de rand ¦ صف، رجوع، سحب من الحافة
+Segmented control ¦ Gesegmenteerde knop ¦ عنصر التحكم المقسّم
+Sheets rise, popovers and menus grow from their button, alerts grow in place ¦ Bladen komen op, popovers en menu's groeien uit hun knop, meldingen groeien op hun plek ¦ تصعد الأوراق، وتنمو النوافذ المنبثقة والقوائم من زرّها، وتكبر التنبيهات في مكانها
+Show answer; rate ¦ Antwoord tonen; beoordelen ¦ إظهار الإجابة؛ التقييم
+Shown at once ¦ Meteen zichtbaar ¦ يظهر فورًا
+Sliding selection in segmented controls, chips and the tab bar ¦ Schuivende selectie in gesegmenteerde knoppen, chips en de tabbalk ¦ تحديد منزلق في عناصر التحكم المقسّمة والشرائح وشريط علامات التبويب
+Sliding selection ¦ Schuivende selectie ¦ التحديد المنزلق
+Status swaps, the orb breathes while syncing ¦ Status wisselt, de bol ademt tijdens synchroniseren ¦ تتبدّل الحالة، وتتنفس الكرة أثناء المزامنة
+Still orb ¦ Stilstaande bol ¦ كرة ساكنة
+Strike from the reading start, fold, Undo ¦ Doorhalen vanaf het leesbegin, wegvouwen, Herstel ¦ شطب من بداية القراءة، وانطواء، و«تراجع»
+Strike-through and undo ¦ Doorhalen en herstellen ¦ الشطب والتراجع
+SwiftUI: .navigationTransition(.zoom(sourceID:in:)) for tiles, .contentTransition(.numericText()) for numbers, .transition(.push(from:)) and matchedGeometryEffect for the selection, PhaseAnimator for the orb, @Environment(\.accessibilityReduceMotion) for the fallbacks. ¦ SwiftUI: .navigationTransition(.zoom(sourceID:in:)) voor tegels, .contentTransition(.numericText()) voor getallen, .transition(.push(from:)) en matchedGeometryEffect voor de selectie, PhaseAnimator voor de bol, @Environment(\.accessibilityReduceMotion) voor de terugvalversies. ¦ SwiftUI: ‏.navigationTransition(.zoom(sourceID:in:))‏ للمربعات، و‏.contentTransition(.numericText())‏ للأرقام، و‏.transition(.push(from:))‏ وmatchedGeometryEffect للتحديد، وPhaseAnimator للكرة، و‏@Environment(\.accessibilityReduceMotion)‏ للبدائل.
+Tab bar ¦ Tabbalk ¦ شريط علامات التبويب
+Tap a segment, chip or tab ¦ Tik op een segment, chip of tabblad ¦ انقر جزءًا أو شريحة أو علامة تبويب
+Tap a tab ¦ Tik op een tabblad ¦ انقر علامة تبويب
+The old toast steps back, the text swaps, 320 ms ¦ De oude melding stapt terug, de tekst wisselt, 320 ms ¦ يتراجع الإشعار القديم ويتبدّل النص، 320 م.ث
+The page slides in over the list, 420 ms; back slides it out ¦ De pagina schuift over de lijst, 420 ms; terug schuift haar weg ¦ تنزلق الصفحة فوق القائمة، 420 م.ث؛ والرجوع يُخرجها
+The selection slides from the old choice, 240 ms ¦ De selectie schuift vanaf de oude keuze, 240 ms ¦ ينزلق التحديد من الاختيار القديم، 240 م.ث
+Tick ¦ Afvinken ¦ وضع علامة
+Tile tap; load ¦ Tegel tikken; laden ¦ نقر مربع؛ تحميل
+Tile zooms into the page, first frame on tiles ¦ Tegel zoomt uit tot de pagina, eerste beeld op tegels ¦ يتكبّر المربع حتى الصفحة، والإطار الأول على المربعات
+Toast stack: the old toast steps back, the text swaps ¦ Meldingenstapel: de oude melding stapt terug, de tekst wisselt ¦ تكدّس الإشعارات: يتراجع القديم ويتبدّل النص
+Toast stack ¦ Meldingenstapel ¦ تكدّس الإشعارات
+Trigger ¦ Aanleiding ¦ المُطلِق
+Typing settles ¦ Typen staat stil ¦ توقّف الكتابة
+Up when it grows, down when it shrinks, 300 ms ¦ Omhoog als het groeit, omlaag als het krimpt, 300 ms ¦ إلى الأعلى حين يزيد وإلى الأسفل حين ينقص، 300 م.ث
+Welcome ¦ Welkom ¦ الترحيب
+What moves on each iPhone screen, what starts it, its token and what Reduce Motion does. Catalog names are aliases of the kit tokens, not a third set. ¦ Wat er op elk iPhone-scherm beweegt, wat het start, het token en wat Minder beweging doet. Catalogusnamen zijn andere namen voor de kittokens, geen derde set. ¦ ما يتحرك على كل شاشة iPhone، وما يطلقه، ورمزه، وما يفعله «تقليل الحركة». أسماء الكتالوج أسماء بديلة لرموز العدّة، وليست مجموعة ثالثة.
+What moves ¦ Wat beweegt ¦ ما يتحرك
+Written line ¦ Geschreven lijn ¦ خط مكتوب

@@ -1,0 +1,444 @@
+# Design system boards (DS i18n pass). English ¦ Dutch ¦ Arabic. Content (note titles, folders, names, sample text) stays as written.
+# Board names in the DS navigation and titles: ds: context (Type means typography here).
+ds:Overview ¦ Overzicht ¦ نظرة عامة
+ds:Colors ¦ Kleuren ¦ الألوان
+ds:Type ¦ Typografie ¦ الخطوط
+ds:Components ¦ Componenten ¦ المكوّنات
+ds:Icons ¦ Symbolen ¦ الرموز
+ds:Ink ¦ Inkt ¦ الحبر
+ds:Patterns ¦ Patronen ¦ الأنماط
+ds:Glow ¦ Gloed ¦ التوهج
+ds:Languages ¦ Talen ¦ اللغات
+ds:Coverage ¦ Dekking ¦ التغطية
+ds:Lumen ¦ Lumen ¦ Lumen
+Lumen design system ¦ Lumen-ontwerpsysteem ¦ نظام تصميم Lumen
+System boards ¦ Systeemborden ¦ لوحات النظام
+# Device tweak
+Canvas ¦ Canvas ¦ اللوحة
+iPad landscape ¦ iPad liggend ¦ iPad أفقي
+iPad portrait ¦ iPad staand ¦ iPad عمودي
+iPhone portrait ¦ iPhone staand ¦ iPhone عمودي
+iPhone landscape ¦ iPhone liggend ¦ iPhone أفقي
+iPhone Duo outer ¦ iPhone Duo buitenscherm ¦ iPhone Duo مغلقًا
+iPhone Duo open ¦ iPhone Duo open ¦ iPhone Duo مفتوح
+iPhone Duo half folded ¦ iPhone Duo half gevouwen ¦ iPhone Duo نصف مطوي
+Compact width ¦ Compacte breedte ¦ عرض مضغوط
+Regular width ¦ Normale breedte ¦ عرض عادي
+approximate ¦ bij benadering ¦ تقريبي
+This device ¦ Dit apparaat ¦ هذا الجهاز
+# Overview
+Bright glass controls float over your own pages, tinted by what is under them. The page stays paper: ink, PDFs and books are never behind glass. ¦ Heldere glazen bedieningselementen zweven boven je eigen pagina's, gekleurd door wat eronder ligt. De pagina blijft papier: inkt, pdf's en boeken komen nooit achter glas. ¦ أدوات تحكم زجاجية مضيئة تطفو فوق صفحاتك وتتلوّن بما تحتها. تبقى الصفحة ورقًا: الحبر وملفات PDF والكتب لا تكون خلف الزجاج أبدًا.
+Play iPad ¦ Speel iPad ¦ تشغيل iPad
+Play iPhone ¦ Speel iPhone ¦ تشغيل iPhone
+Open iPad Library ¦ Open iPad-bibliotheek ¦ فتح مكتبة iPad
+Open iPhone Today ¦ Open iPhone Vandaag ¦ فتح «اليوم» على iPhone
+Pages stay paper ¦ Pagina's blijven papier ¦ الصفحات تبقى ورقًا
+Ink, PDFs and books are never under glass. Glass is only for the controls that float above them. ¦ Inkt, pdf's en boeken liggen nooit onder glas. Glas is alleen voor de bediening die erboven zweeft. ¦ الحبر وملفات PDF والكتب لا تكون تحت الزجاج أبدًا. الزجاج لأدوات التحكم التي تطفو فوقها فقط.
+Light first, dark that feels made ¦ Eerst licht, en donker dat af voelt ¦ الفاتح أولًا، وداكن مصمَّم بعناية
+A warm white day theme, a deep night theme with light ink, and a warm paper look (a Light variant, one switch in Appearance) for long reading. ¦ Een warm wit dagthema, een diep nachtthema met lichte inkt, en een warme papierlook (een variant van Licht, één schakelaar in Weergave) voor lang lezen. ¦ مظهر نهاري أبيض دافئ، ومظهر ليلي عميق بحبر فاتح، ومظهر ورق دافئ (نسخة من الفاتح، بمفتاح واحد في المظهر) للقراءة الطويلة.
+Quiet by default ¦ Standaard rustig ¦ هادئ افتراضيًا
+44 point targets, 4.5 to 1 text, and solid fallbacks for Reduce Transparency, Increase Contrast and Reduce Motion. ¦ Raakvlakken van 44 punten, tekst met 4,5 op 1 contrast, en effen alternatieven voor Verminder transparantie, Verhoog contrast en Verminder beweging. ¦ أهداف لمس بحجم 44 نقطة، ونص بتباين 4.5 إلى 1، وبدائل مصمتة لخفض الشفافية وزيادة التباين وتقليل الحركة.
+Palette ¦ Palet ¦ لوحة الألوان
+Night tint ¦ Nachttint ¦ لون الليل
+Night card ¦ Nachtkaart ¦ بطاقة الليل
+Night ¦ Nacht ¦ الليل
+Tint ¦ Tint ¦ اللون المميِّز
+Organic chemistry ¦ Organische chemie ¦ الكيمياء العضوية
+Search handwriting ¦ Zoek in handschrift ¦ البحث في خط اليد
+8 of 31 today ¦ 8 van 31 vandaag ¦ 8 من 31 اليوم
+by hand ¦ met de hand ¦ بخط اليد
+Serif ¦ Schreef ¦ مذيّل
+# Colors
+One selection blue, quiet greys, and content colours that come from your folders and pens. Every text colour passes 4.5 to 1 on its page, in light, dark and paper. ¦ Eén selectieblauw, rustige grijzen en inhoudskleuren uit je mappen en pennen. Elke tekstkleur haalt 4,5 op 1 op zijn pagina, in licht, donker en papier. ¦ أزرق واحد للتحديد، ورماديات هادئة، وألوان محتوى تأتي من مجلداتك وأقلامك. كل لون نص يحقق تباين 4.5 إلى 1 على صفحته، في الفاتح والداكن والورق.
+Tint and accents ¦ Tint en accenten ¦ اللون المميِّز والألوان المساعدة
+Left: light. Right: dark. ¦ Links: licht. Rechts: donker. ¦ اليسار: فاتح. اليمين: داكن.
+Selection blue ¦ Selectieblauw ¦ أزرق التحديد
+Selection, focus, primary ¦ Selectie, focus, primair ¦ التحديد والتركيز والإجراء الرئيسي
+Tint text ¦ Tinttekst ¦ نص اللون المميِّز
+{0}:1 on white ¦ {0}:1 op wit ¦ ‎{0}:1 على الأبيض
+5.1:1 on white ¦ 5,1:1 op wit ¦ ‎5.1:1 على الأبيض
+Always labelled AI ¦ Altijd gelabeld als AI ¦ موسوم دائمًا بالذكاء الاصطناعي
+Recording only ¦ Alleen bij opnemen ¦ للتسجيل فقط
+Danger ¦ Gevaar ¦ خطر
+Destructive actions ¦ Destructieve acties ¦ الإجراءات الحذفية
+Success ¦ Gelukt ¦ نجاح
+Synced, done ¦ Gesynct, klaar ¦ تمت المزامنة، تم
+Labels and surfaces ¦ Labels en oppervlakken ¦ التسميات والأسطح
+Contrast against the page ¦ Contrast met de pagina ¦ التباين مع الصفحة
+Secondary label ¦ Tweede label ¦ تسمية ثانوية
+Tertiary label ¦ Derde label ¦ تسمية ثالثة
+Background ¦ Achtergrond ¦ الخلفية
+Grouped background ¦ Gegroepeerde achtergrond ¦ خلفية مجمّعة
+Card ¦ Kaart ¦ البطاقة
+Raised card ¦ Verhoogde kaart ¦ بطاقة مرتفعة
+Warm paper look ¦ Warme papierlook ¦ مظهر الورق الدافئ
+Folders ¦ Mappen ¦ المجلدات
+Highlighters ¦ Markeerstiften ¦ أقلام التمييز
+Multiply by day, screen by night. ¦ Vermenigvuldigen overdag, bleken 's nachts. ¦ مضاعفة نهارًا، وتفتيح ليلًا.
+Pen colours ¦ Penkleuren ¦ ألوان الأقلام
+Each ink has a day and a night value so strokes stay readable in dark. ¦ Elke inkt heeft een dag- en een nachtwaarde, zodat strepen leesbaar blijven in donker. ¦ لكل حبر قيمة نهارية وأخرى ليلية لتبقى الخطوط مقروءة في الداكن.
+Study ratings ¦ Leerbeoordelingen ¦ تقييمات المذاكرة
+Selection ¦ Selectie ¦ التحديد
+One blue for every kind of selected. ¦ Eén blauw voor elke soort selectie. ¦ أزرق واحد لكل أنواع التحديد.
+Focused field ¦ Veld met focus ¦ حقل محدَّد
+Glass ¦ Glas ¦ الزجاج
+Content-tinted backdrops, glass on controls only. ¦ Achtergronden gekleurd door de inhoud, glas alleen op bediening. ¦ خلفيات تتلوّن بالمحتوى، والزجاج لأدوات التحكم فقط.
+Thick glass · menus ¦ Dik glas · menu's ¦ زجاج سميك · القوائم
+Reduce Transparency ¦ Verminder transparantie ¦ خفض الشفافية
+Increase Contrast ¦ Verhoog contrast ¦ زيادة التباين
+Reduce Motion ¦ Verminder beweging ¦ تقليل الحركة
+# Type
+Inter for the interface, Inter Tight for numbers, Source Serif 4 for long reading and Caveat only where something was written by hand. Sizes follow the Apple text styles. ¦ Inter voor de interface, Inter Tight voor cijfers, Source Serif 4 voor lang lezen en Caveat alleen waar iets met de hand is geschreven. Groottes volgen de tekststijlen van Apple. ¦ ‏Inter للواجهة، وInter Tight للأرقام، وSource Serif 4 للقراءة الطويلة، وCaveat فقط لما كُتب بخط اليد. تتبع الأحجام أنماط النص من Apple.
+Text styles ¦ Tekststijlen ¦ أنماط النص
+size/line · weight · tracking ¦ grootte/regel · gewicht · spatiëring ¦ الحجم/السطر · الوزن · التباعد
+Large title ¦ Grote titel ¦ عنوان كبير
+Title 1 ¦ Titel 1 ¦ عنوان 1
+Title 2 ¦ Titel 2 ¦ عنوان 2
+Title 3 ¦ Titel 3 ¦ عنوان 3
+Headline ¦ Kop ¦ ترويسة
+Body ¦ Hoofdtekst ¦ النص الأساسي
+Subhead ¦ Subkop ¦ عنوان فرعي
+Footnote ¦ Voetnoot ¦ حاشية
+Caption 1 ¦ Bijschrift 1 ¦ تعليق 1
+Caption 2 ¦ Bijschrift 2 ¦ تعليق 2
+Overline ¦ Bovenregel ¦ سطر علوي
+Thermodynamics ¦ Thermodynamica ¦ الديناميكا الحرارية
+This week ¦ Deze week ¦ هذا الأسبوع
+Heat flows from the hotter body to the colder one. ¦ Warmte stroomt van het warmere naar het koudere lichaam. ¦ تنتقل الحرارة من الجسم الأسخن إلى الأبرد.
+Three devices are up to date. ¦ Drie apparaten zijn bijgewerkt. ¦ ثلاثة أجهزة محدَّثة.
+Edited 9:41 · Physics 201 ¦ Bewerkt 9:41 · Physics 201 ¦ عُدّل 9:41 · ⁨Physics 201⁩
+Page 12 of 38 ¦ Pagina 12 van 38 ¦ الصفحة 12 من 38
+4.2 MB ¦ 4,2 MB ¦ 4.2 م.ب
+TUESDAY 9 DECEMBER ¦ DINSDAG 9 DECEMBER ¦ الثلاثاء 9 ديسمبر
+Interface ¦ Interface ¦ الواجهة
+Every control, label and list. Optical size on, tabular numbers where values change. ¦ Elke knop, elk label en elke lijst. Optische grootte aan, tabelcijfers waar waarden veranderen. ¦ كل أداة تحكم وتسمية وقائمة. الحجم البصري مفعّل، وأرقام جدولية حيث تتغير القيم.
+Numbers and display ¦ Cijfers en display ¦ الأرقام والعرض
+Clock, timers, counts and streaks. ¦ Klok, timers, aantallen en reeksen. ¦ الساعة والمؤقتات والأعداد والسلاسل.
+Reading ¦ Lezen ¦ القراءة
+PDF reflow, ePub, Markdown reading view. 19/30 with 64 to 72 characters a line. ¦ Pdf-herschikking, ePub, Markdown-leesweergave. 19/30 met 64 tot 72 tekens per regel. ¦ إعادة تدفق PDF وePub وعرض القراءة في Markdown. ‏19/30 مع 64 إلى 72 حرفًا في السطر.
+Handwriting only ¦ Alleen handschrift ¦ لخط اليد فقط
+Only where a person wrote it: cover labels and sample ink. Never for interface text. ¦ Alleen waar iemand het schreef: omslaglabels en voorbeeldinkt. Nooit voor interfacetekst. ¦ فقط حيث كتبه شخص: ملصقات الأغلفة وعيّنات الحبر. لا يُستخدم لنص الواجهة أبدًا.
+# Components
+Every control in light and dark, with its real states: default, pressed, selected and disabled. Glass sits on controls over content, never on the content itself. ¦ Elk bedieningselement in licht en donker, met zijn echte toestanden: standaard, ingedrukt, geselecteerd en uitgeschakeld. Glas zit op bediening boven inhoud, nooit op de inhoud zelf. ¦ كل أداة تحكم في الفاتح والداكن، بحالاتها الحقيقية: الافتراضية والمضغوطة والمحددة والمعطّلة. الزجاج على أدوات التحكم فوق المحتوى، لا على المحتوى نفسه.
+Tap the switches, segments, slider, stepper and #physics ¦ Tik op de schakelaars, segmenten, schuifknop, stapper en #physics ¦ اضغط المفاتيح والأقسام والمنزلق والعدّاد و⁨#physics⁩
+Buttons ¦ Knoppen ¦ الأزرار
+Pressed ¦ Ingedrukt ¦ مضغوط
+Disabled ¦ Uit ¦ معطّل
+Filled ¦ Gevuld ¦ ممتلئ
+Tinted ¦ Getint ¦ ملوّن
+Large ¦ Groot ¦ كبير
+Small ¦ Klein ¦ صغير
+Rectangle ¦ Rechthoek ¦ مستطيل
+Glass controls over content ¦ Glazen bediening boven inhoud ¦ أدوات تحكم زجاجية فوق المحتوى
+Selection controls ¦ Keuzebediening ¦ أدوات الاختيار
+Switch A ¦ Schakelaar A ¦ المفتاح أ
+Switch B ¦ Schakelaar B ¦ المفتاح ب
+Switch, unavailable ¦ Schakelaar, niet beschikbaar ¦ مفتاح، غير متاح
+Brightness ¦ Helderheid ¦ السطوع
+Fields ¦ Velden ¦ الحقول
+Search, focused ¦ Zoek, met focus ¦ البحث، محدَّد
+Lists ¦ Lijsten ¦ القوائم
+Pressed row ¦ Ingedrukte rij ¦ صف مضغوط
+Selected row ¦ Geselecteerde rij ¦ صف محدد
+Disabled row ¦ Uitgeschakelde rij ¦ صف معطّل
+Labelled AI, can be turned off ¦ Gelabeld als AI, kan uit ¦ موسوم بالذكاء الاصطناعي، ويمكن إيقافه
+Sidebar and tab bar ¦ Navigatiekolom en tabbalk ¦ الشريط الجانبي وشريط علامات التبويب
+Menus, alerts, toasts ¦ Menu's, meldingen, toasts ¦ القوائم والتنبيهات والإشعارات
+Sort by date ¦ Sorteer op datum ¦ الترتيب حسب التاريخ
+Delete 3 pages? ¦ 3 pagina's verwijderen? ¦ حذف 3 صفحات؟
+They move to Trash for 30 days. ¦ Ze gaan 30 dagen naar de prullenmand. ¦ تنتقل إلى سلة المهملات لمدة 30 يومًا.
+Tiles and pens ¦ Tegels en pennen ¦ المربعات والأقلام
+Drop target ¦ Neerzetdoel ¦ هدف الإفلات
+Width 1 ¦ Breedte 1 ¦ العرض 1
+Width 2 ¦ Breedte 2 ¦ العرض 2
+Width 3 ¦ Breedte 3 ¦ العرض 3
+Changes by size class ¦ Verschillen per grootteklasse ¦ ما يتغير حسب فئة الحجم
+Set the Device tweak to see which variant a device uses. iPhone Duo sizes are approximate. ¦ Kies een apparaat bij Apparaat om te zien welke variant het gebruikt. De maten van iPhone Duo zijn bij benadering. ¦ اختر جهازًا في إعداد الجهاز لترى النسخة التي يستخدمها. مقاسات iPhone Duo تقريبية.
+# Size classes (gen/foundation/sizeclass.js)
+Navigation ¦ Navigatie ¦ التنقل
+Sidebar where the width is regular, tab bar where it is compact. Same places, same order. ¦ Navigatiekolom bij normale breedte, tabbalk bij compacte breedte. Dezelfde plekken, dezelfde volgorde. ¦ شريط جانبي حيث يكون العرض عاديًا، وشريط علامات تبويب حيث يكون مضغوطًا. الأماكن نفسها بالترتيب نفسه.
+Sidebar. In portrait it slides in over the content. ¦ Navigatiekolom. Staand schuift hij over de inhoud. ¦ شريط جانبي. في الوضع العمودي ينزلق فوق المحتوى.
+Tab bar at the bottom. ¦ Tabbalk onderaan. ¦ شريط علامات التبويب في الأسفل.
+Tab bar at the bottom; toolbar items move to a vertical side bar. ¦ Tabbalk onderaan; knoppen uit de knoppenbalk gaan naar een verticale zijbalk. ¦ شريط علامات التبويب في الأسفل، وتنتقل عناصر شريط الأدوات إلى شريط جانبي عمودي.
+Two equal panes, one per half. Nothing interactive on the fold. ¦ Twee gelijke panelen, één per helft. Niets bedienbaars op de vouw. ¦ جزآن متساويان، واحد لكل نصف. لا شيء تفاعلي على الطيّة.
+Toolbars ¦ Knoppenbalken ¦ أشرطة الأدوات
+Horizontal bars on iPad, iPhone and the Duo inner display. On the Duo outer display the top and bottom items move to one vertical side bar. ¦ Horizontale balken op iPad, iPhone en het binnenscherm van de Duo. Op het buitenscherm van de Duo gaan de knoppen van boven en onder naar één verticale zijbalk. ¦ أشرطة أفقية على iPad وiPhone والشاشة الداخلية لـ Duo. على الشاشة الخارجية لـ Duo تنتقل عناصر الأعلى والأسفل إلى شريط جانبي عمودي واحد.
+Back and title on the leading side, actions on the trailing side, tools at the bottom. ¦ Terug en titel aan de beginkant, acties aan de eindkant, gereedschap onderaan. ¦ الرجوع والعنوان في جهة البداية، والإجراءات في جهة النهاية، والأدوات في الأسفل.
+Navigation bar on top, toolbar at the bottom. ¦ Navigatiebalk boven, knoppenbalk onder. ¦ شريط التنقل في الأعلى، وشريط الأدوات في الأسفل.
+Symbols only. Back, then Done at the top; overflow fills from the bottom up. Text buttons and segmented controls stay in the navigation bar. ¦ Alleen symbolen. Terug en dan Gereed bovenaan; wat niet past vult van onder naar boven. Tekstknoppen en gesegmenteerde regelaars blijven in de navigatiebalk. ¦ رموز فقط. الرجوع ثم «تم» في الأعلى، والفائض يملأ من الأسفل إلى الأعلى. الأزرار النصية وعناصر التحكم المقسّمة تبقى في شريط التنقل.
+Sheets and alerts ¦ Vellen en meldingen ¦ الأوراق والتنبيهات
+A sheet keeps its content; only where it sits changes. ¦ Een vel houdt zijn inhoud; alleen de plek verandert. ¦ تحتفظ الورقة بمحتواها، ويتغير مكانها فقط.
+Form sheet in the centre; the screen behind stays. ¦ Formuliervel in het midden; het scherm erachter blijft staan. ¦ ورقة نموذج في الوسط، وتبقى الشاشة خلفها كما هي.
+Sheet from the bottom, inset at the medium detent. ¦ Vel van onderaf, ingesprongen bij de middelste stand. ¦ ورقة من الأسفل، بهوامش عند الارتفاع المتوسط.
+Sheet with a vertical button bar on the trailing edge. ¦ Vel met een verticale knoppenbalk aan de eindrand. ¦ ورقة بشريط أزرار عمودي عند حافة النهاية.
+Sheets, alerts and menus slide off the fold into one half; buttons in a centred row. ¦ Vellen, meldingen en menu's schuiven van de vouw af naar één helft; knoppen in een rij in het midden. ¦ تنزاح الأوراق والتنبيهات والقوائم عن الطيّة إلى أحد النصفين، والأزرار في صف في الوسط.
+List and detail ¦ Lijst en details ¦ القائمة والتفاصيل
+The list and the open note are the same objects everywhere; the split changes with the width. ¦ De lijst en de open notitie zijn overal dezelfde; alleen de verdeling verandert met de breedte. ¦ القائمة والملاحظة المفتوحة هما نفسهما في كل مكان، ويتغير التقسيم مع العرض.
+Split view: list and note side by side. ¦ Gesplitste weergave: lijst en notitie naast elkaar. ¦ عرض مقسّم: القائمة والملاحظة جنبًا إلى جنب.
+List first; the note pushes in. ¦ Eerst de lijst; de notitie schuift erin. ¦ القائمة أولًا، ثم تنزلق الملاحظة.
+List narrower than the note. ¦ Lijst smaller dan de notitie. ¦ القائمة أضيق من الملاحظة.
+Two equal panes. Controls for a pane sit at the top of that pane. ¦ Twee gelijke panelen. Bediening voor een paneel staat bovenaan dat paneel. ¦ جزآن متساويان. أدوات التحكم الخاصة بجزء في أعلى ذلك الجزء.
+Popovers and menus ¦ Popovers en menu's ¦ النوافذ المنبثقة والقوائم
+A popover where there is room, a sheet where there is not. Menus stay menus. ¦ Een popover waar ruimte is, een vel waar die er niet is. Menu's blijven menu's. ¦ نافذة منبثقة حيث يتسع المكان، وورقة حيث لا يتسع. القوائم تبقى قوائم.
+Popover grows from its button. ¦ Popover groeit uit zijn knop. ¦ تنبثق النافذة من زرّها.
+The same content as a sheet. ¦ Dezelfde inhoud als vel. ¦ المحتوى نفسه في ورقة.
+Pen tray by device ¦ Pennenbak per apparaat ¦ درج الأقلام حسب الجهاز
+One tray, the same docks. Its size follows the device, never the language. ¦ Eén bak, dezelfde plekken. Zijn maat volgt het apparaat, nooit de taal. ¦ درج واحد بأماكن التثبيت نفسها. حجمه يتبع الجهاز، لا اللغة.
+68 pt. Bottom, left, right or top; it keeps the side you chose. ¦ 68 pt. Onder, links, rechts of boven; hij houdt de kant die je koos. ¦ ‏68 نقطة. أسفل أو يسار أو يمين أو أعلى، ويبقى في الجهة التي اخترتها.
+62 pt at the bottom, or folded to one button. ¦ 62 pt onderaan, of ingeklapt tot één knop. ¦ ‏62 نقطة في الأسفل، أو مطوي إلى زر واحد.
+Bottom dock. The vertical side bar keeps the other tools. ¦ Onderaan. De verticale zijbalk houdt het andere gereedschap. ¦ مثبّت في الأسفل. ويحمل الشريط الجانبي العمودي الأدوات الأخرى.
+Docked inside one half, never across the fold. Finger ink; no stylus is claimed here. ¦ Binnen één helft, nooit over de vouw. Inkt met de vinger; stylusondersteuning wordt hier niet beloofd. ¦ مثبّت داخل أحد النصفين، لا عبر الطيّة أبدًا. الكتابة بالإصبع، ولا ندّعي هنا دعم قلم.
+# Icons
+Navigation and actions ¦ Navigatie en acties ¦ التنقل والإجراءات
+Places and kinds ¦ Plekken en soorten ¦ الأماكن والأنواع
+Audio ¦ Audio ¦ الصوت
+Ink and editor ¦ Inkt en editor ¦ الحبر والمحرر
+Text and Markdown ¦ Tekst en Markdown ¦ النص وMarkdown
+Sync, devices, security, settings ¦ Sync, apparaten, beveiliging, instellingen ¦ المزامنة والأجهزة والأمان والإعدادات
+Sizes ¦ Groottes ¦ الأحجام
+One 1.7 stroke, round caps and joins on a 24 grid. Filled only for play, pause, stop and record. ¦ Eén lijn van 1,7, ronde uiteinden en hoeken op een raster van 24. Alleen gevuld voor afspelen, pauze, stop en opnemen. ¦ خط واحد بسماكة 1.7، بنهايات وزوايا مستديرة على شبكة 24. ممتلئ فقط للتشغيل والإيقاف المؤقت والإيقاف والتسجيل.
+{0} line icons drawn for Lumen on one 24 point grid with one stroke weight, so they sit with SF Symbols without copying them. ¦ {0} lijnsymbolen getekend voor Lumen op één raster van 24 punten met één lijndikte, zodat ze naast SF Symbols passen zonder ze te kopiëren. ¦ ‏{0} رمزًا خطيًا رُسمت لـ Lumen على شبكة واحدة من 24 نقطة بسماكة خط واحدة، لتنسجم مع SF Symbols دون نسخها.
+# Ink
+Pens, colours, widths and papers. Width follows speed and pressure; strokes are filled shapes, so they stay sharp at any zoom. The strip below really draws. ¦ Pennen, kleuren, breedtes en papier. De breedte volgt snelheid en druk; strepen zijn gevulde vormen en blijven scherp bij elke zoom. Op de strook hieronder kun je echt tekenen. ¦ الأقلام والألوان والعروض والأوراق. يتبع العرض السرعة والضغط، والخطوط أشكال ممتلئة فتبقى حادة عند أي تكبير. يمكنك الرسم فعلًا في الشريط أدناه.
+Test strip ¦ Teststrook ¦ شريط التجربة
+Pointer, pen and touch. Undo, redo, lasso to move, recolour or delete. ¦ Aanwijzer, pen en aanraking. Herstel, opnieuw, lasso om te verplaatsen, te verkleuren of te verwijderen. ¦ المؤشر والقلم واللمس. تراجع وإعادة، والتحديد الحر للنقل أو تغيير اللون أو الحذف.
+Draw here. Try the highlighter, the eraser, a lasso, or a quick shape and hold. ¦ Teken hier. Probeer de markeerstift, de gum, een lasso, of een snelle vorm en vasthouden. ¦ ارسم هنا. جرّب قلم التمييز والممحاة والتحديد الحر، أو ارسم شكلًا سريعًا ثم اضغط مطولًا.
+{0} strokes ¦ {0} strepen ¦ {0} خطوط
+Pens and tools ¦ Pennen en gereedschap ¦ الأقلام والأدوات
+Fountain pen ¦ Vulpen ¦ قلم حبر
+Watercolour ¦ Waterverf ¦ ألوان مائية
+Widths ¦ Breedtes ¦ العروض
+Nibs ¦ Penpunten ¦ رؤوس الأقلام
+Fountain ¦ Vulpen ¦ حبر
+Papers ¦ Papier ¦ الأوراق
+Pages follow the theme; PDFs keep their own white. ¦ Pagina's volgen het thema; pdf's houden hun eigen wit. ¦ تتبع الصفحات المظهر، وتحتفظ ملفات PDF ببياضها.
+Lined · White ¦ Gelinieerd · Wit ¦ مسطَّر · أبيض
+Dotted · Cream ¦ Gestippeld · Crème ¦ منقّط · كريمي
+Grid · White ¦ Ruitjes · Wit ¦ شبكي · أبيض
+Plain · Grey ¦ Blanco · Grijs ¦ سادة · رمادي
+Lined · Night ¦ Gelinieerd · Nacht ¦ مسطَّر · ليلي
+Rules #E4E9F1, 36 pt ¦ Lijnen #E4E9F1, 36 pt ¦ خطوط ⁦#E4E9F1⁩، 36 نقطة
+16 pt dots ¦ Stippen 16 pt ¦ نقاط 16 نقطة
+16 pt grid ¦ Raster 16 pt ¦ شبكة 16 نقطة
+For sketching ¦ Om te schetsen ¦ للرسم التخطيطي
+Light ink on dark ¦ Lichte inkt op donker ¦ حبر فاتح على داكن
+# Glow
+One soft light in the tint colour, with a different gesture in each of five hero places. It is a reward for the main thing to do next, so it stays rare. ¦ Eén zacht licht in de tintkleur, met een eigen gebaar in elk van vijf hoofdplekken. Het is een beloning voor het belangrijkste wat je nu kunt doen, dus het blijft zeldzaam. ¦ ضوء ناعم واحد باللون المميِّز، بحركة مختلفة في كل مكان من خمسة أماكن رئيسية. إنه مكافأة لأهم ما ستفعله تاليًا، لذا يبقى نادرًا.
+One card, three settings ¦ Eén kaart, drie instellingen ¦ بطاقة واحدة، ثلاثة إعدادات
+The same Study card in light, dark and with Increase Contrast. ¦ Dezelfde leerkaart in licht, donker en met Verhoog contrast. ¦ بطاقة المذاكرة نفسها في الفاتح والداكن ومع زيادة التباين.
+Two radial lights in the tint, 36 and 18 percent, clipped to the card. ¦ Twee radiale lichten in de tint, 36 en 18 procent, binnen de kaart gehouden. ¦ ضوءان دائريان باللون المميِّز، 36 و18 بالمئة، محصوران في البطاقة.
+Slightly stronger, 40 and 20 percent, so it reads on the night card. ¦ Iets sterker, 40 en 20 procent, zodat het zichtbaar is op de nachtkaart. ¦ أقوى قليلًا، 40 و20 بالمئة، ليظهر على بطاقة الليل.
+The light is removed. The card keeps its shadow and hierarchy. ¦ Het licht verdwijnt. De kaart houdt zijn schaduw en hiërarchie. ¦ يُزال الضوء، وتحتفظ البطاقة بظلها وتسلسلها.
+Start studying ¦ Begin met leren ¦ ابدأ المذاكرة
+The family ¦ De familie ¦ العائلة
+Same light, five gestures. Each one only where it means something. ¦ Hetzelfde licht, vijf gebaren. Elk alleen waar het iets betekent. ¦ الضوء نفسه بخمس حركات، كل منها حيث يعني شيئًا فقط.
+Study · the source ¦ Leren · de bron ¦ المذاكرة · المصدر
+Two still lights. Where the glow comes from. ¦ Twee stille lichten. Hier komt de gloed vandaan. ¦ ضوءان ثابتان، ومنهما يأتي التوهج.
+Today · reading lamp ¦ Vandaag · leeslamp ¦ اليوم · مصباح القراءة
+A cone of light falls on the continue card; an ember on its foot marks how far you read. ¦ Een lichtkegel valt op de verderlezenkaart; een gloeiend puntje aan de voet laat zien hoe ver je bent. ¦ مخروط ضوء يسقط على بطاقة المتابعة، وجمرة عند أسفلها تُظهر إلى أين وصلت في القراءة.
+First run · dawn ¦ Eerste start · dageraad ¦ التشغيل الأول · الفجر
+The one place the light fills the screen: it rises, breathes and sends out horizon rings. ¦ De enige plek waar het licht het scherm vult: het komt op, ademt en zendt horizonringen uit. ¦ المكان الوحيد الذي يملأ فيه الضوء الشاشة: يشرق ويتنفس ويرسل حلقات أفق.
+I use Inkstead ¦ Ik gebruik Inkstead ¦ أستخدم Inkstead
+Sync · pulse ¦ Sync · puls ¦ المزامنة · النبض
+Rings ripple out from the synced check and three device dots orbit it. Only when synced. ¦ Ringen deinen uit vanaf het vinkje en drie apparaatstippen draaien eromheen. Alleen als alles gesynct is. ¦ حلقات تتموج من علامة المزامنة وتدور حولها ثلاث نقاط للأجهزة. فقط عند اكتمال المزامنة.
+Last sync 9:40 · end-to-end encrypted ¦ Laatste sync 9:40 · end-to-end versleuteld ¦ آخر مزامنة 9:40 · مشفّرة بين الطرفين
+Inkstead AI · aurora ¦ Inkstead AI · aurora ¦ ذكاء Inkstead الاصطناعي · الشفق
+Tint and violet drift past each other and sparks twinkle. Violet means AI, nowhere else. ¦ Tint en violet drijven langs elkaar en vonkjes twinkelen. Violet betekent AI, nergens anders. ¦ يتهادى اللون المميِّز والبنفسجي أحدهما بجانب الآخر وتتلألأ الشرارات. البنفسجي يعني الذكاء الاصطناعي فقط.
+AI · runs on this iPad ¦ AI · draait op deze iPad ¦ الذكاء الاصطناعي · يعمل على هذا الـ iPad
+Answers only from your notes, with sources ¦ Antwoorden alleen uit je notities, met bronnen ¦ إجابات من ملاحظاتك فقط، مع المصادر
+Continue · Sam's iPhone ¦ Verder · iPhone van Sam ¦ المتابعة · ⁨Sam's iPhone⁩
+Ch. 3 — Kinetic theory, page 12 ¦ H. 3 — Kinetische theorie, pagina 12 ¦ ف 3 — النظرية الحركية، الصفحة 12
+Physics 201 · PDF · 32% read ¦ Physics 201 · pdf · 32% gelezen ¦ ⁨Physics 201⁩ · PDF · قُرئ 32%
+Where it never goes ¦ Waar het nooit komt ¦ حيث لا يظهر أبدًا
+Drawn with the light on to show the mistake. ¦ Getekend met het licht aan om de fout te laten zien. ¦ مرسومة والضوء مفعّل لإظهار الخطأ.
+Do ¦ Wel ¦ افعل
+Don't ¦ Niet ¦ لا تفعل
+Page backgrounds ¦ Paginaachtergronden ¦ خلفيات الصفحات
+No free-floating light behind a screen title, Settings or a list page. Only the welcome has one. ¦ Geen los zwevend licht achter een schermtitel, Instellingen of een lijstpagina. Alleen het welkom heeft er een. ¦ لا ضوء عائمًا خلف عنوان شاشة أو الإعدادات أو صفحة قائمة. الترحيب وحده فيه ضوء.
+Sync and devices ¦ Sync en apparaten ¦ المزامنة والأجهزة
+Empty states ¦ Lege toestanden ¦ الحالات الفارغة
+An empty folder or search stays calm and plain. ¦ Een lege map of zoekopdracht blijft rustig en eenvoudig. ¦ المجلد أو البحث الفارغ يبقى هادئًا وبسيطًا.
+This folder is empty. ¦ Deze map is leeg. ¦ هذا المجلد فارغ.
+Add a notebook or move things here. ¦ Voeg een notitieboek toe of verplaats iets hierheen. ¦ أضف دفترًا أو انقل عناصر إلى هنا.
+Lists and rows ¦ Lijsten en rijen ¦ القوائم والصفوف
+Rows are content. A light behind them makes them harder to scan. ¦ Rijen zijn inhoud. Een licht erachter maakt ze moeilijker te scannen. ¦ الصفوف محتوى، والضوء خلفها يصعّب تصفحها.
+Sheets and menus ¦ Vellen en menu's ¦ الأوراق والقوائم
+Overlays keep their own surface. No light inside them. ¦ Lagen erboven houden hun eigen oppervlak. Geen licht erin. ¦ الطبقات العلوية تحتفظ بسطحها، ولا ضوء داخلها.
+Pages and ink ¦ Pagina's en inkt ¦ الصفحات والحبر
+Notebook pages, whiteboards and the ink on them stay paper. ¦ Notitieboekpagina's, whiteboards en de inkt erop blijven papier. ¦ صفحات الدفاتر والسبورات والحبر عليها تبقى ورقًا.
+Reading text ¦ Leestekst ¦ نص القراءة
+PDF, ePub and Markdown text never sits on a light. ¦ Pdf-, ePub- en Markdown-tekst staat nooit op een licht. ¦ نص PDF وePub وMarkdown لا يقع على ضوء أبدًا.
+The rule ¦ De regel ¦ القاعدة
+One blue light, a different gesture per place. Each gesture says something about its screen: a lamp for reading on, a pulse for devices in touch, an aurora for AI, a dawn for the first start. It lives in five places only. Every other screen has none. ¦ Eén blauw licht, een ander gebaar per plek. Elk gebaar zegt iets over zijn scherm: een lamp om verder te lezen, een puls voor apparaten in contact, een aurora voor AI, een dageraad voor de eerste start. Het woont op vijf plekken. Elk ander scherm heeft er geen. ¦ ضوء أزرق واحد بحركة مختلفة لكل مكان. كل حركة تقول شيئًا عن شاشتها: مصباح لمتابعة القراءة، ونبض لأجهزة على اتصال، وشفق للذكاء الاصطناعي، وفجر للتشغيل الأول. يعيش في خمسة أماكن فقط، ولا يظهر في أي شاشة أخرى.
+Where it is used ¦ Waar het voorkomt ¦ أين يُستخدم
+Hero cards: Study (still), Today (lamp), Sync (pulse, synced state only), AI (aurora). Full page: the First run welcome (dawn). Nowhere else. ¦ Hoofdkaarten: Leren (stil), Vandaag (lamp), Sync (puls, alleen als gesynct), AI (aurora). Volledige pagina: het welkom bij de eerste start (dageraad). Nergens anders. ¦ البطاقات الرئيسية: المذاكرة (ثابت)، اليوم (مصباح)، المزامنة (نبض، عند اكتمالها فقط)، الذكاء الاصطناعي (شفق). صفحة كاملة: ترحيب التشغيل الأول (فجر). ولا مكان غير ذلك.
+How many ¦ Hoeveel ¦ كم مرة
+One per screen. Dismissing the Today card removes it. ¦ Eén per scherm. Wie de Vandaag-kaart wegveegt, haalt het weg. ¦ واحد لكل شاشة. إخفاء بطاقة «اليوم» يزيله.
+Inventing a new one ¦ Een nieuwe bedenken ¦ ابتكار حركة جديدة
+Allowed for a new hero place, if the gesture means something there. Same tint, soft edges, slow motion, clipped to its card. ¦ Mag voor een nieuwe hoofdplek, als het gebaar daar iets betekent. Dezelfde tint, zachte randen, trage beweging, binnen de kaart. ¦ مسموح لمكان رئيسي جديد إذا كانت الحركة تعني شيئًا هناك. اللون نفسه، وحواف ناعمة، وحركة بطيئة، محصورة في بطاقتها.
+Never ¦ Nooit ¦ أبدًا
+Page backgrounds (except the welcome), empty states, lists, sheets, menus, ink, pages, PDF, ePub or Markdown text. ¦ Paginaachtergronden (behalve het welkom), lege toestanden, lijsten, vellen, menu's, inkt, pagina's, pdf-, ePub- of Markdown-tekst. ¦ خلفيات الصفحات (عدا الترحيب)، والحالات الفارغة، والقوائم، والأوراق، والقوائم المنسدلة، والحبر، والصفحات، ونص PDF أو ePub أو Markdown.
+Hidden. The card keeps its shadow. ¦ Verborgen. De kaart houdt zijn schaduw. ¦ مخفي، وتحتفظ البطاقة بظلها.
+Stays. It is a light in the card, not glass. ¦ Blijft. Het is licht in de kaart, geen glas. ¦ يبقى. إنه ضوء داخل البطاقة، لا زجاج.
+Increase Contrast removes the light; Reduce Motion keeps it still. ¦ Verhoog contrast haalt het licht weg; Verminder beweging houdt het stil. ¦ زيادة التباين تزيل الضوء، وتقليل الحركة يبقيه ثابتًا.
+Every gesture stops in a calm frame. The light stays. ¦ Elk gebaar stopt in een rustig beeld. Het licht blijft. ¦ تتوقف كل حركة عند إطار هادئ، ويبقى الضوء.
+Markup ¦ Opmaak ¦ الترميز
+Light one ¦ Licht één ¦ الضوء الأول
+Left, 92 by 230 percent of the card. Tint at 36 percent fading to 15, then clear. Dark: 40 and 16. ¦ Links, 92 bij 230 procent van de kaart. Tint op 36 procent, aflopend naar 15, dan helder. Donker: 40 en 16. ¦ يسارًا، 92 في 230 بالمئة من البطاقة. اللون المميِّز بنسبة 36 بالمئة يخفت إلى 15 ثم يختفي. الداكن: 40 و16.
+Light two ¦ Licht twee ¦ الضوء الثاني
+Top right, 52 by 170 percent. Tint at 18 percent, clear at the edge. Dark: 20. ¦ Rechtsboven, 52 bij 170 procent. Tint op 18 procent, helder aan de rand. Donker: 20. ¦ أعلى اليمين، 52 في 170 بالمئة. اللون المميِّز بنسبة 18 بالمئة ويختفي عند الحافة. الداكن: 20.
+Clipping ¦ Afsnijden ¦ القص
+The card clips both lights (overflow hidden, its own stacking context), so nothing leaks onto the page. ¦ De kaart snijdt beide lichten af (overflow hidden, eigen stapelcontext), zodat niets op de pagina lekt. ¦ تقصّ البطاقة الضوءين (overflow hidden، وسياق تكديس خاص بها)، فلا يتسرب شيء إلى الصفحة.
+Lamp ¦ Lamp ¦ المصباح
+A 34 percent radial plus a conic ray from the top left, swaying 9 s. A 3 px track at the foot with an ember at the read position. ¦ Een radiaal van 34 procent plus een kegelstraal van linksboven die 9 s wiegt. Een spoor van 3 px aan de voet met een gloeiend puntje op de leespositie. ¦ ضوء دائري بنسبة 34 بالمئة مع شعاع مخروطي من أعلى اليسار يتمايل 9 ث. ومسار 3 بكسل في الأسفل فيه جمرة عند موضع القراءة.
+Pulse ¦ Puls ¦ النبض
+A 32 percent orb, three rings every 1.5 s, a dashed orbit with one dot per other device, 48 s per turn. ¦ Een bol van 32 procent, drie ringen elke 1,5 s, een gestippelde baan met één stip per ander apparaat, 48 s per rondje. ¦ كرة بنسبة 32 بالمئة، وثلاث حلقات كل 1.5 ث، ومدار متقطع بنقطة لكل جهاز آخر، 48 ث للدورة.
+Aurora ¦ Aurora ¦ الشفق
+Tint 34 and violet 30 percent lights trading places over 13 to 15 s, a blurred ribbon, three four-point sparks. ¦ Lichten in tint (34) en violet (30 procent) die in 13 tot 15 s van plaats wisselen, een vervaagd lint, drie vierpuntige vonken. ¦ ضوءان باللون المميِّز 34 والبنفسجي 30 بالمئة يتبادلان المكان خلال 13 إلى 15 ث، وشريط ضبابي، وثلاث شرارات رباعية.
+Dawn ¦ Dageraad ¦ الفجر
+# Patterns
+The shared pieces every screen uses, and the rules that keep them the same on iPad and iPhone, in light and dark. ¦ De gedeelde onderdelen die elk scherm gebruikt, en de regels die ze gelijk houden op iPad en iPhone, in licht en donker. ¦ الأجزاء المشتركة التي تستخدمها كل شاشة، والقواعد التي تُبقيها متطابقة على iPad وiPhone، في الفاتح والداكن.
+Notebook, Whiteboard, PDF (Write) and ePub use this one tray. ¦ Notitieboek, Whiteboard, pdf (Schrijf) en ePub gebruiken deze ene bak. ¦ الدفتر والسبورة وPDF (الكتابة) وePub تستخدم هذا الدرج الواحد.
+Pens are the DS pen figures, never icon glyphs. The active pen stands taller and shows the current colour. The More button carries a small finger badge while Draw with finger is on. ¦ Pennen zijn de penfiguren uit het ontwerpsysteem, nooit symbolen. De actieve pen staat hoger en toont de huidige kleur. De knop Meer heeft een kleine vingerbadge zolang Teken met vinger aan staat. ¦ الأقلام هي رسومات الأقلام من نظام التصميم، لا رموز. القلم النشط أطول ويُظهر اللون الحالي. يحمل زر «المزيد» شارة إصبع صغيرة ما دام «الرسم بالإصبع» مفعّلًا.
+Folded ¦ Ingeklapt ¦ مطوي
+Drag the handle to dock it at the bottom, left, right or top, or let go away from the edges to leave it floating. It snaps to an edge within 48 pt in 180 ms. Left and right are physical: the tray follows the writing hand and does not mirror in Arabic. The dock is kept per device class and synced. ¦ Sleep de greep om hem onder, links, rechts of boven te zetten, of laat hem los buiten de randen om hem te laten zweven. Binnen 48 pt van een rand klikt hij in 180 ms vast. Links en rechts zijn echte kanten: de bak volgt de schrijfhand en spiegelt niet in het Arabisch. De plek geldt per soort toestel en wordt gesynchroniseerd. ¦ اسحب المقبض لتثبيته في الأسفل أو اليسار أو اليمين أو الأعلى، أو أفلته بعيدًا عن الحواف ليبقى عائمًا. يثبت على الحافة خلال 180 م.ث إذا كان ضمن 48 نقطة منها. اليسار واليمين جهتان فعليتان: يتبع الدرج اليد الكاتبة ولا ينعكس في العربية. يُحفظ موضعه لكل فئة أجهزة ويُزامَن.
+Thickness 68 pt on iPad, 62 pt on iPhone, the same in every dock. In a side dock the pen tails sink into the outer edge by the same amount as at the bottom. ¦ Dikte 68 pt op iPad, 62 pt op iPhone, in elke positie gelijk. Aan de zijkant zakken de penstaarten even ver in de buitenrand als onderaan. ¦ السماكة 68 نقطة على iPad و62 نقطة على iPhone، وهي نفسها في كل موضع. في التثبيت الجانبي تغوص أطراف الأقلام في الحافة الخارجية بالقدر نفسه كما في الأسفل.
+Top dock moves the page down (112 pt iPad, 88 pt iPhone) so the tray never covers the title. ¦ Boven schuift de pagina omlaag (112 pt iPad, 88 pt iPhone), zodat de bak nooit de titel bedekt. ¦ التثبيت في الأعلى يُنزل الصفحة (112 نقطة على iPad و88 على iPhone) كي لا يغطي الدرج العنوان أبدًا.
+Tap the handle to fold the tray into one button that shows the active pen figure, at the same dock. Tap it to unfold. ¦ Tik op de greep om de bak in te klappen tot één knop met de actieve pen, op dezelfde plek. Tik erop om uit te klappen. ¦ اضغط المقبض لطي الدرج إلى زر واحد يُظهر القلم النشط في الموضع نفسه. اضغطه لفتحه.
+Colours sit inline at the right end: current colour, recent colours. The wheel opens the full colour picker. ¦ Kleuren staan in de rij aan het eind: huidige kleur, recente kleuren. Het wiel opent de volledige kleurkiezer. ¦ الألوان في الصف عند الطرف: اللون الحالي ثم الألوان الأخيرة. العجلة تفتح منتقي الألوان الكامل.
+Pen card ¦ Penkaart ¦ بطاقة القلم
+Second tap on the active pen. ¦ Tweede tik op de actieve pen. ¦ الضغطة الثانية على القلم النشط.
+0.5 mm ¦ 0,5 mm ¦ 0.5 مم
+Width presets 0.3 / 0.5 / 0.7 / 1.0 mm, opacity, pressure. More lives in the inspector (All pen settings). ¦ Vaste breedtes 0,3 / 0,5 / 0,7 / 1,0 mm, dekking, druk. Meer staat in de inspector (Alle peninstellingen). ¦ عروض جاهزة 0.3 / 0.5 / 0.7 / 1.0 مم، والعتامة، والضغط. والمزيد في المفتش (كل إعدادات القلم).
+Grows out of the tray at the pen (300 ms ease out). Opening it closes the coach mark. ¦ Groeit uit de bak bij de pen (300 ms, ease out). Openen sluit de tip. ¦ تنبثق من الدرج عند القلم (300 م.ث، تباطؤ في النهاية). فتحها يغلق التلميح.
+Closing mirrors opening: the card shrinks back into the pen it came from (220 ms, ease in). Reduce Motion: 160 ms fade. ¦ Sluiten spiegelt openen: de kaart krimpt terug in de pen waar hij uit kwam (220 ms, ease in). Verminder beweging: vervagen in 160 ms. ¦ الإغلاق عكس الفتح: تنكمش البطاقة عائدة إلى قلمها (220 م.ث، تسارع في البداية). مع تقليل الحركة: تلاشٍ خلال 160 م.ث.
+iPad: a popover beside the tray. iPhone: the same settings sit at the top of the one tool sheet. ¦ iPad: een popover naast de bak. iPhone: dezelfde instellingen bovenaan het ene gereedschapsvel. ¦ ‏iPad: نافذة منبثقة بجانب الدرج. iPhone: الإعدادات نفسها في أعلى ورقة الأدوات الوحيدة.
+iPhone tool sheet ¦ Gereedschapsvel op iPhone ¦ ورقة الأدوات على iPhone
+One sheet for pen settings and tools on every ink surface. ¦ Eén vel voor peninstellingen en gereedschap op elk inktoppervlak. ¦ ورقة واحدة لإعدادات القلم والأدوات على كل سطح حبر.
+Second tap on the active pen opens it with that pen first; the tray's More button opens it with the tools first. Same sheet on Notebook, PDF (Write) and Whiteboard. ¦ Een tweede tik op de actieve pen opent het met die pen bovenaan; de knop Meer in de bak opent het met het gereedschap bovenaan. Hetzelfde vel in Notitieboek, pdf (Schrijf) en Whiteboard. ¦ الضغطة الثانية على القلم النشط تفتحها بذلك القلم أولًا، وزر «المزيد» في الدرج يفتحها بالأدوات أولًا. الورقة نفسها في الدفتر وPDF (الكتابة) والسبورة.
+Order: current pen (width, opacity, pressure, Save to Pen box), Draw with finger, pens and tools, then the surface's own tools (For this notebook, For this PDF). ¦ Volgorde: huidige pen (breedte, dekking, druk, Bewaar in pennendoos), Teken met vinger, pennen en gereedschap, dan het eigen gereedschap van het oppervlak (Voor dit notitieboek, Voor deze pdf). ¦ الترتيب: القلم الحالي (العرض والعتامة والضغط والحفظ في علبة الأقلام)، ثم الرسم بالإصبع، ثم الأقلام والأدوات، ثم أدوات السطح نفسه (لهذا الدفتر، لملف PDF هذا).
+Medium detent, inset, so the page behind does not scale. Done, the grabber or a tap outside closes it; a surface tool closes it as it runs. ¦ Middelste stand, ingesprongen, zodat de pagina erachter niet schaalt. Gereed, de greep of een tik ernaast sluit het; een gereedschap van het oppervlak sluit het zodra het start. ¦ ارتفاع متوسط بهوامش، فلا تتغير مقاسات الصفحة خلفها. تُغلق بـ«تم» أو المقبض أو ضغطة خارجها، وتُغلقها أداة السطح عند تشغيلها.
+iPad keeps popovers: the pen card beside the tray and More tools. ePub ink notes are iPad only. ¦ iPad houdt popovers: de penkaart naast de bak en Meer gereedschap. Inktnotities in ePub zijn alleen voor iPad. ¦ ‏iPad يحتفظ بالنوافذ المنبثقة: بطاقة القلم بجانب الدرج و«أدوات أخرى». ملاحظات الحبر في ePub على iPad فقط.
+Pen, Page, Info. iPad side panel, iPhone sheet. ¦ Pen, Pagina, Info. Zijpaneel op iPad, vel op iPhone. ¦ القلم، الصفحة، المعلومات. لوحة جانبية على iPad، وورقة على iPhone.
+Watercolour only ¦ Alleen waterverf ¦ للألوان المائية فقط
+Pen: everything the pen box stores (core StrokeStyle). Page: paper, size, colour, page flow. Info: counts, versions, location. ¦ Pen: alles wat de pennendoos bewaart (core StrokeStyle). Pagina: papier, formaat, kleur, paginaverloop. Info: aantallen, versies, locatie. ¦ القلم: كل ما تحفظه علبة الأقلام (StrokeStyle في النواة). الصفحة: الورق والمقاس واللون وتدفق الصفحات. المعلومات: الأعداد والإصدارات والموقع.
+Draw with finger is the first Pen row, so it sits next to the pen it changes. ¦ Teken met vinger is de eerste rij bij Pen, dus naast de pen die het verandert. ¦ «الرسم بالإصبع» هو أول صف في القلم، فيكون بجوار القلم الذي يغيّره.
+Core touch arbiter (ADR 0001): TouchSettings.finger_drawing. ¦ Aanraakbeslisser in de core (ADR 0001): TouchSettings.finger_drawing. ¦ حَكَم اللمس في النواة (ADR 0001): ⁦TouchSettings.finger_drawing⁩.
+On: one finger draws, two fingers scroll. Off: a finger scrolls, only the pencil draws. ¦ Aan: één vinger tekent, twee vingers scrollen. Uit: een vinger scrollt, alleen het potlood tekent. ¦ مفعّل: إصبع واحد يرسم وإصبعان يمرّران. متوقف: الإصبع يمرّر والقلم وحده يرسم.
+Reachable in four places: tray More menu (first row, every dock, both devices), inspector Pen, Settings > Pen and handwriting (Automatic / Always / Never) and the first-time coach mark shortcut. ¦ Op vier plekken te vinden: het menu Meer in de bak (eerste rij, elke positie, beide apparaten), Pen in de inspector, Instellingen > Pen en handschrift (Automatisch / Altijd / Nooit) en de snelkoppeling in de eerste tip. ¦ متاح في أربعة أماكن: قائمة «المزيد» في الدرج (الصف الأول، في كل موضع وعلى الجهازين)، والقلم في المفتش، والإعدادات > القلم وخط اليد (تلقائي / دائمًا / أبدًا)، واختصار التلميح الأول.
+Turning it on or off says so in one toast. The tray badge shows it is on. ¦ Aan- of uitzetten meldt zich in één toast. De badge op de bak laat zien dat het aan staat. ¦ تشغيله أو إيقافه يظهر في إشعار واحد، وتُظهر شارة الدرج أنه مفعّل.
+Core decides what a touch means (draw, scroll, palm, held finger); the shells only show the switch. ¦ De core bepaalt wat een aanraking betekent (tekenen, scrollen, handpalm, vastgehouden vinger); de apps tonen alleen de schakelaar. ¦ النواة تقرر معنى اللمسة (رسم، تمرير، راحة اليد، إصبع مضغوط)، والتطبيقات تعرض المفتاح فقط.
+Tool fan ¦ Gereedschapswaaier ¦ مروحة الأدوات
+Hold a pen in the tray. ¦ Houd een pen in de bak vast. ¦ اضغط مطولًا على قلم في الدرج.
+Hold 380 ms on a pen: the tools fan out above the finger. Slide to one and lift to pick it. ¦ Houd 380 ms een pen vast: het gereedschap waaiert uit boven de vinger. Schuif naar een ervan en til op om het te kiezen. ¦ اضغط 380 م.ث على قلم: تنتشر الأدوات فوق الإصبع. اسحب إلى إحداها وارفع إصبعك لاختيارها.
+Hold 420 ms on the handle instead: the tray lifts and can be docked elsewhere. ¦ Houd in plaats daarvan 420 ms de greep vast: de bak komt los en kan ergens anders. ¦ أو اضغط 420 م.ث على المقبض: يرتفع الدرج ويمكن تثبيته في مكان آخر.
+Hero card ¦ Hoofdkaart ¦ البطاقة الرئيسية
+Study style. One per screen, on the main thing to do next. ¦ In de stijl van Leren. Eén per scherm, op het belangrijkste wat je nu kunt doen. ¦ بأسلوب المذاكرة. واحدة لكل شاشة، لأهم ما ستفعله تاليًا.
+Study · Organic chemistry ¦ Leren · Organische chemie ¦ المذاكرة · الكيمياء العضوية
+Glow family only here: Study still light, Today lamp, Sync pulse, AI aurora, First run dawn. See the Glow board. ¦ De gloedfamilie alleen hier: stil licht bij Leren, lamp bij Vandaag, puls bij Sync, aurora bij AI, dageraad bij de eerste start. Zie het bord Gloed. ¦ عائلة التوهج هنا فقط: ضوء ثابت للمذاكرة، ومصباح لليوم، ونبض للمزامنة، وشفق للذكاء الاصطناعي، وفجر للتشغيل الأول. راجع لوحة التوهج.
+Filter chips ¦ Filterchips ¦ رقائق التصفية
+Type filters in Library, Search and Tasks. ¦ Soortfilters in Bibliotheek, Zoek en Taken. ¦ مرشحات الأنواع في المكتبة والبحث والمهام.
+One row, scrolls sideways on iPhone. One chip on at a time; All resets. ¦ Eén rij, scrollt opzij op iPhone. Eén chip tegelijk aan; Alle zet terug. ¦ صف واحد يُمرَّر أفقيًا على iPhone. رقاقة واحدة مفعّلة في كل مرة، و«الكل» يعيد الضبط.
+Counts follow the label only where results are counted (Search). ¦ Aantallen staan alleen achter het label waar resultaten worden geteld (Zoek). ¦ تتبع الأعدادُ التسميةَ فقط حيث تُعد النتائج (البحث).
+PDF modes and import choice ¦ Pdf-standen en importkeuze ¦ أوضاع PDF وخيار الاستيراد
+Read or Write like a notebook. ¦ Lees of Schrijf zoals in een notitieboek. ¦ اقرأ أو اكتب كما في دفتر.
+Read it ¦ Lezen ¦ قراءته
+Text, highlights and notes. The tray stays away. ¦ Tekst, markeringen en notities. De bak blijft weg. ¦ نص وتمييزات وملاحظات، ولا يظهر الدرج.
+Write on it ¦ Erop schrijven ¦ الكتابة عليه
+The pen tray, pages like a notebook. ¦ De pennenbak, pagina's als in een notitieboek. ¦ درج الأقلام، وصفحات كالدفتر.
+Change it in Settings > PDF and ePub. ¦ Wijzig dit in Instellingen > Pdf en ePub. ¦ غيّره في الإعدادات > PDF وePub.
+First import asks once; "Open as…" in the More menu switches later. ¦ De eerste import vraagt het één keer; "Open als…" in het menu Meer wisselt later. ¦ يسأل الاستيراد الأول مرة واحدة، و«فتح بوصفه…» في قائمة «المزيد» يبدّل لاحقًا.
+Write shows the same tray as the notebook, docks included. ¦ Schrijf toont dezelfde bak als het notitieboek, met dezelfde plekken. ¦ الكتابة تُظهر درج الدفتر نفسه، بمواضع التثبيت نفسها.
+Lock and encryption ¦ Vergrendeling en versleuteling ¦ القفل والتشفير
+Two different things, said plainly. ¦ Twee verschillende dingen, gewoon gezegd. ¦ أمران مختلفان، بكلام واضح.
+Face ID or the device passcode opens it. ¦ Face ID of de toegangscode van het apparaat opent het. ¦ يفتحه Face ID أو رمز دخول الجهاز.
+Encryption password ¦ Versleutelingswachtwoord ¦ كلمة سر التشفير
+Strong. Then save the recovery code: 24 words, shown once. ¦ Sterk. Bewaar daarna de herstelcode: 24 woorden, één keer getoond. ¦ قوية. ثم احفظ رمز الاسترداد: 24 كلمة تظهر مرة واحدة.
+Notebook lock: device sign-in, nothing to remember. Library encryption: one password with a strength meter and a recovery code (Settings > Encryption). ¦ Notitieboekslot: inloggen op het apparaat, niets te onthouden. Bibliotheekversleuteling: één wachtwoord met een sterktemeter en een herstelcode (Instellingen > Versleuteling). ¦ قفل الدفتر: تسجيل الدخول إلى الجهاز، لا شيء لتتذكره. تشفير المكتبة: كلمة سر واحدة مع مقياس قوة ورمز استرداد (الإعدادات > التشفير).
+Keys live in Keychain / Keystore. A missing key opens recovery, never a new key. ¦ Sleutels staan in de sleutelhanger / Keystore. Een ontbrekende sleutel opent herstel, nooit een nieuwe sleutel. ¦ تُحفظ المفاتيح في سلسلة المفاتيح / Keystore. المفتاح المفقود يفتح الاسترداد، لا مفتاحًا جديدًا أبدًا.
+Open tabs ¦ Open tabbladen ¦ علامات التبويب المفتوحة
+Per core workspace, this device only. ¦ Per werkruimte in de core, alleen op dit apparaat. ¦ لكل مساحة عمل في النواة، على هذا الجهاز فقط.
+Up to 24 tabs, never synced. A locked notebook shows "Locked notebook" until opened. ¦ Tot 24 tabbladen, nooit gesynct. Een vergrendeld notitieboek toont "Vergrendeld notitieboek" tot het open is. ¦ حتى 24 علامة تبويب، لا تُزامَن أبدًا. الدفتر المقفل يظهر باسم «دفتر مقفل» حتى يُفتح.
+iPad: split view and extra windows are remembered; iPhone: the tab list sits in the title menu. ¦ iPad: gesplitste weergave en extra vensters worden onthouden; iPhone: de tabbladlijst zit in het titelmenu. ¦ ‏iPad: يُحفظ العرض المقسّم والنوافذ الإضافية. iPhone: قائمة علامات التبويب في قائمة العنوان.
+Toasts and coach marks ¦ Toasts en tips ¦ الإشعارات والتلميحات
+One transient message at a time. ¦ Eén tijdelijk bericht tegelijk. ¦ رسالة عابرة واحدة في كل مرة.
+Draw with finger is on ¦ Teken met vinger staat aan ¦ الرسم بالإصبع مفعّل
+Two fingers tap to undo, three to redo. ¦ Tik met twee vingers om te herstellen, met drie voor opnieuw. ¦ اضغط بإصبعين للتراجع، وبثلاثة للإعادة.
+A new toast replaces the one on screen; it never stacks. Toasts last 2.6 s and sit above the tray. ¦ Een nieuwe toast vervangt de toast op het scherm; ze stapelen nooit. Toasts duren 2,6 s en staan boven de bak. ¦ الإشعار الجديد يحل محل الظاهر ولا تتراكم. تدوم الإشعارات 2.6 ث وتظهر فوق الدرج.
+Any message, and any tray action (pen card, colours, More, menus, sheets, inspector), closes the coach mark. ¦ Elk bericht, en elke actie in de bak (penkaart, kleuren, Meer, menu's, vellen, inspector), sluit de tip. ¦ أي رسالة، وأي إجراء في الدرج (بطاقة القلم، الألوان، المزيد، القوائم، الأوراق، المفتش)، يغلق التلميح.
+A coach mark shows once per feature, never over content the person is writing. ¦ Een tip verschijnt één keer per functie, nooit over inhoud waar iemand aan schrijft. ¦ يظهر التلميح مرة واحدة لكل ميزة، ولا يظهر فوق محتوى يكتبه الشخص أبدًا.
+Sheets and the screen behind ¦ Vellen en het scherm erachter ¦ الأوراق والشاشة خلفها
+Follows iOS. ¦ Volgt iOS. ¦ يتبع iOS.
+Medium: screen stays ¦ Middel: scherm blijft ¦ متوسط: الشاشة تبقى
+Large: screen scales to .94 ¦ Groot: scherm schaalt naar 0,94 ¦ كبير: تتصغر الشاشة إلى 0.94
+iPhone: only a full-height (large detent) sheet scales the screen behind it to .94 from the top edge, with rounded corners on black and a stronger dim. ¦ iPhone: alleen een vel van volle hoogte (grote stand) schaalt het scherm erachter naar 0,94 vanaf de bovenrand, met ronde hoeken op zwart en sterker gedimd. ¦ ‏iPhone: الورقة بكامل الارتفاع فقط (الارتفاع الكبير) تصغّر الشاشة خلفها إلى 0.94 من الحافة العليا، بزوايا مستديرة على الأسود وتعتيم أقوى.
+Medium and small detents float inset (8 pt, 40 pt corners) and leave the screen as it is, only dimmed. ¦ Middelste en kleine standen zweven ingesprongen (8 pt, hoeken van 40 pt) en laten het scherm zoals het is, alleen gedimd. ¦ الارتفاعان المتوسط والصغير يطفوان بهوامش (8 نقاط، وزوايا 40 نقطة) ويتركان الشاشة كما هي، معتمة فقط.
+iPad: form sheets and popovers never scale the screen. ¦ iPad: formuliervellen en popovers schalen het scherm nooit. ¦ ‏iPad: أوراق النماذج والنوافذ المنبثقة لا تصغّر الشاشة أبدًا.
+Built once in the kit (.lm-screen), so every sheet follows it. Reduce Motion: the scale changes without movement. ¦ Eén keer gebouwd in de kit (.lm-screen), dus elk vel volgt het. Verminder beweging: de schaal verandert zonder beweging. ¦ بُني مرة واحدة في الحزمة (⁦.lm-screen⁩)، فتتبعه كل ورقة. مع تقليل الحركة: يتغير المقياس بلا حركة.
+Settings > Appearance, the same on iPad and iPhone. ¦ Instellingen > Weergave, hetzelfde op iPad en iPhone. ¦ الإعدادات > المظهر، كما هي على iPad وiPhone.
+Keep pages light ¦ Houd pagina's licht ¦ إبقاء الصفحات فاتحة
+In Dark: dark interface, white paper ¦ In Donker: donkere interface, wit papier ¦ في الداكن: واجهة داكنة وورق أبيض
+Cream interface and pages in Light ¦ Crèmekleurige interface en pagina's in Licht ¦ واجهة وصفحات كريمية في الفاتح
+Light, Dark, Automatic (follows iPadOS / iOS). Warm paper look is a Light variant, not a fourth theme: in Dark it waits until Light returns. ¦ Licht, Donker, Automatisch (volgt iPadOS / iOS). Warme papierlook is een variant van Licht, geen vierde thema: in Donker wacht hij tot Licht terugkomt. ¦ فاتح، داكن، تلقائي (يتبع iPadOS / iOS). مظهر الورق الدافئ نسخة من الفاتح، لا مظهرًا رابعًا: في الداكن ينتظر حتى يعود الفاتح.
+Keep pages light keeps the paper white under a dark interface, so ink colours look as written. Ink colours in files never change. ¦ Houd pagina's licht houdt het papier wit onder een donkere interface, zodat inktkleuren eruitzien zoals geschreven. Inktkleuren in bestanden veranderen nooit. ¦ «إبقاء الصفحات فاتحة» يُبقي الورق أبيض تحت واجهة داكنة، فتبدو ألوان الحبر كما كُتبت. ألوان الحبر في الملفات لا تتغير أبدًا.
+Every screen takes its colours from the theme tokens; the Colors board shows Light, Dark and Warm paper look side by side. ¦ Elk scherm haalt zijn kleuren uit de thematokens; het bord Kleuren toont Licht, Donker en Warme papierlook naast elkaar. ¦ تأخذ كل شاشة ألوانها من رموز المظهر، وتعرض لوحة الألوان الفاتح والداكن ومظهر الورق الدافئ جنبًا إلى جنب.
+App Icon: five iOS alternate icons (Lumen Arch is the default) as rounded tiles with names; the current one has a tint ring and checkmark. A change shows the system alert “You have changed the icon for Inkstead.” App shell only; Android later uses an activity-alias. ¦ App-symbool: vijf alternatieve iOS-symbolen (Lumen Arch is standaard) als ronde tegels met namen; het huidige heeft een tintring en vinkje. Een wijziging toont de systeemmelding "Je hebt het symbool voor Inkstead gewijzigd." Alleen in de app-schil; Android gebruikt later een activity-alias. ¦ أيقونة التطبيق: خمس أيقونات بديلة على iOS (‏Lumen Arch هي الافتراضية) في مربعات مستديرة بأسمائها، وللحالية حلقة ملونة وعلامة اختيار. التغيير يُظهر تنبيه النظام «لقد غيّرت أيقونة Inkstead.» في غلاف التطبيق فقط، وسيستخدم Android لاحقًا activity-alias.
+Languages and long text ¦ Talen en lange tekst ¦ اللغات والنصوص الطويلة
+English, Dutch and Arabic in 1.0, plus a pseudo language for checks. Spec UI-08. ¦ Engels, Nederlands en Arabisch in 1.0, plus een pseudotaal voor controles. Spec UI-08. ¦ الإنجليزية والهولندية والعربية في الإصدار 1.0، مع لغة تجريبية للفحص. المواصفة UI-08.
+Fits: segmented control ¦ Past: gesegmenteerde regelaar ¦ يتسع: عنصر تحكم مقسّم
+Does not fit: pull-down ¦ Past niet: venstermenu ¦ لا يتسع: قائمة منسدلة
+One line, same height in every language ¦ Eén regel, even hoog in elke taal ¦ سطر واحد، والارتفاع نفسه في كل لغة
+Mixed direction in content ¦ Gemengde richting in inhoud ¦ اتجاهات مختلطة في المحتوى
+See the Languages board for the full rules. ¦ Zie het bord Talen voor alle regels. ¦ راجع لوحة اللغات لكل القواعد.
+Motion ¦ Beweging ¦ الحركة
+The Motion boards are the spec; these are the values the screens use. ¦ De bewegingsborden zijn de spec; dit zijn de waarden die de schermen gebruiken. ¦ لوحات الحركة هي المواصفة، وهذه القيم التي تستخدمها الشاشات.
+Token ¦ Token ¦ الرمز
+Duration ¦ Duur ¦ المدة
+Easing ¦ Versnelling ¦ التسارع
+Button press, toggle ¦ Knop indrukken, schakelen ¦ ضغط زر، تبديل
+Popover, menu (grow from anchor, scale .94) ¦ Popover, menu (groeit uit anker, schaal 0,94) ¦ نافذة منبثقة، قائمة (تنبثق من نقطة الربط، مقياس 0.94)
+Pen select (active pen rises) ¦ Pen kiezen (actieve pen komt omhoog) ¦ اختيار القلم (يرتفع القلم النشط)
+Tray unfold, pen card grows out of the tray ¦ Bak uitklappen, penkaart groeit uit de bak ¦ فتح الدرج، وتنبثق بطاقة القلم منه
+Pen card closes: shrinks back into its pen ¦ Penkaart sluit: krimpt terug in zijn pen ¦ إغلاق بطاقة القلم: تنكمش عائدة إلى قلمها
+Tray moves to another dock, top-dock page shift ¦ Bak naar een andere plek, pagina schuift bij bovenplek ¦ نقل الدرج إلى موضع آخر، وإزاحة الصفحة عند التثبيت في الأعلى
+Sheet rises (inset at medium and small) ¦ Vel komt omhoog (ingesprongen bij middel en klein) ¦ صعود الورقة (بهوامش عند المتوسط والصغير)
+Large sheet (iPhone): screen behind scales to .94 ¦ Groot vel (iPhone): scherm erachter schaalt naar 0,94 ¦ ورقة كبيرة (iPhone): تتصغر الشاشة خلفها إلى 0.94
+Open notebook: cover grows into the page ¦ Notitieboek openen: omslag groeit uit tot de pagina ¦ فتح دفتر: يكبر الغلاف ليصبح الصفحة
+Study card flip ¦ Leerkaart omdraaien ¦ قلب بطاقة المذاكرة
+Search results arrive, one after another ¦ Zoekresultaten komen binnen, een voor een ¦ وصول نتائج البحث واحدة تلو الأخرى
+Sync: waiting change ticks off ¦ Sync: wachtende wijziging wordt afgevinkt ¦ المزامنة: يُشطب التغيير المنتظر
+Recording waveform and timer ¦ Golfvorm en timer van opname ¦ موجة التسجيل والمؤقت
+Theme change (Light, Dark, Automatic) ¦ Themawissel (Licht, Donker, Automatisch) ¦ تغيير المظهر (فاتح، داكن، تلقائي)
+Toast in ¦ Toast verschijnt ¦ ظهور الإشعار
+Same ¦ Hetzelfde ¦ كما هو
+160 ms fade ¦ Vervagen 160 ms ¦ تلاشٍ 160 م.ث
+Instant ¦ Direct ¦ فوري
+Card fades 160 ms ¦ Kaart vervaagt 160 ms ¦ تتلاشى البطاقة 160 م.ث
+No movement ¦ Geen beweging ¦ بلا حركة
+Cross-fade ¦ Overvloeien ¦ تلاشٍ متقاطع
+One fade ¦ Eén keer vervagen ¦ تلاشٍ واحد
+No height easing ¦ Geen hoogteversnelling ¦ بلا تسارع في الارتفاع
+110 ms ticks ¦ Tikken van 110 ms ¦ نبضات 110 م.ث
+40 ms steps ¦ Stappen van 40 ms ¦ خطوات 40 م.ث
+Easing: out cubic-bezier(.2,.8,.2,1), smooth cubic-bezier(.22,1,.36,1), snappy cubic-bezier(.34,1.32,.64,1). ¦ Versnelling: out cubic-bezier(.2,.8,.2,1), smooth cubic-bezier(.22,1,.36,1), snappy cubic-bezier(.34,1.32,.64,1). ¦ التسارع: ⁦out cubic-bezier(.2,.8,.2,1)⁩، ⁦smooth cubic-bezier(.22,1,.36,1)⁩، ⁦snappy cubic-bezier(.34,1.32,.64,1)⁩.
+Elements grow from their source; glass morphs instead of a second surface appearing. ¦ Elementen groeien uit hun bron; glas vervormt in plaats van dat er een tweede oppervlak verschijnt. ¦ تنبثق العناصر من مصدرها، ويتشكّل الزجاج بدل ظهور سطح ثانٍ.
+Nothing on the page animates while the pen is down. Entrance animations fill backwards only, so glass keeps its blur. ¦ Niets op de pagina beweegt zolang de pen op het scherm staat. Inkomende animaties vullen alleen terug, zodat glas zijn vervaging houdt. ¦ لا شيء في الصفحة يتحرك ما دام القلم على الشاشة. حركات الدخول تملأ للخلف فقط، فيحتفظ الزجاج بضبابيته.
+Reduce Motion turns every move into a 160 ms cross-fade; live data (waveform, timer) still updates. ¦ Verminder beweging maakt van elke beweging een overvloeier van 160 ms; live gegevens (golfvorm, timer) blijven bijwerken. ¦ تقليل الحركة يحوّل كل حركة إلى تلاشٍ متقاطع 160 م.ث، وتبقى البيانات الحية (الموجة، المؤقت) تتحدّث.
+# Coverage
+Every module of the Inkstead core and where its capabilities live in Lumen. Built from the coverage files of all four roles each time it is generated. Filter by area or status. ¦ Elke module van de Inkstead-core en waar de mogelijkheden in Lumen zitten. Bij elke generatie opgebouwd uit de dekkingsbestanden van alle vier de rollen. Filter op gebied of status. ¦ كل وحدة في نواة Inkstead وأين توجد قدراتها في Lumen. تُبنى من ملفات التغطية للأدوار الأربعة في كل توليد. صفِّ حسب المجال أو الحالة.
+capabilities ¦ mogelijkheden ¦ قدرة
+core modules ¦ core-modules ¦ وحدة في النواة
+placed in total ¦ geplaatst in totaal ¦ موضوعة إجمالًا
+open, with a reason ¦ open, met een reden ¦ مفتوحة، مع السبب
+Status ¦ Status ¦ الحالة
+Places ¦ Plekken ¦ الأماكن
+Foundation ¦ Basis ¦ الأساس
+Placed ¦ Geplaatst ¦ موضوعة
+placed ¦ geplaatst ¦ موضوعة
+open ¦ open ¦ مفتوحة
+Not placed ¦ Niet geplaatst ¦ غير موضوعة
+No place yet ¦ Nog geen plek ¦ لا مكان بعد
+Only gaps ¦ Alleen gaten ¦ فجوات فقط
+No coverage row names this module yet. ¦ Nog geen dekkingsrij noemt deze module. ¦ لا يذكر أي صف تغطية هذه الوحدة بعد.
+Core modules without a placed row: ¦ Core-modules zonder geplaatste rij: ¦ وحدات النواة بلا صف موضوع:
+Rows come from the coverage files and the core spec, so they stay in English. ¦ Rijen komen uit de dekkingsbestanden en de core-spec, dus ze blijven in het Engels. ¦ تأتي الصفوف من ملفات التغطية ومواصفة النواة، لذا تبقى بالإنجليزية.

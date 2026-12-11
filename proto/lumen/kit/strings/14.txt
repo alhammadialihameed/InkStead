@@ -1,0 +1,114 @@
+Navigation by device ¦ Navigatie per apparaat ¦ التنقل حسب الجهاز
+The same library, laid out for each device. Sidebar where the width is regular, tab bar where it is compact; the places and their order never change. ¦ Dezelfde bibliotheek, ingedeeld per apparaat. Een zijbalk bij normale breedte, een tabbalk bij compacte breedte; de plekken en hun volgorde veranderen nooit. ¦ المكتبة نفسها مرتّبة لكل جهاز. شريط جانبي حين يكون العرض عاديًا، وشريط علامات حين يكون مضغوطًا؛ الأماكن وترتيبها لا تتغير أبدًا.
+Sidebar stays. Recent and folders run across the full width; search floats at the bottom. ¦ De zijbalk blijft staan. Recent en mappen lopen over de hele breedte; zoeken zweeft onderaan. ¦ يبقى الشريط الجانبي. يمتد «الأخيرة» والمجلدات على العرض كله، والبحث يطفو في الأسفل.
+Sidebar slides in over the content from its button. Tiles keep their size; fewer per row. ¦ De zijbalk schuift via zijn knop over de inhoud. Tegels houden hun maat; minder per rij. ¦ ينزلق الشريط الجانبي فوق المحتوى من زره. تحتفظ البلاطات بحجمها، وعدد أقل في كل صف.
+Notes home: places, then folders. Tab bar at the bottom. ¦ Beginscherm van Notities: plekken, dan mappen. Tabbalk onderaan. ¦ بداية الملاحظات: الأماكن ثم المجلدات. شريط العلامات في الأسفل.
+No status bar. Inline title, two lists side by side inside the safe area, a shorter tab bar. ¦ Geen statusbalk. Titel in de balk, twee lijsten naast elkaar binnen het veilige gebied, een kortere tabbalk. ¦ بلا شريط حالة. عنوان داخل الشريط، وقائمتان متجاورتان داخل المنطقة الآمنة، وشريط علامات أقصر.
+Compact width, like iPhone. Toolbar items move to the side bar, filling from the bottom; the tab bar stays. ¦ Compacte breedte, zoals iPhone. Knoppen uit de werkbalk gaan naar de zijbalk en vullen die van onderen; de tabbalk blijft. ¦ عرض مضغوط مثل iPhone. تنتقل عناصر شريط الأدوات إلى الشريط الجانبي من الأسفل، ويبقى شريط العلامات.
+Regular width, like iPad. A narrower sidebar; tiles get the rest. ¦ Normale breedte, zoals iPad. Een smallere zijbalk; de tegels krijgen de rest. ¦ عرض عادي مثل iPad. شريط جانبي أضيق، والباقي للبلاطات.
+Two equal panes: the sidebar in one half, the library in the other. Each half keeps its own controls. ¦ Twee gelijke vensters: de zijbalk in de ene helft, de bibliotheek in de andere. Elke helft houdt eigen knoppen. ¦ لوحتان متساويتان: الشريط الجانبي في نصف والمكتبة في الآخر. لكل نصف عناصر تحكمه.
+A sheet keeps its content on every device; only where it sits changes. ¦ Een blad houdt op elk apparaat dezelfde inhoud; alleen de plek verandert. ¦ تحتفظ الورقة بمحتواها على كل جهاز؛ يتغير مكانها فقط.
+Form sheet in the centre; the library stays behind it. ¦ Formulierblad in het midden; de bibliotheek blijft erachter. ¦ ورقة نموذج في الوسط، وتبقى المكتبة خلفها.
+From the bottom, inset at the medium detent. ¦ Van onderen, ingesprongen op halve hoogte. ¦ من الأسفل، بهامش عند الارتفاع المتوسط.
+Cancel and Add move into a vertical bar on the trailing edge. ¦ Annuleer en Voeg toe gaan naar een verticale balk aan de achterkant. ¦ ينتقل «إلغاء» و«إضافة» إلى شريط عمودي عند الحافة الختامية.
+Alerts, sheets and menus move off the fold into one half; buttons in a centred row. ¦ Meldingen, bladen en menu’s schuiven van de vouw naar één helft; knoppen in een gecentreerde rij. ¦ تبتعد التنبيهات والأوراق والقوائم عن الطيّة إلى نصف واحد، والأزرار في صف في الوسط.
+The pen card grows from the active pen. ¦ De penkaart groeit uit de actieve pen. ¦ تنبثق بطاقة القلم من القلم النشط.
+The same pen card as a small sheet. ¦ Dezelfde penkaart als klein blad. ¦ بطاقة القلم نفسها كورقة صغيرة.
+Menus open in place from their button. ¦ Menu’s openen ter plekke vanuit hun knop. ¦ تُفتح القوائم في مكانها من زرها.
+Notebook by device ¦ Notitieboek per apparaat ¦ الدفتر حسب الجهاز
+The page fills the screen on every device. Only the bars and the pen tray move, and the tray keeps the side you chose. ¦ De pagina vult op elk apparaat het scherm. Alleen de balken en de penbalk verschuiven, en de balk houdt de kant die je koos. ¦ تملأ الصفحة الشاشة على كل جهاز. تتحرك الأشرطة ودرج الأقلام فقط، ويحتفظ الدرج بالجانب الذي اخترته.
+Title pill on the leading side, actions on the trailing side, the full tray at the bottom. ¦ Titelpil aan de voorkant, acties aan de achterkant, de volledige balk onderaan. ¦ كبسولة العنوان في البداية، والإجراءات في النهاية، والدرج كاملًا في الأسفل.
+The same bars. The tray shows five tools; the rest sit behind the more button. ¦ Dezelfde balken. De balk toont vijf gereedschappen; de rest zit achter de meer-knop. ¦ الأشرطة نفسها. يعرض الدرج خمس أدوات، والباقي خلف زر المزيد.
+Back, title and three actions on top; three pens in the tray. ¦ Terug, titel en drie acties bovenaan; drie pennen in de balk. ¦ رجوع وعنوان وثلاثة إجراءات في الأعلى، وثلاثة أقلام في الدرج.
+No status bar. Bars sit inside the safe area; the tray shows four tools. ¦ Geen statusbalk. De balken staan binnen het veilige gebied; de balk toont vier gereedschappen. ¦ بلا شريط حالة. الأشرطة داخل المنطقة الآمنة، والدرج يعرض أربع أدوات.
+Back, then Done at the top of the side bar; undo, redo, record and more fill from the bottom. Symbols only. ¦ Terug en dan Gereed boven in de zijbalk; ongedaan maken, opnieuw, opnemen en meer vullen van onderen. Alleen symbolen. ¦ رجوع ثم «تم» أعلى الشريط الجانبي؛ التراجع والإعادة والتسجيل والمزيد من الأسفل. رموز فقط.
+Regular width: the iPad bars and the full tray. ¦ Normale breedte: de iPad-balken en de volledige penbalk. ¦ عرض عادي: أشرطة iPad والدرج كاملًا.
+Book: one page per half. Controls sit at the top of their own half; the tray docks inside one half, never across the fold. Finger ink. ¦ Boek: één pagina per helft. Knoppen staan boven in hun eigen helft; de balk ligt in één helft, nooit over de vouw. Inkt met de vinger. ¦ كتاب: صفحة لكل نصف. عناصر التحكم أعلى نصفها، والدرج داخل نصف واحد ولا يعبر الطيّة أبدًا. حبر بالإصبع.
+List and detail ¦ Lijst en detail ¦ القائمة والتفاصيل
+The list and the open note are the same objects everywhere; the split follows the width. ¦ De lijst en de open notitie zijn overal dezelfde; de verdeling volgt de breedte. ¦ القائمة والملاحظة المفتوحة هي نفسها في كل مكان؛ والتقسيم يتبع العرض.
+Split view: list and note side by side. ¦ Gesplitst: lijst en notitie naast elkaar. ¦ عرض مقسوم: القائمة والملاحظة جنبًا إلى جنب.
+List first; the note pushes in. ¦ Eerst de lijst; de notitie schuift erin. ¦ القائمة أولًا، ثم تدخل الملاحظة.
+Two equal panes. Controls for a pane sit at the top of that pane. ¦ Twee gelijke vensters. Knoppen van een venster staan boven in dat venster. ¦ لوحتان متساويتان. عناصر تحكم كل لوحة في أعلاها.
+Pen tray by device ¦ Penbalk per apparaat ¦ درج الأقلام حسب الجهاز
+Docked inside one half, never across the fold. ¦ In één helft, nooit over de vouw. ¦ داخل نصف واحد، ولا يعبر الطيّة أبدًا.
+Languages and RTL ¦ Talen en rechts-naar-links ¦ اللغات والكتابة من اليمين
+English, Dutch and Arabic in 1.0. What turns around in Arabic, what never does, and how type, digits, numbers and names behave in each language. ¦ Engels, Nederlands en Arabisch in 1.0. Wat in het Arabisch omdraait, wat nooit omdraait, en hoe letters, cijfers, aantallen en namen zich in elke taal gedragen. ¦ الإنجليزية والهولندية والعربية في الإصدار 1.0. ما ينقلب في العربية وما لا ينقلب أبدًا، وكيف تتصرف الخطوط والأرقام والأعداد والأسماء في كل لغة.
+Live in every language ¦ Live in elke taal ¦ حيّ في كل لغة
+Set the Language tweak to Dutch or Arabic: these are the library and notebook screens, and in Arabic they mirror. ¦ Zet de taalinstelling op Nederlands of Arabisch: dit zijn de schermen van bibliotheek en notitieboek, en in het Arabisch spiegelen ze. ¦ اضبط اللغة على الهولندية أو العربية: هذه شاشات المكتبة والدفتر، وفي العربية تنعكس.
+The sidebar moves to the right, chevrons and the back button turn, tiles fill from the right. ¦ De zijbalk gaat naar rechts, pijltjes en de terugknop draaien om, tegels vullen van rechts. ¦ ينتقل الشريط الجانبي إلى اليمين، وتنقلب الأسهم وزر الرجوع، وتمتلئ البلاطات من اليمين.
+The side bar follows the trailing edge, so in Arabic it sits on the left. The pen tray keeps its dock. ¦ De zijbalk volgt de achterkant, dus in het Arabisch staat hij links. De penbalk houdt zijn plek. ¦ يتبع الشريط الجانبي الحافة الختامية، فيقع في العربية على اليسار. ويحتفظ درج الأقلام بمكانه.
+The tab bar keeps its order from the leading side. ¦ De tabbalk houdt zijn volgorde vanaf de voorkant. ¦ يحتفظ شريط العلامات بترتيبه من جهة البداية.
+What mirrors ¦ Wat spiegelt ¦ ما ينعكس
+Left to right in English and Dutch, right to left in Arabic. The pairs show English, then Arabic. ¦ Links naar rechts in het Engels en Nederlands, rechts naar links in het Arabisch. De paren tonen Engels en dan Arabisch. ¦ من اليسار إلى اليمين في الإنجليزية والهولندية، ومن اليمين إلى اليسار في العربية. يعرض كل زوج الإنجليزية ثم العربية.
+Back and forward, list chevrons ¦ Terug en vooruit, pijltjes in lijsten ¦ الرجوع والتقدم، وأسهم القوائم
+Sidebar, inspector and split view sides ¦ Kanten van zijbalk, inspector en gesplitste weergave ¦ جوانب الشريط الجانبي والمفتش والعرض المقسوم
+Undo and redo arrows ¦ Pijlen voor ongedaan maken en opnieuw ¦ أسهم التراجع والإعادة
+List and outline indents ¦ Inspringing van lijsten en overzichten ¦ إزاحة القوائم والمخططات
+Swipe actions, progress and slider fill ¦ Veegacties, voortgang en schuifbalkvulling ¦ إجراءات السحب والتقدم وتعبئة المنزلق
+Layout follows the reading direction: leading and trailing, never left and right. ¦ De indeling volgt de leesrichting: voorkant en achterkant, nooit links en rechts. ¦ يتبع التخطيط اتجاه القراءة: بداية ونهاية، لا يسار ويمين.
+Text aligns to the leading edge; numbers inside a sentence go with the sentence. ¦ Tekst lijnt uit op de voorkant; getallen in een zin gaan met de zin mee. ¦ يُحاذى النص إلى حافة البداية، والأرقام داخل الجملة تسير معها.
+What never mirrors ¦ Wat nooit spiegelt ¦ ما لا ينعكس أبدًا
+These stay as they are in every language. ¦ Deze blijven in elke taal zoals ze zijn. ¦ تبقى كما هي في كل لغة.
+Handwriting, ink and drawings ¦ Handschrift, inkt en tekeningen ¦ خط اليد والحبر والرسومات
+Media controls, waveforms and timelines ¦ Afspeelknoppen, golfvormen en tijdlijnen ¦ عناصر تشغيل الوسائط والموجات والخطوط الزمنية
+Clocks, timers and charts with a time axis ¦ Klokken, timers en grafieken met een tijdas ¦ الساعات والمؤقتات والرسوم ذات المحور الزمني
+Checkmarks and the Lumen Arch logo ¦ Vinkjes en het Lumen Arch-logo ¦ علامات الاختيار وشعار Lumen Arch
+PDF pages, book pages and math ¦ PDF-pagina’s, boekpagina’s en wiskunde ¦ صفحات PDF وصفحات الكتب والرياضيات
+The pen tray keeps the dock the person chose; it does not jump sides when the language changes. ¦ De penbalk houdt de plek die iemand koos; hij wisselt niet van kant als de taal verandert. ¦ يحتفظ درج الأقلام بالمكان الذي اختاره صاحبه، ولا يقفز إلى الجهة الأخرى عند تغيير اللغة.
+A book or PDF keeps the page direction of its own language. ¦ Een boek of PDF houdt de bladerrichting van zijn eigen taal. ¦ يحتفظ الكتاب أو ملف PDF باتجاه صفحات لغته.
+Arabic type ¦ Arabische letters ¦ الخط العربي
+Same optical size as the Latin face, never the same point size. ¦ Dezelfde optische grootte als de Latijnse letter, nooit dezelfde puntgrootte. ¦ الحجم البصري نفسه للخط اللاتيني، لا حجم النقاط نفسه.
+Reading, Latin: Source Serif 4, 17 px ¦ Lezen, Latijns: Source Serif 4, 17 px ¦ القراءة باللاتينية: Source Serif 4، 17 px
+Reading, Arabic: Markazi Text, 21 px ¦ Lezen, Arabisch: Markazi Text, 21 px ¦ القراءة بالعربية: Markazi Text، 21 px
+E-ink: Noto Naskh Arabic ¦ E-ink: Noto Naskh Arabic ¦ الحبر الإلكتروني: Noto Naskh Arabic
+The default reading face on e-ink, and a download for everyone else. ¦ De standaard leesletter op e-ink, en een download voor iedereen. ¦ خط القراءة الافتراضي على الحبر الإلكتروني، ومتاح للتنزيل للجميع.
+Interface: the system font ¦ Interface: het systeemlettertype ¦ الواجهة: خط النظام
+The system font with its own line metrics. The +15% size here is a web stand-in only. ¦ Het systeemlettertype met zijn eigen regelmaten. De +15% hier is alleen een vervanging op het web. ¦ خط النظام بمقاييس أسطره الخاصة. زيادة الحجم ‎+15%‎ هنا بديل للويب فقط.
+No letter spacing ¦ Geen letterspatiëring ¦ بلا تباعد بين الحروف
+No italics: use colour or weight ¦ Geen cursief: gebruik kleur of gewicht ¦ بلا مائل: استخدم اللون أو الوزن
+No faux bold ¦ Geen nepvet ¦ بلا عريض مزيّف
+A real weight, no caps (Arabic has none) ¦ Een echt gewicht, geen hoofdletters (Arabisch heeft ze niet) ¦ وزن حقيقي، بلا أحرف كبيرة (لا توجد في العربية)
+Headings: 26 px Latin pairs with 30 px Markazi; body: 17 px with 21 px. Line height is 1.25 times the Latin line. ¦ Koppen: 26 px Latijns hoort bij 30 px Markazi; tekst: 17 px bij 21 px. De regelhoogte is 1,25 keer de Latijnse regel. ¦ العناوين: 26 px لاتيني مع 30 px Markazi؛ والنص: 17 px مع 21 px. ارتفاع السطر 1.25 ضعف السطر اللاتيني.
+Upper case, small caps and tracking on labels apply to Latin only; Arabic labels keep their normal form. ¦ Hoofdletters, kleinkapitalen en spatiëring op labels gelden alleen voor Latijns; Arabische labels houden hun gewone vorm. ¦ الأحرف الكبيرة والتباعد في التسميات للاتينية فقط، وتبقى التسميات العربية بشكلها العادي.
+Digits ¦ Cijfers ¦ الأرقام
+They follow the system setting. Inkstead has no digit setting of its own. ¦ Ze volgen de systeeminstelling. Inkstead heeft geen eigen cijferinstelling. ¦ تتبع إعداد النظام. ليس لدى Inkstead إعداد أرقام خاص.
+Western digits ¦ Westerse cijfers ¦ أرقام غربية
+Arabic-Indic digits ¦ Arabisch-Indische cijfers ¦ أرقام هندية عربية
+Handwriting is never converted: what was written stays as written. ¦ Handschrift wordt nooit omgezet: wat geschreven is, blijft zo. ¦ لا يُحوَّل خط اليد أبدًا: ما كُتب يبقى كما كُتب.
+Math, code and file names keep Western digits in both settings. ¦ Wiskunde, code en bestandsnamen houden in beide instellingen westerse cijfers. ¦ تحتفظ الرياضيات والشيفرة وأسماء الملفات بالأرقام الغربية في الإعدادين.
+Arabic number agreement ¦ Arabische getalovereenstemming ¦ مطابقة العدد والمعدود في العربية
+The noun changes with the number. The table in kit/ar.js does it for every count. ¦ Het zelfstandig naamwoord verandert met het getal. De tabel in kit/ar.js doet dat voor elk aantal. ¦ يتغير الاسم مع العدد، ويتولى الجدول في kit/ar.js ذلك لكل عدد.
+23 minutes ¦ 23 minuten ¦ 23 دقيقة
+One and two have their own forms; 3 to 10 take the plural; 11 to 99 take the singular. ¦ Eén en twee hebben eigen vormen; 3 tot 10 nemen het meervoud; 11 tot 99 het enkelvoud. ¦ للواحد والاثنين صيغتان خاصتان، ومن 3 إلى 10 جمع، ومن 11 إلى 99 مفرد.
+A number and its noun never wrap apart. ¦ Een getal en zijn woord breken nooit over twee regels. ¦ لا ينفصل العدد عن معدوده في سطرين أبدًا.
+Long words ¦ Lange woorden ¦ الكلمات الطويلة
+Shorter words first, wrapping second, an ellipsis last. ¦ Eerst kortere woorden, dan afbreken, als laatste een beletselteken. ¦ كلمات أقصر أولًا، ثم الالتفاف، ثم علامة الحذف أخيرًا.
+A natural word that fits ¦ Een natuurlijk woord dat past ¦ كلمة طبيعية تتسع
+Never an ellipsis on a button ¦ Nooit een beletselteken op een knop ¦ لا علامة حذف على زر أبدًا
+Long Dutch words may hyphenate ¦ Lange Nederlandse woorden mogen afbreken ¦ يجوز تقسيم الكلمات الهولندية الطويلة بشرطة
+Arabic wraps at spaces, never mid-word ¦ Arabisch breekt bij spaties, nooit midden in een woord ¦ تلتف العربية عند المسافات، لا في وسط الكلمة
+Your own titles may end in an ellipsis ¦ Je eigen titels mogen eindigen op een beletselteken ¦ يجوز أن تنتهي عناوينك بعلامة حذف
+File names shorten in the middle ¦ Bestandsnamen worden in het midden ingekort ¦ تُختصر أسماء الملفات من الوسط
+Screen titles, tab labels and buttons never truncate: choose a shorter translation. ¦ Schermtitels, tablabels en knoppen worden nooit afgekapt: kies een kortere vertaling. ¦ لا تُقتطع عناوين الشاشات وتسميات العلامات والأزرار أبدًا: اختر ترجمة أقصر.
+Room for growth: Dutch runs up to about 35% longer than English, Arabic about 25% wider at the same size. ¦ Ruimte om te groeien: Nederlands is tot ongeveer 35% langer dan Engels, Arabisch ongeveer 25% breder bij dezelfde grootte. ¦ مساحة للنمو: الهولندية أطول من الإنجليزية بنحو 35%، والعربية أعرض بنحو 25% بالحجم نفسه.
+Mixed direction ¦ Gemengde richting ¦ اتجاه مختلط
+Names, dates, sizes and shortcuts are isolated, so their punctuation stays with them. ¦ Namen, datums, groottes en sneltoetsen worden geïsoleerd, zodat hun leestekens erbij blijven. ¦ تُعزل الأسماء والتواريخ والأحجام والاختصارات كي تبقى علامات ترقيمها معها.
+Not isolated: the full stop and bracket jump ¦ Niet geïsoleerd: de punt en het haakje springen ¦ دون عزل: تقفز النقطة والقوس
+Isolated: the name reads as one piece ¦ Geïsoleerd: de naam leest als één geheel ¦ معزول: يُقرأ الاسم قطعة واحدة
+Shortcut ¦ Sneltoets ¦ اختصار
+Every name a person typed is isolated as one unit (UI-08). ¦ Elke naam die iemand typte wordt als één geheel geïsoleerd (UI-08). ¦ كل اسم كتبه شخص يُعزل وحدة واحدة (UI-08).
+Shortcuts read left to right in every language and use the platform key names. ¦ Sneltoetsen lezen in elke taal van links naar rechts en gebruiken de toetsnamen van het platform. ¦ تُقرأ الاختصارات من اليسار إلى اليمين في كل لغة وتستخدم أسماء مفاتيح المنصة.
+line icons drawn for Lumen on one 24 point grid with one stroke weight, so they sit with SF Symbols without copying them. ¦ lijnsymbolen getekend voor Lumen op één raster van 24 punten met één lijndikte, zodat ze naast SF Symbols passen zonder ze te kopiëren. ¦ رمزًا خطيًا رُسمت لـ Lumen على شبكة واحدة من 24 نقطة بسماكة خط واحدة، لتنسجم مع SF Symbols دون نسخها.
+Carnot efficiency depends only on the two temperatures. ¦ Het Carnot-rendement hangt alleen af van de twee temperaturen. ¦ تعتمد كفاءة Carnot على درجتي الحرارة فقط.
+Every string lives in one table (kit/strings, English, Dutch, Arabic). A missing translation falls back to English, never to a key name. ¦ Elke tekst staat in één tabel (kit/strings, Engels, Nederlands, Arabisch). Ontbreekt een vertaling, dan valt die terug op Engels, nooit op een sleutelnaam. ¦ كل نص في جدول واحد (kit/strings: الإنجليزية والهولندية والعربية). إن غابت ترجمة تظهر الإنجليزية، لا اسم المفتاح أبدًا.
+The English layout is the baseline. Dutch and Arabic keep the same structure, positions, heights and line counts; only the words differ. ¦ De Engelse opmaak is de basis. Nederlands en Arabisch houden dezelfde structuur, posities, hoogtes en regelaantallen; alleen de woorden verschillen. ¦ التخطيط الإنجليزي هو الأساس. تحتفظ الهولندية والعربية بالبنية والمواضع والارتفاعات وعدد الأسطر نفسها؛ تختلف الكلمات فقط.
+Long words: choose a shorter, natural translation first (Sync instead of Synchronisatie). Truncation is the last resort: only for trailing values and your own note titles, never mid-word on a button or tab, never on a screen title. ¦ Lange woorden: kies eerst een kortere, natuurlijke vertaling (Sync in plaats van Synchronisatie). Afkappen is het laatste redmiddel: alleen voor waarden aan het eind en je eigen notitietitels, nooit midden in een woord op een knop of tab, nooit op een schermtitel. ¦ الكلمات الطويلة: اختر أولًا ترجمة أقصر وطبيعية. الاقتطاع آخر الحلول: للقيم في نهاية السطر ولعناوين ملاحظاتك فقط، لا في وسط كلمة على زر أو علامة، ولا على عنوان شاشة أبدًا.
+A segmented control that no longer fits becomes a pull-down that shows the current choice. Same choices, same order. ¦ Een segmentknop die niet meer past, wordt een keuzemenu dat de huidige keuze toont. Dezelfde keuzes, dezelfde volgorde. ¦ عنصر التحكم المقسّم الذي لا يتسع يصبح قائمة منسدلة تعرض الاختيار الحالي. الخيارات نفسها والترتيب نفسه.
+Toolbars keep their size: icons do not grow with the language. A text bar that runs out of room moves its last items into More. ¦ Werkbalken houden hun maat: symbolen groeien niet mee met de taal. Een tekstbalk zonder ruimte zet zijn laatste items onder Meer. ¦ تحتفظ أشرطة الأدوات بحجمها: لا تكبر الرموز مع اللغة. وشريط النص الذي تضيق مساحته ينقل عناصره الأخيرة إلى «المزيد».
+Buttons, chips, tabs and menu items keep one line and their height. Type never goes below the Dynamic Type size the user chose. ¦ Knoppen, chips, tabs en menu-items houden één regel en hun hoogte. Tekst wordt nooit kleiner dan de tekstgrootte die de gebruiker koos. ¦ تحتفظ الأزرار والرقائق والعلامات وعناصر القوائم بسطر واحد وبارتفاعها. ولا يصغر النص أبدًا عن الحجم الذي اختاره المستخدم.
+Sync on this device ¦ Sync op dit apparaat ¦ المزامنة على هذا الجهاز
+Day ¦ Dag ¦ يوم
+AI summaries ¦ AI-samenvattingen ¦ ملخصات الذكاء الاصطناعي
+Selected ¦ Geselecteerd ¦ محدد
+More colours ¦ Meer kleuren ¦ ألوان أخرى
+pen:Lasso ¦ Lasso ¦ التحديد الحر

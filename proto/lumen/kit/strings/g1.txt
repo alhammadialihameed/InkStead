@@ -1,0 +1,52 @@
+# Generic rows (kit/ar.js composes run-time lines from them). They never replace a row of the numbered files.
+# Narrow weekday labels (week strip, charts): data-ctx="wd1" on the element.
+wd1:Mon ¦ ma ¦ ن
+wd1:Tue ¦ di ¦ ث
+wd1:Wed ¦ wo ¦ ر
+wd1:Thu ¦ do ¦ خ
+wd1:Fri ¦ vr ¦ ج
+wd1:Sat ¦ za ¦ س
+wd1:Sun ¦ zo ¦ ح
+Today ¦  ¦ اليوم
+Yesterday ¦  ¦ أمس
+Tomorrow ¦  ¦ غدًا
+This week ¦  ¦ هذا الأسبوع
+Later ¦  ¦ لاحقًا
+Earlier this week ¦  ¦ في وقت سابق هذا الأسبوع
+Synced ¦  ¦ متزامن
+up to date ¦  ¦ محدّث
+Up to date ¦  ¦ محدّث
+Syncing ¦  ¦ جارٍ المزامنة
+Offline ¦  ¦ غير متصل
+Practice ¦  ¦ تدريب
+Note ¦  ¦ ملاحظة
+Notebook ¦  ¦ دفتر
+Web note ¦  ¦ ملاحظة ويب
+AI draft ¦  ¦ مسودة ذكاء اصطناعي
+Deck ¦  ¦ مجموعة بطاقات
+Recording ¦  ¦ تسجيل
+Scan ¦  ¦ مسح ضوئي
+Whiteboard ¦  ¦ سبورة
+Slides ¦  ¦ عرض تقديمي
+Database view ¦  ¦ عرض قاعدة بيانات
+Sample ¦  ¦ عيّنة
+Finished ¦  ¦ مكتمل
+handwriting ¦  ¦ خط اليد
+Handwriting ¦  ¦ خط اليد
+Highlighted ¦  ¦ مُيّز
+Underlined ¦  ¦ سُطّر تحته
+Struck through ¦  ¦ شُطب
+Note added ¦  ¦ أُضيفت ملاحظة
+Bookmark removed ¦  ¦ أُزيلت العلامة المرجعية
+Filters ¦  ¦ عوامل التصفية
+Matched a likely reading ¦  ¦ تطابق مع قراءة مرجّحة
+All libraries ¦  ¦ كل المكتبات
+Background ¦  ¦ الخلفية
+On this iPad ¦  ¦ على هذا الـ iPad
+On this iPhone ¦  ¦ على هذا الـ iPhone
+Slide breaks ¦  ¦ فواصل الشرائح
+Blue-black ¦  ¦ أزرق داكن
+Live math on for this page ¦  ¦ الرياضيات الحية مفعّلة لهذه الصفحة
+Live math on for the whole notebook ¦  ¦ الرياضيات الحية مفعّلة للدفتر كله
+PDF ¦  ¦ ‏PDF
+n11:cards due ¦ kaarten klaar ¦ بطاقة مستحقة

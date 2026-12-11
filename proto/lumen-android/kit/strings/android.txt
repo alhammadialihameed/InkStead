@@ -1,0 +1,52 @@
+# Android-only rows: English ¦ Dutch ¦ Arabic
+Search notes and handwriting ¦ Zoek in notities en handschrift ¦ ابحث في الملاحظات وخط اليد
+Select date ¦ Kies datum ¦ اختر التاريخ
+Select time ¦ Kies tijd ¦ اختر الوقت
+Collapse pen tray ¦ Pennenbak inklappen ¦ طيّ درج الأقلام
+Open pen tray ¦ Pennenbak openen ¦ افتح درج الأقلام
+More colours ¦ Meer kleuren ¦ ألوان أخرى
+Warm paper ¦ Warm papier ¦ ورق دافئ
+Lumen blue ¦ Lumen-blauw ¦ أزرق Lumen
+Dynamic colour ¦ Dynamische kleur ¦ ألوان ديناميكية
+E-ink ¦ E-ink ¦ حبر إلكتروني
+More contrast ¦ Meer contrast ¦ تباين أعلى
+Reduce motion ¦ Minder beweging ¦ تقليل الحركة
+Remove animations ¦ Animaties verwijderen ¦ إزالة الصور المتحركة
+Open folders and more ¦ Mappen en meer openen ¦ افتح المجلدات والمزيد
+Collapse to rail ¦ Inklappen tot balk ¦ طيّ إلى الشريط
+Synced, up to date ¦ Gesynchroniseerd, bijgewerkt ¦ تمت المزامنة، محدَّث
+Search by voice ¦ Zoeken met stem ¦ البحث بالصوت
+Previous month ¦ Vorige maand ¦ الشهر السابق
+Next month ¦ Volgende maand ¦ الشهر التالي
+Type the time ¦ Tijd typen ¦ اكتب الوقت
+Pen draws, finger scrolls ¦ Pen tekent, vinger scrollt ¦ القلم يرسم والإصبع يمرّر
+Finger draws ¦ Vinger tekent ¦ الإصبع يرسم
+Two fingers tap to undo, three to redo. ¦ Tik met twee vingers om ongedaan te maken, met drie om opnieuw te doen. ¦ انقر بإصبعين للتراجع، وبثلاثة للإعادة.
+Moved to Trash ¦ Naar prullenbak verplaatst ¦ نُقل إلى المهملات
+Delete Lecture 14? ¦ College 14 verwijderen? ¦ حذف المحاضرة 14؟
+It moves to Trash for 30 days. Ink, audio and highlights go with it. ¦ Het gaat 30 dagen naar de prullenbak. Inkt, audio en markeringen gaan mee. ¦ تنتقل إلى المهملات لمدة 30 يومًا، ومعها الحبر والصوت والتظليلات.
+Updating index ¦ Index bijwerken ¦ تحديث الفهرس
+Compact ¦ Compact ¦ مضغوط
+Medium ¦ Middel ¦ متوسط
+Expanded ¦ Breed ¦ موسَّع
+Large and up ¦ Groot en groter ¦ كبير فأكبر
+Navigation bar ¦ Navigatiebalk ¦ شريط التنقل
+Navigation rail ¦ Navigatierail ¦ شريط التنقل الجانبي
+Navigation drawer ¦ Navigatiepaneel ¦ درج التنقل
+New notebook ¦ Nieuw notitieboek ¦ دفتر جديد
+New note ¦ Nieuwe notitie ¦ ملاحظة جديدة
+Import PDF or book ¦ Pdf of boek importeren ¦ استيراد PDF أو كتاب
+Scan pages ¦ Pagina's scannen ¦ مسح الصفحات ضوئيًا
+Record ¦ Opnemen ¦ تسجيل
+Quick Share ¦ Quick Share ¦ Quick Share
+Dark theme ¦ Donker thema ¦ المظهر الداكن
+Font size ¦ Lettergrootte ¦ حجم الخط
+Stylus button ¦ Stylusknop ¦ زر القلم
+Fingerprint or face unlock ¦ Vingerafdruk of gezichtsontgrendeling ¦ بصمة الإصبع أو فتح القفل بالوجه
+Back gesture ¦ Teruggebaar ¦ إيماءة الرجوع
+Move pen tray ¦ Pennenbak verplaatsen ¦ تحريك درج الأقلام
+Start edge ¦ Beginrand ¦ حافة البداية
+End edge ¦ Eindrand ¦ حافة النهاية
+Left ¦ Links ¦ يسار
+Right ¦ Rechts ¦ يمين
+snap within 48 dp, else float ¦ vastklikken binnen 48 dp, anders zweven ¦ يثبت ضمن 48 dp، وإلا يعوم

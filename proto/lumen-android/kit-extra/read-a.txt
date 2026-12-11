@@ -1,0 +1,171 @@
+Don’t allow ¦ Sta niet toe ¦ عدم السماح
+Save to ¦ Sla op in ¦ احفظ في
+Daily notes sync like every other note ¦ Dagnotities synchroniseren zoals elke andere notitie ¦ تتزامن الملاحظات اليومية مثل أي ملاحظة أخرى
+Export as CSV ¦ Exporteer als CSV ¦ تصدير كملف CSV
+Open the library folder ¦ Open de bibliotheekmap ¦ فتح مجلد المكتبة
+Rebuild links and tags ¦ Bouw links en tags opnieuw op ¦ إعادة بناء الروابط والوسوم
+Today’s note is ready in Journal › Daily. ¦ De notitie van vandaag staat klaar in Journal › Daily. ¦ ملاحظة اليوم جاهزة في Journal › Daily.
+Go back ¦ Ga terug ¦ رجوع
+Release to go back to ¦ Laat los om terug te gaan naar ¦ حرّر للعودة إلى
++0 words ¦ +0 woorden ¦ ‎+0 كلمة
++12 words ¦ +12 woorden ¦ ‎+12 كلمة
++46 words ¦ +46 woorden ¦ ‎+46 كلمة
+-310 words ¦ -310 woorden ¦ ‎-310 كلمة
+Back to notes ¦ Terug naar notities ¦ العودة إلى الملاحظات
+Compare versions ¦ Vergelijk versies ¦ مقارنة النسخ
+Find and replace ¦ Zoek en vervang ¦ بحث واستبدال
+Fri 5 Dec 09:15 ¦ vr 5 dec 09:15 ¦ الجمعة 5 ديسمبر 09:15
+Handwriting, page 2 · “thesis outline first” ¦ Handschrift, pagina 2 · “thesis outline first” ¦ خط اليد، صفحة 2 · «thesis outline first»
+Include handwriting as images ¦ Neem handschrift mee als afbeeldingen ¦ تضمين خط اليد كصور
+Insert a block ¦ Voeg een blok in ¦ إدراج كتلة
+Keep wiki links ¦ Behoud wikilinks ¦ الإبقاء على روابط الويكي
+Letters to Lena is locked ¦ Letters to Lena is vergrendeld ¦ Letters to Lena مقفلة
+Links ¦ Links ¦ الروابط
+Lock note ¦ Vergrendel notitie ¦ قفل الملاحظة
+Make flashcards ¦ Maak kaarten ¦ إنشاء بطاقات
+Markor · library folder ¦ Markor · bibliotheekmap ¦ Markor · مجلد المكتبة
+Open as plain text ¦ Open als platte tekst ¦ فتح كنص عادي
+Open the folder in Files ¦ Open de map in Bestanden ¦ فتح المجلد في الملفات
+Restore this version ¦ Zet deze versie terug ¦ استعادة هذه النسخة
+Start typing. Type / for blocks: table, math, code, diagram, handwriting. ¦ Begin met typen. Typ / voor blokken: tabel, wiskunde, code, diagram, handschrift. ¦ ابدأ الكتابة. اكتب / لإدراج كتل: جدول، رياضيات، رمز، مخطط، خط اليد.
+Start writing ¦ Begin met schrijven ¦ ابدأ الكتابة
+Summarise ¦ Vat samen ¦ تلخيص
+Text (Markdown) ¦ Tekst (Markdown) ¦ نص (Markdown)
+The file is not valid UTF-8 text. Open it as plain text to rescue what is there; the original file is not changed. ¦ Het bestand is geen geldige UTF-8-tekst. Open het als platte tekst om te redden wat erin staat; het originele bestand blijft ongewijzigd. ¦ الملف ليس نص UTF-8 صالحًا. افتحه كنص عادي لإنقاذ ما فيه؛ لا يتغير الملف الأصلي.
+This tablet ¦ Deze tablet ¦ هذا الجهاز اللوحي
+Unlock with your fingerprint, face or screen lock. The key stays in Android Keystore on this device. ¦ Ontgrendel met je vingerafdruk, gezicht of schermvergrendeling. De sleutel blijft in Android Keystore op dit apparaat. ¦ افتح القفل ببصمة إصبعك أو وجهك أو قفل الشاشة. يبقى المفتاح في Android Keystore على هذا الجهاز.
+Untitled ¦ Naamloos ¦ بلا عنوان
+Use a template ¦ Gebruik een sjabloon ¦ استخدام قالب
+Use this version ¦ Gebruik deze versie ¦ استخدام هذه النسخة
+Versions ¦ Versies ¦ النسخ
+due ¦ deadline ¦ الموعد النهائي
+status ¦ status ¦ الحالة
+tags ¦ tags ¦ الوسوم
+file ¦ bestand ¦ ملف
+words ¦ woorden ¦ كلمات
+“Recipes.md” can't be read ¦ “Recipes.md” kan niet worden gelezen ¦ تعذّرت قراءة «Recipes.md»
+PDF files ¦ PDF-bestanden ¦ ملفات PDF
+Back to Math ¦ Terug naar Wiskunde ¦ العودة إلى الرياضيات
+pick what you wrote ¦ kies wat je schreef ¦ اختر ما كتبته
+Hold to erase ¦ Houd vast om te wissen ¦ اضغط مطولًا للمسح
+Save as PDF ¦ Bewaar als PDF ¦ حفظ كملف PDF
+Open app settings ¦ Open app-instellingen ¦ فتح إعدادات التطبيق
+Basic ¦ Basis ¦ أساسي
+112 strokes ¦ 112 streken ¦ 112 خطًا
+6 strokes ¦ 6 streken ¦ 6 خطوط
+A fresh page ¦ Een nieuwe pagina ¦ صفحة جديدة
+Add page after ¦ Voeg pagina toe na ¦ إضافة صفحة بعدها
+Add text box ¦ Voeg tekstvak toe ¦ إضافة مربع نص
+All tools ¦ Alle gereedschappen ¦ كل الأدوات
+Android asks where to save, in Files or any storage app you use. ¦ Android vraagt waar je wilt opslaan, in Bestanden of een andere opslag-app die je gebruikt. ¦ يسأل Android أين تحفظ، في الملفات أو أي تطبيق تخزين تستخدمه.
+Android shows a notification while Inkstead records with the screen off, so you can pause or stop it from there. ¦ Android toont een melding terwijl Inkstead opneemt met het scherm uit, zodat je daar kunt pauzeren of stoppen. ¦ يعرض Android إشعارًا أثناء تسجيل Inkstead والشاشة مطفأة، لتتمكن من الإيقاف المؤقت أو الإيقاف من هناك.
+Answers after “=” ¦ Antwoorden na “=” ¦ الإجابات بعد «=»
+Audio files ¦ Audiobestanden ¦ ملفات صوتية
+Choose where to save ¦ Kies waar je opslaat ¦ اختر مكان الحفظ
+Cross ¦ Kruis ¦ علامة ×
+Customize toolbar ¦ Pas knoppenbalk aan ¦ تخصيص شريط الأدوات
+Diagram ¦ Diagram ¦ مخطط
+Draw and hold: the stroke snaps to a clean shape ¦ Teken en houd vast: de streek wordt een strakke vorm ¦ ارسم وأبقِ القلم: يتحول الخط إلى شكل منتظم
+Endless page ¦ Eindeloze pagina ¦ صفحة لانهائية
+Fill closed shapes with the pen colour ¦ Vul gesloten vormen met de penkleur ¦ املأ الأشكال المغلقة بلون القلم
+Find in notebook ¦ Zoek in schrift ¦ البحث في الدفتر
+Follow the page ¦ Volg de pagina ¦ تتبّع الصفحة
+Hold a finger and tap inside a shape with the pen to fill it, even if the lines do not quite meet. ¦ Houd een vinger op het scherm en tik met de pen in een vorm om die te vullen, ook als de lijnen niet helemaal aansluiten. ¦ ضع إصبعًا على الشاشة واضغط داخل شكل بالقلم لملئه، حتى لو لم تلتقِ الخطوط تمامًا.
+Hold a finger on the screen while you draw ¦ Houd een vinger op het scherm terwijl je tekent ¦ ضع إصبعًا على الشاشة أثناء الرسم
+How pages follow each other while you scroll ¦ Hoe pagina's op elkaar volgen terwijl je scrolt ¦ كيف تتتابع الصفحات أثناء التمرير
+Inkstead uses the microphone only while you record. The audio stays in this notebook, on this device. ¦ Inkstead gebruikt de microfoon alleen terwijl je opneemt. De audio blijft in dit schrift, op dit apparaat. ¦ يستخدم Inkstead الميكروفون فقط أثناء التسجيل. يبقى الصوت في هذا الدفتر، على هذا الجهاز.
+Keep recording in the background? ¦ Opname op de achtergrond voortzetten? ¦ متابعة التسجيل في الخلفية؟
+Lecture 14 is locked ¦ Lecture 14 is vergrendeld ¦ Lecture 14 مقفل
+Line style ¦ Lijnstijl ¦ نمط الخط
+Lines and marks ¦ Lijnen en markeringen ¦ الخطوط والعلامات
+Math on selection ¦ Wiskunde op selectie ¦ الرياضيات على التحديد
+Move to page or layer ¦ Verplaats naar pagina of laag ¦ النقل إلى صفحة أو طبقة
+Off: the pen draws, a finger scrolls and pinches ¦ Uit: de pen tekent, een vinger scrolt en zoomt ¦ عند الإيقاف: القلم يرسم والإصبع يمرّر ويقرّب
+One page file is damaged. The rest are safe; the copy on your other devices may still be fine. ¦ Eén paginabestand is beschadigd. De rest is veilig; de kopie op je andere apparaten is mogelijk nog in orde. ¦ ملف صفحة واحد تالف. الباقي بأمان، وقد تكون النسخة على أجهزتك الأخرى سليمة.
+Open the other pages ¦ Open de andere pagina's ¦ فتح الصفحات الأخرى
+Page template ¦ Paginasjabloon ¦ قالب الصفحة
+Polygon ¦ Veelhoek ¦ مضلع
+Record with your ink ¦ Neem op met je inkt ¦ سجّل مع حبرك
+Restore one page, or copy a version as a new notebook. Deleted pages stay for 30 days. ¦ Zet één pagina terug, of kopieer een versie als nieuw schrift. Verwijderde pagina's blijven 30 dagen bewaard. ¦ استعد صفحة واحدة، أو انسخ نسخة كدفتر جديد. تبقى الصفحات المحذوفة 30 يومًا.
+S Pen, USI pens and the BOOX side button ¦ S Pen, USI-pennen en de zijknop van BOOX ¦ أقلام S Pen وUSI والزر الجانبي في BOOX
+Scan paper ¦ Scan papier ¦ مسح الورق ضوئيًا
+Select all on page ¦ Selecteer alles op pagina ¦ تحديد كل ما في الصفحة
+Start writing anywhere. Your pen draws; a finger scrolls. ¦ Begin overal te schrijven. Je pen tekent; een vinger scrolt. ¦ ابدأ الكتابة في أي مكان. القلم يرسم والإصبع يمرّر.
+Summarize this notebook ¦ Vat dit schrift samen ¦ تلخيص هذا الدفتر
+Tablet ¦ Tablet ¦ جهاز لوحي
+The core decides what each touch means, the same on every device ¦ De kern bepaalt wat elke aanraking betekent, op elk apparaat hetzelfde ¦ تقرر النواة معنى كل لمسة، وهو نفسه على كل جهاز
+The pen picks up the grain of the paper ¦ De pen pikt de structuur van het papier op ¦ يلتقط القلم ملمس الورق
+This notebook can't be opened ¦ Dit schrift kan niet worden geopend ¦ تعذّر فتح هذا الدفتر
+Tick ¦ Vinkje ¦ علامة صح
+Tidy handwriting ¦ Maak handschrift netter ¦ ترتيب خط اليد
+Two-finger tap undoes, three-finger tap redoes ¦ Tik met twee vingers om te herstellen, met drie om opnieuw te doen ¦ النقر بإصبعين يتراجع، والنقر بثلاثة أصابع يعيد
+Unlock notebook ¦ Ontgrendel schrift ¦ فتح قفل الدفتر
+Unlock with your fingerprint, face or screen lock. There is no separate notebook password. ¦ Ontgrendel met je vingerafdruk, gezicht of schermvergrendeling. Er is geen apart wachtwoord voor het schrift. ¦ افتح القفل ببصمة إصبعك أو وجهك أو قفل الشاشة. لا توجد كلمة سر منفصلة للدفتر.
+Up to 64 layers. Deleted layers stay for 30 days. ¦ Tot 64 lagen. Verwijderde lagen blijven 30 dagen bewaard. ¦ حتى 64 طبقة. تبقى الطبقات المحذوفة 30 يومًا.
+Use screen lock ¦ Gebruik schermvergrendeling ¦ استخدام قفل الشاشة
+Wet ink spreads and pools like watercolour where strokes overlap. ¦ Natte inkt loopt uit en verzamelt zich als waterverf waar streken overlappen. ¦ ينتشر الحبر الرطب ويتجمع كالألوان المائية حيث تتداخل الخطوط.
+Width follows how hard you press ¦ De breedte volgt hoe hard je drukt ¦ يتبع العرض شدة الضغط
+Write along with imported audio ¦ Schrijf mee met geïmporteerde audio ¦ اكتب مع الصوت المستورد
+current ¦ huidig ¦ الحالي
+handwriting included ¦ handschrift inbegrepen ¦ مع خط اليد
+Allow Inkstead to record audio? ¦ Inkstead toestaan om audio op te nemen? ¦ هل تسمح لـ Inkstead بتسجيل الصوت؟
+Allow Inkstead to send you notifications? ¦ Inkstead toestaan om je meldingen te sturen? ¦ هل تسمح لـ Inkstead بإرسال إشعارات إليك؟
+Allow Inkstead to take pictures and record video? ¦ Inkstead toestaan om foto's te maken en video op te nemen? ¦ هل تسمح لـ Inkstead بالتقاط الصور وتسجيل الفيديو؟
+Downloads ¦ Downloads ¦ التنزيلات
+Email ¦ E-mail ¦ البريد الإلكتروني
+Only this time ¦ Alleen deze keer ¦ هذه المرة فقط
+Open from ¦ Open uit ¦ فتح من
+Use this folder ¦ Gebruik deze map ¦ استخدام هذا المجلد
+While using the app ¦ Tijdens gebruik van de app ¦ أثناء استخدام التطبيق
+Add note ¦ Voeg notitie toe ¦ إضافة ملاحظة
+Decided in the core for every platform ¦ In de kern bepaald voor elk platform ¦ تُحدَّد في النواة لكل منصة
+Download when online ¦ Download als je online bent ¦ التنزيل عند الاتصال بالإنترنت
+Fill in form ¦ Formulier invullen ¦ ملء النموذج
+Find in PDF ¦ Zoek in PDF ¦ البحث في PDF
+It is in your library on another device. It downloads when you are back online; nothing is lost. ¦ Het staat in je bibliotheek op een ander apparaat. Het wordt gedownload zodra je weer online bent; er gaat niets verloren. ¦ إنه في مكتبتك على جهاز آخر. سيُنزَّل عند عودتك للاتصال بالإنترنت؛ لا شيء يضيع.
+Open another PDF ¦ Open een andere PDF ¦ فتح ملف PDF آخر
+Open another PDF… ¦ Open een andere PDF… ¦ فتح ملف PDF آخر…
+Opening “Ch. 2 — Ideal gases.pdf” ¦ “Ch. 2 — Ideal gases.pdf” wordt geopend ¦ جارٍ فتح «Ch. 2 — Ideal gases.pdf»
+PDF with your annotations · 4.4 MB ¦ PDF met je aantekeningen · 4.4 MB ¦ ملف PDF مع تعليقاتك · 4.4 MB
+Page labels from the file: xii, 1 to 38. ¦ Paginalabels uit het bestand: xii, 1 tot 38. ¦ تسميات الصفحات من الملف: xii، 1 إلى 38.
+Page number ¦ Paginanummer ¦ رقم الصفحة
+Pages 13 to 50 ¦ Pagina's 13 tot 50 ¦ الصفحات 13 إلى 50
+Pages i to xii ¦ Pagina's i tot xii ¦ الصفحات i إلى xii
+Palm rejection ¦ Handpalmonderdrukking ¦ تجاهل راحة اليد
+Recognizing text on 38 pages ¦ Tekst herkennen op 38 pagina's ¦ التعرّف على النص في 38 صفحة
+Roman numerals for the front matter ¦ Romeinse cijfers voor de voorpagina's ¦ أرقام رومانية لصفحات التمهيد
+Room for notes beside the page ¦ Ruimte voor notities naast de pagina ¦ مساحة للملاحظات بجانب الصفحة
+S Pen, USI and BOOX pens ¦ S Pen-, USI- en BOOX-pennen ¦ أقلام S Pen وUSI وBOOX
+Saved with your annotations. Export as PDF to send the filled form. ¦ Bewaard met je aantekeningen. Exporteer als PDF om het ingevulde formulier te versturen. ¦ تم الحفظ مع تعليقاتك. صدّر كملف PDF لإرسال النموذج المعبّأ.
+Show working ¦ Toon uitwerking ¦ إظهار خطوات الحل
+Student number ¦ Studentnummer ¦ رقم الطالب
+Template for your pages ¦ Sjabloon voor je pagina's ¦ قالب لصفحاتك
+This PDF is not on this device yet ¦ Deze PDF staat nog niet op dit apparaat ¦ ملف PDF هذا ليس على هذا الجهاز بعد
+Use the labels from the file ¦ Gebruik de labels uit het bestand ¦ استخدام التسميات من الملف
+Your pages sit between the PDF pages ¦ Je pagina's staan tussen de PDF-pagina's ¦ تقع صفحاتك بين صفحات PDF
+text layer ¦ tekstlaag ¦ طبقة النص
+“Lab safety.pdf” is locked ¦ “Lab safety.pdf” is vergrendeld ¦ «Lab safety.pdf» مقفل
+“Scan 0412.pdf” can't be opened ¦ “Scan 0412.pdf” kan niet worden geopend ¦ تعذّر فتح «Scan 0412.pdf»
+Android photo picker · Inkstead only sees the photos you pick ¦ Android-fotokiezer · Inkstead ziet alleen de foto's die je kiest ¦ منتقي الصور في Android · يرى Inkstead الصور التي تختارها فقط
+Choose photos ¦ Kies foto's ¦ اختيار صور
+Crop ¦ Snijd bij ¦ قص
+Discard this scan? ¦ Deze scan weggooien? ¦ تجاهل هذا المسح؟
+Document ¦ Document ¦ مستند
+Hold still · capturing ¦ Houd stil · bezig met vastleggen ¦ اثبت · جارٍ الالتقاط
+Images and PDF ¦ Afbeeldingen en PDF ¦ الصور وPDF
+Import from Files ¦ Importeer uit Bestanden ¦ استيراد من الملفات
+Import photos ¦ Importeer foto's ¦ استيراد صور
+Inkstead uses the camera only while this screen is open. Pages are found and cropped on this device; nothing is sent anywhere. ¦ Inkstead gebruikt de camera alleen zolang dit scherm open is. Pagina's worden op dit apparaat gevonden en bijgesneden; er wordt niets verstuurd. ¦ يستخدم Inkstead الكاميرا فقط ما دامت هذه الشاشة مفتوحة. تُكتشف الصفحات وتُقص على هذا الجهاز؛ ولا يُرسل شيء إلى أي مكان.
+Languages in the document ¦ Talen in het document ¦ اللغات في المستند
+Looking for a page ¦ Op zoek naar een pagina ¦ جارٍ البحث عن صفحة
+Makes the PDF searchable. On this device. ¦ Maakt de PDF doorzoekbaar. Op dit apparaat. ¦ تجعل ملف PDF قابلًا للبحث. على هذا الجهاز.
+Recognise text ¦ Herken tekst ¦ التعرّف على النص
+Recognising text ¦ Tekst herkennen ¦ جارٍ التعرّف على النص
+Reorder pages ¦ Wijzig volgorde van pagina's ¦ إعادة ترتيب الصفحات
+Rotate ¦ Draai ¦ تدوير
+Save a copy to Files ¦ Bewaar een kopie in Bestanden ¦ حفظ نسخة في الملفات
+Scan with the camera ¦ Scan met de camera ¦ المسح بالكاميرا
+Select photos ¦ Selecteer foto's ¦ تحديد صور
+Text recognised ¦ Tekst herkend ¦ تم التعرّف على النص
+The PDF is searchable. Select text in it, or copy all of it. ¦ De PDF is doorzoekbaar. Selecteer er tekst in, of kopieer alles. ¦ ملف PDF قابل للبحث. حدد نصًا فيه، أو انسخه كله.
+Turn it on in Android Settings to scan. You can also make a PDF from photos you already have. ¦ Zet het aan in Android-instellingen om te scannen. Je kunt ook een PDF maken van foto's die je al hebt. ¦ شغّله من إعدادات Android للمسح. يمكنك أيضًا إنشاء ملف PDF من صور لديك بالفعل.

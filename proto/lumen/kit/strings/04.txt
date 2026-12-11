@@ -1,0 +1,275 @@
+Title · Slide 1 ¦ Titel · Dia 1 ¦ العنوان · الشريحة 1
+3 pages are not searchable yet. ¦ 3 pagina's zijn nog niet doorzoekbaar. ¦ 3 صفحات غير قابلة للبحث بعد.
+Handwriting in Lecture 14, pages 10–12 is still being read. ¦ Handschrift in Lecture 14, pagina 10–12, wordt nog gelezen. ¦ ما زال خط اليد في Lecture 14، الصفحات 10–12، قيد القراءة.
+Search, also handwriting ¦ Zoek, ook in handschrift ¦ بحث، يشمل خط اليد
+All libraries ¦ Alle bibliotheken ¦ كل المكتبات
+esc ¦ esc ¦ esc
+Thesis · locked ¦ Thesis · vergrendeld ¦ Thesis · مقفلة
+Commands ¦ Opdrachten ¦ الأوامر
+Create note “lec” ¦ Maak notitie “lec” ¦ إنشاء ملاحظة «lec»
+Open Settings ¦ Open Instellingen ¦ فتح الإعدادات
+Go to a note, notebook or folder ¦ Ga naar een notitie, schrift of map ¦ الانتقال إلى ملاحظة أو دفتر أو مجلد
+Search finds typed text, handwriting, PDF text, scans and spoken words, in every note. ¦ Zoek vindt getypte tekst, handschrift, PDF-tekst, scans en gesproken woorden, in elke notitie. ¦ يجد البحث النص المكتوب وخط اليد ونص PDF والمسوحات والكلام المنطوق في كل ملاحظة.
+Recent searches ¦ Recente zoekopdrachten ¦ عمليات البحث الأخيرة
+Clear ¦ Wis ¦ مسح
+Saved searches ¦ Bewaarde zoekopdrachten ¦ عمليات البحث المحفوظة
+Search with operators ¦ Zoek met operatoren ¦ البحث باستخدام العوامل
+All operators ¦ Alle operatoren ¦ كل العوامل
+Words in this order ¦ Woorden in deze volgorde ¦ الكلمات بهذا الترتيب
+Either word ¦ Een van beide woorden ¦ أيٌّ من الكلمتين
+Leave out a word ¦ Laat een woord weg ¦ استبعاد كلمة
+Words that start with ¦ Woorden die beginnen met ¦ كلمات تبدأ بـ
+Has a tag (and its children) ¦ Tag (met subtags) ¦ لها وسم (ووسومه الفرعية)
+Inside a folder (also path:) ¦ In een map (ook path:) ¦ داخل مجلد (أو path:‎)
+note, notebook, file, md, ink ¦ note, notebook, file, md, ink ¦ note, notebook, file, md, ink
+Only in titles ¦ Alleen in titels ¦ في العناوين فقط
+Titles also show in Spotlight search. Encrypted and locked notes never do. ¦ Titels verschijnen ook in Spotlight. Versleutelde en vergrendelde notities nooit. ¦ تظهر العناوين أيضًا في بحث Spotlight. الملاحظات المشفّرة والمقفلة لا تظهر أبدًا.
+Dictation: “carnot” ¦ Dictee: “carnot” ¦ إملاء: «carnot»
+Date ¦ Datum ¦ التاريخ
+Opened in the last 7 days ¦ Geopend in de afgelopen 7 dagen ¦ فُتحت في آخر 7 أيام
+Created in the last 7 days ¦ Gemaakt in de afgelopen 7 dagen ¦ أُنشئت في آخر 7 أيام
+Created in the last 30 days ¦ Gemaakt in de afgelopen 30 dagen ¦ أُنشئت في آخر 30 يومًا
+Choose dates… ¦ Kies datums… ¦ اختيار التواريخ…
+2 locked notes were skipped. Unlock them to search inside. ¦ 2 vergrendelde notities zijn overgeslagen. Ontgrendel ze om erin te zoeken. ¦ تم تخطي ملاحظتين مقفلتين. افتح قفلهما للبحث داخلهما.
+No results for “ ¦ Geen resultaten voor “ ¦ لا نتائج لـ «
+Check the spelling, try another source tab, or remove a filter. ¦ Controleer de spelling, probeer een ander brontabblad of verwijder een filter. ¦ تحقق من الإملاء، أو جرّب تبويب مصدر آخر، أو أزل عامل تصفية.
+Search all libraries ¦ Zoek in alle bibliotheken ¦ البحث في كل المكتبات
+Clear filters ¦ Wis filters ¦ مسح عوامل التصفية
+It shows up as a smart folder in the sidebar, under Saved searches. ¦ Het verschijnt als slimme map in de navigatiekolom, onder Bewaarde zoekopdrachten. ¦ يظهر كمجلد ذكي في الشريط الجانبي تحت عمليات البحث المحفوظة.
+General ¦ Algemeen ¦ عام
+Appearance ¦ Weergave ¦ المظهر
+Pen and handwriting ¦ Pen en handschrift ¦ القلم والكتابة اليدوية
+Toolbar ¦ Knoppenbalk ¦ شريط الأدوات
+Gestures and keyboard ¦ Gebaren en toetsenbord ¦ الإيماءات ولوحة المفاتيح
+PDF and ePub ¦ PDF en ePub ¦ PDF وePub
+Audio and speech ¦ Audio en spraak ¦ الصوت والكلام
+On · this iPad ¦ Aan · deze iPad ¦ مفعّل · هذا الـ iPad
+Backup and export ¦ Reservekopie en export ¦ النسخ الاحتياطي والتصدير
+Always light ¦ Altijd licht ¦ فاتح دائمًا
+Follows you ¦ Volgt jou ¦ يتبع اختيارك
+Keep pages light ¦ Houd pagina's licht ¦ إبقاء الصفحات فاتحة
+In Dark: a dark interface with white paper, so ink colours look as written. ¦ In Donker: een donkere interface met wit papier, zodat inktkleuren eruitzien zoals geschreven. ¦ في الوضع الداكن: واجهة داكنة مع ورق أبيض، لتظهر ألوان الحبر كما كُتبت.
+Warm paper look ¦ Warme papierlook ¦ مظهر الورق الدافئ
+Cream interface and pages in Light. ¦ Crèmekleurige interface en pagina's in Licht. ¦ واجهة وصفحات بلون كريمي في الوضع الفاتح.
+Ink colours never change in your files. Only how they are shown. ¦ Inktkleuren veranderen nooit in je bestanden. Alleen hoe ze worden getoond. ¦ لا تتغير ألوان الحبر في ملفاتك أبدًا، بل طريقة عرضها فقط.
+This iPad only ¦ Alleen deze iPad ¦ هذا الـ iPad فقط
+pt ¦ pt ¦ نقطة
+E-ink mode ¦ E-inkmodus ¦ وضع الحبر الإلكتروني
+No animation, high contrast, larger buttons. Turned on by itself on BOOX and other e-ink screens. ¦ Geen animatie, hoog contrast, grotere knoppen. Gaat vanzelf aan op BOOX en andere e-inkschermen. ¦ بلا حركة وبتباين عالٍ وأزرار أكبر. يعمل تلقائيًا على BOOX وشاشات الحبر الإلكتروني الأخرى.
+App icon ¦ App-symbool ¦ أيقونة التطبيق
+Search settings ¦ Zoek in instellingen ¦ البحث في الإعدادات
+On · this iPhone ¦ Aan · deze iPhone ¦ مفعّل · هذا الـ iPhone
+Language and startup ¦ Taal en opstarten ¦ اللغة وبدء التشغيل
+Works fully after you reopen the app. ¦ Werkt volledig nadat je de app opnieuw opent. ¦ يعمل بالكامل بعد إعادة فتح التطبيق.
+Open at startup ¦ Open bij opstarten ¦ الفتح عند بدء التشغيل
+Last notebook ¦ Laatste schrift ¦ آخر دفتر
+Library ¦ Bibliotheek ¦ المكتبة
+Resume where you left off ¦ Ga verder waar je was ¦ المتابعة من حيث توقفت
+Library location ¦ Locatie van bibliotheek ¦ موقع المكتبة
+Storage ¦ Opslag ¦ التخزين
+1.42 GB ¦ 1,42 GB ¦ 1.42 غ.ب
+Show the Welcome notebook ¦ Toon het welkomstschrift ¦ إظهار دفتر الترحيب
+Add it again any time. ¦ Voeg het op elk moment opnieuw toe. ¦ أضفه مجددًا في أي وقت.
+Quick capture ¦ Snel vastleggen ¦ الالتقاط السريع
+A capture makes ¦ Vastleggen maakt ¦ الالتقاط يُنشئ
+For example 2026-12-09 09.41 ¦ Bijvoorbeeld 2026-12-09 09.41 ¦ مثال: 2026-12-09 09.41
+Quick note now ¦ Snelle notitie nu ¦ ملاحظة سريعة الآن
+From the widget, Control Center, the Lock Screen, Shortcuts or the New menu in the library. While Inkstead is locked only if Privacy and security allows it. ¦ Via de widget, het bedieningspaneel, het toegangsscherm, Opdrachten of het menu Nieuw in de bibliotheek. Terwijl Inkstead vergrendeld is alleen als Privacy en beveiliging dat toestaat. ¦ من الأداة أو مركز التحكم أو شاشة القفل أو الاختصارات أو قائمة جديد في المكتبة. وأثناء قفل Inkstead فقط إن سمحت الخصوصية والأمان بذلك.
+Check your pen ¦ Controleer je pen ¦ تحقق من قلمك
+Apple Pencil detected · pressure and tilt work · palm rejection on ¦ Apple Pencil gevonden · druk en kanteling werken · handpalmherkenning aan ¦ تم اكتشاف Apple Pencil · الضغط والإمالة يعملان · تجاهل راحة اليد مفعّل
+Writing ¦ Schrijven ¦ الكتابة
+Writing hand ¦ Schrijfhand ¦ اليد الكاتبة
+Left ¦ Links ¦ اليسرى
+Right ¦ Rechts ¦ اليمنى
+How hard you press before the line gets thick. ¦ Hoe hard je drukt voordat de lijn dik wordt. ¦ مقدار الضغط قبل أن يزداد سُمك الخط.
+Custom ¦ Aangepast ¦ مخصص
+Pen and touch ¦ Pen en aanraking ¦ القلم واللمس
+Automatic: the finger scrolls while a pen is paired. ¦ Automatisch: de vinger scrolt zolang er een pen gekoppeld is. ¦ تلقائي: الإصبع يمرّر ما دام القلم مقترنًا.
+Always ¦ Altijd ¦ دائمًا
+Automatic ¦ Automatisch ¦ تلقائي
+Palm size ¦ Handpalmgrootte ¦ حجم راحة اليد
+Small ¦ Klein ¦ صغير
+Large ¦ Groot ¦ كبير
+Hold to shape ¦ Houd vast voor vorm ¦ اضغط مطولًا للشكل
+Short (0.5 s) ¦ Kort (0,5 s) ¦ قصير (0.5 ث)
+Long (1 s) ¦ Lang (1 s) ¦ طويل (1 ث)
+Circle to lasso ¦ Omcirkel om te selecteren ¦ أحِط للتحديد
+A held loop around ink selects it instead of drawing. ¦ Een vastgehouden lus rond inkt selecteert die in plaats van te tekenen. ¦ الحلقة المضغوطة حول الحبر تحدده بدلًا من الرسم.
+Toolbar position ¦ Positie knoppenbalk ¦ موضع شريط الأدوات
+Top ¦ Boven ¦ أعلى
+Bottom ¦ Onder ¦ أسفل
+Floating ¦ Zwevend ¦ عائم
+On the toolbar · 9 of 16 ¦ Op de knoppenbalk · 9 van 16 ¦ على شريط الأدوات · 9 من 16
+Highlighter ¦ Markeerstift ¦ قلم تظليل
+Eraser ¦ Gum ¦ ممحاة
+Lasso ¦ Lasso ¦ أداة التحديد الحر
+Calligraphy pen ¦ Kalligrafiepen ¦ قلم الخط
+Two-finger tap ¦ Tik met twee vingers ¦ نقر بإصبعين
+Undo ¦ Herstel ¦ تراجع
+Three-finger tap ¦ Tik met drie vingers ¦ نقر بثلاثة أصابع
+Redo ¦ Opnieuw ¦ إعادة
+Double tap ¦ Dubbeltik ¦ نقر مزدوج
+Page width ¦ Paginabreedte ¦ عرض الصفحة
+Tap timeout ¦ Tiktijd ¦ مهلة النقر
+Keyboard ¦ Toetsenbord ¦ لوحة المفاتيح
+Keyboard shortcuts ¦ Toetscombinaties ¦ اختصارات لوحة المفاتيح
+Editor for new notes ¦ Editor voor nieuwe notities ¦ محرر الملاحظات الجديدة
+Formulas, diagrams and code ¦ Formules, diagrammen en code ¦ الصيغ والمخططات والرموز البرمجية
+Show formulas ¦ Toon formules ¦ إظهار الصيغ
+Show Mermaid diagrams ¦ Toon Mermaid-diagrammen ¦ إظهار مخططات Mermaid
+Line numbers in code ¦ Regelnummers in code ¦ أرقام الأسطر في الرمز البرمجي
+Wrap long lines ¦ Lange regels afbreken ¦ التفاف الأسطر الطويلة
+Tab width ¦ Tabbreedte ¦ عرض علامة الجدولة
+4 spaces ¦ 4 spaties ¦ 4 مسافات
+Math macros (KaTeX) ¦ Wiskundemacro's (KaTeX) ¦ وحدات ماكرو رياضية (KaTeX)
+3 macros ¦ 3 macro's ¦ 3 وحدات ماكرو
+Callout types ¦ Kadertypen ¦ أنواع الملاحظات البارزة
+13 built in · 2 yours ¦ 13 ingebouwd · 2 van jou ¦ 13 مضمّنة · 2 من إنشائك
+Code languages ¦ Codetalen ¦ لغات البرمجة
+42 highlighted ¦ 42 met kleuring ¦ 42 بتلوين
+Run Dataview blocks ¦ Voer Dataview-blokken uit ¦ تشغيل كتل Dataview
+Read-only results from your notes. ¦ Alleen-lezen resultaten uit je notities. ¦ نتائج للقراءة فقط من ملاحظاتك.
+Templates and daily notes ¦ Sjablonen en dagnotities ¦ القوالب والملاحظات اليومية
+Templates folder ¦ Sjablonenmap ¦ مجلد القوالب
+Opening a new PDF ¦ Een nieuwe PDF openen ¦ فتح ملف PDF جديد
+Ask each time ¦ Vraag elke keer ¦ السؤال في كل مرة
+Read as PDF ¦ Lees als PDF ¦ القراءة كملف PDF
+Opens in the reader. Highlight, write in the margins, fill forms. ¦ Opent in de lezer. Markeer, schrijf in de marges, vul formulieren in. ¦ يُفتح في القارئ. ظلّل واكتب في الهوامش واملأ النماذج.
+Write on it like a notebook ¦ Schrijf erop als in een schrift ¦ اكتب عليه كما في دفتر
+Every notebook tool. Stays a PDF, text stays searchable, you can add pages. ¦ Al het gereedschap van een schrift. Blijft een PDF, tekst blijft doorzoekbaar, je kunt pagina's toevoegen. ¦ كل أدوات الدفتر. يبقى ملف PDF، ويبقى النص قابلًا للبحث، ويمكنك إضافة صفحات.
+Syncs to your other devices. To switch one file, choose Open as… in its menu in the library. Your ink and highlights stay with the PDF either way. ¦ Synchroniseert naar je andere apparaten. Kies voor één bestand Open als… in het menu in de bibliotheek. Je inkt en markeringen blijven hoe dan ook bij de PDF. ¦ يتزامن مع أجهزتك الأخرى. لتغيير ملف واحد، اختر «فتح كـ…» من قائمته في المكتبة. يبقى حبرك وتظليلك مع ملف PDF في الحالتين.
+Theme for new books ¦ Thema voor nieuwe boeken ¦ سمة الكتب الجديدة
+White ¦ Wit ¦ أبيض
+Scroll instead of pages ¦ Scrol in plaats van pagina's ¦ التمرير بدلًا من الصفحات
+Page turn ¦ Bladeren ¦ تقليب الصفحة
+Curl ¦ Krul ¦ التفاف
+Show the page strip ¦ Toon de paginastrook ¦ إظهار شريط الصفحات
+Offer to recognize text in scans ¦ Bied aan tekst in scans te herkennen ¦ عرض التعرف على النص في المسوحات
+Two-finger tap in a PDF ¦ Tik met twee vingers in een PDF ¦ النقر بإصبعين في ملف PDF
+Extra margin for notes ¦ Extra marge voor notities ¦ هامش إضافي للملاحظات
+Right · 30% ¦ Rechts · 30% ¦ اليمين · 30%
+Quality ¦ Kwaliteit ¦ الجودة
+High ¦ Hoog ¦ عالية
+Resume after a call ¦ Ga verder na een gesprek ¦ المتابعة بعد مكالمة
+Long recordings, up to 8 h ¦ Lange opnamen, tot 8 u ¦ تسجيلات طويلة حتى 8 ساعات
+While playing back ¦ Tijdens afspelen ¦ أثناء التشغيل
+How ink written during a recording is shown. ¦ Hoe inkt die tijdens een opname is geschreven wordt getoond. ¦ طريقة عرض الحبر المكتوب أثناء التسجيل.
+Playback ¦ Afspelen ¦ التشغيل
+Default speed ¦ Standaardsnelheid ¦ السرعة الافتراضية
+Skip step ¦ Spoelstap ¦ مقدار القفز
+15 s ¦ 15 s ¦ 15 ث
+Keep playing in the background ¦ Blijf afspelen op de achtergrond ¦ متابعة التشغيل في الخلفية
+Speech ¦ Spraak ¦ الكلام
+Pauses on low power. ¦ Pauzeert bij energiebesparing. ¦ يتوقف مؤقتًا عند انخفاض الطاقة.
+Transcribe ¦ Transcribeer ¦ تحويل إلى نص
+After a recording ¦ Na een opname ¦ بعد التسجيل
+While charging ¦ Tijdens opladen ¦ أثناء الشحن
+AI features ¦ AI-functies ¦ ميزات الذكاء الاصطناعي
+Off means every AI button is hidden. Notes, search and study work the same without it. ¦ Uit betekent dat alle AI-knoppen verborgen zijn. Notities, zoeken en leren werken zonder AI precies hetzelfde. ¦ الإيقاف يعني إخفاء كل أزرار الذكاء الاصطناعي. تعمل الملاحظات والبحث والدراسة كما هي من دونه.
+Engine ¦ Engine ¦ المحرك
+System ¦ Systeem ¦ النظام
+API key ¦ API-sleutel ¦ مفتاح API
+Server ¦ Server ¦ الخادم
+Local model ¦ Lokaal model ¦ نموذج محلي
+Qwen 3 4B · 2.6 GB ¦ Qwen 3 4B · 2,6 GB ¦ Qwen 3 4B · 2.6 غ.ب
+A local model never sends anything. An external engine asks before it sends. ¦ Een lokaal model verstuurt nooit iets. Een externe engine vraagt het eerst. ¦ النموذج المحلي لا يرسل شيئًا أبدًا. المحرك الخارجي يستأذن قبل الإرسال.
+Features ¦ Functies ¦ الميزات
+Summaries ¦ Samenvattingen ¦ الملخصات
+Ask about a selection ¦ Vraag iets over een selectie ¦ اسأل عن تحديد
+Listen (read aloud) ¦ Luister (voorlezen) ¦ استماع (قراءة بصوت عالٍ)
+Generate cards ¦ Maak kaarten ¦ إنشاء بطاقات
+Daily study ¦ Dagelijks leren ¦ المذاكرة اليومية
+New cards per day ¦ Nieuwe kaarten per dag ¦ بطاقات جديدة يوميًا
+Reviews per day ¦ Herhalingen per dag ¦ مراجعات يوميًا
+Show streak ¦ Toon reeks ¦ إظهار السلسلة
+Daily reminder ¦ Dagelijkse herinnering ¦ تذكير يومي
+Preset · Default (3 decks) ¦ Voorinstelling · Standaard (3 stapels) ¦ الإعداد المسبق · افتراضي (3 مجموعات)
+Target retention ¦ Doelretentie ¦ نسبة التذكّر المستهدفة
+Estimated workload ¦ Geschatte werklast ¦ عبء العمل المتوقع
+About 18 min a day at 90% · higher retention means more reviews ¦ Ongeveer 18 min per dag bij 90% · hogere retentie betekent meer herhalingen ¦ نحو 18 دقيقة يوميًا عند 90% · نسبة تذكّر أعلى تعني مراجعات أكثر
+Learning steps ¦ Leerstappen ¦ خطوات التعلّم
+Relearning steps ¦ Herleerstappen ¦ خطوات إعادة التعلّم
+Maximum interval ¦ Maximale interval ¦ أقصى فاصل
+365 days ¦ 365 dagen ¦ 365 يومًا
+Order ¦ Volgorde ¦ الترتيب
+Reviews first ¦ Herhalingen eerst ¦ المراجعات أولًا
+Mixed ¦ Gemengd ¦ مختلط
+New first ¦ Nieuwe eerst ¦ الجديدة أولًا
+Answer buttons ¦ Antwoordknoppen ¦ أزرار الإجابة
+Again Hard Good Easy ¦ Opnieuw Moeilijk Goed Makkelijk ¦ مجددًا صعب جيد سهل
+Again Good ¦ Opnieuw Goed ¦ مجددًا جيد
+Same Wi-Fi and iCloud Drive folder · 4 devices · last sync 9:40 ¦ Zelfde wifi en iCloud Drive-map · 4 apparaten · laatst gesynchroniseerd 9:40 ¦ شبكة Wi-Fi نفسها ومجلد iCloud Drive · 4 أجهزة · آخر مزامنة 9:40
+Recovery code ¦ Herstelcode ¦ رمز الاسترداد
+Saved ¦ Bewaard ¦ محفوظ
+Tell me when sync stops ¦ Laat het weten als synchronisatie stopt ¦ أعلمني عند توقف المزامنة
+Always dark ¦ Altijd donker ¦ داكن دائمًا
+Follows iPadOS. Now Light ¦ Volgt iPadOS. Nu Licht ¦ يتبع iPadOS. الآن فاتح
+This iPhone only ¦ Alleen deze iPhone ¦ هذا الـ iPhone فقط
+Detect automatically ¦ Detecteer automatisch ¦ الاكتشاف تلقائيًا
+Sharing ¦ Delen ¦ المشاركة
+Tom Becker asks to join Thesis ¦ Tom Becker vraagt om lid te worden van Thesis ¦ يطلب Tom Becker الانضمام إلى Thesis
+Used your invite link · needs your OK ¦ Gebruikte je link · wacht op jou ¦ استخدم رابط دعوتك · يحتاج موافقتك
+Libraries ¦ Bibliotheken ¦ المكتبات
+48 notes · on this iPad ¦ 48 notities · op deze iPad ¦ 48 ملاحظة · على هذا الـ iPad
+Shared library · Lena Vogel is the owner · 5 people ¦ Gedeelde bibliotheek · Lena Vogel is eigenaar · 5 personen ¦ مكتبة مشتركة · Lena Vogel هي المالكة · 5 أشخاص
+Circle · 4 people ¦ Kring · 4 personen ¦ دائرة · 4 أشخاص
+New shared library ¦ Nieuwe gedeelde bibliotheek ¦ مكتبة مشتركة جديدة
+Join with a link ¦ Doe mee via een link ¦ الانضمام عبر رابط
+Open a library in a folder ¦ Open een bibliotheek in een map ¦ فتح مكتبة في مجلد
+Shared by me ¦ Gedeeld door mij ¦ شاركتها أنا
+3 people · 1 invite link ¦ 3 personen · 1 uitnodigingslink ¦ 3 أشخاص · رابط دعوة واحد
+Read-only link · 12 views ¦ Alleen-lezen link · 12 keer bekeken ¦ رابط للقراءة فقط · 12 مشاهدة
+Shared with me ¦ Gedeeld met mij ¦ تمت مشاركتها معي
+From Lena Vogel · Editor · shown in My library ¦ Van Lena Vogel · Bewerker · zichtbaar in Mijn bibliotheek ¦ من Lena Vogel · محرر · تظهر في مكتبتي
+From Priya Nair · Reader ¦ Van Priya Nair · Lezer ¦ من Priya Nair · قارئ
+48 notes · on this iPhone ¦ 48 notities · op deze iPhone ¦ 48 ملاحظة · على هذا الـ iPhone
+Share Thesis ¦ Deel Thesis ¦ مشاركة Thesis
+9 notes · end-to-end encrypted for everyone in it ¦ 9 notities · end-to-end versleuteld voor iedereen erin ¦ 9 ملاحظات · مشفّرة من طرف إلى طرف لكل من فيها
+Invite ¦ Nodig uit ¦ دعوة
+Asks to join ¦ Vraagt om lid te worden ¦ يطلب الانضمام
+tom.becker@uni-freiburg.de · via link “Thesis readers” · asks as Reader ¦ tom.becker@uni-freiburg.de · via link “Thesis readers” · vraagt als Lezer ¦ tom.becker@uni-freiburg.de · عبر الرابط «Thesis readers» · يطلب كقارئ
+Decline ¦ Wijs af ¦ رفض
+Approve ¦ Keur goed ¦ موافقة
+People ¦ Personen ¦ الأشخاص
+(you) ¦ (jij) ¦ (أنت)
+Owner ¦ Eigenaar ¦ المالك
+Writing now ¦ Schrijft nu ¦ يكتب الآن
+Last opened yesterday ¦ Gisteren voor het laatst geopend ¦ آخر فتح أمس
+Admin ¦ Beheerder ¦ مسؤول
+Last opened Fri ¦ Vrijdag voor het laatst geopend ¦ آخر فتح الجمعة
+Reader ¦ Lezer ¦ قارئ
+What each role can do ¦ Wat elke rol kan ¦ ما يمكن لكل دور فعله
+Invite links ¦ Uitnodigingslinks ¦ روابط الدعوة
+Reader · ends 16 Dec · 3 of 10 uses · needs approval ¦ Lezer · tot 16 dec · 3 van 10 · goedkeuring nodig ¦ قارئ · حتى 16 ديسمبر · 3 من 10 · يحتاج موافقة
+New invite link… ¦ Nieuwe uitnodigingslink… ¦ رابط دعوة جديد…
+People who join through a link get the role it carries. Stopping a link does not remove anyone who already joined. ¦ Wie via een link meedoet krijgt de rol van die link. Een link stoppen verwijdert niemand die al meedoet. ¦ من ينضم عبر رابط يأخذ الدور المرتبط به. إيقاف الرابط لا يزيل من انضم بالفعل.
+Switched to My library ¦ Naar Bibliotheek gewisseld ¦ تم التبديل إلى مكتبتي
+Switched to Lab group ¦ Overgeschakeld naar Lab group ¦ تم التبديل إلى Lab group
+Switched to Family recipes ¦ Overgeschakeld naar Family recipes ¦ تم التبديل إلى Family recipes
+A shared library is a separate library with its own key. Notes you move into it can be read by everyone in it. ¦ Een gedeelde bibliotheek is een aparte bibliotheek met een eigen sleutel. Notities die je erin zet kan iedereen erin lezen. ¦ المكتبة المشتركة مكتبة مستقلة بمفتاح خاص. يستطيع كل من فيها قراءة الملاحظات التي تنقلها إليها.
+Collaboration ¦ Samenwerking ¦ التعاون
+Or make a circle ¦ Of maak een kring ¦ أو أنشئ دائرة
+Join a shared library ¦ Doe mee aan een gedeelde bibliotheek ¦ الانضمام إلى مكتبة مشتركة
+Your name ¦ Je naam ¦ اسمك
+Ask to join ¦ Vraag om mee te doen ¦ طلب الانضمام
+From Lena Vogel's library “Lab group” · you are an Editor ¦ Uit de bibliotheek “Lab group” van Lena Vogel · je bent Bewerker ¦ من مكتبة Lena Vogel «Lab group» · أنت محرر
+Show in My library ¦ Toon in Mijn bibliotheek ¦ إظهار في مكتبتي
+Appears as a folder in the sidebar with a people badge. Its notes stay in Lena’s library. ¦ Verschijnt als map in de navigatiekolom met een personenbadge. De notities blijven in Lena's bibliotheek. ¦ يظهر كمجلد في الشريط الجانبي بشارة أشخاص. تبقى ملاحظاته في مكتبة Lena.
+Shown as ¦ Getoond als ¦ يظهر باسم
+Folders › Lab notes ¦ Mappen › Lab notes ¦ المجلدات › Lab notes
+Keep a copy on this iPad ¦ Bewaar een kopie op deze iPad ¦ الاحتفاظ بنسخة على هذا الـ iPad
+1 note · 3.4 MB ¦ 1 notitie · 3,4 MB ¦ ملاحظة واحدة · 3.4 م.ب
+Search, tasks and cards from a shown folder appear with yours, marked “Lab notes”. ¦ Zoekresultaten, taken en kaarten uit een getoonde map verschijnen bij die van jou, gemarkeerd met “Lab notes”. ¦ تظهر نتائج البحث والمهام والبطاقات من المجلد المعروض مع ما لديك، معلَّمة بـ «Lab notes».
+You in Lab group ¦ Jij in Lab group ¦ أنت في Lab group
+Your name here ¦ Je naam hier ¦ اسمك هنا
+Others see ¦ Anderen zien ¦ يرى الآخرون
+Name, color and where you are ¦ Naam, kleur en waar je bent ¦ الاسم واللون ومكانك
+Open Lab notes ¦ Open Lab notes ¦ فتح Lab notes
+Leave Lab notes… ¦ Verlaat Lab notes… ¦ مغادرة Lab notes…
+Export ¦ Exporteer ¦ تصدير
+Priya is writing · Lena is reading ¦ Priya schrijft · Lena leest ¦ Priya تكتب · Lena تقرأ
+Follow Priya ¦ Volg Priya ¦ متابعة Priya
+Shared from Priya Nair · you can read and copy. Presence is end-to-end encrypted like the note. ¦ Gedeeld door Priya Nair · je kunt lezen en kopiëren. Aanwezigheid is end-to-end versleuteld, net als de notitie. ¦ مشاركة من Priya Nair · يمكنك القراءة والنسخ. الحضور مشفّر من طرف إلى طرف مثل الملاحظة.
+Keep a copy on this iPhone ¦ Bewaar een kopie op deze iPhone ¦ الاحتفاظ بنسخة على هذا الـ iPhone
+Slides come from the note. Edit the note to change them; nothing here changes the note. ¦ Dia's komen uit de notitie. Wijzig de notitie om ze te veranderen; niets hier verandert de notitie. ¦ الشرائح مأخوذة من الملاحظة. عدّل الملاحظة لتغييرها؛ لا شيء هنا يغيّر الملاحظة.
+Edit the note ¦ Wijzig de notitie ¦ تعديل الملاحظة

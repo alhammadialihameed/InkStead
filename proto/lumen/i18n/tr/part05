@@ -1,0 +1,450 @@
+Spread a backlog over
+5 days
+Turn Focus back off after studying
+Reviewing
+Question::Answer, ==cloze==
+Automatic backup
+Back up
+Encrypt backup
+Uses your notes password.
+Keeps the last 7 daily, 4 weekly and 12 monthly backups.
+Last backup
+Restore from a backup…
+Export library as .zip
+Export as an encrypted .zip.age
+App lock
+Lock Inkstead
+Face ID or passcode when you come back.
+Right away
+1 min
+15 min
+Allow quick capture while locked
+Hide content in the app switcher
+Preview lock screen
+Titles only. Encrypted and locked items are never listed.
+Show notes to Siri and Shortcuts
+Find, open and add to notes by voice. Locked notes never.
+Shortcuts actions
+Add task, Add to note, Find, Open
+Handoff
+Continue a note on your other Apple devices.
+Inkstead has no analytics and no tracking.
+Crash reports
+Send reports to
+Email: sam.rivera@posteo.net
+Saved reports
+1 · View exactly what is sent
+Encryption is not set up
+Set up encryption…
+Encrypted notes are unlocked
+Lock now
+Face ID or the password opens them.
+Unlock…
+Change password…
+Lock automatically
+After no use
+1 h
+Show titles of locked notebooks
+Off shows “Locked notebook” in the library and on tabs.
+Made 2 Sep
+Make a new recovery code…
+Forgot the password…
+Remove recovery code
+Make a recovery code…
+Locked and encrypted
+Notebook · opens with Face ID, Touch ID or the passcode
+Task reminders
+Study reminder
+8:00 every day
+When sync stops
+When someone asks to join
+Search fonts
+Fonts in this library
+Literata
+Used in 12 notes
+Inter
+Used in 31 notes
+Caveat
+Handwriting font · 4 notes
+Remove unused fonts
+More fonts · signed catalog
+Atkinson Hyperlegible
+Sans · 64 KB
+Download
+EB Garamond
+Serif · 210 KB
+JetBrains Mono
+Mono · 180 KB
+Noto Naskh Arabic
+Arabic · 320 KB
+Download over mobile data
+Seeing and moving
+Increase contrast
+Stronger separators and text.
+Reduce motion
+Cross-fades instead of slides and flips.
+Reduce transparency
+Solid bars instead of glass.
+Colors for color blindness
+VoiceOver
+Say the tool when it changes
+Say when another device adds to the page
+Read recognized handwriting aloud
+Version 1.0 (1025) · core 1.0.0
+Your notes, by pen, in plain files.
+What's new
+Licenses
+214 open-source packages
+Source code
+GPL-3.0-or-later
+Switch to previous tool
+Context palette
+Held finger with the pen
+Remove from selection
+From center
+⌘ N
+⌘ ⇧ N
+⌘ K
+⌘ ⇧ F
+Undo / Redo
+⌘ Z / ⌘ ⇧ Z
+E
+L
+H
+Pens from the pen box
+Open a library in a cloud folder…
+iCloud Drive, Dropbox, Google Drive, OneDrive
+Cloud folder library · tap for status
+New library in a folder…
+Check now
+comrak
+BSD-2-Clause
+yrs
+MIT
+age
+MIT or Apache-2.0
+dryoc
+snow
+Apache-2.0
+rusqlite / SQLite
+MIT · public domain
+fsrs-rs
+BSD-3-Clause
+pdfium
+whisper.cpp
+llama.cpp
+OFL-1.1
+Crash report
+Mon 8 Dec 22:14 · exactly this text is sent, nothing else.
+Delete this report
+Remove the recovery code?
+Open in a cloud folder
+Cloud folder library
+48 items · 1.42 GB
+Checking
+Check the folder now
+Download 3 items now
+Devices writing to this library
+iOS · last wrote 9:12
+Pixel Tablet
+Android · last wrote yesterday
+Conflict copies
+Problem set 6 (conflict iPhone 2026-12-08 2114).pdf
+Physics 201 · kept next to the original
+On Android
+Built in
+OpenAI-compatible
+Anthropic
+Messages API
+Custom adapters
+My gateway
+my-gateway · custom JSON adapter
+Add a custom adapter…
+Custom adapter
+Paste the adapter JSON. Format
+inkstead-ai-adapter/1
+{key}
+Adapter JSON
+Paste from clipboard
+Open adapter file…
+Change password
+Current password
+Prototype: the current password is “ink”.
+Forgot the password
+Back up to
+Your own server (WebDAV)
+https required
+Sign in through your Nextcloud page. No password typed here.
+Tips reset
+General settings restored
+Appearance settings restored
+Pen and handwriting settings restored
+Default toolbar restored
+New PDFs ask how to open
+New PDFs open as a PDF
+New PDFs open as a notebook
+Downloading on Wi-Fi
+Recordings checked · 1 repaired
+Audio kept · ink no longer linked to time
+Connected · 210 ms
+AI is off. Models removed.
+Parameters reset to FSRS-6 defaults
+Face ID checked · encrypted notes unlocked
+No unused fonts
+Atkinson Hyperlegible downloaded and kept in the library
+EB Garamond downloaded and kept in the library
+JetBrains Mono downloaded and kept in the library
+Noto Naskh Arabic downloaded and kept in the library
+Library checked · nothing to fix
+Report sent
+Report deleted
+Asked iCloud Drive to download 3 items
+Opened both versions side by side
+Adapter “my-gateway” removed
+Files picker
+Recovery code removed
+Encrypted notes locked
+Training on 4,812 reviews…
+Trained · error 3.9% → 2.7%
+Not set up
+On · unlocked
+On · locked
+Checking the folder…
+My gateway (custom)
+Trained today · error 2.7% (was 3.9%)
+Last trained 3 Nov · 4,812 reviews since
+Backing up 1.42 GB…
+Today 9:41 · iCloud Drive › Backups · encrypted
+Today 3:00 · iCloud Drive › Backups · encrypted
+1 stroke
+TB
+Family recipes
+PN
+LV
+AO
+Lab notes
+Circles
+Family
+Mum, Jonah, Ines · shares Family recipes
+New circle…
+Send a copy
+Export a document…
+PDF, Markdown, image, .ink, archive
+Open a shared note
+See who is writing now
+Save to Inkstead from other apps
+What the share sheet shows in Safari
+Tom Becker
+Priya Nair
+Lena Vogel
+Dr. Ade Okafor
+Joined just now
+Thesis readers
+In shared notes
+Show who wrote what
+Colors ink and text by author.
+Hide me from others
+Others do not see where you are. You still see them.
+Tell me when someone joins
+Stop sharing Thesis…
+Everyone else keeps a read-only copy of what they had.
+Sam R.
+MR
+Mum
+JR
+Jonah Rivera
+IR
+Ines Rivera
+Add someone…
+Shared with the circle
+23 notes
+Holiday packing list
+Presence options
+Following Priya. Her page and zoom are shown here.
+Invite link
+Waiting to be let in
+Lena Vogel sees your request. Check that she sees this code:
+Lena let me in
+Save to Inkstead
+Carnot cycle — Wikipedia
+en.wikipedia.org
+Web page
+Add to a note…
+Invite to Thesis
+Role
+Invite and remove people, change roles.
+Write, add and move notes.
+Read and search. Can copy into their own library.
+Link ends
+1 day
+7 days
+How many people can use it
+Fewer
+I approve each person
+People who open the link ask to join first.
+Make invite link
+inkstead.app/j/7QF2-K9XM
+Copy link
+Roles
+Everything, including deleting the folder. One owner.
+All 6
+Paper background
+Lined, as shown
+Include highlights and comments
+Make the handwriting searchable
+Adds the recognized text as an invisible layer.
+Include pictures and drawings
+Saved next to the .md file as PNG.
+Recognized text and a picture
+PNG
+Transparent background
+Opens in
+Inkstead on any device
+Include page history
+Contains
+Plain files, folders kept
+Encrypt with a passphrase
+Saved as .zip.age.
+AirDrop
+Messages
+Mail
+Print
+Library name
+Remove from Thesis
+In this note
+Copy to My library
+Stop this link?
+Nobody new can join with it. People who joined stay.
+Stop link
+Stop sharing Thesis?
+Stop sharing
+Leave Lab notes?
+It disappears from My library. Lena can invite you again.
+Circle made · add people next
+Declined · Tom is told
+Tom Becker joined as Reader
+Link copied
+Sent with AirDrop
+Sent with Messages
+Sent with Mail
+Sent with Notes
+Saved to Files
+Shared library made · invite people next
+Circle made
+Copied to My library
+You joined Lab group
+Saved to Inbox
+Link stopped
+Thesis is private again
+You left Lab notes
+Reading list.pdf
+Looks the same everywhere. Good for printing and sending.
+Reading list.md
+Plain text with formatting marks. Opens in any notes app.
+Reading list.png
+One picture per page.
+Reading list.ink
+Keeps every stroke editable. For people who use Inkstead.
+Reading list.zip
+The note and its attachments as plain files.
+No limit
+Priya is writing · Lena is reading · you are hidden
+Present from Finite-time Carnot engines
+Present from Why finite time?
+Why finite time?
+Present from The Carnot limit
+The Carnot limit
+Present from The endoreversible model
+The endoreversible model
+Present from Heat flow on the hot side
+Heat flow on the hot side
+Present from Power against efficiency
+Power against efficiency
+Present from Efficiency at maximum power
+Present from Our example: 500 K and 300 K
+Our example: 500 K and 300 K
+Present from Real power plants
+Real power plants
+Present from Where entropy is produced
+Where entropy is produced
+Present from Low-dissipation engines
+Low-dissipation engines
+Present from Bounds for our example
+Bounds for our example
+Present from Takeaways
+Takeaways
+Present from Questions
+Present from Introduction
+Introduction
+Shrunk to fit
+Present from The model
+The model
+Present from Results
+Results
+Present from Wrap-up
+Wrap-up
+Scrolls
+Present from Reading notes · week 6
+Reading notes · week 6
+No slides yet
+Separate slides with a line of three dashes (---)
+Split by headings
+Back to the note
+Choose a note
+Elapsed time
+Reset timer
+Current slide. Tap to go to the next slide.
+Previous slide
+Next slide
+Clear marks on this slide
+End of slides
+Making the PDF
+PDF ready
+Keep your pen marks?
+Export PDF with marks
+Discard marks
+Keep presenting
+Presenting
+No slides
+Same numbers as problem set 6, question 2. Ask who got 0.4.
+Connect to the second law lecture from week 4.
+Quick check with the 500 K and 300 K numbers.
+Leave two minutes for questions.
+One long slide. Scroll as you talk.
+No speaker notes.
+This is the last slide
+Timer reset
+Pen marks discarded
+Reading notes week 6
+No slides to export
+Export cancelled
+Saved to Files · Inkstead / Exports
+All done for today
+The next card comes back tomorrow at 8:00.
+Reviews in the last 3 months
+Options for Organic chemistry
+Options for Thermodynamics
+Options for German B1 verbs
+No flashcards yet
+1–3d
+3–7d
+1–2w
+2–4w
+1–3m
+3–6m
+>6m
+Quizzes
+End session
+Undo last rating
+Read aloud
+Star this card
+blank
+Your answer
+Wrong
+Session done
+Streak
+Retention today
+End quiz
+Answer:
+Tap an item on the left, then its match.
+Save draft

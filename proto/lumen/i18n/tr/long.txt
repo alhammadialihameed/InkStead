@@ -1,0 +1,281 @@
+One password for this library. It encrypts the notes, folders and notebooks you choose, and every locked notebook.
+Cover an answer with tape, then tap the strip to peel it and check yourself.
+Tap the page to place a text box. Fonts: Inter, Source Serif, Handwriting.
+Type your recovery code. Then choose a new password. Your notes stay as they are.
+To switch one file later, choose Open as… in its menu. Your marks stay with the PDF.
+If you forget this password, your encrypted notes can't be opened. Not by you, and not by us.
+It opens your encrypted notes if you forget the password. It is shown only now.
+No AI buttons appear anywhere. Search, study, tasks and handwriting recognition work the same without it.
+Entropy was introduced as a measure of how many arrangements fit what you can observe. Two points from the lecture:
+· For an isolated system entropy never goes down; the Carnot cycle is the limit case
+I only answer from your library, and nothing there mentions pizza.
+The number of microstates Ω that fit the macrostate (S = k ln Ω).
+Isothermal expansion, adiabatic expansion, isothermal compression, adiabatic compression
+So the lecture opens with a strange question: why does a hot cup of tea never get hotter by itself?
+And the answer is counting. There are just many more ways for the energy to be spread out.
+Then it gets practical with the Carnot cycle, the best any heat engine can do.
+: the mount warms up during the first hour, so it is not the laser
+Entropy S = k ln Ω counts the microstates that fit what we measure. For reversible heat flow dS = δQ/T.
+An isolated system never decreases its entropy; the Carnot cycle reaches the limit 1 − Tc/Th.
+Show that no engine between 500 K and 300 K can exceed 40% efficiency.
+1 passage from a #private note was held back and is not shown or sent.
+1. Entropy as counting\n2. Entropy and heat\n3. The second law\n4. Carnot cycle and its limit
+It is protected with DRM by the store it came from. Open it in that store's app, or download a DRM-free copy if the store offers one.
+The file is damaged. The copy on your other devices may still be fine.
+Her grandfather photographed it on the first day of every month.
+The line sets up the book's idea of slow time: the tree's changes only show across years, which the monthly photographs make visible on pages 205 and 208.
+'OpenDyslexic','Lexend','Atkinson Hyperlegible',Inter,sans-serif
+A tree does nothing in a hurry, he told her once, and nothing by accident.
+By September it had dropped half its crown, and in April it leafed out anyway, a week before the woods.
+She spread them across the floor of her flat until there was nowhere left to stand.
+Add your other devices again in Sync and devices. The library key was made new.
+The device passcode opens locked notebooks. They have no password of their own.
+The recovery code is the one made for encrypted notes. It is not the sync recovery code and not a backup password.
+Last notebook not reopened, sync paused, handwriting recognition off.
+This template asks a few things and fills them in at the top of the first page.
+Saved to Inbox as “2026-12-09 09.41” · you see it after unlocking
+Face ID checked · encrypted notes unlocked, lock again after 5 min
+. Existing .md files there stay as they are and show up in your library.
+iCloud Drive keeps the files. For syncing between devices you choose a route next.
+So your palm can rest on the screen and the toolbar stays out of the way.
+Pick one now or later. Every route is end-to-end encrypted. None needs an account with us.
+Sync stays off. Settings › Sync and devices turns it on later.
+48 notes arrived from Sam's iPad Air. Same Wi-Fi keeps them in step.
+Nothing was changed in the original files. This report is saved with the import.
+This is Microsoft's own page. Inkstead never sees your password.
+The sign-in is kept in the Keychain and removed after the import.
+That password does not open this archive. Nothing was imported.
+Same file, same pages. The copy in Physics 201 has your notes on it.
+Every note with this tag is updated. Nested tags keep their place under it.
+The view keeps its own filters, sort and columns. It is saved in the .base file next to the notes.
+Handwriting, page 2 · “[[Thesis outline]] first, then mail Okafor”
+Office hours: the sign of W in Q3. Clockwise loop, net work by the gas.
+Ten-minute walk after lunch helped. Sketched the piston for lecture 14.
+New month. Three goals: chapter 4 draft, exam prep, bake rye.
+Two moles of an ideal gas expand isothermally at 300 K until the volume doubles. Find W and Q.
+A Carnot engine runs between 500 K and 300 K. What is its efficiency? Sketch the cycle.
+Add a notebook, bring files in, or move things here from your library.
+Tags are written into the note as #tags, so other apps see them too.
+Offline? The link waits in a queue and is saved when you are back online. “Refresh from the web” later keeps your own edits.
+They stay in Trash for 30 days, then they are deleted for good.
+It is encrypted with your library password and asks for Face ID, Touch ID or the device passcode each time it opens. There is no separate password per notebook.
+Every note in it, and every note you add to it later, is encrypted with your library password. Search, Spotlight and the AI skip them.
+It is encrypted with your library password and opens while encrypted notes are unlocked. Search, Spotlight and the AI skip it.
+Face ID first. Then the notebook is plain files again, no longer encrypted, and opens without asking.
+Prototype: no library password yet. Lock a notebook to see the one-time setup.
+M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z
+M12 19.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z
+M12 6.5c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13
+M9 3.5h6M10.2 3.5v5.4L5.2 17.4a2.1 2.1 0 0 0 1.8 3.1h10a2.1 2.1 0 0 0 1.8-3.1l-5-8.5V3.5M7.4 14.5h9.2
+M9 17.5h6M10 20.5h4M8.5 14.5a5.5 5.5 0 1 1 7 0c-.8.7-1 1.4-1 3h-5c0-1.6-.2-2.3-1-3z
+M9 17.5V6.2l11-2.2v11.2M9 17.5a2.6 2.6 0 1 1-5.2 0a2.6 2.6 0 1 1 5.2 0zM20 15.2a2.6 2.6 0 1 1-5.2 0a2.6 2.6 0 1 1 5.2 0z
+“Old export.md” is not valid text. It may be a file from another app with a .md name.
+“Then I book the trap for Thursday and Friday and take the full 10
+12 papers. Reading now: Schmiedl and Seifert, Efficiency at maximum power. Next: Blickle and Bechinger, Realization of a micrometre-sized stochastic heat engine.
+Five frames: Question, Chapters, Setup, Risks, Timeline. Last change from Sam's iPhone.
+A version is kept when you close the note, before a large change and when another device changes it.
+. Main question: does the Carnot bound still hold when the cycle runs in seconds?
+Related notes: a Dataview block lists the notes tagged #thesis.
+5 Outlook. Pressure-volume loops in optical traps, open questions and a short history of the Carnot cycle, from Sadi Carnot to stochastic thermodynamics.
+Working title: Finite-time Carnot engines with a single trapped bead.
+These cards would leave a locked note. Their text is stored in the deck without encryption.
+A thesis on finite-time Carnot engines with one trapped bead.
+The introduction is drafted (2,140 words), theory is outlined, setup has notes and results wait for data.
+The link goes into the queue and is saved when you are back online.
+en.wikipedia.org changed 3 paragraphs since Fri 5 Dec. Your 2 edits are kept when you update.
+The basic model was developed by Nicolas Léonard Sadi Carnot in 1824.
+The Carnot engine model was graphically expanded by Benoît Paul Émile Clapeyron in 1834.
+Experiments with a single colloidal particle in an optical trap have realized microscopic heat engines.
+My note: compare with the finite-time bound in Thesis outline.
+Inkstead picks the language of each paragraph, so a Dutch quote in an English note gets the Dutch voice.
+More voices: Settings › Accessibility › Spoken Content › Voices.
+Write it in a note as > [!name]. Custom types sync with your library.
+Macros work in every math block and inline formula in this library. They use KaTeX syntax: #1 and #2 stand for arguments.
+Markdown marks, Live, Source and Reading views, properties, templates and bases.
+List only the methods and equipment, one line each, with the page or section.
+Whether the Carnot bound holds when the cycle runs in seconds.
+Offline. Saved to the queue, it downloads when you are back online
+Up to 64 layers. Hidden layers can be hidden on one page only.
+This is the net work of the cycle. In a P–V diagram it equals the area enclosed by the loop: positive when the cycle runs clockwise, so the gas does work on the surroundings.
+AI can be wrong. Sent to your chosen engine only after consent. Turn AI off in Settings.
+Tap to switch, hold to reorder. Synced to your other devices.
+Changes the paper of this page only. Your ink stays where it is.
+Dim the future greys out ink written after the playback point. Build up shows ink as it was written.
+Two-finger tap undoes, three-finger tap redoes. Double-tap switches zoom.
+Positive when the gas expands: the gas does work on the piston.
+Each recording: Rename, Delete (recording only, or with its time stamps), Export audio, Export with transcript, Copy time link, Make flashcard.
+Ink you write while an imported recording plays gets its times
+Reads this notebook aloud with the system voice or your AI engine.
+Carnot efficiency η = 1 − Tc / Th is the upper limit for any engine.
+Small numbers are page references. Format: Short · Key points · Detailed · Action items.
+A short name shown with the page number, in the page list and in search. Leave it empty to remove it.
+It opens with Face ID, Touch ID or the device passcode. A locked notebook has no password of its own and stays out of search.
+The file is damaged or was made by a newer version of Inkstead. Your other notes are fine.
+Length 6.2 cm · angle 12° · as a closed shape: area 18.4 cm², perimeter 17.1 cm
+Locked with your library password · Face ID, Touch ID or the passcode opens it
+Enter the password to open it. Any four characters work here.
+The file is damaged or not a PDF. The copy on your other devices may still be fine.
+Select text to highlight it, or tap Annotate to write on a page.
+The text stays selectable and searchable. Your writing and added pages are kept beside the file in Ch. 3 — Kinetic theory.pdf.ink/, so the PDF itself never changes.
+The mean free path is the average distance a molecule travels between two collisions.
+The average distance a moving particle travels between successive collisions. From the system dictionary.
+Opens your browser with “mean free path”. Nothing is sent until you tap Search.
+It is the typical distance between collisions. At room pressure it is about 68 nm, so molecules hit each other far more often than the walls of a large box.
+Adds a text layer to scanned pages so you can search, select and listen. It runs on this device.
+Versions of your highlights, notes and each ink page. The PDF file itself never changes.
+Labels come from the PDF. The page counter and Go to page use them.
+Your outline sits next to the PDF's own contents. It is saved with your annotations and syncs with them.
+The average distance a molecule travels between two collisions.
+Text recognition is off for this scan. Turn it on later from the file’s menu.
+Inkstead uses the camera only while you scan. Pages stay on this device until you save them.
+Turn on Camera for Inkstead in Settings to scan pages. You can still import photos of pages.
+More languages read better but take longer. Handwriting uses the same languages.
+A Markdown note with the pages as pictures and their text below.
+Adds the pages to the end of a notebook, as paper you can write on.
+…no engine operating between two reservoirs can be more efficient than a
+bound, finite time. Why the bound only holds on average for one bead.
+Type them in the field, or tap one to add it. Title matches rank first.
+Handwriting is read in the background while the iPad is idle or charging.
+Touch meaning is decided in one place, so every Inkstead device treats pen, finger and palm the same way.
+Standard 1.1 is available · 470 MB. Recommended: Very fast, Standard, Accurate.
+One library password for locked notebooks and encrypted notes.
+Notes leave only through sync, sharing, backups and an AI engine you chose.
+You can also lock a notebook from its menu in the library. The first time, it asks you to set up the password.
+If you forget the password and have no recovery code, your encrypted notes can’t be opened. Not by you, and not by us.
+It opens your encrypted notes if you forget the password. It is not the sync recovery code and not a backup password.
+Locked notebooks and encrypted notes are left out of search, Spotlight, Siri and the AI. To remove a lock, use the item’s menu in the library.
+Only Inkstead writes into the library folder. Indexes and caches stay in app storage.
+Then only the password opens your encrypted notes. You can make a new code any time.
+Pick the folder in the Files picker. The provider moves the files between devices; Inkstead reads what each device wrote and merges it.
+Each device writes its changes to its own log folder. Inkstead reads the other devices’ logs and merges them, like sync does.
+Notes, pages and books are merged, never copied. Any other file changed on two devices at once is kept twice, the other version under a conflict name. Keep the one you want and delete the other.
+OpenAI, Mistral, Groq, OpenRouter, Ollama, LM Studio, llama.cpp
+For a server that speaks neither format. An adapter is a small JSON file that says where to send the request and where the answer is.
+; paths in the answer are JSON pointers. The key you saved is put in place of
+Your recovery code keeps working. Notes are not encrypted again, so this is quick.
+A circle is a group you share with often. Adding someone to it shares everything the circle has.
+Web pages are kept to read offline. If you are offline now, the link is saved and fetched later.
+The link holds no key. A person gets the key only after joining, straight from one of your devices.
+Others keep a read-only copy of what they had. New changes stay with you.
+Pen marks are not part of the note. Export them with the slides as a PDF, or discard them.
+Welcome. One question for the next fifteen minutes: what does it cost to run a heat engine at a useful speed?
+Stress the paradox: the most efficient engine is useless because it never finishes a cycle.
+All irreversibility sits in the two heat contacts. Inside, everything is ideal.
+Walk along the loop: zero power at both ends, a maximum in between.
+This is the result people remember. Point out the square root.
+Almost half of the Carnot efficiency is lost when we ask for maximum power.
+A wider class of engines. Curzon-Ahlborn falls inside these bounds.
+If nobody asks: what happens when the conductances are very unequal?
+Leave two minutes for questions. If nobody asks: what happens when the conductances are very unequal?
+A wider class of engines. Curzon-Ahlborn falls inside these bounds. Quick check with the 500 K and 300 K numbers.
+Write cards in any note tagged #reactions, as Question::Answer, or lasso handwriting and choose Make flashcard.
+Draw it in the scratch area or on paper, then show the answer.
+Fitted to your 2,140 reviews on 1 Dec. Inkstead can fit them again from your review history, on this device.
+Optimized from 2,154 reviews just now. Error before 0.312, after
+Settings › Study holds the daily reminder (8:00) and these presets too.
+You were away for 5 days. Spreading them keeps each day short.
+AI writes a draft quiz from the note. Check it, then save it or play it.
+Results are kept on this device and count as reviews for the cards they used.
+The π bond is weaker than the σ bond, so it breaks and two new σ bonds form.
+SN1: the tertiary carbocation is stable and water is a weak nucleophile.
+A Carnot engine runs between 500 K and 300 K. What is its efficiency?
+Shared by 2 decks, Organic chemistry and Thermodynamics. Changes apply to both.
+Not shared yet. Choosing it moves only this deck to Exam cram.
+Shared by 1 deck, German B1 verbs. Choosing it adds this deck.
+Two buttons map to Again and Good. FSRS still schedules each card.
+Hard and Easy fine-tune the next interval. Most people use Good most of the time.
+Every route carries end-to-end encrypted pieces. A server or cloud folder never sees your notes.
+Sam's MacBook Air wants to join your library. Only say yes if the same code is on its screen.
+The cloud app made 2 conflict copies in this folder. Inkstead turned them into versions you can choose from.
+Any folder your cloud app keeps in step: iCloud Drive, Dropbox, OneDrive, Google Drive.
+Files in this folder are sealed pieces, not your notes. Opening them in Files shows nothing readable.
+Sign in on your Nextcloud page. Inkstead gets an app password and keeps it in the Keychain.
+Only https addresses are allowed. Your key never travels over plain http.
+Inkstead's own sync service, for when your devices are rarely on the same Wi-Fi and you don't want to use a cloud folder.
+Sync Plus is optional. Same Wi-Fi, a cloud folder and your own server are free and stay free.
+Ink and text written in Inkstead merge by themselves. These two files were changed outside Inkstead at the same time.
+The version you did not keep stays in Version history for 30 days.
+Six words that rebuild your key if every device is lost. Created 2 Sep.
+New keys are sent to your devices the next time each one syncs.
+The log holds times, routes and sizes. Never note text, titles or keys.
+Your other devices get new keys. This one stops receiving changes.
+The old six words stop working right away. Write the new ones down before you close this.
+All devices switch to new keys the next time they sync. Use this if a device was lost.
+Inkstead reads every note again and compares with your devices. Nothing is deleted.
+Any folder from the Files app works. Every device must point to the same folder.
+Handwritten in Lecture 14 · read as “Read Ch. 3.4 before Thursday”
+Light chips are your calendar, shown on top of the page and refreshed when it opens. They are not stored or printed. Tap one and choose Put on page to keep it as a text box in the notebook.
+Tue 9 Dec, 10:00 – 11:30 · Calendar “School”. Shown from the source, not stored in the planner.
+Tue 9 Dec, 14:00 – 15:00 · Calendar “Work”. Shown from the source, not stored in the planner.
+Thu 11 Dec, 10:00 – 11:00 · calendar.txt in your library. Shown from the source, not stored in the planner.
+Due Fri 12 Dec · a task in Physics 201. Shown from the source, not stored in the planner.
+Hold the microphone to record a voice note. It is transcribed on this device; nothing leaves it.
+. Ink you write while it plays gets its times, as if you had written it during the recording.
+Remember to back up the trap data tonight. The new mount goes in first on Thursday.
+Live transcript paused to save battery. The recording goes on.
+The audio moves with the text. The voice note leaves this conversation.
+Recording, transcripts, search and speakers work without AI. All AI switches are in Settings › AI.
+Uses the speaker model on this device. Names you give are kept.
+The name is used for every line this person says. You can move a single line to another speaker from its menu.
+Ink written during it can keep its time stamps, so you can import the audio again later.
+Pocket 2 Dec was cut off by a crash. It is repaired and plays to 0:47.
+Moments you marked while recording. A label makes them easy to find in the recording and in search.
+Labels are saved with the recording and sync to your other devices.
+The mount warms up during the first hour, so the drift is thermal.
+The drift of about 40 nm in ten minutes is most likely thermal: the mount warms up in the first hour
+Next run uses the new mount, logs the stage temperature every minute, and takes the full 10^5 cycles on Thursday and Friday.
+Tasks: book the trap; Lena sends the calibration file tonight.
+Dr. Okafor says the mount warms up during the first hour, and the drift always goes one way, which points to heat, not the laser.
+Very accurate needs 5.8 GB of memory. Accurate fits this iPad and is almost as good.
+Inkstead needs the microphone to record. Turn it on in Settings › Privacy › Microphone.
+The recording is added to that notebook. Tap any stroke later to play from the moment you wrote it.
+Q3 sign of W: clockwise loop means net work by the gas. Check the textbook convention before the exam.
+Ask about the efficiency question in office hours, Thursday 14:00.
+Chapter 4 needs the efficiency spread plot first. Then the drift section, then the cycle count.
+Good. Log the stage temperature every minute, not just at the start.
+Today: the Carnot cycle, and why no engine between two temperatures beats it.
+Two isotherms and two adiabats. Draw the loop clockwise in the P V plane.
+The area inside the loop is the net work done by the gas in one cycle.
+Efficiency is one minus T cold over T hot, so it depends on temperatures only.
+A hotter source always helps. A colder sink helps just as much.
+AI summaries are off. Turn them on again in Playback options.
+The eraser takes ink only. Notes, shapes and connectors stay.
+Draw around ink to move, resize or recolour it. To move notes and shapes, use Select.
+Notes, shapes and connectors as a Mermaid flowchart. Paste into a note to render it.
+Your organization manages this iPad and does not allow AI features. Ask your IT team if you need them. Everything else works as usual.
+Question: What did Lecture 14 say about entropy?\n(stayed on this iPad)
+Tabs are kept on this iPad only and never synced. Up to 24 stay open: opening one more closes the oldest tab that is not on screen.
+Listen reads notes, notebooks and PDFs aloud with voices on this iPad.
+Pressure comes from collisions; temperature is average kinetic energy.
+For the thesis: the bead sits in water, so the mean free path picture does not hold. Use Stokes drag.
+Look up and Translate use the dictionary and translation of iPadOS. Search the web opens the browser.
+One password for this library. It encrypts the notebooks you lock and the notes you encrypt. Face ID can stand in for it on this iPad.
+Keeps a key in the Keychain on this iPad only. Turning it off deletes the key.
+These follow iPadOS settings by default. Changes here apply right away.
+Focus · Other tabs and notifications wait until you leave focus.
+The password is kept in the Keychain on this iPad only. It is never written to a file or a log.
+The library key lives in the Keychain on this iPad only. It is never synced, never in a file, never in a backup.
+Only if no other device and no recovery code exist. Your other devices will need to be added again. Notes on this iPad stay.
+Your organization manages this iPhone and does not allow AI features. Ask your IT team if you need them. Everything else works as usual.
+The log holds what was sent and where. It stays on this iPhone.
+Question: What did Lecture 14 say about entropy?\n(stayed on this iPhone)
+Tabs are kept on this iPhone only and never synced. Up to 24 stay open: opening one more closes the oldest tab that is not on screen. On iPhone one tab is on screen at a time.
+A thesis on finite-time Carnot engines built from one trapped bead.
+Open problem: thermal drift of the mount, 40 nm over ten minutes.
+1 Introduction · 2 Theory · 3 Setup · 4 Results · 5 Discussion
+12 Sep first outline · 3 Dec drift found · 11-12 Dec trap booked · 1 Feb due
+Why is the drift thermal? What efficiency do we expect at maximum power?
+Thesis → Theory, Setup (trap, mount, drift), Results (efficiency spread)
+Carnot efficiency against Curzon-Ahlborn at the same temperatures.
+Learn the Carnot and Curzon-Ahlborn efficiencies, then the drift problem.
+Saved next to the note as Thesis outline.views/. Turn AI off in Settings, AI.
+Answers come from this note and cite it. If the answer is not there, it says so.
+That is not in your notes. The outline names Dr. Okafor as supervisor, but no second reader.
+Listen reads notes, notebooks and PDFs aloud with voices on this iPhone.
+Look up and Translate use the dictionary and translation of iOS. Search the web opens the browser.
+One password for this library. It encrypts the notebooks you lock and the notes you encrypt. Face ID can stand in for it on this iPhone.
+Keeps a key in the Keychain on this iPhone only. Turning it off deletes the key.
+These follow iOS settings by default. Changes here apply right away.
+The password is kept in the Keychain on this iPhone only. It is never written to a file or a log.
+The library key lives in the Keychain on this iPhone only. It is never synced, never in a file, never in a backup.
+Only if no other device and no recovery code exist. Your other devices will need to be added again. Notes on this iPhone stay.
