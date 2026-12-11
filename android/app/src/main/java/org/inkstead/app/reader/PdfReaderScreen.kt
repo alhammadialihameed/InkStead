@@ -98,6 +98,16 @@ import org.inkstead.app.ink.ViewTransform
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.ui.layout.onSizeChanged
+import org.inkstead.app.display.ToolbarPlacement
+import org.inkstead.app.lumen.notebook.LumenTrayBridge
+import org.inkstead.app.lumen.notebook.LumenTrayDeviceClass
+import org.inkstead.app.lumen.notebook.LumenTrayLayer
+import org.inkstead.app.lumen.notebook.LumenTrayLayout
+import org.inkstead.app.lumen.notebook.LumenTrayState
+import org.inkstead.app.lumen.pdf.LumenPdfLayout
+import org.inkstead.app.lumen.pdf.LumenPdfPageBar
 
 /**
  * The PDF reader (DOC-01 to DOC-06, DOC-10, DOC-15): pdfium tiles from the core under the
@@ -627,6 +637,68 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         val popover = org.inkstead.app.ui.HandSides.popover(hand)
         val chapter = session.chapterOf(pageNumber)?.title
         val pageOf = stringResource(R.string.doc_page_of, pageNumber + 1, session.pageCount)
+        // Lumen (LumenArea.Pdf, board read/pdf.js): one pen tray, the notebook's, docked or floating over the pages;
+        // its place is the notebook's own, one per device class through the core.
+        val lumenPdf = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+        val smallestWidth = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+        val classicPlacement = org.inkstead.app.ui.LocalAppSettings.current?.display?.toolbar?.placement ?: ToolbarPlacement.Floating
+        val lumenTray = if (lumenPdf) {
+            remember(controller.library, smallestWidth) {
+                LumenTrayState(LumenTrayBridge.store(controller.library), LumenTrayDeviceClass.of(smallestWidth), classicPlacement)
+            }
+        } else {
+            null
+        }
+        // A place set in a notebook or on another device arrives with the synced settings.
+        if (lumenTray != null) LaunchedEffect(lumenTray, session.repository.settingsRevision) { lumenTray.refresh() }
+        val showsLumenTray = lumenTray != null && annotating && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)
+        val readerPenBox: @Composable () -> Unit = {
+            PenBox(
+                state = state,
+                actions = PenBoxActions(
+                    onPreset = { controller.applyPreset(it) },
+                    onSavePreset = { name ->
+                        if (controller.saveCurrentAsPreset(name) != null) show(uiResources.getString(R.string.toast_preset_saved))
+                    },
+                    onDeletePreset = { controller.deletePreset(it) },
+                    onPenType = { controller.setPenType(it) },
+                    onWidth = { controller.setWidth(it) },
+                    onColor = { controller.setColor(it) },
+                    onEraserMode = { if (it != state.eraserMode) controller.toggleEraserMode() },
+                    onEraserSize = { controller.setEraserSize(it) },
+                    onClose = { penBoxOpen = false },
+                ),
+            )
+        }
+        // The annotation tray: today's at the bottom, or (Lumen) the tray inside the notebook's glass with its grip.
+        val readerTray: @Composable (side: ToolbarPlacement?, grip: (@Composable () -> Unit)?, shadow: androidx.compose.ui.unit.Dp?) -> Unit = { side, grip, shadow ->
+            ToolTray(
+                state = state,
+                compact = compact || narrow,
+                extra = { ExcerptPenButton(selected = session.tool == ReaderTool.Excerpt) { toggleExcerpt() } },
+                extraSelected = session.tool == ReaderTool.Excerpt,
+                onTool = { tool ->
+                    if (session.tool == ReaderTool.Excerpt) {
+                        session.tool = ReaderTool.Ink
+                        controller.selectTool(tool)
+                        return@ToolTray
+                    }
+                    when {
+                        tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
+                        tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
+                        else -> {
+                            controller.selectTool(tool)
+                            if (tool == EditorTool.Lasso) penBoxOpen = false
+                        }
+                    }
+                },
+                onColor = { controller.setColor(it) },
+                onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                side = side,
+                grip = grip,
+                shadow = shadow,
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             if (!chromeHidden) Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -641,7 +713,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
                 // "Contents and pages" after the title (`f4_pdf_reader`).
-                ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
+                // Lumen: on a phone the page bar at the bottom has it.
+                if (!(lumenPdf && compact)) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (compact) {
                         // P2: Undo and Redo lead the phone's More while annotating.
@@ -649,8 +722,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             add(OverflowItem(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, tag = "menuUndo") { guarded { controller.undo() } })
                             add(OverflowItem(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, tag = "menuRedo") { guarded { controller.redo() } })
                         }
-                        add(OverflowItem(R.drawable.ic_kb_pen, R.string.reader_annotate, checked = annotating, tag = "toolAnnotate", onClick = toggleAnnotate))
-                        add(OverflowItem(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, tag = "pdfBookmark", onClick = toggleBookmark))
+                        // Lumen: Annotate and the bookmark are in the page bar.
+                        if (!lumenPdf) add(OverflowItem(R.drawable.ic_kb_pen, R.string.reader_annotate, checked = annotating, tag = "toolAnnotate", onClick = toggleAnnotate))
+                        if (!lumenPdf) add(OverflowItem(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, tag = "pdfBookmark", onClick = toggleBookmark))
                         add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy))
                     }
                     if (narrow) add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy))
@@ -687,7 +761,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     }
                 }
                 if (!compact) {
-                    if (!narrow) {
+                    // Lumen: the page pill in the page bar says where you are.
+                    if (!narrow && !lumenPdf) {
                         PageField(pageNumber + 1, session.pageCount) { sheet = Sheet.GoTo }
                         BarRule()
                     }
@@ -697,7 +772,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         ReaderButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo) { guarded { controller.redo() } }
                         BarRule()
                     }
-                    ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = toggleAnnotate)
+                    if (!lumenPdf) ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = toggleAnnotate)
                 }
                 ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", onClick = openSearch)
                 if (!compact) {
@@ -739,280 +814,289 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 }
                 if (!panelAtEnd) sidePanel()
                 if (!(compact && sidebar)) {
+                    // Lumen: the pages inside the room a docked tray leaves, the tray itself over them.
+                    var pageArea by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+                    val areaDensity = androidx.compose.ui.platform.LocalDensity.current.density
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            // Select, Excerpt and Form have their own overlays for taps.
-                            .highlightTaps(
-                                enabled = session.tool == ReaderTool.Ink,
-                                session = session,
-                                transform = transform,
-                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                            ),
+                            .onSizeChanged { pageArea = androidx.compose.ui.geometry.Size(it.width / areaDensity, it.height / areaDensity) },
                     ) {
-                        AndroidView(
-                            factory = { ctx ->
-                                InkSurfaceView(ctx, penSettings).apply {
-                                    this.backdrop = backdrop
-                                    onTransformChanged = { transform = it }
-                                    swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
-                                    onSwipePage = { step -> session.goToPage(session.currentPage + step) }
-                                    onTwoFingerTap = {
-                                        when (docSettings.twoFingerTap) {
-                                            PdfTwoFingerTap.Nothing -> true
-                                            PdfTwoFingerTap.Undo -> false
-                                            PdfTwoFingerTap.TogglePageStrip -> {
-                                                if (compact) {
-                                                    sidebar = !sidebar
-                                                } else if (sidebar) {
-                                                    sidebar = false
-                                                    showPageStrip = true
-                                                } else {
-                                                    showPageStrip = !showPageStrip
+                        val trayRoom = if (lumenTray != null && showsLumenTray) LumenPdfLayout.room(lumenTray.dock, lumenTray.traySize, LumenTrayLayout.margin(compact || narrow), lumenTray.folded) else LumenPdfLayout.Room()
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .absolutePadding(left = trayRoom.left.dp, top = trayRoom.top.dp, right = trayRoom.right.dp, bottom = trayRoom.bottom.dp)
+                                // Select, Excerpt and Form have their own overlays for taps.
+                                .highlightTaps(
+                                    enabled = session.tool == ReaderTool.Ink,
+                                    session = session,
+                                    transform = transform,
+                                    onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                                ),
+                        ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    InkSurfaceView(ctx, penSettings).apply {
+                                        this.backdrop = backdrop
+                                        onTransformChanged = { transform = it }
+                                        swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
+                                        onSwipePage = { step -> session.goToPage(session.currentPage + step) }
+                                        onTwoFingerTap = {
+                                            when (docSettings.twoFingerTap) {
+                                                PdfTwoFingerTap.Nothing -> true
+                                                PdfTwoFingerTap.Undo -> false
+                                                PdfTwoFingerTap.TogglePageStrip -> {
+                                                    if (compact) {
+                                                        sidebar = !sidebar
+                                                    } else if (sidebar) {
+                                                        sidebar = false
+                                                        showPageStrip = true
+                                                    } else {
+                                                        showPageStrip = !showPageStrip
+                                                    }
+                                                    true
                                                 }
-                                                true
                                             }
                                         }
-                                    }
-                                    // P1: a finger long press on words selects them, in reading and in Annotate.
-                                    onFingerLongPress = { x, y ->
-                                        val t = session.pageText
-                                        if (t != null && !t.isEmpty && t.glyphAt(x, y) != null) {
-                                            session.selectAt = x to y
-                                            session.tool = ReaderTool.Select
-                                            true
-                                        } else {
-                                            false
+                                        // P1: a finger long press on words selects them, in reading and in Annotate.
+                                        onFingerLongPress = { x, y ->
+                                            val t = session.pageText
+                                            if (t != null && !t.isEmpty && t.glyphAt(x, y) != null) {
+                                                session.selectAt = x to y
+                                                session.tool = ReaderTool.Select
+                                                true
+                                            } else {
+                                                false
+                                            }
                                         }
-                                    }
-                                    // P1: while reading, a finger tap in the middle of the page hides or shows the bars.
-                                    onPenTap = { _, _ -> false }
-                                    onTap = { x, y ->
-                                        val vx = transform.toScreenX(x)
-                                        val vy = transform.toScreenY(y)
-                                        val middle = vx in width / 3f..width * 2f / 3f && vy in height / 4f..height * 3f / 4f
-                                        if (session.reading && middle && session.tool == ReaderTool.Ink) {
-                                            chromeHidden = !chromeHidden
-                                            true
-                                        } else {
-                                            false
+                                        // P1: while reading, a finger tap in the middle of the page hides or shows the bars.
+                                        onPenTap = { _, _ -> false }
+                                        onTap = { x, y ->
+                                            val vx = transform.toScreenX(x)
+                                            val vy = transform.toScreenY(y)
+                                            val middle = vx in width / 3f..width * 2f / 3f && vy in height / 4f..height * 3f / 4f
+                                            if (session.reading && middle && session.tool == ReaderTool.Ink) {
+                                                chromeHidden = !chromeHidden
+                                                true
+                                            } else {
+                                                false
+                                            }
                                         }
-                                    }
-                                    session.tiles.onReady = { refresh() }
-                                    bind(controller)
-                                    view = this
-                                    exit.view = this
-                                }
-                            },
-                            update = { v ->
-                                v.bind(controller)
-                                v.setColors(canvasColors)
-                                v.swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
-                            },
-                            onRelease = { v ->
-                                session.tiles.onReady = {}
-                                v.backdrop = null
-                                v.bind(null)
-                                view = null
-                                exit.view = null
-                            },
-                            modifier = Modifier.fillMaxSize().testTag("inkSurface"),
-                        )
-                        CanvasExitCover(exit, ink.surfaceSunken)
-                        PageScrubber(session, Modifier.align(Alignment.CenterEnd))
-                        when (session.tool) {
-                            ReaderTool.Select -> SelectionOverlay(
-                                session = session,
-                                transform = transform,
-                                onMessage = ::show,
-                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                                onClip = { area ->
-                                    pendingExcerpt = area
-                                    sheet = Sheet.NotePicker
-                                },
-                                onSearchFor = { q ->
-                                    searchSeed = q to SearchScope.Book
-                                    searchOpen = true
-                                    session.search(q)
-                                },
-                                onLookUpWords = { q -> lookUpWords = q },
-                                onFlashcard = { q -> flashcard = q to pageNumber },
-                                canLookUp = canLookUp,
-                                onEnd = { session.tool = ReaderTool.Ink },
-                            )
-                            ReaderTool.Excerpt -> ExcerptOverlay(
-                                transform = transform,
-                                page = pageNumber,
-                                onSendToNote = { area ->
-                                    pendingExcerpt = area
-                                    sheet = Sheet.NotePicker
-                                },
-                                // An empty path is the collection note `Excerpts - <name>.md`, which the
-                                // core makes the first time; a path it would have to find first.
-                                onCollection = { area -> excerptTo(area, "") },
-                                shape = excerptShape,
-                                onShape = { excerptShape = it },
-                                source = uiResources.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
-                                onCopy = { area ->
-                                    val text = Excerpts.text(session.pageText, area)
-                                    if (text.isEmpty()) {
-                                        show(uiResources.getString(R.string.doc_no_text))
-                                    } else {
-                                        copyText(context, text)
-                                        show(uiResources.getString(R.string.doc_copied))
+                                        session.tiles.onReady = { refresh() }
+                                        bind(controller)
+                                        view = this
+                                        exit.view = this
                                     }
                                 },
-                            )
-                            ReaderTool.Form -> FormOverlay(session, transform, formFocus)
-                            ReaderTool.Ink -> Unit
-                        }
-                        // Margin A2: the handle on the page edge, while writing or selecting text.
-                        if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Select) {
-                            val size = session.notebook.pageSize(pageNumber)
-                            MarginPullHandle(
-                                transform = transform,
-                                pageWidth = size.width,
-                                pageHeight = size.height,
-                                current = if (size.width > 0f) session.notebook.margin(pageNumber) / size.width else 0f,
-                                onRelease = ::marginPulled,
-                                onOpenPanel = {
-                                    marginOpen = true
-                                    searchOpen = false
+                                update = { v ->
+                                    v.bind(controller)
+                                    v.setColors(canvasColors)
+                                    v.swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
                                 },
-                                hintBottom = if (session.tool == ReaderTool.Ink) 124.dp else 18.dp,
+                                onRelease = { v ->
+                                    session.tiles.onReady = {}
+                                    v.backdrop = null
+                                    v.bind(null)
+                                    view = null
+                                    exit.view = null
+                                },
+                                modifier = Modifier.fillMaxSize().testTag("inkSurface"),
                             )
-                        }
-                        // Main, Nav A2: an inserted page shows over the PDF page it follows.
-                        session.insertedShown?.let { id -> InsertedPageView(session, id, ::show, penSettings, canvasColors) }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
-                        ) {
-                            AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) { ReaderToast(toast.orEmpty()) }
-                            // Nav A4: after a jump, a way back to the page the reader came from.
-                            session.returnPage?.let { back ->
-                                LaunchedEffect(back, pageNumber) {
-                                    delay(BACK_PILL_MS)
-                                    session.returnPage = null
-                                }
-                                BackToPagePill(back + 1) { session.jumpBack() }
-                            }
-                            if (session.hasForm && session.fields.isNotEmpty()) {
-                                val count = formOrder(session.fields).size
-                                FormBar(
-                                    filling = session.tool == ReaderTool.Form,
-                                    showFields = session.showFields,
-                                    onFill = {
-                                        formFocus = 0
-                                        session.tool = ReaderTool.Form
+                            CanvasExitCover(exit, ink.surfaceSunken)
+                            // Lumen: the scrubber gives way to the tray while annotating.
+                            if (!(lumenPdf && annotating)) PageScrubber(session, Modifier.align(Alignment.CenterEnd))
+                            when (session.tool) {
+                                ReaderTool.Select -> SelectionOverlay(
+                                    session = session,
+                                    transform = transform,
+                                    onMessage = ::show,
+                                    onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                                    onClip = { area ->
+                                        pendingExcerpt = area
+                                        sheet = Sheet.NotePicker
                                     },
-                                    onToggleShow = { session.showFields = !session.showFields },
-                                    onPrevious = { if (count > 0) formFocus = (formFocus - 1 + count) % count },
-                                    onNext = { if (count > 0) formFocus = (formFocus + 1) % count },
-                                    onDone = { session.tool = ReaderTool.Ink },
-                                    filled = session.fields.count { it.value.isNotBlank() && it.value != "Off" },
-                                    total = session.fields.size,
+                                    onSearchFor = { q ->
+                                        searchSeed = q to SearchScope.Book
+                                        searchOpen = true
+                                        session.search(q)
+                                    },
+                                    onLookUpWords = { q -> lookUpWords = q },
+                                    onFlashcard = { q -> flashcard = q to pageNumber },
+                                    canLookUp = canLookUp,
+                                    onEnd = { session.tool = ReaderTool.Ink },
+                                )
+                                ReaderTool.Excerpt -> ExcerptOverlay(
+                                    transform = transform,
+                                    page = pageNumber,
+                                    onSendToNote = { area ->
+                                        pendingExcerpt = area
+                                        sheet = Sheet.NotePicker
+                                    },
+                                    // An empty path is the collection note `Excerpts - <name>.md`, which the
+                                    // core makes the first time; a path it would have to find first.
+                                    onCollection = { area -> excerptTo(area, "") },
+                                    shape = excerptShape,
+                                    onShape = { excerptShape = it },
+                                    source = uiResources.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
+                                    onCopy = { area ->
+                                        val text = Excerpts.text(session.pageText, area)
+                                        if (text.isEmpty()) {
+                                            show(uiResources.getString(R.string.doc_no_text))
+                                        } else {
+                                            copyText(context, text)
+                                            show(uiResources.getString(R.string.doc_copied))
+                                        }
+                                    },
+                                )
+                                ReaderTool.Form -> FormOverlay(session, transform, formFocus)
+                                ReaderTool.Ink -> Unit
+                            }
+                            // Margin A2: the handle on the page edge, while writing or selecting text.
+                            if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Select) {
+                                val size = session.notebook.pageSize(pageNumber)
+                                MarginPullHandle(
+                                    transform = transform,
+                                    pageWidth = size.width,
+                                    pageHeight = size.height,
+                                    current = if (size.width > 0f) session.notebook.margin(pageNumber) / size.width else 0f,
+                                    onRelease = ::marginPulled,
+                                    onOpenPanel = {
+                                        marginOpen = true
+                                        searchOpen = false
+                                    },
+                                    hintBottom = if (session.tool == ReaderTool.Ink) 124.dp else 18.dp,
                                 )
                             }
-                            if (!session.reading && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)) {
-                                if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) {
-                                    PenBox(
-                                        state = state,
-                                        actions = PenBoxActions(
-                                            onPreset = { controller.applyPreset(it) },
-                                            onSavePreset = { name ->
-                                                if (controller.saveCurrentAsPreset(name) != null) show(uiResources.getString(R.string.toast_preset_saved))
-                                            },
-                                            onDeletePreset = { controller.deletePreset(it) },
-                                            onPenType = { controller.setPenType(it) },
-                                            onWidth = { controller.setWidth(it) },
-                                            onColor = { controller.setColor(it) },
-                                            onEraserMode = { if (it != state.eraserMode) controller.toggleEraserMode() },
-                                            onEraserSize = { controller.setEraserSize(it) },
-                                            onClose = { penBoxOpen = false },
-                                        ),
+                            // Main, Nav A2: an inserted page shows over the PDF page it follows.
+                            session.insertedShown?.let { id -> InsertedPageView(session, id, ::show, penSettings, canvasColors) }
+                            // Lumen: the bars at the bottom rise over a floating tray low on the page.
+                            val barLift = if (lumenTray != null && showsLumenTray) {
+                                LumenPdfLayout.lift(lumenTray.dock, pageArea, lumenTray.traySize, LumenTrayLayout.margin(compact || narrow), lumenTray.folded, LumenPdfLayout.BAR_BAND)
+                            } else {
+                                0f
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp + barLift.dp),
+                            ) {
+                                AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) { ReaderToast(toast.orEmpty()) }
+                                // Nav A4: after a jump, a way back to the page the reader came from.
+                                session.returnPage?.let { back ->
+                                    LaunchedEffect(back, pageNumber) {
+                                        delay(BACK_PILL_MS)
+                                        session.returnPage = null
+                                    }
+                                    BackToPagePill(back + 1) { session.jumpBack() }
+                                }
+                                if (session.hasForm && session.fields.isNotEmpty()) {
+                                    val count = formOrder(session.fields).size
+                                    FormBar(
+                                        filling = session.tool == ReaderTool.Form,
+                                        showFields = session.showFields,
+                                        onFill = {
+                                            formFocus = 0
+                                            session.tool = ReaderTool.Form
+                                        },
+                                        onToggleShow = { session.showFields = !session.showFields },
+                                        onPrevious = { if (count > 0) formFocus = (formFocus - 1 + count) % count },
+                                        onNext = { if (count > 0) formFocus = (formFocus + 1) % count },
+                                        onDone = { session.tool = ReaderTool.Ink },
+                                        filled = session.fields.count { it.value.isNotBlank() && it.value != "Off" },
+                                        total = session.fields.size,
                                     )
                                 }
-                                ToolTray(
-                                    state = state,
-                                    compact = compact || narrow,
-                                    extra = { ExcerptPenButton(selected = session.tool == ReaderTool.Excerpt) { toggleExcerpt() } },
-                                    extraSelected = session.tool == ReaderTool.Excerpt,
-                                    onTool = { tool ->
-                                        if (session.tool == ReaderTool.Excerpt) {
-                                            session.tool = ReaderTool.Ink
-                                            controller.selectTool(tool)
-                                            return@ToolTray
-                                        }
-                                        when {
-                                            tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
-                                            tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
-                                            else -> {
-                                                controller.selectTool(tool)
-                                                if (tool == EditorTool.Lasso) penBoxOpen = false
+                                if (lumenTray == null && !session.reading && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)) {
+                                    if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) { readerPenBox() }
+                                    readerTray(null, null, null)
+                                }
+                                if (lumenPdf && !chromeHidden && session.pageCount > 0) {
+                                    LumenPdfPageBar(
+                                        page = pageNumber,
+                                        count = session.pageCount,
+                                        compact = compact,
+                                        annotating = annotating,
+                                        sidebar = sidebar,
+                                        bookmarked = bookmarked,
+                                        onPrevious = { session.goToPage(pageNumber - 1) },
+                                        onNext = { session.goToPage(pageNumber + 1) },
+                                        onPages = {
+                                            sidebarTab = PdfPanel.Contents
+                                            sidebar = true
+                                        },
+                                        onAnnotate = toggleAnnotate,
+                                        onSidebar = { sidebar = !sidebar },
+                                        onBookmark = toggleBookmark,
+                                    )
+                                }
+                            }
+                            if (session.tool == ReaderTool.Select) {
+                                // Mark A1: the hint while the finger selects text.
+                                SelectHint(Modifier.align(Alignment.BottomEnd).padding(Spacing.s4))
+                            }
+                            takeover.prompt?.let { p ->
+                                PdfExternalTakeoverBanner(
+                                    prompt = p,
+                                    askAgain = takeover.askAgain,
+                                    onAskAgainChange = { takeover.askAgain = it },
+                                    onTakeOver = {
+                                        session.run(
+                                            work = { takeover.takeOverCurrent(session.doc) },
+                                            failed = { show(failedText) },
+                                        ) { result ->
+                                            if (result != null) {
+                                                session.reloadHighlights()
+                                                view?.refresh()
+                                                show(uiResources.getQuantityString(R.plurals.pdf_takeover_done, result.total, result.total))
                                             }
                                         }
                                     },
-                                    onColor = { controller.setColor(it) },
-                                    onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                    onDismiss = { takeover.dismissCurrent() },
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(Spacing.s4),
                                 )
                             }
-                        }
-                        if (session.tool == ReaderTool.Select) {
-                            // Mark A1: the hint while the finger selects text.
-                            SelectHint(Modifier.align(Alignment.BottomEnd).padding(Spacing.s4))
-                        }
-                        takeover.prompt?.let { p ->
-                            PdfExternalTakeoverBanner(
-                                prompt = p,
-                                askAgain = takeover.askAgain,
-                                onAskAgainChange = { takeover.askAgain = it },
-                                onTakeOver = {
-                                    session.run(
-                                        work = { takeover.takeOverCurrent(session.doc) },
-                                        failed = { show(failedText) },
-                                    ) { result ->
-                                        if (result != null) {
-                                            session.reloadHighlights()
-                                            view?.refresh()
-                                            show(uiResources.getQuantityString(R.plurals.pdf_takeover_done, result.total, result.total))
+                            if (searchOpen) {
+                                key(searchSeed) {
+                                    PdfSearchPanel(
+                                        session = session,
+                                        compact = compact,
+                                        onClose = { searchOpen = false },
+                                        onHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                                        modifier = Modifier.align(cardAlignment).padding(Spacing.s4).fillMaxHeight(),
+                                        initialQuery = searchSeed?.first.orEmpty(),
+                                        initialScope = searchSeed?.second ?: SearchScope.Book,
+                                    )
+                                }
+                            }
+                            if (marginOpen) {
+                                MarginPanel(
+                                    current = session.notebook.margin(pageNumber) / session.notebook.pageSize(pageNumber).width,
+                                    onApply = { fraction, all ->
+                                        val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
+                                        if (fraction == 0f && marginHasInk(session, pageNumber)) {
+                                            pendingMargin = fraction to all
+                                            sheet = Sheet.HideMarginInk
+                                        } else {
+                                            session.setMargin(pages, fraction) { view?.fitToWidth() }
                                         }
-                                    }
-                                },
-                                onDismiss = { takeover.dismissCurrent() },
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(Spacing.s4),
-                            )
-                        }
-                        if (searchOpen) {
-                            key(searchSeed) {
-                                PdfSearchPanel(
-                                    session = session,
-                                    compact = compact,
-                                    onClose = { searchOpen = false },
-                                    onHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                                    modifier = Modifier.align(cardAlignment).padding(Spacing.s4).fillMaxHeight(),
-                                    initialQuery = searchSeed?.first.orEmpty(),
-                                    initialScope = searchSeed?.second ?: SearchScope.Book,
+                                    },
+                                    modifier = Modifier.align(cardAlignment).padding(Spacing.s4),
                                 )
                             }
                         }
-                        if (marginOpen) {
-                            MarginPanel(
-                                current = session.notebook.margin(pageNumber) / session.notebook.pageSize(pageNumber).width,
-                                onApply = { fraction, all ->
-                                    val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
-                                    if (fraction == 0f && marginHasInk(session, pageNumber)) {
-                                        pendingMargin = fraction to all
-                                        sheet = Sheet.HideMarginInk
-                                    } else {
-                                        session.setMargin(pages, fraction) { view?.fitToWidth() }
-                                    }
-                                },
-                                modifier = Modifier.align(cardAlignment).padding(Spacing.s4),
+                        if (lumenTray != null && showsLumenTray) {
+                            // Lumen: the tray over the pages, docked on an edge or floating; only its grip moves it.
+                            LumenTrayLayer(
+                                state = lumenTray,
+                                editor = state,
+                                compact = compact || narrow,
+                                tray = { side, grip, shadow -> readerTray(side, grip, shadow) },
+                                penCardOpen = penBoxOpen && session.tool == ReaderTool.Ink,
+                                penCard = readerPenBox,
                             )
                         }
                     }

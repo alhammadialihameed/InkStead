@@ -305,11 +305,15 @@ private fun SelectionMenu(
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
+    // Lumen (LumenArea.Pdf, board read/pdf.js `selmenu`): the tray's surface in the card's 20 dp corners, its edge
+    // only in e-ink where no shadow lifts it.
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+    val eink = org.inkstead.app.design.LocalEink.current
     Surface(
-        color = ink.surfaceRaised,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, ink.outline),
-        shadowElevation = 8.dp,
+        color = if (lumen) org.inkstead.inkdesign.TrayDockTokens.fill(ink) else ink.surfaceRaised,
+        shape = RoundedCornerShape(if (lumen) org.inkstead.inkdesign.LumenSurfaces.cardRadius else 16.dp),
+        border = if (!lumen) BorderStroke(1.dp, ink.outline) else if (eink) BorderStroke(1.5.dp, org.inkstead.inkdesign.TrayDockTokens.edge(ink)) else null,
+        shadowElevation = if (lumen && eink) 0.dp else 8.dp,
         modifier = Modifier
             .absoluteOffset { at }
             .onSizeChanged { onSize(IntOffset(it.width, it.height)) }

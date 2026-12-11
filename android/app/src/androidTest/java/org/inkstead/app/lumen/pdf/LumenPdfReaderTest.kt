@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.pdf
+
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.inkstead.app.R
+import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.ui.AppFrame
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.FlowLibrary
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.TestWindow
+import org.inkstead.app.ui.hasTagStarting
+import org.inkstead.app.ui.openAllNotes
+import org.inkstead.app.ui.waitForTag
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * The Lumen PDF reader (LumenArea.Pdf) on a device, on the native core: Annotate brings out the notebook's tray, which
+ * never covers the page in any dock; the page bar pages back and forth; with the flag off the reader is as it was.
+ */
+@RunWith(AndroidJUnit4::class)
+class LumenPdfReaderTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var library: FlowLibrary
+
+    @Before
+    fun setUp() {
+        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        library = FlowLibrary("lumen-pdf")
+        pages(File(library.root, "Waves.pdf"), 3)
+    }
+
+    @After
+    fun tearDown() {
+        if (::library.isInitialized) library.delete()
+    }
+
+    private fun pages(file: File, count: Int) {
+        val doc = PdfDocument()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 28f }
+        for (n in 1..count) {
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(612, 792, n).create())
+            var y = 60f
+            while (y < 760f) {
+                page.canvas.drawText("Page $n: a wave carries energy, not matter", 40f, y, paint)
+                y += 36f
+            }
+            doc.finishPage(page)
+        }
+        file.outputStream().use { doc.writeTo(it) }
+        doc.close()
+    }
+
+    private fun open(lumen: Boolean) {
+        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Pdf, lumen) }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
+                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
+        compose.openAllNotes()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTagStarting("item-Waves")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasTagStarting("item-Waves")).performClick()
+        compose.waitForTag("pdfReader", 20_000)
+        compose.waitForTag("inkSurface", 20_000)
+        compose.waitForIdle()
+    }
+
+    private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+
+    private fun gone(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
+
+    private fun pill(): String = compose.onNodeWithTag("lumen.pagePill").fetchSemanticsNode().config
+        .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun dockBy(action: Int) {
+        val label = compose.activity.getString(action)
+        compose.onNodeWithTag("lumen.tray.grip").performCustomAccessibilityActionWithLabel(label)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun annotateBringsOutTheTrayAndADockedTrayNeverCoversThePage() {
+        open(lumen = true)
+        compose.waitForTag("lumen.pdfBar")
+        assertTrue("no tray while reading", gone("lumen.tray"))
+        compose.onNodeWithTag("toolAnnotate").performClick()
+        compose.waitForTag("lumen.tray")
+        // One tray: the classic one at the bottom stays away.
+        assertEquals(1, compose.onAllNodesWithTag("toolTray").fetchSemanticsNodes().size)
+        listOf(
+            R.string.lumen_nb_dock_bottom to "bottom",
+            R.string.lumen_nb_dock_left to "left",
+            R.string.lumen_nb_dock_top to "top",
+            R.string.lumen_nb_dock_right to "right",
+        ).forEach { (action, name) ->
+            dockBy(action)
+            val tray = bounds("lumen.tray")
+            val page = bounds("inkSurface")
+            assertFalse("the $name tray $tray covers the page $page", tray.overlaps(page))
+        }
+        // Reading again puts the tray away.
+        compose.onNodeWithTag("toolAnnotate").performClick()
+        compose.waitForIdle()
+        assertTrue(gone("lumen.tray"))
+    }
+
+    @Test
+    fun thePageBarPagesBackAndForth() {
+        open(lumen = true)
+        compose.waitForTag("lumen.pdfBar")
+        val first = compose.activity.getString(R.string.editor_context, 1, 3)
+        val second = compose.activity.getString(R.string.editor_context, 2, 3)
+        compose.waitUntil(5_000) { pill() == first }
+        compose.onNodeWithTag("pdfPreviousPage").assertIsNotEnabled()
+        compose.onNodeWithTag("pdfNextPage").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { pill() == second }
+        compose.onNodeWithTag("pdfPreviousPage").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { pill() == first }
+        // The pill opens the contents and pages.
+        compose.onNodeWithTag("lumen.pagePill").performClick()
+        compose.waitForTag("pdfSidebar")
+    }
+
+    @Test
+    fun withTheFlagOffTheReaderIsAsItWas() {
+        open(lumen = false)
+        assertTrue(gone("lumen.pdfBar"))
+        assertTrue(gone("lumen.tray"))
+        assertTrue(gone("lumen.pagePill"))
+    }
+}
