@@ -9,11 +9,15 @@ struct NotesHomeView: View {
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @State private var folders: [LibraryEntry] = []
+    /// Lumen: how many notes All notes lists, for the count beside its row.
+    @State private var allNotesCount: Int?
     /// The Synced row's details as a sheet (flow 7, status-phone).
     @State private var showsSyncDetails = false
     /// What the details asked for, done once their sheet is gone.
     @State private var afterSyncDetails: (() -> Void)?
     @State private var showsAddDevice = false
+    /// Lumen (LumenFlags.library, off by default): the places on coloured tiles on the grouped canvas.
+    @State private var flags = LumenFlags.shared
 
     var body: some View {
         List {
@@ -47,10 +51,11 @@ struct NotesHomeView: View {
                 // M9: pinned notes, notebooks, files and folders.
                 row(.pinned)
                 NavigationLink(value: LibraryRoute.folder("")) {
-                    Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
+                    label(.allNotes, count: allNotesCount)
                 }
                 .accessibilityIdentifier("notes.allNotes")
-                row(.tags)
+                // Tags is a place outside the first Lumen release: hidden under the Lumen shell unless those show.
+                if flags.showsExtraPlaces { row(.tags) }
             }
             Section {
                 if folders.isEmpty {
@@ -67,6 +72,10 @@ struct NotesHomeView: View {
                                         .font(.caption)
                                         .foregroundStyle(colors.accent)
                                         .accessibilityLabel(Text(verbatim: LK.tr("Pinned")))
+                                }
+                                if flags.library {
+                                    Spacer(minLength: Tokens.Spacing.s2)
+                                    count(folder.childCount)
                                 }
                             }
                         } icon: {
@@ -88,15 +97,18 @@ struct NotesHomeView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(colors.surface)
+        .background(flags.library ? colors.surfaceGrouped : colors.surface)
         .navigationTitle(Text("Notes"))
         .toolbar {
-            // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`).
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: LibraryRoute.section(.search)) {
-                    Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+            // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`). Under the
+            // Lumen shell Search is a tab of its own, so the bar doesn't repeat it.
+            if !flags.shell {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: LibraryRoute.section(.search)) {
+                        Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                    }
+                    .accessibilityIdentifier("notes.search")
                 }
-                .accessibilityIdentifier("notes.search")
             }
             ToolbarItem(placement: .topBarLeading) {
                 InkBarButton {
@@ -112,6 +124,10 @@ struct NotesHomeView: View {
             folders = await Task.detached(priority: .utility) {
                 ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
             }.value
+            // Lumen: All notes' count, as the sidebar counts it (bounded, off the main thread).
+            if flags.library {
+                allNotesCount = await Task.detached(priority: .utility) { AllNotes.count(backend) }.value
+            }
         }
         .sheet(isPresented: $showsSyncDetails, onDismiss: {
             afterSyncDetails?()
@@ -142,8 +158,37 @@ struct NotesHomeView: View {
 
     private func row(_ section: LibrarySection) -> some View {
         NavigationLink(value: LibraryRoute.section(section)) {
-            Label(section.title, systemImage: section.systemImage)
+            label(section)
         }
         .accessibilityIdentifier("notes.\(section.rawValue)")
+    }
+
+    /// A row's count at its trailing end, muted (Lumen).
+    private func count(_ value: Int) -> some View {
+        // In the app's own digits ("٢٣" in Arabic), as the other counts.
+        Text(verbatim: L10n.number(value))
+            .font(.body.monospacedDigit())
+            .foregroundStyle(colors.onSurfaceMuted)
+    }
+
+    /// A place's name and symbol: on its coloured tile with Lumen, the plain symbol otherwise; with its count where
+    /// one is known.
+    @ViewBuilder
+    private func label(_ section: LibrarySection, count value: Int? = nil) -> some View {
+        if flags.library {
+            Label {
+                HStack {
+                    Text(section.title)
+                    if let value {
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        count(value)
+                    }
+                }
+            } icon: {
+                LumenPlaceIcon(systemImage: section.systemImage, fill: LumenPlaceIcon.fill(for: section))
+            }
+        } else {
+            Label(section.title, systemImage: section.systemImage)
+        }
     }
 }

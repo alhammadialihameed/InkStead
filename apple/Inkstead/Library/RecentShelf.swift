@@ -10,12 +10,16 @@ import SwiftUI
 struct RecentShelf: View {
     let entries: [LibraryEntry]
     let open: (LibraryEntry) -> Void
+    var lumen = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Tokens.Spacing.s4) {
+            HStack(alignment: lumen ? .top : .center, spacing: lumen ? Tokens.Spacing.s5 : Tokens.Spacing.s4) {
                 ForEach(entries) { entry in
-                    InkTapArea { open(entry) } label: { RecentTile(entry: entry) }
+                    InkTapArea { open(entry) } label: {
+                        // Lumen (LumenFlags.library): covers instead of the small cards.
+                        if lumen { LumenRecentTile(entry: entry) } else { RecentTile(entry: entry) }
+                    }
                 }
             }
             .scrollTargetLayout()
