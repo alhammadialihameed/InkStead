@@ -21,6 +21,8 @@ box-shadow:0 12px 28px -10px rgba(10,14,30,.45);transition:transform 320ms cubic
 .tk .ts.back{background:var(--e-toast-stack-behind);transform:translateY(-10px) scale(.94);opacity:.5;pointer-events:none}
 .tk .ac{position:relative;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;font-weight:600;
 color:var(--e-toast-stack-action);cursor:pointer}
+/* E-ink: accent-inverse is the text color there, so the underline keeps the action reading as a button. */
+.t-eink .tk .ac{text-decoration:underline;text-underline-offset:3px}
 .tk .ac::after{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:0}
 .tk .ac.hover::after{opacity:.12}.tk .ac.pressed::after{opacity:.2}
 .tk .ac.focused{outline:2px solid var(--e-toast-stack-focus);outline-offset:2px}
@@ -29,7 +31,7 @@ color:var(--e-toast-stack-action);cursor:pointer}
 .tk.more .ts.front{background:var(--e-toast-stack-behind);transform:translateY(-10px) scale(.94);opacity:.5;pointer-events:none}
 .stage.m-reduced .tk .ts.back,.stage.m-eink .tk .ts.back,.stage.m-reduced .tk.more .ts.front,.stage.m-eink .tk.more .ts.front{opacity:0}
 .tk .ts.p-android{border-radius:4px;padding:0 8px 0 16px;justify-content:space-between;min-width:280px}
-.tk .ts.p-android .ac{border-radius:20px;font-weight:500}
+.tk .ts.p-android .ac{border-radius:20px}
 """
 
 

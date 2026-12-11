@@ -180,7 +180,7 @@
   ],
   "rtl": "The card grows from the pen wherever the pen is. Inside, labels start at the right and the width chips run right to left; the opacity slider fills from the right. Numbers stay Western digits with mm.",
   "large_text": "Labels and chips grow; the width chips wrap to two rows and the pressure choice becomes a menu when its words no longer fit. The card scrolls inside its height.",
-  "motion": "Opens by growing out of the tray at the pen: 300 ms ease-out from scale 0.94 at the pen (motion scale enter), the content fading in over 160 ms. Closes by shrinking back into its pen in 220 ms ease-in. The chosen width and pressure move with the Selection pill. Reduced motion: a 160 ms fade in place (motion reduced-fade). E-ink: it appears and leaves at once.",
+  "motion": "Opens by growing out of the tray at the pen: duration long (260 ms) with easing out from scale 0.94 at the pen (motion scale enter), the content fading in over 160 ms. Closes by shrinking back into its pen in 220 ms ease-in. The chosen width and pressure move with the Selection pill. Reduced motion: a 160 ms fade in place (motion reduced-fade). E-ink: it appears and leaves at once.",
   "reader": [
     {
       "platform": "apple",
@@ -220,8 +220,8 @@
   ],
   "icons": [],
   "sources": [
-    "Lumen kit (Apple): proto/lumen/gen/foundation/patterns.js, Pen card (360 pt, width presets, opacity, pressure; 300 ms ease out, closes in 220 ms ease in, Reduce Motion 160 ms fade).",
+    "Lumen kit (Apple): proto/lumen/gen/foundation/patterns.js, Pen card (360 pt, width presets, opacity, pressure; opens with ease out, here duration long 260 ms; closes in 220 ms ease in, Reduce Motion 160 ms fade).",
     "Lumen kit (Apple): proto/lumen/kit/css.js, .popover (radius 28) and .wbtn.on (tint-soft fill with a 1.5 tint edge).",
-    "design/tokens: surface-raised, accent, accent-container, radius panel, shadow popover; motion scale enter and reduced-fade."
+    "design/tokens: surface-raised, accent, accent-container, radius panel, shadow popover; motion duration long, easing out, scale enter and reduced-fade."
   ]
 }

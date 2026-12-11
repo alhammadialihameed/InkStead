@@ -2296,7 +2296,7 @@ public enum TipTokens {
 public enum ToastStackTokens {
     public static func container(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
-    public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
+    public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accentInverse }
     public static func behind(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
 }
