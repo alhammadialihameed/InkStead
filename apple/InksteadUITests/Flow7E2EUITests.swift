@@ -71,7 +71,13 @@ final class Flow7E2EUITests: XCTestCase {
     /// Opens Settings and the group `id`: beside the list on an iPad, pushed on a phone.
     @MainActor
     private func openSettingsGroup(_ app: XCUIApplication, _ id: String) {
-        app.buttons["settings.open"].firstMatch.tap()
+        // The first tap after a launch can land while the bar is still settling and open nothing: once more then.
+        let open = app.buttons["settings.open"].firstMatch
+        let anyGroup = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+        for _ in 0..<2 where !anyGroup.exists {
+            open.tap()
+            _ = anyGroup.waitForExistence(timeout: 5)
+        }
         let group = app.buttons[id].firstMatch
         // The groups are a List: rows past the bottom are made only once scrolled to. Swipe the list itself.
         for _ in 0..<6 where !(group.exists && group.isHittable) {
@@ -88,12 +94,24 @@ final class Flow7E2EUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, anchor: String) {
         _ = element.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(element.exists && element.isHittable) {
-            // The last of the page's elements on screen: the first scrolls off after one swipe, and a swipe on it
-            // then moves nothing (K6 iPad: Turn off sync never reached).
+            // The last of the page's elements on screen finds the list that holds the page (the first scrolls off
+            // after one swipe; K6 iPad: Turn off sync never reached).
             let near = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", anchor, "settings.group."))
                 .allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable })
-            if let near { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // Drag in the grouped list's margin just before the rows, never on a row: a swipe that starts on a row
+            // can tap it, and on an iPhone it opened "Move to another server", so Turn off sync was never reached.
+            // (On an iPad the page's list runs under the sidebar, so its own edge is not free; the rows' is.)
+            let center = near.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
+            let list = center.flatMap { point in app.collectionViews.allElementsBoundByIndex.last { $0.frame.contains(point) } }
+            if let near, let list {
+                let x = max(list.frame.minX + 2, near.frame.minX - 8)
+                let top = list.frame.minY + list.frame.height * 0.8
+                let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: top))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -list.frame.height * 0.45)))
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
             _ = element.waitForExistence(timeout: 1)
         }
     }
