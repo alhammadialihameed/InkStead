@@ -6,6 +6,8 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -53,7 +55,8 @@ class LumenNotebookTrayTest {
     private val deviceClass: LumenTrayDeviceClass
         get() = LumenTrayDeviceClass.of(InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.smallestScreenWidthDp)
 
-    private fun open(lumen: Boolean, at: LumenTrayDock? = null) {
+    /** [blank] leaves out the stub canvas, which puts a text box and a drawn rectangle on every page. */
+    private fun open(lumen: Boolean, at: LumenTrayDock? = null, blank: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         TouchTestSettings.reset(context)
         LumenTrayWrites.inline = true
@@ -64,7 +67,7 @@ class LumenNotebookTrayTest {
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Tray").id)
         compose.runOnUiThread {
-            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
+            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = if (blank) null else StubCanvas)
         }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -255,8 +258,36 @@ class LumenNotebookTrayTest {
     }
 
     @Test
+    fun theFirstHintStaysClearOfTheTray() {
+        open(lumen = true, at = LumenTrayDock.Top, blank = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("firstNotebookHint").fetchSemanticsNodes().isNotEmpty() }
+        listOf(
+            R.string.lumen_nb_dock_top to "top",
+            R.string.lumen_nb_dock_right to "right",
+            R.string.lumen_nb_dock_left to "left",
+            R.string.lumen_nb_dock_bottom to "bottom",
+        ).forEach { (action, name) ->
+            dockBy(action)
+            val tray = bounds("lumen.tray")
+            val hint = bounds("firstNotebookHint")
+            assertFalse("$name: the hint $hint over the tray $tray", hint.overlaps(tray))
+        }
+    }
+
+    @Test
     fun thePenCardGrowsOutOfTheTray() {
         open(lumen = true, at = LumenTrayDock.Bottom)
+        // The stub's saved pens have short names; give them the core's, the ones that did not fit.
+        compose.runOnUiThread {
+            mapOf(
+                "pen-ballpoint-black" to "Black ballpoint",
+                "pen-ballpoint-blue" to "Blue ballpoint",
+                "pen-ballpoint-red" to "Red ballpoint",
+                "pen-fountain-black" to "Black fountain pen",
+                "pen-pencil-gray" to "Gray pencil",
+                "pen-highlighter-yellow" to "Yellow highlighter",
+            ).forEach { (id, name) -> controller.renamePreset(id, name) }
+        }
         // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
         compose.onNodeWithTag("openPenBox").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
@@ -267,18 +298,37 @@ class LumenNotebookTrayTest {
         assertTrue("the card above the tray", card.bottom <= tray.top)
         assertTrue("the card $card on the page area $surface", card.left >= 0f && card.right <= compose.activity.window.decorView.width)
         compose.onNodeWithTag("penBox").assertIsDisplayed()
-        // The saved pens' names read whole: no name is cut, in the card's width.
+        // The saved pens' names read whole, in the card's width.
         var names = 0
         while (compose.onAllNodesWithTag("presetName-$names", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
-            val node = compose.onNodeWithTag("presetName-$names", useUnmergedTree = true).fetchSemanticsNode()
-            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val layout = layouts.single()
-            // Cut means an ellipsis or a third line: two lines are the tile's room (a short name keeps the second empty).
-            val cut = layout.lineCount > 2 || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
-            assertFalse("pen name ${layout.layoutInput.text} is cut: ${layout.lineCount} lines in ${layout.size}", cut)
+            val layout = penName(names)
+            assertFalse("pen name \"${layout.layoutInput.text}\" is cut: ${describe(layout)}", cut(layout))
             names++
         }
         assertTrue("the pen box shows the saved pens", names > 0)
+        // The check itself sees a cut name: one too long for its two lines.
+        compose.runOnUiThread { controller.renamePreset("pen-ballpoint-black", "Black fountain pen for maps") }
+        compose.waitForIdle()
+        assertTrue("a name too long is cut: ${describe(penName(0))}", cut(penName(0)))
     }
+
+    private fun penName(index: Int): TextLayoutResult {
+        val node = compose.onNodeWithTag("presetName-$index", useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single()
+    }
+
+    private fun lines(layout: TextLayoutResult): List<String> {
+        val text = layout.layoutInput.text.text
+        return (0 until layout.lineCount).map { text.substring(layout.getLineStart(it), layout.getLineEnd(it, visibleEnd = true)) }
+    }
+
+    /** Not whole: text missing at the end, or a word broken over the lines. */
+    private fun cut(layout: TextLayoutResult): Boolean {
+        val words = layout.layoutInput.text.text.split(" ")
+        return lines(layout).flatMap { it.trim().split(" ") } != words
+    }
+
+    private fun describe(layout: TextLayoutResult) = "${lines(layout)} in ${layout.size}"
 }

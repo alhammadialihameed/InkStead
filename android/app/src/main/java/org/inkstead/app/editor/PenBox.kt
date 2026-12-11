@@ -233,7 +233,8 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
     var dragX by remember { mutableStateOf(0f) }
     // A pen's name has room at every text size: the pens grow with the font (M3 accessibility), all alike, so a
     // dragged pen still moves one width per slot.
-    val presetWidth = 68.dp * density.fontScale.coerceIn(1f, 2f)
+    // Wide enough for "fountain pen", the longest line of the default names.
+    val presetWidth = 88.dp * density.fontScale.coerceIn(1f, 2f)
     val stepPx = with(density) { (presetWidth + 8.dp).toPx() }
     val earlier = stringResource(R.string.move_earlier)
     val later = stringResource(R.string.move_later)
@@ -290,7 +291,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                             .padding(vertical = 6.dp),
                     ) {
                         StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
-                        // Two lines, so "Black ballpoint" reads whole; every tile keeps two, so the row stays even.
+                        // Two lines, so "Black fountain pen" reads whole; every tile keeps two, so the row stays even.
                         // A name longer still ends in an ellipsis, never loses its middle.
                         Text(
                             org.inkstead.app.lumen.notebook.shownPenName(preset),
