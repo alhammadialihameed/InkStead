@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The Lumen notebook (`-lumen.notebook`, Debug builds): the pen tray moves only by its grip, docks at each edge or
+/// floats, folds, and never takes a stroke from the page; the pen card and the inspector open. On an iPad
+/// (landscape) and an iPhone. The simulator has no Apple Pencil, so finger drawing is on (PEN-04 "always").
+final class LumenNotebookUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    /// With the tray floating in the middle of the page, strokes around it still reach the canvas, one each.
+    @MainActor
+    func testPenInputReachesTheCanvasWhileTheTrayFloats() {
+        let (app, canvas) = LumenNotebook.open()
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        let area = LumenNotebook.area(app, canvas)
+        LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.55))
+        let floating = tray.frame
+        XCTAssertTrue(LumenNotebook.isNear(floating.midX, area.midX, 60), "the tray didn't float in the middle: \(floating) in \(area)")
+        XCTAssertTrue(LumenNotebook.isNear(floating.midY, area.minY + 0.55 * area.height, 60),
+                      "the tray didn't float where let go: \(floating) in \(area)")
+
+        let before = LumenNotebook.strokes(canvas)
+        // Far from the tray, near the top of the page.
+        LumenNotebook.at(app, area, 0.15, 0.12).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.4, 0.15))
+        XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 1), "a stroke away from the floating tray was lost")
+        // Just above the floating tray, along its whole length.
+        let above = floating.minY - 24
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: floating.minX, dy: above))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: above)))
+        XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 2), "a stroke beside the floating tray was lost")
+        // Just below it, too.
+        let below = floating.maxY + 24
+        origin.withOffset(CGVector(dx: floating.minX, dy: below))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: below)))
+        XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 3), "a stroke under the floating tray was lost")
+        // The tray didn't move with them: only its grip drags it.
+        XCTAssertEqual(tray.frame, floating)
+    }
+
+    /// The grip docks the tray at each edge (left and right the screen's), and a tap on it folds the tray.
+    @MainActor
+    func testTheGripDocksAtEachEdgeAndFolds() {
+        let (app, canvas) = LumenNotebook.open()
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        for (edge, dock) in [(CGVector(dx: 0, dy: 0.5), "on the left"), (CGVector(dx: 1, dy: 0.5), "on the right"),
+                             (CGVector(dx: 0.5, dy: 0), "at the top"), (CGVector(dx: 0.5, dy: 1), "at the bottom")] {
+            LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
+            XCTAssertEqual(tray.value as? String, "Pen tray docked \(dock)", "\(tray.frame)")
+            if edge.dy == 0.5 {
+                XCTAssertGreaterThan(tray.frame.height, tray.frame.width, "a side tray stands upright")
+            } else {
+                XCTAssertGreaterThan(tray.frame.width, tray.frame.height)
+            }
+        }
+
+        app.descendants(matching: .any)["lumen.tray.grip"].firstMatch.tap()
+        let mini = app.buttons["lumen.tray.mini"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 5), "the tray didn't fold")
+        mini.tap()
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "the tray didn't come back")
+    }
+
+    /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
+    @MainActor
+    func testPenCardAndInspectorOpen() {
+        let (app, _) = LumenNotebook.open()
+        if UIDevice.current.userInterfaceIdiom != .pad { app.buttons["tool.fan"].firstMatch.tap() }
+        app.buttons["tool.penBox"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5), "no pen card")
+        // Close it, then open the inspector.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            app.buttons["tool.penBox"].firstMatch.tap()
+        } else {
+            app.swipeDown(velocity: .fast)
+        }
+        let inspector = app.buttons["editor.inspector"].firstMatch
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5), "no Inspector button")
+        inspector.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5), "no inspector")
+        app.buttons["Page"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["inspector.overview"].firstMatch.waitForExistence(timeout: 5), "no Page tab")
+        app.buttons["Info"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Notebook info"].firstMatch.waitForExistence(timeout: 5), "no Info tab")
+    }
+}
+
+/// Steps of the Lumen notebook tests.
+enum LumenNotebook {
+    @MainActor
+    static func open(language: String = "en", extra: [String] = []) -> (XCUIApplication, XCUIElement) {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", "always", "-lumen.notebook"] + extra + UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneTabs.tab(app, "Notes").tap()
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
+            allNotes.tap()
+        }
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
+        XCTAssertTrue(app.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 10), "no Lumen tray")
+        return (app, canvas)
+    }
+
+    /// Drags the tray by its grip to `target` and waits for it to land.
+    @MainActor
+    static func drag(_ app: XCUIApplication, to target: XCUICoordinate) {
+        let grip = app.descendants(matching: .any)["lumen.tray.grip"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: 5), "no grip")
+        grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: target)
+        // The spring settles in well under a second.
+        Thread.sleep(forTimeInterval: 1.0)
+    }
+
+    static func isNear(_ a: CGFloat, _ b: CGFloat, _ tolerance: CGFloat) -> Bool { abs(a - b) <= tolerance }
+
+    /// The part of the page on screen: the canvas element is the whole page, taller than the window.
+    @MainActor
+    static func area(_ app: XCUIApplication, _ canvas: XCUIElement) -> CGRect {
+        canvas.frame.intersection(app.windows.firstMatch.frame)
+    }
+
+    /// A point 8 pt inside the screen's edge, `toward` (0...1 each way; 0.5 the middle of the visible page): a tray
+    /// let go past the page area's edge lands on that edge (the core keeps the drop inside the page area).
+    @MainActor
+    static func edge(_ app: XCUIApplication, _ canvas: XCUIElement, _ toward: CGVector) -> XCUICoordinate {
+        let window = app.windows.firstMatch.frame, page = area(app, canvas)
+        func pick(_ t: CGFloat, _ low: CGFloat, _ high: CGFloat, _ mid: CGFloat) -> CGFloat {
+            t == 0 ? low + 8 : t == 1 ? high - 8 : mid
+        }
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+            dx: pick(toward.dx, window.minX, window.maxX, page.midX), dy: pick(toward.dy, window.minY, window.maxY, page.midY)))
+    }
+
+    /// A point of `area` as fractions of it, in the screen's points.
+    @MainActor
+    static func at(_ app: XCUIApplication, _ area: CGRect, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: area.minX + x * area.width, dy: area.minY + y * area.height))
+    }
+
+    /// The canvas's value starts with its stroke count.
+    @MainActor
+    static func strokes(_ canvas: XCUIElement) -> Int {
+        let value = canvas.value as? String ?? ""
+        return Int(value.prefix { $0.isNumber }) ?? 0
+    }
+
+    @MainActor
+    static func wait(_ canvas: XCUIElement, strokes count: Int) -> Bool {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if strokes(canvas) == count { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return strokes(canvas) == count
+    }
+}
+
+/// Review pictures of the Lumen notebook: the tray at the bottom with its pen card, then docked at the top, left and
+/// right, and floating. Runs only when SCREENSHOT_DIR is set (TEST_RUNNER_SCREENSHOT_DIR); SCREENSHOT_THEME (light,
+/// dark) and SCREENSHOT_LANGUAGE (en, ar) choose the look and name the files.
+final class LumenNotebookShotsUITests: XCTestCase {
+    private var outputDir: URL!
+    private var theme = "light"
+    private var language = "en"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        guard let dir = environment["SCREENSHOT_DIR"], !dir.isEmpty else {
+            throw XCTSkip("SCREENSHOT_DIR is not set: review pictures only")
+        }
+        outputDir = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+        theme = environment["SCREENSHOT_THEME"] ?? "light"
+        language = environment["SCREENSHOT_LANGUAGE"] ?? "en"
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    func testCaptureLumenNotebook() throws {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let (app, canvas) = LumenNotebook.open(language: language, extra: ["-ui.theme", theme])
+        // Portrait: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
+        XCUIDevice.shared.orientation = .portrait
+        Thread.sleep(forTimeInterval: 1.5)
+        // A few lines on the page, so the pictures show ink.
+        let area = LumenNotebook.area(app, canvas)
+        LumenNotebook.at(app, area, 0.15, 0.25).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.6, 0.27))
+        LumenNotebook.at(app, area, 0.15, 0.32).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.45, 0.33))
+        try capture("bottom", app)
+
+        if !pad { app.buttons["tool.fan"].firstMatch.tap() }
+        app.buttons["tool.penBox"].firstMatch.tap()
+        _ = app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 0.8)
+        try capture("pencard", app)
+        if pad { app.buttons["tool.penBox"].firstMatch.tap() } else { app.swipeDown(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 0.8)
+
+        for (name, edge) in [("top", CGVector(dx: 0.5, dy: 0)), ("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5))] {
+            LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
+            try capture(name, app)
+        }
+        LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.6))
+        try capture("floating", app)
+    }
+
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) throws {
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
+        try app.screenshot().pngRepresentation.write(to: file)
+    }
+}
