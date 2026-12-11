@@ -89,7 +89,9 @@ final class AudioUITests: XCTestCase {
         show.tap()
         XCTAssertTrue(app.otherElements["audio.player"].firstMatch.waitForExistence(timeout: 5) || app.buttons["audio.play"].waitForExistence(timeout: 5))
         let speed = app.buttons["audio.speed"].firstMatch
-        XCTAssertEqual(speed.value as? String, "1×")
+        // The screen reader's value since M12g: "1 times speed", not the "1×" on screen.
+        let normal = speed.value as? String ?? ""
+        XCTAssertTrue(normal.hasPrefix("1") && !normal.contains("25"), "speed is not 1×: \(normal)")
         // Flow 5 `player-options`: the speed opens the options, which start with the speed.
         speed.tap()
         // 1.25× or 1,25×, depending on the simulator's region.
