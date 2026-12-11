@@ -12,9 +12,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import org.inkstead.app.ink.EditorController
 import java.io.File
 
-/** The screens of one scan (flow 10). The system scanner, when there is one, runs over them as its own activity. */
+/** The screens of one scan (flow 10). */
 enum class ScanScreen {
-    /** Waiting for the system scanner's result. */
+    /** Getting ready, until the host moves on to the camera or Camera access is off. */
     Scanner,
 
     /** "Start a scan" (C2): only before Inkstead's own camera first asks for the camera. */
@@ -39,12 +39,8 @@ class ScanFlow(
     val dir: File,
     /** The open notebook the pages go into, for a scan started in a notebook. */
     val notebook: EditorController? = null,
-    /** True when the system scanner is used; false for Inkstead's own camera. */
-    var system: Boolean,
-    /** Capture mode preference (Automatic or Manual). */
-    initialCaptureMode: ScanCaptureMode = ScanCaptureMode.Automatic,
 ) {
-    /** Starts waiting; the host moves on to the scanner, the camera or Camera access is off. */
+    /** Starts waiting; the host moves on to the camera or Camera access is off. */
     var screen by mutableStateOf(ScanScreen.Scanner)
     var pages by mutableStateOf<List<ScanPage>>(emptyList())
     var selected by mutableIntStateOf(0)
@@ -60,8 +56,7 @@ class ScanFlow(
     /** Error message shown in Save scan when saving fails, offering Pick another folder. */
     var saveError by mutableStateOf<String?>(null)
 
-    /** Inkstead's camera: capture mode, flash (one toggle, C6: off means no flash), filter and grid. */
-    var captureMode by mutableStateOf(initialCaptureMode)
+    /** Inkstead's camera: flash (one toggle, C6: off means no flash), filter and grid. */
     var flash by mutableStateOf(Flash.Off)
     var cameraFilter by mutableStateOf(ScanFilter.Original)
     var grid by mutableStateOf(false)
@@ -82,7 +77,7 @@ class ScanFlow(
             retake = -1
         } else {
             val start = pages.size
-            pages = pages + photos.map { if (system) it else it.copy(filter = cameraFilter) }
+            pages = pages + photos.map { it.copy(filter = cameraFilter) }
             selected = start
         }
     }
@@ -135,25 +130,6 @@ class ScanFlow(
     enum class Flash { On, Off }
 }
 
-/** Persistent scan capture mode preference (Automatic vs Manual). */
-object ScanCapturePrefs {
-    const val KEY = "scan.captureMode"
-    private const val PREFS = "inkstead"
-
-    fun load(context: Context): ScanCaptureMode =
-        load(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
-
-    fun save(context: Context, mode: ScanCaptureMode) =
-        save(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), mode)
-
-    fun load(prefs: android.content.SharedPreferences): ScanCaptureMode =
-        ScanCaptureMode.fromStored(prefs.getString(KEY, null))
-
-    fun save(prefs: android.content.SharedPreferences, mode: ScanCaptureMode) {
-        prefs.edit().putString(KEY, mode.stored).apply()
-    }
-}
-
 /** A raw shot can arrive after the scan directory has been discarded. */
 internal fun scanShotFile(cacheDir: File): File =
     File(File(cacheDir, "scan-shots").apply { mkdirs() }, "shot-${System.nanoTime()}.jpg")
@@ -181,8 +157,4 @@ object ScanSamples {
     var next: List<File>? = null
 
     fun takeNext(): List<File>? = synchronized(this) { next.also { next = null } }
-
-    /** Debug builds: use Inkstead's own camera even where there is a system scanner. */
-    @Volatile
-    var ownCamera: Boolean = false
 }

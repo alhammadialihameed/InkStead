@@ -82,7 +82,6 @@ import org.inkstead.core.AiCardsSettings as FfiCardsSettings
 import org.inkstead.core.AiNoteSource as FfiNoteSource
 import org.inkstead.core.AiViewSpec as FfiViewSpec
 import org.inkstead.core.AiViewsSettings as FfiViewsSettings
-import org.inkstead.core.LanguageModelAdapter
 import org.inkstead.core.AiSummaryFormat as FfiFormat
 import org.inkstead.core.AiSwitch as FfiSwitch
 import org.inkstead.core.ModelDownloadState as FfiModelDownloadState
@@ -109,27 +108,11 @@ object NativeAi : AiSupport {
 
     private fun startModels(service: NativeAiService) {
         thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
-            // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
-            runCatching { service.attachSystemModel(systemModel()) }
             runCatching {
                 if (service.loadLocalModels(0).embed != null) service.updateIndex()
             }
         }
     }
-}
-
-/** The system model of this build: Gemini Nano in the Play build, none in the F-Droid build. */
-interface SystemModelProvider {
-    /** Blocking; `null` when the device has no system model ready. */
-    fun adapter(): LanguageModelAdapter?
-}
-
-private fun systemModel(): LanguageModelAdapter? = try {
-    (Class.forName("org.inkstead.app.core.GeminiNano").getField("INSTANCE").get(null) as SystemModelProvider).adapter()
-} catch (e: ReflectiveOperationException) {
-    null
-} catch (e: LinkageError) {
-    null
 }
 
 private fun EngineKind.ffi(): FfiEngineKind = when (this) {
@@ -317,8 +300,6 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
 }
 
 private class NativeAiService(private val assistant: FfiAssistant) : AiService {
-    fun attachSystemModel(adapter: LanguageModelAdapter?) = assistant.setSystemModel(adapter)
-
     // LRN-16 cards from a note, always a draft first.
     override fun prepareCards(path: String, key: String?): AiPlan = ai { NativePlan(assistant.prepareCards(path, key)) }
 

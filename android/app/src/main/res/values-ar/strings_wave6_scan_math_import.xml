@@ -2,8 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <!-- Flow 10: Scanning -->
-    <string name="scan_capture_automatic">تلقائي</string>
-    <string name="scan_capture_mode_state">وضع الالتقاط: %1$s</string>
     <string name="scan_pick_another_folder">اختر مجلداً آخر</string>
     <string name="scan_ocr_low_battery_title">تم إيقاف التعرّف مؤقتاً لانخفاض البطارية</string>
     <string name="scan_ocr_low_battery_body">متوقف مؤقتاً لتوفير البطارية. وصّل الشاحن أو استأنف الآن.</string>

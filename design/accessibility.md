@@ -92,10 +92,10 @@ A page is one element:
 - The page allows direct touch (`.allowsDirectInteraction` on iPad), so the pen draws with the screen reader on.
 - **Actions** on the page: Undo and Redo (iPad and Android), and **Recognize this page** while the page has ink and
   no recognized text. It runs the background recognition for search right away (Vision on iPad, Core Vision Kit on
-  HarmonyOS, ML Kit Digital Ink on Android), stores the result next to the page as that does, says "Recognizing
-  page…" and then the text, "No handwriting recognized", or that it failed (Android). On Android it is also in the
-  page's More menu, for everyone; the F-Droid build has no recognizer (no ML Kit), so there
-  `InkPageHandle.canRecognize` is false and both stay hidden. HarmonyOS has no named actions: there it is a
+  HarmonyOS; on Android the core engine once it exists, AUD-12), stores the result next to the page as that does, says
+  "Recognizing page…" and then the text, "No handwriting recognized", or that it failed (Android). On Android it is
+  also in the page's More menu, for everyone; until the core engine comes Android has no recognizer (its one build
+  carries no ML Kit, PLT-03), so `InkPageHandle.canRecognize` is false and both stay hidden. HarmonyOS has no named actions: there it is a
   button under the title bar that shows only while the screen reader is on.
 - **Text boxes and images** come after the page as their own elements, in reading order (by line, from the
   leading side): "Text box: …" with the box's text, "Image: …" with its alt text or "Image, no description". Other

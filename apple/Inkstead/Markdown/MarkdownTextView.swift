@@ -32,6 +32,8 @@ struct MarkdownTextView: UIViewRepresentable {
     var onOpenInfo: () -> Void = {}
     /// A tag chip was tapped (flow 3, M1): that tag's notes.
     var onOpenTag: (String) -> Void = { _ in }
+    /// Lumen (LumenFlags.markdown): a task was checked with a tap, for the "Task done · Undo" toast.
+    var onTaskChecked: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -124,6 +126,7 @@ struct MarkdownTextView: UIViewRepresentable {
         coordinator.revealIfNeeded()
         coordinator.onUserScroll = onUserScroll
         coordinator.propertiesHost.onOpenInfo = onOpenInfo
+        coordinator.onTaskChecked = onTaskChecked
         coordinator.propertiesHost.onOpenTag = onOpenTag
         view.showAuthorSpans(authorSpans)
         view.showRemoteCursors(remoteCursors)
@@ -143,11 +146,12 @@ struct MarkdownTextView: UIViewRepresentable {
     private var theme: MarkdownTheme {
         var theme = MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
         theme.bodyFamily = model.noteFont
+        theme.strikesDoneTasks = LumenMarkdown.isOn
         return theme
     }
 
     private var themeKey: String {
-        "\(UIColor(colors.onSurface).description)|\(scale)|\(colorScheme == .dark)|\(model.noteFont ?? "")"
+        "\(UIColor(colors.onSurface).description)|\(scale)|\(colorScheme == .dark)|\(model.noteFont ?? "")|\(LumenMarkdown.isOn)"
     }
 
     @MainActor
@@ -158,6 +162,7 @@ struct MarkdownTextView: UIViewRepresentable {
         /// what ends following.
         var followedTop: Int?
         var onUserScroll: () -> Void = {}
+        var onTaskChecked: (() -> Void)?
         private var followScrolling = false
         var mode: MarkdownMode = .live
         var hidesMarks = false
@@ -565,6 +570,57 @@ struct MarkdownTextView: UIViewRepresentable {
             updateQueries()
         }
 
+        // MARK: Checked tasks (Lumen)
+
+        /// Lumen's strike over a task just checked (motion board `mo-strike`): the line crosses the words in 280 ms
+        /// from the reading start (from the right in Arabic), then the styled strike takes over. At once with Reduce
+        /// Motion and in e-ink mode, and when a checklist moved the item away.
+        private func strikeCheckedTask(onLine line: Int) {
+            guard InkMotion.lumenMode == .full, let textView else { return }
+            let storage = textView.textStorage
+            let ns = storage.string as NSString
+            guard let done = model.spans.first(where: {
+                $0.kind == .taskDone && MarkdownText.lineNumber(in: ns, at: $0.start) == line
+            }) else { return }
+            let words = MarkdownStyler.doneTaskWords(done.range, in: ns)
+            guard words.length > 0,
+                  let start = textView.position(from: textView.beginningOfDocument, offset: words.location),
+                  let end = textView.position(from: start, offset: words.length),
+                  let range = textView.textRange(from: start, to: end) else { return }
+            let rects = textView.selectionRects(for: range).map(\.rect).filter { $0.width > 1 }
+            guard !rects.isEmpty else { return }
+            let rightToLeft = MarkdownStyler.startsRightToLeft(ns.substring(with: words))
+            let color = theme.muted.cgColor
+            // The styled strike waits under the drawn one, then shows when it has crossed.
+            storage.addAttribute(.strikethroughColor, value: UIColor.clear, range: words)
+            let layer = CAShapeLayer()
+            let path = UIBezierPath()
+            for rect in rects {
+                let y = rect.minY + rect.height * 0.55
+                path.move(to: CGPoint(x: rightToLeft ? rect.maxX : rect.minX, y: y))
+                path.addLine(to: CGPoint(x: rightToLeft ? rect.minX : rect.maxX, y: y))
+            }
+            layer.path = path.cgPath
+            layer.strokeColor = color
+            layer.lineWidth = 1.5
+            layer.lineCap = .round
+            layer.fillColor = nil
+            textView.layer.addSublayer(layer)
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { [weak self, weak layer] in
+                layer?.removeFromSuperlayer()
+                guard let self, let storage = self.textView?.textStorage, NSMaxRange(words) <= storage.length else { return }
+                storage.addAttribute(.strikethroughColor, value: self.theme.muted, range: words)
+            }
+            let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.fromValue = 0
+            animation.toValue = 1
+            animation.duration = LumenMarkdown.strikeDuration
+            animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+            layer.add(animation, forKey: "strike")
+            CATransaction.commit()
+        }
+
         // MARK: Links
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -593,8 +649,13 @@ struct MarkdownTextView: UIViewRepresentable {
                 ($0.kind == .taskOpen || $0.kind == .taskDone) && $0.start <= offset && offset <= min($0.end, $0.start + 3)
             }) {
                 let line = MarkdownText.lineNumber(in: ns, at: box.start)
+                let checks = box.kind == .taskOpen
                 model.toggleTask(line: line)
                 syncAfterOwnEdit()
+                if checks, let onTaskChecked {
+                    strikeCheckedTask(onLine: line)
+                    onTaskChecked()
+                }
                 return
             }
             if let touched = cursorLineAtTouch, NSLocationInRange(offset, NSRange(location: touched.location, length: touched.length + 1)) {

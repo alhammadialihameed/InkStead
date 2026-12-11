@@ -462,7 +462,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 
 **Platform notes**
 - iPad: scan with VisionKit `DataScannerViewController` (fallback `AVCaptureMetadataOutput`); generate QR with `CIFilter.qrCodeGenerator`. Keys in the Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (so not in iCloud Keychain and not in backups).
-- Android: scan with CameraX and `zxing-cpp` (no Google services needed, works in the F-Droid build). Keys encrypted with an AES-GCM key from the Android Keystore (StrongBox where available).
+- Android: scan with CameraX and `zxing-cpp` (no Google services needed, works in the one Android build, PLT-03). Keys encrypted with an AES-GCM key from the Android Keystore (StrongBox where available).
 - HarmonyOS: scan with Scan Kit (`scanBarcode.startScanForResult`); generate QR with `generateBarcode`. Keys encrypted with a HUKS (Universal Keystore) key.
 
 **Done when:**
@@ -1515,7 +1515,7 @@ This is different from SYN-20. SYN-20 puts the whole library in a folder that th
 
 **Platform notes**
 - iPad: `ASWebAuthenticationSession` for sign-in; background refresh through `BGAppRefreshTask` (best effort). CloudKit for Apple-only libraries.
-- Android: Custom Tabs for sign-in, `WorkManager` for background polling with a 15-minute minimum. Works in the F-Droid build too, since it uses plain HTTPS and no Google Play services.
+- Android: Custom Tabs for sign-in, `WorkManager` for background polling with a 15-minute minimum. Works on every Android device (one build for every store, PLT-03), since it uses plain HTTPS and no Google Play services.
 - HarmonyOS: sign-in through the system browser; Google services may be unreachable in some regions, so OneDrive and Dropbox are listed first there. Background work through `WorkScheduler`.
 - Core: one `CloudMailbox` trait in Rust with an implementation per provider (Drive v3, Microsoft Graph, Dropbox v2), shared by all three apps.
 

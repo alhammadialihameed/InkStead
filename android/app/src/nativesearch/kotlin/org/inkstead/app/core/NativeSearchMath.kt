@@ -99,9 +99,10 @@ private fun FfiSearchResults.toApp() = SourceResults(
 
 /**
  * The M5 math and graphs of the bindings (AUD-18, AUD-19) adapted to [MathSupport]. [recognize]
- * uses the core's math model when it is downloaded (every build, F-Droid too); otherwise it hands
- * the handwriting recognizer (ML Kit, Play build only) to the core, which reads the strokes as text
- * and turns the words into a formula, as Vision does on the iPad. With neither it returns null.
+ * uses the core's math model when it is downloaded; otherwise it hands the handwriting recognizer
+ * (HandwritingReaders; none until the core engine comes, AUD-12) to the core, which reads the
+ * strokes as text and turns the words into a formula, as Vision does on the iPad. With neither it
+ * returns null.
  */
 object NativeMath : MathSupport {
     override val hasMathModel: Boolean get() = mathEngineAvailable()
@@ -168,7 +169,7 @@ object NativeMath : MathSupport {
 
     override fun parameters(exprs: List<String>, settings: MathSettings): List<String> = graphParameters(exprs, settings.ffi())
 
-    /** With ML Kit (Play build), or with the downloaded math model (every build, F-Droid too). */
+    /** With a handwriting recognizer (none yet, AUD-12), or with the downloaded math model. */
     override val canRecognize: Boolean get() = HandwritingReaders.platform != null || mathEngineAvailable()
 
     override fun recognize(page: InkPageHandle, ids: List<String>, settings: MathSettings): MathRecognition? {
