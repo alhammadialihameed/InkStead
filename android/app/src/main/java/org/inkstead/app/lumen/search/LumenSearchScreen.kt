@@ -59,6 +59,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -143,6 +144,8 @@ fun LumenSearchScreen(
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var savedSearches by remember { mutableStateOf<List<SavedSearch>>(emptyList()) }
     var recentLoaded by remember { mutableStateOf(false) }
+    // Whether the library holds anything at all: an empty one has nothing to search yet.
+    var libraryEmpty by remember { mutableStateOf(false) }
     var savingDialog by remember { mutableStateOf(false) }
     var editingSaved by remember { mutableStateOf<SavedSearch?>(null) }
     var savedMenuId by remember { mutableStateOf<String?>(null) }
@@ -167,6 +170,8 @@ fun LumenSearchScreen(
             state.scopedOutcome = null
             searched = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
+            libraryEmpty = recent.isEmpty() &&
+                runCatching { repository.io { listFolder("", org.inkstead.app.library.SortOrder.Default) } }.getOrDefault(emptyList()).isEmpty()
             recentLoaded = true
             return@LaunchedEffect
         }
@@ -198,6 +203,7 @@ fun LumenSearchScreen(
                     query.isBlank() -> Home(
                         everywhere = everywhere,
                         loaded = recentLoaded,
+                        libraryEmpty = libraryEmpty,
                         recent = recent,
                         saved = savedSearches,
                         side = side,
@@ -272,11 +278,12 @@ fun LumenSearchScreen(
     }
 }
 
-/** The empty field: what search finds, the saved searches and the recent items; with neither, the empty state. */
+/** The empty field: what search finds, the saved searches and the recent items; an empty library shows the empty state. */
 @Composable
 private fun Home(
     everywhere: Boolean,
     loaded: Boolean,
+    libraryEmpty: Boolean,
     recent: List<LibraryItem>,
     saved: List<SavedSearch>,
     side: androidx.compose.ui.unit.Dp,
@@ -288,8 +295,8 @@ private fun Home(
     onOpen: (LibraryItem) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    if (!loaded) return
-    if (recent.isEmpty() && saved.isEmpty()) {
+    // Until the library has answered, the intro shows alone: never a blank screen, never a wrong "nothing yet".
+    if (loaded && libraryEmpty && saved.isEmpty()) {
         EmptyState(
             text = stringResource(R.string.lumen_search_nothing_yet),
             detail = stringResource(R.string.lumen_search_nothing_yet_detail),
@@ -606,7 +613,7 @@ private fun ResultCard(scoped: ScopedSearchHit, libraryBadge: String?, onClick: 
             )
             Text(
                 hit.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -644,7 +651,8 @@ private fun ResultCard(scoped: ScopedSearchHit, libraryBadge: String?, onClick: 
             inkHit != null -> HitInkStrip(inkHit, stringResource(R.string.search_hand_ink, snippetText(hit.snippet).text))
             hit.snippet.isNotBlank() -> Text(
                 snippetText(hit.snippet),
-                style = MaterialTheme.typography.bodyMedium,
+                // A Latin line in an Arabic app (and the other way round) reads in its own direction.
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
                 color = ink.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

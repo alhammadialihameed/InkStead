@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
@@ -61,17 +62,21 @@ class LumenSearchTest {
         compose.waitUntil(ms) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
-    fun flagOnShowsTheLumenSearchWithItsEmptyStateAndResults() {
+    fun flagOnShowsTheLumenSearchWithItsHomeAndResults() {
         val repository = show(lumen = true)
         waitFor(hasTestTag("lumenSearch"))
-        waitFor(hasTestTag("lumenSearchNothingYet"))
+        // An empty field shows the home (a new library may already hold the welcome notebook) or, when the library
+        // holds nothing at all, the empty state; never a blank screen.
+        waitFor(hasTestTag("lumenSearchHome") or hasTestTag("lumenSearchNothingYet"), 30_000)
 
         repository.library.createNote("", "Carnot cycle")
         repository.changed()
         compose.onNodeWithTag("searchField").performTextInput("carnot")
         waitFor(hasTestTag("lumenSearchCount"))
-        waitFor(hasText("Carnot cycle", substring = true))
-        waitFor(hasText("1 result"))
+        waitFor(hasText("Carnot cycle", substring = true), 30_000)
+        // In the app's own language: the count reads "1 result" in English.
+        val one = InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(R.plurals.search_result_count, 1, 1)
+        waitFor(hasText(one))
     }
 
     @Test
