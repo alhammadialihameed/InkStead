@@ -105,6 +105,10 @@ fun ToolTray(
     moreTools: (@Composable () -> Unit)? = null,
     /** Told which tools of the row did not fit and are in More tools instead (a narrow window; [TrayNarrowMode]). */
     onOverflow: (List<EditorTool>) -> Unit = {},
+    /** The Lumen tray's grip (LumenArea.Notebook), first in the row or the rail; null keeps today's tray. */
+    grip: (@Composable () -> Unit)? = null,
+    /** The Lumen tray's shadow while it is dragged; null keeps today's 6 dp. None in e-ink either way. */
+    shadow: Dp? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -118,7 +122,7 @@ fun ToolTray(
         shape = RoundedCornerShape(30.dp),
         border = BorderStroke(if (eink) 2.dp else 1.dp, ink.outline),
         // No shadow on e-ink: gray gradients are what the panel shows worst.
-        shadowElevation = if (eink) 0.dp else 6.dp,
+        shadowElevation = if (eink) 0.dp else shadow ?: 6.dp,
         modifier = modifier
             .then(if (side == null) Modifier.height(86.dp) else Modifier.width(86.dp))
             .semantics { contentDescription = trayLabel }
@@ -130,8 +134,9 @@ fun ToolTray(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 16.dp),
+                    .padding(vertical = if (grip != null) 4.dp else 16.dp),
             ) {
+                grip?.invoke()
                 trayTools(tools, state.tool).forEach { tool ->
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                     // The tool lies on its side; the whole 86 × 48 dp slot takes the tap (M3 touch target).
@@ -192,7 +197,10 @@ fun ToolTray(
                 }
             }
         }
-        val ends = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp)
+        val ends = Modifier.padding(start = if (grip != null) 0.dp else if (compact) 12.dp else 20.dp, end = if (compact) 12.dp else 20.dp)
+        // The Lumen grip comes first, outside the row's own fitting and scrolling.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+        grip?.invoke()
         if (TrayNarrowMode.current == TrayNarrowMode.More && moreTools != null) {
             // Phase 5 (M3 sizes): every control keeps 48 dp; the last tools that don't fit move into More tools.
             TrayFitRow(rowTools, onOverflow, ends, toolButton, tail)
@@ -207,6 +215,7 @@ fun ToolTray(
                 rowTools.forEach { toolButton(it) }
                 tail()
             }
+        }
         }
     }
 }
