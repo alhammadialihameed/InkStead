@@ -15,7 +15,10 @@ final class LumenImportUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh() + ["-lumen.importer"]
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        // Settings is in the sidebar on an iPad, which portrait keeps hidden until shown.
+        let settings = app.buttons["settings.open"].firstMatch
+        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
 
         LibraryTestSteps.openImport(app)
         // The cards are a lazy grid: the later groups are made once scrolled to.
