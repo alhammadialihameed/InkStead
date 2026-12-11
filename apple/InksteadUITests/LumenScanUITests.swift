@@ -22,12 +22,16 @@ final class LumenScanUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertEqual(save.label, "Save 3 pages")
         XCTAssertTrue(app.buttons["scan.rotate"].firstMatch.exists, "no page tools")
+        // The bar shows "Gray"; VoiceOver keeps the full name.
+        XCTAssertEqual(app.buttons["scan.filter.greyscale"].firstMatch.label, "Grayscale")
         app.buttons["scan.filter.greyscale"].firstMatch.tap()
         XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected, "the filter did not change")
         save.tap()
         for choice in ["pdf", "notebook", "attachment"] {
             XCTAssertTrue(app.buttons["scan.save.\(choice)"].firstMatch.waitForExistence(timeout: 5), "no \(choice) choice")
         }
+        let heights = ["pdf", "notebook", "attachment"].map { app.buttons["scan.save.\($0)"].firstMatch.frame.height }
+        XCTAssertLessThan((heights.max() ?? 0) - (heights.min() ?? 0), 1, "the choices differ in height: \(heights)")
         app.buttons["scan.save.pdf"].firstMatch.tap()
         let go = app.buttons["scan.save.go"].firstMatch
         XCTAssertTrue(go.exists, "no Save")

@@ -85,3 +85,34 @@ enum LumenScanTile {
         }
     }
 }
+
+/// Lumen: the filters' short names on the page tools (review 3: "Black and white" pushed the bar wide on an iPhone).
+/// VoiceOver keeps the full name (`ScanFilter.title`).
+enum LumenScanFilterName {
+    static func short(_ filter: ScanFilter) -> String {
+        switch filter {
+        case .original: LumenScanStrings.tr("Original")
+        case .greyscale: LumenScanStrings.tr("Gray")
+        case .blackAndWhite: LumenScanStrings.tr("B&W")
+        }
+    }
+}
+
+/// Lumen: a file name or path shown in a right-to-left language with its left-to-right runs ("2026-12-11.pdf")
+/// isolated, so a date and its extension read in order. The display text only; the name saved is untouched.
+enum LumenScanText {
+    private static let runs = try? NSRegularExpression(pattern: "[\\p{Latin}\\p{Nd}](?:[\\p{Latin}\\p{Nd}._\\- /]*[\\p{Latin}\\p{Nd}])?")
+
+    static func isolatingRuns(_ text: String) -> String {
+        guard let runs else { return text }
+        let source = text as NSString
+        var out = ""
+        var last = 0
+        for match in runs.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            out += source.substring(with: NSRange(location: last, length: match.range.location - last))
+            out += "\u{2066}" + source.substring(with: match.range) + "\u{2069}"
+            last = match.range.location + match.range.length
+        }
+        return out + source.substring(from: last)
+    }
+}

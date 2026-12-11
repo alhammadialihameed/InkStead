@@ -37,4 +37,11 @@ final class LumenScanTests: XCTestCase {
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
         }
     }
+
+    /// Review 3: the file name's left-to-right runs isolated in the display text, the Arabic around them as it is.
+    func testTheFileNamePreviewIsolatesItsLeftToRightRuns() {
+        XCTAssertEqual(LumenScanText.isolatingRuns("مسح 2026-12-11.pdf"), "مسح \u{2066}2026-12-11.pdf\u{2069}")
+        XCTAssertEqual(LumenScanText.isolatingRuns("دروس/Lab 4 worksheet.pdf"), "دروس/\u{2066}Lab 4 worksheet.pdf\u{2069}")
+        XCTAssertEqual(LumenScanText.isolatingRuns("مسح"), "مسح")
+    }
 }
