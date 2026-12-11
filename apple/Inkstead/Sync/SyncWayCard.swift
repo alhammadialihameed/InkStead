@@ -177,6 +177,20 @@ struct SyncWayIcon: View {
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
+        if LumenSync.isOn, way != .inkstead {
+            // Lumen: the route's symbol in white on its colour (board `methodRow`).
+            Image(systemName: way == .cloud ? SyncWay.ownCloudSymbol : (way == .server ? "server.rack" : "wifi"))
+                .font(.body.weight(.medium))
+                .foregroundStyle(LumenSyncArt.symbol)
+                .frame(width: size * scale, height: size * scale)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumenSyncArt.route(way)))
+                .accessibilityHidden(true)
+        } else {
+            classic
+        }
+    }
+
+    private var classic: some View {
         Group {
             switch way {
             case .inkstead:
