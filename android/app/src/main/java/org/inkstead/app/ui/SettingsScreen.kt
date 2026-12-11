@@ -956,16 +956,13 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
                 stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes))
             }
             val labels = choices.map { labelOf(it) }
-            // A longer time makes the lock weaker: the screen lock first (Z4). The Lumen segments make the same call.
+            // A longer time makes the lock weaker: the screen lock first (Z4).
             fun choose(minutes: Int) {
                 val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
                 if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
             }
-            if (lumen) {
-                Box(mark(SettingsTarget.LockAfter)) {
-                    org.inkstead.app.lumen.settings.LumenLockAfterRow(choices, lockSettings.afterMinutes, lockSettings.on, ::choose)
-                }
-            } else Box(mark(SettingsTarget.LockAfter)) {
+            // Lumen keeps this row: its board shows Lock after as a value row with a menu too.
+            Box(mark(SettingsTarget.LockAfter)) {
                 org.inkstead.inkdesign.InkSettingsValueRow(
                     title = stringResource(R.string.enc_lock_after),
                     value = labels[choices.indexOf(lockSettings.afterMinutes).coerceAtLeast(0)],

@@ -3,8 +3,6 @@
 <!-- Lumen Settings and the Lumen app lock (LumenArea.Settings). -->
 <resources>
     <string name="lumen_settings_app_lock">App lock</string>
-    <string name="lumen_settings_right_away">Right away</string>
-    <string name="lumen_settings_minutes">%1$d min</string>
     <string name="lumen_settings_automatic">Automatic</string>
     <string name="lumen_settings_warm_paper">Warm paper look</string>
     <string name="lumen_settings_warm_paper_detail">Cream interface and pages in Light.</string>

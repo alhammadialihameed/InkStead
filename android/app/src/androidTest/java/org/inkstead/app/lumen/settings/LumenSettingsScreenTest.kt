@@ -5,12 +5,15 @@ package org.inkstead.app.lumen.settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.encryption.AppLockController
@@ -112,14 +115,17 @@ class LumenSettingsScreenTest {
     }
 
     @Test
-    fun lumenLockAfterSavesTheClassicSetting() {
+    fun lumenLockAfterIsTheClassicRowAndSavesTheClassicSetting() {
         onMain { lock.save(AppLockSettings(on = true, afterMinutes = 5)) }
         showSettings(settings(lumen = true))
         waitForTag("settingsGroup-Privacy")
         compose.onNodeWithTag("settingsGroup-Privacy").performScrollTo().performClick()
-        waitForTag("appLockAfter-1")
+        waitForTag("appLockAfter")
+        compose.onNodeWithTag("appLockAfter").performScrollTo().performClick()
         // A shorter time is a stronger lock: saved at once, no check.
-        compose.onNodeWithTag("appLockAfter-1", useUnmergedTree = true).performClick()
+        val oneMinute = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.enc_lock_1)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(oneMinute).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(oneMinute).onLast().performClick()
         compose.waitUntil(5_000) { lock.settings.afterMinutes == 1 }
         assertTrue(lock.settings.on)
     }

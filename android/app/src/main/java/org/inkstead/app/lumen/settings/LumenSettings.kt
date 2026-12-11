@@ -79,13 +79,6 @@ enum class LumenThemeSegment(@param:StringRes val label: Int, val preview: Theme
     }
 }
 
-/** Lock after as the board's segments: the same four times (AppLockSettings.AFTER_CHOICES), in short words. */
-object LumenLockAfter {
-    /** The segment's words for [minutes]: "Right away", else "5 min". */
-    @StringRes
-    fun label(minutes: Int): Int = if (minutes == 0) R.string.lumen_settings_right_away else R.string.lumen_settings_minutes
-}
-
 /** Settings › Developer: one switch per Lumen area, Extra places last. */
 object LumenDeveloper {
     val areas: List<LumenArea> = LumenArea.entries.toList()

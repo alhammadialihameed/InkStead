@@ -3,7 +3,6 @@
 package org.inkstead.app.lumen.settings
 
 import org.inkstead.app.R
-import org.inkstead.app.encryption.AppLockSettings
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.SettingsGroup
@@ -68,13 +67,6 @@ class LumenSettingsTest {
         assertEquals(ThemeChoice.Light, LumenThemeSegment.withPaper(ThemeChoice.Paper, paper = false))
         assertEquals(ThemeChoice.Dark, LumenThemeSegment.withPaper(ThemeChoice.Dark, paper = true))
         assertEquals(ThemeChoice.System, LumenThemeSegment.withPaper(ThemeChoice.System, paper = true))
-    }
-
-    @Test
-    fun lockAfterHasTheFourClassicTimes() {
-        assertEquals(listOf(0, 1, 5, 15), AppLockSettings.AFTER_CHOICES)
-        assertEquals(R.string.lumen_settings_right_away, LumenLockAfter.label(0))
-        for (minutes in AppLockSettings.AFTER_CHOICES.drop(1)) assertEquals(R.string.lumen_settings_minutes, LumenLockAfter.label(minutes))
     }
 
     @Test

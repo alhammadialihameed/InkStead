@@ -2,8 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_settings_app_lock">App-vergrendeling</string>
-    <string name="lumen_settings_right_away">Meteen</string>
-    <string name="lumen_settings_minutes">%1$d min</string>
     <string name="lumen_settings_automatic">Automatisch</string>
     <string name="lumen_settings_warm_paper">Warme papierlook</string>
     <string name="lumen_settings_warm_paper_detail">Crèmekleurige interface en pagina\'s in Licht.</string>

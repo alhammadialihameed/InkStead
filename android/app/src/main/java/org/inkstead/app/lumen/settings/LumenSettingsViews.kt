@@ -53,7 +53,6 @@ import org.inkstead.app.ui.ThemePreview
 import org.inkstead.inkdesign.AppLockTokens
 import org.inkstead.inkdesign.InkAppLock
 import org.inkstead.inkdesign.InkLabelAction
-import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.inkdesign.LumenBrandTile
 import org.inkstead.inkdesign.LumenCard
@@ -206,37 +205,10 @@ fun LumenThemeCard(theme: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
                 stringResource(R.string.lumen_settings_warm_paper),
                 paper,
                 { on -> onPick(LumenThemeSegment.withPaper(theme, on)) },
-                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("lumenWarmPaper"),
+                modifier = Modifier.testTag("lumenWarmPaper"),
                 hint = stringResource(R.string.lumen_settings_warm_paper_detail),
             )
         }
-    }
-}
-
-/**
- * Settings › Privacy › Lock after in Lumen: the four times as segments (a menu at the accessibility sizes, as the
- * segmented control does). [onChoose] is the classic menu's call, which asks for the screen lock first when the lock
- * gets weaker.
- */
-@Composable
-fun LumenLockAfterRow(choices: List<Int>, minutes: Int, enabled: Boolean, onChoose: (Int) -> Unit) {
-    val ink = LocalInkColors.current
-    Column(
-        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("appLockAfter"),
-    ) {
-        Text(
-            stringResource(R.string.enc_lock_after),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = if (enabled) SettingsRowsTokens.title(ink) else SettingsRowsTokens.disabled(ink),
-        )
-        InkSegmented(
-            options = choices.map { stringResource(LumenLockAfter.label(it), it) },
-            selected = choices.indexOf(minutes).coerceAtLeast(0),
-            onSelect = { onChoose(choices[it]) },
-            enabled = enabled,
-            tags = choices.map { "appLockAfter-$it" },
-        )
     }
 }
 
@@ -264,7 +236,7 @@ fun LumenDeveloperPage(flags: LumenFlags, modifier: Modifier = Modifier) {
                     stringResource(LumenDeveloper.title(area)),
                     flags.isOn(area),
                     { on -> flags.set(area, on) },
-                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("lumenFlag-${area.key}"),
+                    modifier = Modifier.testTag("lumenFlag-${area.key}"),
                     hint = if (area == LumenArea.ExtraPlaces) stringResource(R.string.lumen_area_extra_places_detail) else null,
                 )
             }

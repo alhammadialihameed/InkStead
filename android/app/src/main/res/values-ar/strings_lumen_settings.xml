@@ -2,8 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_settings_app_lock">قفل التطبيق</string>
-    <string name="lumen_settings_right_away">فورًا</string>
-    <string name="lumen_settings_minutes">%1$d د</string>
     <string name="lumen_settings_automatic">تلقائي</string>
     <string name="lumen_settings_warm_paper">مظهر الورق الدافئ</string>
     <string name="lumen_settings_warm_paper_detail">واجهة وصفحات بلون كريمي في الوضع الفاتح.</string>
