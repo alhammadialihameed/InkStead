@@ -94,8 +94,8 @@ final class AudioUITests: XCTestCase {
         XCTAssertTrue(normal.hasPrefix("1") && !normal.contains("25"), "speed is not 1×: \(normal)")
         // Flow 5 `player-options`: the speed opens the options, which start with the speed.
         speed.tap()
-        // 1.25× or 1,25×, depending on the simulator's region.
-        let faster = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "25×")).firstMatch
+        // 1.25 or 1,25, depending on the simulator's region; spoken as "1.25 times speed" since M12g.
+        let faster = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "25×", "25 times")).firstMatch
         XCTAssertTrue(faster.waitForExistence(timeout: 5), "no speed segments in the playback options")
         faster.tap()
         XCTAssertTrue(faster.isSelected)
