@@ -218,10 +218,12 @@ enum ReadingPage {
         blockquote { margin: 0; padding: 4px 16px; border-inline-start: 3px solid \(outline); color: \(muted); }
         hr { border: none; border-top: 1px solid \(outline); margin: 24px 0; }
         ul, ol { padding-inline-start: 1.4em; }
+        /* The box (1em), its margin (0.25em) and the space after it (about 0.25em) hang outside the text, so a wrapped
+           line starts under the task's first word. */
         li.task-list-item, li:has(> input[type=checkbox]) { list-style: none; padding-inline-start: 1.5em; text-indent: -1.5em; }
         li.task-list-item > *, li:has(> input[type=checkbox]) > * { text-indent: 0; }
-        input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 1em; height: 1em; margin: 0;
-               margin-inline-end: 0.5em; vertical-align: -0.12em; text-indent: 0; border: 1.5px solid \(hex(colors.outlineStrong));
+        input[type=checkbox] { -webkit-appearance: none; appearance: none; font-size: inherit; width: 1em; height: 1em; margin: 0;
+               margin-inline-end: 0.25em; vertical-align: -0.12em; text-indent: 0; border: 1.5px solid \(hex(colors.outlineStrong));
                border-radius: 0.25em; background: transparent; }
         input[type=checkbox]:checked { border-color: \(accent); background: \(accent) url("\(checkmark(colors.onAccent))") center / 78% no-repeat; }
         table { border-collapse: collapse; margin: 12px 0; }

@@ -44,6 +44,12 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
         sleep(2)
         try capture("1-live", app)
+        // Right to left, Undo comes first from the right edge and Redo after it (design review of #1116), as the
+        // bar's order mirrors; the arrows mirror with it (`arrow.uturn.backward` points to the right).
+        let undo = app.buttons["markdown.undo"].firstMatch, redo = app.buttons["markdown.redo"].firstMatch
+        if language == "ar", undo.exists, redo.exists {
+            XCTAssertGreaterThan(undo.frame.minX, redo.frame.minX, "Undo is not on Redo's right in Arabic")
+        }
 
         let info = app.buttons["markdown.info"].firstMatch
         info.tap()
