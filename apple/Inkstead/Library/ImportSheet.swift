@@ -165,9 +165,10 @@ struct ImportSheet: View {
                 }
                 ForEach(groups, id: \.group) { entry in
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                        Text(verbatim: entry.group.title.uppercased(with: AppSettings.shared.locale))
+                        // Lumen: a quiet group title in sentence case (board `label`).
+                        Text(verbatim: LumenImport.isOn ? entry.group.title : entry.group.title.uppercased(with: AppSettings.shared.locale))
                             .font(.footnote.weight(.semibold))
-                            .tracking(0.4)
+                            .tracking(LumenImport.isOn ? 0 : 0.4)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .padding(.top, Tokens.Spacing.s1)
                             .accessibilityAddTraits(.isHeader)
@@ -643,10 +644,17 @@ private struct AppGrid: View {
     @State private var width: CGFloat = 600
 
     var body: some View {
-        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : 2
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count), spacing: 10) {
+        // Lumen (LumenFlags.importer): standing source cards three across on a wide sheet, rows on a narrow one.
+        let lumen = LumenImport.isOn
+        let standing = lumen && !typeSize.isAccessibilitySize && width >= 520
+        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : (lumen ? (standing ? 3 : 1) : 2)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: lumen ? 12 : 10, alignment: .top), count: count),
+                  spacing: lumen ? 12 : 10) {
             ForEach(apps) { app in
                 InkTapArea { onPick(app) } label: {
+                    if lumen {
+                        LumenImportSourceCard(app: app, standing: standing)
+                    } else {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Text(verbatim: app.initial)
                             .font(.callout.weight(.bold))
@@ -675,6 +683,7 @@ private struct AppGrid: View {
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("import.app.\(app.rawValue)")
