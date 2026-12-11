@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -85,6 +86,8 @@ fun LumenPagePill(index: Int, count: Int, onClick: () -> Unit, modifier: Modifie
     var last by remember { mutableStateOf(index) }
     val forward = index >= last
     val spoken = stringResource(R.string.editor_context, index + 1, count)
+    // The digits of the app's language, as in "Page 1 of 3" under the title (Arabic-Indic in Arabic).
+    val locale = LocalConfiguration.current.locales[0]
     androidx.compose.runtime.SideEffect { last = index }
     Surface(
         onClick = onClick,
@@ -99,9 +102,9 @@ fun LumenPagePill(index: Int, count: Int, onClick: () -> Unit, modifier: Modifie
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             val style = MaterialTheme.typography.labelLarge
             LumenRoll(index + 1, forward = LumenPageRoll.rollsUp(forward, rtl)) { page ->
-                Text(page.toString(), style = style, color = PagePositionPillTokens.label(ink))
+                Text(String.format(locale, "%d", page), style = style, color = PagePositionPillTokens.label(ink))
             }
-            Text(" / $count", style = style, color = PagePositionPillTokens.muted(ink))
+            Text(" / " + String.format(locale, "%d", count), style = style, color = PagePositionPillTokens.muted(ink))
         }
     }
 }
@@ -147,6 +150,7 @@ private fun ColumnScope.InspectorBody(
     pen: @Composable () -> Unit,
     info: @Composable () -> Unit,
     page: LumenPageActions,
+    bounded: Boolean,
 ) {
     var tab by rememberSaveable { mutableStateOf(LumenInspectorTab.Pen) }
     InkSegmented(
@@ -156,7 +160,10 @@ private fun ColumnScope.InspectorBody(
         tags = LumenInspectorTab.entries.map { it.tag },
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2).testTag("inspector.tabs"),
     )
-    Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+    // The side panel has a height to share. The sheet scrolls its column, where a weight would leave no room at all
+    // and the pen box's own scrolling would have no end: there the tab gets most of the screen's height at most.
+    val sheetMax = (LocalConfiguration.current.screenHeightDp * 0.7f).dp
+    Box(if (bounded) Modifier.weight(1f, fill = false).fillMaxWidth() else Modifier.fillMaxWidth().heightIn(max = sheetMax)) {
         when (tab) {
             LumenInspectorTab.Pen -> pen()
             LumenInspectorTab.Page -> PageTab(state, readOnly, page)
@@ -267,7 +274,7 @@ fun LumenInspectorPanel(
                 )
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.lumen_nb_close_inspector), onClose, modifier = Modifier.testTag("inspector.close"), tint = ink.onSurface)
             }
-            InspectorBody(state, readOnly, pen, info, page)
+            InspectorBody(state, readOnly, pen, info, page, bounded = true)
         }
     }
 }
@@ -289,6 +296,6 @@ fun LumenInspectorSheet(
         shape = InkSheetShape.Bottom,
         modifier = Modifier.testTag("inspector"),
     ) {
-        InspectorBody(state, readOnly, pen, info, page)
+        InspectorBody(state, readOnly, pen, info, page, bounded = false)
     }
 }

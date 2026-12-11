@@ -1906,14 +1906,20 @@ fun NotebookEditorScreen(
                             )
                         }
                         if (lumenTray != null) {
-                            // Lumen: the page pill at the page's top start corner, at its bottom under a tray at the top.
-                            if (cv != null && !bare) FollowPage({ page }) { open ->
+                            // Lumen: the page pill at the page's top start corner, at its bottom under a tray at the top,
+                            // and past a side rail docked on the start side (the screen's left in English, right in Arabic).
+                            val startIsLeft = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+                            val railAtStart = (lumenTray.dock == LumenTrayDock.Left && startIsLeft) || (lumenTray.dock == LumenTrayDock.Right && !startIsLeft)
+                            val pastRail = if (railAtStart) lumenTray.traySize.width.dp + LumenTrayLayout.margin(trayCompact).dp else 0.dp
+                            // A phone's pen box opens over the bottom of the page, where the pill goes under a top tray.
+                            if (cv != null && !bare && !(trayCompact && penBoxOpen)) FollowPage({ page }) { open ->
                                 LumenPagePill(
                                     index = open.index,
                                     count = state.pages.size,
                                     onClick = { showsOverview = true },
                                     modifier = Modifier
                                         .align(if (lumenTray.dock == LumenTrayDock.Top) Alignment.BottomStart else Alignment.TopStart)
+                                        .padding(start = pastRail)
                                         .padding(Spacing.s3),
                                 )
                             }
@@ -1985,14 +1991,22 @@ fun NotebookEditorScreen(
                                 }
                             }
                         }
+                        // The hints at the top go below a Lumen tray docked there, and below the Lumen page pill (48 dp
+                        // and its margin) in the top corner, which on a phone the hint would otherwise cover.
+                        val hintTop = when {
+                            showsLumenTray && lumenTray != null && lumenTray.dock == LumenTrayDock.Top ->
+                                lumenTray.traySize.height.dp + LumenTrayLayout.margin(trayCompact).dp + Spacing.s3
+                            lumenTray != null -> 48.dp + Spacing.s3 * 2
+                            else -> 48.dp
+                        }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
-                        if (firstHint && !bare && !reading) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        if (firstHint && !bare && !reading) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = hintTop))
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
                             CanvasHint(
                                 stringResource(R.string.cv_point_shape_hint),
-                                Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"),
+                                Modifier.align(Alignment.TopCenter).padding(top = hintTop).testTag("pointShapeHint"),
                                 onDone = { cv.canvas.finishPointShape() },
                             )
                         }

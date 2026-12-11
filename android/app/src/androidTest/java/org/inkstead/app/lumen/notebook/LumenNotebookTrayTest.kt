@@ -2,8 +2,6 @@
 
 package org.inkstead.app.lumen.notebook
 
-import android.os.SystemClock
-import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,9 +17,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
+import org.inkstead.app.editor.SurfaceTouches
 import org.inkstead.app.editor.TouchTestSettings
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
@@ -45,6 +45,7 @@ class LumenNotebookTrayTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var controller: EditorController
+    private val touches by lazy { SurfaceTouches(compose) }
 
     private val deviceClass: LumenTrayDeviceClass
         get() = LumenTrayDeviceClass.of(InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.smallestScreenWidthDp)
@@ -60,7 +61,7 @@ class LumenNotebookTrayTest {
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Tray").id)
         compose.runOnUiThread {
-            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) })
+            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -84,28 +85,20 @@ class LumenNotebookTrayTest {
         return n
     }
 
-    /** A stylus line from ([x0], [y0]) to ([x1], [y1]), window pixels, sent as the system would. */
+    /** A stylus line from ([x0], [y0]) to ([x1], [y1]) in window pixels, sent as the system would. */
     private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float) {
         val origin = IntArray(2).also { compose.activity.window.decorView.getLocationOnScreen(it) }
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
-        val down = SystemClock.uptimeMillis()
-        fun send(action: Int, t: Long, f: Float) {
-            val coords = arrayOf(
-                MotionEvent.PointerCoords().apply {
-                    x = origin[0] + x0 + (x1 - x0) * f
-                    y = origin[1] + y0 + (y1 - y0) * f
-                    pressure = 0.6f
-                    size = 0.01f
-                },
-            )
-            val e = MotionEvent.obtain(down, t, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
-            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
-            e.recycle()
-        }
-        send(MotionEvent.ACTION_DOWN, down, 0f)
-        for (i in 1..20) send(MotionEvent.ACTION_MOVE, down + i * 8, i / 20f)
-        send(MotionEvent.ACTION_UP, down + 168, 1f)
-        compose.waitForIdle()
+        touches.drag(origin[0] + x0 to origin[1] + y0, origin[0] + x1 to origin[1] + y1, tool = MotionEvent.TOOL_TYPE_STYLUS)
+    }
+
+    /** The page's left edge in window pixels: the pen writes nothing on the grey beside the page. */
+    private fun pageLeft(): Float = bounds("inkSurface").left + touches.transform().toScreenX(0f)
+
+    /** The page's right edge in window pixels. */
+    private fun pageRight(): Float {
+        var width = 0f
+        compose.runOnUiThread { width = controller.state.pages.firstOrNull()?.width ?: 0f }
+        return bounds("inkSurface").left + touches.transform().toScreenX(width)
     }
 
     @Test
@@ -117,16 +110,24 @@ class LumenNotebookTrayTest {
         val gap = 12f * compose.activity.resources.displayMetrics.density
         // The tray sits in the middle of the page, with room on every side.
         assertTrue("tray $tray inside $surface", tray.left > surface.left && tray.right < surface.right && tray.top > surface.top + gap * 3)
-        val before = strokes()
-        // Beside it, on its own line.
-        penLine(surface.left + gap, tray.center.y, tray.left - gap, tray.center.y)
-        assertEquals("a stroke beside the tray", before + 1, strokes())
+        var count = strokes()
+        // Beside it, down its whole height, on the side with more page: a tablet has room there; on a phone the tray
+        // is as wide as the page, and there is no page beside it to write on.
+        val pageLeft = maxOf(surface.left, pageLeft())
+        val pageRight = minOf(surface.right, pageRight())
+        val left = tray.left - pageLeft
+        val right = pageRight - tray.right
+        if (maxOf(left, right) >= gap * 3) {
+            val x = if (left >= right) (pageLeft + tray.left) / 2 else (tray.right + pageRight) / 2
+            penLine(x, tray.top, x, tray.bottom)
+            assertEquals("a stroke beside the tray", ++count, strokes())
+        }
         // Just above it, along its whole length.
-        penLine(tray.left, tray.top - gap, tray.right, tray.top - gap)
-        assertEquals("a stroke just above the tray", before + 2, strokes())
+        penLine(tray.left + gap, tray.top - gap, tray.right - gap, tray.top - gap)
+        assertEquals("a stroke just above the tray", ++count, strokes())
         // Just below it.
-        penLine(tray.left, tray.bottom + gap, tray.right, tray.bottom + gap)
-        assertEquals("a stroke just below the tray", before + 3, strokes())
+        penLine(tray.left + gap, tray.bottom + gap, tray.right - gap, tray.bottom + gap)
+        assertEquals("a stroke just below the tray", ++count, strokes())
         // The tray stayed where it was, still floating.
         assertEquals(tray, bounds("lumen.tray"))
         assertEquals(LumenTrayDock.Floating(0.5, 0.5), LumenTrayBridge.fallback.position(deviceClass))
