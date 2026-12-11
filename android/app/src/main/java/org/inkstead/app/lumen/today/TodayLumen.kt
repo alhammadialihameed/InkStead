@@ -482,7 +482,8 @@ private fun TasksSection(
             ) {
                 InkCheckbox(
                     checked = done,
-                    onCheckedChange = if (done) null else { _ -> onTick(task) },
+                    // Always a handler, so a ticked box keeps its 48 dp target and the row does not shift; Undo unticks.
+                    onCheckedChange = { if (!done) onTick(task) },
                     modifier = Modifier.semantics { contentDescription = task.text },
                 )
                 Column(
@@ -533,7 +534,7 @@ private fun AgendaSection(agenda: List<AgendaItem>, events: List<PlannerEvent>, 
         agenda.forEach { a ->
             AgendaRow(
                 time = listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { allDay },
-                title = a.title,
+                title = TodayLumenModel.agendaTitle(a.title, a.start != null),
                 modifier = Modifier.clickable(role = Role.Button) { onOpen(a) },
             )
         }

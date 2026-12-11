@@ -41,6 +41,15 @@ object TodayLumenModel {
         return result
     }
 
+    /**
+     * The title of a calendar.txt item without its time: the core gives the item's whole text ("9:00-10:30 Lecture
+     * 14 @B12"), and the agenda already shows the time in its own column.
+     */
+    fun agendaTitle(title: String, hasTime: Boolean): String =
+        if (hasTime) title.replaceFirst(LEADING_TIME, "").ifEmpty { title } else title
+
+    private val LEADING_TIME = Regex("""^\d{1,2}(:\d{2})?(-\d{1,2}(:\d{2})?)?\s+""")
+
     /** The tasks still open, for the rolling count next to "Tasks for today". */
     fun openCount(tasks: List<TaskItem>, struck: Set<String>): Int = tasks.count { !it.done && it.id !in struck }
 

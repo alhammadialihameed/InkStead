@@ -66,4 +66,14 @@ class TodayLumenModelTest {
         assertFalse(TodayLumenModel.empty(null, false, listOf(task("a")), 0))
         assertFalse(TodayLumenModel.empty(null, false, emptyList(), 1))
     }
+
+    @Test
+    fun anAgendaTitleLeavesItsTimeToTheTimeColumn() {
+        assertEquals("Lecture 14 @B12", TodayLumenModel.agendaTitle("9:00-10:30 Lecture 14 @B12", hasTime = true))
+        assertEquals("Thesis writing", TodayLumenModel.agendaTitle("14-16 Thesis writing", hasTime = true))
+        assertEquals("Dentist", TodayLumenModel.agendaTitle("10:00 Dentist", hasTime = true))
+        // Without a time nothing is cut, and a title that is only a time stays.
+        assertEquals("3 books to return", TodayLumenModel.agendaTitle("3 books to return", hasTime = false))
+        assertEquals("10:00 ", TodayLumenModel.agendaTitle("10:00 ", hasTime = true))
+    }
 }
