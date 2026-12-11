@@ -499,17 +499,26 @@ struct SearchScreen: View {
 
     private var shownHits: [InkSourceHit] { shownScopedHits.map(\.hit) }
 
+    /// The Lumen place instead of the classic one (`LumenFlags.search`); nil reads the flag. Tests set it.
+    private let lumenOverride: Bool?
+
+    init(lumenOverride: Bool? = nil) {
+        self.lumenOverride = lumenOverride
+    }
+
+    /// Whether Search shows its Lumen place: only with the Search flag on.
+    static func showsLumen(_ flags: LumenFlags) -> Bool { flags.search }
+
+    private var showsLumen: Bool { lumenOverride ?? Self.showsLumen(LumenFlags.shared) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider().overlay(colors.outline)
-            content
+        Group {
+            if showsLumen {
+                lumenPage
+            } else {
+                classicPage
+            }
         }
-        .background(colors.surface)
-        .navigationTitle(Text("Search"))
-        .navigationBarTitleDisplayMode(.inline)
-        // The page shows "Search" itself, large, with the count beside it.
-        .toolbar(removing: .title)
         // Pages the background queue reads (HandwritingQueue.swift) fill in as they finish.
         .task(id: "\(searchKey)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
             await runSearch()
@@ -578,6 +587,19 @@ struct SearchScreen: View {
         }
     }
 
+    private var classicPage: some View {
+        VStack(spacing: 0) {
+            header
+            Divider().overlay(colors.outline)
+            content
+        }
+        .background(colors.surface)
+        .navigationTitle(Text("Search"))
+        .navigationBarTitleDisplayMode(.inline)
+        // The page shows "Search" itself, large, with the count beside it.
+        .toolbar(removing: .title)
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             // "Search" and the count, as in the prototype's header.
@@ -594,13 +616,7 @@ struct SearchScreen: View {
                 }
                 if hasActiveSearch {
                     InkButton(SearchL10n.tr("Save search"), variant: .secondary) {
-                        saveSearchName = trimmed.isEmpty
-                            ? SavedSearchQuery.summary(for: SavedSearchQuery.entry(
-                                name: "", query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter,
-                                date: dateFilter, color: colorFilter, titlesOnly: titlesOnly
-                            ))
-                            : trimmed
-                        savingSearch = true
+                        beginSave()
                     }
                     .controlSize(.small)
                     .accessibilityIdentifier("search.save")
@@ -686,23 +702,7 @@ struct SearchScreen: View {
 
     private var folderMenu: some View {
         InkMenuButton {
-            InkMenuItemButton {
-                folderFilter = nil
-            } label: {
-                Label(SearchL10n.tr("All folders"), systemImage: folderFilter == nil ? "checkmark" : "folder")
-            }
-            if !availableFolders.isEmpty { Divider() }
-            ForEach(availableFolders) { folder in
-                InkMenuItemButton {
-                    folderFilter = folder.path
-                } label: {
-                    Label {
-                        Text(verbatim: folder.path.split(separator: "/").joined(separator: " › "))
-                    } icon: {
-                        Image(systemName: folderFilter == folder.path ? "checkmark" : "folder")
-                    }
-                }
-            }
+            folderMenuItems
         } label: {
             filterPillLabel(
                 title: folderFilter.map { LibraryPath.lastComponent($0) } ?? SearchL10n.tr("Folder"),
@@ -715,23 +715,7 @@ struct SearchScreen: View {
 
     private var tagMenu: some View {
         InkMenuButton {
-            InkMenuItemButton {
-                tagFilter = nil
-            } label: {
-                Label(SearchL10n.tr("All tags"), systemImage: tagFilter == nil ? "checkmark" : "tag")
-            }
-            if !store.tags.isEmpty { Divider() }
-            ForEach(store.tags) { tag in
-                InkMenuItemButton {
-                    tagFilter = tag.tag
-                } label: {
-                    Label {
-                        Text(verbatim: "#" + tag.tag)
-                    } icon: {
-                        Image(systemName: tagFilter == tag.tag ? "checkmark" : "tag")
-                    }
-                }
-            }
+            tagMenuItems
         } label: {
             filterPillLabel(
                 title: tagFilter.map { "#" + TagActions.clean($0) } ?? SearchL10n.tr("Tag"),
@@ -744,22 +728,7 @@ struct SearchScreen: View {
 
     private var dateMenu: some View {
         InkMenuButton {
-            InkMenuItemButton { dateFilter = .any } label: {
-                Label(SearchL10n.tr("Any date"), systemImage: dateFilter == .any ? "checkmark" : "calendar")
-            }
-            InkMenuItemButton { dateFilter = .openedLast7Days } label: {
-                Label(SearchL10n.tr("Opened in the last 7 days"), systemImage: dateFilter == .openedLast7Days ? "checkmark" : "clock")
-            }
-            InkMenuItemButton { dateFilter = .createdLast7Days } label: {
-                Label(SearchL10n.tr("Created in the last 7 days"), systemImage: dateFilter == .createdLast7Days ? "checkmark" : "calendar.badge.plus")
-            }
-            InkMenuItemButton { dateFilter = .createdLast30Days } label: {
-                Label(SearchL10n.tr("Created in the last 30 days"), systemImage: dateFilter == .createdLast30Days ? "checkmark" : "calendar")
-            }
-            Divider()
-            InkMenuItemButton { showsCustomDates = true } label: {
-                Label(SearchL10n.tr("Choose dates…"), systemImage: "calendar.badge.clock")
-            }
+            dateMenuItems
         } label: {
             filterPillLabel(
                 title: dateFilter.title,
@@ -772,19 +741,7 @@ struct SearchScreen: View {
 
     private var colorMenu: some View {
         InkMenuButton {
-            InkMenuItemButton { colorFilter = nil } label: {
-                Label(SearchL10n.tr("Any color"), systemImage: colorFilter == nil ? "checkmark" : "paintpalette")
-            }
-            Divider()
-            ForEach(FolderColor.allCases) { color in
-                InkMenuItemButton { colorFilter = color } label: {
-                    Label {
-                        Text(verbatim: color.title)
-                    } icon: {
-                        Image(systemName: colorFilter == color ? "checkmark.circle.fill" : "circle.fill")
-                    }
-                }
-            }
+            colorMenuItems
         } label: {
             HStack(spacing: Tokens.Spacing.s1) {
                 if let colorFilter {
@@ -809,6 +766,85 @@ struct SearchScreen: View {
             .overlay(Capsule().strokeBorder(colorFilter == nil ? colors.outlineStrong : colors.accent, lineWidth: 1))
         }
         .accessibilityIdentifier("search.filter.colorMenu")
+    }
+
+    @ViewBuilder
+    private var folderMenuItems: some View {
+        InkMenuItemButton {
+            folderFilter = nil
+        } label: {
+            Label(SearchL10n.tr("All folders"), systemImage: folderFilter == nil ? "checkmark" : "folder")
+        }
+        if !availableFolders.isEmpty { Divider() }
+        ForEach(availableFolders) { folder in
+            InkMenuItemButton {
+                folderFilter = folder.path
+            } label: {
+                Label {
+                    Text(verbatim: folder.path.split(separator: "/").joined(separator: " › "))
+                } icon: {
+                    Image(systemName: folderFilter == folder.path ? "checkmark" : "folder")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tagMenuItems: some View {
+        InkMenuItemButton {
+            tagFilter = nil
+        } label: {
+            Label(SearchL10n.tr("All tags"), systemImage: tagFilter == nil ? "checkmark" : "tag")
+        }
+        if !store.tags.isEmpty { Divider() }
+        ForEach(store.tags) { tag in
+            InkMenuItemButton {
+                tagFilter = tag.tag
+            } label: {
+                Label {
+                    Text(verbatim: "#" + tag.tag)
+                } icon: {
+                    Image(systemName: tagFilter == tag.tag ? "checkmark" : "tag")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var dateMenuItems: some View {
+        InkMenuItemButton { dateFilter = .any } label: {
+            Label(SearchL10n.tr("Any date"), systemImage: dateFilter == .any ? "checkmark" : "calendar")
+        }
+        InkMenuItemButton { dateFilter = .openedLast7Days } label: {
+            Label(SearchL10n.tr("Opened in the last 7 days"), systemImage: dateFilter == .openedLast7Days ? "checkmark" : "clock")
+        }
+        InkMenuItemButton { dateFilter = .createdLast7Days } label: {
+            Label(SearchL10n.tr("Created in the last 7 days"), systemImage: dateFilter == .createdLast7Days ? "checkmark" : "calendar.badge.plus")
+        }
+        InkMenuItemButton { dateFilter = .createdLast30Days } label: {
+            Label(SearchL10n.tr("Created in the last 30 days"), systemImage: dateFilter == .createdLast30Days ? "checkmark" : "calendar")
+        }
+        Divider()
+        InkMenuItemButton { showsCustomDates = true } label: {
+            Label(SearchL10n.tr("Choose dates…"), systemImage: "calendar.badge.clock")
+        }
+    }
+
+    @ViewBuilder
+    private var colorMenuItems: some View {
+        InkMenuItemButton { colorFilter = nil } label: {
+            Label(SearchL10n.tr("Any color"), systemImage: colorFilter == nil ? "checkmark" : "paintpalette")
+        }
+        Divider()
+        ForEach(FolderColor.allCases) { color in
+            InkMenuItemButton { colorFilter = color } label: {
+                Label {
+                    Text(verbatim: color.title)
+                } icon: {
+                    Image(systemName: colorFilter == color ? "checkmark.circle.fill" : "circle.fill")
+                }
+            }
+        }
     }
 
     private var titlesOnlyChip: some View {
@@ -1170,6 +1206,17 @@ struct SearchScreen: View {
         fieldFocused = false
     }
 
+    /// Save search: asks for the smart folder's name, the words or what the filters make.
+    private func beginSave() {
+        saveSearchName = trimmed.isEmpty
+            ? SavedSearchQuery.summary(for: SavedSearchQuery.entry(
+                name: "", query: trimmed, kind: kind, folder: folderFilter, tag: tagFilter,
+                date: dateFilter, color: colorFilter, titlesOnly: titlesOnly
+            ))
+            : trimmed
+        savingSearch = true
+    }
+
     private func remember() {
         recent = RecentSearches.add(trimmed, to: recent)
         RecentSearches.save(recent)
@@ -1269,6 +1316,101 @@ struct SearchScreen: View {
         outcome = found
         searchedQuery = key
         isSearching = false
+    }
+}
+
+// MARK: Lumen (LumenFlags.search)
+
+extension SearchScreen {
+    /// The Lumen place: the same search, filters and actions as the classic page, drawn by `LumenSearchPage`.
+    private var lumenPage: some View {
+        LumenSearchPage(query: $query, kind: $kind, source: $tab, scope: $libraryScope, focus: $fieldFocused,
+                        state: lumenState, actions: lumenActions) {
+            lumenFilters
+        }
+        .modifier(LumenSearchTitle())
+    }
+
+    private var lumenState: LumenSearchState {
+        let term = trimmed.isEmpty ? effectiveQuery : trimmed
+        return LumenSearchState(
+            hasActiveSearch: hasActiveSearch,
+            isSettled: !isSearching && searchedQuery == searchKey,
+            resultKey: searchedQuery + "|" + tab.rawValue,
+            shownHits: shownScopedHits,
+            allHits: filteredHits,
+            query: trimmed,
+            term: term.isEmpty ? searchKey : term,
+            hasFilters: filterSet.hasAnyFilter,
+            scope: libraryScope,
+            pendingText: pendingPages > 0
+                ? SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", pendingPages)
+                    + (pausedReason.map { " " + $0 } ?? "")
+                : nil,
+            showsLockedNotebooks: queue.closedNotebooks > 0,
+            showsLockedLibraries: outcome.skippedLockedLibraries > 0,
+            recent: recent,
+            saved: store.savedSearches
+        )
+    }
+
+    private var lumenActions: LumenSearchActions {
+        LumenSearchActions(
+            submit: remember,
+            open: open,
+            save: beginSave,
+            clearFilters: {
+                kind = .all
+                folderFilter = nil
+                tagFilter = nil
+                dateFilter = .any
+                colorFilter = nil
+                titlesOnly = false
+            },
+            applySaved: applySavedSearch,
+            renameSaved: { saved in
+                renameSavedSearchName = saved.name
+                renamingSavedSearch = saved
+            },
+            deleteSaved: { saved in store.deleteSavedSearch(id: saved.id) },
+            removeRecent: { item in
+                recent.removeAll { $0 == item }
+                RecentSearches.save(recent)
+            },
+            clearRecent: {
+                recent = []
+                RecentSearches.save(recent)
+            }
+        )
+    }
+
+    /// The filter chips (filter-menu-chip): which libraries, folder, tag, date and color with the classic menus, and
+    /// Titles only.
+    @ViewBuilder
+    private var lumenFilters: some View {
+        let clear = Text(verbatim: LumenSearchStrings.tr("Clear filter"))
+        InkFilterMenuChip(Text(verbatim: libraryScope.title), value: nil, clearLabel: clear, onClear: {}) {
+            ForEach(SearchLibraryScope.allCases) { item in
+                InkMenuItemButton { libraryScope = item } label: {
+                    Label(item.title, systemImage: libraryScope == item ? "checkmark" : "books.vertical")
+                }
+            }
+        }
+        .accessibilityIdentifier("search.scope")
+        InkFilterMenuChip(Text(search: "Folder"), value: folderFilter.map { Text(verbatim: LibraryPath.lastComponent($0)) },
+                          clearLabel: clear, onClear: { folderFilter = nil }) { folderMenuItems }
+            .accessibilityIdentifier("search.filter.folderMenu")
+        InkFilterMenuChip(Text(search: "Tag"), value: tagFilter.map { Text(verbatim: "#" + TagActions.clean($0)) },
+                          clearLabel: clear, onClear: { tagFilter = nil }) { tagMenuItems }
+            .accessibilityIdentifier("search.filter.tagMenu")
+        InkFilterMenuChip(Text(search: "Date"), value: dateFilter.isActive ? Text(verbatim: dateFilter.title) : nil,
+                          clearLabel: clear, onClear: { dateFilter = .any }) { dateMenuItems }
+            .accessibilityIdentifier("search.filter.dateMenu")
+        InkFilterMenuChip(Text(search: "Color"), value: colorFilter.map { Text(verbatim: $0.title) },
+                          clearLabel: clear, onClear: { colorFilter = nil }) { colorMenuItems }
+            .accessibilityIdentifier("search.filter.colorMenu")
+        InkChip(Text(search: "Titles only"), isOn: $titlesOnly)
+            .accessibilityIdentifier("search.filter.titlesOnly")
     }
 }
 

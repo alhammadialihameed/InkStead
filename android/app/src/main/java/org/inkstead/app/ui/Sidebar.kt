@@ -182,7 +182,7 @@ fun ColumnScope.Sidebar(
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))
         // Tags is one of the places outside the first Lumen release: under the Lumen shell it shows with the others.
-        if (extraPlaces) {
+        if (org.inkstead.app.lumen.shell.LumenShell.showsTags(lumen, extraPlaces)) {
             SidebarItem(SidebarDestination.Tags, place, onPlace)
             TagTree(tags, place, onPlace)
         }

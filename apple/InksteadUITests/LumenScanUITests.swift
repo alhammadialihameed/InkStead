@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// Scan in Lumen (`-lumen.scan`, Debug builds) with the sample pages (`-scan.samples`): Review scan with its page
+/// tools, then the save sheet with its three choices, and the scan saved as a new PDF, as before.
+final class LumenScanUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    func testReviewAndSaveAScanInLumen() throws {
+        let app = LumenScan.open()
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        XCTAssertEqual(save.label, "Save 3 pages")
+        XCTAssertTrue(app.buttons["scan.rotate"].firstMatch.exists, "no page tools")
+        app.buttons["scan.filter.greyscale"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected, "the filter did not change")
+        save.tap()
+        for choice in ["pdf", "notebook", "attachment"] {
+            XCTAssertTrue(app.buttons["scan.save.\(choice)"].firstMatch.waitForExistence(timeout: 5), "no \(choice) choice")
+        }
+        app.buttons["scan.save.pdf"].firstMatch.tap()
+        let go = app.buttons["scan.save.go"].firstMatch
+        XCTAssertTrue(go.exists, "no Save")
+        go.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "the PDF did not open")
+    }
+}
+
+enum LumenScan {
+    /// New › Scan document with the sample pages, Scan in Lumen.
+    @MainActor
+    static func open(language: String = "en", extra: [String] = [], landscape: Bool = true) -> XCUIApplication {
+        if landscape, UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples", "-lumen.scan"] + extra + UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        let new = app.buttons["library.new"].firstMatch
+        if !PhoneLibrary.usesTabletShell(app), !new.waitForExistence(timeout: 2) {
+            PhoneLibrary.showNotes(app)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+            XCTAssertTrue(new.waitForExistence(timeout: 10), "no New in All notes")
+        }
+        LibraryTestSteps.newItem(app, "new.scan").tap()
+        return app
+    }
+}
+
+/// Review pictures of Scan in Lumen: Review scan with the page tools, and the save sheet. Runs only when
+/// SCREENSHOT_DIR is set; SCREENSHOT_THEME and SCREENSHOT_LANGUAGE choose the look and name the files.
+final class LumenScanShotsUITests: XCTestCase {
+    private var outputDir: URL!
+    private var theme = "light"
+    private var language = "en"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        guard let dir = environment["SCREENSHOT_DIR"], !dir.isEmpty else {
+            throw XCTSkip("SCREENSHOT_DIR is not set: review pictures only")
+        }
+        outputDir = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+        theme = environment["SCREENSHOT_THEME"] ?? "light"
+        language = environment["SCREENSHOT_LANGUAGE"] ?? "en"
+    }
+
+    @MainActor
+    func testCaptureScan() throws {
+        let app = LumenScan.open(language: language, extra: ["-ui.theme", theme])
+        // Portrait for the picture: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
+        for turn in [UIDeviceOrientation.landscapeRight, .landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = turn
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1.5)
+        try capture("review", app)
+        save.tap()
+        XCTAssertTrue(app.buttons["scan.save.pdf"].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        try capture("save", app)
+    }
+
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) throws {
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-scan-\(name).png")
+        try app.screenshot().pngRepresentation.write(to: file)
+    }
+}

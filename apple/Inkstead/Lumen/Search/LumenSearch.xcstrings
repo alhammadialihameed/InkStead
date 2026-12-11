@@ -1,0 +1,33 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Clear filter" : {
+      "comment" : "VoiceOver label of the × on a set filter chip in Search.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مسح عامل التصفية" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear filter" } },
+        "nl" : { "stringUnit" : { "state" : "translated", "value" : "Filter wissen" } }
+      }
+    },
+    "Found in" : {
+      "comment" : "VoiceOver label of the row of source tabs above the search results (All, Handwriting, Audio, PDF, Typed, Scans).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "عُثر عليه في" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Found in" } },
+        "nl" : { "stringUnit" : { "state" : "translated", "value" : "Gevonden in" } }
+      }
+    },
+    "Show only" : {
+      "comment" : "VoiceOver label of the row of kind chips in Search (All, Notes, Notebooks, Files).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إظهار فقط" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show only" } },
+        "nl" : { "stringUnit" : { "state" : "translated", "value" : "Alleen tonen" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
