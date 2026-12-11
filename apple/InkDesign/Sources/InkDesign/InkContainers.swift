@@ -255,7 +255,10 @@ public extension View {
 
 /// Whether a theme needs the drawn edge the system's material would otherwise give.
 func inkNeedsEdge(_ colors: Tokens.Color) -> Bool {
-    [Tokens.hcLight, Tokens.hcDark, Tokens.eink].contains { $0.surface == colors.surface && $0.onSurface == colors.onSurface }
+    // Lumen gives the high-contrast themes the same surface and text as light and dark; their outline is what differs.
+    [Tokens.hcLight, Tokens.hcDark, Tokens.eink].contains {
+        $0.surface == colors.surface && $0.onSurface == colors.onSurface && $0.outline == colors.outline
+    }
 }
 
 private struct InkPopoverPresenter<Panel: View>: ViewModifier {

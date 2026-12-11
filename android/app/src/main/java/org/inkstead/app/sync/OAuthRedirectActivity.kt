@@ -28,7 +28,7 @@ class OAuthRedirectActivity : Activity() {
     private fun handle(intent: Intent?) {
         val url = intent?.data?.toString()
         // A OneNote sign-in goes to the import sheet, the others to sync.
-        if (!OneNoteRedirects.deliver(url)) OAuthRedirects.deliver(url)
+        routeOAuthRedirect(url)
         startActivity(
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )

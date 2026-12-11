@@ -80,8 +80,8 @@ pub enum CrashEndpointKind {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct CrashEndpoint {
     pub kind: CrashEndpointKind,
-    /// The email address or the DSN; empty for the Inkstead server, and
-    /// for email to the Inkstead address.
+    /// The email address or the DSN; empty for the Inkstead server, or for
+    /// email using the build's `INKSTEAD_CRASH_EMAIL` when set.
     pub address: String,
 }
 
@@ -190,12 +190,13 @@ pub fn crash_has_built_in_server() -> bool {
     !crash::BUILT_IN_DSN.is_empty()
 }
 
-/// Whether a custom address is a valid DSN.
+/// Whether the endpoint has a valid destination (a valid DSN for a custom
+/// server, or a configured email address containing `@`).
 #[uniffi::export]
 pub fn crash_endpoint_valid(endpoint: CrashEndpoint) -> bool {
     match endpoint.core() {
         crash::Endpoint::Custom(d) => crash::Dsn::parse(&d).is_ok(),
-        crash::Endpoint::Email(a) => a.is_empty() || a.contains('@'),
+        e @ crash::Endpoint::Email(_) => e.email().is_some_and(|a| a.contains('@')),
         crash::Endpoint::Inkstead => true,
     }
 }
@@ -379,6 +380,18 @@ mod tests {
             kind: CrashEndpointKind::Custom,
             address: "nope".into()
         }));
+        assert!(crash_endpoint_valid(e.clone()));
+        assert!(!crash_endpoint_valid(CrashEndpoint {
+            kind: CrashEndpointKind::Email,
+            address: "nobody".into()
+        }));
+        assert_eq!(
+            crash_endpoint_valid(CrashEndpoint {
+                kind: CrashEndpointKind::Email,
+                address: String::new(),
+            }),
+            crash::BUILT_IN_EMAIL.trim().contains('@')
+        );
         assert_eq!(crash_setting_key(), "privacy.crashReports");
 
         let dir = tempfile::tempdir().unwrap();
@@ -411,6 +424,30 @@ mod tests {
                 .unwrap()
                 .contains("NullPointerException")
         );
+        if crash::BUILT_IN_EMAIL.trim().is_empty() {
+            assert!(
+                reports
+                    .email(
+                        id.clone(),
+                        CrashEndpoint {
+                            kind: CrashEndpointKind::Email,
+                            address: String::new(),
+                        },
+                    )
+                    .is_err()
+            );
+            assert!(
+                reports
+                    .email(
+                        id.clone(),
+                        CrashEndpoint {
+                            kind: CrashEndpointKind::Inkstead,
+                            address: String::new(),
+                        },
+                    )
+                    .is_err()
+            );
+        }
         assert!(
             reports
                 .email(id.clone(), e)

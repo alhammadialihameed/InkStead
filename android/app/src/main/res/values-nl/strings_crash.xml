@@ -25,7 +25,7 @@
     <string name="crash_dest_inkstead">Crashserver van Inkstead</string>
     <string name="crash_dest_email">E-mail</string>
     <string name="crash_dest_custom">Mijn eigen server (GlitchTip of Sentry)</string>
-    <string name="crash_email_hint">E-mailadres (leeg: Inkstead)</string>
+    <string name="crash_email_hint">E-mailadres</string>
     <string name="crash_dsn_hint">DSN, zoals https://sleutel@crash.example.org/1</string>
     <string name="crash_invalid">Dat adres lijkt niet te kloppen.</string>
     <string name="crash_saved_reports">Bewaarde rapporten</string>

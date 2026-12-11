@@ -102,7 +102,13 @@ fn a_report_has_no_content_no_file_names_and_no_identifiers() {
     assert_clean(&view, &m);
     let r = store.report(&id).unwrap();
     assert_clean(&String::from_utf8(send::envelope(&r)).unwrap(), &m);
-    assert_clean(&store.email(&id, &Endpoint::Inkstead).unwrap().body, &m);
+    assert_clean(
+        &store
+            .email(&id, &Endpoint::Email("crashes@example.test".into()))
+            .unwrap()
+            .body,
+        &m,
+    );
     let file = std::fs::read_to_string(store.dir().join(format!("{id}.json"))).unwrap();
     assert_clean(&file, &m);
     // The code frame keeps its place; the address stays for symbolication.
@@ -197,12 +203,21 @@ fn settings_default_to_ask_and_the_inkstead_server() {
     assert_eq!(Endpoint::parse(None), Endpoint::Inkstead);
     assert_eq!(
         Endpoint::parse(Some("email")).email().as_deref(),
-        Some(BUILT_IN_EMAIL)
+        if BUILT_IN_EMAIL.trim().is_empty() {
+            None
+        } else {
+            Some(BUILT_IN_EMAIL.trim())
+        }
+    );
+    assert_eq!(
+        Endpoint::parse(Some("mailto:")),
+        Endpoint::Email(String::new())
     );
     let custom = Endpoint::parse(Some("https://k@crash.example.org/3"));
     assert_eq!(Endpoint::parse(Some(&custom.to_value())), custom);
     let mail = Endpoint::Email("me@example.org".into());
     assert_eq!(Endpoint::parse(Some(&mail.to_value())), mail);
+    assert_eq!(mail.email().as_deref(), Some("me@example.org"));
     assert_eq!(SETTING_KEY, "privacy.crashReports");
     assert_eq!(ENDPOINT_KEY, "privacy.crashReports.endpoint");
 }
@@ -495,12 +510,91 @@ fn a_failed_send_keeps_the_report_and_email_has_it() {
             .is_err()
     );
     assert_eq!(store.reports().len(), 1);
-    let mail = store.email(&id, &Endpoint::Email(String::new())).unwrap();
-    assert_eq!(mail.to, BUILT_IN_EMAIL);
+    if BUILT_IN_EMAIL.trim().is_empty() {
+        assert!(store.email(&id, &Endpoint::Email(String::new())).is_err());
+        assert!(store.email(&id, &Endpoint::Inkstead).is_err());
+    } else {
+        let built_in = store.email(&id, &Endpoint::Email(String::new())).unwrap();
+        assert_eq!(built_in.to, BUILT_IN_EMAIL.trim());
+    }
+    let mail = store
+        .email(&id, &Endpoint::Email("me@example.org".into()))
+        .unwrap();
+    assert_eq!(mail.to, "me@example.org");
     assert!(mail.body.contains("SIGABRT"));
     assert!(
         mail.mailto_url()
-            .starts_with(&format!("mailto:{BUILT_IN_EMAIL}?subject=Inkstead%20crash"))
+            .starts_with("mailto:me@example.org?subject=Inkstead%20crash")
+    );
+}
+
+#[test]
+fn unconfigured_email_never_targets_a_third_party() {
+    let (_dir, store) = store();
+    let id = store
+        .record("signal", "SIGABRT", "", &[], &context(), 10, true, false)
+        .unwrap();
+
+    // Without INKSTEAD_CRASH_EMAIL, no hardcoded recipient exists.
+    if option_env!("INKSTEAD_CRASH_EMAIL").is_none() {
+        assert!(BUILT_IN_EMAIL.is_empty());
+        assert!(Endpoint::parse(Some("email")).email().is_none());
+        assert!(Endpoint::parse(Some("mailto:")).email().is_none());
+        assert!(Endpoint::parse(Some("mailto:   ")).email().is_none());
+        assert!(Endpoint::Email("   ".into()).email().is_none());
+        for endpoint in [
+            Endpoint::Inkstead,
+            Endpoint::Email(String::new()),
+            Endpoint::Email("   ".into()),
+            Endpoint::Custom("https://k@crash.example.org/3".into()),
+        ] {
+            assert!(
+                matches!(
+                    store.email(&id, &endpoint),
+                    Err(crate::Error::InvalidArgument(_))
+                ),
+                "expected error for {endpoint:?}"
+            );
+        }
+        assert_eq!(store.reports().len(), 1);
+    }
+
+    // Explicit recipient works even without INKSTEAD_CRASH_EMAIL.
+    let explicit = store
+        .email(&id, &Endpoint::Email("  me@example.org  ".into()))
+        .unwrap();
+    assert_eq!(explicit.to, "me@example.org");
+    assert!(
+        explicit
+            .mailto_url()
+            .starts_with("mailto:me@example.org?subject=Inkstead%20crash")
+    );
+
+    // Resolution rules for both unset and build-configured INKSTEAD_CRASH_EMAIL.
+    assert_eq!(
+        email_for_built_in(&Endpoint::Email(String::new()), ""),
+        None
+    );
+    assert_eq!(
+        email_for_built_in(&Endpoint::Email("  ".into()), "  "),
+        None
+    );
+    assert_eq!(email_for_built_in(&Endpoint::Inkstead, ""), None);
+    assert_eq!(
+        email_for_built_in(&Endpoint::Email(String::new()), "reports@example.test").as_deref(),
+        Some("reports@example.test")
+    );
+    assert_eq!(
+        email_for_built_in(&Endpoint::Inkstead, "  reports@example.test  ").as_deref(),
+        Some("reports@example.test")
+    );
+    assert_eq!(
+        email_for_built_in(
+            &Endpoint::Email("me@example.org".into()),
+            "reports@example.test"
+        )
+        .as_deref(),
+        Some("me@example.org")
     );
 }
 

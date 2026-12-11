@@ -12,15 +12,17 @@ Kept by each app on its own device (never synced):
 | Key | Values | Default |
 |---|---|---|
 | `privacy.crashReports` | `never`, `ask`, `always` | `ask` |
-| `privacy.crashReports.endpoint` | `inkstead`, `mailto:<address>` (empty address: `crashes@inkstead.app`), or a DSN `https://<key>@<host>/<project>` | `inkstead` |
+| `privacy.crashReports.endpoint` | `inkstead`, `mailto:<address>` (empty address uses the build's `INKSTEAD_CRASH_EMAIL`, if set), or a DSN `https://<key>@<host>/<project>` | `inkstead` |
 
 Anything unknown reads as `ask` and `inkstead`, so a damaged value never
 sends on its own. With `ask`, a report goes only after a tap on Send. With
 `always` and email, the app still asks, since the mail app has to open.
 
-The Inkstead server's DSN and the email address come from the build
-(`INKSTEAD_CRASH_DSN`, `INKSTEAD_CRASH_EMAIL`). Development builds have no
-DSN: Send then needs email or a custom server.
+The Inkstead server's DSN and the default email address come from the build
+(`INKSTEAD_CRASH_DSN`, `INKSTEAD_CRASH_EMAIL`). Neither has a hardcoded
+fallback: when `INKSTEAD_CRASH_DSN` is unset, Send needs an email address
+or a custom server; when `INKSTEAD_CRASH_EMAIL` is unset, email requires an
+explicit `mailto:<address>` recipient.
 
 ## The folder
 

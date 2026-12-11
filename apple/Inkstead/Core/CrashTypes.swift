@@ -73,13 +73,23 @@ struct CrashEndpoint: Equatable {
         }
     }
 
-    /// A DSN for a custom server (`https://key@host/project`); an address,
-    /// or none, by email.
+    /// Whether the endpoint has a valid destination: a DSN for a custom
+    /// server (`https://key@host/project`), an explicit email address, or
+    /// the build's `INKSTEAD_CRASH_EMAIL` when the core reports one.
     var isValid: Bool {
+        isValid(using: CrashCore.endpointValid)
+    }
+
+    func isValid(using validator: (CrashEndpoint) -> Bool?) -> Bool {
+        if let valid = validator(self) { return valid }
+        return fallbackIsValid
+    }
+
+    var fallbackIsValid: Bool {
         let a = address.trimmingCharacters(in: .whitespaces)
         switch kind {
         case .inkstead: return true
-        case .email: return a.isEmpty || a.contains("@")
+        case .email: return a.contains("@")
         case .custom:
             return a.range(of: #"^https?://[^@/\s]+@[^/\s]+(/[^\s]*)?/[A-Za-z0-9]+/?$"#, options: .regularExpression) != nil
         }

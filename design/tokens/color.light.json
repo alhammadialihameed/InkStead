@@ -43,7 +43,7 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#6a6a6f",
+      "$value": "#5b5b5f",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
@@ -53,7 +53,7 @@
     },
     "accent": {
       "$type": "color",
-      "$value": "#1f5eff",
+      "$value": "#1d57ed",
       "$description": "Current selection, the primary action and links. Never decoration."
     },
     "on-accent": {
@@ -103,7 +103,7 @@
     },
     "danger": {
       "$type": "color",
-      "$value": "#d70015",
+      "$value": "#c60013",
       "$description": "Destructive actions and error text, always with an icon or a word."
     },
     "on-danger": {
