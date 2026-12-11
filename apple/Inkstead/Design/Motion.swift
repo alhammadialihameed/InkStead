@@ -210,6 +210,12 @@ extension View {
         modifier(InkRollingCount(value: value))
     }
 
+    /// Lumen's count roll: the digits roll with `quick`; with Reduce Motion the new number fades in (reduced-fade,
+    /// 160 ms) and in e-ink mode it just changes.
+    func inkRollingCount(_ value: Int, lumen: Bool) -> some View {
+        modifier(InkRollingCount(value: value, lumen: lumen))
+    }
+
     /// Something landing when it first appears, with a spring of its own,
     /// such as the streak after the last card of a session (spring-bouncy):
     /// it fades in and grows from scale-enter.
@@ -225,9 +231,23 @@ extension View {
 
 private struct InkRollingCount: ViewModifier {
     let value: Int
+    var lumen = false
 
     func body(content: Content) -> some View {
-        if InkMotion.isOff || InkMotion.isReduced {
+        if lumen {
+            switch InkMotion.lumenMode {
+            case .full:
+                content
+                    .contentTransition(.numericText(value: Double(value)))
+                    .animation(InkMotion.lumen(LumenMotion.countRoll), value: value)
+            case .reduced:
+                content
+                    .contentTransition(.opacity)
+                    .animation(InkMotion.lumen(LumenMotion.countRoll), value: value)
+            case .off:
+                content
+            }
+        } else if InkMotion.isOff || InkMotion.isReduced {
             content
         } else {
             content
@@ -370,6 +390,153 @@ extension InkMotion {
         change()
         for cover in covers {
             animate(Tokens.Motion.themeSwitch, { cover.alpha = 0 }, completion: { cover.removeFromSuperview() })
+        }
+    }
+}
+
+// MARK: Lumen motions (design/tokens/motion.json: quick, standard, emphasized, fade, breathe)
+
+// The Lumen screens move only through these, on top of the rules in InkDesign's LumenMotion. Each one fades in
+// reduced-fade (160 ms) or jumps with Reduce Motion, and shows at once in e-ink mode.
+
+extension InkMotion {
+    /// How Lumen moves now: fully, with Reduce Motion, or not at all in e-ink mode.
+    static var lumenMode: LumenMotionMode { LumenMotionMode(reduced: isReduced, eink: isOff) }
+
+    /// A Lumen motion token's animation now; nil when the change shows at once or the loop holds still.
+    static func lumen(_ token: Tokens.Motion.Token) -> Animation? {
+        LumenMotion.animation(token, lumenMode)
+    }
+}
+
+/// `withAnimation` for a Lumen motion token.
+@discardableResult
+func withLumenAnimation<Result>(_ token: Tokens.Motion.Token, _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(InkMotion.lumen(token), body)
+}
+
+extension View {
+    /// Text swap: the text crossfades into its next value with `fade`.
+    func lumenTextSwap<V: Equatable>(_ value: V) -> some View {
+        modifier(LumenTextSwap(value: value))
+    }
+
+    /// Page-number roll: the number slides up when paging forward and down when paging back, mirrored right to left,
+    /// with `quick` (180 ms). Put it on the Text that shows `page`.
+    func lumenPageRoll(_ page: Int, forward: Bool) -> some View {
+        modifier(LumenPageRoll(page: page, forward: forward))
+    }
+
+    /// Stagger: item `index` of a list that is `shown` arrives 40 ms after the one before it, up to the sixth.
+    func lumenStagger(_ index: Int, shown: Bool) -> some View {
+        modifier(LumenStagger(index: index, shown: shown))
+    }
+
+    /// Reveal: from a blur to sharp once `revealed`, with `standard`.
+    func lumenReveal(_ revealed: Bool) -> some View {
+        modifier(LumenReveal(revealed: revealed))
+    }
+
+    /// Strike: a line through the view, drawn from where reading starts, once `struck`.
+    func lumenStrike(_ struck: Bool, color: Color) -> some View {
+        modifier(LumenStrike(struck: struck, color: color))
+    }
+
+    /// Breathe: the view's strength breathes between 0.55 and 0.85 while `isLive`, and holds still at its middle
+    /// otherwise, with Reduce Motion and in e-ink mode.
+    func lumenBreathe(isLive: Bool) -> some View {
+        modifier(LumenBreathe(isLive: isLive))
+    }
+
+    /// The Lumen toast stack, whose front toast also waits while the pen is down (rule 4).
+    func inkToastStack(_ queue: LumenToastQueue) -> some View {
+        lumenToastStack(queue) { await InkMotion.penLifted() }
+    }
+}
+
+extension AnyTransition {
+    /// Toast-stack rise: from the bottom edge in 320 ms. Reduce Motion: a crossfade. E-ink: none.
+    static var lumenToastRise: AnyTransition { LumenMotion.toastRise(InkMotion.lumenMode) }
+}
+
+private struct LumenTextSwap<V: Equatable>: ViewModifier {
+    let value: V
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(.opacity)
+            .animation(InkMotion.lumen(LumenMotion.textSwap), value: value)
+    }
+}
+
+private struct LumenPageRoll: ViewModifier {
+    let page: Int
+    let forward: Bool
+
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    func body(content: Content) -> some View {
+        let countsDown = LumenMotion.pageRollCountsDown(forward: forward, rightToLeft: layoutDirection == .rightToLeft)
+        content
+            .contentTransition(InkMotion.lumenMode == .full ? .numericText(countsDown: countsDown) : .opacity)
+            .animation(InkMotion.lumen(LumenMotion.pageRoll), value: page)
+    }
+}
+
+private struct LumenStagger: ViewModifier {
+    let index: Int
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        let mode = InkMotion.lumenMode
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || mode != .full ? 0 : Tokens.Spacing.s2)
+            .animation(InkMotion.lumen(Tokens.Motion.standard)?.delay(LumenMotion.staggerDelay(index, mode)), value: shown)
+    }
+}
+
+private struct LumenReveal: ViewModifier {
+    let revealed: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: LumenMotion.revealBlur(revealed: revealed, InkMotion.lumenMode))
+            .opacity(revealed ? 1 : 0)
+            .animation(InkMotion.lumen(LumenMotion.reveal), value: revealed)
+    }
+}
+
+private struct LumenStrike: ViewModifier {
+    let struck: Bool
+    let color: Color
+
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    func body(content: Content) -> some View {
+        let full = InkMotion.lumenMode == .full
+        content.overlay {
+            Rectangle()
+                .fill(color)
+                .frame(height: 1.5)
+                // Full motion draws the line out from the reading start; Reduce Motion fades the whole line in.
+                .scaleEffect(x: struck || !full ? 1 : 0, y: 1,
+                             anchor: LumenMotion.strikeAnchor(rightToLeft: layoutDirection == .rightToLeft))
+                .opacity(struck ? 1 : 0)
+                .animation(InkMotion.lumen(LumenMotion.strike), value: struck)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct LumenBreathe: ViewModifier {
+    let isLive: Bool
+
+    func body(content: Content) -> some View {
+        let mode = InkMotion.lumenMode
+        let breathes = isLive && mode == .full
+        TimelineView(.animation(minimumInterval: nil, paused: !breathes)) { context in
+            content.opacity(LumenMotion.breatheLevel(at: context.date.timeIntervalSinceReferenceDate, isLive: breathes, mode))
         }
     }
 }
