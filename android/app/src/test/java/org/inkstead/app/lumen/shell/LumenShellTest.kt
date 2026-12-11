@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.shell
 
 import org.inkstead.app.knowledge.KnowledgeRoutes
+import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.Place
 import org.inkstead.app.ui.WidthClass
@@ -124,5 +125,24 @@ class LumenShellTest {
         assertTrue(LumenShell.showsTags(lumen = false, extraPlaces = false))
         assertFalse(LumenShell.showsTags(lumen = true, extraPlaces = false))
         assertTrue(LumenShell.showsTags(lumen = true, extraPlaces = true))
+    }
+
+    @Test
+    fun theBarLeavesOutTheTitleOfAPlaceThatDrawsItsOwn() {
+        val none: (LumenArea) -> Boolean = { false }
+        val all: (LumenArea) -> Boolean = { true }
+        // The Notes home always draws "Notes" large.
+        assertTrue(LumenShell.ownsTitle(Place.Home, none))
+        for (place in listOf(Place.AllNotes, Place.Folder("a"), LumenShell.TODAY, Place.Search)) {
+            assertFalse(place.toString(), LumenShell.ownsTitle(place, none))
+            assertTrue(place.toString(), LumenShell.ownsTitle(place, all))
+        }
+        // Only its own area takes the title out of the bar.
+        assertTrue(LumenShell.ownsTitle(LumenShell.TODAY) { it == LumenArea.Today })
+        assertFalse(LumenShell.ownsTitle(Place.AllNotes) { it == LumenArea.Today })
+        // Places with no large title of their own keep it in the bar.
+        for (place in listOf(Place.Recent, Place.Pinned, Place.Trash, Place.Tags, Place.Tag("x"), Place.Tasks)) {
+            assertFalse(place.toString(), LumenShell.ownsTitle(place, all))
+        }
     }
 }

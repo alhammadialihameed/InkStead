@@ -279,7 +279,7 @@ fun LumenDrawerRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LumenTopBar(
-    title: String,
+    title: String?,
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -288,7 +288,11 @@ fun LumenTopBar(
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = {
+            if (title != null) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("barTitle"))
+            }
+        },
         navigationIcon = {
             if (onBack != null) {
                 // Mirrors itself in right-to-left (autoMirrored drawable).

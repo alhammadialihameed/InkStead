@@ -10,13 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
@@ -88,6 +93,7 @@ fun LumenFrame(
             root = root,
             extraPlaces = extraPlaces,
             title = { placeTitle(it) },
+            ownsTitle = { p -> LumenShell.ownsTitle(p) { settings.lumen.isOn(it) } },
             placeContent = placeContent,
             overlays = overlays,
             home = home,
@@ -106,7 +112,7 @@ fun LumenFrame(
             place = place,
             root = root,
             extraPlaces = extraPlaces,
-            title = placeTitle(place),
+            title = placeTitle(place).takeUnless { LumenShell.ownsTitle(place) { settings.lumen.isOn(it) } },
             sidebar = sidebar,
             placeContent = placeContent,
             overlays = overlays,
@@ -160,6 +166,7 @@ fun LumenPhoneFrame(
     root: Place,
     extraPlaces: Boolean,
     title: @Composable (Place) -> String,
+    ownsTitle: (Place) -> Boolean,
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
     home: @Composable (toVoice: () -> Unit) -> Unit,
@@ -209,8 +216,13 @@ fun LumenPhoneFrame(
             // While the library selects, its own toolbar takes the bar's place (`f1_select_phone`).
             if (!atHome && !PhoneBars.selecting) {
                 val notes = selected == LumenTab.Notes
+                val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
                 LumenTopBar(
-                    title = if (notes) title(notesPlace) else stringResource(selected.label),
+                    title = when {
+                        ownsTitle(barPlace) -> null
+                        notes -> title(notesPlace)
+                        else -> stringResource(selected.label)
+                    },
                     onBack = if (notes) ({ onPlace(LumenShell.up(notesPlace, root)) }) else null,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
@@ -285,7 +297,7 @@ fun LumenTabletFrame(
     place: Place,
     root: Place,
     extraPlaces: Boolean,
-    title: String,
+    title: String?,
     sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
@@ -334,6 +346,8 @@ fun LumenTabletFrame(
                     .width(LumenShellSize.drawer)
                     .fillMaxHeight()
                     .background(ink.surfaceGrouped)
+                    // The rail and the modal sheet keep clear of the system bars themselves; this column does not.
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
                     .testTag("sidebar"),
             ) { sidebar {} }
             main(Modifier.weight(1f))

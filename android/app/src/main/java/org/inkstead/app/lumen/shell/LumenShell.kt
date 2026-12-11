@@ -5,6 +5,7 @@ package org.inkstead.app.lumen.shell
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
+import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.R
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.library.LibraryPaths
@@ -76,6 +77,20 @@ object LumenShell {
     /** The rail's places: Today, Notes and Search, then the extra places when they show. */
     fun railTabs(extraPlaces: Boolean): List<LumenTab> =
         LumenTab.entries.filter { extraPlaces || !it.extra }
+
+    /**
+     * Whether [place] draws its own large title, so the shell's top app bar leaves the title out and it never shows
+     * twice: the Notes home, and with their Lumen areas on ([on]) the library's folders and All notes, Today and Search.
+     * The large title stays with the place as it scrolls; it does not move into the bar. Places say nothing about it
+     * themselves: this is the one list.
+     */
+    fun ownsTitle(place: Place, on: (LumenArea) -> Boolean): Boolean = when {
+        place == Place.Home -> true
+        place is Place.Folder -> on(LumenArea.Library)
+        place == TODAY -> on(LumenArea.Today)
+        place == Place.Search -> on(LumenArea.Search)
+        else -> false
+    }
 
     /** Tags sit with the extra places in the Lumen sidebar, as on Apple; Trash always shows. */
     fun showsTags(lumen: Boolean, extraPlaces: Boolean): Boolean = !lumen || extraPlaces

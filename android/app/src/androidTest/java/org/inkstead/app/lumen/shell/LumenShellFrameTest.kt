@@ -38,9 +38,10 @@ class LumenShellFrameTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    private fun frame(layout: AppLayout, shell: Boolean) {
+    private fun frame(layout: AppLayout, shell: Boolean, vararg also: LumenArea) {
         val settings = AppSettings.inMemory()
         settings.lumen.set(LumenArea.Shell, shell)
+        also.forEach { settings.lumen.set(it, true) }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme { AppFrame(layout) { version } }
@@ -84,6 +85,25 @@ class LumenShellFrameTest {
         compose.onNodeWithTag("tab-Today").performClick()
         waitForTag("todaySettings")
         compose.onNodeWithTag("todaySettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBarKeepsTheTitleOfAPlaceWithoutItsOwn() {
+        // The old Today has its title only in the bar.
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Today").performClick()
+        waitForTag("barTitle")
+    }
+
+    @Test
+    fun theBarLeavesOutATitleThePlaceDrawsItself() {
+        // The Lumen Today draws "Today" large, so the bar has no title (LumenShell.ownsTitle).
+        frame(AppLayout.BottomBar, shell = true, LumenArea.Today)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Today").performClick()
+        waitForTag("todaySettings")
+        none("barTitle")
     }
 
     @Test
