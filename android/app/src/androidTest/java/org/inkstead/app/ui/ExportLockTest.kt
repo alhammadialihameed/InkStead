@@ -3,6 +3,7 @@
 package org.inkstead.app.ui
 
 import android.app.KeyguardManager
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.SystemClock
@@ -53,7 +54,8 @@ import java.util.zip.ZipFile
 /**
  * Exports and the app lock, with the real lock screen ([AppLockGate]), the real app frame and the real .zip. The export
  * is held right before it ends, so the test decides when it locks. The share sheet is replaced: nothing leaves the test.
- * The tests turn the screen off and on and press Home, but never change the device's lock setting.
+ * The tests turn the screen off and on and press Home. They never set a PIN, pattern or password; only
+ * [theDeviceIsLockedWhenTheExportEnds] turns on the lock screen without one (swipe), and puts the setting back.
  *
  * To run it on the code before the check, a throwaway copy needs only [ContentFragmentActivity] with its manifest. There,
  * the tests that lock before the export ends must fail because the files were shared.
@@ -162,6 +164,7 @@ class ExportLockTest {
     fun putBack() {
         goOn.countDown()
         runCatching { screenOn() }
+        if (lockScreenWasOff) runCatching { shell("locksettings set-disabled true") }
         locked.forEach { it.setWritable(true) }
         runCatching { unlock() }
         onMain { lock.save(settings) }
@@ -177,6 +180,21 @@ class ExportLockTest {
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
+
+    /** Whether [lockScreenOn] turned on the lock screen, which was off, so it's turned off again. */
+    private var lockScreenWasOff = false
+
+    /**
+     * The lock screen without a PIN, pattern or password (swipe), as on a device whose screen lock is "Swipe". Emulators
+     * are often set up with it off, and then the device never locks. Without a credential the device stays not secure,
+     * so the system's own prompt never comes up over the app lock.
+     */
+    private fun lockScreenOn() {
+        if (shell("locksettings get-disabled").trim() != "true") return
+        lockScreenWasOff = true
+        shell("locksettings set-disabled false")
+        assertFalse("only the lock screen, without a credential", keyguard.isDeviceSecure)
+    }
 
     /** Folders that were made read-only, so files can't be moved out of them or deleted. */
     private val locked = ArrayList<File>()
@@ -244,6 +262,18 @@ class ExportLockTest {
         scenario.moveToState(Lifecycle.State.RESUMED)
     }
 
+    /**
+     * As tapping Inkstead in the launcher or Recents after Home. ActivityScenario only brings its activity back from
+     * the state it moved it to itself; behind the launcher it waits until it gives up.
+     */
+    private fun comeBackFromHome() {
+        context.startActivity(
+            Intent(context, ContentFragmentActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+        )
+        comeBack()
+    }
+
     private fun unlock() {
         val end = SystemClock.uptimeMillis() + 10_000
         while (lock.locked) {
@@ -261,10 +291,13 @@ class ExportLockTest {
 
     private fun newIn(root: File, before: Set<String>) = root.list().orEmpty().toSet() - before
 
-    /** Nothing opened or shows, and the files are only in private storage. */
-    private fun assertItWaits() {
+    /**
+     * Nothing opened or shows, and the files are only in private storage. With [onScreen] false the window is in the
+     * background: there is nothing on screen to ask from, and Compose has nothing to look at.
+     */
+    private fun assertItWaits(onScreen: Boolean = true) {
         assertEquals("nothing may be shared", 0, shared.size)
-        assertFalse("nothing may be asked", exists("waitingExport"))
+        if (onScreen) assertFalse("nothing may be asked", exists("waitingExport"))
         assertEquals("nothing may be where other apps can be given it", emptySet<String>(), newIn(sharedRoot, sharedBefore))
         assertEquals("the export must be kept", 1, newIn(waitingRoot, waitingBefore).size)
     }
@@ -330,7 +363,7 @@ class ExportLockTest {
         leave()
         assertFalse("it must be due, not on", lock.locked)
         endExport()
-        assertItWaits()
+        assertItWaits(onScreen = false)
         comeBack()
         compose.waitForTag("appLockScreen")
         SystemClock.sleep(1_500)
@@ -493,7 +526,7 @@ class ExportLockTest {
         SystemClock.sleep(3_000)
         assertTrue("the launcher must be in front", scenario.state != Lifecycle.State.RESUMED)
         assertEquals("nothing may be shared", 0, shared.size)
-        comeBack()
+        comeBackFromHome()
         assertAsks()
         shareIt()
     }
@@ -510,9 +543,10 @@ class ExportLockTest {
         shareIt()
     }
 
-    /** Needs an emulator whose lock screen (without a PIN) is on. This test doesn't turn it on. */
+    /** The device locks (its lock screen, without a PIN) before the export ends. */
     @Test
     fun theDeviceIsLockedWhenTheExportEnds() {
+        lockScreenOn()
         startLibraryExport()
         screenOff()
         shell("input keyevent KEYCODE_WAKEUP")
