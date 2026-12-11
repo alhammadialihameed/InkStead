@@ -12,13 +12,14 @@ struct PDFInfoSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
-    private struct Row: Identifiable {
+    /// A fact of the file; the Lumen inspector's Info tab shows the same rows.
+    struct Row: Identifiable {
         let id: String
         let label: LocalizedStringKey
         let value: String
     }
 
-    private var rows: [Row] {
+    var rows: [Row] {
         var rows: [Row] = []
         let attributes = model.pdf.documentAttributes ?? [:]
         let title = (attributes[PDFDocumentAttribute.titleAttribute] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
