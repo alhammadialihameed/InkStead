@@ -53,7 +53,8 @@ final class MotionTests: XCTestCase {
         // Page-number roll: quick, 180 ms; toast-stack rise: 320 ms.
         XCTAssertEqual(InkMotion.timing(LumenMotion.pageRoll.named).0, 0.18)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.toast).0, 0.32)
-        XCTAssertEqual(LumenToastQueue.hold, 4)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: false), 4)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: true), 10)
     }
 
     func testLumenMotionsAnswerForReduceMotionAndEInk() {

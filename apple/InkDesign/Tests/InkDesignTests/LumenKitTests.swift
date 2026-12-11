@@ -102,7 +102,11 @@ final class LumenKitTests: XCTestCase {
         XCTAssertEqual(undone, [3])
         XCTAssertTrue(queue.toasts.isEmpty, "the front toast leaves with the one behind it")
         XCTAssertEqual(LumenToastQueue.depth, 2)
-        XCTAssertEqual(LumenToastQueue.hold, 4)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: false), 4)
+        XCTAssertEqual(LumenToastQueue.hold(hasAction: true), 10)
+        for hasAction in [false, true] {
+            XCTAssertEqual(LumenToastQueue.hold(hasAction: hasAction), InkToast.hold(hasAction: hasAction), "as long as an InkToast")
+        }
     }
 
     func testTheToastDrawsItsCapsule() throws {

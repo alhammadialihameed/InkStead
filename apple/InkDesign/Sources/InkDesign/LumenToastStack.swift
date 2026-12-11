@@ -5,8 +5,8 @@ import SwiftUI
 // The Toast stack element (design/elements/toast-stack.json): when a toast comes while one is showing, the older one
 // steps back behind it (10 pt up, scale 0.94) and fades, so at most two show and only the front one can be used. Each
 // is the Toast element's content: one sentence and at most one action, usually Undo, as semibold text in
-// accent-inverse (underlined in e-ink, where that is the text color). The front one holds for toast-hold (4 s), then
-// leaves and takes the older one with it. Reduce Motion: no stacking, the new toast crossfades in place. E-ink: at once.
+// accent-inverse (underlined in e-ink, where that is the text color). The front one holds for toast-hold (4 s), 10 s
+// with an action, then leaves and takes the older one with it. Reduce Motion: no stacking, the new toast crossfades in place. E-ink: at once.
 
 /// The toasts on screen, oldest first: at most two. A screen keeps one and calls `show`.
 @MainActor
@@ -21,8 +21,11 @@ public final class LumenToastQueue {
 
     /// How many toasts show at once.
     public nonisolated static let depth = 2
-    /// How long the front toast stays: duration-toast-hold, 4 s.
-    public nonisolated static var hold: TimeInterval { Tokens.Motion.toastHold }
+    /// How long the front toast stays: duration-toast-hold (4 s), and 10 s with an action (Undo), as long as an
+    /// `InkToast` with one, so there is time to reach it with VoiceOver or Switch Control.
+    public nonisolated static func hold(hasAction: Bool) -> TimeInterval {
+        hasAction ? 10 : Tokens.Motion.toastHold
+    }
 
     public private(set) var toasts: [Toast] = []
 
@@ -146,7 +149,7 @@ private struct LumenToastPresenter: ViewModifier {
                 .task(id: queue.front?.id) {
                     guard let front = queue.front else { return }
                     AccessibilityNotification.Announcement(String(localized: front.message)).post()
-                    try? await Task.sleep(for: .seconds(LumenToastQueue.hold))
+                    try? await Task.sleep(for: .seconds(LumenToastQueue.hold(hasAction: front.action != nil && front.actionLabel != nil)))
                     // Waits while the pen is down (the app passes that in); with VoiceOver on it stays until used.
                     await waitWhile?()
                     guard !voiceOver, !Task.isCancelled else { return }
