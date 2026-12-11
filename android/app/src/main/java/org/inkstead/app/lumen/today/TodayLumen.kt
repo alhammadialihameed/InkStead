@@ -533,14 +533,14 @@ private fun AgendaSection(agenda: List<AgendaItem>, events: List<PlannerEvent>, 
         }
         agenda.forEach { a ->
             AgendaRow(
-                time = listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { allDay },
+                time = TodayLumenModel.timeRange(a.start, a.end) ?: allDay,
                 title = TodayLumenModel.agendaTitle(a.title, a.start != null),
                 modifier = Modifier.clickable(role = Role.Button) { onOpen(a) },
             )
         }
         events.forEach { event ->
             AgendaRow(
-                time = TodayCalendarEvents.timeLabel(event, zone, allDay),
+                time = if (event.allDay) allDay else TodayLumenModel.ltr(TodayCalendarEvents.timeLabel(event, zone, allDay)),
                 title = event.title,
                 modifier = Modifier.testTag("todaySystemEvent:${event.id}"),
             )

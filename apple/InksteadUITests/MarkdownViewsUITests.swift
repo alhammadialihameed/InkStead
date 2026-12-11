@@ -51,13 +51,7 @@ final class MarkdownViewsUITests: XCTestCase {
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        for _ in 0..<6 where !(ai.exists && ai.isHittable) {
-            let near = app.descendants(matching: .any)["settings.speech"].firstMatch
-            if near.exists && near.isHittable { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = ai.waitForExistence(timeout: 1)
-        }
-        ai.tap()
+        LibraryTestSteps.openAISettings(app)
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
         let on = NSPredicate(format: "value == '1' OR value == 1")

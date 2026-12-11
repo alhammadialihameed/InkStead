@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.SurfaceTouches
@@ -28,6 +30,7 @@ import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -159,7 +162,13 @@ class LumenNotebookTrayTest {
     fun theInspectorOpensWithPenPageAndInfo() {
         open(lumen = true)
         compose.onNodeWithTag("lumen.titlePill").assertIsDisplayed()
-        compose.onNodeWithTag("editor.inspector").performClick()
+        // A tablet has the Inspector in its bar; a phone's bar leaves it to More, so the title has its room.
+        if (compose.onAllNodesWithTag("editor.inspector").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("editor.inspector").performClick()
+        } else {
+            compose.onNodeWithTag("more").performClick()
+            compose.onNodeWithTag("moreInspector").performClick()
+        }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inspector.tabs").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("penBox").assertIsDisplayed()
         compose.onNodeWithTag("inspector.page").performClick()
@@ -175,5 +184,101 @@ class LumenNotebookTrayTest {
         listOf("lumen.tray", "lumen.titlePill", "editor.inspector").forEach { tag ->
             assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
         }
+    }
+
+    private val density: Float get() = compose.activity.resources.displayMetrics.density
+
+    /** Docks the tray through the grip's TalkBack action named by [action] (the same place as a drag there). */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun dockBy(action: Int) {
+        val label = compose.activity.getString(action)
+        compose.onNodeWithTag("lumen.tray.grip").performCustomAccessibilityActionWithLabel(label)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun thePensStayWholeInsideTheTrayInEveryDock() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        val inset = 4f * density
+        listOf(
+            R.string.lumen_nb_dock_bottom to "bottom",
+            R.string.lumen_nb_dock_top to "top",
+            R.string.lumen_nb_dock_left to "left",
+            R.string.lumen_nb_dock_right to "right",
+        ).forEach { (action, name) ->
+            dockBy(action)
+            val tray = bounds("lumen.tray")
+            val pens = compose.onAllNodesWithTag("lumen.pen", useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue("$name: the tray has its pens", pens.isNotEmpty())
+            pens.forEach { node ->
+                val pen = node.boundsInWindow
+                // Visible pens (a rail scrolls the rest) end at least 4 dp inside the card on every side.
+                if (pen.top >= tray.top && pen.bottom <= tray.bottom) {
+                    assertTrue(
+                        "$name: pen $pen within $tray",
+                        pen.left >= tray.left + inset && pen.right <= tray.right - inset &&
+                            pen.top >= tray.top + inset && pen.bottom <= tray.bottom - inset,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Every system gesture exclusion rect of the window's views, in window pixels. */
+    private fun exclusionRects(): List<android.graphics.Rect> {
+        val out = mutableListOf<android.graphics.Rect>()
+        compose.runOnUiThread {
+            fun walk(v: android.view.View) {
+                val at = IntArray(2).also { v.getLocationInWindow(it) }
+                v.systemGestureExclusionRects.forEach { r -> out += android.graphics.Rect(r).apply { offset(at[0], at[1]) } }
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(compose.activity.window.decorView)
+        }
+        return out
+    }
+
+    @Test
+    fun theGripKeepsTheSystemBackGestureOffIt() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        listOf(R.string.lumen_nb_dock_bottom, R.string.lumen_nb_dock_right, R.string.lumen_nb_dock_left).forEach { action ->
+            dockBy(action)
+            val grip = bounds("lumen.tray.grip")
+            val rects = exclusionRects()
+            assertTrue(
+                "the grip $grip is in an exclusion rect: $rects",
+                rects.any { r -> r.left <= grip.left + 1 && r.top <= grip.top + 1 && r.right >= grip.right - 1 && r.bottom >= grip.bottom - 1 },
+            )
+            // Within Android's 200 dp per edge: the grip's strip only, not the tray.
+            assertTrue("only the grip: $rects", rects.all { it.height() <= 200 * density && it.width() <= 200 * density })
+        }
+    }
+
+    @Test
+    fun thePenCardGrowsOutOfTheTray() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
+        compose.onNodeWithTag("openPenBox").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
+        val card = bounds("lumen.penCard")
+        val tray = bounds("lumen.tray")
+        val surface = bounds("inkSurface")
+        assertFalse("the card $card covers the tray $tray", card.overlaps(tray))
+        assertTrue("the card above the tray", card.bottom <= tray.top)
+        assertTrue("the card $card on the page area $surface", card.left >= 0f && card.right <= compose.activity.window.decorView.width)
+        compose.onNodeWithTag("penBox").assertIsDisplayed()
+        // The saved pens' names read whole: no name is cut, in the card's width.
+        var names = 0
+        while (compose.onAllNodesWithTag("presetName-$names", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            val node = compose.onNodeWithTag("presetName-$names", useUnmergedTree = true).fetchSemanticsNode()
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.single()
+            // Cut means an ellipsis or a third line: two lines are the tile's room (a short name keeps the second empty).
+            val cut = layout.lineCount > 2 || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
+            assertFalse("pen name ${layout.layoutInput.text} is cut: ${layout.lineCount} lines in ${layout.size}", cut)
+            names++
+        }
+        assertTrue("the pen box shows the saved pens", names > 0)
     }
 }

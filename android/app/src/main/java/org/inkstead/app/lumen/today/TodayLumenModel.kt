@@ -48,6 +48,17 @@ object TodayLumenModel {
     fun agendaTitle(title: String, hasTime: Boolean): String =
         if (hasTime) title.replaceFirst(LEADING_TIME, "").ifEmpty { title } else title
 
+    /**
+     * A time or a time range as one left-to-right run. In an Arabic row the bidi algorithm would otherwise set
+     * "09:00–10:30" from the right and show "10:30–09:00"; the isolate (U+2066 … U+2069) keeps start before end
+     * without changing the direction of the text around it.
+     */
+    fun ltr(time: String): String = "\u2066$time\u2069"
+
+    /** The agenda time of a calendar.txt item: start–end, start alone, or null for an item without a time. */
+    fun timeRange(start: String?, end: String?): String? =
+        listOfNotNull(start, end).joinToString("–").takeIf { it.isNotEmpty() }?.let(::ltr)
+
     private val LEADING_TIME = Regex("""^\d{1,2}(:\d{2})?(-\d{1,2}(:\d{2})?)?\s+""")
 
     /** The tasks still open, for the rolling count next to "Tasks for today". */

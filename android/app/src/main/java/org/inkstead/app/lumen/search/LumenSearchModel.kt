@@ -9,7 +9,7 @@ import org.inkstead.app.search.SearchTab
 
 /**
  * What the Lumen search shows of one search pass (boards Phone-Search, Tablet-Search): the kind chips and the source
- * tabs offer only what the results hold, so a chip never leads to an empty list. The results themselves come from the
+ * tabs offer only what the results hold, so a chip or a tab never leads to an empty list. The results themselves come from the
  * same search as the screen without Lumen (searchLibraries); this only picks and orders them.
  */
 object LumenSearchModel {
@@ -22,11 +22,15 @@ object LumenSearchModel {
         return kindOrder.filter { it in present }.takeIf { it.size >= 2 }.orEmpty()
     }
 
-    /** The source tabs with hits, All first; no tabs (empty) when every hit has the same source. */
+    /**
+     * The source tabs, All first and then each source with hits (boards `se-tabs`, Apple search): there whenever the
+     * search found something, also when all hits share one source, so the screen always says where they were found.
+     * A source with no hits has no tab; no hits, no tabs.
+     */
     fun sources(hits: List<ScopedSearchHit>): List<SearchTab> {
+        if (hits.isEmpty()) return emptyList()
         val plain = hits.map { it.hit }
-        val present = SearchTab.entries.filter { it != SearchTab.All && it.count(plain) > 0 }
-        return if (present.size >= 2) listOf(SearchTab.All) + present else emptyList()
+        return listOf(SearchTab.All) + SearchTab.entries.filter { it != SearchTab.All && it.count(plain) > 0 }
     }
 
     /** The kind that still applies: one the results no longer hold falls back to all kinds. */

@@ -444,7 +444,7 @@ private fun GroupContent(
                         stringResource(R.string.location_title),
                         links.location,
                         "settingsLocation",
-                        detail = location?.name?.let { "\u2068$it\u2069" } ?: stringResource(R.string.location_on_device),
+                        detail = location?.name?.let { "\u2068$it\u2069" } ?: org.inkstead.app.library.onThisDevice(),
                         scope = SettingScope.ThisDevice,
                     )
                 }
