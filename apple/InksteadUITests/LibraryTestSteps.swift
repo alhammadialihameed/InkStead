@@ -43,13 +43,20 @@ enum LibraryTestSteps {
 
     /// The tablet shell's sidebar, shown with the bar's Show Sidebar button when it is hidden: a split view can keep it
     /// hidden even in landscape (batch 3b, iPad: "Show Sidebar" in the bar, no sidebar rows).
+    /// On iOS 26 the bar's button has no `ToggleSidebar` identifier, only its label (iPad portrait: the first run's
+    /// test found no way to Settings), so it is found by either; and a sidebar row counts only when it can be tapped.
     static func showSidebar(_ app: XCUIApplication) {
         let place = app.buttons["sidebar.allNotes"].firstMatch
-        let toggle = app.buttons["ToggleSidebar"].firstMatch
-        for _ in 0..<2 where !place.waitForExistence(timeout: 2) {
+        let toggle = sidebarToggle(app)
+        for _ in 0..<2 where !(place.waitForExistence(timeout: 2) && place.isHittable) {
             guard toggle.exists, toggle.isHittable else { return }
             toggle.tap()
         }
+    }
+
+    /// The bar's Show Sidebar button, by its identifier or by its label.
+    static func sidebarToggle(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label == 'Show Sidebar'")).firstMatch
     }
 
     /// Back one screen in the library: the navigation bar's own back button. The bar's first button is the sidebar's
