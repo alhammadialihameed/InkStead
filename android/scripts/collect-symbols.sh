@@ -4,12 +4,12 @@
 # Keeps what is needed to read the crash reports of one Android release (PLT-14), and uploads
 # it to the crash server when one is set (tools/symbols/upload.sh).
 #
-# Usage: scripts/collect-symbols.sh [play|fdroid]   (default: play)
-# Run it right after the release build of that channel, since both write the same build folder:
-#   ./gradlew assembleRelease                          then  scripts/collect-symbols.sh play
-#   ./gradlew assembleRelease -Pinkstead.fdroid=true   then  scripts/collect-symbols.sh fdroid
+# Usage: scripts/collect-symbols.sh
+# Run it right after the release build. One build serves every store (PLT-03), so one set of
+# symbols serves every channel:
+#   ./gradlew assembleRelease   then  scripts/collect-symbols.sh
 #
-# Into ${INKSTEAD_SYMBOLS_DIR:-~/Inkstead-symbols}/android-<channel>/<versionName>-<versionCode>/:
+# Into ${INKSTEAD_SYMBOLS_DIR:-~/Inkstead-symbols}/android/<versionName>-<versionCode>/:
 #   proguard/mapping.txt     R8's mapping, to turn obfuscated Kotlin frames back (retrace)
 #   debug-files/<abi>/*.so   the native libraries before stripping: the core, PDFium, llama
 #   debug-files/native-debug-symbols.zip   the same symbols as Play Console wants them
@@ -22,8 +22,7 @@
 
 set -euo pipefail
 
-channel="${1:-play}"
-[[ "$channel" == play || "$channel" == fdroid ]] || { echo "Channel is play or fdroid" >&2; exit 1; }
+[[ $# -eq 0 ]] || { echo "Usage: scripts/collect-symbols.sh (one build for every store, no channel)" >&2; exit 1; }
 android_dir="$(cd "$(dirname "$0")/.." && pwd)"
 build="$android_dir/app/build"
 gradle_file="$android_dir/app/build.gradle.kts"
@@ -35,7 +34,7 @@ code="$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' "$gradle_file" | head -n 1)"
 mapping="$build/outputs/mapping/release/mapping.txt"
 [[ -f "$mapping" ]] || { echo "No $mapping. Build the release first (./gradlew assembleRelease)." >&2; exit 1; }
 
-dest="${INKSTEAD_SYMBOLS_DIR:-$HOME/Inkstead-symbols}/android-$channel/$version-$code"
+dest="${INKSTEAD_SYMBOLS_DIR:-$HOME/Inkstead-symbols}/android/$version-$code"
 rm -rf "$dest"
 mkdir -p "$dest/proguard" "$dest/debug-files"
 # As the app names its release in a report (BuildConfig.VERSION_NAME).
@@ -72,6 +71,6 @@ while IFS= read -r -d '' so; do
   libs=$((libs + 1))
 done < <(find "$build/intermediates/merged_native_libs/release" -path '*/lib/*' -name '*.so' -print0 2>/dev/null | sort -z)
 
-echo "Kept the mapping and $libs native librar$([[ $libs == 1 ]] && echo y || echo ies) for $version ($code, $channel) in $dest."
+echo "Kept the mapping and $libs native librar$([[ $libs == 1 ]] && echo y || echo ies) for $version ($code) in $dest."
 
 "$android_dir/../tools/symbols/upload.sh" "$dest"

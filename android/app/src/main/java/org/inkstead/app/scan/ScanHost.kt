@@ -3,12 +3,10 @@
 package org.inkstead.app.scan
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -52,7 +50,6 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.isolate
 import org.inkstead.app.ui.sync.hasCamera
-import org.inkstead.app.workspace.findActivity
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -61,8 +58,8 @@ import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * Scanning (flow 10) over the whole app: [content] can start a scan through [LocalScan], and the
- * scan's screens cover it until the pages are saved or thrown away. The system scanner runs as its
- * own activity; without one, Inkstead's camera screen stands in.
+ * scan's screens cover it until the pages are saved or thrown away. Pages come from Inkstead's own
+ * camera screen: the app carries no Google Play services, so there is no system document scanner.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -133,60 +130,9 @@ fun ScanHost(
         f.screen = if (granted) ScanScreen.Camera else ScanScreen.Denied
     }
 
-    /** The system scanner failed: Inkstead's own camera from now on in this scan, and a word why. */
-    fun ownCamera(f: ScanFlow) {
-        if (flow !== f) return
-        val first = f.system
-        f.system = false
-        if (first) show(uiResources.getString(R.string.scan_scanner_fallback))
+    /** Pages from Inkstead's own camera (CameraX); there is no system scanner (PLT-03, no Play services). */
+    fun capture(f: ScanFlow) {
         openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
-    }
-
-    // The system scanner's result: its pages join the scan (or replace the page being retaken). A
-    // cancel with nothing scanned is the person's, unless the scanner's module is still missing.
-    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val f = flow ?: return@rememberLauncherForActivityResult
-        val uris = if (result.resultCode == Activity.RESULT_OK) runCatching { SystemScanners.platform?.pages(result.data) }.getOrNull().orEmpty() else emptyList()
-        fun next(step: ScannerFallback.Next) {
-            when (step) {
-                ScannerFallback.Next.UsePages -> scope.launch {
-                    val pages = withContext(Dispatchers.IO) { f.importPhotos(context, uris) }
-                    val retaken = f.retake
-                    f.add(pages)
-                    f.screen = ScanScreen.Review
-                    if (retaken >= 0 && pages.isNotEmpty()) show(uiResources.getString(R.string.scan_page_retaken, retaken + 1))
-                }
-                ScannerFallback.Next.Cancelled -> {
-                    f.retake = -1
-                    if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review
-                }
-                ScannerFallback.Next.OwnCamera -> ownCamera(f)
-            }
-        }
-        val system = SystemScanners.platform
-        val activity = context.findActivity()
-        if (result.resultCode == Activity.RESULT_CANCELED && uris.isEmpty() && system != null && activity != null) {
-            system.moduleReady(activity) { ready -> next(ScannerFallback.afterResult(result.resultCode, 0, ready)) }
-        } else {
-            next(ScannerFallback.afterResult(result.resultCode, uris.size, null))
-        }
-    }
-
-    /** Pages from the system scanner, or Inkstead's camera where there is none or it can't start. */
-    fun capture(f: ScanFlow, pageLimit: Int) {
-        val system = SystemScanners.platform
-        val activity = context.findActivity()
-        if (f.system && system != null && activity != null) {
-            f.screen = ScanScreen.Scanner
-            system.prepare(activity, pageLimit, ready = { sender ->
-                runCatching { scanner.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { ownCamera(f) }
-            }, unavailable = {
-                if (ScannerFallback.afterStartFailure() == ScannerFallback.Next.OwnCamera) ownCamera(f)
-            })
-        } else {
-            f.system = false
-            openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
-        }
     }
 
     // "Import a photo or PDF instead": pictures become pages of the scan; a PDF goes into the library.
@@ -221,9 +167,7 @@ fun ScanHost(
     val launcher = remember(docSettings) {
         ScanLauncher { origin, notebook ->
             val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
-            val mode = ScanCapturePrefs.load(context)
-            val system = mode == ScanCaptureMode.Automatic && SystemScanners.platform != null && !ScanSamples.ownCamera
-            val f = ScanFlow(origin, dir, notebook, system, initialCaptureMode = mode)
+            val f = ScanFlow(origin, dir, notebook)
             form = SaveForm(
                 destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
                 name = defaultName,
@@ -240,7 +184,7 @@ fun ScanHost(
                     f.screen = ScanScreen.Review
                 }
             } else {
-                capture(f, 0)
+                capture(f)
             }
         }
     }
@@ -248,7 +192,7 @@ fun ScanHost(
     // Debug builds and UI tests: start in Review with sample pictures.
     LaunchedEffect(Unit) {
         val samples = ScanSamples.take() ?: return@LaunchedEffect
-        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null, system = false)
+        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null)
         form = SaveForm(ScanDestination.Pdf, defaultName, folderNow(), recognize = OcrBridge.available)
         val pages = withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) }
         f.add(pages)
@@ -357,12 +301,6 @@ fun ScanHost(
                     },
                     onDenied = { f.screen = ScanScreen.Denied },
                     onToast = ::show,
-                    onCaptureModeChanged = { mode ->
-                        if (mode == ScanCaptureMode.Automatic && SystemScanners.platform != null && !ScanSamples.ownCamera) {
-                            f.system = true
-                            capture(f, if (f.retake >= 0) 1 else 0)
-                        }
-                    },
                 )
                 ScanScreen.Start -> ScanStartScreen(
                     onContinue = {
@@ -388,12 +326,12 @@ fun ScanHost(
                         onClose = ::close,
                         onAddPages = {
                             f.retake = -1
-                            capture(f, 0)
+                            capture(f)
                         },
                         onSave = { f.saveOpen = true },
                         onRetake = {
                             f.retake = f.selected
-                            capture(f, 1)
+                            capture(f)
                         },
                         onToast = { show(it) },
                         onUndoToast = { text, undo -> show(text, undoLabel to { undo(); toast = null; toastAction = null }) },

@@ -291,12 +291,12 @@ fun KnowledgePlaceContent(repository: InkRepository, place: Place, onOpenPath: (
     val settings = remember { KnowledgeSettings.forApp(context) }
     when {
         place == Place.Tasks -> TasksScreen(repository, onOpenPath)
-        place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> TodayScreen(repository, onOpenPath)
+        place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath)
         place is Place.Knowledge && place.view == KnowledgeRoutes.TODO ->
             TodoTxtScreen(repository, settings[KnowledgeSettings.TODO_PATH], onBack = null, onOpenPath = onOpenPath)
         place is Place.Knowledge && place.view == KnowledgeRoutes.CALENDAR ->
             CalendarTxtScreen(repository, settings[KnowledgeSettings.CALENDAR_PATH], onBack = null)
-        else -> TodayScreen(repository, onOpenPath)
+        else -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath)
     }
 }
 
@@ -342,7 +342,7 @@ private fun KbDrawerRow(label: String, icon: Int, selected: Boolean, tag: String
 @Composable
 fun KnowledgePhoneTab(repository: InkRepository, today: Boolean) {
     if (today) {
-        TodayScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
+        org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
     } else {
         TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) }, sidebarViews = false)
     }

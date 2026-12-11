@@ -32,13 +32,6 @@ val hasCoreBindings: Boolean = providers
         }
     } == true
 
-/**
- * The F-Droid build (`-Pinkstead.fdroid=true`) carries no Google code: no ML Kit, so no
- * handwriting recognizer until the core engine comes (AUD-12). The Play build reads handwriting
- * with ML Kit Digital Ink (src/mlkit).
- */
-val fdroidBuild: Boolean = providers.gradleProperty("inkstead.fdroid").orNull == "true"
-
 /** A Gradle property as a Java string literal for BuildConfig; "" when it is not set. */
 fun buildConfigString(property: String): String {
     val value = providers.gradleProperty(property).orNull.orEmpty().trim()
@@ -333,6 +326,19 @@ val hasWorkspaceBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the Lumen pen tray's dock (#1099): where a dropped tray lands and the synced
+ * position per device class. NativeTray then compiles; without it the Lumen tray stays at its classic place
+ * (LumenTrayBridge).
+ */
+val hasTrayBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("toolbarSnap", "toolbarSnapDistance", "toolbarPosition", "setToolbarPosition").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M9 display API (the custom toolbar, eye comfort and e-ink
  * detection) and the pressure curve (PEN-03). NativeDisplay then compiles; without it DisplayBridge uses PlainDisplayRules.
  */
@@ -424,7 +430,7 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Only the ABIs scripts/build-core.sh builds the core for. Libraries from dependencies
-        // (ML Kit) also ship armeabi-v7a and x86; packaged, those folders made Play offer the app
+        // may also ship armeabi-v7a and x86 (ML Kit did); packaged, those folders made Play offer the app
         // to 32-bit devices, where it crashes without libinkstead_ffi.so.
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -440,8 +446,6 @@ android {
         buildConfigField("String", "ONENOTE_CLIENT_ID", buildConfigString("inkstead.onenoteClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
-        // The F-Droid build, for the channel in crash reports (PLT-14).
-        buildConfigField("boolean", "FDROID", fdroidBuild.toString())
         // A release build for performance runs (docs/perf/measuring.md) can be profiled from the
         // shell. The test launch extras stay off in it: any app can send them (DebugExtras). Never
         // for a store build.   ./gradlew assembleRelease -Pinkstead.perfHooks=true
@@ -562,6 +566,8 @@ android {
             if (hasPaperBindings) kotlin.directories += "src/nativepaper/kotlin"
             // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).
             if (hasDisplayBindings) kotlin.directories += "src/nativedisplay/kotlin"
+            // NativeTray adapts the Lumen pen tray's dock (LumenTrayBridge loads it by name).
+            if (hasTrayBindings) kotlin.directories += "src/nativetray/kotlin"
             // NativeLooks adapts the M9 looks API (LooksBridge loads it by name). Older bindings get
             // PlainLooks instead: library items without colors, covers or pins.
             if (hasLooksBindings) {
@@ -584,13 +590,6 @@ android {
             if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
             // NativeOcr adapts the core's OCR of scans (OcrBridge loads it by name).
             if (hasOcrBindings) kotlin.directories += "src/nativeocr/kotlin"
-            // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name);
-            // flow 10: the ML Kit document scanner and text recognition for scans (SystemScanners,
-            // PictureReaders).
-            if (!fdroidBuild) kotlin.directories += "src/mlkit/kotlin"
-            // GeminiNano gives NativeAi the system model (AUD-23): ML Kit GenAI on the device,
-            // Play build only.
-            if (!fdroidBuild && hasAiBindings) kotlin.directories += "src/nativeai-gemini/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -655,21 +654,6 @@ dependencies {
     implementation(libs.androidx.appsearch)
     implementation(libs.androidx.appsearch.platform.storage)
     implementation(libs.androidx.media3.session)
-
-    // Handwriting to text (AUD-12) in the Play build; the F-Droid build leaves it out.
-    if (!fdroidBuild) implementation(libs.mlkit.digital.ink)
-    // Flow 10: the system document scanner and text recognition of scans (DOC-01, DOC-13), Play
-    // build only. The F-Droid build scans with Inkstead's own camera (CameraX) and saves without
-    // text recognition.
-    if (!fdroidBuild) {
-        implementation(libs.mlkit.document.scanner)
-        implementation(libs.mlkit.text.recognition)
-        // Note views and the other AI features on Gemini Nano, on the device (AUD-23).
-        implementation(libs.mlkit.genai.prompt)
-        // UI-28: translate a selection on the device.
-        implementation(libs.mlkit.translate)
-        implementation(libs.mlkit.language.id)
-    }
 
     // The design system's elements (#240); screens use them instead of raw controls.
     implementation(project(":inkdesign"))
@@ -766,7 +750,64 @@ abstract class CheckReflectiveAdapters : DefaultTask() {
     }
 }
 
+/**
+ * Inkstead ships one build for Google Play, F-Droid, BOOX and older Huawei tablets (PLT-03): no Google
+ * Play services, Firebase, ML Kit or their transport library may reach the app, not even through
+ * another library. Fails when a module of these groups is on the runtime classpath. The modules are
+ * read from the resolved graph, so a dependency that pulls one in by itself is caught too.
+ */
+abstract class CheckNoGoogleServices : DefaultTask() {
+    @get:Input
+    abstract val modules: ListProperty<String>
+
+    @TaskAction
+    fun check() {
+        val found = modules.get().filter { module ->
+            val group = module.substringBefore(':')
+            FORBIDDEN_GROUPS.any { group == it || group.startsWith("$it.") }
+        }
+        if (found.isNotEmpty()) {
+            throw GradleException("Google services on the runtime classpath (PLT-03, one build without them): $found")
+        }
+        logger.lifecycle("checkNoGoogleServices: ${modules.get().size} modules, none from ${FORBIDDEN_GROUPS.joinToString()}")
+    }
+
+    companion object {
+        val FORBIDDEN_GROUPS = listOf(
+            "com.google.android.gms",
+            "com.google.firebase",
+            "com.google.mlkit",
+            "com.google.android.datatransport",
+        )
+    }
+}
+
+/** Every external module in the resolved graph under [root], as group:name:version. */
+fun externalModules(root: org.gradle.api.artifacts.result.ResolvedComponentResult): List<String> {
+    val seen = HashSet<org.gradle.api.artifacts.component.ComponentIdentifier>()
+    val modules = sortedSetOf<String>()
+    val queue = ArrayDeque(listOf(root))
+    while (queue.isNotEmpty()) {
+        val component = queue.removeFirst()
+        if (!seen.add(component.id)) continue
+        (component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.let {
+            modules += "${it.group}:${it.module}:${it.version}"
+        }
+        component.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
+            .forEach { queue.addLast(it.selected) }
+    }
+    return modules.toList()
+}
+
 androidComponents {
+    onVariants { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val google = tasks.register<CheckNoGoogleServices>("checkNoGoogleServices$cap") {
+            modules.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map(::externalModules))
+        }
+        // Every build of the app; the unit tests run the release check too (below).
+        tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach { dependsOn(google) }
+    }
     onVariants(selector().withBuildType("release")) { variant ->
         val cap = variant.name.replaceFirstChar { it.uppercase() }
         val uuid = tasks.register<ProguardUuid>("inksteadProguardUuid$cap") {
@@ -810,5 +851,7 @@ afterEvaluate {
     unit.configure {
         filter.excludeTestsMatching("org.inkstead.app.editor.TouchReplayOnCoreTest")
         finalizedBy(onCore)
+        // PLT-03: the release build's classpath stays free of Google services (CheckNoGoogleServices).
+        dependsOn("checkNoGoogleServicesRelease")
     }
 }

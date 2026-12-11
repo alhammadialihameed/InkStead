@@ -45,6 +45,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import org.inkstead.app.lumen.library.lumenSegment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -252,6 +254,11 @@ fun LibraryScreen(
     var dialog by remember(repository, folder) { mutableStateOf<FolderDialog?>(null) }
     // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
     var allNotesFolders by remember { mutableStateOf(0) }
+    // Lumen (LumenFlags library): the same listing and actions, drawn on the grouped canvas with kind chips. The large
+    // title belongs to the place only with the Lumen shell, whose bar no longer carries it.
+    val lumen = settings.lumen.library
+    val largeTitle = lumen && settings.lumen.shell
+    var kindFilter by remember(folder) { mutableStateOf<org.inkstead.app.lumen.library.LumenKind?>(null) }
 
     LaunchedEffect(folder, view, repository.revision) {
         // All notes is every note from every folder (flow 1, Ali 2026-11-26); a folder is its own listing.
@@ -382,10 +389,23 @@ fun LibraryScreen(
         if (inPhoneFrame) PhoneBars.selecting = selecting
         onDispose { if (inPhoneFrame) PhoneBars.selecting = false }
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val ink = LocalInkColors.current
+    val list = items
+    val kinds = if (lumen && list != null) org.inkstead.app.lumen.library.LumenKind.present(list) else emptyList()
+    val kind = kindFilter?.takeIf { it in kinds }
+    // What the grid or list shows: the listing, or its kind in Lumen.
+    val shown = if (list != null) org.inkstead.app.lumen.library.LumenKind.filter(list, kind) else null
+    BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
+    val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
     Column(Modifier.fillMaxSize().testTag("library")) {
-        if (selecting) {
+        if (selecting && lumen) {
+            LumenSelectToolbar(
+                count = selection.picked.size,
+                onSelectAll = { selection = selection.copy(picked = shown.orEmpty().map { it.path }.toSet()) },
+                onDone = { selection = LibrarySelection() },
+            )
+        } else if (selecting) {
             SelectToolbar(
                 count = selection.picked.size,
                 folderTitle = folderLabel(context, folder),
@@ -409,16 +429,20 @@ fun LibraryScreen(
             },
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
             menuRequests = menuRequests,
+            lumen = lumen,
         )
-        HorizontalDivider(color = LocalInkColors.current.outline)
+        if (!lumen) HorizontalDivider(color = LocalInkColors.current.outline)
         // M8: shared items shown in this folder (docs/collaboration.md 2.1).
         org.inkstead.app.collab.MountRows(repository, folder, onOpenItem = onOpen, onFolder = onFolder) { message ->
             scope.launch { snackbar.showSnackbar(message) }
         }
-        val list = items
         // Flow 11 / flow 1 `f1_ready`: after the first run, a banner at the top of All notes (Ali, 2026-11-26).
         val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null && !selecting) {
-            { LibraryReadyBanner(onHide = { settings.updateReadyCard(false) }) }
+            if (lumen) {
+                { org.inkstead.app.lumen.library.LumenReadyCard(onHide = { settings.updateReadyCard(false) }) }
+            } else {
+                { LibraryReadyBanner(onHide = { settings.updateReadyCard(false) }) }
+            }
         } else {
             null
         }
@@ -430,11 +454,32 @@ fun LibraryScreen(
             } else {
                 null
             }
-        val header: @Composable () -> Unit = {
-            ListHeader(folder, list?.size ?: 0, view, compactWidth, ::setView)
+        val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
+        val header: @Composable () -> Unit = if (lumen) {
+            {
+                LumenListHeader(
+                    folder = folder,
+                    count = list?.size ?: 0,
+                    view = view,
+                    largeTitle = largeTitle,
+                    afterRecent = hasRecent,
+                    kinds = kinds,
+                    kind = kind,
+                    onKind = { kindFilter = it },
+                    onView = ::setView,
+                )
+            }
+        } else {
+            { ListHeader(folder, list?.size ?: 0, view, compactWidth, ::setView) }
         }
-        val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty() && !selecting) {
-            { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) }
+        val recentStrip: (@Composable () -> Unit)? = when {
+            !hasRecent -> null
+            lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
+            else -> { { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
+        }
+        // Lumen: with the large title over Recent, the title comes first.
+        val lumenTitle: (@Composable () -> Unit)? = if (lumen && largeTitle && hasRecent) {
+            { org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0)) }
         } else {
             null
         }
@@ -442,6 +487,13 @@ fun LibraryScreen(
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
             list == null -> Box(Modifier.fillMaxSize())
             // Folders but no notes yet: All notes says so, the library is not new.
+            list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
+                title = stringResource(R.string.all_notes_empty),
+                icon = R.drawable.ic_note,
+                body = stringResource(R.string.all_notes_empty_line),
+                primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                secondary = stringResource(R.string.import_action) to startImport,
+            )
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 -> EmptyState(
                 text = stringResource(R.string.all_notes_empty),
                 icon = R.drawable.ic_note,
@@ -470,8 +522,17 @@ fun LibraryScreen(
                 onImport = startImport,
                 onSetUpSync = onOpenSync,
                 top = topCard,
+                lumen = lumen,
             )
             // Flow 1 (`f1_folder_empty`): New in this folder opens the New menu.
+            list.isEmpty() && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
+                title = stringResource(R.string.empty_folder),
+                icon = R.drawable.ic_folder,
+                body = stringResource(R.string.empty_folder_line),
+                primary = stringResource(R.string.new_in_folder) to { menuRequests++ },
+                secondary = stringResource(R.string.import_action) to startImport,
+                tertiary = stringResource(R.string.move_here) to { dialog = FolderDialog.MoveHere },
+            )
             list.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_folder),
                 icon = R.drawable.ic_folder,
@@ -480,6 +541,50 @@ fun LibraryScreen(
                 secondary = stringResource(R.string.import_action) to startImport,
                 tertiary = stringResource(R.string.move_here) to { dialog = FolderDialog.MoveHere },
             )
+            lumen && view.layout == FolderLayout.Grid -> LazyVerticalGrid(
+                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 136.dp),
+                contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (fabNew || selecting) FabClearance else Spacing.s6),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
+            ) {
+                if (lumenTitle != null) item(key = "title", span = { GridItemSpan(maxLineSpan) }) { lumenTitle() }
+                if (topCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
+                if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
+                item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
+                items(shown.orEmpty(), key = { it.path }) { item ->
+                    org.inkstead.app.lumen.library.LumenItemTile(
+                        item,
+                        actions,
+                        onClick = { if (selecting) selection = selection.toggle(item.path) else onOpen(item) },
+                        picked = if (selecting) item.path in selection.picked else null,
+                        showFolder = folder.isEmpty(),
+                    )
+                }
+            }
+            lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (fabNew || selecting) FabClearance else Spacing.s6)) {
+                if (lumenTitle != null) item(key = "title") { Box(Modifier.padding(horizontal = margin)) { lumenTitle() } }
+                if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
+                if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(horizontal = margin)) { recentStrip() } }
+                item(key = "allHeader") { Box(Modifier.padding(start = margin, end = margin, bottom = Spacing.s3)) { header() } }
+                val rows = shown.orEmpty()
+                itemsIndexed(rows, key = { _, it -> it.path }) { i, item ->
+                    Box(
+                        Modifier
+                            .padding(horizontal = margin)
+                            .padding(top = if (i == 0) 0.dp else org.inkstead.app.lumen.library.LumenLibraryLook.rowGap)
+                            .lumenSegment(i, rows.size),
+                    ) {
+                        if (selecting) {
+                            ItemRow(item, actions, onClick = { selection = selection.toggle(item.path) }, picked = item.path in selection.picked, showFolder = folder.isEmpty(), lumen = true)
+                        } else {
+                            SwipeToTrash(onTrash = { actions.onTrash(item) }, rowColor = ink.surfaceRaised) {
+                                ItemRow(item, actions, onClick = { onOpen(item) }, showFolder = folder.isEmpty(), lumen = true)
+                            }
+                        }
+                    }
+                }
+            }
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
                 columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 136.dp),
@@ -556,7 +661,8 @@ fun LibraryScreen(
                 },
             ),
             compact = compactWidth,
-            modifier = Modifier.align(Alignment.BottomCenter).then(if (compactWidth) Modifier else Modifier.padding(bottom = Spacing.s6)),
+            modifier = Modifier.align(Alignment.BottomCenter).then(if (compactWidth && !lumen) Modifier else Modifier.padding(bottom = Spacing.s6)),
+            lumen = lumen,
         )
     }
     if (fabNew && !selecting) {
@@ -659,7 +765,7 @@ fun LibraryScreen(
 /** Swipe a list row towards the start to move it to the trash (ORG-05). */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun SwipeToTrash(onTrash: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeToTrash(onTrash: () -> Unit, rowColor: androidx.compose.ui.graphics.Color? = null, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     LaunchedEffect(state.currentValue) {
         if (state.currentValue == SwipeToDismissBoxValue.EndToStart) {
@@ -689,7 +795,7 @@ fun SwipeToTrash(onTrash: () -> Unit, content: @Composable () -> Unit) {
             }
         },
     ) {
-        Box(Modifier.background(ink.surface)) { content() }
+        Box(Modifier.background(rowColor ?: ink.surface)) { content() }
     }
 }
 
@@ -706,6 +812,8 @@ private fun FolderToolbar(
     menuRequests: Int = 0,
     /** #313: starts Select. */
     onSelect: () -> Unit = {},
+    /** Lumen (LumenFlags library): Grid or list and the sort sit over the items; the New menu in the board's order. */
+    lumen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var newMenu by remember { mutableStateOf(false) }
@@ -722,8 +830,12 @@ private fun FolderToolbar(
                 .heightIn(min = 52.dp)
                 .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
-            Breadcrumb(folder, onFolder, Modifier.weight(1f))
-            if (compact) {
+            // Lumen: All notes has no trail (the title says where you are); a folder keeps its path.
+            if (lumen && folder.isEmpty()) Box(Modifier.weight(1f)) else Breadcrumb(folder, onFolder, Modifier.weight(1f))
+            if (lumen) {
+                SelectButton(onSelect)
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
+            } else if (compact) {
                 val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
                 InkIconButton(painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid), stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid), { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle"))
                 InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
@@ -742,62 +854,160 @@ private fun FolderToolbar(
                     InkButton(stringResource(R.string.new_action), { newMenu = true }, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.heightIn(min = 44.dp).testTag("newButton"))
                 }
                 InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
-                    listOf(
-                        Triple(ItemKind.Notebook, R.string.kind_notebook, R.drawable.ic_notebook),
-                        Triple(ItemKind.Note, R.string.home_new_note, R.drawable.ic_note),
-                        Triple(ItemKind.Folder, R.string.kind_folder, R.drawable.ic_folder),
-                    ).forEach { (kind, label, icon) ->
+                    if (lumen) {
+                        LumenNewMenuEntries(folder, onDone = { newMenu = false }, onNew = onNew, onNewCanvas = onNewCanvas, onImport = onImport)
+                    } else {
+                        listOf(
+                            Triple(ItemKind.Notebook, R.string.kind_notebook, R.drawable.ic_notebook),
+                            Triple(ItemKind.Note, R.string.home_new_note, R.drawable.ic_note),
+                            Triple(ItemKind.Folder, R.string.kind_folder, R.drawable.ic_folder),
+                        ).forEach { (kind, label, icon) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label)) },
+                                leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                                onClick = {
+                                    newMenu = false
+                                    onNew(kind)
+                                },
+                                modifier = Modifier.testTag("new-${kind.name}"),
+                            )
+                        }
+                        // Flow 10: scan paper into this folder.
+                        org.inkstead.app.scan.LocalScan.current?.let { scan ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_new_scan)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
+                                onClick = {
+                                    newMenu = false
+                                    scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null)
+                                },
+                                modifier = Modifier.testTag("new-Scan"),
+                            )
+                        }
+                        // Flow 1: Import… in New (on a phone it sits under More, Ali 2026-11-26).
                         DropdownMenuItem(
-                            text = { Text(stringResource(label)) },
-                            leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                            text = { Text(stringResource(R.string.lib_new_import)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
                             onClick = {
                                 newMenu = false
-                                onNew(kind)
+                                onImport()
                             },
-                            modifier = Modifier.testTag("new-${kind.name}"),
+                            modifier = Modifier.testTag("new-Import"),
                         )
-                    }
-                    // Flow 10: scan paper into this folder.
-                    org.inkstead.app.scan.LocalScan.current?.let { scan ->
+                        // DOC-16 (f4-m12 "Save a web page"): New › Web page asks how to keep it.
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.home_new_scan)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
+                            text = { Text(stringResource(R.string.web_new_page)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_globe), contentDescription = null) },
                             onClick = {
                                 newMenu = false
-                                scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null)
+                                org.inkstead.app.document.WebPageAsk.open()
                             },
-                            modifier = Modifier.testTag("new-Scan"),
+                            modifier = Modifier.testTag("new-WebPage"),
                         )
-                    }
-                    // Flow 1: Import… in New (on a phone it sits under More, Ali 2026-11-26).
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.lib_new_import)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
-                        onClick = {
+                        // M6: checklist, note from a template, database view.
+                        org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
+                        org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
                             newMenu = false
-                            onImport()
-                        },
-                        modifier = Modifier.testTag("new-Import"),
-                    )
-                    // DOC-16 (f4-m12 "Save a web page"): New › Web page asks how to keep it.
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.web_new_page)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_globe), contentDescription = null) },
-                        onClick = {
-                            newMenu = false
-                            org.inkstead.app.document.WebPageAsk.open()
-                        },
-                        modifier = Modifier.testTag("new-WebPage"),
-                    )
-                    // M6: checklist, note from a template, database view.
-                    org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
-                    org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
-                        newMenu = false
-                        onNewCanvas(kind)
+                            onNewCanvas(kind)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The New menu in Lumen (board Library, FAB menu): what makes a page first (Notebook, Note, the canvases), then Scan
+ * and Folder, then what brings something in (Import…, Web page) and the knowledge entries. Only what the app has; the
+ * same tags as the other menu.
+ */
+@Composable
+private fun LumenNewMenuEntries(
+    folder: String,
+    onDone: () -> Unit,
+    onNew: (ItemKind) -> Unit,
+    onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit,
+    onImport: () -> Unit,
+) {
+    val entry: @Composable (Int, Int, String, () -> Unit) -> Unit = { label, icon, tag, action ->
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+            onClick = {
+                onDone()
+                action()
+            },
+            modifier = Modifier.testTag(tag),
+        )
+    }
+    entry(R.string.kind_notebook, R.drawable.ic_notebook, "new-Notebook") { onNew(ItemKind.Notebook) }
+    entry(R.string.home_new_note, R.drawable.ic_note, "new-Note") { onNew(ItemKind.Note) }
+    org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
+        onDone()
+        onNewCanvas(kind)
+    }
+    org.inkstead.app.scan.LocalScan.current?.let { scan ->
+        entry(R.string.home_new_scan, R.drawable.ic_scan, "new-Scan") { scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null) }
+    }
+    entry(R.string.kind_folder, R.drawable.ic_folder, "new-Folder") { onNew(ItemKind.Folder) }
+    HorizontalDivider(color = LocalInkColors.current.outline)
+    entry(R.string.lib_new_import, R.drawable.ic_import, "new-Import", onImport)
+    entry(R.string.web_new_page, R.drawable.ic_globe, "new-WebPage") { org.inkstead.app.document.WebPageAsk.open() }
+    org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder, onDone)
+}
+
+/**
+ * Over the items in Lumen: the large title where the place carries it, "Everything else" under Recent (else the count),
+ * the sort as an icon with its menu and the grid-or-list switch, then the kind chips.
+ */
+@Composable
+private fun LumenListHeader(
+    folder: String,
+    count: Int,
+    view: FolderView,
+    largeTitle: Boolean,
+    afterRecent: Boolean,
+    kinds: List<org.inkstead.app.lumen.library.LumenKind>,
+    kind: org.inkstead.app.lumen.library.LumenKind?,
+    onKind: (org.inkstead.app.lumen.library.LumenKind?) -> Unit,
+    onView: (FolderView) -> Unit,
+) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    val countText = pluralStringResource(R.plurals.item_count, count, count)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        if (largeTitle && !afterRecent) org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), countText)
+        val title = when {
+            afterRecent -> stringResource(R.string.lumen_lib_everything_else)
+            largeTitle -> null
+            else -> countText
+        }
+        org.inkstead.app.lumen.library.LumenSectionTitle(title, tag = "shownHeader") {
+            val sortLabel = stringResource(
+                when (view.sort.field) {
+                    SortField.Modified -> R.string.lib_sort_last_edited
+                    SortField.Name -> R.string.sort_name
+                    SortField.Created -> R.string.sort_created
+                    SortField.Size -> R.string.sort_size
+                    SortField.Kind -> R.string.sort_kind
+                },
+            )
+            Box {
+                InkIconButton(painterResource(R.drawable.ic_sort), stringResource(R.string.lib_sort_by, sortLabel), { menu = true }, modifier = Modifier.testTag("sortButton"), tint = ink.onSurface)
+                SortMenu(view, menu, onDismiss = { menu = false }, onView = onView)
+            }
+            val next = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
+            InkIconButton(
+                painterResource(if (next == FolderLayout.List) R.drawable.ic_list else R.drawable.ic_grid),
+                stringResource(if (next == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
+                { onView(view.copy(layout = next)) },
+                modifier = Modifier.testTag("viewToggle"),
+                tint = ink.onSurface,
+            )
+        }
+        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind)
     }
 }
 

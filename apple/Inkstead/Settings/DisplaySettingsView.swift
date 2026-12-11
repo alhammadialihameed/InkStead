@@ -24,8 +24,10 @@ struct ToolbarCustomizeView: View {
     var body: some View {
         List {
             // A phone keeps the floating pen button (PhoneLayout), so the
-            // position would do nothing here.
-            if sizeClass == .compact {
+            // position would do nothing here. Lumen (LumenFlags.notebook): the tray docks or floats on every device.
+            if LumenFlags.shared.notebook {
+                LumenTrayPositionSection()
+            } else if sizeClass == .compact {
                 Section {
                     // On an iPad this is a narrow window (Slide Over, Split View), not a phone.
                     Group {

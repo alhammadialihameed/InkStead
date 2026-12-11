@@ -85,7 +85,7 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 
 **Platform notes**
 - iPad: `UIDocumentPickerViewController`, `UIDropInteraction`, Share Extension, scanning with VisionKit `VNDocumentCameraViewController`.
-- Android: `ACTION_OPEN_DOCUMENT`, `ACTION_SEND` and `ACTION_VIEW` intent filters, Compose `dragAndDropTarget`; scanning with the ML Kit Document Scanner (`GmsDocumentScanning`). The F-Droid build has no Google Play services, so it scans with its own camera screen (CameraX) and edge detection in the core.
+- Android: `ACTION_OPEN_DOCUMENT`, `ACTION_SEND` and `ACTION_VIEW` intent filters, Compose `dragAndDropTarget`; scanning with Inkstead's own camera screen (CameraX), crop fixed in review: the one Android build has no Google Play services (PLT-03), so no system document scanner.
 - HarmonyOS: `DocumentViewPicker`, share target via `want` filters, drag via `onDrop`; scanning with Vision Kit `DocumentScanner`.
 
 **Done when:**
@@ -654,7 +654,7 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 ### DOC-13 OCR on scanned PDFs
 
 **Goal:** make scanned PDFs searchable and selectable with on-device text recognition. From Niman (PDF OCR), StarNote (OCR in 11 languages), Goodnotes and OneNote.
-**Milestone:** M5 (the OCR engine itself is in AUD)
+**Milestone:** M5 (the OCR engine itself is in AUD). **Android: deferred** until the core's OCR engine exists: the one Android build carries no ML Kit (PLT-03, 11 December 2026), so the "Recognize text?" bar and Recognize stay hidden there.
 
 **Behavior**
 1. On open or import the core checks each page: fewer than 20 characters of text plus an image covering more than 80% of the page means "scanned".
@@ -686,7 +686,7 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 
 **Platform notes**
 - iPad: Vision (`VNRecognizeTextRequest`, accurate mode) through the AUD adapter; pages rendered at 300 dpi via PDFKit.
-- Android: the local OCR engine from AUD; pages rendered at 300 dpi via pdfium.
+- Android: the local OCR engine from AUD (deferred until it exists; no ML Kit, PLT-03); pages rendered at 300 dpi via pdfium.
 - HarmonyOS: Core Vision Kit (`textRecognition`) or the AUD engine; pages rendered via PDF Kit to `PixelMap`.
 
 **Done when:**

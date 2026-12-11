@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import PDFKit
+import XCTest
+@testable import Inkstead
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
+
+/// The Lumen PDF reader (`LumenFlags.pdf`): off by default, and its annotation tray is the notebook's tray, in the
+/// same place: one position per device class, kept through the core.
+@MainActor
+final class LumenPDFTests: XCTestCase {
+    func testThePDFFlagIsOffByDefault() {
+        let suite = UserDefaults(suiteName: "LumenPDFTests")!
+        suite.removePersistentDomain(forName: "LumenPDFTests")
+        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).pdf)
+        XCTAssertEqual(LumenFlags.argument(for: .pdf), "-lumen.pdf")
+    }
+
+    /// Read or Write: reading first, the two in the board's order, each with its own words.
+    func testReadOrWriteStartsReading() {
+        XCTAssertEqual(LumenPDFMode.allCases, [.read, .write])
+        XCTAssertNotEqual(LumenPDFMode.read.title, LumenPDFMode.write.title)
+    }
+
+    /// The Lumen PDF words (the Read/Write switch and the inspector) are in English, Dutch and Arabic, the
+    /// placeholders kept.
+    func testItsStringsAreInEnglishDutchAndArabic() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Inkstead/Lumen/PDF/LumenPDF.xcstrings")
+        let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        XCTAssertFalse(strings.isEmpty)
+        for (key, entry) in strings {
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: [String: [String: String]]], key)
+            XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
+            for (language, unit) in localizations {
+                let value = try XCTUnwrap(unit["stringUnit"]?["value"], "\(key) \(language)")
+                XCTAssertEqual(value.components(separatedBy: "%@").count, key.components(separatedBy: "%@").count,
+                               "\(key) \(language)")
+            }
+        }
+    }
+
+    /// The inspector's Info tab shows Document info's rows (the same rows, so the two never disagree), and the Page
+    /// tab's line names the PDF page the ink belongs to.
+    func testTheInspectorShowsDocumentInfoAndTheBoundPage() throws {
+        let model = try stubReader()
+        let ids = PDFInfoSheet(model: model).rows.map(\.id)
+        XCTAssertEqual(Array(ids.prefix(2)), ["title", "file"])
+        XCTAssertTrue(ids.contains("pages"))
+        let page = LumenPDFPageTab(model: model, isSheet: false, isWriting: false, onWrite: {})
+        XCTAssertTrue(page.boundLabel.contains(model.pageLabel(model.currentPage)), page.boundLabel)
+        XCTAssertFalse(page.boundLabel.contains("%@"), page.boundLabel)
+    }
+
+    private func stubReader() throws -> PDFReaderModel {
+        let library = StubLibraryBackend()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = dir.appendingPathComponent("Inspector \(UUID().uuidString.prefix(6)).pdf")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try StubPDF.blankDocument().write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let entry = try library.importFile(at: url.path(percentEncoded: false), into: "")
+        let backend = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)
+        let pdf = try XCTUnwrap(PDFDocument(data: StubPDF.blankDocument()))
+        return PDFReaderModel(library: library, backend: backend, pdf: pdf)
+    }
+
+    #if canImport(InksteadCore)
+    /// A tray docked in a notebook is docked there in a PDF of the same library too, and back.
+    func testThePDFTrayKeepsTheNotebookTraysPlace() throws {
+        let temp = FileManager.default.temporaryDirectory
+        let root = temp.appending(path: "pdftray-\(UUID().uuidString)")
+        let data = temp.appending(path: "pdftray-data-\(UUID().uuidString)")
+        defer { [root, data].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        let notebook = LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .floating)
+        notebook.place(.left)
+        let pdf = LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .floating)
+        XCTAssertEqual(pdf.dock, .left)
+        pdf.place(.floating(x: 0.3, y: 0.7))
+        XCTAssertEqual(LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .top).dock,
+                       .floating(x: 0.3, y: 0.7))
+    }
+    #endif
+}

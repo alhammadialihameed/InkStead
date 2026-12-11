@@ -19,7 +19,16 @@ struct LumenFirstRunView: View {
 
     @State private var step: Step = .welcome
     @State private var place: Place = .device
-    @State private var choice = SyncChoice.current
+    /// Same Wi-Fi first and chosen, as on the board: it needs nothing set up. The choice itself works as before.
+    @State private var choice: SyncChoice = {
+        var choice = SyncChoice.current
+        choice.pick(.lan)
+        return choice
+    }()
+    /// "Not now", the sync step's last row, is chosen: the button then says Not now and leaves sync off.
+    @State private var syncOff = false
+    /// The bottom of the welcome's last line (under Start), in global coordinates, so the aura's rings stay below it.
+    @State private var startBottom: CGFloat?
     /// The welcome's language list on an iPhone (O1).
     @State private var choosesLanguage = false
     /// The welcome's pieces have arrived (rise, one after another).
@@ -34,6 +43,13 @@ struct LumenFirstRunView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var headlineNarrow: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var titleWide: CGFloat = 34
     @ScaledMetric(relativeTo: .title) private var titleNarrow: CGFloat = 30
+    @ScaledMetric(relativeTo: .subheadline) private var promiseWide: CGFloat = 14.5
+    @ScaledMetric(relativeTo: .subheadline) private var promiseNarrow: CGFloat = 14
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.inkEInk) private var eink
+
+    private var promiseSize: CGFloat { wide ? promiseWide : promiseNarrow }
 
     var body: some View {
         ZStack {
@@ -56,60 +72,67 @@ struct LumenFirstRunView: View {
 
     // MARK: Welcome
 
+    /// The welcome, centred in the page as on the board (its column is centred top to bottom), over the aura.
     private var welcome: some View {
-        ScrollView {
-            VStack(spacing: Tokens.Spacing.s6) {
-                VStack(spacing: Tokens.Spacing.s3) {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
                     markTile
                         .lumenStagger(0, shown: welcomeShown)
                     LumenScribble()
-                        .frame(width: wide ? 150 : 120, height: 22)
+                        .frame(width: wide ? 320 : 260, height: 90)
+                        .padding(.top, wide ? 16 : 12)
+                        .padding(.bottom, wide ? 4 : 2)
+                    Text(LumenFirstRunStrings.tr("Welcome to Inkstead"))
+                        .font(.footnote.weight(.semibold))
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                        .foregroundStyle(colors.accent)
+                        .padding(.top, wide ? 10 : 8)
+                        .lumenStagger(1, shown: welcomeShown)
+                    headline
+                        .padding(.top, 12)
+                        .lumenStagger(2, shown: welcomeShown)
+                    promises
+                        .padding(.top, wide ? 22 : 18)
+                    buttons
+                        .padding(.top, wide ? 34 : 28)
+                        .lumenStagger(4, shown: welcomeShown)
+                    footer
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { startBottom = $0 }
+                        .padding(.top, 14)
+                        .lumenStagger(5, shown: welcomeShown)
                 }
-                Text(LumenFirstRunStrings.tr("Welcome to Inkstead"))
-                    .font(.footnote.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(0.8)
-                    .foregroundStyle(colors.accent)
-                    .lumenStagger(1, shown: welcomeShown)
-                headline
-                    .lumenStagger(2, shown: welcomeShown)
-                promises
-                buttons
-                    .lumenStagger(4, shown: welcomeShown)
-                footer
-                    .lumenStagger(5, shown: welcomeShown)
+                .frame(maxWidth: wide ? 720 : 370)
+                .padding(.horizontal, Tokens.Spacing.s6)
+                .padding(.top, Tokens.Spacing.s6)
+                .padding(.bottom, wide ? 40 + Tokens.Spacing.s6 : 30 + Tokens.Spacing.s6)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-            .frame(maxWidth: wide ? 620 : 370)
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.top, wide ? 96 : 72)
-            .padding(.bottom, Tokens.Spacing.s8)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background { LumenFirstRunAura() }
+        .background { LumenFirstRunAura(wide: wide, ringsBelow: startBottom) }
         .onAppear { welcomeShown = true }
     }
 
-    /// The brand mark on its tile: 76 on an iPad, 66 on an iPhone, radius 21.
+    /// The brand tile (`sb-mark`, the Lumen Arch icon): 76 on an iPad, 66 on an iPhone, radius 21, its arch drawn in
+    /// as one stroke, with a soft tint shadow under it.
     private var markTile: some View {
-        let side: CGFloat = wide ? 76 : 66
-        let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-        return LumenInkMark()
-            .frame(height: side * 0.56)
-            .frame(width: side, height: side)
-            .background(shape.fill(colors.surfaceRaised))
-            .lumenCardShadow(in: shape)
-            .accessibilityHidden(true)
+        LumenBrandTile(side: wide ? 76 : 66, radius: 21) {
+            LumenInkMark(onTile: true)
+        }
+        .shadow(color: colors.glow, radius: 20, y: 18)
     }
 
-    /// "Your notes, by pen," and, in a tint gradient, "in plain files.": bold, tight, read as one heading.
+    /// "Your notes, by pen," and "in plain files." in the board's gradient (`fr-grad`): bold, tight, read as one
+    /// heading. With Increase Contrast the second line is the solid accent.
     private var headline: some View {
         let size = wide ? headlineWide : headlineNarrow
         return VStack(spacing: 0) {
             Text(LumenFirstRunStrings.tr("Your notes, by pen,"))
                 .foregroundStyle(colors.onSurface)
             Text(LumenFirstRunStrings.tr("in plain files."))
-                .foregroundStyle(LinearGradient(colors: [colors.accent, colors.tint], startPoint: .leading, endPoint: .trailing))
+                .foregroundStyle(headlineFill)
         }
         .font(.system(size: size, weight: .bold))
         .tracking(wide ? -2.4 : -1.4)
@@ -120,28 +143,48 @@ struct LumenFirstRunView: View {
         .accessibilityIdentifier("onboarding.headline")
     }
 
+    private var headlineFill: AnyShapeStyle {
+        if contrast == .increased || eink { return AnyShapeStyle(colors.accent) }
+        let stops = scheme == .dark ? LumenFirstRunArt.headlineDark : LumenFirstRunArt.headlineLight
+        return AnyShapeStyle(LinearGradient(colors: stops, startPoint: .leading, endPoint: .trailing))
+    }
+
     /// Flow 11: what the sentence means, in three lines with their icons. Each is true of the app today: every
     /// notebook is a plain file, it works without a network, and Settings › Import brings notes from other apps.
+    /// On an iPad three columns side by side (26 apart, at most 220 each, 14.5 medium), under each other when the
+    /// text is too large for that; on an iPhone a list (14 medium).
     private var promises: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            ForEach(Array(Self.promises.enumerated()), id: \.offset) { index, promise in
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-                    Image(systemName: promise.icon)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(width: 24)
-                        .accessibilityHidden(true)
-                    Text(promise.text)
-                        .font(.body)
-                        .foregroundStyle(colors.onSurface)
-                        .fixedSize(horizontal: false, vertical: true)
+        Group {
+            if wide {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 26) { promiseItems(columns: true) }
+                    VStack(alignment: .leading, spacing: 9) { promiseItems(columns: false) }
                 }
-                .lumenStagger(3 + index, shown: welcomeShown)
+            } else {
+                VStack(alignment: .leading, spacing: 9) { promiseItems(columns: false) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxWidth: wide ? 440 : .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onboarding.promises")
+    }
+
+    private func promiseItems(columns: Bool) -> some View {
+        ForEach(Array(Self.promises.enumerated()), id: \.offset) { index, promise in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: promise.icon)
+                    .font(.system(size: promiseSize + 3.5, weight: .semibold))
+                    .foregroundStyle(colors.accent)
+                    .accessibilityHidden(true)
+                Text(promise.text)
+                    .font(.system(size: promiseSize, weight: .medium))
+                    .foregroundStyle(colors.onSurface)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: columns ? 220 : nil, alignment: .leading)
+            .lumenStagger(3 + index, shown: welcomeShown)
+        }
     }
 
     private static var promises: [(icon: String, text: LocalizedStringKey)] {
@@ -160,7 +203,6 @@ struct LumenFirstRunView: View {
                 .frame(maxWidth: wide ? nil : .infinity)
         }
         .accessibilityIdentifier("onboarding.start")
-        .padding(.top, Tokens.Spacing.s2)
     }
 
     private var footer: some View {
@@ -280,7 +322,7 @@ struct LumenFirstRunView: View {
         switch step {
         case .welcome: EmptyView()
         case .place: places
-        case .hand: HandStep(onContinue: afterHand, lumen: true)
+        case .hand: HandStep(onContinue: afterHand, onSkip: afterHand, lumen: true)
         case .sync: sync
         }
     }
@@ -293,13 +335,18 @@ struct LumenFirstRunView: View {
                 .accessibilityIdentifier("onboarding.next"))
         case .sync:
             // The Button element's primary variant, which draws its own disabled colors (no opacity).
+            // "Not now" chosen: the button says so and leaves sync off, as Not now did at the top before.
             AnyView(InkButton {
-                FirstRun.shared.newLibraryReady()
-                onFinish(choice.page)
+                if syncOff {
+                    notNow()
+                } else {
+                    FirstRun.shared.newLibraryReady()
+                    onFinish(choice.page)
+                }
             } label: {
-                Text(verbatim: choice.buttonTitle).frame(maxWidth: .infinity)
+                Text(verbatim: syncOff ? L10n.tr("Not now") : choice.buttonTitle).frame(maxWidth: .infinity)
             }
-            .disabled(choice.page == nil)
+            .disabled(!syncOff && choice.page == nil)
             .accessibilityIdentifier("onboarding.continue"))
         default: nil
         }
@@ -328,24 +375,7 @@ struct LumenFirstRunView: View {
                 .lumenTextSwap(step)
                 .accessibilityIdentifier("onboarding.step")
             Spacer()
-            if step == .sync {
-                // Flow 7: as quiet as Skip, at the top (Choose A4).
-                InkButton(variant: .quiet, action: notNow) {
-                    Text("Not now")
-                }
-                .accessibilityHint(Text("Sync stays off. Settings › Sync and devices turns it on later."))
-                .largeToolbarLabel(Text("Not now"))
-                .accessibilityIdentifier("onboarding.notNow")
-            }
-            if step == .hand {
-                // Skip leaves the hand not set, which works as right.
-                InkButton(variant: .quiet, action: afterHand) {
-                    Text("Skip")
-                }
-                .accessibilityHint(Text("Right hand is used."))
-                .largeToolbarLabel(Text("Skip"))
-                .accessibilityIdentifier("onboarding.skip")
-            }
+            // Skip sits under Continue on the hand step, and Not now is the sync step's last row (board FirstRun).
         }
         // A bar: it stops growing at xxxLarge and gets taller rather than cutting its words (UI-21 item 3).
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -367,14 +397,19 @@ struct LumenFirstRunView: View {
 
     private var places: some View {
         VStack(spacing: Tokens.Spacing.s6) {
-            header(title: Text("Where should your notes live?"), line: nil)
-            VStack(spacing: Tokens.Spacing.s3) {
-                choice(.device, icon: UIDevice.current.userInterfaceIdiom == .phone ? "iphone" : "ipad", tile: colors.accent,
-                       title: "On this device", detail: "A new library. You can turn on sync later.")
-                choice(.folder, icon: "folder.fill", tile: colors.tint,
-                       title: "In a folder you choose", detail: "Such as an Obsidian vault, or a folder in iCloud Drive or another cloud.")
-                choice(.pair, icon: "qrcode.viewfinder", tile: colors.success,
-                       title: "From another device", detail: "Pair with it, and its library comes here.")
+            header(title: Text("Where should your notes live?"),
+                   line: Text(verbatim: LumenFirstRunStrings.tr("Inkstead keeps your library as a normal folder. You can move it later.")))
+            VStack(spacing: 10) {
+                choice(.device, icon: isPhone ? "iphone" : "ipad", tile: colors.accentFill,
+                       title: Text(verbatim: isPhone ? LumenFirstRunStrings.tr("On this iPhone") : LumenFirstRunStrings.tr("On this iPad")),
+                       detail: Text("A new library. You can turn on sync later."))
+                choice(.folder, icon: "folder.fill", tile: LumenFirstRunArt.folderTile,
+                       title: Text("In a folder you choose"), detail: Text("Such as an Obsidian vault, or a folder in iCloud Drive or another cloud."))
+                // This row goes on at once, so it has a chevron, not a radio (board FirstRun).
+                choice(.pair, icon: "ipad.and.iphone", tile: LumenFirstRunArt.pairTile, navigates: true,
+                       title: Text("From another device"), detail: Text("Pair with it, and its library comes here.")) {
+                    go(to: .hand)
+                }
             }
             Text("You can move the library later in Settings › General › Library.")
                 .font(.footnote)
@@ -383,6 +418,8 @@ struct LumenFirstRunView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     /// After the hand and pen: sync for a new library; the folder picker or pairing otherwise.
     private func afterHand() {
@@ -395,18 +432,21 @@ struct LumenFirstRunView: View {
 
     // MARK: Sync
 
-    /// Flow 7, Choose A4: the four ways inline, the promise, and one button that names the choice. A way this build
-    /// cannot offer is dimmed with its reason. The choice opens what it needs in Sync and devices.
+    /// Flow 7 as on the board: the ways this build can offer, Same Wi-Fi first, then Not now as the last row; the
+    /// promise; and one button that names the choice. A way this build cannot offer is left out (Inkstead Sync does not
+    /// exist yet; the own cloud only shows when a provider is configured). The choice opens what it needs in Sync and
+    /// devices.
     private var sync: some View {
         VStack(spacing: Tokens.Spacing.s6) {
             header(title: Text(LumenFirstRunStrings.tr("How should your devices sync?")),
                    line: UIDevice.current.userInterfaceIdiom == .phone
                        ? Text("Your notes stay on this iPhone either way. Sync copies them to your other devices.")
                        : Text("Your notes stay on this iPad either way. Sync copies them to your other devices."))
-            VStack(spacing: Tokens.Spacing.s3) {
-                ForEach(SyncWay.allCases) { way in
-                    SyncWayCard(way: way, choice: $choice)
+            VStack(spacing: 10) {
+                ForEach(Self.syncWays.filter(choice.isAvailable)) { way in
+                    syncRow(way)
                 }
+                notNowRow
             }
             Label {
                 Text("Every option is end-to-end encrypted. Nobody, including us, can read your notes.")
@@ -420,6 +460,78 @@ struct LumenFirstRunView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("onboarding.promise")
+        }
+    }
+
+    /// The ways in the board's order.
+    static let syncWays: [SyncWay] = [.lan, .cloud, .server]
+
+    private func syncRow(_ way: SyncWay) -> some View {
+        let selected = !syncOff && choice.way == way
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkTapArea {
+                withLumenAnimation(Tokens.Motion.quick) {
+                    syncOff = false
+                    choice.pick(way)
+                }
+            } label: {
+                choiceRow(icon: Self.syncIcon(way), tile: LumenFirstRunArt.syncTile(way), title: Self.syncTitle(way),
+                          detail: Self.syncDetail(way), selected: selected, navigates: false)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("onboarding.way.\(way.rawValue)")
+            if way == .cloud, selected {
+                SyncCloudChips(choice: $choice)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, Tokens.Spacing.s4)
+        .modifier(LumenChoiceCard(selected: selected))
+    }
+
+    private var notNowRow: some View {
+        InkTapArea {
+            withLumenAnimation(Tokens.Motion.quick) { syncOff = true }
+        } label: {
+            choiceRow(icon: "xmark", tile: LumenFirstRunArt.offTile, title: Text("Not now"),
+                      detail: Text(verbatim: isPhone ? LumenFirstRunStrings.tr("Only this iPhone. Change it in Settings.")
+                                                     : LumenFirstRunStrings.tr("Only this iPad. Change it in Settings.")),
+                      selected: syncOff, navigates: false)
+                .padding(.horizontal, 18)
+                .padding(.vertical, Tokens.Spacing.s4)
+                .modifier(LumenChoiceCard(selected: syncOff))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(syncOff ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(Text("Sync stays off. Settings › Sync and devices turns it on later."))
+        .accessibilityIdentifier("onboarding.notNow")
+    }
+
+    private static func syncIcon(_ way: SyncWay) -> String {
+        switch way {
+        case .lan: "wifi"
+        case .cloud: SyncWay.ownCloudSymbol
+        case .server: "server.rack"
+        case .inkstead: "arrow.triangle.2.circlepath"
+        }
+    }
+
+    private static func syncTitle(_ way: SyncWay) -> Text {
+        switch way {
+        case .lan: Text("Same Wi-Fi only")
+        case .cloud: Text("Your own cloud")
+        case .server: Text("Your own server")
+        case .inkstead: Text("Inkstead Sync")
+        }
+    }
+
+    private static func syncDetail(_ way: SyncWay) -> Text {
+        switch way {
+        case .lan: Text("Instant at home · Free")
+        case .cloud: Text("A few seconds · Free")
+        case .server: Text("Under a second · Free")
+        case .inkstead: Text("Under a second · Not available yet")
         }
     }
 
@@ -458,44 +570,102 @@ struct LumenFirstRunView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// A choice card: the coloured icon tile, the bold title and its footnote, the radio on the trailing side. The
-    /// selected card takes the one selected look (fill and accent edge).
-    private func choice(_ value: Place, icon: String, tile: Color, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+    /// A choice card (board `pl-choice`): the coloured icon tile, the title and its footnote, the radio on the trailing
+    /// side, or a chevron when the row goes on at once. The selected card takes the one selected look (fill and accent
+    /// edge); the others are flat with a hairline, radius 22.
+    private func choice(_ value: Place, icon: String, tile: Color, navigates: Bool = false, title: Text, detail: Text,
+                        then next: (() -> Void)? = nil) -> some View {
         let selected = place == value
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-        return InkTapArea { place = value } label: {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(colors.onAccent)
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tile))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurfaceMuted)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? colors.accent : colors.outlineStrong)
-                    .accessibilityHidden(true)
-            }
-            .padding(Tokens.Spacing.s4)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .inkSelected(selected, in: shape, unselectedFill: colors.surfaceRaised)
-            .lumenCardShadow(in: shape)
-            .contentShape(shape)
+        return InkTapArea {
+            place = value
+            next?()
+        } label: {
+            choiceRow(icon: icon, tile: tile, title: title, detail: detail, selected: selected, navigates: navigates)
+                .padding(.horizontal, 18)
+                .padding(.vertical, Tokens.Spacing.s4)
+                .modifier(LumenChoiceCard(selected: selected))
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("onboarding.\(value)")
     }
+
+    /// A choice's row: a 44 tile (radius 13) with a white symbol, the title (17 semibold) and its footnote, then the
+    /// radio or a chevron.
+    private func choiceRow(icon: String, tile: Color, title: Text, detail: Text, selected: Bool, navigates: Bool) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(LumenFirstRunArt.tileSymbol)
+                .frame(width: 44, height: 44)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(tile))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
+                detail
+                    .font(.footnote)
+                    .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurfaceMuted)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if navigates {
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+            } else {
+                // The board's radio: a thin ring, a thick accent ring when chosen.
+                Circle()
+                    .strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 7 : 1.6)
+                    .frame(width: 22, height: 22)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The Lumen choice card's look: flat on the raised surface with a 1 pt hairline, radius 22; chosen, the one selected
+/// look with a 2 pt accent edge.
+private struct LumenChoiceCard: ViewModifier {
+    let selected: Bool
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        content
+            .inkSelected(selected, in: shape, unselectedFill: colors.surfaceRaised, edgeWidth: 2)
+            .overlay {
+                if !selected { shape.strokeBorder(colors.outline, lineWidth: 1) }
+            }
+            .contentShape(shape)
+    }
+}
+
+/// The fixed colors of the FirstRun board that are not theme tokens: the headline's gradient and the choices' icon
+/// tiles (category colors, the same in every theme, with a white symbol).
+enum LumenFirstRunArt {
+    // ink-content-begin: the FirstRun board's fixed art colors (headline gradient, category tiles), not theme colors
+    static let headlineLight = [Color(hex: 0x1F5EFF), Color(hex: 0x5B3FD6)]
+    static let headlineDark = [Color(hex: 0x7DA3FF), Color(hex: 0xB9A8FF)]
+    static let folderTile = Color(hex: 0x2F6FDB)
+    static let pairTile = Color(hex: 0x12A594)
+    static let offTile = Color(hex: 0x8B8D98)
+    static let tileSymbol = Color(hex: 0xFFFFFF)
+
+    static func syncTile(_ way: SyncWay) -> Color {
+        switch way {
+        case .lan: Color(hex: 0x12A594)
+        case .cloud: Color(hex: 0x2F6FDB)
+        case .server: Color(hex: 0x5B6B8C)
+        case .inkstead: Color(hex: 0x8E4EC6)
+        }
+    }
+    // ink-content-end
 }
 
 /// The steps' dots: three bars across at most 260, filled in accent up to the current step. Decoration: the count

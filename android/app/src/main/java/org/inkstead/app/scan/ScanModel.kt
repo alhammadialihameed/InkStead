@@ -14,20 +14,6 @@ import kotlin.math.roundToInt
 /** The look of a scanned page (Review A1): as the camera saw it, grey, or sharp black and white. */
 enum class ScanFilter { Original, Greyscale, BlackAndWhite }
 
-/** How the scan camera captures pages (flow 10: Automatic or Manual shutter). */
-enum class ScanCaptureMode(val stored: String) {
-    Automatic("automatic"),
-    Manual("manual"),
-    ;
-
-    fun toggled(): ScanCaptureMode = if (this == Automatic) Manual else Automatic
-
-    companion object {
-        fun fromStored(value: String?): ScanCaptureMode =
-            entries.firstOrNull { it.stored == value } ?: Automatic
-    }
-}
-
 /** A point in a photo, as a fraction of its width and height (0 to 1). */
 data class ScanPoint(val x: Float, val y: Float)
 

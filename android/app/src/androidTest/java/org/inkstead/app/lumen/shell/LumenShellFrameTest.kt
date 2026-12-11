@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.shell
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.ui.AppFrame
+import org.inkstead.app.ui.AppLayout
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.LocalAppSettings
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Lumen shell (LumenArea.Shell): with the flag on the phone has Today, Notes and Search and Back from Search
+ * returns to Notes; the tablet's drawer opens Today; with the flag off the frame is the one before. The phone layout is
+ * composed at any window width, so this runs on the tablet emulator too.
+ */
+@RunWith(AndroidJUnit4::class)
+class LumenShellFrameTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val version = CoreBridge.Version("9.9.9", isNative = true)
+
+    private fun frame(layout: AppLayout, shell: Boolean, extraPlaces: Boolean = false) {
+        val settings = AppSettings.inMemory()
+        settings.lumen.set(LumenArea.Shell, shell)
+        settings.lumen.set(LumenArea.ExtraPlaces, extraPlaces)
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { AppFrame(layout) { version } }
+            }
+        }
+    }
+
+    private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun none(tag: String) = assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
+
+    @Test
+    fun thePhoneHasTodayNotesAndSearch() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        listOf("tab-Today", "tab-Notes", "tab-Search").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+        // The places outside the first Lumen release are hidden.
+        listOf("tab-Study", "tab-Tasks", "tab-Voice").forEach(::none)
+    }
+
+    @Test
+    fun backFromSearchReturnsToNotes() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Search").performClick()
+        waitForTag("search")
+        compose.onNodeWithTag("tab-Search").assertIsSelected()
+        // The system Back, as a key: it goes through the same callbacks as the gesture.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+    }
+
+    @Test
+    fun settingsIsOnTodaysBar() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Today").performClick()
+        waitForTag("todaySettings")
+        compose.onNodeWithTag("todaySettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTabletDrawerOrRailOpensToday() {
+        frame(AppLayout.Sidebar, shell = true)
+        // An expanded window has the drawer, a medium one the rail with Today in it.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("sidebar-today").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("rail-Today").fetchSemanticsNodes().isNotEmpty()
+        }
+        val drawer = compose.onAllNodesWithTag("sidebar-today").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(if (drawer) "sidebar-today" else "rail-Today").performClick()
+        compose.onNodeWithTag(if (drawer) "sidebar-today" else "rail-Today").assertIsSelected()
+        none("rail-Study")
+    }
+
+    @Test
+    fun withTheFlagOffThePhoneFrameIsTheOneBefore() {
+        frame(AppLayout.BottomBar, shell = false)
+        waitForTag("notesHome")
+        none("tab-Today")
+        // The five tabs of the frame before the Lumen shell.
+        compose.onNode(hasText("Study") and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun tagsHideUnderTheShellUntilExtraPlacesAreOn() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        waitForTag("home-allNotes")
+        none("home-tags")
+    }
+
+    @Test
+    fun extraPlacesBringTagsBack() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
+    }
+
+    @Test
+    fun withTheShellOffTagsStay() {
+        frame(AppLayout.BottomBar, shell = false)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
+    }
+}

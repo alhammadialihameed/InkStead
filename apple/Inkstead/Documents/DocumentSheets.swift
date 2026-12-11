@@ -476,18 +476,26 @@ struct PDFExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    InkPicker(selection: $options.kind, kind: .inline) {
-                        ForEach(PDFExportKind.allCases) { item in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
-                                Text(item.detail).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                    if LumenFlags.shared.share {
+                        // Lumen (board share.js `exportSheet`): the three kinds as tiles, what the chosen one does
+                        // under them. The same choice.
+                        LumenExportFormatPicker(label: Text("Type"), selection: $options.kind, formats: Self.lumenKinds)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                    } else {
+                        InkPicker(selection: $options.kind, kind: .inline) {
+                            ForEach(PDFExportKind.allCases) { item in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                    Text(item.detail).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                                }
+                                .tag(item)
                             }
-                            .tag(item)
+                        } label: {
+                            Text("Type")
                         }
-                    } label: {
-                        Text("Type")
+                        .accessibilityIdentifier("export.kind")
                     }
-                    .accessibilityIdentifier("export.kind")
                 }
 
                 Section {
@@ -695,6 +703,19 @@ struct PDFExportSheet: View {
         }
         .task {
             await loadExportMetadata()
+        }
+    }
+
+    /// The kinds of PDF as Lumen tiles (`LumenFlags.share`).
+    static var lumenKinds: [LumenExportFormat<PDFExportKind>] {
+        PDFExportKind.allCases.map { kind in
+            let look: (String, LumenTileHue) = switch kind {
+            case .flattened: ("doc.richtext", .red)
+            case .layers: ("square.3.layers.3d", .purple)
+            case .original: ("doc", .gray)
+            }
+            return LumenExportFormat(value: kind, name: Text(kind.title), systemImage: look.0, hue: look.1,
+                                     line: Text(kind.detail), id: kind.rawValue)
         }
     }
 

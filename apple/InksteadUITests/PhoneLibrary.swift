@@ -206,13 +206,15 @@ enum SidebarList {
         // Below the sidebar's own top bar too: a row half under it counts as hittable, but its activation point is not
         // (b11f iPad, Arabic, largest text: "sidebar.allNotes" from y -49 to 144 under the bar, "Activation point
         // invalid").
-        let bar = app.buttons["ToggleSidebar"].firstMatch
+        let bar = LibraryTestSteps.sidebarToggle(app)
         let window = app.windows.firstMatch
         func barFoot() -> CGFloat { bar.exists && bar.frame.height > 0 ? bar.frame.maxY : 0 }
+        func windowFoot() -> CGFloat { window.exists && window.frame.height > 0 ? window.frame.maxY : .greatestFiniteMagnitude }
         func whole(_ element: XCUIElement) -> Bool {
-            guard element.exists, element.isHittable else { return false }
-            let foot = window.exists && window.frame.height > 0 ? window.frame.maxY : .greatestFiniteMagnitude
-            return element.frame.minY >= barFoot() - 1 && element.frame.maxY <= foot + 1
+            guard element.exists else { return false }
+            let f = element.frame
+            guard !f.isEmpty, f.minY >= barFoot() - 1, f.maxY <= windowFoot() + 1 else { return false }
+            return element.isHittable
         }
         func clear() -> Bool {
             guard whole(row) else { return false }
@@ -225,9 +227,18 @@ enum SidebarList {
         // farther (M12g iPad, Arabic, largest text: four drags down did not reach it, then four back up undid them).
         let atFoot = id == "settings.open"
         // The rows on screen, to tell when a drag moved nothing: the list is at that end, so the row is the other way.
+        // Checked by frame rather than isHittable: a row half-clipped under the top bar throws "Activation point invalid"
+        // when isHittable is queried (iPad, Arabic, largest text).
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.' AND elementType IN %@", rowTypes))
-        func onScreen() -> [String] { rows.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier) }
+        func onScreen() -> [String] {
+            let top = barFoot(), foot = windowFoot()
+            return rows.allElementsBoundByIndex.compactMap { el in
+                let f = el.frame
+                guard !f.isEmpty, f.maxY > top, f.minY < foot else { return nil }
+                return "\(el.identifier)@\(Int((f.minY / 8).rounded()))"
+            }
+        }
         // nil: not known yet; true: up the list (back), false: down.
         var goingUp: Bool? = nil
         // Drags in a row that moved nothing: one can be a drag that didn't take (b11c iPad, largest text: one still drag

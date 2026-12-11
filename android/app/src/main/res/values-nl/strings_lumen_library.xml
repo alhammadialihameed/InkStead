@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_lib_kind_all">Alles</string>
+    <string name="lumen_lib_kind_notebooks">Notitieboeken</string>
+    <string name="lumen_lib_kind_notes">Notities</string>
+    <string name="lumen_lib_kind_pdfs">Pdf\'s</string>
+    <string name="lumen_lib_kind_books">Boeken</string>
+    <string name="lumen_lib_kind_images">Afbeeldingen</string>
+    <string name="lumen_lib_kind_folders">Mappen</string>
+    <string name="lumen_lib_kind_files">Andere bestanden</string>
+    <string name="lumen_lib_everything_else">Al het andere</string>
+    <string name="lumen_lib_badge_locked">Vergrendeld</string>
+    <string name="lumen_lib_done_selecting">Klaar met selecteren</string>
+</resources>

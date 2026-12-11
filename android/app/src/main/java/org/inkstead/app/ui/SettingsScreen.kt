@@ -104,10 +104,21 @@ fun SettingsScreen(
     var open by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var jump by remember { mutableStateOf<SettingsTarget?>(null) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(ink.surface)) {
+    // Lumen (LumenArea.Settings): the same groups and settings, in the Lumen look; Settings › Developer in a debug build.
+    val lumen = settings.lumen.settings
+    val showsDeveloper = lumen && org.inkstead.app.lumen.settings.LumenSettingsRoot.showsDeveloper(BuildConfig.DEBUG)
+    var developer by rememberSaveable { mutableStateOf(false) }
+    val developerOpen = showsDeveloper && developer
+    val canvas = if (lumen) ink.surfaceGrouped else ink.surface
+    androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.lumen.settings.LocalLumenSettings provides lumen) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
         val split = maxWidth >= 720.dp && LocalDensity.current.fontScale < 1.5f
-        BackHandler(enabled = !split && open != null) { open = null }
+        BackHandler(enabled = !split && (open != null || developerOpen)) {
+            open = null
+            developer = false
+        }
         fun select(next: SettingsGroup) {
+            developer = false
             when {
                 split -> group = next
                 // Flow 8 on phones: Sync and Backup go straight to their own screens.
@@ -126,9 +137,9 @@ fun SettingsScreen(
             Row(Modifier.fillMaxSize().systemBarsPadding()) {
                 Column(
                     Modifier
-                        .width(280.dp)
+                        .width(if (lumen) 320.dp else 280.dp)
                         .fillMaxHeight()
-                        .background(ink.surfaceSunken)
+                        .background(if (lumen) canvas else ink.surfaceSunken)
                         .verticalScroll(rememberScrollState())
                         .padding(start = 14.dp, end = 14.dp, top = Spacing.s3, bottom = 14.dp),
                 ) {
@@ -142,7 +153,21 @@ fun SettingsScreen(
                             modifier = Modifier.semantics { heading() },
                         )
                     }
-                    SettingsGroupList(group, query, { query = it }, ::select, ::pick)
+                    if (lumen) {
+                        org.inkstead.app.lumen.settings.LumenSettingsGroupList(
+                            split = true,
+                            selected = group.takeUnless { developerOpen },
+                            developerOpen = developerOpen,
+                            query = query,
+                            onQuery = { query = it },
+                            onSelect = ::select,
+                            onPick = ::pick,
+                            onDeveloper = if (showsDeveloper) ({ developer = true }) else null,
+                            modifier = Modifier.padding(bottom = Spacing.s6),
+                        )
+                    } else {
+                        SettingsGroupList(group, query, { query = it }, ::select, ::pick)
+                    }
                 }
                 VerticalDivider(color = ink.outline)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -151,13 +176,17 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s2),
                     ) {
                         Text(
-                            stringResource(group.title),
+                            if (developerOpen) org.inkstead.app.lumen.settings.lumenDeveloperTitle() else stringResource(group.title),
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
                     }
-                    key(group) { GroupPage(group, settings, coreVersion, links, jump) { jump = null } }
+                    if (developerOpen) {
+                        DeveloperPage(settings)
+                    } else {
+                        key(group) { GroupPage(group, settings, coreVersion, links, jump) { jump = null } }
+                    }
                 }
             }
         } else {
@@ -165,21 +194,51 @@ fun SettingsScreen(
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text(stringResource(shown?.title ?: R.string.settings), style = MaterialTheme.typography.titleLarge) },
+                        title = {
+                            Text(
+                                if (shown == null && developerOpen) org.inkstead.app.lumen.settings.lumenDeveloperTitle() else stringResource(shown?.title ?: R.string.settings),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        },
                         navigationIcon = {
-                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), { if (shown != null) open = null else onBack() })
+                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), {
+                                when {
+                                    shown != null -> open = null
+                                    developerOpen -> developer = false
+                                    else -> onBack()
+                                }
+                            })
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = ink.surface,
+                            containerColor = canvas,
                             titleContentColor = ink.onSurface,
                             navigationIconContentColor = ink.onSurface,
                         ),
                     )
                 },
-                containerColor = ink.surface,
+                containerColor = canvas,
             ) { padding ->
                 Box(Modifier.padding(padding)) {
-                    if (shown == null) {
+                    if (shown == null && developerOpen) {
+                        DeveloperPage(settings)
+                    } else if (shown == null && lumen) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        ) {
+                            org.inkstead.app.lumen.settings.LumenSettingsGroupList(
+                                split = false,
+                                selected = null,
+                                developerOpen = false,
+                                query = query,
+                                onQuery = { query = it },
+                                onSelect = ::select,
+                                onPick = ::pick,
+                                onDeveloper = if (showsDeveloper) ({ developer = true }) else null,
+                                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.s4).padding(bottom = Spacing.s6),
+                            )
+                        }
+                    } else if (shown == null) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -195,6 +254,21 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+    }
+}
+
+/** Settings › Developer (Lumen, debug builds only): the Lumen flags of this device, as a page of its own. */
+@Composable
+private fun DeveloperPage(settings: AppSettings) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    ) {
+        org.inkstead.app.lumen.settings.LumenDeveloperPage(
+            settings.lumen,
+            Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.s4),
+        )
     }
 }
 
@@ -436,13 +510,19 @@ private fun GroupContent(
             val window = remember(context) { context.findActivity()?.window }
             SettingsSectionHeader(stringResource(R.string.settings_theme), SettingScope.FollowsYou)
             Card(mark(SettingsTarget.Theme)) {
-                // Flow 8: a card per theme with a small page. Paper comes with the paper theme.
-                ThemeCards(settings.theme) { choice ->
+                val pick: (ThemeChoice) -> Unit = { choice ->
                     if (settings.theme != choice) {
                         // The app fades into the new theme (design/motion.md, "Theme switch").
                         val change = { settings.updateTheme(choice) }
                         themeSwitch?.themeSwitch(window, change) ?: change()
                     }
+                }
+                if (org.inkstead.app.lumen.settings.LocalLumenSettings.current) {
+                    // Lumen: Light, Dark and Automatic, with Paper as Light's warm look; the same call.
+                    org.inkstead.app.lumen.settings.LumenThemeCard(settings.theme, pick)
+                } else {
+                    // Flow 8: a card per theme with a small page. Paper comes with the paper theme.
+                    ThemeCards(settings.theme, pick)
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_dark_theme))
@@ -748,7 +828,7 @@ private fun GroupContent(
                 SettingRow(R.string.about_license, stringResource(R.string.about_license_value))
                 HorizontalDivider(color = ink.outline)
                 var licenses by remember { mutableStateOf(false) }
-                val parties = remember { thirdParties(withMlKit = !BuildConfig.FDROID) }
+                val parties = remember { thirdParties() }
                 // Flow 8: the core's Rust crates too, from the list made from core/Cargo.lock.
                 val crates = remember { CoreCrates.load(context) }
                 Column(mark(SettingsTarget.Licenses)) {
@@ -842,7 +922,9 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
         }
         scope.launch { if (org.inkstead.app.encryption.DeviceAuth.check(activity, offTitle, null)) onPassed() }
     }
-    SettingsSectionHeader(stringResource(R.string.applock_title))
+    val lumen = org.inkstead.app.lumen.settings.LocalLumenSettings.current
+    // Lumen: from its own strings, which have it in Arabic too.
+    SettingsSectionHeader(stringResource(if (lumen) R.string.lumen_settings_app_lock else R.string.applock_title))
     Card(mark(SettingsTarget.AppLock)) {
         SettingSwitchRow(
             stringResource(R.string.applock_toggle),
@@ -874,6 +956,12 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
                 stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes))
             }
             val labels = choices.map { labelOf(it) }
+            // A longer time makes the lock weaker: the screen lock first (Z4).
+            fun choose(minutes: Int) {
+                val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
+                if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
+            }
+            // Lumen keeps this row: its board shows Lock after as a value row with a menu too.
             Box(mark(SettingsTarget.LockAfter)) {
                 org.inkstead.inkdesign.InkSettingsValueRow(
                     title = stringResource(R.string.enc_lock_after),
@@ -888,8 +976,7 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
                     items = choices.mapIndexed { i, minutes ->
                         org.inkstead.inkdesign.InkMenuItem.Tick(labels[i], lockSettings.afterMinutes == minutes) {
                             afterMenu = false
-                            val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
-                            if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
+                            choose(minutes)
                         }
                     },
                 )
@@ -1017,6 +1104,11 @@ private fun toast(context: android.content.Context, text: Int) {
 
 @Composable
 private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    // Lumen: the white card with its soft shadow on the grouped canvas.
+    if (org.inkstead.app.lumen.settings.LocalLumenSettings.current) {
+        org.inkstead.inkdesign.LumenCard(modifier.fillMaxWidth()) { content() }
+        return
+    }
     Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         Column { content() }
     }

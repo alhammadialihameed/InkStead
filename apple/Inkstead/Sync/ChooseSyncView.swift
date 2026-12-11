@@ -14,55 +14,22 @@ struct SyncMethodSections: View {
 
     var body: some View {
         Section {
-            // Dimmed while the hosted service isn't running, with the reason at full contrast (sync-off-dim).
-            SyncOptionRow(way: .inkstead, verbatimTitle: "Inkstead Sync", detail: "Under a second · 14 days free, then from the App Store",
-                          reason: "Not available yet: the hosted service isn't running.")
-            .disabled(true)
-            .accessibilityIdentifier("sync.choose.inkstead")
-
-            DisclosureGroup(isExpanded: $cloudOpen) {
-                ForEach(CloudService.allCases) { service in
-                    NavigationLink {
-                        CloudSyncSetupView(service: service)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: service.name)
-                                    .foregroundStyle(colors.onSurface)
-                                if !service.isConfigured {
-                                    Text(verbatim: service.unavailableText)
-                                        .font(.footnote)
-                                        .foregroundStyle(colors.onSurfaceMuted)
-                                }
-                            }
-                        } icon: {
-                            Image(systemName: service.transport.symbol)
-                        }
-                        .opacity(service.isConfigured ? 1 : 0.5)
-                    }
-                    .disabled(!service.isConfigured)
-                    .accessibilityIdentifier("sync.choose.\(service.rawValue)")
-                }
-                Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            } label: {
-                SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free", note: "Google Drive, OneDrive, Dropbox")
+            if LumenSync.isOn {
+                // Lumen (board sync.js `methodRow`): only the routes this build has, Same Wi-Fi first. The hosted
+                // service is not offered while it isn't running, and the own cloud only when a provider is configured.
+                lanRow
+                if CloudService.allCases.contains(where: \.isConfigured) { cloudRow }
+                serverRow
+            } else {
+                // Dimmed while the hosted service isn't running, with the reason at full contrast (sync-off-dim).
+                SyncOptionRow(way: .inkstead, verbatimTitle: "Inkstead Sync", detail: "Under a second · 14 days free, then from the App Store",
+                              reason: "Not available yet: the hosted service isn't running.")
+                .disabled(true)
+                .accessibilityIdentifier("sync.choose.inkstead")
+                cloudRow
+                serverRow
+                lanRow
             }
-            .accessibilityIdentifier("sync.choose.cloud")
-
-            NavigationLink {
-                TurnOnSyncView()
-            } label: {
-                SyncOptionRow(way: .server, title: "Your own server", detail: "Under a second · Free", note: "inkstead-sync, WebDAV or Nextcloud")
-            }
-            .accessibilityIdentifier("sync.choose.server")
-            NavigationLink {
-                LanOnlySetupView()
-            } label: {
-                SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free", note: "No server, no account")
-            }
-            .accessibilityIdentifier("sync.choose.lan")
         } header: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 Text("This is my first device")
@@ -75,6 +42,57 @@ struct SyncMethodSections: View {
         } footer: {
             Label("Every option is end-to-end encrypted. Nobody, including us, can read your notes.", systemImage: "lock.shield")
         }
+    }
+
+    private var cloudRow: some View {
+        DisclosureGroup(isExpanded: $cloudOpen) {
+            ForEach(CloudService.allCases) { service in
+                NavigationLink {
+                    CloudSyncSetupView(service: service)
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: service.name)
+                                .foregroundStyle(colors.onSurface)
+                            if !service.isConfigured {
+                                Text(verbatim: service.unavailableText)
+                                    .font(.footnote)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: service.transport.symbol)
+                    }
+                    .opacity(service.isConfigured ? 1 : 0.5)
+                }
+                .disabled(!service.isConfigured)
+                .accessibilityIdentifier("sync.choose.\(service.rawValue)")
+            }
+            Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+        } label: {
+            SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free", note: "Google Drive, OneDrive, Dropbox")
+        }
+        .accessibilityIdentifier("sync.choose.cloud")
+    }
+
+    private var serverRow: some View {
+        NavigationLink {
+            TurnOnSyncView()
+        } label: {
+            SyncOptionRow(way: .server, title: "Your own server", detail: "Under a second · Free", note: "inkstead-sync, WebDAV or Nextcloud")
+        }
+        .accessibilityIdentifier("sync.choose.server")
+    }
+
+    private var lanRow: some View {
+        NavigationLink {
+            LanOnlySetupView()
+        } label: {
+            SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free", note: "No server, no account")
+        }
+        .accessibilityIdentifier("sync.choose.lan")
     }
 }
 

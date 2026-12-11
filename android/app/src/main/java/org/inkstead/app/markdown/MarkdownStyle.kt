@@ -20,6 +20,7 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
+import org.inkstead.app.lumen.markdown.LumenMarkdownText
 
 /** The colors the editor styles Markdown with, taken from the current theme's tokens. */
 data class MarkdownColors(
@@ -70,11 +71,15 @@ fun styleMarkdown(
     live: Boolean,
     selection: IntRange,
     hideMarks: Boolean = false,
+    /** The Lumen editor (LumenFlags.markdown): bold headings, and Arabic lines on the taller `ar-*` line heights. */
+    lumen: Boolean = false,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder(text)
     val activeStart = MarkdownEditing.lineStart(text, selection.first.coerceIn(0, text.length))
     val activeEnd = MarkdownEditing.lineEnd(text, selection.last.coerceIn(0, text.length))
     val headingLines = HashSet<Int>()
+    // Lines that already carry a paragraph style over several lines (folded front matter); Lumen adds none there.
+    val foldedRanges = ArrayList<IntRange>()
     val code = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, background = colors.codeBackground)
 
     for (s in spans) {
@@ -86,9 +91,11 @@ fun styleMarkdown(
                 val lineStart = MarkdownEditing.lineStart(text, start)
                 val lineEnd = MarkdownEditing.lineEnd(text, start)
                 if (lineEnd > lineStart && headingLines.add(lineStart)) {
-                    builder.addStyle(ParagraphStyle(lineHeight = headingLineHeight(s.level)), lineStart, lineEnd)
+                    val arabic = lumen && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == true
+                    val height = if (arabic) LumenMarkdownText.arabicLineHeight(heading = true) else headingLineHeight(s.level)
+                    builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
                 }
-                SpanStyle(fontSize = headingSize(s.level), fontWeight = FontWeight.SemiBold)
+                SpanStyle(fontSize = headingSize(s.level), fontWeight = if (lumen) LumenMarkdownText.headingWeight else FontWeight.SemiBold)
             }
             MdSpanKind.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
             MdSpanKind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
@@ -104,7 +111,9 @@ fun styleMarkdown(
             MdSpanKind.Tag -> SpanStyle(color = colors.tagText, background = colors.tagBackground)
             MdSpanKind.FrontMatter -> if (hideMarks) {
                 // Simple (#184): the properties stay in Note info; their lines fold away.
-                builder.addStyle(ParagraphStyle(lineHeight = HIDDEN_SIZE), start, MarkdownEditing.lineEnd(text, end - 1))
+                val foldEnd = MarkdownEditing.lineEnd(text, end - 1)
+                builder.addStyle(ParagraphStyle(lineHeight = HIDDEN_SIZE), start, foldEnd)
+                foldedRanges += start..foldEnd
                 HiddenMark
             } else {
                 SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
@@ -131,7 +140,25 @@ fun styleMarkdown(
         }
         if (style != null) builder.addStyle(style, start, end)
     }
+    if (lumen) addArabicLines(builder, text, headingLines, foldedRanges)
     return builder.toAnnotatedString()
+}
+
+/**
+ * Lumen: each line that starts in Arabic (or another right-to-left script) gets the `ar-body` line height, so its
+ * marks above and below the letters have room. Headings have theirs already; folded lines keep theirs.
+ */
+private fun addArabicLines(builder: AnnotatedString.Builder, text: String, headingLines: Set<Int>, folded: List<IntRange>) {
+    var lineStart = 0
+    while (lineStart < text.length) {
+        val lineEnd = MarkdownEditing.lineEnd(text, lineStart)
+        if (lineEnd > lineStart && lineStart !in headingLines && folded.none { lineStart in it || lineEnd in it } &&
+            LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == true
+        ) {
+            builder.addStyle(ParagraphStyle(lineHeight = LumenMarkdownText.arabicLineHeight(heading = false)), lineStart, lineEnd)
+        }
+        lineStart = lineEnd + 1
+    }
 }
 
 private const val FADED_MIX = 0.18f

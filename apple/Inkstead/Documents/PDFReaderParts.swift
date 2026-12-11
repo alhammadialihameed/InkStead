@@ -106,6 +106,13 @@ struct PDFPageStrip: View {
 /// narrow screen the colors wrap to a second row.
 struct PDFPenTray: View {
     @Bindable var model: PDFReaderModel
+    /// Inside the Lumen pen tray (LumenFlags.pdf): the tray draws its own glass and grip, so this view leaves out
+    /// its fill, edge and clip. Off, as before.
+    var lumen = false
+    /// Lumen, docked on a side: a rail, the pens lying with their tips toward the page.
+    var vertical = false
+    /// On a side rail: the page is to the right (docked on the left).
+    var tipsRight = true
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
@@ -113,32 +120,131 @@ struct PDFPenTray: View {
     private var pen: InkTool { model.tool.penTool ?? model.lastPen }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: PenTrayLayout.radius, style: .continuous)
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
-                tools(spacing: Tokens.Spacing.s3)
-                divider
-                swatches
+        if lumen {
+            lumenBody
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Tools"))
+                .accessibilityIdentifier("pdf.penTray")
+        } else {
+            classicBody
+        }
+    }
+
+    // MARK: Lumen
+
+    @ViewBuilder private var lumenBody: some View {
+        if vertical {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: Tokens.Spacing.s1) {
+                    railTools
+                    Rectangle().fill(colors.outline).frame(width: 44, height: 1).accessibilityHidden(true)
+                    railSwatches
+                }
+                .padding(.vertical, Tokens.Spacing.s2)
             }
-            .padding(.horizontal, PenTrayLayout.padding)
-            .fixedSize()
-            // Narrow (iPhone): the tools, then the colors under them.
-            VStack(spacing: 0) {
-                HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
-                Rectangle().fill(colors.outline).frame(height: 1).accessibilityHidden(true)
-                swatches
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .fixedSize()
-            // Narrower still: the two rows scroll sideways.
-            ScrollView(.horizontal, showsIndicators: false) {
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxHeight: 640)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
+                    tools(spacing: Tokens.Spacing.s3)
+                    divider
+                    swatches
+                }
+                .padding(.horizontal, Tokens.Spacing.s2)
+                .fixedSize()
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
+                    Rectangle().fill(colors.outline).frame(height: 1).accessibilityHidden(true)
+                    swatches
+                }
+                .fixedSize()
+            }
+            .padding(.bottom, Tokens.Spacing.s2)
+        }
+    }
+
+    /// The pens and tools of a side rail, lying down with their tips toward the page.
+    @ViewBuilder private var railTools: some View {
+        ForEach(InkTool.allCases) { tool in
+            railButton(glyph: glyph(for: tool), label: Text(tool.name), id: "pdf.tool.\(tool.rawValue)",
+                       color: inkColor(model.style(for: tool).color), isOn: model.tool == .pen(tool)) {
+                model.tool = model.tool == .pen(tool) ? .select : .pen(tool)
+            }
+        }
+        railButton(glyph: .excerpt, label: Text("Excerpt pen"), id: "pdf.tool.excerpt", color: colors.accent, isOn: model.tool == .excerpt) {
+            model.tool = model.tool == .excerpt ? .select : .excerpt
+        }
+        railButton(glyph: .eraser, label: Text("Eraser"), id: "pdf.tool.eraser", color: colors.accent, isOn: model.tool == .eraser) {
+            model.tool = model.tool == .eraser ? .select : .eraser
+        }
+        railButton(glyph: .lasso, label: Text("Lasso"), id: "pdf.tool.lasso", color: colors.accent, isOn: model.tool == .lasso) {
+            model.tool = model.tool == .lasso ? .select : .lasso
+        }
+    }
+
+    @ViewBuilder private var railSwatches: some View {
+        let style = model.style(for: pen)
+        ForEach(InkPalette.quickColors(for: pen)) { entry in
+            ColorSwatch(entry: entry, isSelected: InkColor.normalized(style.color) == entry.hex) {
+                model.setColor(entry.hex, for: pen)
+                if model.tool.penTool == nil { model.tool = .pen(pen) }
+            }
+        }
+        colorWheel(style: style)
+    }
+
+    /// A pen lying in a side rail, its tip toward the page; the chosen one comes out of the edge.
+    private func railButton(glyph: TrayGlyph, label: Text, id: String, color: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
+            TrayObject(glyph: glyph, color: color)
+                .frame(width: 34, height: 100)
+                .rotationEffect(.degrees(tipsRight ? 90 : -90))
+                .frame(width: 100, height: 34)
+                .offset(x: isOn ? 0 : (tipsRight ? -14 : 14))
+                .frame(width: 84, height: 34, alignment: tipsRight ? .trailing : .leading)
+                .clipped()
+                .inkAnimation(Tokens.Motion.select, value: isOn)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: Classic
+
+    private var classicBody: some View {
+        let shape = RoundedRectangle(cornerRadius: PenTrayLayout.radius, style: .continuous)
+        return Group {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
+                    tools(spacing: Tokens.Spacing.s3)
+                    divider
+                    swatches
+                }
+                .padding(.horizontal, PenTrayLayout.padding)
+                .fixedSize()
+                // Narrow (iPhone): the tools, then the colors under them.
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
+                    Rectangle().fill(colors.outline).frame(height: 1).accessibilityHidden(true)
                     swatches
                 }
                 .padding(.horizontal, Tokens.Spacing.s3)
+                .fixedSize()
+                // Narrower still: the two rows scroll sideways.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
+                        swatches
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
         .padding(.bottom, Tokens.Spacing.s2)
         .clipShape(shape)

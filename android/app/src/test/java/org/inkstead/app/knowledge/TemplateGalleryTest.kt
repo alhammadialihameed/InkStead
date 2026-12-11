@@ -79,4 +79,12 @@ class TemplateGalleryTest {
             kinds,
         )
     }
+
+    @Test
+    fun thePickersPreviewLeavesTheFieldsOut() {
+        val source = "---\ntags: meeting\n---\n# Meeting {{date:MMM D}}\n\n{{cursor}}\n\n## Attendees\n- {{title}}\n---\nNotes"
+        // No raw {{date:MMM D}} or {{cursor}}; a line that was only fields and marks is gone.
+        assertEquals("# Meeting · ## Attendees · Notes", TemplateGallery.plainPreview(source))
+        assertEquals("", TemplateGallery.plainPreview("{{cursor}}\n- {{date}}"))
+    }
 }

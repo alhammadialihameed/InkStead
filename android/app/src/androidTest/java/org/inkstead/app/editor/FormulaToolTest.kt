@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 /**
  * Formulas in the editor (docs/spec/tools/formula.md): Insert as formula places an object (T4);
  * lasso then Math shows the handwriting, and the formula goes back to it (T1, T3, T6). Needs the
- * M5 math in the build; reading handwriting also needs a recognizer (not in the F-Droid build).
+ * M5 math in the build; reading handwriting also needs a recognizer (none until the core engine, AUD-12).
  */
 @RunWith(AndroidJUnit4::class)
 class FormulaToolTest {

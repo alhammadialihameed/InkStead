@@ -70,6 +70,9 @@ extension SettingsPage {
         case .backup: (.backup, nil)
         case .encryption, .appLock, .crashReports: (.privacy, self)
         case .about: (.about, nil)
+        #if DEBUG
+        case .developer: (.about, self)
+        #endif
         }
     }
 }
@@ -118,8 +121,17 @@ enum SettingScope {
 struct ScopeLabel: View {
     let scope: SettingScope
     @Environment(\.inkColors) private var colors
+    @Environment(\.lumenSettings) private var lumen
 
     var body: some View {
+        if lumen {
+            LumenScopePill(scope: scope)
+        } else {
+            classic
+        }
+    }
+
+    private var classic: some View {
         Label {
             Text(verbatim: scope.title)
         } icon: {
@@ -352,6 +364,7 @@ private struct GroupSections: View {
     @Environment(\.pushSettingsPage) private var push
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.lumenSettings) private var lumen
     /// The icon column of the tips seen, growing with the text.
     @ScaledMetric(relativeTo: .body) private var tipIcon: CGFloat = 28
     @AppStorage("study.showScratch") private var showScratch = true
@@ -591,13 +604,19 @@ private struct GroupSections: View {
 
     @ViewBuilder private var appearance: some View {
         Section {
-            ThemeCards()
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("Theme"))
-                .accessibilityIdentifier("settings.theme")
-                .settingsRow("settings.theme")
+            if lumen {
+                // Lumen: Light, Dark and Automatic, with Paper as Light's warm look; the same setTheme.
+                LumenThemeCard()
+                    .settingsRow("settings.theme")
+            } else {
+                ThemeCards()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("Theme"))
+                    .accessibilityIdentifier("settings.theme")
+                    .settingsRow("settings.theme")
+            }
         } header: {
-            SettingsSectionHeader("Theme", scope: .followsYou)
+            SettingsSectionHeader("Theme", scope: lumen ? nil : .followsYou)
         }
         Section {
             let darkPages = Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })
@@ -945,17 +964,25 @@ private struct GroupSections: View {
             .disabled(!value.on)
             .accessibilityIdentifier("applock.quickCapture")
             .settingsRow("applock.quickCapture")
-            // Flow 8: one value row in App lock, as the other choices of the sheet.
-            InkPicker(selection: Binding(get: { AppLockAfter(rawValue: value.afterMinutes) ?? .immediately }, set: { after in Task { await lock.setAfter(after) } })) {
-                ForEach(AppLockAfter.allCases) { Text(verbatim: AppLockSettingsText.after($0)).tag($0) }
-            } label: {
-                SettingLabel(Text(verbatim: EL.tr("Lock after")), scope: .thisDevice)
+            // Flow 8: one value row in App lock, as the other choices of the sheet; Lumen: the board's segments.
+            Group {
+                if lumen {
+                    LumenLockAfterRow(controller: lock)
+                } else {
+                    InkPicker(selection: Binding(get: { AppLockAfter(rawValue: value.afterMinutes) ?? .immediately }, set: { after in Task { await lock.setAfter(after) } })) {
+                        ForEach(AppLockAfter.allCases) { Text(verbatim: AppLockSettingsText.after($0)).tag($0) }
+                    } label: {
+                        SettingLabel(Text(verbatim: EL.tr("Lock after")), scope: .thisDevice)
+                    }
+                }
             }
             .disabled(!value.on)
             .accessibilityIdentifier("applock.after")
             .settingsRow("applock.after")
         } header: {
-            SettingsSectionHeader("App lock")
+            // From the Encryption table, where the key lives with its Arabic and Dutch: the default table has no
+            // "App lock", so the classic header stayed English in Arabic (design review of #1115).
+            SettingsSectionHeader(Text(verbatim: EL.tr("App lock")))
         } footer: {
             Text(verbatim: L10n.tr("The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on."))
         }

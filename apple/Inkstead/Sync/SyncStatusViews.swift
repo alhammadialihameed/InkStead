@@ -602,15 +602,26 @@ struct DeviceRow: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: device.systemImage)
-                .font(.subheadline)
-                .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
-                .frame(width: box, height: box)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device, not a choice; "This iPad" says it
-                )
-                .accessibilityHidden(true)
+            if LumenSync.isOn {
+                // Lumen: the device's symbol in white on its platform's tile (board `devRow`).
+                Image(systemName: device.systemImage)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(LumenSyncArt.symbol)
+                    .frame(width: box * 1.2, height: box * 1.2)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(LumenSync.tile(platform: device.platform, colors: colors)))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: device.systemImage)
+                    .font(.subheadline)
+                    .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
+                    .frame(width: box, height: box)
+                    .background(
+                        RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+                            .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device, not a choice; "This iPad" says it
+                    )
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: device.name)
                     .font(.subheadline.weight(.medium))

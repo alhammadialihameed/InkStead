@@ -26,6 +26,14 @@ struct PDFReaderView: View {
     @State private var showsHistory = false
     @Environment(\.workspacePane) private var workspacePane
     @State private var showsSearch = false
+    /// Lumen: the annotation tray's place, the notebook's own (one per device class, through the core).
+    @State private var lumenTray: LumenTrayState?
+    /// Lumen: Read or Write (board read/pdf.js `pdf-mode`), the inspector and where its panel is (for the tray), and
+    /// the note that the file stays a PDF.
+    @State private var lumenMode: LumenPDFMode = .read
+    @State private var showsInspector = false
+    @State private var inspectorFrame: CGRect?
+    @State private var showsWriteNote = false
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
     @State private var notePanel: NoteSidePanelItem?
     @State private var showsInfo = false
@@ -77,6 +85,13 @@ struct PDFReaderView: View {
     private var hasRoomForAll: Bool { !isNarrow && (width == 0 || width >= 780) }
 
     private var annotating: Bool { model.tool != .select }
+    /// The Lumen PDF reader (LumenFlags.pdf, off by default): the annotation tray docks or floats like the notebook's,
+    /// the page pill rolls, the selection menu sits on glass. Off, the reader is as it was.
+    private var lumen: Bool { LumenFlags.shared.pdf }
+    /// Lumen, Write: the pens stay out, like a notebook's. Only what the reader shows changes.
+    private var writing: Bool { lumen && lumenMode == .write }
+    /// The pen tray is up: Annotate is on, or the PDF is in Write.
+    private var penOut: Bool { annotating || writing }
 
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
@@ -370,6 +385,7 @@ struct PDFReaderView: View {
                 GeometryReader { proxy in
                     SelectionMenu(
                         model: model,
+                        lumen: lumen,
                         onLookUp: { text in lookUp = LookUpTerm(text: text) },
                         onFlashcard: { text, page in flashcard = FlashcardDraft(back: text, page: page) }
                     )
@@ -395,12 +411,37 @@ struct PDFReaderView: View {
                 .transition(.inkFade)
             }
             bottomBars
+            // Lumen: the annotation tray over the pages, docked or floating; only its grip moves it.
+            if lumen, penOut, model.textSelection == nil, let lumenTray {
+                LumenPDFTrayLayer(model: model, tray: lumenTray, isCompact: isNarrow,
+                                  inspector: showsInspector && !isNarrow ? inspectorFrame : nil)
+                    .transition(.inkFade)
+            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { pagesSize = $0 }
         .overlay(alignment: .trailing) {
-            if !isNarrow, !barsHidden, model.pageCount > 1 {
+            if lumen, showsInspector, !isNarrow {
+                // Lumen: the inspector as a panel at the page's trailing side (iPad), the left in Arabic (HIG).
+                LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
+                    .transition(.inkSlide(.trailing, Tokens.Motion.panel))
+            } else if !isNarrow, !barsHidden, model.pageCount > 1, !(lumen && penOut) {
+                // Lumen: the scrubber gives way to the tray while annotating.
                 PageScrubber(model: model)
             }
+        }
+        .overlay(alignment: .top) {
+            if lumen, writing, showsWriteNote, !barsHidden {
+                writeNote
+            }
+        }
+        .task(id: lumen) {
+            if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
+        }
+        // Lumen: the inspector as a large sheet (iPhone).
+        .sheet(isPresented: Binding(get: { lumen && isNarrow && showsInspector }, set: { showsInspector = $0 })) {
+            inspector(isSheet: true)
+                .inkThemed()
+                .presentationDetents([.large])
         }
         // The highlight editor and Look up pop from the words on iPad; on iPhone (and on the open Duo, which
         // takes the compact width) they are sheets (popover and look-up-card elements).
@@ -459,8 +500,10 @@ struct PDFReaderView: View {
                 } else if model.tool == .lasso, model.lassoSelection == nil {
                     HintBar(text: Text("Circle your ink to select it"))
                 }
-                PDFPenTray(model: model)
-                    .transition(.inkSlide(.bottom))
+                if !lumen {
+                    PDFPenTray(model: model)
+                        .transition(.inkSlide(.bottom))
+                }
             } else if model.textSelection == nil, !barsHidden {
                 if showsReaderHint {
                     HintBar(text: Text("Tap the middle of the page to hide the controls"), symbol: "hand.tap")
@@ -471,7 +514,13 @@ struct PDFReaderView: View {
                     FormBar(model: model, count: formCount) { endFormEditing() }
                         .transition(.inkSlide(.bottom))
                 }
-                if isNarrow, model.pageCount > 0 {
+                if lumen, model.pageCount > 0 {
+                    // Lumen: the page pill on iPad too, its number rolling with the paging.
+                    LumenPDFPagePill(model: model) {
+                        sidebarTab = .contents
+                        showsSidebar = true
+                    }
+                } else if isNarrow, model.pageCount > 0 {
                     InkPagePill(
                         page: model.currentPage + 1, of: model.pageCount,
                         label: Text("Page \(model.currentPage + 1) of \(model.pageCount)")
@@ -484,6 +533,7 @@ struct PDFReaderView: View {
             }
         }
         .padding(.bottom, Tokens.Spacing.s4)
+        .modifier(LumenPDFTrayRoom(tray: lumen && penOut && model.textSelection == nil ? lumenTray : nil, isCompact: isNarrow))
         .padding(.horizontal, Tokens.Spacing.s4)
         .inFoldHalf()
         .inkAnimation(Tokens.Motion.bar, value: model.tool)
@@ -703,6 +753,21 @@ struct PDFReaderView: View {
             if isNarrow {
                 searchButton
                 moreMenu
+            } else if lumen {
+                // Lumen (board read/pdf.js): Read or Write; Annotate (Add page while writing), the inspector, Undo
+                // and Redo; then Search, Share, Bookmark and More. The page pill over the pages says where you are.
+                modeSwitch
+                if writing { addPageButton } else { annotateButton }
+                inspectorButton
+                if penOut {
+                    undoButton
+                    redoButton
+                }
+                searchButton
+                if hasRoomForAll { shareButton }
+                bookmarkButton
+                if splitNote != nil { splitButton }
+                moreMenu
             } else {
                 if hasRoomForAll { pageField }
                 // P2: Undo and Redo only while Annotate is on; they join its group.
@@ -713,13 +778,7 @@ struct PDFReaderView: View {
                 annotateButton
                 searchButton
                 bookmarkButton
-                if splitNote != nil {
-                    DocBarButton(label: "Note side by side", id: "pdf.split", isOn: true) {
-                        closeSplit()
-                    } content: {
-                        Image(systemName: "rectangle.split.2x1")
-                    }
-                }
+                if splitNote != nil { splitButton }
                 if hasRoomForAll { shareButton }
                 moreMenu
             }
@@ -730,6 +789,13 @@ struct PDFReaderView: View {
                 sidebarButton
                 Spacer()
                 annotateButton
+                if lumen {
+                    // Lumen (board read/pdf.js `phbar`): the previous and next page in the bar.
+                    Spacer()
+                    previousPageButton
+                    Spacer()
+                    nextPageButton
+                }
                 Spacer()
                 bookmarkButton
                 Spacer()
@@ -755,12 +821,43 @@ struct PDFReaderView: View {
         }
     }
 
+    private var splitButton: some View {
+        DocBarButton(label: "Note side by side", id: "pdf.split", isOn: true) {
+            closeSplit()
+        } content: {
+            Image(systemName: "rectangle.split.2x1")
+        }
+    }
+
     private var annotateButton: some View {
-        DocBarButton(label: "Annotate", id: "pdf.annotate", isOn: annotating) {
+        DocBarButton(label: "Annotate", id: "pdf.annotate", isOn: penOut) {
+            if writing {
+                // Lumen, Write: the pens stay out until Read (board read/pdf.js `annotFlip`).
+                model.toast = LumenPDFStrings.tr("Pens stay out while you write. Switch to Read to put them away")
+                return
+            }
             model.tool = model.tool == .select ? .pen(model.lastPen) : .select
         } content: {
             InkIconView(icon: .pen, size: 20)
         }
+    }
+
+    private var previousPageButton: some View {
+        DocBarButton(label: "Previous page", id: "pdf.previousPage") {
+            model.go(toPage: max(0, model.currentPage - 1))
+        } content: {
+            Image(systemName: "chevron.backward")
+        }
+        .disabled(model.currentPage <= 0)
+    }
+
+    private var nextPageButton: some View {
+        DocBarButton(label: "Next page", id: "pdf.nextPage") {
+            model.go(toPage: min(model.pageCount - 1, model.currentPage + 1))
+        } content: {
+            Image(systemName: "chevron.forward")
+        }
+        .disabled(model.currentPage >= model.pageCount - 1)
     }
 
     private var undoButton: some View {
@@ -832,7 +929,7 @@ struct PDFReaderView: View {
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(1)
-            Text(verbatim: placeLine)
+            Text(verbatim: writing ? LumenPDFStrings.tr("Writing · \(placeLine)") : placeLine)
                 .font(.headline)
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurface)
@@ -902,12 +999,26 @@ struct PDFReaderView: View {
     /// system menu (A4-2) without the iPad-only rows, and while annotating Undo and Redo come first (P2).
     private var moreMenu: some View {
         InkMenuButton {
-            if isNarrow, annotating {
+            if isNarrow, penOut {
                 Section {
                     InkMenuItemButton(action: model.undo) { Label("Undo", systemImage: "arrow.uturn.backward") }
                         .disabled(!model.canUndo)
                     InkMenuItemButton(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
                         .disabled(!model.canRedo)
+                }
+            }
+            if lumen {
+                // Lumen (board read/pdf.js `moreItems`): Write like a notebook or Back to reading, and the inspector.
+                Section {
+                    InkMenuItemButton { setMode(writing ? .read : .write) } label: {
+                        Label(writing ? LumenPDFStrings.tr("Back to reading") : LumenPDFStrings.tr("Write like a notebook"),
+                              systemImage: "book.closed")
+                    }
+                    .accessibilityIdentifier("pdf.more.mode")
+                    InkMenuItemButton(action: toggleInspector) {
+                        Label(LumenPDFStrings.tr("Pen, page and info"), systemImage: "sidebar.right")
+                    }
+                    .accessibilityIdentifier("pdf.more.inspector")
                 }
             }
             InkMenuItemButton { pageEntry = ""; askingPage = true } label: {
@@ -1040,6 +1151,101 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("More"))
         .accessibilityIdentifier("pdf.more")
+    }
+
+    // MARK: Lumen: Read or Write, and the inspector
+
+    /// Read or Write in the title bar (iPad).
+    private var modeSwitch: some View {
+        InkSegmentedControl(Text(verbatim: LumenPDFStrings.tr("Read or write")),
+                            selection: Binding(get: { lumenMode }, set: { setMode($0) }),
+                            segments: LumenPDFMode.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
+            .frame(width: 150)
+            .accessibilityIdentifier("pdf.mode")
+    }
+
+    /// While writing: a page of your own after this one (Insert page after).
+    private var addPageButton: some View {
+        DocBarButton(text: Text(verbatim: LumenPDFStrings.tr("Add a page after this one")), id: "pdf.addPage") {
+            model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage)
+        } content: {
+            Image(systemName: "plus.rectangle.portrait")
+        }
+    }
+
+    private var inspectorButton: some View {
+        DocBarButton(text: Text(verbatim: LumenPDFStrings.tr("Pen, page and info")), id: "pdf.inspector", isOn: showsInspector,
+                     action: toggleInspector) {
+            Image(systemName: "sidebar.right")
+        }
+    }
+
+    private func toggleInspector() {
+        withInkAnimation(Tokens.Motion.panel) {
+            showsInspector.toggle()
+            // One side panel at a time on iPad: the inspector closes the page sidebar (board).
+            if showsInspector, !isNarrow { showsSidebar = false }
+        }
+    }
+
+    /// Read puts the pens away and closes the inspector; Write takes them out and says the file stays a PDF. Only
+    /// what the reader shows changes: the tool in hand, as Annotate sets it.
+    private func setMode(_ mode: LumenPDFMode) {
+        guard mode != lumenMode else { return }
+        withInkAnimation(Tokens.Motion.panel) {
+            lumenMode = mode
+            switch mode {
+            case .write:
+                model.display?.clearTextSelection()
+                if model.tool == .select { model.tool = .pen(model.lastPen) }
+                showsWriteNote = true
+            case .read:
+                model.tool = .select
+                showsInspector = false
+                showsWriteNote = false
+            }
+        }
+        if mode == .read { model.toast = LumenPDFStrings.tr("Reading. Your writing stays on the pages") }
+    }
+
+    private func inspector(isSheet: Bool) -> some View {
+        LumenPDFInspector(model: model, isSheet: isSheet, isWriting: writing,
+                          onClose: { withInkAnimation(Tokens.Motion.panel) { showsInspector = false } },
+                          onWrite: { setMode(.write) })
+    }
+
+    /// "Still a PDF" when Write starts, under the title bar until OK.
+    private var writeNote: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Image(systemName: "info.circle")
+                .accessibilityHidden(true)
+            Text(verbatim: LumenPDFStrings.tr("Still a PDF: the text stays selectable and searchable."))
+                .fixedSize(horizontal: false, vertical: true)
+            InkButton(LumenPDFStrings.tr("OK"), variant: .quiet) {
+                withInkAnimation(Tokens.Motion.bar) { showsWriteNote = false }
+            }
+            .accessibilityIdentifier("pdf.writeNote.ok")
+        }
+        .font(.subheadline)
+        .foregroundStyle(colors.onSurface)
+        .padding(.leading, Tokens.Spacing.s4)
+        .padding(.trailing, Tokens.Spacing.s1)
+        .padding(.vertical, Tokens.Spacing.s1)
+        // A note, not a control: a solid raised surface, readable over any page in both themes (glass over a white
+        // page took the light text's contrast in dark mode). No shadow in e-ink.
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.12), radius: 12, y: 4)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pdf.writeNote")
+        .padding(.top, Tokens.Spacing.s3)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        // Clear of the inspector panel on an iPad.
+        .padding(.trailing, showsInspector && !isNarrow ? LumenNotebookInspector.width + Tokens.Spacing.s4 : 0)
+        .transition(.inkSlide(.top))
     }
 
     /// A number, or the PDF's own page label such as "xii" (DOC-04).

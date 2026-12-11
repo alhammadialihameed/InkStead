@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.text.Normalizer
+import org.inkstead.app.lumen.settings.lumenHue
+import org.inkstead.inkdesign.lumenCard
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Radius
@@ -325,12 +327,17 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2).semantics { heading() }.testTag("settingsSearchCount"),
     )
-    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    // Lumen (LumenArea.Settings): the results on a Lumen card, each with its group's tile.
+    val lumen = org.inkstead.app.lumen.settings.LocalLumenSettings.current
+    val card = if (lumen) Modifier.fillMaxWidth().lumenCard() else Modifier.fillMaxWidth()
+    Surface(color = if (lumen) androidx.compose.ui.graphics.Color.Transparent else ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = card) {
         Column {
             hits.forEachIndexed { i, hit ->
                 val e = hit.item
                 if (i > 0) HorizontalDivider(color = ink.outline)
-                Column(
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.s4),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { onPick(e.target) }
@@ -338,6 +345,14 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
                         .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                         .testTag("settingsHit-${e.target.name}"),
                 ) {
+                if (lumen) {
+                    val group = e.target.group
+                    org.inkstead.inkdesign.LumenSettingsTile(
+                        androidx.compose.ui.res.painterResource(group.icon),
+                        group.lumenHue,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
                     // A page's own entry has no place above it, as on the iPad and HarmonyOS.
                     val place = stringResource(e.target.place)
                     if (place != hit.title) Text(place, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
@@ -352,6 +367,7 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
                     hit.synonym?.let {
                         Text(stringResource(R.string.settings_search_matches, it), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
+                }
                 }
             }
         }

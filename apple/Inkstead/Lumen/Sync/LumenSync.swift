@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// The Lumen look of Settings › Sync and devices (board gen/places/sync.js), behind `LumenFlags.sync`. Presentation only:
+// every action here is a closure the classic page passes in, or the same `store` call it makes (Sync now). Nothing in
+// this file reaches the core, the keys or the Keychain (ADR 0002); `LumenSyncTests` keeps it that way.
+
+/// The Lumen sync screens' own strings, in Lumen/Sync/LumenSync.xcstrings (en, nl, ar), in the in-app language.
+enum LumenSyncStrings {
+    static let table = "LumenSync"
+
+    static func tr(_ key: String.LocalizationValue) -> String {
+        let settings = AppSettings.shared
+        return String(localized: key, table: table, bundle: settings.stringsBundle, locale: settings.locale)
+    }
+}
+
+enum LumenSync {
+    /// Whether Sync and devices draws its Lumen look (`LumenFlags.sync`, off by default).
+    @MainActor static var isOn: Bool { LumenFlags.shared.sync }
+
+    /// A device's tile colour by its platform (board `devColor`): Apple devices in the accent fill, Android green,
+    /// HarmonyOS and e-ink slate.
+    static func tile(platform: String, colors: Tokens.Color) -> Color {
+        switch platform {
+        case "android": LumenSyncArt.android
+        case "harmonyos": LumenSyncArt.slate
+        default: colors.accentFill
+        }
+    }
+}
+
+/// The fixed colours of the Sync board that are not theme tokens: platform and route tiles, with a white symbol.
+enum LumenSyncArt {
+    // ink-content-begin: the Sync board's category tiles (platforms, routes), the same in every theme
+    static let android = Color(hex: 0x46A758)
+    static let slate = Color(hex: 0x5B6B8C)
+    static let symbol = Color(hex: 0xFFFFFF)
+
+    /// A route's tile (board `methodRow`): Same Wi-Fi teal, the own cloud blue, the own server slate.
+    static func route(_ way: SyncWay) -> Color {
+        switch way {
+        case .lan: Color(hex: 0x12A594)
+        case .cloud: Color(hex: 0x2F6FDB)
+        case .server: Color(hex: 0x5B6B8C)
+        case .inkstead: Color(hex: 0x8E4EC6)
+        }
+    }
+    // ink-content-end
+}
+
+/// The status card in Lumen (board `okHero` and `stCard`). Up to date: the hero, with the state over the headline,
+/// when it last synced with "end-to-end encrypted", Sync now and Add a device, and on a wide page the check in its
+/// soft ring. Any other state: its symbol on a tinted tile, the state and what it means, and Sync now.
+struct LumenSyncStatusCard: View {
+    let info: SyncInfo
+    let devices: [SyncDevice]
+    let onSyncNow: () -> Void
+    let onAddDevice: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var wide: Bool { sizeClass == .regular }
+    private var isHero: Bool { info.health == .upToDate }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Tokens.Spacing.s5) {
+            if !isHero {
+                Image(systemName: info.health.systemImage(transports: info.transports))
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(info.health.tint(colors))
+                    .frame(width: 54, height: 54)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(info.health.background(colors)))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Label {
+                    Text(verbatim: info.health.title)
+                } icon: {
+                    Image(systemName: info.health.systemImage(transports: info.transports))
+                }
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(isHero ? colors.onSurfaceMuted : info.health.tint(colors))
+                .accessibilityIdentifier("sync.status.badge")
+                Text(verbatim: SyncFacts.headline(info))
+                    .font(.system(size: wide ? 23 : 20, weight: .bold))
+                    .tracking(-0.5)
+                    .foregroundStyle(colors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sync.status.headline")
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(verbatim: lastLine(now: context.date))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Tokens.Spacing.s2) { buttons }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
+                }
+                .padding(.top, Tokens.Spacing.s3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if isHero, wide {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(LumenSyncArt.symbol)
+                    .frame(width: 64, height: 64)
+                    .background(Circle().fill(colors.success))
+                    .background(Circle().fill(colors.successContainer).padding(-8))
+                    .padding(.trailing, Tokens.Spacing.s4)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, Tokens.Spacing.s3)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sync.status")
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        InkButton(variant: isHero ? .primary : .secondary, action: onSyncNow) {
+            Label("Sync now", systemImage: "arrow.clockwise")
+        }
+        .disabled(info.phase == .offline && !info.isDirect)
+        .accessibilityIdentifier("sync.syncNow")
+        if isHero {
+            InkButton(variant: .secondary, action: onAddDevice) {
+                Label("Add a device", systemImage: "plus")
+            }
+            .accessibilityIdentifier("sync.status.addDevice")
+        }
+    }
+
+    /// "Last sync 2 min ago · end-to-end encrypted", or the last change from another device (Status A2).
+    private func lastLine(now: Date) -> String {
+        let last = SyncFacts.lastChange(info, devices: devices, now: now)
+            ?? L10n.tr("Last sync: \(SyncTime.relative(info.lastSynced, now: now))")
+        return last + " · " + SyncFacts.encryptedLine(info)
+    }
+}
+
+/// Sync off in Lumen (board `offCard`): the cloud with a line through it on a soft tile, "Sync is off" and what it
+/// means. The ways to sync and to join follow under it, as on the classic page.
+struct LumenSyncOffCard: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Tokens.Spacing.s4) {
+            Image(systemName: "icloud.slash")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 54, height: 54)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceSunken))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Sync is off")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sync.off")
+                Text("Your notes are saved as files on this device. Turn on sync to have them on your other tablets and phones too, within a second of writing.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, Tokens.Spacing.s3)
+    }
+}
+
+/// "Add a device" as a row of the device list in Lumen: the plus on an accent tile, the words in the accent.
+struct LumenAddDeviceLabel: View {
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .subheadline) private var box: CGFloat = 36
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onAccentFill)
+                .frame(width: box, height: box)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.accentFill))
+                .accessibilityHidden(true)
+            Text("Add a device")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+        }
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
