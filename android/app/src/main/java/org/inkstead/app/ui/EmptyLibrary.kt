@@ -67,6 +67,7 @@ import org.inkstead.app.library.GetStarted
 import org.inkstead.app.library.ImportApp
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.lumenCard
 
 /** One quick action of the empty library. */
 private data class QuickAction(@DrawableRes val icon: Int, val label: String, val meta: String, val tone: Tone, val tag: String, val onClick: () -> Unit)
@@ -94,6 +95,8 @@ fun EmptyLibrary(
     onSetUpSync: () -> Unit,
     modifier: Modifier = Modifier,
     top: (@Composable () -> Unit)? = null,
+    /** Lumen (LumenFlags library): the same parts as cards on the grouped canvas, no outlines. */
+    lumen: Boolean = false,
 ) {
     val actions = buildList {
         add(QuickAction(R.drawable.ic_notebook, stringResource(R.string.new_notebook), stringResource(R.string.lib_quick_notebook_meta), Tone.Accent, "quickNotebook", onNewNotebook))
@@ -110,7 +113,7 @@ fun EmptyLibrary(
             else -> 1
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = Spacing.s6),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (lumen) org.inkstead.app.lumen.library.LumenLibraryLook.margin() else 28.dp, vertical = Spacing.s6),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             top?.invoke()
@@ -131,27 +134,27 @@ fun EmptyLibrary(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 actions.chunked(columns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.height(IntrinsicSize.Max)) {
-                        row.forEach { QuickCard(it, Modifier.weight(1f).fillMaxHeight()) }
+                        row.forEach { QuickCard(it, Modifier.weight(1f).fillMaxHeight(), lumen) }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-            val start: @Composable (Modifier) -> Unit = { m -> StartCard(checklist, place, apps, onImport, onNewNotebook, onSetUpSync, m) }
+            val start: @Composable (Modifier) -> Unit = { m -> StartCard(checklist, place, apps, onImport, onNewNotebook, onSetUpSync, m, lumen) }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
                     start(Modifier.weight(1.15f).fillMaxHeight())
-                    EmptyShelf(Modifier.weight(1f).fillMaxHeight())
+                    EmptyShelf(Modifier.weight(1f).fillMaxHeight(), lumen)
                 }
             } else {
                 start(Modifier.fillMaxWidth())
-                EmptyShelf(Modifier.fillMaxWidth().heightIn(min = 260.dp))
+                EmptyShelf(Modifier.fillMaxWidth().heightIn(min = 260.dp), lumen)
             }
         }
     }
 }
 
 @Composable
-private fun QuickCard(action: QuickAction, modifier: Modifier) {
+private fun QuickCard(action: QuickAction, modifier: Modifier, lumen: Boolean = false) {
     val ink = LocalInkColors.current
     val (bg, fg) = when (action.tone) {
         Tone.Accent -> ink.accentContainer to ink.onAccentContainer
@@ -165,9 +168,7 @@ private fun QuickCard(action: QuickAction, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = modifier
             .heightIn(min = 112.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, ink.outline, RoundedCornerShape(16.dp))
-            .background(ink.surfaceRaised)
+            .card(lumen, 16.dp)
             .clickable(role = Role.Button, onClick = action.onClick)
             .padding(14.dp)
             .testTag(action.tag),
@@ -192,6 +193,7 @@ private fun StartCard(
     onWrite: () -> Unit,
     onSync: () -> Unit,
     modifier: Modifier,
+    lumen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val others = apps.filter { it != ImportApp.Inkstead }
@@ -200,9 +202,7 @@ private fun StartCard(
     val importMeta = if (more > 0) pluralStringResource(R.plurals.lib_start_import_meta, more, named, more) else named
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
-            .border(1.dp, ink.outline, RoundedCornerShape(20.dp))
-            .background(ink.surfaceRaised)
+            .card(lumen, 20.dp)
             .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp)
             .testTag("getStarted"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -292,7 +292,7 @@ private fun StepRow(title: String, meta: String, done: Boolean, button: String?,
 
 /** "Your shelf is empty" on dotted paper, with the ink squiggle and its yellow dot. */
 @Composable
-private fun EmptyShelf(modifier: Modifier) {
+private fun EmptyShelf(modifier: Modifier, lumen: Boolean = false) {
     val ink = LocalInkColors.current
     val dot = ink.templateLineTinted
     val line = ink.accent
@@ -300,9 +300,7 @@ private fun EmptyShelf(modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s4, Alignment.CenterVertically),
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .border(1.dp, ink.outline, RoundedCornerShape(20.dp))
-            .background(ink.surfaceRaised)
+            .card(lumen, 20.dp)
             .drawBehind {
                 val step = 18.dp.toPx()
                 val r = 1.3.dp.toPx()
@@ -347,6 +345,14 @@ private fun EmptyShelf(modifier: Modifier) {
             Text(stringResource(R.string.lib_shelf_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
         }
     }
+}
+
+/** A card of the empty library: outlined on the surface, or the Lumen card on the grouped canvas. */
+@Composable
+private fun Modifier.card(lumen: Boolean, corner: androidx.compose.ui.unit.Dp): Modifier {
+    if (lumen) return lumenCard()
+    val ink = LocalInkColors.current
+    return clip(RoundedCornerShape(corner)).border(1.dp, ink.outline, RoundedCornerShape(corner)).background(ink.surfaceRaised)
 }
 
 /** Where the library lives, for the first step: this tablet or phone, or the folder it was put in. */

@@ -20,8 +20,8 @@
     "Icon": "Pin, lock with shield or warning, in the label's own color. Always with words."
   },
   "tokens": {
-    "badge-count-fill": "accent",
-    "badge-count-text": "on-accent",
+    "badge-count-fill": "accent-fill",
+    "badge-count-text": "on-accent-fill",
     "badge-neutral-fill": "surface-sunken",
     "badge-neutral-text": "on-surface-muted",
     "badge-new-fill": "accent-container",

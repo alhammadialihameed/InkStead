@@ -116,7 +116,7 @@ import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 /** Results update while typing, after this pause (ORG-09). */
-private const val DEBOUNCE_MS = 80L
+internal const val DEBOUNCE_MS = 80L
 private const val SEARCH_LIMIT = 200
 
 /** A snippet with the matched words in bold on the highlighter's yellow, in dark ink in every theme. */
@@ -181,6 +181,11 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     onOpenScopedHit: ((ScopedSearchHit) -> Unit)? = null,
 ) {
+    // Lumen (lumen.search): the same search in the Lumen design; off, this screen stays as it is.
+    if (LocalAppSettings.current?.lumen?.search == true) {
+        org.inkstead.app.lumen.search.LumenSearchScreen(repository, state, onOpenHit, onOpen, modifier, onOpenScopedHit)
+        return
+    }
     val ink = LocalInkColors.current
     val everywhere = SearchMathBridge.search != null
     val appLocked = org.inkstead.app.design.LocalAppLocked.current
@@ -228,31 +233,7 @@ fun SearchScreen(
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
-        val outcome = runCatching {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val targets = CrossLibrarySearcher.registeredTargets(
-                    repository = repository,
-                    ownLibraryLabel = ownLibraryLabel,
-                    unlocked = !appLocked,
-                )
-                CrossLibrarySearcher.search(
-                    targets = targets,
-                    scope = state.libraryScope,
-                    rawQuery = query,
-                    limitPerLibrary = SEARCH_LIMIT,
-                    fileResolver = { target, path ->
-                        if (target.isCurrent) repository.fileOf(path) else java.io.File(target.path, path)
-                    },
-                    openHandle = { target ->
-                        if (target.isCurrent) {
-                            repository.library
-                        } else {
-                            runCatching { repository.core.openLibrary(target.path, null) }.getOrNull()
-                        }
-                    },
-                )
-            }
-        }.getOrDefault(CrossLibrarySearchOutcome.Empty)
+        val outcome = searchLibraries(repository, state.libraryScope, query, ownLibraryLabel, appLocked)
         scopedOutcome = outcome
         results = SourceResults(hits = outcome.hits.map { it.hit }, pendingPages = outcome.pendingPages)
         // A refresh for pages that finished keeps the items opened with "N more".
@@ -331,8 +312,8 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // The background queue reads waiting pages and pictures (Play build); without a recognizer
-        // (F-Droid) they stay unread, so there is no "still being recognized" banner.
+        // The background queue reads waiting pages and pictures; without a recognizer (none until
+        // the core engine, AUD-12) they stay unread, so there is no "still being recognized" banner.
         // Pages with pictures not read yet are counted by the queue itself; the core counts handwriting.
         val waiting = (if (queue.recognizes) found?.pendingPages ?: 0 else 0) + (if (queue.readsPictures) queue.picturePages else 0)
         if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
@@ -493,8 +474,44 @@ fun SearchScreen(
     }
 }
 
+/**
+ * One search pass of [query] over the libraries in [scope], with the libraries App Lock keeps closed left out (Flow 5).
+ * Shared by this screen and the Lumen one, so both find the same things; an error finds nothing.
+ */
+internal suspend fun searchLibraries(
+    repository: InkRepository,
+    scope: SearchLibraryScope,
+    query: String,
+    ownLibraryLabel: String,
+    appLocked: Boolean,
+): CrossLibrarySearchOutcome = runCatching {
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val targets = CrossLibrarySearcher.registeredTargets(
+            repository = repository,
+            ownLibraryLabel = ownLibraryLabel,
+            unlocked = !appLocked,
+        )
+        CrossLibrarySearcher.search(
+            targets = targets,
+            scope = scope,
+            rawQuery = query,
+            limitPerLibrary = SEARCH_LIMIT,
+            fileResolver = { target, path ->
+                if (target.isCurrent) repository.fileOf(path) else java.io.File(target.path, path)
+            },
+            openHandle = { target ->
+                if (target.isCurrent) {
+                    repository.library
+                } else {
+                    runCatching { repository.core.openLibrary(target.path, null) }.getOrNull()
+                }
+            },
+        )
+    }
+}.getOrDefault(CrossLibrarySearchOutcome.Empty)
+
 @Composable
-private fun SavedSearchRow(
+internal fun SavedSearchRow(
     saved: SavedSearch,
     menuOpen: Boolean,
     onMenuOpen: () -> Unit,
@@ -542,7 +559,7 @@ private fun SavedSearchRow(
 }
 
 @Composable
-private fun SaveSearchDialog(
+internal fun SaveSearchDialog(
     initialName: String,
     querySummary: String,
     title: String,
@@ -612,7 +629,7 @@ private fun PendingBanner(pages: Int, pause: org.inkstead.app.search.QueuePause?
 }
 
 /** Why the count stands still, when the reason lasts. */
-private fun pausedReason(pause: org.inkstead.app.search.QueuePause?): Int? = when (pause) {
+internal fun pausedReason(pause: org.inkstead.app.search.QueuePause?): Int? = when (pause) {
     org.inkstead.app.search.QueuePause.Recording -> R.string.search_queue_paused_recording
     org.inkstead.app.search.QueuePause.BatterySaver -> R.string.search_queue_paused_battery_saver
     org.inkstead.app.search.QueuePause.Hot -> R.string.search_queue_paused_hot
@@ -780,7 +797,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
     }
 }
 
-private fun sourceIcon(hit: SourceHit): Int = when (hit.source) {
+internal fun sourceIcon(hit: SourceHit): Int = when (hit.source) {
     HitSource.Handwriting -> R.drawable.ic_kb_pen
     HitSource.Transcript -> R.drawable.ic_waveform
     HitSource.Pdf -> R.drawable.ic_pdf
@@ -791,7 +808,7 @@ private fun sourceIcon(hit: SourceHit): Int = when (hit.source) {
 
 /** "Handwriting, p. 3", "Audio, 16:44", "Scan, photo", "PDF, p. 113", "Text, line 14". */
 @Composable
-private fun placeLabel(hit: SourceHit): String = when (val place = HitPlace.of(hit)) {
+internal fun placeLabel(hit: SourceHit): String = when (val place = HitPlace.of(hit)) {
     is HitPlace.Handwriting -> place.page?.let { stringResource(R.string.search_place_handwriting_page, it) } ?: stringResource(R.string.search_tab_handwriting)
     is HitPlace.Scan -> place.page?.let { stringResource(R.string.search_place_scan_page, it) } ?: stringResource(R.string.search_place_scan_photo)
     is HitPlace.Pdf -> place.page?.let { stringResource(R.string.search_place_pdf_page, it) } ?: stringResource(R.string.search_tab_pdf)

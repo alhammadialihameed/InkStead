@@ -18,7 +18,7 @@ class ElementTokens(unittest.TestCase):
 
     def test_each_element_token_reads_its_shared_color(self):
         self.assertIn("export class ButtonTokens {", self.text)
-        self.assertIn("  static primaryFill(c: ThemeColors): string {\n    return c.accent;\n  }", self.text)
+        self.assertIn("  static primaryFill(c: ThemeColors): string {\n    return c.accentFill;\n  }", self.text)
         self.assertIn("import { ThemeColors } from './Tokens';", self.text)
 
     def test_reserved_words_get_a_suffix(self):

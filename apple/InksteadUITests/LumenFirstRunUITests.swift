@@ -3,15 +3,14 @@
 import XCTest
 
 /// The Lumen first run (`-lumen.all`, Debug builds): the welcome shows the mark and the promises, the steps count
-/// with dots, and the same four taps as the classic first run (Get started, Continue, Skip, Not now) open the library
-/// and finish the first run.
+/// with dots, and Start, Continue, Skip, then Not now and its button open the library and finish the first run.
 final class LumenFirstRunUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     @MainActor
-    func testTheLumenFirstRunTakesTheSameFourTapsToTheLibrary() throws {
+    func testTheLumenFirstRunTakesFiveTapsToTheLibrary() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false)
             + ["-ui.onboarding.completed", "NO", "-pen.writingHand", "", "-lumen.all"]
@@ -38,8 +37,16 @@ final class LumenFirstRunUITests: XCTestCase {
 
         let notNow = app.buttons["onboarding.notNow"].firstMatch
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the sync step did not show")
-        XCTAssertTrue(app.buttons["onboarding.continue"].firstMatch.exists)
+        let lan = app.buttons["onboarding.way.lan"].firstMatch
+        XCTAssertTrue(lan.isSelected, "Same Wi-Fi is the first way and chosen")
+        XCTAssertFalse(app.buttons["onboarding.way.inkstead"].firstMatch.exists, "a way the app cannot offer is left out")
+        let finish = app.buttons["onboarding.continue"].firstMatch
+        XCTAssertTrue(finish.exists)
+        // Not now is the last row; the button then says Not now and finishes with sync off.
         notNow.tap()
+        XCTAssertTrue(notNow.isSelected)
+        XCTAssertEqual(finish.label, "Not now")
+        finish.tap()
 
         // The first run leaves for the library, and does not come back on the next launch.
         let onboarding = app.descendants(matching: .any)["onboarding"]

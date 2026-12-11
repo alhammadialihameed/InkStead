@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_fr_eyebrow">Welkom bij Inkstead</string>
+    <string name="lumen_fr_headline_first">Je notities, met de pen,</string>
+    <string name="lumen_fr_headline_second">in gewone bestanden.</string>
+    <string name="lumen_fr_place_sub">Kies waar je bibliotheek begint. Je kunt het later wijzigen in Instellingen.</string>
+</resources>

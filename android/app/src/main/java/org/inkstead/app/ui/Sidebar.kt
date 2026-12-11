@@ -95,7 +95,14 @@ fun ColumnScope.Sidebar(
     onOpenSavedSearch: ((SavedSearch) -> Unit)? = null,
     /** #253: the rail header (the open library and New) above the places; it names the library itself. */
     header: (@Composable ColumnScope.() -> Unit)? = null,
+    /**
+     * False hides the places outside the first Lumen release (Tags, Voice notes, Study, Tasks and its views); only the
+     * Lumen shell passes false (LumenFlags.showsExtraPlaces).
+     */
+    extraPlaces: Boolean = true,
 ) {
+    // The Lumen shell's drawer (kit .m-drw): Today first, no search row (Search is in the top app bar and Ctrl+F).
+    val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
@@ -127,8 +134,18 @@ fun ColumnScope.Sidebar(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.s3, vertical = Spacing.s3),
     ) {
-        SearchField(selected = place == Place.Search, onClick = { onPlace(Place.Search) })
-        Spacer(Modifier.size(Spacing.s2))
+        if (lumen) {
+            DrawerRow(
+                label = stringResource(R.string.today),
+                icon = R.drawable.ic_today,
+                selected = place == org.inkstead.app.lumen.shell.LumenShell.TODAY,
+                onClick = { onPlace(org.inkstead.app.lumen.shell.LumenShell.TODAY) },
+                modifier = Modifier.testTag("sidebar-today"),
+            )
+        } else {
+            SearchField(selected = place == Place.Search, onClick = { onPlace(Place.Search) })
+            Spacer(Modifier.size(Spacing.s2))
+        }
         SidebarItem(SidebarDestination.Recent, place, onPlace)
         SidebarItem(SidebarDestination.Pinned, place, onPlace, badge = pinnedCount.takeIf { it > 0 }?.toString())
         SidebarItem(SidebarDestination.AllNotes, place, onPlace, badge = allCount?.toString())
@@ -164,49 +181,59 @@ fun ColumnScope.Sidebar(
 
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))
-        SidebarItem(SidebarDestination.Tags, place, onPlace)
-        TagTree(tags, place, onPlace)
+        // Tags is one of the places outside the first Lumen release: under the Lumen shell it shows with the others.
+        if (extraPlaces) {
+            SidebarItem(SidebarDestination.Tags, place, onPlace)
+            TagTree(tags, place, onPlace)
+        }
         // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
         if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
-        SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
-        SidebarItem(SidebarDestination.Study, place, onPlace)
-        // Flow 9: Tasks with its open count, and the saved views under it with theirs.
-        val tasksContext = androidx.compose.ui.platform.LocalContext.current
-        LaunchedEffect(repository.revision) {
-            org.inkstead.app.tasks.TaskViews.load(tasksContext)
-            org.inkstead.app.tasks.TaskViews.refresh(repository)
-        }
-        val views = org.inkstead.app.tasks.TaskViews
-        DrawerRow(
-            label = stringResource(SidebarDestination.Tasks.label),
-            icon = SidebarDestination.Tasks.icon,
-            selected = place == Place.Tasks && views.current == null,
-            onClick = {
-                views.current = null
-                views.resets++
-                onPlace(Place.Tasks)
-            },
-            badge = views.openCount?.takeIf { it > 0 }?.toString(),
-        )
-        views.saved.forEach { v ->
-            DrawerRow(
-                label = v.name,
-                icon = views.iconRes(v.icon),
-                selected = place == Place.Tasks && views.current == v.name,
-                onClick = {
-                    views.current = v.name
-                    onPlace(Place.Tasks)
-                },
-                badge = views.counts[v.name]?.toString(),
-                modifier = Modifier.padding(start = Spacing.s6).testTag("savedView-${v.name}"),
-            )
-        }
-        org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
+        if (extraPlaces) ExtraPlaces(repository, place, onPlace)
+        // Today is the Lumen drawer's first row.
+        if (!lumen) org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         // No count on Trash (flow 1, Ali 2026-11-26).
         SidebarItem(SidebarDestination.Trash, place, onPlace)
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
+}
+
+/** Voice notes, Study, and Tasks with its saved views: with Tags, the places a Lumen build can hide (LumenArea.ExtraPlaces). */
+@Composable
+private fun ExtraPlaces(repository: InkRepository, place: Place, onPlace: (Place) -> Unit) {
+    SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
+    SidebarItem(SidebarDestination.Study, place, onPlace)
+    // Flow 9: Tasks with its open count, and the saved views under it with theirs.
+    val tasksContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(repository.revision) {
+        org.inkstead.app.tasks.TaskViews.load(tasksContext)
+        org.inkstead.app.tasks.TaskViews.refresh(repository)
+    }
+    val views = org.inkstead.app.tasks.TaskViews
+    DrawerRow(
+        label = stringResource(SidebarDestination.Tasks.label),
+        icon = SidebarDestination.Tasks.icon,
+        selected = place == Place.Tasks && views.current == null,
+        onClick = {
+            views.current = null
+            views.resets++
+            onPlace(Place.Tasks)
+        },
+        badge = views.openCount?.takeIf { it > 0 }?.toString(),
+    )
+    views.saved.forEach { v ->
+        DrawerRow(
+            label = v.name,
+            icon = views.iconRes(v.icon),
+            selected = place == Place.Tasks && views.current == v.name,
+            onClick = {
+                views.current = v.name
+                onPlace(Place.Tasks)
+            },
+            badge = views.counts[v.name]?.toString(),
+            modifier = Modifier.padding(start = Spacing.s6).testTag("savedView-${v.name}"),
+        )
+    }
 }
 
 /**
@@ -308,6 +335,10 @@ private fun DrawerRow(
     // At the largest text sizes a long row wraps to a second line, as on the iPad, instead of
     // being cut short ("Share libra…").
     val lines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 1
+    if (org.inkstead.app.lumen.shell.LocalLumenShell.current) {
+        org.inkstead.app.lumen.shell.LumenDrawerRow(label, icon, selected, onClick, modifier, badge, iconTint, lines)
+        return
+    }
     NavigationDrawerItem(
         label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis) },
         icon = icon?.let {

@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.LocalInkColors
@@ -93,30 +94,35 @@ class InkLabelAction(val label: String, val enabled: Boolean = true, val onClick
 
 /**
  * The lock screen: the lock tile (danger after a [failed] try), [title] ("Inkstead is locked."), the [line], Unlock
- * ([unlock], filled; the app shows BiometricPrompt) and the other ways ([others]: Use PIN, Quick note) quiet.
+ * ([unlock], filled; the app shows BiometricPrompt) and the other ways ([others]: Use PIN, Quick note) quiet. [mark]
+ * takes the lock tile's place (Lumen: the Lumen Arch tile, [LumenBrandTile]); a [failed] try keeps the lock tile.
  */
 @Composable
-fun InkAppLock(title: String, line: String, unlock: InkLabelAction, modifier: Modifier = Modifier, others: List<InkLabelAction> = emptyList(), failed: Boolean = false) {
+fun InkAppLock(title: String, line: String, unlock: InkLabelAction, modifier: Modifier = Modifier, others: List<InkLabelAction> = emptyList(), failed: Boolean = false, mark: (@Composable () -> Unit)? = null) {
     val ink = LocalInkColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         modifier = modifier.fillMaxSize().background(AppLockTokens.screen(ink)).padding(24.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(72.dp).background(if (failed) AppLockTokens.failedTile(ink) else AppLockTokens.tile(ink), RoundedCornerShape(20.dp)).border(1.dp, AppLockTokens.tileEdge(ink), RoundedCornerShape(20.dp)),
-        ) { Icon(painterResource(InkIcon.Lock.res), contentDescription = null, tint = if (failed) AppLockTokens.failedIcon(ink) else AppLockTokens.icon(ink), modifier = Modifier.size(32.dp)) }
+        if (mark != null && !failed) {
+            mark()
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(72.dp).background(if (failed) AppLockTokens.failedTile(ink) else AppLockTokens.tile(ink), RoundedCornerShape(20.dp)).border(1.dp, AppLockTokens.tileEdge(ink), RoundedCornerShape(20.dp)),
+            ) { Icon(painterResource(InkIcon.Lock.res), contentDescription = null, tint = if (failed) AppLockTokens.failedIcon(ink) else AppLockTokens.icon(ink), modifier = Modifier.size(32.dp)) }
+        }
         Text(title, style = MaterialTheme.typography.headlineSmall, color = AppLockTokens.title(ink), textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(line, style = MaterialTheme.typography.bodyLarge, color = AppLockTokens.text(ink), textAlign = TextAlign.Center, modifier = Modifier.semantics { if (failed) liveRegion = LiveRegionMode.Polite })
         Button(
             onClick = unlock.onClick,
             enabled = unlock.enabled,
             colors = ButtonDefaults.buttonColors(containerColor = AppLockTokens.unlockFill(ink), contentColor = AppLockTokens.unlockLabel(ink), disabledContainerColor = AppLockTokens.disabledFill(ink), disabledContentColor = AppLockTokens.disabled(ink)),
-            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 200.dp),
+            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 200.dp).testTag("appLockUnlock"),
         ) { Text(unlock.label) }
-        others.forEach { o ->
-            TextButton(onClick = o.onClick, enabled = o.enabled, colors = ButtonDefaults.textButtonColors(contentColor = AppLockTokens.quiet(ink), disabledContentColor = AppLockTokens.disabled(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(o.label) }
+        others.forEachIndexed { i, o ->
+            TextButton(onClick = o.onClick, enabled = o.enabled, colors = ButtonDefaults.textButtonColors(contentColor = AppLockTokens.quiet(ink), disabledContentColor = AppLockTokens.disabled(ink)), modifier = Modifier.heightIn(min = 48.dp).testTag("appLockOther-$i")) { Text(o.label) }
         }
     }
 }

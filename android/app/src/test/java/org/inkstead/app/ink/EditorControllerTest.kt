@@ -370,7 +370,7 @@ class EditorControllerTest {
 
     @Test
     fun recognizeThisPageNeedsARecognizer() {
-        // The stub's pages, like the F-Droid build, have none.
+        // The stub's pages, like the app until the core engine comes (AUD-12), have none.
         controller.commitStroke(line(50f))
         assertFalse(controller.canRecognizePage)
     }

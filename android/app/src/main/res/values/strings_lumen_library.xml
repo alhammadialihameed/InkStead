@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen library (LumenFlags library): kind chips, section and badges. -->
+<resources>
+    <string name="lumen_lib_kind_all">All</string>
+    <string name="lumen_lib_kind_notebooks">Notebooks</string>
+    <string name="lumen_lib_kind_notes">Notes</string>
+    <string name="lumen_lib_kind_pdfs">PDFs</string>
+    <string name="lumen_lib_kind_books">Books</string>
+    <string name="lumen_lib_kind_images">Images</string>
+    <string name="lumen_lib_kind_folders">Folders</string>
+    <string name="lumen_lib_kind_files">Other files</string>
+    <string name="lumen_lib_everything_else">Everything else</string>
+    <string name="lumen_lib_badge_locked">Locked</string>
+    <string name="lumen_lib_done_selecting">Done selecting</string>
+</resources>

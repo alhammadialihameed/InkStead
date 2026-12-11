@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lumen Today (boards Phone-Today, Tablet-Today). Words shared with the old Today come from strings_knowledge.xml. -->
+<resources>
+    <string name="lumen_today_continue">Continue</string>
+    <string name="lumen_today_edited">Edited %1$s</string>
+    <string name="lumen_today_tasks">Tasks for today</string>
+    <string name="lumen_today_agenda">Agenda</string>
+    <string name="lumen_today_agenda_empty">Nothing in calendar.txt today.</string>
+    <string name="lumen_today_go_to_date">Go to a date</string>
+    <string name="lumen_today_empty_title">A quiet start</string>
+    <string name="lumen_today_empty_text">Today fills in as you write, add tasks and plan. Your daily note is one tap away.</string>
+    <string name="lumen_today_empty_start">Start today\'s note</string>
+</resources>

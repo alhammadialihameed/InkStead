@@ -21,8 +21,8 @@
     "Focus ring": "2 pt ring with a 2 pt gap around the focused mark."
   },
   "tokens": {
-    "card-mark-fill": "accent",
-    "card-mark-icon": "on-accent",
+    "card-mark-fill": "accent-fill",
+    "card-mark-icon": "on-accent-fill",
     "card-mark-fill-untinted": "lasso",
     "card-mark-icon-untinted": "page",
     "card-mark-ring": "accent",

@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.shell
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.ui.AppLayout
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.LocalNewAsFab
+import org.inkstead.app.ui.LocalNewInRail
+import org.inkstead.app.ui.PhoneBars
+import org.inkstead.app.ui.Place
+import org.inkstead.app.ui.SnackbarOverFab
+import org.inkstead.app.ui.currentWidthClass
+import org.inkstead.app.ui.placeTitle
+import org.inkstead.inkdesign.InkIconButton
+
+/**
+ * The app frame of the Lumen shell (LumenArea.Shell), in place of InksteadApp's PhoneFrame and TabletFrame: the phone
+ * frame for [AppLayout.BottomBar], else the rail or the drawer by the window's width ([LumenNav]). [overlays] (the
+ * open tabs, the handoff card, an import's progress) sit over the place's content, as without the shell.
+ */
+@Composable
+fun LumenFrame(
+    layout: AppLayout,
+    place: Place,
+    root: Place,
+    extraPlaces: Boolean,
+    sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
+    placeContent: @Composable (Place) -> Unit,
+    overlays: @Composable BoxScope.() -> Unit,
+    home: @Composable (toVoice: () -> Unit) -> Unit,
+    snackbar: SnackbarHostState,
+    backEnabled: Boolean,
+    onPlace: (Place) -> Unit,
+    onQuickOpen: () -> Unit,
+    onOpenSettings: () -> Unit,
+    newButton: @Composable () -> Unit,
+    settings: AppSettings,
+    repository: InkRepository,
+) {
+    if (layout == AppLayout.BottomBar) {
+        LumenPhoneFrame(
+            place = place,
+            root = root,
+            extraPlaces = extraPlaces,
+            title = { placeTitle(it) },
+            placeContent = placeContent,
+            overlays = overlays,
+            home = home,
+            tabContent = { LumenPhoneTab(it, repository, snackbar) },
+            snackbar = snackbar,
+            backEnabled = backEnabled,
+            onPlace = onPlace,
+            onQuickOpen = onQuickOpen,
+            onOpenSettings = onOpenSettings,
+            settings = settings,
+            repository = repository,
+        )
+    } else {
+        LumenTabletFrame(
+            nav = if (LumenNav.of(currentWidthClass()) == LumenNav.Drawer) LumenNav.Drawer else LumenNav.Rail,
+            place = place,
+            root = root,
+            extraPlaces = extraPlaces,
+            title = placeTitle(place),
+            sidebar = sidebar,
+            placeContent = placeContent,
+            overlays = overlays,
+            snackbar = snackbar,
+            backEnabled = backEnabled,
+            onPlace = onPlace,
+            onQuickOpen = onQuickOpen,
+            onOpenSettings = onOpenSettings,
+            newButton = newButton,
+            // + (New flashcard) on Study (#185, decision 11A).
+            actions = { if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction() },
+        )
+    }
+}
+
+/** A phone tab with a screen of its own: Today (the existing one until Lumen Today), and the extra places. */
+@Composable
+private fun LumenPhoneTab(tab: LumenTab, repository: InkRepository, snackbar: SnackbarHostState) {
+    val scope = rememberCoroutineScope()
+    when (tab) {
+        LumenTab.Today, LumenTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(repository, today = tab == LumenTab.Today)
+        // M5: voice notes (AUD-07).
+        LumenTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
+        LumenTab.Study -> org.inkstead.app.study.StudyScreen(
+            repository,
+            snackbar,
+            onOpen = { org.inkstead.app.knowledge.KnowledgeNav.openPath(it.path, null) },
+            onOpenPath = { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) },
+        )
+        // Notes and Search show a place of the library.
+        LumenTab.Notes, LumenTab.Search -> Unit
+    }
+}
+
+/** What the phone shows: a tab, and for Notes the place of the library in it. Each pair is its own page. */
+private data class PhoneShown(val tab: LumenTab, val place: Place?)
+
+/**
+ * The Lumen phone frame (Phone-* boards, DS-Navigation compact): the places in the navigation bar ([LumenShell.phoneTabs]:
+ * Today, Notes and Search, or the five with the extra places), a top app bar over every place but the Notes home, which
+ * draws its own search bar, and New as a FAB on the places that make things. Every switch of page fades through
+ * ([lumenPlaceSwitch]) and Back is predictive ([LumenBackPane], [LumenShell.back]).
+ *
+ * [place] is the frame's place; one that another tab shows (Search, Today, or a place of the extra tabs, asked for by
+ * a link, Ctrl+F or Search everywhere) selects that tab and leaves Notes where it was. [backEnabled] is false while
+ * something covers the library (an editor, Settings), as Back is then theirs.
+ */
+@Composable
+fun LumenPhoneFrame(
+    place: Place,
+    root: Place,
+    extraPlaces: Boolean,
+    title: @Composable (Place) -> String,
+    placeContent: @Composable (Place) -> Unit,
+    overlays: @Composable BoxScope.() -> Unit,
+    home: @Composable (toVoice: () -> Unit) -> Unit,
+    tabContent: @Composable (LumenTab) -> Unit,
+    snackbar: SnackbarHostState,
+    backEnabled: Boolean,
+    onPlace: (Place) -> Unit,
+    onQuickOpen: () -> Unit,
+    onOpenSettings: () -> Unit,
+    settings: AppSettings,
+    repository: InkRepository,
+) {
+    val ink = LocalInkColors.current
+    val tabs = LumenShell.phoneTabs(extraPlaces)
+    var chosen by rememberSaveable { mutableStateOf(LumenShell.startTab(settings.phoneTab, tabs)) }
+    // Notes when the extra places were turned off while one of them was open.
+    val selected = chosen.takeIf { it in tabs } ?: LumenShell.START
+    // Ali 2026-11-26: the phone opens on Notes for a new or empty library, then on the last tab used.
+    var startChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (startChecked) return@LaunchedEffect
+        startChecked = true
+        if (selected != LumenTab.Notes) {
+            val empty = runCatching { repository.io { listFolder("", SortOrder.Default).isEmpty() } }.getOrDefault(false)
+            if (empty) chosen = LumenTab.Notes
+        }
+    }
+    // Search is a tab of its own on the phone; the app opens on one of the other tabs.
+    LaunchedEffect(selected) { if (selected != LumenTab.Search) settings.phoneTab = selected.name }
+    // Where Notes is: the frame's place, unless that is another tab's place.
+    val routed = LumenShell.tabOf(place, tabs)
+    val inNotes = routed == null || routed == LumenTab.Notes
+    var notesCode by rememberSaveable { mutableStateOf(if (inNotes) place.encode() else root.encode()) }
+    SideEffect { if (inNotes) notesCode = place.encode() }
+    val notesPlace = if (inNotes) place else Place.decode(notesCode)
+    LaunchedEffect(place, routed) {
+        if (routed != null && routed != LumenTab.Notes) {
+            chosen = routed
+            onPlace(notesPlace)
+        }
+    }
+    val atHome = selected == LumenTab.Notes && notesPlace == Place.Home
+    val shown = PhoneShown(selected, notesPlace.takeIf { selected == LumenTab.Notes })
+    val back = LumenShell.back(notesPlace, root, selected)
+    Scaffold(
+        topBar = {
+            // While the library selects, its own toolbar takes the bar's place (`f1_select_phone`).
+            if (!atHome && !PhoneBars.selecting) {
+                val notes = selected == LumenTab.Notes
+                LumenTopBar(
+                    title = if (notes) title(notesPlace) else stringResource(selected.label),
+                    onBack = if (notes) ({ onPlace(LumenShell.up(notesPlace, root)) }) else null,
+                    onQuickOpen = onQuickOpen,
+                    onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
+                    // Settings sits in the top app bar of every place but Notes (`f9_today_phone`).
+                    onSettings = if (notes) null else onOpenSettings,
+                ) {
+                    if (selected == LumenTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
+            }
+        },
+        bottomBar = {
+            // While the library selects, its action bar takes this place (#313).
+            if (!PhoneBars.selecting) Column {
+                // What keeps playing after leaving its notebook sits above the tabs (R11).
+                org.inkstead.app.audio.LibraryMiniPlayer(Modifier.fillMaxWidth().padding(horizontal = InkTokens.Spacing.s3).padding(bottom = InkTokens.Spacing.s2))
+                LumenNavigationBar(tabs, selected, onSelect = { tab ->
+                    // Notes again goes back to its home (M3: reselecting a destination).
+                    if (tab == LumenTab.Notes && selected == LumenTab.Notes) onPlace(root)
+                    chosen = tab
+                })
+            }
+        },
+        // Above New when a FAB is on screen (M3: a snackbar never covers the FAB).
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (PhoneBars.fabs > 0) SnackbarOverFab else 0.dp)) },
+        containerColor = ink.surface,
+    ) { padding ->
+        // #312: New is a FAB on the phone screens that make things (P3 A).
+        CompositionLocalProvider(LocalNewAsFab provides true) {
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
+                    val current = page == shown
+                    LumenBackPane(
+                        enabled = current && backEnabled && back != LumenShell.Back.System,
+                        onBack = {
+                            when (val to = LumenShell.back(notesPlace, root, selected)) {
+                                is LumenShell.Back.Up -> onPlace(to.place)
+                                LumenShell.Back.ToNotes -> chosen = LumenTab.Notes
+                                LumenShell.Back.System -> Unit
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
+                    ) {
+                        when (page.tab) {
+                            LumenTab.Notes -> {
+                                val p = page.place ?: root
+                                // Recording from the Notes home goes to Voice, a tab only with the extra places.
+                                if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                            }
+                            LumenTab.Search -> placeContent(Place.Search)
+                            else -> tabContent(page.tab)
+                        }
+                    }
+                }
+                // Over a place of the library, as before: not over the Notes home or a tab with its own screen.
+                if (shown.tab == LumenTab.Search || (shown.tab == LumenTab.Notes && !atHome)) overlays()
+            }
+        }
+    }
+}
+
+/**
+ * The Lumen tablet frame (Tablet-* boards, DS-Navigation medium and expanded). [nav] Rail: the 96 dp rail with the menu,
+ * New, the places ([LumenShell.railTabs]) and Settings, the menu opening the drawer over the screen with the scrim.
+ * [nav] Drawer: the 296 dp drawer always beside the content. The drawer is the app's sidebar ([sidebar]) with its
+ * Lumen rows (Today first); its content is only composed while it shows, so New and its rows are on screen once each.
+ * Switching places fades through; Back walks up the folders with the predictive back of a list-detail pane.
+ */
+@Composable
+fun LumenTabletFrame(
+    nav: LumenNav,
+    place: Place,
+    root: Place,
+    extraPlaces: Boolean,
+    title: String,
+    sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
+    placeContent: @Composable (Place) -> Unit,
+    overlays: @Composable BoxScope.() -> Unit,
+    snackbar: SnackbarHostState,
+    backEnabled: Boolean,
+    onPlace: (Place) -> Unit,
+    onQuickOpen: () -> Unit,
+    onOpenSettings: () -> Unit,
+    newButton: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val main: @Composable (Modifier) -> Unit = { modifier ->
+        Scaffold(
+            topBar = {
+                LumenTopBar(title = title, onQuickOpen = onQuickOpen, onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }), actions = actions)
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+            containerColor = ink.surface,
+            modifier = modifier,
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                CompositionLocalProvider(LocalNewInRail provides true) {
+                    AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
+                        val back = LumenShell.back(p, root, tab = null)
+                        LumenBackPane(
+                            enabled = p == place && backEnabled && back != LumenShell.Back.System,
+                            onBack = { (LumenShell.back(place, root, tab = null) as? LumenShell.Back.Up)?.let { onPlace(it.place) } },
+                            modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
+                        ) { placeContent(p) }
+                    }
+                }
+                overlays()
+                // What keeps playing after leaving its notebook (R11).
+                org.inkstead.app.audio.LibraryMiniPlayer(
+                    Modifier.align(Alignment.BottomCenter).padding(InkTokens.Spacing.s4).widthIn(max = 520.dp).fillMaxWidth(),
+                )
+            }
+        }
+    }
+    when (nav) {
+        LumenNav.Drawer -> Row(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .width(LumenShellSize.drawer)
+                    .fillMaxHeight()
+                    .background(ink.surfaceGrouped)
+                    .testTag("sidebar"),
+            ) { sidebar {} }
+            main(Modifier.weight(1f))
+        }
+        else -> LumenRailFrame(place, extraPlaces, root, sidebar, onPlace, onOpenSettings, newButton, main)
+    }
+}
+
+/** The rail and, from its menu, the drawer over the screen; see [LumenTabletFrame]. */
+@Composable
+private fun LumenRailFrame(
+    place: Place,
+    extraPlaces: Boolean,
+    root: Place,
+    sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
+    onPlace: (Place) -> Unit,
+    onOpenSettings: () -> Unit,
+    newButton: @Composable () -> Unit,
+    main: @Composable (Modifier) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val drawerShown = drawer.currentValue == DrawerValue.Open || drawer.targetValue == DrawerValue.Open
+    val tabs = LumenShell.railTabs(extraPlaces)
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        scrimColor = ink.scrim,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerState = drawer,
+                modifier = Modifier.width(LumenShellSize.drawer).testTag("sidebar"),
+                drawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
+                drawerContainerColor = ink.surfaceGrouped,
+            ) {
+                if (drawerShown || drawer.isAnimationRunning) {
+                    Row(Modifier.fillMaxWidth().padding(top = InkTokens.Spacing.s1, end = InkTokens.Spacing.s1), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                        InkIconButton(
+                            painterResource(R.drawable.ic_close),
+                            stringResource(R.string.lumen_shell_close_drawer),
+                            { scope.launch { drawer.close() } },
+                            modifier = Modifier.testTag("closeDrawer"),
+                            tint = ink.onSurface,
+                        )
+                    }
+                    sidebar { scope.launch { drawer.close() } }
+                }
+            }
+        },
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            LumenNavigationRail(
+                tabs = tabs,
+                selected = LumenShell.tabOf(place, tabs),
+                onSelect = { onPlace(LumenShell.placeOf(it, root)) },
+                header = {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_menu),
+                        stringResource(R.string.lumen_shell_open_drawer),
+                        { scope.launch { drawer.open() } },
+                        modifier = Modifier.testTag("openDrawer"),
+                        tint = ink.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    // While the drawer shows, New is in its header instead.
+                    if (!drawerShown) newButton()
+                    Spacer(Modifier.height(24.dp))
+                },
+                footer = {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_settings),
+                        stringResource(R.string.settings),
+                        onOpenSettings,
+                        modifier = Modifier.testTag("railSettings"),
+                        tint = ink.onSurface,
+                    )
+                    Spacer(Modifier.height(InkTokens.Spacing.s4))
+                },
+            )
+            main(Modifier.weight(1f))
+        }
+    }
+}

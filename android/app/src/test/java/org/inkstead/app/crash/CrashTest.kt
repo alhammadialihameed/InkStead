@@ -24,6 +24,18 @@ class CrashTest {
         assertEquals(CrashSetting.Always to true, CrashPromptRules.answer(CrashSetting.Ask, send = true, alwaysTicked = true))
     }
 
+    /** One build for every store (PLT-03): the installer names the channel. */
+    @Test
+    fun theChannelComesFromTheStoreThatInstalledTheApp() {
+        assertEquals("dev", CrashChannel.of(debug = true, installer = "com.android.vending"))
+        assertEquals("play", CrashChannel.of(debug = false, installer = "com.android.vending"))
+        assertEquals("fdroid", CrashChannel.of(debug = false, installer = "org.fdroid.fdroid"))
+        assertEquals("fdroid", CrashChannel.of(debug = false, installer = "com.looker.droidify"))
+        assertEquals("appgallery", CrashChannel.of(debug = false, installer = "com.huawei.appmarket"))
+        assertEquals("github", CrashChannel.of(debug = false, installer = null))
+        assertEquals("github", CrashChannel.of(debug = false, installer = "com.google.android.packageinstaller"))
+    }
+
     @Test
     fun endpointsReadBackAsTheCoreStoresThem() {
         assertEquals(CrashEndpoint(), CrashEndpoint.parse(null))

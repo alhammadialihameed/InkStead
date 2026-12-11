@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen notebook (LumenArea.Notebook): the pen tray, the page pill and the inspector. -->
+<resources>
+    <string name="lumen_nb_tray">Pen tray</string>
+    <string name="lumen_nb_tray_handle">Pen tray handle</string>
+    <string name="lumen_nb_fold">Fold the pen tray</string>
+    <string name="lumen_nb_show_tray">Show the pen tray</string>
+    <string name="lumen_nb_dock_bottom">Dock at the bottom</string>
+    <string name="lumen_nb_dock_top">Dock at the top</string>
+    <string name="lumen_nb_dock_left">Dock on the left</string>
+    <string name="lumen_nb_dock_right">Dock on the right</string>
+    <string name="lumen_nb_docked_bottom">Pen tray docked at the bottom</string>
+    <string name="lumen_nb_docked_top">Pen tray docked at the top</string>
+    <string name="lumen_nb_docked_left">Pen tray docked on the left</string>
+    <string name="lumen_nb_docked_right">Pen tray docked on the right</string>
+    <string name="lumen_nb_floating">Pen tray floating</string>
+    <string name="lumen_nb_bottom">Bottom</string>
+    <string name="lumen_nb_position_footer">Or drag the tray by its handle. Left and right stay on the same side of the screen in every language.</string>
+    <string name="lumen_nb_inspector">Inspector</string>
+    <string name="lumen_nb_close_inspector">Close inspector</string>
+    <string name="lumen_nb_tab_pen">Pen</string>
+    <string name="lumen_nb_tab_page">Page</string>
+    <string name="lumen_nb_tab_info">Info</string>
+    <string name="lumen_nb_page_of">%1$d of %2$d</string>
+    <string name="lumen_nb_kind">Kind</string>
+    <string name="lumen_nb_kind_paper">Paper</string>
+    <string name="lumen_nb_kind_whiteboard">Whiteboard</string>
+    <string name="lumen_nb_change_paper">Change paper…</string>
+    <string name="lumen_nb_add_page">Add page</string>
+    <string name="lumen_nb_overview">Page overview</string>
+</resources>

@@ -235,6 +235,10 @@ private struct SidebarFolderRow: View {
 
     private var isSelected: Bool { selection == .folder(folder.path) }
 
+    /// The Lumen sidebar's rows are 38 high (board shell.js `sb-row`), the app sidebar's a full hit target.
+    @ScaledMetric(relativeTo: .subheadline) private var lumenRowHeight: CGFloat = 38
+    private var rowHeight: CGFloat { lumen ? lumenRowHeight : Tokens.Size.hitTarget }
+
     private var labelColor: Color { isSelected ? colors.accent : colors.onSurface }
 
     var body: some View {
@@ -247,7 +251,7 @@ private struct SidebarFolderRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: rowHeight)
                         .contentShape(Rectangle())
                 }
                 .opacity(folder.childCount > 0 ? 1 : 0)
@@ -271,7 +275,7 @@ private struct SidebarFolderRow: View {
                     }
                     .foregroundStyle(labelColor)
                     .padding(.trailing, Tokens.Spacing.s3)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

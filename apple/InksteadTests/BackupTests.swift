@@ -57,7 +57,8 @@ final class BackupTests: XCTestCase {
         XCTAssertFalse(BackupConfig().isSetUp)
     }
 
-    func testPasswordStaysInTheKeychain() {
+    func testPasswordStaysInTheKeychain() throws {
+        try XCTSkipUnless(KeychainHost.hasEntitlement, KeychainHost.skipReason)
         let config = BackupConfig(url: "https://test.invalid/dav/", user: "backup-tests")
         BackupPassword.set(nil, for: config)
         XCTAssertNil(BackupPassword.password(for: config))
