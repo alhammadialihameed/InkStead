@@ -30,8 +30,8 @@
     "page-thumbnail-ring": "accent",
     "page-thumbnail-number-current": "accent",
     "page-thumbnail-ribbon": "ink-red",
-    "page-thumbnail-check-fill": "accent",
-    "page-thumbnail-check": "on-accent",
+    "page-thumbnail-check-fill": "accent-fill",
+    "page-thumbnail-check": "on-accent-fill",
     "page-thumbnail-chevron": "on-surface-muted",
     "page-thumbnail-disabled": "on-surface-disabled",
     "page-thumbnail-focus": "focus-ring"

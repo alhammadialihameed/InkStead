@@ -59,7 +59,14 @@ import org.inkstead.inkdesign.InkIconButton
 
 /** Notebook info (flow 2, Writing): what the app knows about the notebook, beside the page. */
 @Composable
-fun NotebookInfoPanel(facts: NotebookFacts, paper: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun NotebookInfoPanel(
+    facts: NotebookFacts,
+    paper: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** False inside the Lumen inspector (LumenArea.Notebook), which has its own title and Close. */
+    withHeader: Boolean = true,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val title = stringResource(R.string.notebook_info)
@@ -68,7 +75,7 @@ fun NotebookInfoPanel(facts: NotebookFacts, paper: String, onClose: () -> Unit, 
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (withHeader) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("notebookInfoClose"), tint = ink.onSurface)
             }
@@ -195,6 +202,8 @@ fun NotebookInfo(
     hasCards: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False inside the Lumen inspector, which has its own title and Close. */
+    withHeader: Boolean = true,
 ) {
     val repository = LocalInkRepository.current
     val path = controller.notebookPath
@@ -241,5 +250,5 @@ fun NotebookInfo(
         cards = cards,
         path = path,
     )
-    NotebookInfoPanel(facts, paper, onClose, modifier)
+    NotebookInfoPanel(facts, paper, onClose, modifier, withHeader)
 }

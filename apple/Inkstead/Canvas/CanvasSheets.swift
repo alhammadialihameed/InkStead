@@ -377,6 +377,18 @@ struct ExportSheet: View {
     }
 
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
+    /// The Lumen look (`LumenFlags.share`, off by default): format tiles and the finished file. Same options, same
+    /// export.
+    private var lumen: Bool { LumenFlags.shared.share }
+
+    static var lumenFormats: [LumenExportFormat<NotebookExportFormat>] { [
+        LumenExportFormat(value: .pdf, name: Text(verbatim: LumenShareStrings.tr("PDF")), systemImage: "doc.richtext", hue: .red,
+                          line: Text(verbatim: LumenShareStrings.tr("Looks the same everywhere. Good for printing and sending.")), id: "pdf"),
+        LumenExportFormat(value: .images, name: Text(verbatim: LumenShareStrings.tr("Images")), systemImage: "photo", hue: .blue,
+                          line: Text(verbatim: LumenShareStrings.tr("One PNG picture per page.")), id: "images"),
+        LumenExportFormat(value: .notebook, name: Text(verbatim: LumenShareStrings.tr("Notebook")), systemImage: "pencil.tip", hue: .orange,
+                          line: Text(verbatim: LumenShareStrings.tr("Keeps every stroke editable. For people who use Inkstead.")), id: "notebook"),
+    ] }
     private var hiddenLayers: [InkLayer] { liveLayers.filter { !$0.visible } }
 
     private var customRangeResult: Result<[Int], NotebookPageRangeParser.RangeError>? {
@@ -424,14 +436,22 @@ struct ExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    InkPicker(selection: $options.format) {
-                        ForEach(NotebookExportFormat.allCases) { format in
-                            Text(verbatim: format.title).tag(format)
+                    if lumen {
+                        // Lumen (board share.js `exportSheet`): the formats as tiles, the same choice.
+                        LumenExportFormatPicker(label: Text(canvas: "Format"), selection: $options.format,
+                                                formats: Self.lumenFormats)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                    } else {
+                        InkPicker(selection: $options.format) {
+                            ForEach(NotebookExportFormat.allCases) { format in
+                                Text(verbatim: format.title).tag(format)
+                            }
+                        } label: {
+                            Text(canvas: "Format")
                         }
-                    } label: {
-                        Text(canvas: "Format")
+                        .accessibilityIdentifier("export.format")
                     }
-                    .accessibilityIdentifier("export.format")
                 }
 
                 if options.format != .notebook {
@@ -532,7 +552,14 @@ struct ExportSheet: View {
                 }
 
                 Section {
-                    if let results, !results.isEmpty {
+                    if lumen, let results, !results.isEmpty {
+                        // Lumen: the finished file, then Share (the system share sheet).
+                        LumenExportResult(urls: results) {
+                            ShareLink(items: results) { LumenShareButtonLabel() }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("export.share")
+                        }
+                    } else if let results, !results.isEmpty {
                         ShareLink(items: results) {
                             Label {
                                 Text(canvas: results.count > 1 ? "Share \(results.count) images" : "Share export")

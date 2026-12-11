@@ -138,14 +138,16 @@ fun PenBox(
     extraPens: Boolean = false,
     /** Locked Quick Capture can change its pen without exposing the library's named presets. */
     showPresets: Boolean = true,
+    /** Inside the Lumen inspector's Pen tab (LumenArea.Notebook): no card of its own around it. */
+    inPanel: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val title = stringResource(R.string.pen_box)
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, ink.outline),
-        shadowElevation = 8.dp,
+        border = if (inPanel) null else BorderStroke(1.dp, ink.outline),
+        shadowElevation = if (inPanel) 0.dp else 8.dp,
         modifier = modifier
             .widthIn(max = 620.dp)
             .semantics { contentDescription = title }

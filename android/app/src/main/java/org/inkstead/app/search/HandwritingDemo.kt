@@ -10,8 +10,8 @@ import org.inkstead.app.ink.StrokeStyle
 /**
  * A notebook with two handwritten words, never opened, for checking the background queue of
  * search on a device (debug builds, `adb shell am start … --ez demo.handwriting true`). Each
- * letter is written as block capitals, stroke by stroke with timing, as a person would, so ML Kit
- * Digital Ink reads it.
+ * letter is written as block capitals, stroke by stroke with timing, as a person would, so a
+ * handwriting recognizer reads it.
  */
 object HandwritingDemo {
     /** Set by a debug launch; the library seeds the notebook before it is indexed. */

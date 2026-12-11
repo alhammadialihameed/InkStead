@@ -57,8 +57,8 @@
     "version-history-added-text": "success",
     "version-history-removed-text": "danger",
     "version-history-legend": "on-surface",
-    "version-history-primary": "accent",
-    "version-history-primary-label": "on-accent",
+    "version-history-primary": "accent-fill",
+    "version-history-primary-label": "on-accent-fill",
     "version-history-focus": "focus-ring"
   },
   "states": [

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_today_continue">المتابعة</string>
+    <string name="lumen_today_edited">عُدّل %1$s</string>
+    <string name="lumen_today_tasks">مهام اليوم</string>
+    <string name="lumen_today_agenda">جدول الأعمال</string>
+    <string name="lumen_today_agenda_empty">لا شيء في calendar.txt اليوم.</string>
+    <string name="lumen_today_go_to_date">الانتقال إلى تاريخ</string>
+    <string name="lumen_today_empty_title">بداية هادئة</string>
+    <string name="lumen_today_empty_text">تمتلئ صفحة اليوم أثناء كتابتك وإضافتك للمهام وتخطيطك. ملاحظتك اليومية على بُعد نقرة واحدة.</string>
+    <string name="lumen_today_empty_start">ابدأ ملاحظة اليوم</string>
+</resources>

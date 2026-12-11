@@ -406,13 +406,20 @@ struct AppLockShield: View {
     @Environment(\.inkColors) private var colors
     /// The mark, growing with the text.
     @ScaledMetric(relativeTo: .title) private var mark: CGFloat = 72
+    /// Lumen (LumenFlags.settings): the Lumen Arch tile instead of the mark. Only the picture changes; the cover is
+    /// as opaque and shows as little.
+    private var lumen: Bool { LumenFlags.shared.settings }
 
     var body: some View {
         ZStack {
-            colors.surface.ignoresSafeArea()
+            AppLockTokens.screen(colors).ignoresSafeArea()
             VStack(spacing: Tokens.Spacing.s3) {
-                BrandMark()
-                    .frame(height: mark)
+                if lumen {
+                    LumenBrandTile(side: mark, radius: mark * 21 / 76)
+                } else {
+                    BrandMark()
+                        .frame(height: mark)
+                }
                 Text(verbatim: "Inkstead")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -431,6 +438,12 @@ struct AppLockScreen: View {
 
     @Environment(\.inkColors) private var colors
     @AccessibilityFocusState(for: .voiceOver) private var headingFocused: Bool
+    /// The Lumen Arch tile, growing with the text.
+    @ScaledMetric(relativeTo: .title) private var tile: CGFloat = 76
+    /// Lumen (LumenFlags.settings): a token-only reskin. The Lumen Arch tile instead of the lock, Quick note as the
+    /// quiet other way (design/elements/app-lock.json). The cover, what it hides, the unlock and its timing are the
+    /// same.
+    private var lumen: Bool { LumenFlags.shared.settings }
 
     /// "Unlock with Face ID" and its symbol; plain "Unlock" without biometry.
     private var unlockTitle: String {
@@ -448,14 +461,19 @@ struct AppLockScreen: View {
 
     var body: some View {
         ZStack {
-            colors.surface.ignoresSafeArea()
+            AppLockTokens.screen(colors).ignoresSafeArea()
             VStack(spacing: Tokens.Spacing.s4) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(colors.accent)
-                    .frame(width: 72, height: 72)
-                    .background(Circle().fill(colors.accentContainer))
-                    .accessibilityHidden(true)
+                if lumen {
+                    LumenBrandTile(side: tile, radius: tile * 21 / 76)
+                        .padding(.bottom, Tokens.Spacing.s2)
+                } else {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(colors.accent)
+                        .frame(width: 72, height: 72)
+                        .background(Circle().fill(colors.accentContainer))
+                        .accessibilityHidden(true)
+                }
                 Text(verbatim: EL.tr("Inkstead is locked"))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -476,7 +494,7 @@ struct AppLockScreen: View {
                 .accessibilityIdentifier("applock.unlock")
                 // Flow 8: a blank note over the lock, when quick capture is allowed.
                 if controller.capturesWhileLocked {
-                    InkButton(variant: .secondary) {
+                    InkButton(variant: lumen ? .quiet : .secondary) {
                         KnowledgeActions.shared.request = .capture(kind: "note", via: "app")
                     } label: {
                         Label(EL.tr("Quick note"), systemImage: "square.and.pencil")
@@ -502,6 +520,8 @@ struct AppLockScreen: View {
 struct AppLockSettingsView: View {
     @State private var controller = AppLockController.shared
     @Environment(\.inkColors) private var colors
+    /// Lumen: Lock after as the board's segments. The same calls on the same controller.
+    @Environment(\.lumenSettings) private var lumen
 
     private var unlockName: String {
         BiometricKey.kind == nil ? EL.tr("your passcode") : EL.tr("\(BiometricKey.name) or your passcode")
@@ -525,11 +545,17 @@ struct AppLockSettingsView: View {
             }
             if controller.value.on {
                 Section {
-                    InkPicker(EL.tr("Lock after"), selection: Binding(
-                        get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
-                        set: { after in Task { await controller.setAfter(after) } }
-                    )) {
-                        ForEach(AppLockAfter.allCases) { Text(verbatim: $0.title).tag($0) }
+                    Group {
+                        if lumen {
+                            LumenLockAfterRow(controller: controller)
+                        } else {
+                            InkPicker(EL.tr("Lock after"), selection: Binding(
+                                get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
+                                set: { after in Task { await controller.setAfter(after) } }
+                            )) {
+                                ForEach(AppLockAfter.allCases) { Text(verbatim: $0.title).tag($0) }
+                            }
+                        }
                     }
                     .accessibilityIdentifier("applock.after")
                 } footer: {

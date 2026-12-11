@@ -86,7 +86,7 @@ data class CrashEndpoint(val kind: Kind = Kind.Inkstead, val address: String = "
 /** What the app tells the core about itself. */
 data class CrashContext(
     val appVersion: String,
-    /** `play`, `fdroid`, `dev`. */
+    /** `play`, `fdroid`, `appgallery`, `github`, `dev` (CrashChannel). */
     val channel: String,
     val osName: String,
     val osVersion: String,

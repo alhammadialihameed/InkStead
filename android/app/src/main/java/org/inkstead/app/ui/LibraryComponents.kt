@@ -180,7 +180,7 @@ class ItemActions(
 
 /** The menu's main actions as TalkBack actions (UI-20 item 4): open, pin, rename, move, delete. */
 @Composable
-private fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modifier {
+internal fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modifier {
     if (actions == null) return this
     val looks = org.inkstead.app.looks.LocalLooks.current
     val labels = ItemA11yAction.entries.associateWith { stringResource(it.label) }
@@ -200,16 +200,21 @@ private fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modi
     }
 }
 
+/**
+ * The item's menu. [lumen] (LumenFlags library) gives the first entries the icons the Lumen board draws, as the later
+ * entries already have, and opens with the board's order: Open, Rename, Move.
+ */
 @Composable
-private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, onDismiss: () -> Unit) {
+internal fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, lumen: Boolean = false, onDismiss: () -> Unit) {
     if (actions == null) return
+    val lead: (Int) -> (@Composable () -> Unit)? = { icon -> if (lumen) ({ Icon(painterResource(icon), contentDescription = null) }) else null }
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, leadingIcon = lead(iconFor(item.kind, item.path)), onClick = { onDismiss(); actions.onOpen(item) })
         // A hidden title isn't shown in the rename field either.
         if (!item.titleHidden) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+            DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, leadingIcon = lead(R.drawable.ic_pencil), onClick = { onDismiss(); actions.onRename(item) })
         }
-        DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, leadingIcon = lead(R.drawable.ic_folder), onClick = { onDismiss(); actions.onMove(item) })
         // M9: Pin or Unpin, Color and symbol… on folders, Cover… on notebooks.
         org.inkstead.app.looks.LooksMenuItems(item, onDismiss)
         actions.onExport?.let { export ->
@@ -265,6 +270,7 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         HorizontalDivider(color = LocalInkColors.current.outline)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },
+            leadingIcon = if (lumen) ({ Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = LocalInkColors.current.danger) }) else null,
             onClick = { onDismiss(); actions.onTrash(item) },
             modifier = Modifier.testTag("menuTrash"),
         )
@@ -307,48 +313,7 @@ fun ItemTile(
                     .aspectRatio(3f / 4f)
                     .inkOpenSource(item.path),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    // An encrypted note shows no preview: a lock and "Encrypted" (SYN-23).
-                    if (item.encrypted && item.kind == ItemKind.Note) {
-                        EncryptedTile()
-                        return@Box
-                    }
-                    // An encrypted notebook shows no page: a plain cover with a lock, a locked
-                    // notebook (PAG-25) a shield lock.
-                    if (item.encrypted && item.kind == ItemKind.Notebook) {
-                        EncryptedNotebookCover(locked = lockedNotebook)
-                        return@Box
-                    }
-                    if (item.kind == ItemKind.Folder) {
-                        org.inkstead.app.looks.FolderArt(item.color, item.symbol)
-                        return@Box
-                    }
-                    val icon: @Composable () -> Unit = {
-                        Icon(
-                            painterResource(iconFor(item.kind, item.path)),
-                            contentDescription = null,
-                            tint = if (item.kind == ItemKind.Folder) ink.accent else ink.outlineStrong,
-                            modifier = Modifier.size(40.dp),
-                        )
-                    }
-                    val repository = LocalInkRepository.current
-                    val sample = remember { AppSettings.forApp(context).sampleFolder }
-                    // PDFs show their first page and EPUBs their cover (DOC-14).
-                    if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
-                        DocumentThumbnail(repository, item, fallback = icon)
-                        TileKindLabel(item.path.substringAfterLast('.', "").uppercase(), Modifier.align(Alignment.BottomEnd))
-                    } else if (item.kind == ItemKind.Notebook && item.path == sample && repository != null) {
-                        // The sample shows its first page (flow 1, Q-UI-14).
-                        SamplePage(repository, item)
-                        TileKindLabel(stringResource(R.string.tile_sample), Modifier.align(Alignment.BottomEnd))
-                    } else if (item.kind == ItemKind.Notebook) {
-                        // M9: the notebook's cover from the core; the plain look is a colored cover
-                        // with its title on a label, as in flow 1.
-                        org.inkstead.app.looks.NotebookCover(item, fallback = { PlainCover(item) })
-                    } else {
-                        icon()
-                    }
-                }
+                ItemCoverArt(item, lockedNotebook)
             }
             if (picked != null) {
                 SelectCheck(picked, Modifier.align(Alignment.TopStart).padding(Spacing.s2))
@@ -389,6 +354,59 @@ fun ItemTile(
                     tint = ink.onSurfaceMuted,
                 )
             }
+        }
+    }
+}
+
+/**
+ * What a tile's cover shows: a document's first page, the sample's first page, a notebook's cover, a folder's art, or
+ * a lock for an encrypted item (no preview). [sampleLabel] puts "Sample" on the sample's page; the Lumen tile shows it
+ * as a badge instead.
+ */
+@Composable
+internal fun ItemCoverArt(item: LibraryItem, lockedNotebook: Boolean, sampleLabel: Boolean = true) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+        // An encrypted note shows no preview: a lock and "Encrypted" (SYN-23).
+        if (item.encrypted && item.kind == ItemKind.Note) {
+            EncryptedTile()
+            return@Box
+        }
+        // An encrypted notebook shows no page: a plain cover with a lock, a locked
+        // notebook (PAG-25) a shield lock.
+        if (item.encrypted && item.kind == ItemKind.Notebook) {
+            EncryptedNotebookCover(locked = lockedNotebook)
+            return@Box
+        }
+        if (item.kind == ItemKind.Folder) {
+            org.inkstead.app.looks.FolderArt(item.color, item.symbol)
+            return@Box
+        }
+        val icon: @Composable () -> Unit = {
+            Icon(
+                painterResource(iconFor(item.kind, item.path)),
+                contentDescription = null,
+                tint = if (item.kind == ItemKind.Folder) ink.accent else ink.outlineStrong,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        val repository = LocalInkRepository.current
+        val sample = remember { AppSettings.forApp(context).sampleFolder }
+        // PDFs show their first page and EPUBs their cover (DOC-14).
+        if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
+            DocumentThumbnail(repository, item, fallback = icon)
+            TileKindLabel(item.path.substringAfterLast('.', "").uppercase(), Modifier.align(Alignment.BottomEnd))
+        } else if (item.kind == ItemKind.Notebook && item.path == sample && repository != null) {
+            // The sample shows its first page (flow 1, Q-UI-14).
+            SamplePage(repository, item)
+            if (sampleLabel) TileKindLabel(stringResource(R.string.tile_sample), Modifier.align(Alignment.BottomEnd))
+        } else if (item.kind == ItemKind.Notebook) {
+            // M9: the notebook's cover from the core; the plain look is a colored cover
+            // with its title on a label, as in flow 1.
+            org.inkstead.app.looks.NotebookCover(item, fallback = { PlainCover(item) })
+        } else {
+            icon()
         }
     }
 }
@@ -519,7 +537,7 @@ private fun EncryptedNotebookCover(locked: Boolean = false) {
 
 /** A locked notebook (PAG-25), by the encryption status. */
 @Composable
-private fun isLockedNotebook(item: LibraryItem): Boolean {
+internal fun isLockedNotebook(item: LibraryItem): Boolean {
     val encryption = LocalEncryption.current ?: return item.titleHidden
     return item.titleHidden || org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)
 }
@@ -541,6 +559,8 @@ fun ItemRow(
     trailing: (@Composable () -> Unit)? = null,
     /** #313: null when not selecting; otherwise whether this item is picked (a tap toggles it). */
     picked: Boolean? = null,
+    /** The Lumen library (LumenFlags): the menu with the board's icons. */
+    lumen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -596,7 +616,7 @@ fun ItemRow(
             }
             trailing?.invoke()
         }
-        ItemMenu(item, menuActions, menu) { menu = false }
+        ItemMenu(item, menuActions, menu, lumen) { menu = false }
     }
 }
 

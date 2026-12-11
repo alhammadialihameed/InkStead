@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_today_continue">Ga verder</string>
+    <string name="lumen_today_edited">Bewerkt %1$s</string>
+    <string name="lumen_today_tasks">Taken voor vandaag</string>
+    <string name="lumen_today_agenda">Agenda</string>
+    <string name="lumen_today_agenda_empty">Vandaag niets in calendar.txt.</string>
+    <string name="lumen_today_go_to_date">Ga naar een datum</string>
+    <string name="lumen_today_empty_title">Een rustige start</string>
+    <string name="lumen_today_empty_text">Vandaag vult zich terwijl je schrijft, taken toevoegt en plant. Je dagelijkse notitie is één tik verwijderd.</string>
+    <string name="lumen_today_empty_start">Begin de notitie van vandaag</string>
+</resources>

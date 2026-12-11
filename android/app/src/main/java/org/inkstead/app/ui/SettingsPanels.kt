@@ -348,7 +348,7 @@ internal fun ThemeCards(selected: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
 
 /** A page with a few written lines, in the colors of [choice]; Match system shows both halves. */
 @Composable
-private fun ThemePreview(choice: ThemeChoice, modifier: Modifier) {
+internal fun ThemePreview(choice: ThemeChoice, modifier: Modifier) {
     val light = InkTokens.light
     val dark = InkTokens.dark
     Canvas(modifier.semantics { contentDescription = "" }) {
@@ -551,9 +551,9 @@ internal data class ThirdParty(val name: String, val license: String)
 
 /**
  * What the Android app ships besides its own code, from the version catalog
- * (android/gradle/libs.versions.toml) and design/fonts. ML Kit is left out of the F-Droid build.
+ * (android/gradle/libs.versions.toml) and design/fonts.
  */
-internal fun thirdParties(withMlKit: Boolean): List<ThirdParty> = listOfNotNull(
+internal fun thirdParties(): List<ThirdParty> = listOf(
     ThirdParty("AndroidX Activity, AppCompat, Fragment, Lifecycle", "Apache-2.0"),
     ThirdParty("AndroidX Biometric, Browser, WebKit", "Apache-2.0"),
     ThirdParty("AndroidX Camera", "Apache-2.0"),
@@ -567,7 +567,6 @@ internal fun thirdParties(withMlKit: Boolean): List<ThirdParty> = listOfNotNull(
     ThirdParty("Readium Kotlin Toolkit", "BSD-3-Clause"),
     ThirdParty("Reorderable", "Apache-2.0"),
     ThirdParty("ZXing", "Apache-2.0"),
-    if (withMlKit) ThirdParty("Google ML Kit Digital Ink Recognition", "ML Kit Terms of Service") else null,
     ThirdParty("Literata (font)", "OFL-1.1"),
     ThirdParty("Markazi Text (font)", "OFL-1.1"),
     ThirdParty("Caveat (font)", "OFL-1.1"),

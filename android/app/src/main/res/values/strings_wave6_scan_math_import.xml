@@ -2,8 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <!-- Flow 10: Scanning -->
-    <string name="scan_capture_automatic">Automatic</string>
-    <string name="scan_capture_mode_state">Capture mode: %1$s</string>
     <string name="scan_pick_another_folder">Pick another folder</string>
     <string name="scan_ocr_low_battery_title">Recognition paused on low battery</string>
     <string name="scan_ocr_low_battery_body">Paused to save battery. Plug in your device or resume now.</string>

@@ -63,12 +63,9 @@
 # Every adapter the bridges load by name (Class.forName(...).getField("INSTANCE")), kept whole.
 # Without a rule R8 removes them as unused and a release build silently runs on the stubs: in
 # November 2026 that hid NativePageTouch (page flow), NativePaper (notebook settings), NativeInkTools,
-# NativePageHistory, NativeWorkspace, GeminiNano and eight more. ReflectiveKeepRulesTest checks that each
+# NativePageHistory, NativeWorkspace and nine more. ReflectiveKeepRulesTest checks that each
 # name the app loads matches one of these.
 -keep class org.inkstead.app.**.Native* { *; }
--keep class org.inkstead.app.**.MlKit* { *; }
-# NativeAi loads the Gemini Nano adapter (system model) by name too.
--keep class org.inkstead.app.core.GeminiNano { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 
 # --- Readium (EPUB, DOC-08) --------------------------------------------------------------

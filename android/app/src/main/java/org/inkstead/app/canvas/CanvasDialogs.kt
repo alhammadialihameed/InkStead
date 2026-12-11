@@ -70,7 +70,6 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
-import org.inkstead.app.selection.DeviceTranslator
 import org.inkstead.app.selection.SelectionText
 import org.inkstead.app.selection.SelectionToolCall
 import org.inkstead.app.selection.SelectionToolsHost
@@ -159,7 +158,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     .border(1.dp, ink.outline, RoundedCornerShape(10.dp))
                     .padding(Spacing.s3)
                     .focusRequester(focus)
-                    .selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+                    .selectionTools(toolLabels, { SelectionText.selected(value) }) { kind, text ->
                         val at = value
                         tool = SelectionToolCall(kind, text) { translated -> set(SelectionText.replaced(at, translated)) }
                     }

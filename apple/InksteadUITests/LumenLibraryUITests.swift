@@ -30,12 +30,13 @@ final class LumenLibraryUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no ready card on the library home")
         XCTAssertLessThan(card.frame.maxY, notebook.frame.minY + 1, "the card is not above the notebooks")
         XCTAssertTrue(app.buttons["library.sort"].firstMatch.exists, "no sort")
+        let heading = app.descendants(matching: .any)["library.heading"].firstMatch
+        XCTAssertTrue(heading.exists, "no heading over the items")
         if tablet {
-            // One heading: the place's large one, not a second "All notes" over the items.
-            XCTAssertTrue(app.descendants(matching: .any)["library.placeHeading"].exists, "no large heading on an iPad")
-            XCTAssertFalse(app.descendants(matching: .any)["library.heading"].exists, "All notes is said twice")
-        } else {
-            XCTAssertTrue(app.descendants(matching: .any)["library.heading"].exists, "no heading over the items")
+            // With the Lumen shell (on with -lumen.all) the bar's large title names the place; the heading over the
+            // items only counts them, so "All notes" is not said twice.
+            XCTAssertFalse(heading.label.contains("All notes"), "All notes is said twice: \(heading.label)")
+            XCTAssertFalse(app.descendants(matching: .any)["library.placeHeading"].exists, "a second large heading")
         }
 
         app.buttons["library.ready.gotIt"].firstMatch.tap()

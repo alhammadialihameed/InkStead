@@ -365,7 +365,7 @@ private fun FiltersSheet(filters: List<SearchFilter>, shownCount: Int, onClearAl
     }
 }
 
-private fun sourceLabel(tab: SearchTab): Int = when (tab) {
+internal fun sourceLabel(tab: SearchTab): Int = when (tab) {
     SearchTab.All -> R.string.search_tab_all
     SearchTab.Handwriting -> R.string.search_tab_handwriting
     SearchTab.Audio -> R.string.search_source_spoken

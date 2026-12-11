@@ -63,7 +63,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Platform notes**
 - iPad: deployment target 18.0. On iPadOS 26 and later the app gets Liquid Glass and the new windowing system automatically, as long as we use system components.
-- Android: `minSdk 29`, `targetSdk 36`, `compileSdk` latest. No dependency on Google Play services (required for F-Droid and Huawei).
+- Android: `minSdk 29`, `targetSdk 36`, `compileSdk` latest. No dependency on Google Play services, Firebase or ML Kit, so one build serves Google Play, F-Droid, BOOX and Huawei (PLT-03).
 - HarmonyOS: `compatibleSdkVersion "5.0.0(12)"`, `targetSdkVersion` latest. Every API above 12 goes behind `canIUse`.
 
 **Done when:**
@@ -149,7 +149,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 | App continuity (Continue) and Super Device | HarmonyOS | Resume on another Huawei device | Everywhere via the sync core. |
 | Samsung DeX, desktop windows | Android | Mouse and keyboard work in windows | iPad: Stage Manager. HarmonyOS: freeform windows and 2in1. |
 | Dynamic color (Material You) | Android | None | Not a feature, only appearance (Q-UI-1). |
-| System OCR (Vision, ML Kit, Core Vision Kit) | All, different per platform | Text recognition | The default is the core's local OCR (05), for identical results. System OCR may be offered as an option if its output is stored in the same format. |
+| System OCR (Vision, Core Vision Kit) | iPad, HarmonyOS | Text recognition | The default is the core's local OCR (05), for identical results. System OCR may be offered as an option if its output is stored in the same format. Android has no system OCR without Google code: it waits for the core's engine (DOC-13, AUD-12). |
 
 3. Keeping parity:
    - Every feature in this spec has a "Platform notes" section. It describes how, not whether.
@@ -160,6 +160,12 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
    - Exceptions are temporary only. Within a milestone one platform may run ahead (the roadmap lets HarmonyOS trail by one milestone); the matrix then says "planned M…". At the 1.0 release no exceptions remain open.
    - Feature flags in the core (`core/features.toml`): a feature not ready on one platform is switched off there, but its data stays readable and editable by the other platforms. A note using a feature a platform doesn't know yet opens read-only there, never broken.
 4. Format parity is stricter than feature parity. The core writes everything that goes into a file. No platform writes its own fields into `.inkj`, `.md`, `book.json` or `.pdf.md`.
+5. One Android build (decided 11 December 2026). The same APK and bundle go to Google Play, F-Droid, BOOX and older Huawei tablets. It contains no Google Play services, Firebase, ML Kit or Google's data transport library (`com.google.android.gms`, `com.google.firebase`, `com.google.mlkit`, `com.google.android.datatransport`), not even through another library. There is no build flag or flavor that adds them. What that costs on Android until the core has its own engines:
+   - Handwriting recognition (AUD-12): deferred until the core's handwriting engine exists. Handwriting search, "Recognize this page", live math and Math from handwriting stay hidden; Math works with the downloaded math model (AUD-18), and recognized text that syncs in from another device is found and read aloud.
+   - Text recognition of scans and pictures (DOC-13): deferred until the core's OCR engine exists. Scans save without text and Recognize text stays hidden. The seam (`PictureReaders`, `NativeOcr`) is ready for it.
+   - Document scanner (DOC-01): Inkstead's own camera (CameraX) with the crop fixed in review; no system scanner.
+   - System model (AUD-23): none. The local model (llama.cpp in the core), the person's own key and the person's own server work as before.
+   - Translate (UI-28): the selection goes to the person's own translation app (`ACTION_PROCESS_TEXT`).
 
 **Settings:** none for users.
 
@@ -176,6 +182,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - HarmonyOS: arkxtest (UiTest) and Hypium; results go from the device lab to CI via `hdc`.
 
 **Done when:**
+- `checkNoGoogleServices` (android/app/build.gradle.kts) passes: it fails `assemble`, `bundle` and `testDebugUnitTest` when a module of the four groups above is on the release runtime classpath.
 - Every feature ID from 01 through 10 is in `docs/parity.yaml` with a status per platform.
 - At the 1.0 release every row says yes for iPad, Android and HarmonyOS.
 - Every row with a platform-specific capability has a documented and tested equivalent path on the other platforms.
@@ -198,7 +205,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 | PDF/ePub | PDF annotation, text highlighting, Excerpt Pen (04) | yes | yes | yes | yes | yes | yes | Native PDF engine differs (PDFKit, pdfium, PDF Kit); same result |
 | PDF/ePub | ePub reader with highlights (04) | yes | yes | yes | yes | yes | yes | None |
 | Audio and AI | Audio with ink sync, voice notes (05) | yes | yes | yes | yes | yes | yes | None |
-| Audio and AI | Local transcription, OCR, handwriting recognition (05) | yes | yes | yes | yes | yes (slower) | yes | Speed per chip |
+| Audio and AI | Local transcription, OCR, handwriting recognition (05) | yes | transcription yes; OCR and handwriting deferred until the core engine (AUD-12, DOC-13) | yes | as Android | as Android (slower) | yes | Speed per chip |
 | Audio and AI | Local language model, own API key (05) | yes | yes | yes | yes | yes (own key recommended) | yes | Model size per memory |
 | Study | Flashcards, quizzes, timer, focus mode (06) | yes | yes | yes | yes | yes | yes | None |
 | Productivity | Checklists, reminders, todo.txt, calendar.txt (06) | yes | yes | yes | yes | yes | yes | Notifications via the system |
@@ -429,7 +436,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 **Settings:** nothing extra.
 
 **Edge cases:**
-- No Google services means no Firebase, no Google push, no ML Kit and no Play Billing in this build (PLT-11 covers the variants). Live sync runs over our own WebSocket while the app is active, and in the background through WorkManager within system limits.
+- No Google services means no Firebase, no Google push and no ML Kit, in the one Android build every channel gets (PLT-03). Live sync runs over our own WebSocket while the app is active, and in the background through WorkManager within system limits.
 - Huawei power management kills background work aggressively. The app doesn't ask for exemptions; it syncs on open and in the foreground. The help page explains how to exempt Inkstead if you want to.
 - QR scanning without ML Kit: CameraX with ZXing (as in UI-15).
 - RTL: per-app language through AppCompat (Android 10 to 12).
@@ -489,7 +496,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Platform notes**
 - iPad: `xcodebuild` with an `.xcodeproj` or Tuist; the core's XCFramework built by a script in `apple/scripts/`; fastlane `match` for certificates (encrypted storage) or manual certificates in GitHub secrets; upload with `fastlane pilot` (TestFlight) and `deliver` (App Store) using an App Store Connect API key.
-- Android: Gradle with a version catalog (`libs.versions.toml`); Rust through a Gradle task that calls `cargo ndk`; flavors `play`, `fdroid`, `appgallery` (PLT-11); fastlane `supply` for Google Play.
+- Android: Gradle with a version catalog (`libs.versions.toml`); Rust through `android/scripts/build-core.sh` (`cargo ndk`); one build for every channel, no flavors (PLT-03); fastlane `supply` for Google Play.
 - HarmonyOS: `hvigorw` with `build-profile.json5`; the Rust core as a `.so` in `libs/arm64-v8a`; signing with `.p12`, `.cer` and `.p7b` from AppGallery Connect; upload with the AppGallery Connect Publishing API.
 
 **Done when:**
@@ -509,11 +516,11 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 | Channel | What | Test channel | Paying for Inkstead Sync |
 |---|---|---|---|
 | App Store (iPadOS, iOS, Mac "Designed for iPad") | Universal app | TestFlight (internal and external, up to 10,000 testers) | StoreKit 2 (in-app subscription) |
-| Google Play | AAB, `play` flavor | Internal, closed and open testing | Google Play Billing |
-| F-Droid | APK, `fdroid` flavor, built from source by F-Droid | F-Droid test versions (`CurrentVersion` with suffix) | Not in the app; subscribe on the website (Paddle), or self-host |
+| Google Play | AAB of the one Android build (PLT-03) | Internal, closed and open testing | Google Play Billing |
+| F-Droid | APK of the same build, built from source by F-Droid | F-Droid test versions (`CurrentVersion` with suffix) | Not in the app; subscribe on the website (Paddle), or self-host |
 | Huawei AppGallery (HarmonyOS NEXT) | `.app` bundle of the ArkTS app | Open testing in AppGallery Connect | IAP Kit (HarmonyOS) |
-| Huawei AppGallery (Android, older Huawei) | APK, `appgallery` flavor | Open testing | The website (Paddle) if AppGallery rules allow it, otherwise HMS IAP (Q-PLT-4) |
-| GitHub Releases and website | APK (`fdroid` flavor) | Beta tags | Website (Paddle) |
+| Huawei AppGallery (Android, older Huawei) | APK of the same build | Open testing | The website (Paddle) if AppGallery rules allow it, otherwise HMS IAP (Q-PLT-4) |
+| GitHub Releases and website | APK of the same build | Beta tags | Website (Paddle) |
 
    Web payments go through Paddle as merchant of record, so Paddle handles VAT and invoices in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact). Inkstead Sync costs the same on every channel: Sync at 3.99 EUR/month or 34.99 EUR/year, Sync Plus at 7.99 EUR/month or 69.99 EUR/year, and the optional yearly Supporter contribution (SYN-16).
 2. Signing:
@@ -544,7 +551,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Platform notes**
 - iPad: App Store Connect, TestFlight, privacy labels (PLT-13), age rating, "Designed for iPad" for Mac enabled (PLT-08).
-- Android: Google Play Console with tracks; F-Droid via `fdroiddata`; Gradle `productFlavors`: `play` with Play Billing, `fdroid` without, `appgallery` with or without HMS IAP. All flavors share 99% of the code; only the billing module differs.
+- Android: Google Play Console with tracks; F-Droid via `fdroiddata`, building the same source with no extra Gradle property. One build, no `productFlavors` (PLT-03): how each channel pays for Inkstead Sync is chosen at run time from the store that installed the app, and no billing library may bring in Google Play services.
 - HarmonyOS: AppGallery Connect, app ID and certificates, `.app` bundle, open testing, review.
 
 **Done when:**
@@ -581,7 +588,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Platform notes**
 - iPad: `CFBundleShortVersionString` = semver, `CFBundleVersion` = CI counter. Phased release in App Store Connect.
-- Android: `versionName` = semver, `versionCode` = CI counter (same for all flavors). Staged rollout via fastlane `supply --rollout`.
+- Android: `versionName` = semver, `versionCode` = CI counter (one build for every channel). Staged rollout via fastlane `supply --rollout`.
 - HarmonyOS: `versionName` = semver, `versionCode` = CI counter in `AppScope/app.json5`. Phased release in AppGallery Connect.
 
 **Done when:**
@@ -639,7 +646,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Platform notes**
 - iPad: `Info.plist` strings in three languages (`InfoPlist.xcstrings`), `PrivacyInfo.xcprivacy` in the app and every extension, privacy label in App Store Connect.
-- Android: permissions in `AndroidManifest.xml` only in the flavors that need them; runtime requests with `ActivityResultContracts.RequestPermission`; Data safety in the Play Console; a lint check that flags new permissions in a pull request.
+- Android: permissions in `AndroidManifest.xml` (one build for every channel, PLT-03); runtime requests with `ActivityResultContracts.RequestPermission`; Data safety in the Play Console; a lint check that flags new permissions in a pull request.
 - HarmonyOS: `requestPermissions` in `module.json5` with `reason` (translated via `$string:`) and `usedScene`; runtime requests with `abilityAccessCtrl.createAtManager().requestPermissionsFromUser`.
 
 **Done when:**
@@ -673,7 +680,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - Crash on every launch (boot loop): after two crashes within 10 seconds of launch, the app starts in safe mode (no tab restore, no plug-ins or AI loaded, sync paused) and offers the report.
 - Crash in the share extension or a widget: the report goes into the shared container and is offered on the next launch of the main app.
 - No network: the report waits for a connection (queue of at most 5 reports, oldest dropped first).
-- F-Droid flavor: identical behavior. The crash server is open source and replaceable, so no anti-feature.
+- F-Droid: the same build, identical behavior. The crash server is open source and replaceable, so no anti-feature. The report's channel comes from the store that installed the app.
 - RTL: the dialog is RTL; the report itself is English technical text in an LTR block.
 
 **Data:** local reports in the app cache (not in the library, not synced), 5 MB at most. The server stores only the fields from step 4.
@@ -704,7 +711,7 @@ Decision: yes, HarmonyOS 5.0.0 (API 12), with `canIUse` for newer APIs. Review i
 
 **Q-PLT-4 How to pay for Inkstead Sync per channel?**
 Apple, Google and Huawei require their own billing for in-app digital subscriptions (with regional exceptions).
-Decision: StoreKit 2 in the App Store, Play Billing in the Play flavor, IAP Kit in the HarmonyOS app. On the web, Paddle as merchant of record, with Mollie as fallback for Benelux payment methods. The F-Droid and GitHub flavors have no in-app payment, just a link to the website (or self-hosting). The sync entitlement lives on our server, so one subscription works on every platform. For the Android APK in AppGallery: no HMS dependency and payment through the website if AppGallery rules allow it; otherwise HMS IAP in that flavor only.
+Decision: StoreKit 2 in the App Store, Play Billing for Android installs from Google Play, IAP Kit in the HarmonyOS app. On the web, Paddle as merchant of record, with Mollie as fallback for Benelux payment methods. Installs from F-Droid and GitHub have no in-app payment, just a link to the website (or self-hosting). The sync entitlement lives on our server, so one subscription works on every platform. For the Android APK in AppGallery: no HMS dependency and payment through the website if AppGallery rules allow it. Since 11 December 2026 there is one Android build (PLT-03): the payment path is chosen at run time from the installing store, and a billing library is only allowed if `checkNoGoogleServices` stays green (open: Play Billing for 1.0 still has to be checked against that).
 
 **Q-PLT-5 HarmonyOS NEXT: international only, or China too?**
 HarmonyOS NEXT devices sell mostly in China. Publishing there takes extra steps (MIIT/ICP app registration, Chinese developer verification, and in practice a Chinese translation).
@@ -725,7 +732,7 @@ Decision: not in 1.0. The library is already a real folder in "On My iPad > Inks
 
 **Q-PLT-10 All-files access on Android for speed?**
 `MANAGE_EXTERNAL_STORAGE` makes large folders faster than the Storage Access Framework, but Google Play usually doesn't allow it for note apps.
-Decision: no, in every flavor. Use SAF with bulk queries and a cache in the core. Only reconsider for the F-Droid flavor if the benchmark (10,000 notes visible within 3 seconds) isn't met.
+Decision: no. Use SAF with bulk queries and a cache in the core. Only reconsider (for every channel, since there is one Android build) if the benchmark (10,000 notes visible within 3 seconds) isn't met.
 
 **Q-PLT-11 One Android signature for Play, F-Droid and GitHub?**
 Decision: yes. Upload our own app signing key to Play App Signing, use reproducible builds for F-Droid with the same key, and the same key for GitHub APKs and AppGallery. Users can then switch channels without reinstalling. The key is backed up offline twice.

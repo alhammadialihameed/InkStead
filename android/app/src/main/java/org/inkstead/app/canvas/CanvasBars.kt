@@ -124,6 +124,8 @@ fun CanvasSelectionBar(
     pages: List<PageSummary>,
     currentPage: Int,
     actions: SelectionActions,
+    /** The bar's corners: 20 dp; the Lumen notebook (LumenArea.Notebook) rounds it to 26. */
+    radius: androidx.compose.ui.unit.Dp = 20.dp,
 ) {
     val ink = LocalInkColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -145,6 +147,7 @@ fun CanvasSelectionBar(
             MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
         }
         CvCard(
+            radius = radius,
             modifier = Modifier
                 .testTag("selectionBar")
                 .semantics {

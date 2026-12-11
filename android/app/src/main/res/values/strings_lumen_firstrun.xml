@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen first run (LumenFirstRun): the welcome's display headline in two lines and the line under the library choice. -->
+<resources>
+    <string name="lumen_fr_eyebrow">Welcome to Inkstead</string>
+    <string name="lumen_fr_headline_first">Your notes, by pen,</string>
+    <string name="lumen_fr_headline_second">in plain files.</string>
+    <string name="lumen_fr_place_sub">Pick where your library starts. You can change it later in Settings.</string>
+</resources>
