@@ -158,9 +158,18 @@ enum ReadingPage {
         <link rel="stylesheet" href="katex/katex.min.css">
         <style>\(css(colors))\(ReadingRender.css(colors))\(lumen ? lumenCSS(colors) : "")</style>
         </head>
-        <body class="\(bodyClass)"><article>\(body)</article></body>
+        <body class="\(bodyClass)"><article>\(autoDirection(body))</article></body>
         </html>
         """
+    }
+
+    /// Each block takes its direction from its own first strong letter (`dir="auto"`), and a block without one, as a
+    /// line of only `#tags` whose chips are isolated, takes the page's: the app's direction on `<html dir>`. With
+    /// `unicode-bidi: plaintext` such a line fell back to left to right in Arabic (design review of #1116). Code
+    /// blocks keep their own `direction: ltr`; a tag in code is escaped text and is not touched.
+    static func autoDirection(_ html: String) -> String {
+        html.replacingOccurrences(of: #"<(p|li|h[1-6]|blockquote|td|th)(?=[\s>])(?![^>]*\bdir=)"#, with: "<$1 dir=\"auto\"",
+                                  options: .regularExpression)
     }
 
     /// Lumen's reading type (board read/markdown `md-read`, LumenFlags.markdown): the reading face two points larger
@@ -192,7 +201,7 @@ enum ReadingPage {
         body { margin: 0; padding: 24px 24px 120px; background: transparent; color: \(text);
                font: \(Int(Tokens.TypeSize.mdBody))px/\(Int(Tokens.LineHeight.mdBody))px "Inkstead Text", ui-serif, Georgia, serif; }
         article { max-width: 720px; margin: 0 auto; }
-        p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th { unicode-bidi: plaintext; text-align: start; }
+        p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th { text-align: start; }
         h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.2px; margin: 1.2em 0 0.4em; }
         h1 { font-size: \(Int(Tokens.TypeSize.mdH1))px; line-height: \(Int(Tokens.LineHeight.mdH1))px; }
         h2 { font-size: \(Int(Tokens.TypeSize.mdH2))px; line-height: \(Int(Tokens.LineHeight.mdH2))px; }
@@ -209,8 +218,12 @@ enum ReadingPage {
         blockquote { margin: 0; padding: 4px 16px; border-inline-start: 3px solid \(outline); color: \(muted); }
         hr { border: none; border-top: 1px solid \(outline); margin: 24px 0; }
         ul, ol { padding-inline-start: 1.4em; }
-        li.task-list-item, li:has(> input[type=checkbox]) { list-style: none; }
-        input[type=checkbox] { accent-color: \(accent); margin-inline-end: 8px; }
+        li.task-list-item, li:has(> input[type=checkbox]) { list-style: none; padding-inline-start: 1.5em; text-indent: -1.5em; }
+        li.task-list-item > *, li:has(> input[type=checkbox]) > * { text-indent: 0; }
+        input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 1em; height: 1em; margin: 0;
+               margin-inline-end: 0.5em; vertical-align: -0.12em; text-indent: 0; border: 1.5px solid \(hex(colors.outlineStrong));
+               border-radius: 0.25em; background: transparent; }
+        input[type=checkbox]:checked { border-color: \(accent); background: \(accent) url("\(checkmark(colors.onAccent))") center / 78% no-repeat; }
         table { border-collapse: collapse; margin: 12px 0; }
         td, th { border: 1px solid \(outline); padding: 6px 10px; }
         th { background: \(raised); }
@@ -218,6 +231,15 @@ enum ReadingPage {
         .embed { display: block; padding: 10px 14px; border: 1px solid \(outline); border-radius: 10px; background: \(raised); }
         .math { font-style: italic; direction: ltr; unicode-bidi: isolate; }
         """
+    }
+
+    /// A task's tick on its box, drawn in `color`: the web view's own read-only checkbox is WebKit's disabled gray,
+    /// pale blue on white once ticked (design review of #1116); the box is drawn in the tokens instead, the ticked
+    /// one filled in the accent.
+    static func checkmark(_ color: Color) -> String {
+        let stroke = hex(color).replacingOccurrences(of: "#", with: "%23")
+        return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>"
+            + "<path d='M3.5 8.5l3 3 6-7' fill='none' stroke='\(stroke)' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>"
     }
 
     /// The reading font's files. The web view may only read the app's data

@@ -123,6 +123,15 @@ struct InlineMathPlacement: Equatable {
 /// except the one with the cursor, like Obsidian's live preview.
 enum MarkdownStyler {
     /// The words of a checked task: its span less the `[x]` box and the space after it, to the end of the line.
+    /// The box of a task span, `[ ]` or `[x]`: its first three characters when they are one.
+    static func taskBox(_ span: NSRange, in text: NSString) -> NSRange {
+        let box = NSRange(location: span.location, length: min(3, span.length))
+        guard box.length == 3, NSMaxRange(box) <= text.length, text.substring(with: box).hasPrefix("[") else {
+            return span
+        }
+        return box
+    }
+
     static func doneTaskWords(_ span: NSRange, in text: NSString) -> NSRange {
         let start = min(span.location + 4, NSMaxRange(span))
         var end = NSMaxRange(span)
@@ -280,8 +289,12 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
             let style = paragraph(height: theme.lineHeight(mode, arabic: false), indent: 16)
             storage.addAttribute(.paragraphStyle, value: style, range: range)
-        case .listMarker, .taskOpen:
+        case .listMarker:
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+        case .taskOpen:
+            // Only the box `[ ]` in the accent; the task's words keep the text color, so an open task does not read
+            // as a link (design review of #1116). The span starts at the box, as a done task's does.
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: taskBox(range, in: storage.string as NSString))
         case .taskDone:
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
             if theme.strikesDoneTasks {
@@ -295,6 +308,15 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
             storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
             storage.addAttribute(.underlineColor, value: theme.accent.withAlphaComponent(0.35), range: range)
+            if span.kind == .wikilink || span.kind == .embed {
+                // `[[Simple harmonic motion]]` in a right-to-left line: the brackets are neutral, so the bidi algorithm
+                // set them among the words ("Simple [[ … [[harmonic motion"; design review of #1116). The link is
+                // laid out as one run in its own words' direction, with its brackets; the file's text is unchanged.
+                let rtl = startsRightToLeft((storage.string as NSString).substring(with: range))
+                let direction: NSWritingDirection = rtl ? .rightToLeft : .leftToRight
+                storage.addAttribute(.writingDirection, value: [NSNumber(value: direction.rawValue | NSWritingDirectionFormatType.embedding.rawValue)],
+                                     range: range)
+            }
         case .tag:
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
             storage.addAttribute(.backgroundColor, value: theme.accentContainer.withAlphaComponent(0.6), range: range)
