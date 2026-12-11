@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.lerp
  */
 fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     surface = surface,
+    surfaceGrouped = surfaceGrouped,
     surfaceRaised = surfaceRaised,
     surfaceSunken = surfaceSunken,
     outline = outlineStrong,
@@ -24,6 +25,12 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     onAccent = onAccent,
     accentContainer = accentContainer,
     onAccentContainer = onAccentContainer,
+    accentFill = accentFill,
+    onAccentFill = onAccentFill,
+    tint = tint,
+    tintSoft = tintSoft,
+    tintRing = tintRing,
+    accentInverse = accentInverse,
     danger = danger,
     onDanger = onDanger,
     dangerContainer = dangerContainer,
@@ -42,6 +49,10 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     scrim = scrim,
     // Live math answers keep their theme blue (answer-ink is already 7:1 in the high-contrast and e-ink themes).
     answerInk = answerInk,
+    // Increase contrast hides the Lumen glow, as the high-contrast themes do.
+    glow = Color.Transparent,
+    ai = ai,
+    aiContainer = aiContainer,
 )
 
 /**

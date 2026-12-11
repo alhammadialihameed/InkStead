@@ -24,7 +24,12 @@ class MotionTest {
 
     @Test
     fun namedAnimationsUseTheSpecsTokens() {
-        assertEquals(Motion.short, Motion.crossfade.durationMillis)
+        // Lumen: an ordinary crossfade is the fade (180 ms ease-out); Reduce Motion has its own 160 ms linear fade.
+        assertEquals(Motion.medium, Motion.crossfade.durationMillis)
+        assertEquals(Motion.easeOut, Motion.crossfade.easing)
+        assertEquals(Motion.reducedCrossfade, Motion.reducedFade.durationMillis)
+        assertEquals(Motion.easeLinear, Motion.reducedFade.easing)
+        assertEquals(Motion.toastRise, Motion.toast.durationMillis)
         assertEquals(Motion.medium, Motion.popover.durationMillis)
         assertEquals(Motion.easeIn, Motion.popover.exitEasing)
         assertEquals(Motion.easeIn, Motion.toast.exitEasing)
@@ -39,6 +44,24 @@ class MotionTest {
         assertNull(Motion.crossfade.spring)
         assertEquals(0.94f, Motion.scaleEnter)
         assertEquals(4000, Motion.toastHold)
+    }
+
+    @Test
+    fun lumenMotionTokensFallBackToTheCrossfadeAndAreOffInEink() {
+        // Material 3 MotionScheme.standard springs on Android (review/motion/HANDOFF.md).
+        assertEquals(Motion.springSpatialFast, Motion.quick.named.spring)
+        assertEquals(Motion.springSpatialDefault, Motion.standard.named.spring)
+        assertEquals(Motion.springSpatialSlow, Motion.emphasized.named.spring)
+        assertEquals(Motion.springEffectsDefault, Motion.fade.named.spring)
+        for (token in listOf(Motion.quick, Motion.standard, Motion.emphasized, Motion.fade)) {
+            assertEquals(Motion.reducedFade, token.forMode(reduced = true, eink = false))
+            assertNull(token.forMode(reduced = false, eink = true))
+        }
+        // The breathe loop: 3.8 s forward and back, held still with Reduce Motion, gone in e-ink mode.
+        assertTrue(Motion.breathe.loops)
+        assertEquals(3800, Motion.breathe.named.durationMillis)
+        assertNull(Motion.breathe.forMode(reduced = true, eink = false))
+        assertNull(Motion.breathe.forMode(reduced = false, eink = true))
     }
 
     @Test

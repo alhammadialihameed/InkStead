@@ -5,13 +5,24 @@
         "$type": "fontFamily",
         "$value": "-apple-system, \"SF Pro Text\", \"HarmonyOS Sans\", Roboto, \"Noto Sans Arabic\", \"Segoe UI\", system-ui, sans-serif"
       },
+      "ui-arabic": {
+        "$type": "fontFamily",
+        "$value": "\"SF Arabic\", \"Noto Sans Arabic\", \"HarmonyOS Sans\", system-ui, sans-serif",
+        "$description": "Arabic interface text: the system font of each device."
+      },
       "read": {
         "$type": "fontFamily",
         "$value": "\"Inkstead Text\", Literata, \"Markazi Text\", Georgia, serif"
       },
       "arabic": {
         "$type": "fontFamily",
-        "$value": "\"Inkstead Text\", \"Markazi Text\", \"SF Arabic\", \"HarmonyOS Sans Naskh Arabic\", serif"
+        "$value": "\"Markazi Text\", \"Inkstead Text\", \"Noto Naskh Arabic\", serif",
+        "$description": "Arabic reading text: Markazi Text at optical parity with the Latin reading font (Inkstead Text carries it scaled by 1.25)."
+      },
+      "arabic-eink": {
+        "$type": "fontFamily",
+        "$value": "\"Noto Naskh Arabic\", \"Markazi Text\", serif",
+        "$description": "Arabic reading text in e-ink mode: Noto Naskh Arabic, whose even strokes hold up on a slow grey screen."
       },
       "mono": {
         "$type": "fontFamily",
@@ -36,7 +47,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "22px",
           "lineHeight": "28px",
-          "fontWeight": 600
+          "fontWeight": 700,
+          "letterSpacing": "-0.4px"
         },
         "$description": "Sheet and dialog titles, notebook title in the editor toolbar on large screens."
       },
@@ -46,7 +58,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "17px",
           "lineHeight": "22px",
-          "fontWeight": 600
+          "fontWeight": 600,
+          "letterSpacing": "-0.3px"
         },
         "$description": "Section headers in lists, list row titles."
       },
@@ -56,7 +69,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "17px",
           "lineHeight": "22px",
-          "fontWeight": 400
+          "fontWeight": 400,
+          "letterSpacing": "-0.3px"
         },
         "$description": "Default interface text, settings descriptions."
       },
@@ -66,7 +80,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "16px",
           "lineHeight": "21px",
-          "fontWeight": 500
+          "fontWeight": 400,
+          "letterSpacing": "-0.2px"
         },
         "$description": "Button labels."
       },
@@ -76,7 +91,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "15px",
           "lineHeight": "20px",
-          "fontWeight": 400
+          "fontWeight": 500,
+          "letterSpacing": "-0.15px"
         },
         "$description": "Row metadata, tab labels."
       },
@@ -86,7 +102,8 @@
           "fontFamily": "{type.family.ui}",
           "fontSize": "13px",
           "lineHeight": "18px",
-          "fontWeight": 400
+          "fontWeight": 500,
+          "letterSpacing": "-0.05px"
         },
         "$description": "Sync status, hints under fields."
       },
@@ -134,8 +151,8 @@
         "$type": "typography",
         "$value": {
           "fontFamily": "{type.family.read}",
-          "fontSize": "18px",
-          "lineHeight": "29px",
+          "fontSize": "19px",
+          "lineHeight": "30px",
           "fontWeight": 400
         },
         "$description": "Markdown body text and EPUB default."
@@ -144,8 +161,8 @@
         "$type": "typography",
         "$value": {
           "fontFamily": "{type.family.read}",
-          "fontSize": "18px",
-          "lineHeight": "29px",
+          "fontSize": "19px",
+          "lineHeight": "30px",
           "fontWeight": 400,
           "fontStyle": "italic"
         },

@@ -8,6 +8,7 @@
 /** Semantic colors for one theme. Every theme has the same fields. */
 export interface ThemeColors {
   surface: string;
+  surfaceGrouped: string;
   surfaceRaised: string;
   surfaceSunken: string;
   outline: string;
@@ -19,6 +20,12 @@ export interface ThemeColors {
   onAccent: string;
   accentContainer: string;
   onAccentContainer: string;
+  accentFill: string;
+  onAccentFill: string;
+  tint: string;
+  tintSoft: string;
+  tintRing: string;
+  accentInverse: string;
   danger: string;
   onDanger: string;
   dangerContainer: string;
@@ -36,188 +43,248 @@ export interface ThemeColors {
   lasso: string;
   answerInk: string;
   scrim: string;
+  glow: string;
+  ai: string;
+  aiContainer: string;
 }
 
 export const light: ThemeColors = {
-  surface: '#F6F8F8',
+  surface: '#FFFFFF',
+  surfaceGrouped: '#F2F2F7',
   surfaceRaised: '#FFFFFF',
-  surfaceSunken: '#E9EEEE',
-  outline: '#D3DCDC',
-  outlineStrong: '#6F8284',
-  onSurface: '#152022',
-  onSurfaceMuted: '#4B5B5D',
-  onSurfaceDisabled: '#70878A',
-  accent: '#00687A',
+  surfaceSunken: '#F2F2F7',
+  outline: '#E6E7E8',
+  outlineStrong: '#6E6E73',
+  onSurface: '#0B0B0F',
+  onSurfaceMuted: '#5B5B5F',
+  onSurfaceDisabled: '#8A8A8F',
+  accent: '#1D57ED',
   onAccent: '#FFFFFF',
-  accentContainer: '#D2EDF1',
-  onAccentContainer: '#003842',
-  danger: '#B3261E',
+  accentContainer: '#EDF2FF',
+  onAccentContainer: '#0A2A85',
+  accentFill: '#1F5EFF',
+  onAccentFill: '#FFFFFF',
+  tint: '#1F5EFF',
+  tintSoft: '#1C1F5EFF',
+  tintRing: '#591F5EFF',
+  accentInverse: '#B6C6FF',
+  danger: '#C60013',
   onDanger: '#FFFFFF',
-  dangerContainer: '#FBE3E0',
-  warning: '#7D4F00',
-  warningContainer: '#FBEFD6',
-  success: '#1D5D9E',
-  successContainer: '#DCE8F6',
-  focusRing: '#00687A',
+  dangerContainer: '#FBE6E8',
+  warning: '#B25000',
+  warningContainer: '#F9F1EB',
+  success: '#1E7F34',
+  successContainer: '#EDF5EF',
+  focusRing: '#1F5EFF',
   page: '#FFFFFF',
   pageTinted: '#FFFFFF',
-  templateLine: '#BCD0E2',
-  templateLineTinted: '#BCD0E2',
+  templateLine: '#E4E9F1',
+  templateLineTinted: '#E4E9F1',
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#1A1A1A',
-  lasso: '#00687A',
+  lasso: '#1F5EFF',
   answerInk: '#1F5FBF',
-  scrim: '#660A1416'
+  scrim: '#470A0E1E',
+  glow: '#5C1F5EFF',
+  ai: '#6A4BD8',
+  aiContainer: '#F0EDFB'
 };
 
 export const dark: ThemeColors = {
-  surface: '#121718',
-  surfaceRaised: '#1B2223',
-  surfaceSunken: '#0B0F10',
-  outline: '#2C3637',
-  outlineStrong: '#7B8E90',
-  onSurface: '#E5EDED',
-  onSurfaceMuted: '#A3B2B3',
-  onSurfaceDisabled: '#5F7173',
-  accent: '#5CC8D6',
-  onAccent: '#00262D',
-  accentContainer: '#123F47',
-  onAccentContainer: '#C8F0F5',
-  danger: '#FF8F80',
-  onDanger: '#3B0905',
-  dangerContainer: '#43160F',
-  warning: '#F0B44B',
-  warningContainer: '#3A2908',
-  success: '#8FBAF0',
-  successContainer: '#14304D',
-  focusRing: '#5CC8D6',
+  surface: '#0B0C10',
+  surfaceGrouped: '#08090C',
+  surfaceRaised: '#17191F',
+  surfaceSunken: '#22252D',
+  outline: '#2C2E33',
+  outlineStrong: '#7C7F89',
+  onSurface: '#F4F5F8',
+  onSurfaceMuted: '#9EA1AB',
+  onSurfaceDisabled: '#6C6F79',
+  accent: '#7DA3FF',
+  onAccent: '#00133F',
+  accentContainer: '#232E47',
+  onAccentContainer: '#DCE3FF',
+  accentFill: '#2E66FF',
+  onAccentFill: '#FFFFFF',
+  tint: '#5B8CFF',
+  tintSoft: '#2E5B8CFF',
+  tintRing: '#735B8CFF',
+  accentInverse: '#1F5EFF',
+  danger: '#FF6961',
+  onDanger: '#690005',
+  dangerContainer: '#3C262A',
+  warning: '#FFA94D',
+  warningContainer: '#3C3026',
+  success: '#4CD07D',
+  successContainer: '#1F362E',
+  focusRing: '#7DA3FF',
   page: '#FFFFFF',
-  pageTinted: '#25292A',
-  templateLine: '#BCD0E2',
-  templateLineTinted: '#434A4E',
+  pageTinted: '#15171D',
+  templateLine: '#E4E9F1',
+  templateLineTinted: '#262A34',
   pageEdgeTinted: '#14FFFFFF',
   inkDisplayCap: '#ECECEC',
-  lasso: '#007E94',
+  lasso: '#2E66FF',
   answerInk: '#1F5FBF',
-  scrim: '#99000000'
+  scrim: '#80000000',
+  glow: '#665B8CFF',
+  ai: '#A994FF',
+  aiContainer: '#2E2D43'
 };
 
 export const paper: ThemeColors = {
-  surface: '#F5F0E6',
-  surfaceRaised: '#FBF8F1',
-  surfaceSunken: '#EBE4D5',
-  outline: '#D9CFBB',
-  outlineStrong: '#857A64',
-  onSurface: '#28231A',
-  onSurfaceMuted: '#5B5344',
-  onSurfaceDisabled: '#897D67',
-  accent: '#005F6F',
+  surface: '#FBF8F1',
+  surfaceGrouped: '#F3EEE3',
+  surfaceRaised: '#FFFDF8',
+  surfaceSunken: '#F1ECE0',
+  outline: '#E8E4DD',
+  outlineStrong: '#6B655A',
+  onSurface: '#0B0B0F',
+  onSurfaceMuted: '#5F5A50',
+  onSurfaceDisabled: '#8A8274',
+  accent: '#1A52E0',
   onAccent: '#FFFFFF',
-  accentContainer: '#D5E7E2',
-  onAccentContainer: '#00353E',
-  danger: '#A8281F',
+  accentContainer: '#E6ECF9',
+  onAccentContainer: '#0A2A85',
+  accentFill: '#1F5EFF',
+  onAccentFill: '#FFFFFF',
+  tint: '#1F5EFF',
+  tintSoft: '#1C1F5EFF',
+  tintRing: '#591F5EFF',
+  accentInverse: '#B6C6FF',
+  danger: '#C40013',
   onDanger: '#FFFFFF',
-  dangerContainer: '#F6DCD3',
-  warning: '#774B00',
-  warningContainer: '#F3E3C2',
-  success: '#1F5893',
-  successContainer: '#DCE3EA',
-  focusRing: '#005F6F',
+  dangerContainer: '#FCE9E6',
+  warning: '#A84C00',
+  warningContainer: '#F9EFE4',
+  success: '#2C7438',
+  successContainer: '#EEF3E9',
+  focusRing: '#1A52E0',
   page: '#FBF7EE',
   pageTinted: '#FBF7EE',
-  templateLine: '#D6C9AD',
-  templateLineTinted: '#D6C9AD',
+  templateLine: '#E6DCC6',
+  templateLineTinted: '#E6DCC6',
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#1A1A1A',
-  lasso: '#005F6F',
+  lasso: '#1F5EFF',
   answerInk: '#1F5FBF',
-  scrim: '#6628231A'
+  scrim: '#470A0E1E',
+  glow: '#5C1F5EFF',
+  ai: '#6A4BD8',
+  aiContainer: '#F0EBF5'
 };
 
 export const hcLight: ThemeColors = {
   surface: '#FFFFFF',
+  surfaceGrouped: '#F2F2F7',
   surfaceRaised: '#FFFFFF',
-  surfaceSunken: '#EEEEEE',
-  outline: '#595959',
-  outlineStrong: '#000000',
-  onSurface: '#000000',
-  onSurfaceMuted: '#2E2E2E',
-  onSurfaceDisabled: '#696969',
-  accent: '#004753',
+  surfaceSunken: '#F2F2F7',
+  outline: '#5A5B66',
+  outlineStrong: '#45464F',
+  onSurface: '#0B0B0F',
+  onSurfaceMuted: '#2A2B33',
+  onSurfaceDisabled: '#5A5B66',
+  accent: '#0039B8',
   onAccent: '#FFFFFF',
-  accentContainer: '#C9EAEF',
-  onAccentContainer: '#00232A',
-  danger: '#8A1209',
+  accentContainer: '#DCE3FF',
+  onAccentContainer: '#0A2A85',
+  accentFill: '#0039B8',
+  onAccentFill: '#FFFFFF',
+  tint: '#0039B8',
+  tintSoft: '#290039B8',
+  tintRing: '#0039B8',
+  accentInverse: '#C9D6FF',
+  danger: '#9A000D',
   onDanger: '#FFFFFF',
-  dangerContainer: '#FBE3E0',
-  warning: '#553300',
-  warningContainer: '#FBEFD6',
-  success: '#0D3E72',
-  successContainer: '#DCE8F6',
-  focusRing: '#000000',
+  dangerContainer: '#FBE6E8',
+  warning: '#7A3700',
+  warningContainer: '#F9F1EB',
+  success: '#0F5A22',
+  successContainer: '#EDF5EF',
+  focusRing: '#0039B8',
   page: '#FFFFFF',
   pageTinted: '#FFFFFF',
   templateLine: '#7F9BB6',
   templateLineTinted: '#7F9BB6',
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#000000',
-  lasso: '#004753',
+  lasso: '#0039B8',
   answerInk: '#17478F',
-  scrim: '#99000000'
+  scrim: '#99000000',
+  glow: '#00000000',
+  ai: '#4B2FB8',
+  aiContainer: '#EAE2FF'
 };
 
 export const hcDark: ThemeColors = {
-  surface: '#000000',
-  surfaceRaised: '#0E0E0E',
-  surfaceSunken: '#000000',
-  outline: '#8A8A8A',
-  outlineStrong: '#FFFFFF',
-  onSurface: '#FFFFFF',
-  onSurfaceMuted: '#D9D9D9',
-  onSurfaceDisabled: '#7D7D7D',
-  accent: '#8FE3EE',
-  onAccent: '#000000',
-  accentContainer: '#003A43',
-  onAccentContainer: '#E0FAFD',
-  danger: '#FFB4A8',
-  onDanger: '#000000',
-  dangerContainer: '#3A0D07',
-  warning: '#FFD27A',
-  warningContainer: '#332200',
-  success: '#B8D5FF',
-  successContainer: '#0C2440',
-  focusRing: '#FFFFFF',
+  surface: '#0B0C10',
+  surfaceGrouped: '#08090C',
+  surfaceRaised: '#17191F',
+  surfaceSunken: '#22252D',
+  outline: '#A9A9B3',
+  outlineStrong: '#D0D0DA',
+  onSurface: '#F4F5F8',
+  onSurfaceMuted: '#F0EFF7',
+  onSurfaceDisabled: '#A9A9B3',
+  accent: '#C9D6FF',
+  onAccent: '#000B2B',
+  accentContainer: '#232E47',
+  onAccentContainer: '#F0EFF7',
+  accentFill: '#B6C6FF',
+  onAccentFill: '#000B2B',
+  tint: '#B6C6FF',
+  tintSoft: '#38B6C6FF',
+  tintRing: '#B6C6FF',
+  accentInverse: '#0039B8',
+  danger: '#FFB4AB',
+  onDanger: '#690005',
+  dangerContainer: '#3C262A',
+  warning: '#FFD29E',
+  warningContainer: '#3C3026',
+  success: '#9BE8B3',
+  successContainer: '#1F362E',
+  focusRing: '#C9D6FF',
   page: '#FFFFFF',
   pageTinted: '#000000',
   templateLine: '#7F9BB6',
   templateLineTinted: '#6B767C',
   pageEdgeTinted: '#29FFFFFF',
   inkDisplayCap: '#FFFFFF',
-  lasso: '#004753',
+  lasso: '#0039B8',
   answerInk: '#17478F',
-  scrim: '#CC000000'
+  scrim: '#CC000000',
+  glow: '#00000000',
+  ai: '#C9BDFF',
+  aiContainer: '#3B2C7A'
 };
 
 export const eink: ThemeColors = {
   surface: '#FFFFFF',
+  surfaceGrouped: '#FFFFFF',
   surfaceRaised: '#FFFFFF',
-  surfaceSunken: '#D0D0D0',
-  outline: '#000000',
+  surfaceSunken: '#EBEBEB',
+  outline: '#7A7A7A',
   outlineStrong: '#000000',
   onSurface: '#000000',
-  onSurfaceMuted: '#000000',
+  onSurfaceMuted: '#1F1F1F',
   onSurfaceDisabled: '#575757',
   accent: '#000000',
   onAccent: '#FFFFFF',
-  accentContainer: '#D0D0D0',
+  accentContainer: '#E6E6E6',
   onAccentContainer: '#000000',
+  accentFill: '#000000',
+  onAccentFill: '#FFFFFF',
+  tint: '#000000',
+  tintSoft: '#E6E6E6',
+  tintRing: '#000000',
+  accentInverse: '#FFFFFF',
   danger: '#000000',
   onDanger: '#FFFFFF',
   dangerContainer: '#FFFFFF',
   warning: '#000000',
   warningContainer: '#FFFFFF',
   success: '#000000',
-  successContainer: '#FFFFFF',
+  successContainer: '#E6E6E6',
   focusRing: '#000000',
   page: '#FFFFFF',
   pageTinted: '#FFFFFF',
@@ -227,7 +294,10 @@ export const eink: ThemeColors = {
   inkDisplayCap: '#000000',
   lasso: '#000000',
   answerInk: '#17478F',
-  scrim: '#80000000'
+  scrim: '#33000000',
+  glow: '#00000000',
+  ai: '#000000',
+  aiContainer: '#E6E6E6'
 };
 
 export type ThemeId = 'light' | 'dark' | 'paper' | 'hc-light' | 'hc-dark' | 'eink';
@@ -277,16 +347,22 @@ export class Spacing {
   static readonly s2: number = 8;
   static readonly s3: number = 12;
   static readonly s4: number = 16;
+  static readonly s5: number = 20;
   static readonly s6: number = 24;
   static readonly s8: number = 32;
+  static readonly s10: number = 40;
   static readonly s12: number = 48;
 }
 
 export class Radius {
-  static readonly s: number = 6;
-  static readonly m: number = 10;
+  static readonly xs: number = 6;
+  static readonly s: number = 8;
+  static readonly m: number = 12;
   static readonly l: number = 16;
+  static readonly card: number = 20;
   static readonly xl: number = 24;
+  static readonly panel: number = 28;
+  static readonly sheet: number = 34;
   static readonly full: number = 999;
 }
 
@@ -295,6 +371,7 @@ export class Size {
   static readonly hitTargetEink: number = 56;
   static readonly toolButton: number = 48;
   static readonly toolbarHeight: number = 56;
+  static readonly toolbarHeightCompact: number = 56;
   static readonly tabHeight: number = 40;
   static readonly swatch: number = 28;
   static readonly sidebarWidth: number = 264;
@@ -313,8 +390,8 @@ export class TypeSize {
   static readonly mdH1: number = 30;
   static readonly mdH2: number = 24;
   static readonly mdH3: number = 20;
-  static readonly mdBody: number = 18;
-  static readonly mdQuote: number = 18;
+  static readonly mdBody: number = 19;
+  static readonly mdQuote: number = 19;
   static readonly arBody: number = 18;
   static readonly arHeading: number = 26;
   static readonly code: number = 15;
@@ -332,8 +409,8 @@ export class LineHeight {
   static readonly mdH1: number = 38;
   static readonly mdH2: number = 32;
   static readonly mdH3: number = 28;
-  static readonly mdBody: number = 29;
-  static readonly mdQuote: number = 29;
+  static readonly mdBody: number = 30;
+  static readonly mdQuote: number = 30;
   static readonly arBody: number = 36;
   static readonly arHeading: number = 44;
   static readonly code: number = 22;
@@ -341,12 +418,12 @@ export class LineHeight {
 
 export class FontWeights {
   static readonly largeTitle: number = 700;
-  static readonly title: number = 600;
+  static readonly title: number = 700;
   static readonly headline: number = 600;
   static readonly body: number = 400;
-  static readonly callout: number = 500;
-  static readonly subhead: number = 400;
-  static readonly footnote: number = 400;
+  static readonly callout: number = 400;
+  static readonly subhead: number = 500;
+  static readonly footnote: number = 500;
   static readonly caption: number = 500;
   static readonly mdH1: number = 600;
   static readonly mdH2: number = 600;
@@ -384,40 +461,69 @@ export interface MotionNamed {
   spring: Spring | undefined;
 }
 
+/**
+ * A Lumen motion token: named with motion on, reduced with reduced motion (undefined: hold still), eink in
+ * e-ink mode (undefined: no animation at all). loops: repeats forward and back.
+ */
+export interface MotionToken {
+  named: MotionNamed;
+  loops: boolean;
+  reduced: MotionNamed | undefined;
+  eink: MotionNamed | undefined;
+}
+
 export class Motion {
   static readonly short: number = 120;
-  static readonly medium: number = 200;
-  static readonly long: number = 300;
-  static readonly extraLong: number = 400;
-  static readonly stagger: number = 30;
+  static readonly medium: number = 180;
+  static readonly long: number = 260;
+  static readonly toastRise: number = 320;
+  static readonly extraLong: number = 560;
+  static readonly stagger: number = 40;
   static readonly toastHold: number = 4000;
   static readonly reduced: number = 0;
-  static readonly easeOut: Curve = { x1: 0.2, y1: 0, x2: 0, y2: 1 };
-  static readonly easeInOut: Curve = { x1: 0.4, y1: 0, x2: 0.2, y2: 1 };
+  static readonly reducedCrossfade: number = 160;
+  static readonly themeCrossfade: number = 350;
+  static readonly breathePeriod: number = 3800;
+  static readonly easeOut: Curve = { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 };
+  static readonly easeInOut: Curve = { x1: 0.45, y1: 0, x2: 0.2, y2: 1 };
   static readonly easeEmphasized: Curve = { x1: 0.3, y1: 0, x2: 0, y2: 1 };
-  static readonly easeIn: Curve = { x1: 0.3, y1: 0, x2: 1, y2: 1 };
-  static readonly springSnappy: Spring = { response: 0.3, dampingFraction: 0.85 };
+  static readonly easeIn: Curve = { x1: 0.4, y1: 0, x2: 1, y2: 1 };
+  static readonly easeLinear: Curve = { x1: 0, y1: 0, x2: 1, y2: 1 };
+  static readonly springSnappy: Spring = { response: 0.3, dampingFraction: 0.78 };
   static readonly springSmooth: Spring = { response: 0.45, dampingFraction: 1 };
   static readonly springBouncy: Spring = { response: 0.4, dampingFraction: 0.7 };
+  static readonly springQuick: Spring = { response: 0.18, dampingFraction: 0.85 };
+  static readonly springStandard: Spring = { response: 0.42, dampingFraction: 1 };
+  static readonly springEmphasized: Spring = { response: 0.56, dampingFraction: 1 };
+  static readonly springSpatialFast: Spring = { response: 0.1679, dampingFraction: 0.9 };
+  static readonly springSpatialDefault: Spring = { response: 0.2375, dampingFraction: 0.9 };
+  static readonly springSpatialSlow: Spring = { response: 0.3628, dampingFraction: 0.9 };
+  static readonly springEffectsDefault: Spring = { response: 0.1571, dampingFraction: 1 };
   static readonly scaleEnter: number = 0.94;
-  static readonly select: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
-  static readonly inkChange: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly crossfade: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly popover: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
-  static readonly disclosure: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly bar: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
-  static readonly toast: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
-  static readonly syncStatus: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly panel: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
-  static readonly sheet: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
-  static readonly pageTurn: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly scroll: MotionNamed = { duration: 300, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
-  static readonly rollingCount: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
-  static readonly reminder: MotionNamed = { duration: 300, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
-  static readonly openNotebook: MotionNamed = { duration: 400, curve: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, spring: undefined };
-  static readonly themeSwitch: MotionNamed = { duration: 400, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
-  static readonly swipeAction: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
-  static readonly stickyNote: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
-  static readonly streak: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
-  static readonly recentShelf: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly select: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.78 } };
+  static readonly inkChange: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly crossfade: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly reducedFade: MotionNamed = { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly popover: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly disclosure: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly bar: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly toast: MotionNamed = { duration: 320, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly syncStatus: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly panel: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly sheet: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly pageTurn: MotionNamed = { duration: 260, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly scroll: MotionNamed = { duration: 260, curve: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly rollingCount: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.78 } };
+  static readonly reminder: MotionNamed = { duration: 260, curve: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly openNotebook: MotionNamed = { duration: 560, curve: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly themeSwitch: MotionNamed = { duration: 350, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly swipeAction: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.78 } };
+  static readonly stickyNote: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
+  static readonly streak: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
+  static readonly recentShelf: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly quick: MotionToken = { named: { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.18, dampingFraction: 0.85 } }, loops: false, reduced: { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined }, eink: undefined };
+  static readonly standard: MotionToken = { named: { duration: 420, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.42, dampingFraction: 1 } }, loops: false, reduced: { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined }, eink: undefined };
+  static readonly emphasized: MotionToken = { named: { duration: 560, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.56, dampingFraction: 1 } }, loops: false, reduced: { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined }, eink: undefined };
+  static readonly fade: MotionToken = { named: { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined }, loops: false, reduced: { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined }, eink: undefined };
+  static readonly breathe: MotionToken = { named: { duration: 3800, curve: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.45, y1: 0, x2: 0.2, y2: 1 }, spring: undefined }, loops: true, reduced: undefined, eink: undefined };
 }

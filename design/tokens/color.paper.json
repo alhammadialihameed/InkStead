@@ -3,47 +3,57 @@
   "color": {
     "surface": {
       "$type": "color",
-      "$value": "#f5f0e6",
-      "$description": "App background behind lists, the sidebar and the canvas area."
+      "$value": "#fbf8f1",
+      "$description": "Background of library content, editors and the chrome of notes, PDFs and notebooks (Lumen bg). On Android the Material 3 surface.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#fbf7ee"
+        }
+      }
+    },
+    "surface-grouped": {
+      "$type": "color",
+      "$value": "#f3eee3",
+      "$description": "Grouped canvas behind cards: Today, Study, Settings and grouped lists (Lumen bg2, the Android canvas). Cards on it use `surface-raised`."
     },
     "surface-raised": {
       "$type": "color",
-      "$value": "#fbf8f1",
+      "$value": "#fffdf8",
       "$description": "Toolbars, cards, popovers and sheets that sit on `surface`."
     },
     "surface-sunken": {
       "$type": "color",
-      "$value": "#ebe4d5",
+      "$value": "#f1ece0",
       "$description": "Search fields, segmented control tracks and the page overview background."
     },
     "outline": {
       "$type": "color",
-      "$value": "#d9cfbb",
+      "$value": "#e8e4dd",
       "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
     },
     "outline-strong": {
       "$type": "color",
-      "$value": "#857a64",
+      "$value": "#6b655a",
       "$description": "Borders of inputs, unselected toggles and swatch rings. At least 3:1 on every surface."
     },
     "on-surface": {
       "$type": "color",
-      "$value": "#28231a",
+      "$value": "#0b0b0f",
       "$description": "Primary text and icons on `surface`, `surface-raised` and `surface-sunken`."
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#5b5344",
+      "$value": "#5f5a50",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
       "$type": "color",
-      "$value": "#897d67",
+      "$value": "#8a8274",
       "$description": "Text and parts of a disabled element. At least 3:1 on surface, surface-raised and surface-sunken (4.5:1 in the high-contrast and e-ink themes), and clearly weaker than on-surface-muted. Use it instead of opacity."
     },
     "accent": {
       "$type": "color",
-      "$value": "#005f6f",
+      "$value": "#1a52e0",
       "$description": "Current selection, the primary action and links. Never decoration."
     },
     "on-accent": {
@@ -53,17 +63,47 @@
     },
     "accent-container": {
       "$type": "color",
-      "$value": "#d5e7e2",
+      "$value": "#e6ecf9",
       "$description": "Background of the selected tool, the selected list row and the active tab."
     },
     "on-accent-container": {
       "$type": "color",
-      "$value": "#00353e",
+      "$value": "#0a2a85",
       "$description": "Text and icons on `accent-container`."
+    },
+    "accent-fill": {
+      "$type": "color",
+      "$value": "#1f5eff",
+      "$description": "Filled accent buttons and the selected navigation pill (Lumen tintFill, Android primary). Text on it uses `on-accent-fill`. `accent` stays the color of accent text, links and selection edges."
+    },
+    "on-accent-fill": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text and icons on an `accent-fill` fill."
+    },
+    "tint": {
+      "$type": "color",
+      "$value": "#1f5eff",
+      "$description": "Selection blue (Lumen tint): the lasso, selected-row and segment indicators, selection handles and the glow. Not for text; accent text uses `accent`."
+    },
+    "tint-soft": {
+      "$type": "color",
+      "$value": "rgba(31, 94, 255, 0.11)",
+      "$description": "Soft selection fill behind selected text, rows and items (Lumen tintSoft)."
+    },
+    "tint-ring": {
+      "$type": "color",
+      "$value": "rgba(31, 94, 255, 0.35)",
+      "$description": "Ring around a selected item or a focused field (Lumen tintRing). Solid in the high-contrast and e-ink themes."
+    },
+    "accent-inverse": {
+      "$type": "color",
+      "$value": "#b6c6ff",
+      "$description": "Text-only accent actions on an inverse surface, such as Undo on a toast (Material 3 inversePrimary). The toast background is `on-surface`, its text `surface`. E-ink has no color here: it is the toast text color, and the element adds an underline."
     },
     "danger": {
       "$type": "color",
-      "$value": "#a8281f",
+      "$value": "#c40013",
       "$description": "Destructive actions and error text, always with an icon or a word."
     },
     "on-danger": {
@@ -73,32 +113,32 @@
     },
     "danger-container": {
       "$type": "color",
-      "$value": "#f6dcd3",
+      "$value": "#fce9e6",
       "$description": "Background of error banners. Text on it uses `on-surface`."
     },
     "warning": {
       "$type": "color",
-      "$value": "#774b00",
+      "$value": "#a84c00",
       "$description": "Warning text and icons (storage almost full, low contrast ink)."
     },
     "warning-container": {
       "$type": "color",
-      "$value": "#f3e3c2",
+      "$value": "#f9efe4",
       "$description": "Background of warning banners. Text on it uses `on-surface`."
     },
     "success": {
       "$type": "color",
-      "$value": "#1f5893",
-      "$description": "Confirmation text and icons (synced, saved, imported). Blue rather than green so it never relies on a red/green difference."
+      "$value": "#2c7438",
+      "$description": "Confirmation text and icons (synced, saved, imported). Lumen green, always with an icon or a word, so it never relies on a red/green difference alone."
     },
     "success-container": {
       "$type": "color",
-      "$value": "#dce3ea",
+      "$value": "#eef3e9",
       "$description": "Background of confirmation banners. Text on it uses `on-surface`."
     },
     "focus-ring": {
       "$type": "color",
-      "$value": "#005f6f",
+      "$value": "#1a52e0",
       "$description": "Keyboard and pointer focus outline, 2px solid with a 2px gap. At least 3:1 on every surface."
     },
     "page": {
@@ -113,12 +153,12 @@
     },
     "template-line": {
       "$type": "color",
-      "$value": "#d6c9ad",
+      "$value": "#e6dcc6",
       "$description": "Ruled lines, dots and grids on pages."
     },
     "template-line-tinted": {
       "$type": "color",
-      "$value": "#d6c9ad",
+      "$value": "#e6dcc6",
       "$description": "Ruled lines, dots and grids on a tinted page (Pages in dark theme: Tinted). Same visual weight as template-line on a white page."
     },
     "page-edge-tinted": {
@@ -133,8 +173,8 @@
     },
     "lasso": {
       "$type": "color",
-      "$value": "#005f6f",
-      "$description": "Lasso path and selection handles on the canvas."
+      "$value": "#1f5eff",
+      "$description": "Lasso path, selection handles and the selection chips on the canvas: the selection blue (`tint`) where white chip text and the white page keep 4.5:1. In dark the deeper #2E66FF (pages stay white in dark unless set to Tinted) and in high contrast dark #0039B8."
     },
     "answer-ink": {
       "$type": "color",
@@ -143,8 +183,23 @@
     },
     "scrim": {
       "$type": "color",
-      "$value": "rgba(40, 35, 26, 0.40)",
+      "$value": "rgba(10, 14, 30, 0.28)",
       "$description": "Dimmed backdrop behind modal sheets."
+    },
+    "glow": {
+      "$type": "color",
+      "$value": "rgba(31, 94, 255, 0.36)",
+      "$description": "The one Lumen light: a soft accent glow behind a hero surface (a hero card, a page header, an empty state) or a live control (recording, syncing, AI working). At most one per screen, never behind reading or writing content. Transparent in the high-contrast and e-ink themes, where the glow is hidden."
+    },
+    "ai": {
+      "$type": "color",
+      "$value": "#6a4bd8",
+      "$description": "The AI label and its icon only, never a gradient or a fill behind content. Always next to the word AI."
+    },
+    "ai-container": {
+      "$type": "color",
+      "$value": "#f0ebf5",
+      "$description": "Background of the AI label chip. Text on it uses `ai` or `on-surface`."
     }
   }
 }

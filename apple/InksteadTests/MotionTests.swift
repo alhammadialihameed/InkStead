@@ -7,7 +7,10 @@ import XCTest
 /// with them (Design/Motion.swift), like the Android and HarmonyOS apps.
 final class MotionTests: XCTestCase {
     func testNamedAnimationsUseTheSpecsTokens() {
-        XCTAssertEqual(InkMotion.timing(Tokens.Motion.crossfade).0, Tokens.Motion.short)
+        // Lumen: an ordinary crossfade is the fade (180 ms ease-out); Reduce Motion has its own 160 ms linear fade.
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.crossfade).0, Tokens.Motion.medium)
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.reducedFade).0, Tokens.Motion.reducedCrossfade)
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.toast).0, Tokens.Motion.toastRise)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.popover).0, Tokens.Motion.medium)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.pageTurn).0, Tokens.Motion.long)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.openNotebook).0, Tokens.Motion.extraLong)
@@ -20,6 +23,18 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(shelf.response, Tokens.Motion.springSmooth.response)
         XCTAssertEqual(Tokens.Motion.scaleEnter, 0.94)
         XCTAssertEqual(Tokens.Motion.toastHold, 4)
+    }
+
+    /// The Lumen motion tokens: a crossfade with Reduce Motion (breathe holds still), nothing in e-ink mode.
+    func testLumenMotionTokensFallBack() {
+        for token in [Tokens.Motion.quick, Tokens.Motion.standard, Tokens.Motion.emphasized, Tokens.Motion.fade] {
+            XCTAssertNotNil(token.animation(reduced: true, eink: false))
+            XCTAssertNil(token.animation(reduced: false, eink: true))
+        }
+        XCTAssertTrue(Tokens.Motion.breathe.loops)
+        XCTAssertEqual(Tokens.Motion.breathePeriod, 3.8)
+        XCTAssertNil(Tokens.Motion.breathe.animation(reduced: true, eink: false))
+        XCTAssertNil(Tokens.Motion.breathe.animation(reduced: false, eink: true))
     }
 
     /// Rule 4: a toast waits while the pen is down.

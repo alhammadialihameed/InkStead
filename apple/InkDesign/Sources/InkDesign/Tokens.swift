@@ -7,6 +7,7 @@ public enum Tokens {
     /// Semantic colors for one theme. Every theme has the same fields.
     public struct Color: Sendable {
         public let surface: SwiftUI.Color
+        public let surfaceGrouped: SwiftUI.Color
         public let surfaceRaised: SwiftUI.Color
         public let surfaceSunken: SwiftUI.Color
         public let outline: SwiftUI.Color
@@ -18,6 +19,12 @@ public enum Tokens {
         public let onAccent: SwiftUI.Color
         public let accentContainer: SwiftUI.Color
         public let onAccentContainer: SwiftUI.Color
+        public let accentFill: SwiftUI.Color
+        public let onAccentFill: SwiftUI.Color
+        public let tint: SwiftUI.Color
+        public let tintSoft: SwiftUI.Color
+        public let tintRing: SwiftUI.Color
+        public let accentInverse: SwiftUI.Color
         public let danger: SwiftUI.Color
         public let onDanger: SwiftUI.Color
         public let dangerContainer: SwiftUI.Color
@@ -35,188 +42,248 @@ public enum Tokens {
         public let lasso: SwiftUI.Color
         public let answerInk: SwiftUI.Color
         public let scrim: SwiftUI.Color
+        public let glow: SwiftUI.Color
+        public let ai: SwiftUI.Color
+        public let aiContainer: SwiftUI.Color
     }
 
     public static let light = Color(
-        surface: SwiftUI.Color(hex: 0xF6F8F8),
+        surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF2F2F7),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
-        surfaceSunken: SwiftUI.Color(hex: 0xE9EEEE),
-        outline: SwiftUI.Color(hex: 0xD3DCDC),
-        outlineStrong: SwiftUI.Color(hex: 0x6F8284),
-        onSurface: SwiftUI.Color(hex: 0x152022),
-        onSurfaceMuted: SwiftUI.Color(hex: 0x4B5B5D),
-        onSurfaceDisabled: SwiftUI.Color(hex: 0x70878A),
-        accent: SwiftUI.Color(hex: 0x00687A),
+        surfaceSunken: SwiftUI.Color(hex: 0xF2F2F7),
+        outline: SwiftUI.Color(hex: 0xE6E7E8),
+        outlineStrong: SwiftUI.Color(hex: 0x6E6E73),
+        onSurface: SwiftUI.Color(hex: 0x0B0B0F),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x5B5B5F),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x8A8A8F),
+        accent: SwiftUI.Color(hex: 0x1D57ED),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
-        accentContainer: SwiftUI.Color(hex: 0xD2EDF1),
-        onAccentContainer: SwiftUI.Color(hex: 0x003842),
-        danger: SwiftUI.Color(hex: 0xB3261E),
+        accentContainer: SwiftUI.Color(hex: 0xEDF2FF),
+        onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x1F5EFF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x1F5EFF),
+        tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
+        tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
+        accentInverse: SwiftUI.Color(hex: 0xB6C6FF),
+        danger: SwiftUI.Color(hex: 0xC60013),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
-        dangerContainer: SwiftUI.Color(hex: 0xFBE3E0),
-        warning: SwiftUI.Color(hex: 0x7D4F00),
-        warningContainer: SwiftUI.Color(hex: 0xFBEFD6),
-        success: SwiftUI.Color(hex: 0x1D5D9E),
-        successContainer: SwiftUI.Color(hex: 0xDCE8F6),
-        focusRing: SwiftUI.Color(hex: 0x00687A),
+        dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
+        warning: SwiftUI.Color(hex: 0xB25000),
+        warningContainer: SwiftUI.Color(hex: 0xF9F1EB),
+        success: SwiftUI.Color(hex: 0x1E7F34),
+        successContainer: SwiftUI.Color(hex: 0xEDF5EF),
+        focusRing: SwiftUI.Color(hex: 0x1F5EFF),
         page: SwiftUI.Color(hex: 0xFFFFFF),
         pageTinted: SwiftUI.Color(hex: 0xFFFFFF),
-        templateLine: SwiftUI.Color(hex: 0xBCD0E2),
-        templateLineTinted: SwiftUI.Color(hex: 0xBCD0E2),
+        templateLine: SwiftUI.Color(hex: 0xE4E9F1),
+        templateLineTinted: SwiftUI.Color(hex: 0xE4E9F1),
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x1A1A1A),
-        lasso: SwiftUI.Color(hex: 0x00687A),
+        lasso: SwiftUI.Color(hex: 0x1F5EFF),
         answerInk: SwiftUI.Color(hex: 0x1F5FBF),
-        scrim: SwiftUI.Color(hex: 0x0A1416, opacity: 0.4)
+        scrim: SwiftUI.Color(hex: 0x0A0E1E, opacity: 0.28),
+        glow: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.36),
+        ai: SwiftUI.Color(hex: 0x6A4BD8),
+        aiContainer: SwiftUI.Color(hex: 0xF0EDFB)
     )
 
     public static let dark = Color(
-        surface: SwiftUI.Color(hex: 0x121718),
-        surfaceRaised: SwiftUI.Color(hex: 0x1B2223),
-        surfaceSunken: SwiftUI.Color(hex: 0x0B0F10),
-        outline: SwiftUI.Color(hex: 0x2C3637),
-        outlineStrong: SwiftUI.Color(hex: 0x7B8E90),
-        onSurface: SwiftUI.Color(hex: 0xE5EDED),
-        onSurfaceMuted: SwiftUI.Color(hex: 0xA3B2B3),
-        onSurfaceDisabled: SwiftUI.Color(hex: 0x5F7173),
-        accent: SwiftUI.Color(hex: 0x5CC8D6),
-        onAccent: SwiftUI.Color(hex: 0x00262D),
-        accentContainer: SwiftUI.Color(hex: 0x123F47),
-        onAccentContainer: SwiftUI.Color(hex: 0xC8F0F5),
-        danger: SwiftUI.Color(hex: 0xFF8F80),
-        onDanger: SwiftUI.Color(hex: 0x3B0905),
-        dangerContainer: SwiftUI.Color(hex: 0x43160F),
-        warning: SwiftUI.Color(hex: 0xF0B44B),
-        warningContainer: SwiftUI.Color(hex: 0x3A2908),
-        success: SwiftUI.Color(hex: 0x8FBAF0),
-        successContainer: SwiftUI.Color(hex: 0x14304D),
-        focusRing: SwiftUI.Color(hex: 0x5CC8D6),
+        surface: SwiftUI.Color(hex: 0x0B0C10),
+        surfaceGrouped: SwiftUI.Color(hex: 0x08090C),
+        surfaceRaised: SwiftUI.Color(hex: 0x17191F),
+        surfaceSunken: SwiftUI.Color(hex: 0x22252D),
+        outline: SwiftUI.Color(hex: 0x2C2E33),
+        outlineStrong: SwiftUI.Color(hex: 0x7C7F89),
+        onSurface: SwiftUI.Color(hex: 0xF4F5F8),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x9EA1AB),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x6C6F79),
+        accent: SwiftUI.Color(hex: 0x7DA3FF),
+        onAccent: SwiftUI.Color(hex: 0x00133F),
+        accentContainer: SwiftUI.Color(hex: 0x232E47),
+        onAccentContainer: SwiftUI.Color(hex: 0xDCE3FF),
+        accentFill: SwiftUI.Color(hex: 0x2E66FF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x5B8CFF),
+        tintSoft: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.18),
+        tintRing: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.45),
+        accentInverse: SwiftUI.Color(hex: 0x1F5EFF),
+        danger: SwiftUI.Color(hex: 0xFF6961),
+        onDanger: SwiftUI.Color(hex: 0x690005),
+        dangerContainer: SwiftUI.Color(hex: 0x3C262A),
+        warning: SwiftUI.Color(hex: 0xFFA94D),
+        warningContainer: SwiftUI.Color(hex: 0x3C3026),
+        success: SwiftUI.Color(hex: 0x4CD07D),
+        successContainer: SwiftUI.Color(hex: 0x1F362E),
+        focusRing: SwiftUI.Color(hex: 0x7DA3FF),
         page: SwiftUI.Color(hex: 0xFFFFFF),
-        pageTinted: SwiftUI.Color(hex: 0x25292A),
-        templateLine: SwiftUI.Color(hex: 0xBCD0E2),
-        templateLineTinted: SwiftUI.Color(hex: 0x434A4E),
+        pageTinted: SwiftUI.Color(hex: 0x15171D),
+        templateLine: SwiftUI.Color(hex: 0xE4E9F1),
+        templateLineTinted: SwiftUI.Color(hex: 0x262A34),
         pageEdgeTinted: SwiftUI.Color(hex: 0xFFFFFF, opacity: 0.08),
         inkDisplayCap: SwiftUI.Color(hex: 0xECECEC),
-        lasso: SwiftUI.Color(hex: 0x007E94),
+        lasso: SwiftUI.Color(hex: 0x2E66FF),
         answerInk: SwiftUI.Color(hex: 0x1F5FBF),
-        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
+        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.5),
+        glow: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.4),
+        ai: SwiftUI.Color(hex: 0xA994FF),
+        aiContainer: SwiftUI.Color(hex: 0x2E2D43)
     )
 
     public static let paper = Color(
-        surface: SwiftUI.Color(hex: 0xF5F0E6),
-        surfaceRaised: SwiftUI.Color(hex: 0xFBF8F1),
-        surfaceSunken: SwiftUI.Color(hex: 0xEBE4D5),
-        outline: SwiftUI.Color(hex: 0xD9CFBB),
-        outlineStrong: SwiftUI.Color(hex: 0x857A64),
-        onSurface: SwiftUI.Color(hex: 0x28231A),
-        onSurfaceMuted: SwiftUI.Color(hex: 0x5B5344),
-        onSurfaceDisabled: SwiftUI.Color(hex: 0x897D67),
-        accent: SwiftUI.Color(hex: 0x005F6F),
+        surface: SwiftUI.Color(hex: 0xFBF8F1),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF3EEE3),
+        surfaceRaised: SwiftUI.Color(hex: 0xFFFDF8),
+        surfaceSunken: SwiftUI.Color(hex: 0xF1ECE0),
+        outline: SwiftUI.Color(hex: 0xE8E4DD),
+        outlineStrong: SwiftUI.Color(hex: 0x6B655A),
+        onSurface: SwiftUI.Color(hex: 0x0B0B0F),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x5F5A50),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x8A8274),
+        accent: SwiftUI.Color(hex: 0x1A52E0),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
-        accentContainer: SwiftUI.Color(hex: 0xD5E7E2),
-        onAccentContainer: SwiftUI.Color(hex: 0x00353E),
-        danger: SwiftUI.Color(hex: 0xA8281F),
+        accentContainer: SwiftUI.Color(hex: 0xE6ECF9),
+        onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x1F5EFF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x1F5EFF),
+        tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
+        tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
+        accentInverse: SwiftUI.Color(hex: 0xB6C6FF),
+        danger: SwiftUI.Color(hex: 0xC40013),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
-        dangerContainer: SwiftUI.Color(hex: 0xF6DCD3),
-        warning: SwiftUI.Color(hex: 0x774B00),
-        warningContainer: SwiftUI.Color(hex: 0xF3E3C2),
-        success: SwiftUI.Color(hex: 0x1F5893),
-        successContainer: SwiftUI.Color(hex: 0xDCE3EA),
-        focusRing: SwiftUI.Color(hex: 0x005F6F),
+        dangerContainer: SwiftUI.Color(hex: 0xFCE9E6),
+        warning: SwiftUI.Color(hex: 0xA84C00),
+        warningContainer: SwiftUI.Color(hex: 0xF9EFE4),
+        success: SwiftUI.Color(hex: 0x2C7438),
+        successContainer: SwiftUI.Color(hex: 0xEEF3E9),
+        focusRing: SwiftUI.Color(hex: 0x1A52E0),
         page: SwiftUI.Color(hex: 0xFBF7EE),
         pageTinted: SwiftUI.Color(hex: 0xFBF7EE),
-        templateLine: SwiftUI.Color(hex: 0xD6C9AD),
-        templateLineTinted: SwiftUI.Color(hex: 0xD6C9AD),
+        templateLine: SwiftUI.Color(hex: 0xE6DCC6),
+        templateLineTinted: SwiftUI.Color(hex: 0xE6DCC6),
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x1A1A1A),
-        lasso: SwiftUI.Color(hex: 0x005F6F),
+        lasso: SwiftUI.Color(hex: 0x1F5EFF),
         answerInk: SwiftUI.Color(hex: 0x1F5FBF),
-        scrim: SwiftUI.Color(hex: 0x28231A, opacity: 0.4)
+        scrim: SwiftUI.Color(hex: 0x0A0E1E, opacity: 0.28),
+        glow: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.36),
+        ai: SwiftUI.Color(hex: 0x6A4BD8),
+        aiContainer: SwiftUI.Color(hex: 0xF0EBF5)
     )
 
     public static let hcLight = Color(
         surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF2F2F7),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
-        surfaceSunken: SwiftUI.Color(hex: 0xEEEEEE),
-        outline: SwiftUI.Color(hex: 0x595959),
-        outlineStrong: SwiftUI.Color(hex: 0x000000),
-        onSurface: SwiftUI.Color(hex: 0x000000),
-        onSurfaceMuted: SwiftUI.Color(hex: 0x2E2E2E),
-        onSurfaceDisabled: SwiftUI.Color(hex: 0x696969),
-        accent: SwiftUI.Color(hex: 0x004753),
+        surfaceSunken: SwiftUI.Color(hex: 0xF2F2F7),
+        outline: SwiftUI.Color(hex: 0x5A5B66),
+        outlineStrong: SwiftUI.Color(hex: 0x45464F),
+        onSurface: SwiftUI.Color(hex: 0x0B0B0F),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x2A2B33),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x5A5B66),
+        accent: SwiftUI.Color(hex: 0x0039B8),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
-        accentContainer: SwiftUI.Color(hex: 0xC9EAEF),
-        onAccentContainer: SwiftUI.Color(hex: 0x00232A),
-        danger: SwiftUI.Color(hex: 0x8A1209),
+        accentContainer: SwiftUI.Color(hex: 0xDCE3FF),
+        onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x0039B8),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x0039B8),
+        tintSoft: SwiftUI.Color(hex: 0x0039B8, opacity: 0.16),
+        tintRing: SwiftUI.Color(hex: 0x0039B8),
+        accentInverse: SwiftUI.Color(hex: 0xC9D6FF),
+        danger: SwiftUI.Color(hex: 0x9A000D),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
-        dangerContainer: SwiftUI.Color(hex: 0xFBE3E0),
-        warning: SwiftUI.Color(hex: 0x553300),
-        warningContainer: SwiftUI.Color(hex: 0xFBEFD6),
-        success: SwiftUI.Color(hex: 0x0D3E72),
-        successContainer: SwiftUI.Color(hex: 0xDCE8F6),
-        focusRing: SwiftUI.Color(hex: 0x000000),
+        dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
+        warning: SwiftUI.Color(hex: 0x7A3700),
+        warningContainer: SwiftUI.Color(hex: 0xF9F1EB),
+        success: SwiftUI.Color(hex: 0x0F5A22),
+        successContainer: SwiftUI.Color(hex: 0xEDF5EF),
+        focusRing: SwiftUI.Color(hex: 0x0039B8),
         page: SwiftUI.Color(hex: 0xFFFFFF),
         pageTinted: SwiftUI.Color(hex: 0xFFFFFF),
         templateLine: SwiftUI.Color(hex: 0x7F9BB6),
         templateLineTinted: SwiftUI.Color(hex: 0x7F9BB6),
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x000000),
-        lasso: SwiftUI.Color(hex: 0x004753),
+        lasso: SwiftUI.Color(hex: 0x0039B8),
         answerInk: SwiftUI.Color(hex: 0x17478F),
-        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
+        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6),
+        glow: SwiftUI.Color(hex: 0x000000, opacity: 0),
+        ai: SwiftUI.Color(hex: 0x4B2FB8),
+        aiContainer: SwiftUI.Color(hex: 0xEAE2FF)
     )
 
     public static let hcDark = Color(
-        surface: SwiftUI.Color(hex: 0x000000),
-        surfaceRaised: SwiftUI.Color(hex: 0x0E0E0E),
-        surfaceSunken: SwiftUI.Color(hex: 0x000000),
-        outline: SwiftUI.Color(hex: 0x8A8A8A),
-        outlineStrong: SwiftUI.Color(hex: 0xFFFFFF),
-        onSurface: SwiftUI.Color(hex: 0xFFFFFF),
-        onSurfaceMuted: SwiftUI.Color(hex: 0xD9D9D9),
-        onSurfaceDisabled: SwiftUI.Color(hex: 0x7D7D7D),
-        accent: SwiftUI.Color(hex: 0x8FE3EE),
-        onAccent: SwiftUI.Color(hex: 0x000000),
-        accentContainer: SwiftUI.Color(hex: 0x003A43),
-        onAccentContainer: SwiftUI.Color(hex: 0xE0FAFD),
-        danger: SwiftUI.Color(hex: 0xFFB4A8),
-        onDanger: SwiftUI.Color(hex: 0x000000),
-        dangerContainer: SwiftUI.Color(hex: 0x3A0D07),
-        warning: SwiftUI.Color(hex: 0xFFD27A),
-        warningContainer: SwiftUI.Color(hex: 0x332200),
-        success: SwiftUI.Color(hex: 0xB8D5FF),
-        successContainer: SwiftUI.Color(hex: 0x0C2440),
-        focusRing: SwiftUI.Color(hex: 0xFFFFFF),
+        surface: SwiftUI.Color(hex: 0x0B0C10),
+        surfaceGrouped: SwiftUI.Color(hex: 0x08090C),
+        surfaceRaised: SwiftUI.Color(hex: 0x17191F),
+        surfaceSunken: SwiftUI.Color(hex: 0x22252D),
+        outline: SwiftUI.Color(hex: 0xA9A9B3),
+        outlineStrong: SwiftUI.Color(hex: 0xD0D0DA),
+        onSurface: SwiftUI.Color(hex: 0xF4F5F8),
+        onSurfaceMuted: SwiftUI.Color(hex: 0xF0EFF7),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0xA9A9B3),
+        accent: SwiftUI.Color(hex: 0xC9D6FF),
+        onAccent: SwiftUI.Color(hex: 0x000B2B),
+        accentContainer: SwiftUI.Color(hex: 0x232E47),
+        onAccentContainer: SwiftUI.Color(hex: 0xF0EFF7),
+        accentFill: SwiftUI.Color(hex: 0xB6C6FF),
+        onAccentFill: SwiftUI.Color(hex: 0x000B2B),
+        tint: SwiftUI.Color(hex: 0xB6C6FF),
+        tintSoft: SwiftUI.Color(hex: 0xB6C6FF, opacity: 0.22),
+        tintRing: SwiftUI.Color(hex: 0xB6C6FF),
+        accentInverse: SwiftUI.Color(hex: 0x0039B8),
+        danger: SwiftUI.Color(hex: 0xFFB4AB),
+        onDanger: SwiftUI.Color(hex: 0x690005),
+        dangerContainer: SwiftUI.Color(hex: 0x3C262A),
+        warning: SwiftUI.Color(hex: 0xFFD29E),
+        warningContainer: SwiftUI.Color(hex: 0x3C3026),
+        success: SwiftUI.Color(hex: 0x9BE8B3),
+        successContainer: SwiftUI.Color(hex: 0x1F362E),
+        focusRing: SwiftUI.Color(hex: 0xC9D6FF),
         page: SwiftUI.Color(hex: 0xFFFFFF),
         pageTinted: SwiftUI.Color(hex: 0x000000),
         templateLine: SwiftUI.Color(hex: 0x7F9BB6),
         templateLineTinted: SwiftUI.Color(hex: 0x6B767C),
         pageEdgeTinted: SwiftUI.Color(hex: 0xFFFFFF, opacity: 0.16),
         inkDisplayCap: SwiftUI.Color(hex: 0xFFFFFF),
-        lasso: SwiftUI.Color(hex: 0x004753),
+        lasso: SwiftUI.Color(hex: 0x0039B8),
         answerInk: SwiftUI.Color(hex: 0x17478F),
-        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.8)
+        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.8),
+        glow: SwiftUI.Color(hex: 0x000000, opacity: 0),
+        ai: SwiftUI.Color(hex: 0xC9BDFF),
+        aiContainer: SwiftUI.Color(hex: 0x3B2C7A)
     )
 
     public static let eink = Color(
         surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
-        surfaceSunken: SwiftUI.Color(hex: 0xD0D0D0),
-        outline: SwiftUI.Color(hex: 0x000000),
+        surfaceSunken: SwiftUI.Color(hex: 0xEBEBEB),
+        outline: SwiftUI.Color(hex: 0x7A7A7A),
         outlineStrong: SwiftUI.Color(hex: 0x000000),
         onSurface: SwiftUI.Color(hex: 0x000000),
-        onSurfaceMuted: SwiftUI.Color(hex: 0x000000),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x1F1F1F),
         onSurfaceDisabled: SwiftUI.Color(hex: 0x575757),
         accent: SwiftUI.Color(hex: 0x000000),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
-        accentContainer: SwiftUI.Color(hex: 0xD0D0D0),
+        accentContainer: SwiftUI.Color(hex: 0xE6E6E6),
         onAccentContainer: SwiftUI.Color(hex: 0x000000),
+        accentFill: SwiftUI.Color(hex: 0x000000),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x000000),
+        tintSoft: SwiftUI.Color(hex: 0xE6E6E6),
+        tintRing: SwiftUI.Color(hex: 0x000000),
+        accentInverse: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0x000000),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFFFFFF),
         warning: SwiftUI.Color(hex: 0x000000),
         warningContainer: SwiftUI.Color(hex: 0xFFFFFF),
         success: SwiftUI.Color(hex: 0x000000),
-        successContainer: SwiftUI.Color(hex: 0xFFFFFF),
+        successContainer: SwiftUI.Color(hex: 0xE6E6E6),
         focusRing: SwiftUI.Color(hex: 0x000000),
         page: SwiftUI.Color(hex: 0xFFFFFF),
         pageTinted: SwiftUI.Color(hex: 0xFFFFFF),
@@ -226,7 +293,10 @@ public enum Tokens {
         inkDisplayCap: SwiftUI.Color(hex: 0x000000),
         lasso: SwiftUI.Color(hex: 0x000000),
         answerInk: SwiftUI.Color(hex: 0x17478F),
-        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.5)
+        scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.2),
+        glow: SwiftUI.Color(hex: 0x000000, opacity: 0),
+        ai: SwiftUI.Color(hex: 0x000000),
+        aiContainer: SwiftUI.Color(hex: 0xE6E6E6)
     )
 
     public enum Theme: String, CaseIterable, Sendable {
@@ -275,16 +345,22 @@ public enum Tokens {
         public static let s2: CGFloat = 8
         public static let s3: CGFloat = 12
         public static let s4: CGFloat = 16
+        public static let s5: CGFloat = 20
         public static let s6: CGFloat = 24
         public static let s8: CGFloat = 32
+        public static let s10: CGFloat = 40
         public static let s12: CGFloat = 48
     }
 
     public enum Radius {
-        public static let s: CGFloat = 6
-        public static let m: CGFloat = 10
+        public static let xs: CGFloat = 6
+        public static let s: CGFloat = 8
+        public static let m: CGFloat = 12
         public static let l: CGFloat = 16
+        public static let card: CGFloat = 20
         public static let xl: CGFloat = 24
+        public static let panel: CGFloat = 28
+        public static let sheet: CGFloat = 34
         public static let full: CGFloat = 999
     }
 
@@ -292,7 +368,8 @@ public enum Tokens {
         public static let hitTarget: CGFloat = 44
         public static let hitTargetEink: CGFloat = 56
         public static let toolButton: CGFloat = 44
-        public static let toolbarHeight: CGFloat = 56
+        public static let toolbarHeight: CGFloat = 52
+        public static let toolbarHeightCompact: CGFloat = 48
         public static let tabHeight: CGFloat = 40
         public static let swatch: CGFloat = 28
         public static let sidebarWidth: CGFloat = 264
@@ -312,8 +389,8 @@ public enum Tokens {
         public static let mdH1: CGFloat = 30
         public static let mdH2: CGFloat = 24
         public static let mdH3: CGFloat = 20
-        public static let mdBody: CGFloat = 18
-        public static let mdQuote: CGFloat = 18
+        public static let mdBody: CGFloat = 19
+        public static let mdQuote: CGFloat = 19
         public static let arBody: CGFloat = 18
         public static let arHeading: CGFloat = 26
         public static let code: CGFloat = 15
@@ -332,8 +409,8 @@ public enum Tokens {
         public static let mdH1: CGFloat = 38
         public static let mdH2: CGFloat = 32
         public static let mdH3: CGFloat = 28
-        public static let mdBody: CGFloat = 29
-        public static let mdQuote: CGFloat = 29
+        public static let mdBody: CGFloat = 30
+        public static let mdQuote: CGFloat = 30
         public static let arBody: CGFloat = 36
         public static let arHeading: CGFloat = 44
         public static let code: CGFloat = 22
@@ -341,12 +418,12 @@ public enum Tokens {
 
     public enum FontWeight {
         public static let largeTitle: Font.Weight = .bold
-        public static let title: Font.Weight = .semibold
+        public static let title: Font.Weight = .bold
         public static let headline: Font.Weight = .semibold
         public static let body: Font.Weight = .regular
-        public static let callout: Font.Weight = .medium
-        public static let subhead: Font.Weight = .regular
-        public static let footnote: Font.Weight = .regular
+        public static let callout: Font.Weight = .regular
+        public static let subhead: Font.Weight = .medium
+        public static let footnote: Font.Weight = .medium
         public static let caption: Font.Weight = .medium
         public static let mdH1: Font.Weight = .semibold
         public static let mdH2: Font.Weight = .semibold
@@ -361,12 +438,16 @@ public enum Tokens {
     public enum Motion {
         /// Durations in seconds.
         public static let short: TimeInterval = 0.12
-        public static let medium: TimeInterval = 0.2
-        public static let long: TimeInterval = 0.3
-        public static let extraLong: TimeInterval = 0.4
-        public static let stagger: TimeInterval = 0.03
+        public static let medium: TimeInterval = 0.18
+        public static let long: TimeInterval = 0.26
+        public static let toastRise: TimeInterval = 0.32
+        public static let extraLong: TimeInterval = 0.56
+        public static let stagger: TimeInterval = 0.04
         public static let toastHold: TimeInterval = 4.0
         public static let reduced: TimeInterval = 0.0
+        public static let reducedCrossfade: TimeInterval = 0.16
+        public static let themeCrossfade: TimeInterval = 0.35
+        public static let breathePeriod: TimeInterval = 3.8
 
         public struct Curve: Sendable {
             public let x1: Double, y1: Double, x2: Double, y2: Double
@@ -376,10 +457,11 @@ public enum Tokens {
             }
         }
 
-        public static let easeOut = Curve(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
-        public static let easeInOut = Curve(x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0)
+        public static let easeOut = Curve(x1: 0.2, y1: 0.8, x2: 0.2, y2: 1.0)
+        public static let easeInOut = Curve(x1: 0.45, y1: 0.0, x2: 0.2, y2: 1.0)
         public static let easeEmphasized = Curve(x1: 0.3, y1: 0.0, x2: 0.0, y2: 1.0)
-        public static let easeIn = Curve(x1: 0.3, y1: 0.0, x2: 1.0, y2: 1.0)
+        public static let easeIn = Curve(x1: 0.4, y1: 0.0, x2: 1.0, y2: 1.0)
+        public static let easeLinear = Curve(x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0)
 
         public struct Spring: Sendable {
             public let response: Double, dampingFraction: Double
@@ -389,9 +471,16 @@ public enum Tokens {
             }
         }
 
-        public static let springSnappy = Spring(response: 0.3, dampingFraction: 0.85)
+        public static let springSnappy = Spring(response: 0.3, dampingFraction: 0.78)
         public static let springSmooth = Spring(response: 0.45, dampingFraction: 1.0)
         public static let springBouncy = Spring(response: 0.4, dampingFraction: 0.7)
+        public static let springQuick = Spring(response: 0.18, dampingFraction: 0.85)
+        public static let springStandard = Spring(response: 0.42, dampingFraction: 1.0)
+        public static let springEmphasized = Spring(response: 0.56, dampingFraction: 1.0)
+        public static let springSpatialFast = Spring(response: 0.1679, dampingFraction: 0.9)
+        public static let springSpatialDefault = Spring(response: 0.2375, dampingFraction: 0.9)
+        public static let springSpatialSlow = Spring(response: 0.3628, dampingFraction: 0.9)
+        public static let springEffectsDefault = Spring(response: 0.1571, dampingFraction: 1.0)
 
         public static let scaleEnter: CGFloat = 0.94
 
@@ -419,11 +508,12 @@ public enum Tokens {
 
         public static let select = Named.spring(springSnappy)
         public static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
-        public static let crossfade = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        public static let crossfade = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        public static let reducedFade = Named.tween(duration: reducedCrossfade, curve: easeLinear, exit: easeLinear)
         public static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
         public static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
         public static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
-        public static let toast = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        public static let toast = Named.tween(duration: toastRise, curve: easeOut, exit: easeIn)
         public static let syncStatus = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
         public static let panel = Named.spring(springSmooth)
         public static let sheet = Named.spring(springSmooth)
@@ -432,11 +522,36 @@ public enum Tokens {
         public static let rollingCount = Named.spring(springSnappy)
         public static let reminder = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
         public static let openNotebook = Named.tween(duration: extraLong, curve: easeEmphasized, exit: easeEmphasized)
-        public static let themeSwitch = Named.tween(duration: extraLong, curve: easeInOut, exit: easeInOut)
+        public static let themeSwitch = Named.tween(duration: themeCrossfade, curve: easeLinear, exit: easeLinear)
         public static let swipeAction = Named.spring(springSnappy)
         public static let stickyNote = Named.spring(springBouncy)
         public static let streak = Named.spring(springBouncy)
         public static let recentShelf = Named.spring(springSmooth)
+
+        /// A Lumen motion token: its animation, what Reduce Motion uses instead and what e-ink mode does.
+        public struct Token: Sendable {
+            /// The animation with motion on.
+            public let named: Named
+            /// Repeats for as long as it runs, forward and back (the breathe loop).
+            public let loops: Bool
+            /// With Reduce Motion: this animation instead, or nil to hold still.
+            public let reduced: Named?
+            /// In e-ink mode: this animation instead, or nil for none at all.
+            public let eink: Named?
+
+            /// The animation to run, or nil when the change shows at once or the loop holds still.
+            public func animation(reduced isReduced: Bool, eink isEink: Bool) -> Animation? {
+                if isEink { return eink?.animation }
+                if isReduced { return reduced?.animation }
+                return loops ? named.animation.repeatForever(autoreverses: true) : named.animation
+            }
+        }
+
+        public static let quick = Token(named: Named.spring(springQuick), loops: false, reduced: reducedFade, eink: nil)
+        public static let standard = Token(named: Named.spring(springStandard), loops: false, reduced: reducedFade, eink: nil)
+        public static let emphasized = Token(named: Named.spring(springEmphasized), loops: false, reduced: reducedFade, eink: nil)
+        public static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut), loops: false, reduced: reducedFade, eink: nil)
+        public static let breathe = Token(named: Named.tween(duration: breathePeriod, curve: easeInOut, exit: easeInOut), loops: true, reduced: nil, eink: nil)
     }
 }
 

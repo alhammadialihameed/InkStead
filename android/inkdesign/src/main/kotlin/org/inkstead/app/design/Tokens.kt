@@ -6,6 +6,9 @@ package org.inkstead.app.design
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
@@ -19,6 +22,7 @@ object InkTokens {
     @Immutable
     class Colors(
         val surface: Color,
+        val surfaceGrouped: Color,
         val surfaceRaised: Color,
         val surfaceSunken: Color,
         val outline: Color,
@@ -30,6 +34,12 @@ object InkTokens {
         val onAccent: Color,
         val accentContainer: Color,
         val onAccentContainer: Color,
+        val accentFill: Color,
+        val onAccentFill: Color,
+        val tint: Color,
+        val tintSoft: Color,
+        val tintRing: Color,
+        val accentInverse: Color,
         val danger: Color,
         val onDanger: Color,
         val dangerContainer: Color,
@@ -47,188 +57,248 @@ object InkTokens {
         val lasso: Color,
         val answerInk: Color,
         val scrim: Color,
+        val glow: Color,
+        val ai: Color,
+        val aiContainer: Color,
     )
 
     val light = Colors(
-        surface = Color(0xFFF6F8F8),
+        surface = Color(0xFFFBFAFF),
+        surfaceGrouped = Color(0xFFF2F2F7),
         surfaceRaised = Color(0xFFFFFFFF),
-        surfaceSunken = Color(0xFFE9EEEE),
-        outline = Color(0xFFD3DCDC),
-        outlineStrong = Color(0xFF6F8284),
-        onSurface = Color(0xFF152022),
-        onSurfaceMuted = Color(0xFF4B5B5D),
-        onSurfaceDisabled = Color(0xFF70878A),
-        accent = Color(0xFF00687A),
+        surfaceSunken = Color(0xFFF2F2F7),
+        outline = Color(0xFFE6E7E8),
+        outlineStrong = Color(0xFF6E6E73),
+        onSurface = Color(0xFF0B0B0F),
+        onSurfaceMuted = Color(0xFF5B5B5F),
+        onSurfaceDisabled = Color(0xFF8A8A8F),
+        accent = Color(0xFF1D57ED),
         onAccent = Color(0xFFFFFFFF),
-        accentContainer = Color(0xFFD2EDF1),
-        onAccentContainer = Color(0xFF003842),
-        danger = Color(0xFFB3261E),
+        accentContainer = Color(0xFFEDF2FF),
+        onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF1F5EFF),
+        onAccentFill = Color(0xFFFFFFFF),
+        tint = Color(0xFF1F5EFF),
+        tintSoft = Color(0x1C1F5EFF),
+        tintRing = Color(0x591F5EFF),
+        accentInverse = Color(0xFFB6C6FF),
+        danger = Color(0xFFC60013),
         onDanger = Color(0xFFFFFFFF),
-        dangerContainer = Color(0xFFFBE3E0),
-        warning = Color(0xFF7D4F00),
-        warningContainer = Color(0xFFFBEFD6),
-        success = Color(0xFF1D5D9E),
-        successContainer = Color(0xFFDCE8F6),
-        focusRing = Color(0xFF00687A),
+        dangerContainer = Color(0xFFFBE6E8),
+        warning = Color(0xFFB25000),
+        warningContainer = Color(0xFFF9F1EB),
+        success = Color(0xFF1E7F34),
+        successContainer = Color(0xFFEDF5EF),
+        focusRing = Color(0xFF1F5EFF),
         page = Color(0xFFFFFFFF),
         pageTinted = Color(0xFFFFFFFF),
-        templateLine = Color(0xFFBCD0E2),
-        templateLineTinted = Color(0xFFBCD0E2),
+        templateLine = Color(0xFFE4E9F1),
+        templateLineTinted = Color(0xFFE4E9F1),
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF1A1A1A),
-        lasso = Color(0xFF00687A),
+        lasso = Color(0xFF1F5EFF),
         answerInk = Color(0xFF1F5FBF),
-        scrim = Color(0x660A1416),
+        scrim = Color(0x470A0E1E),
+        glow = Color(0x5C1F5EFF),
+        ai = Color(0xFF6A4BD8),
+        aiContainer = Color(0xFFF0EDFB),
     )
 
     val dark = Colors(
-        surface = Color(0xFF121718),
-        surfaceRaised = Color(0xFF1B2223),
-        surfaceSunken = Color(0xFF0B0F10),
-        outline = Color(0xFF2C3637),
-        outlineStrong = Color(0xFF7B8E90),
-        onSurface = Color(0xFFE5EDED),
-        onSurfaceMuted = Color(0xFFA3B2B3),
-        onSurfaceDisabled = Color(0xFF5F7173),
-        accent = Color(0xFF5CC8D6),
-        onAccent = Color(0xFF00262D),
-        accentContainer = Color(0xFF123F47),
-        onAccentContainer = Color(0xFFC8F0F5),
-        danger = Color(0xFFFF8F80),
-        onDanger = Color(0xFF3B0905),
-        dangerContainer = Color(0xFF43160F),
-        warning = Color(0xFFF0B44B),
-        warningContainer = Color(0xFF3A2908),
-        success = Color(0xFF8FBAF0),
-        successContainer = Color(0xFF14304D),
-        focusRing = Color(0xFF5CC8D6),
+        surface = Color(0xFF121318),
+        surfaceGrouped = Color(0xFF08090C),
+        surfaceRaised = Color(0xFF17191F),
+        surfaceSunken = Color(0xFF22252D),
+        outline = Color(0xFF2C2E33),
+        outlineStrong = Color(0xFF7C7F89),
+        onSurface = Color(0xFFF4F5F8),
+        onSurfaceMuted = Color(0xFFC6C6D0),
+        onSurfaceDisabled = Color(0xFF6C6F79),
+        accent = Color(0xFF7DA3FF),
+        onAccent = Color(0xFF00133F),
+        accentContainer = Color(0xFF25356A),
+        onAccentContainer = Color(0xFFDCE3FF),
+        accentFill = Color(0xFF5B8CFF),
+        onAccentFill = Color(0xFF00133F),
+        tint = Color(0xFF5B8CFF),
+        tintSoft = Color(0x2E5B8CFF),
+        tintRing = Color(0x735B8CFF),
+        accentInverse = Color(0xFF1F5EFF),
+        danger = Color(0xFFFF6961),
+        onDanger = Color(0xFF690005),
+        dangerContainer = Color(0xFF3C262A),
+        warning = Color(0xFFFFA94D),
+        warningContainer = Color(0xFF3C3026),
+        success = Color(0xFF4CD07D),
+        successContainer = Color(0xFF1F362E),
+        focusRing = Color(0xFF7DA3FF),
         page = Color(0xFFFFFFFF),
-        pageTinted = Color(0xFF25292A),
-        templateLine = Color(0xFFBCD0E2),
-        templateLineTinted = Color(0xFF434A4E),
+        pageTinted = Color(0xFF15171D),
+        templateLine = Color(0xFFE4E9F1),
+        templateLineTinted = Color(0xFF262A34),
         pageEdgeTinted = Color(0x14FFFFFF),
         inkDisplayCap = Color(0xFFECECEC),
-        lasso = Color(0xFF007E94),
+        lasso = Color(0xFF2E66FF),
         answerInk = Color(0xFF1F5FBF),
-        scrim = Color(0x99000000),
+        scrim = Color(0x80000000),
+        glow = Color(0x665B8CFF),
+        ai = Color(0xFFA994FF),
+        aiContainer = Color(0xFF2E2D43),
     )
 
     val paper = Colors(
-        surface = Color(0xFFF5F0E6),
-        surfaceRaised = Color(0xFFFBF8F1),
-        surfaceSunken = Color(0xFFEBE4D5),
-        outline = Color(0xFFD9CFBB),
-        outlineStrong = Color(0xFF857A64),
-        onSurface = Color(0xFF28231A),
-        onSurfaceMuted = Color(0xFF5B5344),
-        onSurfaceDisabled = Color(0xFF897D67),
-        accent = Color(0xFF005F6F),
+        surface = Color(0xFFFBF7EE),
+        surfaceGrouped = Color(0xFFF3EEE3),
+        surfaceRaised = Color(0xFFFFFDF8),
+        surfaceSunken = Color(0xFFF1ECE0),
+        outline = Color(0xFFE8E4DD),
+        outlineStrong = Color(0xFF6B655A),
+        onSurface = Color(0xFF0B0B0F),
+        onSurfaceMuted = Color(0xFF5F5A50),
+        onSurfaceDisabled = Color(0xFF8A8274),
+        accent = Color(0xFF1A52E0),
         onAccent = Color(0xFFFFFFFF),
-        accentContainer = Color(0xFFD5E7E2),
-        onAccentContainer = Color(0xFF00353E),
-        danger = Color(0xFFA8281F),
+        accentContainer = Color(0xFFE6ECF9),
+        onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF1F5EFF),
+        onAccentFill = Color(0xFFFFFFFF),
+        tint = Color(0xFF1F5EFF),
+        tintSoft = Color(0x1C1F5EFF),
+        tintRing = Color(0x591F5EFF),
+        accentInverse = Color(0xFFB6C6FF),
+        danger = Color(0xFFC40013),
         onDanger = Color(0xFFFFFFFF),
-        dangerContainer = Color(0xFFF6DCD3),
-        warning = Color(0xFF774B00),
-        warningContainer = Color(0xFFF3E3C2),
-        success = Color(0xFF1F5893),
-        successContainer = Color(0xFFDCE3EA),
-        focusRing = Color(0xFF005F6F),
+        dangerContainer = Color(0xFFFCE9E6),
+        warning = Color(0xFFA84C00),
+        warningContainer = Color(0xFFF9EFE4),
+        success = Color(0xFF2C7438),
+        successContainer = Color(0xFFEEF3E9),
+        focusRing = Color(0xFF1A52E0),
         page = Color(0xFFFBF7EE),
         pageTinted = Color(0xFFFBF7EE),
-        templateLine = Color(0xFFD6C9AD),
-        templateLineTinted = Color(0xFFD6C9AD),
+        templateLine = Color(0xFFE6DCC6),
+        templateLineTinted = Color(0xFFE6DCC6),
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF1A1A1A),
-        lasso = Color(0xFF005F6F),
+        lasso = Color(0xFF1F5EFF),
         answerInk = Color(0xFF1F5FBF),
-        scrim = Color(0x6628231A),
+        scrim = Color(0x470A0E1E),
+        glow = Color(0x5C1F5EFF),
+        ai = Color(0xFF6A4BD8),
+        aiContainer = Color(0xFFF0EBF5),
     )
 
     val hcLight = Colors(
         surface = Color(0xFFFFFFFF),
+        surfaceGrouped = Color(0xFFF2F2F7),
         surfaceRaised = Color(0xFFFFFFFF),
-        surfaceSunken = Color(0xFFEEEEEE),
-        outline = Color(0xFF595959),
-        outlineStrong = Color(0xFF000000),
-        onSurface = Color(0xFF000000),
-        onSurfaceMuted = Color(0xFF2E2E2E),
-        onSurfaceDisabled = Color(0xFF696969),
-        accent = Color(0xFF004753),
+        surfaceSunken = Color(0xFFF2F2F7),
+        outline = Color(0xFF5A5B66),
+        outlineStrong = Color(0xFF45464F),
+        onSurface = Color(0xFF0B0B0F),
+        onSurfaceMuted = Color(0xFF2A2B33),
+        onSurfaceDisabled = Color(0xFF5A5B66),
+        accent = Color(0xFF0039B8),
         onAccent = Color(0xFFFFFFFF),
-        accentContainer = Color(0xFFC9EAEF),
-        onAccentContainer = Color(0xFF00232A),
-        danger = Color(0xFF8A1209),
+        accentContainer = Color(0xFFDCE3FF),
+        onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF0039B8),
+        onAccentFill = Color(0xFFFFFFFF),
+        tint = Color(0xFF0039B8),
+        tintSoft = Color(0x290039B8),
+        tintRing = Color(0xFF0039B8),
+        accentInverse = Color(0xFFC9D6FF),
+        danger = Color(0xFF9A000D),
         onDanger = Color(0xFFFFFFFF),
-        dangerContainer = Color(0xFFFBE3E0),
-        warning = Color(0xFF553300),
-        warningContainer = Color(0xFFFBEFD6),
-        success = Color(0xFF0D3E72),
-        successContainer = Color(0xFFDCE8F6),
-        focusRing = Color(0xFF000000),
+        dangerContainer = Color(0xFFFBE6E8),
+        warning = Color(0xFF7A3700),
+        warningContainer = Color(0xFFF9F1EB),
+        success = Color(0xFF0F5A22),
+        successContainer = Color(0xFFEDF5EF),
+        focusRing = Color(0xFF0039B8),
         page = Color(0xFFFFFFFF),
         pageTinted = Color(0xFFFFFFFF),
         templateLine = Color(0xFF7F9BB6),
         templateLineTinted = Color(0xFF7F9BB6),
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF000000),
-        lasso = Color(0xFF004753),
+        lasso = Color(0xFF0039B8),
         answerInk = Color(0xFF17478F),
         scrim = Color(0x99000000),
+        glow = Color(0x00000000),
+        ai = Color(0xFF4B2FB8),
+        aiContainer = Color(0xFFEAE2FF),
     )
 
     val hcDark = Colors(
-        surface = Color(0xFF000000),
-        surfaceRaised = Color(0xFF0E0E0E),
-        surfaceSunken = Color(0xFF000000),
-        outline = Color(0xFF8A8A8A),
-        outlineStrong = Color(0xFFFFFFFF),
-        onSurface = Color(0xFFFFFFFF),
-        onSurfaceMuted = Color(0xFFD9D9D9),
-        onSurfaceDisabled = Color(0xFF7D7D7D),
-        accent = Color(0xFF8FE3EE),
-        onAccent = Color(0xFF000000),
-        accentContainer = Color(0xFF003A43),
-        onAccentContainer = Color(0xFFE0FAFD),
-        danger = Color(0xFFFFB4A8),
-        onDanger = Color(0xFF000000),
-        dangerContainer = Color(0xFF3A0D07),
-        warning = Color(0xFFFFD27A),
-        warningContainer = Color(0xFF332200),
-        success = Color(0xFFB8D5FF),
-        successContainer = Color(0xFF0C2440),
-        focusRing = Color(0xFFFFFFFF),
+        surface = Color(0xFF121318),
+        surfaceGrouped = Color(0xFF08090C),
+        surfaceRaised = Color(0xFF17191F),
+        surfaceSunken = Color(0xFF22252D),
+        outline = Color(0xFFA9A9B3),
+        outlineStrong = Color(0xFFD0D0DA),
+        onSurface = Color(0xFFF4F5F8),
+        onSurfaceMuted = Color(0xFFF0EFF7),
+        onSurfaceDisabled = Color(0xFFA9A9B3),
+        accent = Color(0xFFC9D6FF),
+        onAccent = Color(0xFF000B2B),
+        accentContainer = Color(0xFF232E47),
+        onAccentContainer = Color(0xFFF0EFF7),
+        accentFill = Color(0xFFB6C6FF),
+        onAccentFill = Color(0xFF000B2B),
+        tint = Color(0xFFB6C6FF),
+        tintSoft = Color(0x38B6C6FF),
+        tintRing = Color(0xFFB6C6FF),
+        accentInverse = Color(0xFF0039B8),
+        danger = Color(0xFFFFB4AB),
+        onDanger = Color(0xFF690005),
+        dangerContainer = Color(0xFF3C262A),
+        warning = Color(0xFFFFD29E),
+        warningContainer = Color(0xFF3C3026),
+        success = Color(0xFF9BE8B3),
+        successContainer = Color(0xFF1F362E),
+        focusRing = Color(0xFFC9D6FF),
         page = Color(0xFFFFFFFF),
         pageTinted = Color(0xFF000000),
         templateLine = Color(0xFF7F9BB6),
         templateLineTinted = Color(0xFF6B767C),
         pageEdgeTinted = Color(0x29FFFFFF),
         inkDisplayCap = Color(0xFFFFFFFF),
-        lasso = Color(0xFF004753),
+        lasso = Color(0xFF0039B8),
         answerInk = Color(0xFF17478F),
         scrim = Color(0xCC000000),
+        glow = Color(0x00000000),
+        ai = Color(0xFFC9BDFF),
+        aiContainer = Color(0xFF3B2C7A),
     )
 
     val eink = Colors(
         surface = Color(0xFFFFFFFF),
+        surfaceGrouped = Color(0xFFFFFFFF),
         surfaceRaised = Color(0xFFFFFFFF),
-        surfaceSunken = Color(0xFFD0D0D0),
-        outline = Color(0xFF000000),
+        surfaceSunken = Color(0xFFEBEBEB),
+        outline = Color(0xFF7A7A7A),
         outlineStrong = Color(0xFF000000),
         onSurface = Color(0xFF000000),
-        onSurfaceMuted = Color(0xFF000000),
+        onSurfaceMuted = Color(0xFF1F1F1F),
         onSurfaceDisabled = Color(0xFF575757),
         accent = Color(0xFF000000),
         onAccent = Color(0xFFFFFFFF),
-        accentContainer = Color(0xFFD0D0D0),
+        accentContainer = Color(0xFFE6E6E6),
         onAccentContainer = Color(0xFF000000),
+        accentFill = Color(0xFF000000),
+        onAccentFill = Color(0xFFFFFFFF),
+        tint = Color(0xFF000000),
+        tintSoft = Color(0xFFE6E6E6),
+        tintRing = Color(0xFF000000),
+        accentInverse = Color(0xFFFFFFFF),
         danger = Color(0xFF000000),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFFFFFF),
         warning = Color(0xFF000000),
         warningContainer = Color(0xFFFFFFFF),
         success = Color(0xFF000000),
-        successContainer = Color(0xFFFFFFFF),
+        successContainer = Color(0xFFE6E6E6),
         focusRing = Color(0xFF000000),
         page = Color(0xFFFFFFFF),
         pageTinted = Color(0xFFFFFFFF),
@@ -238,7 +308,10 @@ object InkTokens {
         inkDisplayCap = Color(0xFF000000),
         lasso = Color(0xFF000000),
         answerInk = Color(0xFF17478F),
-        scrim = Color(0x80000000),
+        scrim = Color(0x33000000),
+        glow = Color(0x00000000),
+        ai = Color(0xFF000000),
+        aiContainer = Color(0xFFE6E6E6),
     )
 
     enum class Theme(val id: String) {
@@ -286,16 +359,22 @@ object InkTokens {
         val s2 = 8.dp
         val s3 = 12.dp
         val s4 = 16.dp
+        val s5 = 20.dp
         val s6 = 24.dp
         val s8 = 32.dp
+        val s10 = 40.dp
         val s12 = 48.dp
     }
 
     object Radius {
-        val s = 6.dp
-        val m = 10.dp
+        val xs = 6.dp
+        val s = 8.dp
+        val m = 12.dp
         val l = 16.dp
+        val card = 20.dp
         val xl = 24.dp
+        val panel = 28.dp
+        val sheet = 34.dp
         val full = 999.dp
     }
 
@@ -304,6 +383,7 @@ object InkTokens {
         val hitTargetEink = 56.dp
         val toolButton = 48.dp
         val toolbarHeight = 56.dp
+        val toolbarHeightCompact = 56.dp
         val tabHeight = 40.dp
         val swatch = 28.dp
         val sidebarWidth = 264.dp
@@ -322,8 +402,8 @@ object InkTokens {
         val mdH1 = 30.sp
         val mdH2 = 24.sp
         val mdH3 = 20.sp
-        val mdBody = 18.sp
-        val mdQuote = 18.sp
+        val mdBody = 19.sp
+        val mdQuote = 19.sp
         val arBody = 18.sp
         val arHeading = 26.sp
         val code = 15.sp
@@ -341,8 +421,8 @@ object InkTokens {
         val mdH1 = 38.sp
         val mdH2 = 32.sp
         val mdH3 = 28.sp
-        val mdBody = 29.sp
-        val mdQuote = 29.sp
+        val mdBody = 30.sp
+        val mdQuote = 30.sp
         val arBody = 36.sp
         val arHeading = 44.sp
         val code = 22.sp
@@ -350,12 +430,12 @@ object InkTokens {
 
     object FontWeights {
         val largeTitle = FontWeight(700)
-        val title = FontWeight(600)
+        val title = FontWeight(700)
         val headline = FontWeight(600)
         val body = FontWeight(400)
-        val callout = FontWeight(500)
-        val subhead = FontWeight(400)
-        val footnote = FontWeight(400)
+        val callout = FontWeight(400)
+        val subhead = FontWeight(500)
+        val footnote = FontWeight(500)
         val caption = FontWeight(500)
         val mdH1 = FontWeight(600)
         val mdH2 = FontWeight(600)
@@ -370,24 +450,36 @@ object InkTokens {
     object Motion {
         /** Durations in milliseconds, for tween(durationMillis = ...). */
         const val short: Int = 120
-        const val medium: Int = 200
-        const val long: Int = 300
-        const val extraLong: Int = 400
-        const val stagger: Int = 30
+        const val medium: Int = 180
+        const val long: Int = 260
+        const val toastRise: Int = 320
+        const val extraLong: Int = 560
+        const val stagger: Int = 40
         const val toastHold: Int = 4000
         const val reduced: Int = 0
+        const val reducedCrossfade: Int = 160
+        const val themeCrossfade: Int = 350
+        const val breathePeriod: Int = 3800
 
-        val easeOut = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-        val easeInOut = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
+        val easeOut = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
+        val easeInOut = CubicBezierEasing(0.45f, 0.0f, 0.2f, 1.0f)
         val easeEmphasized = CubicBezierEasing(0.3f, 0.0f, 0.0f, 1.0f)
-        val easeIn = CubicBezierEasing(0.3f, 0.0f, 1.0f, 1.0f)
+        val easeIn = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
+        val easeLinear = CubicBezierEasing(0.0f, 0.0f, 1.0f, 1.0f)
 
         /** Use with spring(dampingRatio = ..., stiffness = ...). */
         class Spring(val dampingRatio: Float, val stiffness: Float)
 
-        val springSnappy = Spring(dampingRatio = 0.85f, stiffness = 438.6f)
+        val springSnappy = Spring(dampingRatio = 0.78f, stiffness = 438.6f)
         val springSmooth = Spring(dampingRatio = 1.0f, stiffness = 195.0f)
         val springBouncy = Spring(dampingRatio = 0.7f, stiffness = 246.7f)
+        val springQuick = Spring(dampingRatio = 0.85f, stiffness = 1218.5f)
+        val springStandard = Spring(dampingRatio = 1.0f, stiffness = 223.8f)
+        val springEmphasized = Spring(dampingRatio = 1.0f, stiffness = 125.9f)
+        val springSpatialFast = Spring(dampingRatio = 0.9f, stiffness = 1400.0f)
+        val springSpatialDefault = Spring(dampingRatio = 0.9f, stiffness = 700.0f)
+        val springSpatialSlow = Spring(dampingRatio = 0.9f, stiffness = 300.0f)
+        val springEffectsDefault = Spring(dampingRatio = 1.0f, stiffness = 1600.0f)
 
         const val scaleEnter: Float = 0.94f
 
@@ -407,11 +499,12 @@ object InkTokens {
 
         val select = Named(300, easeOut, easeOut, springSnappy)
         val inkChange = Named(short, easeOut, easeOut)
-        val crossfade = Named(short, easeOut, easeOut)
+        val crossfade = Named(medium, easeOut, easeOut)
+        val reducedFade = Named(reducedCrossfade, easeLinear, easeLinear)
         val popover = Named(medium, easeOut, easeIn)
         val disclosure = Named(medium, easeOut, easeOut)
         val bar = Named(medium, easeOut, easeIn)
-        val toast = Named(medium, easeOut, easeIn)
+        val toast = Named(toastRise, easeOut, easeIn)
         val syncStatus = Named(medium, easeOut, easeOut)
         val panel = Named(450, easeOut, easeOut, springSmooth)
         val sheet = Named(450, easeOut, easeOut, springSmooth)
@@ -420,10 +513,33 @@ object InkTokens {
         val rollingCount = Named(300, easeOut, easeOut, springSnappy)
         val reminder = Named(long, easeInOut, easeInOut)
         val openNotebook = Named(extraLong, easeEmphasized, easeEmphasized)
-        val themeSwitch = Named(extraLong, easeInOut, easeInOut)
+        val themeSwitch = Named(themeCrossfade, easeLinear, easeLinear)
         val swipeAction = Named(300, easeOut, easeOut, springSnappy)
         val stickyNote = Named(400, easeOut, easeOut, springBouncy)
         val streak = Named(400, easeOut, easeOut, springBouncy)
         val recentShelf = Named(450, easeOut, easeOut, springSmooth)
+
+        /**
+         * A Lumen motion token: [named] with motion on, [reduced] with Reduce Motion or Remove animations (null:
+         * hold still), [eink] in e-ink mode (null: no animation at all). [loops]: repeats forward and back.
+         */
+        class Token(val named: Named, val loops: Boolean, val reduced: Named?, val eink: Named?) {
+            /** The animation to run, or null when the change shows at once or the loop holds still. */
+            fun forMode(reduced: Boolean, eink: Boolean): Named? = when {
+                eink -> this.eink
+                reduced -> this.reduced
+                else -> named
+            }
+
+            /** The loop of a token that [loops]: [named] forever, forward and back. */
+            fun <T> loopSpec(): InfiniteRepeatableSpec<T> =
+                infiniteRepeatable(tween(named.durationMillis, easing = named.easing), RepeatMode.Reverse)
+        }
+
+        val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, reducedFade, null)
+        val standard = Token(Named(238, easeOut, easeOut, springSpatialDefault), false, reducedFade, null)
+        val emphasized = Token(Named(363, easeOut, easeOut, springSpatialSlow), false, reducedFade, null)
+        val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, reducedFade, null)
+        val breathe = Token(Named(breathePeriod, easeInOut, easeInOut), true, null, null)
     }
 }

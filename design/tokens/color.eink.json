@@ -4,7 +4,12 @@
     "surface": {
       "$type": "color",
       "$value": "#ffffff",
-      "$description": "App background behind lists, the sidebar and the canvas area."
+      "$description": "Background of library content, editors and the chrome of notes, PDFs and notebooks (Lumen bg). On Android the Material 3 surface."
+    },
+    "surface-grouped": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Grouped canvas behind cards: Today, Study, Settings and grouped lists (Lumen bg2, the Android canvas). Cards on it use `surface-raised`."
     },
     "surface-raised": {
       "$type": "color",
@@ -13,12 +18,12 @@
     },
     "surface-sunken": {
       "$type": "color",
-      "$value": "#d0d0d0",
+      "$value": "#ebebeb",
       "$description": "Search fields, segmented control tracks and the page overview background."
     },
     "outline": {
       "$type": "color",
-      "$value": "#000000",
+      "$value": "#7a7a7a",
       "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
     },
     "outline-strong": {
@@ -33,7 +38,7 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#000000",
+      "$value": "#1f1f1f",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
@@ -53,13 +58,43 @@
     },
     "accent-container": {
       "$type": "color",
-      "$value": "#d0d0d0",
+      "$value": "#e6e6e6",
       "$description": "Background of the selected tool, the selected list row and the active tab."
     },
     "on-accent-container": {
       "$type": "color",
       "$value": "#000000",
       "$description": "Text and icons on `accent-container`."
+    },
+    "accent-fill": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Filled accent buttons and the selected navigation pill (Lumen tintFill, Android primary). Text on it uses `on-accent-fill`. `accent` stays the color of accent text, links and selection edges."
+    },
+    "on-accent-fill": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text and icons on an `accent-fill` fill."
+    },
+    "tint": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Selection blue (Lumen tint): the lasso, selected-row and segment indicators, selection handles and the glow. Not for text; accent text uses `accent`."
+    },
+    "tint-soft": {
+      "$type": "color",
+      "$value": "#e6e6e6",
+      "$description": "Soft selection fill behind selected text, rows and items (Lumen tintSoft)."
+    },
+    "tint-ring": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Ring around a selected item or a focused field (Lumen tintRing). Solid in the high-contrast and e-ink themes."
+    },
+    "accent-inverse": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text-only accent actions on an inverse surface, such as Undo on a toast (Material 3 inversePrimary). The toast background is `on-surface`, its text `surface`. E-ink has no color here: it is the toast text color, and the element adds an underline."
     },
     "danger": {
       "$type": "color",
@@ -89,11 +124,11 @@
     "success": {
       "$type": "color",
       "$value": "#000000",
-      "$description": "Confirmation text and icons (synced, saved, imported). Blue rather than green so it never relies on a red/green difference."
+      "$description": "Confirmation text and icons (synced, saved, imported). Lumen green, always with an icon or a word, so it never relies on a red/green difference alone."
     },
     "success-container": {
       "$type": "color",
-      "$value": "#ffffff",
+      "$value": "#e6e6e6",
       "$description": "Background of confirmation banners. Text on it uses `on-surface`."
     },
     "focus-ring": {
@@ -134,7 +169,7 @@
     "lasso": {
       "$type": "color",
       "$value": "#000000",
-      "$description": "Lasso path and selection handles on the canvas."
+      "$description": "Lasso path, selection handles and the selection chips on the canvas: the selection blue (`tint`) where white chip text and the white page keep 4.5:1. In dark the deeper #2E66FF (pages stay white in dark unless set to Tinted) and in high contrast dark #0039B8."
     },
     "answer-ink": {
       "$type": "color",
@@ -143,8 +178,23 @@
     },
     "scrim": {
       "$type": "color",
-      "$value": "rgba(0, 0, 0, 0.50)",
+      "$value": "rgba(0, 0, 0, 0.20)",
       "$description": "Dimmed backdrop behind modal sheets."
+    },
+    "glow": {
+      "$type": "color",
+      "$value": "#00000000",
+      "$description": "The one Lumen light: a soft accent glow behind a hero surface (a hero card, a page header, an empty state) or a live control (recording, syncing, AI working). At most one per screen, never behind reading or writing content. Transparent in the high-contrast and e-ink themes, where the glow is hidden."
+    },
+    "ai": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "The AI label and its icon only, never a gradient or a fill behind content. Always next to the word AI."
+    },
+    "ai-container": {
+      "$type": "color",
+      "$value": "#e6e6e6",
+      "$description": "Background of the AI label chip. Text on it uses `ai` or `on-surface`."
     }
   }
 }

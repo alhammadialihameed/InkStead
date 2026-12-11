@@ -7,7 +7,7 @@ import UIKit
 // (design/motion.md). Every animation in the app goes through here, so the
 // iPad, Android and HarmonyOS apps move with the same durations, curves and
 // springs, and reduced motion applies everywhere: with Reduce Motion on,
-// nothing slides or scales and every change crossfades in duration-short.
+// nothing slides or scales and every change fades in reduced-fade (160 ms, linear).
 // E-ink mode turns animations off altogether (Theme.swift, DisplaySettings).
 
 enum InkMotion {
@@ -19,14 +19,14 @@ enum InkMotion {
     /// E-ink mode: every change shows at once.
     static var isOff: Bool { DisplaySettings.shared.eink }
 
-    /// The animation of a change, or the crossfade with Reduce Motion on.
+    /// The animation of a change, or the Reduce Motion fade.
     static func animation(_ named: Tokens.Motion.Named) -> Animation {
-        isReduced ? Tokens.Motion.crossfade.animation : named.animation
+        isReduced ? Tokens.Motion.reducedFade.animation : named.animation
     }
 
     /// The animation of something leaving for good.
     static func exitAnimation(_ named: Tokens.Motion.Named) -> Animation {
-        isReduced ? Tokens.Motion.crossfade.animation : named.exitAnimation
+        isReduced ? Tokens.Motion.reducedFade.animation : named.exitAnimation
     }
 
     /// Movement that only moves, such as a scroll: none with Reduce Motion.
@@ -35,7 +35,7 @@ enum InkMotion {
     }
 
     /// A UIKit animation with the named tween's duration and curve; at once
-    /// in e-ink mode, a crossfade's length with Reduce Motion.
+    /// in e-ink mode, the Reduce Motion fade's length with Reduce Motion.
     static func animate(
         _ named: Tokens.Motion.Named,
         delay: TimeInterval = 0,
@@ -50,7 +50,7 @@ enum InkMotion {
             }
             return
         }
-        let (duration, curve) = timing(isReduced ? Tokens.Motion.crossfade : named)
+        let (duration, curve) = timing(isReduced ? Tokens.Motion.reducedFade : named)
         let animator = UIViewPropertyAnimator(
             duration: duration,
             controlPoint1: CGPoint(x: curve.x1, y: curve.y1),
