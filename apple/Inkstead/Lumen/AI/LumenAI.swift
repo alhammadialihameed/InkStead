@@ -43,3 +43,49 @@ struct LumenAIMark: View {
         .accessibilityIdentifier("ai.mark")
     }
 }
+
+/// What AI made, on a card of its own (board: the summary and the view on their card, the AI mark first): the mark,
+/// an optional line beside it (where it was made), then the text. Content, so solid, never glass.
+struct LumenAIMadeCard<Content: View>: View {
+    var caption: String?
+    @ViewBuilder let content: Content
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                LumenAIMark()
+                if let caption {
+                    Text(verbatim: caption)
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ai.made.caption")
+                }
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Tokens.Spacing.s4)
+        .lumenCard(radius: 22, padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ai.made")
+    }
+}
+
+/// A heading over a group of the sheet's content (board `sec t-footnote`), in the footnote's muted type.
+struct LumenAISectionTitle: View {
+    let text: Text
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        text
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(colors.onSurfaceMuted)
+            .padding(.horizontal, Tokens.Spacing.s1)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
