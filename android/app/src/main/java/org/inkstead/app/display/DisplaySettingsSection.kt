@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -152,7 +153,12 @@ fun DisplaySettingsSection(
                     .testTag("settingsToolbar"),
             ) {
                 Text(stringResource(R.string.display_toolbar), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Text(placementLabel(display.toolbar.placement), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                val lumenTray = LocalAppSettings.current?.lumen?.notebook == true
+                Text(
+                    if (lumenTray) org.inkstead.app.lumen.notebook.lumenTrayPositionLabel(display.toolbar.placement) else placementLabel(display.toolbar.placement),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = ink.onSurfaceMuted,
+                )
                 Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
             }
         }
@@ -199,8 +205,11 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     InkButton(stringResource(R.string.display_done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("toolbarDone"))
                 }
                 Label(stringResource(R.string.display_position))
-                // M9: a phone keeps the floating tray, so the position would do nothing there.
-                if (org.inkstead.app.ui.currentWidthClass().isCompact) {
+                // Lumen (LumenArea.Notebook): the pen tray's place in the core, one per device class, phones too.
+                if (LocalAppSettings.current?.lumen?.notebook == true) {
+                    org.inkstead.app.lumen.notebook.LumenTrayPositionChoices(display.toolbar.placement)
+                } else if (org.inkstead.app.ui.currentWidthClass().isCompact) {
+                    // M9: a phone keeps the floating tray, so the position would do nothing there.
                     Text(
                         stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
                         style = MaterialTheme.typography.bodyMedium,
