@@ -55,8 +55,12 @@ final class StickyNoteUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "a double tap on the note did not start typing")
         editor.typeText("Bring scales\nand a ruler")
 
-        // Typing ends with a tap on empty paper; the note keeps the text.
-        EditorPage.point(canvas, 0.9, 0.9).tap()
+        // Typing ends with Done over the keyboard (text tool T3, as for a text box); the note keeps the text. A tap on
+        // paper is no end of typing in the spec: on the iOS 26 simulator the software keyboard covers the lower page,
+        // where the tap this test used to make landed on a key.
+        let done = PhoneLibrary.keyboardBarButton(app, "Done")
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "no Done over the keyboard")
+        done.tap()
         let typed = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Sticky note: Bring scales")).firstMatch
         XCTAssertTrue(typed.waitForExistence(timeout: 5),
                       "the note does not hold the typed text: \(note.exists ? note.label : "gone")")

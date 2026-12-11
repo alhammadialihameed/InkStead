@@ -133,6 +133,8 @@ struct LumenNotebookInspector: View {
 /// The inspector's panel on an iPad: the raised surface with its card shadow and 28 pt corners, 16 pt from the
 /// page's edges. A panel of content, so solid, never glass.
 struct LumenInspectorPanel<Content: View>: View {
+    /// Where the panel is on the screen, for the pen tray to stay clear of it.
+    var onFrame: (CGRect?) -> Void = { _ in }
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -140,6 +142,8 @@ struct LumenInspectorPanel<Content: View>: View {
             .frame(width: LumenNotebookInspector.width)
             .frame(maxHeight: .infinity)
             .lumenCard(radius: 28, padding: 0)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onFrame($0) }
+            .onDisappear { onFrame(nil) }
             .padding(Tokens.Spacing.s4)
     }
 }

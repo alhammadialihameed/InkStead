@@ -110,8 +110,9 @@ struct NotebookEditorView: View {
     @State private var isFirstNotebook = false
     /// Lumen (LumenFlags.notebook): the draggable pen tray's place, synced per device class through the core.
     @State private var lumenTray: LumenTrayState?
-    /// Lumen: the inspector (Pen, Page, Info).
+    /// Lumen: the inspector (Pen, Page, Info), and where its panel is on the screen (iPad).
     @State private var showsInspector = false
+    @State private var inspectorFrame: CGRect?
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.isEditorWarmUp) private var isWarmUp
@@ -225,7 +226,7 @@ struct NotebookEditorView: View {
             // Lumen: the inspector as a panel at the right of the page (iPad).
             .overlay(alignment: .trailing) {
                 if lumen, showsInspector, !isCompact, !focused {
-                    LumenInspectorPanel { inspector(isSheet: false) }
+                    LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
                         .transition(.inkSlide(.trailing, Tokens.Motion.panel))
                 }
             }
@@ -747,7 +748,8 @@ struct NotebookEditorView: View {
                     .padding(.bottom, lumenTray?.dock == .top ? Tokens.Spacing.s3 : 0)
             }
             if showsLumenTray, let tray = lumenTray {
-                LumenTrayLayer(model: model, tray: tray, isCompact: isCompact)
+                LumenTrayLayer(model: model, tray: tray, isCompact: isCompact,
+                               inspector: showsInspector && !isCompact ? inspectorFrame : nil)
                     .transition(.inkFade)
             }
         }

@@ -127,6 +127,37 @@ final class LumenNotebookTests: XCTestCase {
         XCTAssertEqual(LumenTrayGrip.startSpeed(velocity: CGSize(width: 500, height: 500), from: from, to: from), 0)
     }
 
+    // MARK: Clear of the inspector
+
+    func testATrayUnderTheInspectorIsDrawnBesideIt() {
+        let area = CGSize(width: 1000, height: 800)
+        // The panel: 340 wide, 16 from the right edge, top to bottom.
+        let panel = CGRect(x: 644, y: 16, width: 340, height: 768)
+        let rail = CGSize(width: 68, height: 500)
+        let right = LumenTrayLayout.centre(of: .right, area: area, tray: rail, margin: 16)
+        // A right rail ends 16 pt before the panel.
+        let dx = LumenTrayLayout.clearing(panel, centre: right, tray: rail, area: area, margin: 16)
+        XCTAssertEqual(right.x + dx + rail.width / 2, panel.minX - 16)
+        // A left rail isn't under it.
+        let left = LumenTrayLayout.centre(of: .left, area: area, tray: rail, margin: 16)
+        XCTAssertEqual(LumenTrayLayout.clearing(panel, centre: left, tray: rail, area: area, margin: 16), 0)
+        // A floating tray under the panel moves left; one too wide for the room left keeps to the far margin.
+        let row = CGSize(width: 300, height: 68)
+        let floating = LumenTrayLayout.centre(of: .floating(x: 0.8, y: 0.5), area: area, tray: row, margin: 16)
+        let fdx = LumenTrayLayout.clearing(panel, centre: floating, tray: row, area: area, margin: 16)
+        XCTAssertEqual(floating.x + fdx + row.width / 2, panel.minX - 16)
+        let wide = CGSize(width: 800, height: 68)
+        let bottom = LumenTrayLayout.centre(of: .bottom, area: area, tray: wide, margin: 16)
+        let wdx = LumenTrayLayout.clearing(panel, centre: bottom, tray: wide, area: area, margin: 16)
+        XCTAssertEqual(bottom.x + wdx - wide.width / 2, 16)
+        // A closed inspector moves nothing.
+        XCTAssertEqual(LumenTrayLayout.clearing(nil, centre: right, tray: rail, area: area, margin: 16), 0)
+        // The panel on the left (the trailing side in Arabic): a left rail moves right.
+        let leftPanel = CGRect(x: 16, y: 16, width: 340, height: 768)
+        let ldx = LumenTrayLayout.clearing(leftPanel, centre: left, tray: rail, area: area, margin: 16)
+        XCTAssertEqual(left.x + ldx - rail.width / 2, leftPanel.maxX + 16)
+    }
+
     // MARK: Inspector
 
     func testTheInspectorHasPenPageAndInfo() {
