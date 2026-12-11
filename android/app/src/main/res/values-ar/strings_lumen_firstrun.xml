@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_fr_eyebrow">مرحبًا بك في Inkstead</string>
+    <string name="lumen_fr_headline_first">ملاحظاتك، بالقلم،</string>
+    <string name="lumen_fr_headline_second">في ملفات عادية.</string>
+    <string name="lumen_fr_place_sub">اختر أين تبدأ مكتبتك. يمكنك تغيير ذلك لاحقًا من الإعدادات.</string>
+</resources>
