@@ -41,40 +41,213 @@ pub const MAX_TOOLBAR_TOOLS: usize = 16;
 /// The synced setting with the eye comfort choices.
 pub const EYE_COMFORT_KEY: &str = "eyeComfort";
 
-/// Where the toolbar sits.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The synced setting with the pen tray position, followed by the device
+/// class: `ui.toolbar.position.tablet` or `ui.toolbar.position.phone`.
+pub const TOOLBAR_POSITION_KEY: &str = "ui.toolbar.position";
+
+/// How close to a canvas edge, in points (dp on Android), a dropped tray
+/// docks to that edge. The apps pass it to [`snap_toolbar`].
+pub const TOOLBAR_SNAP_DISTANCE: f64 = 48.0;
+
+/// Where the pen tray sits (UI-04).
+///
+/// Left and right are physical sides (UI-06): they follow the writing hand and
+/// never mirror in right-to-left languages. A floating tray keeps its
+/// centre as a fraction (0 to 1) of the canvas width and height, so it
+/// keeps its place when the screen rotates or the window changes size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum ToolbarPosition {
     Top,
+    /// Docked at the bottom centre.
+    #[default]
+    Bottom,
     Left,
     Right,
-    /// The pen tray at the bottom centre.
-    #[default]
-    Floating,
+    Floating {
+        x: f64,
+        y: f64,
+    },
 }
 
 impl ToolbarPosition {
+    /// The stored name. A floating tray also stores its `x` and `y`.
     pub fn as_str(self) -> &'static str {
         match self {
             ToolbarPosition::Top => "top",
+            ToolbarPosition::Bottom => "bottom",
             ToolbarPosition::Left => "left",
             ToolbarPosition::Right => "right",
-            ToolbarPosition::Floating => "floating",
+            ToolbarPosition::Floating { .. } => "floating",
         }
     }
 
-    /// The position for a name; unknown names give the floating tray.
+    /// The position for a name alone. `floating` without a place is how
+    /// app versions before the pen tray stored the bottom dock, so it
+    /// gives [`ToolbarPosition::Bottom`]; unknown names do too.
     pub fn parse(name: &str) -> Self {
+        Self::parse_at(name, None, None)
+    }
+
+    /// The position for a name and, for a floating tray, its place. A
+    /// floating tray without a usable place docks at the bottom; a place
+    /// outside 0 to 1 is pulled back onto the canvas.
+    pub fn parse_at(name: &str, x: Option<f64>, y: Option<f64>) -> Self {
         match name {
             "top" => ToolbarPosition::Top,
             "left" => ToolbarPosition::Left,
             "right" => ToolbarPosition::Right,
-            _ => ToolbarPosition::Floating,
+            "floating" => match (x, y) {
+                (Some(x), Some(y)) => ToolbarPosition::floating(x, y),
+                _ => ToolbarPosition::Bottom,
+            },
+            _ => ToolbarPosition::Bottom,
+        }
+    }
+
+    /// A floating tray at `x`, `y` (fractions of the canvas), clamped to
+    /// 0 to 1. Not-a-number gives the bottom dock.
+    pub fn floating(x: f64, y: f64) -> Self {
+        if x.is_finite() && y.is_finite() {
+            ToolbarPosition::Floating {
+                x: x.clamp(0.0, 1.0),
+                y: y.clamp(0.0, 1.0),
+            }
+        } else {
+            ToolbarPosition::Bottom
+        }
+    }
+
+    /// Reads `position` and, for a floating tray, `x` and `y` from a JSON
+    /// object. A missing position gives the bottom dock.
+    fn from_map(map: &Map<String, Value>) -> Self {
+        map.get("position")
+            .and_then(Value::as_str)
+            .map_or(ToolbarPosition::Bottom, |name| {
+                Self::parse_at(
+                    name,
+                    map.get("x").and_then(Value::as_f64),
+                    map.get("y").and_then(Value::as_f64),
+                )
+            })
+    }
+
+    /// Writes `position` and, for a floating tray, `x` and `y` (rounded to
+    /// 1/10000, finer than a point on any screen). App versions before the
+    /// pen tray read any name they don't know, `bottom` included, and a
+    /// bare `floating` as their bottom dock, and ignore `x` and `y`.
+    fn write_into(self, map: &mut Map<String, Value>) {
+        map.insert("position".into(), Value::from(self.as_str()));
+        if let ToolbarPosition::Floating { x, y } = self {
+            let round = |v: f64| (v * 10_000.0).round() / 10_000.0;
+            map.insert("x".into(), json!(round(x)));
+            map.insert("y".into(), json!(round(y)));
+        }
+    }
+
+    /// The JSON kept in the synced setting, such as `{"position":"left"}`
+    /// or `{"position":"floating","x":0.25,"y":0.8}`.
+    pub fn to_json(self) -> String {
+        let mut map = Map::new();
+        self.write_into(&mut map);
+        Value::Object(map).to_string()
+    }
+
+    /// Reads the synced setting. Missing, damaged or unknown values give
+    /// the bottom dock.
+    pub fn parse_json(json: Option<&str>) -> Self {
+        match json.and_then(|j| serde_json::from_str(j).ok()) {
+            Some(Value::Object(map)) => Self::from_map(&map),
+            _ => ToolbarPosition::Bottom,
         }
     }
 }
 
+/// The kind of device a tray position belongs to: phones have less room
+/// than tablets, so each class keeps its own synced position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceClass {
+    Tablet,
+    Phone,
+}
+
+impl DeviceClass {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeviceClass::Tablet => "tablet",
+            DeviceClass::Phone => "phone",
+        }
+    }
+
+    /// The synced setting with this class's tray position.
+    pub fn toolbar_position_key(self) -> String {
+        format!("{TOOLBAR_POSITION_KEY}.{}", self.as_str())
+    }
+}
+
+/// Where a pen tray dragged by the person lands. `drop_x` and `drop_y` are
+/// where it was let go and `tray_width`, `tray_height` its size, all in
+/// canvas points (dp on Android) from the canvas's top-left corner.
+///
+/// Within `snap_distance` of an edge the tray docks to the nearest edge
+/// (on a tie: bottom, then top, left, right). Elsewhere it floats with its
+/// centre at the drop point, moved just enough to stay fully on the canvas.
+/// Any motion is the app's: the core only says where the tray ends up.
+pub fn snap_toolbar(
+    drop_x: f64,
+    drop_y: f64,
+    canvas_width: f64,
+    canvas_height: f64,
+    tray_width: f64,
+    tray_height: f64,
+    snap_distance: f64,
+) -> ToolbarPosition {
+    let usable = |v: f64| v.is_finite() && v > 0.0;
+    if !(usable(canvas_width) && usable(canvas_height))
+        || !(drop_x.is_finite() && drop_y.is_finite())
+    {
+        return ToolbarPosition::Bottom;
+    }
+    let snap = if snap_distance.is_finite() {
+        snap_distance.max(0.0)
+    } else {
+        0.0
+    };
+    let x = drop_x.clamp(0.0, canvas_width);
+    let y = drop_y.clamp(0.0, canvas_height);
+    let edges = [
+        (canvas_height - y, ToolbarPosition::Bottom),
+        (y, ToolbarPosition::Top),
+        (x, ToolbarPosition::Left),
+        (canvas_width - x, ToolbarPosition::Right),
+    ];
+    // `min_by` keeps the first of equal distances, which gives the tie order.
+    if let Some((distance, edge)) = edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0))
+        && distance <= snap
+    {
+        return edge;
+    }
+    // Keeps the whole tray on the canvas; a tray wider (or taller) than
+    // the canvas sits in the middle.
+    let centre = |at: f64, size: f64, room: f64| {
+        let half = if size.is_finite() {
+            size.max(0.0) / 2.0
+        } else {
+            0.0
+        };
+        if half * 2.0 >= room {
+            0.5
+        } else {
+            at.clamp(half, room - half) / room
+        }
+    };
+    ToolbarPosition::floating(
+        centre(x, tray_width, canvas_width),
+        centre(y, tray_height, canvas_height),
+    )
+}
+
 /// The tools on a device's toolbar, in order, and where it sits.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarLayout {
     pub tools: Vec<String>,
     pub position: ToolbarPosition,
@@ -100,7 +273,7 @@ impl ToolbarOffer {
     pub fn default_layout(&self) -> ToolbarLayout {
         self.clean(ToolbarLayout {
             tools: self.defaults.clone(),
-            position: ToolbarPosition::Floating,
+            position: ToolbarPosition::Bottom,
         })
     }
 
@@ -177,20 +350,21 @@ impl ToolbarOffer {
                 .collect(),
             _ => self.defaults.clone(),
         };
-        let position = map
-            .get("position")
-            .and_then(Value::as_str)
-            .map(ToolbarPosition::parse)
-            .unwrap_or_default();
+        let position = ToolbarPosition::from_map(&map);
         self.clean(ToolbarLayout { tools, position })
     }
 }
 
 impl ToolbarLayout {
     /// The JSON the apps store, such as
-    /// `{"v":1,"tools":["ballpoint","eraser","more"],"position":"left"}`.
+    /// `{"v":1,"tools":["ballpoint","eraser","more"],"position":"left"}`;
+    /// a floating tray adds `"x"` and `"y"`.
     pub fn to_json(&self) -> String {
-        json!({ "v": 1, "tools": self.tools, "position": self.position.as_str() }).to_string()
+        let mut map = Map::new();
+        map.insert("v".into(), json!(1));
+        map.insert("tools".into(), json!(self.tools));
+        self.position.write_into(&mut map);
+        Value::Object(map).to_string()
     }
 
     /// Moves the tool at `from` to `to` (both clamped), as a drag does.
@@ -432,7 +606,7 @@ mod tests {
         for json in [None, Some(""), Some("not json"), Some("[1,2]")] {
             let layout = offer.parse(json);
             assert_eq!(layout, offer.default_layout());
-            assert_eq!(layout.position, ToolbarPosition::Floating);
+            assert_eq!(layout.position, ToolbarPosition::Bottom);
             assert_eq!(tools(&layout).last(), Some(&"more"));
         }
     }
@@ -452,11 +626,225 @@ mod tests {
         assert_eq!(offer.parse(Some(&json)), layout);
         for position in [
             ToolbarPosition::Top,
+            ToolbarPosition::Bottom,
             ToolbarPosition::Left,
             ToolbarPosition::Right,
-            ToolbarPosition::Floating,
         ] {
             assert_eq!(ToolbarPosition::parse(position.as_str()), position);
+        }
+        let floating = ToolbarLayout {
+            position: ToolbarPosition::Floating { x: 0.25, y: 0.8 },
+            ..layout
+        };
+        let json = floating.to_json();
+        assert_eq!(
+            json,
+            r#"{"v":1,"tools":["text","eraser","more"],"position":"floating","x":0.25,"y":0.8}"#
+        );
+        assert_eq!(offer.parse(Some(&json)), floating);
+    }
+
+    /// How app versions before the pen tray read the position: the code
+    /// they ship, kept here so the stored JSON stays readable to them.
+    fn old_app_position(json: &str) -> &'static str {
+        let map: Map<String, Value> = serde_json::from_str(json).unwrap();
+        match map.get("position").and_then(Value::as_str) {
+            Some("top") => "top",
+            Some("left") => "left",
+            Some("right") => "right",
+            // Their bottom-centre tray.
+            _ => "floating",
+        }
+    }
+
+    #[test]
+    fn layouts_from_older_apps_dock_at_the_bottom() {
+        let offer = offer();
+        let old = r#"{"v":1,"tools":["ballpoint","more"],"position":"floating"}"#;
+        assert_eq!(offer.parse(Some(old)).position, ToolbarPosition::Bottom);
+        for (old, new) in [
+            ("top", ToolbarPosition::Top),
+            ("left", ToolbarPosition::Left),
+            ("right", ToolbarPosition::Right),
+        ] {
+            let json = format!(r#"{{"v":1,"tools":["ballpoint"],"position":"{old}"}}"#);
+            assert_eq!(offer.parse(Some(&json)).position, new);
+        }
+        // A floating tray with a broken place docks at the bottom too.
+        for json in [
+            r#"{"position":"floating","x":0.5}"#,
+            r#"{"position":"floating","x":"left","y":0.5}"#,
+        ] {
+            assert_eq!(offer.parse(Some(json)).position, ToolbarPosition::Bottom);
+        }
+        // A place off the canvas is pulled back onto it.
+        assert_eq!(
+            offer
+                .parse(Some(r#"{"position":"floating","x":-2,"y":1.5}"#))
+                .position,
+            ToolbarPosition::Floating { x: 0.0, y: 1.0 }
+        );
+    }
+
+    #[test]
+    fn older_apps_read_new_positions_as_a_known_place() {
+        let layout = |position| {
+            ToolbarLayout {
+                tools: vec!["ballpoint".into(), "more".into()],
+                position,
+            }
+            .to_json()
+        };
+        // The bottom dock and a floating tray both read as the old
+        // bottom-centre tray; the docked sides keep their names.
+        assert_eq!(
+            old_app_position(&layout(ToolbarPosition::Bottom)),
+            "floating"
+        );
+        assert_eq!(
+            old_app_position(&layout(ToolbarPosition::Floating { x: 0.1, y: 0.2 })),
+            "floating"
+        );
+        assert_eq!(old_app_position(&layout(ToolbarPosition::Top)), "top");
+        assert_eq!(old_app_position(&layout(ToolbarPosition::Left)), "left");
+        assert_eq!(old_app_position(&layout(ToolbarPosition::Right)), "right");
+        // The tools stay where older apps look for them.
+        let map: Map<String, Value> =
+            serde_json::from_str(&layout(ToolbarPosition::Bottom)).unwrap();
+        assert_eq!(map["tools"], json!(["ballpoint", "more"]));
+    }
+
+    #[test]
+    fn the_synced_position_round_trips_and_falls_back_to_bottom() {
+        for position in [
+            ToolbarPosition::Top,
+            ToolbarPosition::Bottom,
+            ToolbarPosition::Left,
+            ToolbarPosition::Right,
+            ToolbarPosition::Floating { x: 0.3333, y: 0.9 },
+        ] {
+            assert_eq!(
+                ToolbarPosition::parse_json(Some(&position.to_json())),
+                position
+            );
+        }
+        assert_eq!(ToolbarPosition::Left.to_json(), r#"{"position":"left"}"#);
+        // A position from a newer app, damaged JSON or nothing: bottom.
+        for json in [
+            None,
+            Some("{broken"),
+            Some(r#""left""#),
+            Some(r#"{"position":"diagonal","angle":45}"#),
+            Some(r#"{"position":"floating"}"#),
+        ] {
+            assert_eq!(ToolbarPosition::parse_json(json), ToolbarPosition::Bottom);
+        }
+        // Not-a-number never reaches the apps.
+        assert_eq!(
+            ToolbarPosition::floating(f64::NAN, 0.5),
+            ToolbarPosition::Bottom
+        );
+        assert_eq!(
+            DeviceClass::Tablet.toolbar_position_key(),
+            "ui.toolbar.position.tablet"
+        );
+        assert_eq!(
+            DeviceClass::Phone.toolbar_position_key(),
+            "ui.toolbar.position.phone"
+        );
+    }
+
+    #[test]
+    fn the_tray_position_is_kept_per_device_class() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::Library::open(dir.path()).unwrap();
+        assert_eq!(lib.toolbar_position(DeviceClass::Tablet).unwrap(), None);
+        let floating = ToolbarPosition::Floating { x: 0.75, y: 0.25 };
+        lib.set_toolbar_position(DeviceClass::Tablet, floating)
+            .unwrap();
+        lib.set_toolbar_position(DeviceClass::Phone, ToolbarPosition::Top)
+            .unwrap();
+        drop(lib);
+        let lib = crate::Library::open(dir.path()).unwrap();
+        assert_eq!(
+            lib.toolbar_position(DeviceClass::Tablet).unwrap(),
+            Some(floating)
+        );
+        assert_eq!(
+            lib.toolbar_position(DeviceClass::Phone).unwrap(),
+            Some(ToolbarPosition::Top)
+        );
+        lib.set_setting("ui.toolbar.position.phone", r#"{"position":"wall"}"#)
+            .unwrap();
+        assert_eq!(
+            lib.toolbar_position(DeviceClass::Phone).unwrap(),
+            Some(ToolbarPosition::Bottom)
+        );
+    }
+
+    const W: f64 = 1000.0;
+    const H: f64 = 800.0;
+
+    fn snap(x: f64, y: f64) -> ToolbarPosition {
+        snap_toolbar(x, y, W, H, 300.0, 60.0, TOOLBAR_SNAP_DISTANCE)
+    }
+
+    #[test]
+    fn a_tray_dropped_near_an_edge_docks_there() {
+        assert_eq!(snap(500.0, 790.0), ToolbarPosition::Bottom);
+        assert_eq!(snap(500.0, H - 48.0), ToolbarPosition::Bottom);
+        assert_eq!(snap(500.0, 10.0), ToolbarPosition::Top);
+        assert_eq!(snap(20.0, 400.0), ToolbarPosition::Left);
+        assert_eq!(snap(990.0, 400.0), ToolbarPosition::Right);
+        // In a corner the nearer edge wins; a tie goes to the bottom.
+        assert_eq!(snap(5.0, 780.0), ToolbarPosition::Left);
+        assert_eq!(snap(20.0, 780.0), ToolbarPosition::Bottom);
+        // Past the canvas counts as at its edge.
+        assert_eq!(snap(-50.0, 400.0), ToolbarPosition::Left);
+        assert_eq!(snap(500.0, 5000.0), ToolbarPosition::Bottom);
+        // The distance comes from the app, in its own units.
+        assert_eq!(
+            snap_toolbar(500.0, 700.0, W, H, 300.0, 60.0, 120.0),
+            ToolbarPosition::Bottom
+        );
+    }
+
+    #[test]
+    fn a_tray_dropped_elsewhere_floats_on_the_canvas() {
+        assert_eq!(
+            snap(500.0, 400.0),
+            ToolbarPosition::Floating { x: 0.5, y: 0.5 }
+        );
+        assert_eq!(
+            snap(250.0, 600.0),
+            ToolbarPosition::Floating { x: 0.25, y: 0.75 }
+        );
+        // Not far enough from the left edge for half the tray: moved in
+        // until the whole tray is on the canvas.
+        assert_eq!(
+            snap(60.0, 400.0),
+            ToolbarPosition::Floating { x: 0.15, y: 0.5 }
+        );
+        assert_eq!(
+            snap(940.0, 400.0),
+            ToolbarPosition::Floating { x: 0.85, y: 0.5 }
+        );
+        // A tray wider than the canvas sits in the middle.
+        assert_eq!(
+            snap_toolbar(200.0, 400.0, 250.0, H, 300.0, 60.0, 48.0),
+            ToolbarPosition::Floating { x: 0.5, y: 0.5 }
+        );
+        // Without a canvas or a drop point the tray docks at the bottom.
+        for (x, y, w, h) in [
+            (10.0, 10.0, 0.0, H),
+            (10.0, 10.0, W, f64::NAN),
+            (f64::NAN, 10.0, W, H),
+            (10.0, f64::INFINITY, W, H),
+        ] {
+            assert_eq!(
+                snap_toolbar(x, y, w, h, 300.0, 60.0, 48.0),
+                ToolbarPosition::Bottom
+            );
         }
     }
 
@@ -468,7 +856,7 @@ mod tests {
         ));
         // Measure is a real tool but this app doesn't have it.
         assert_eq!(tools(&layout), ["laser", "ballpoint", "more"]);
-        assert_eq!(layout.position, ToolbarPosition::Floating);
+        assert_eq!(layout.position, ToolbarPosition::Bottom);
     }
 
     #[test]

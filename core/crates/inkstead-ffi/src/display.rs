@@ -1,19 +1,71 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The custom toolbar, eye comfort and e-ink mode (M9). The toolbar
-//! layout is stored by the app on its own device; eye comfort is a synced
-//! setting.
+//! layout is stored by the app on its own device; the pen tray position
+//! (per device class) and eye comfort are synced settings.
 
 use inkstead_core::display;
 
 use crate::{InkLibrary, InksteadError};
 
-/// The tools on a device's toolbar, in order. `position` is `top`, `left`,
-/// `right` or `floating`.
+/// Where the pen tray sits (UI-04). Left and right are physical sides and
+/// never mirror in right-to-left languages. A floating tray's `x` and `y`
+/// are its centre as a fraction (0 to 1) of the canvas width and height.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Enum)]
+pub enum ToolbarPosition {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Floating { x: f64, y: f64 },
+}
+
+/// The kind of device a synced tray position belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum DeviceClass {
+    Tablet,
+    Phone,
+}
+
+/// The tools on a device's toolbar, in order, and where the tray sits.
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ToolbarLayout {
     pub tools: Vec<String>,
-    pub position: String,
+    pub position: ToolbarPosition,
+}
+
+impl From<display::ToolbarPosition> for ToolbarPosition {
+    fn from(p: display::ToolbarPosition) -> Self {
+        match p {
+            display::ToolbarPosition::Top => ToolbarPosition::Top,
+            display::ToolbarPosition::Bottom => ToolbarPosition::Bottom,
+            display::ToolbarPosition::Left => ToolbarPosition::Left,
+            display::ToolbarPosition::Right => ToolbarPosition::Right,
+            display::ToolbarPosition::Floating { x, y } => ToolbarPosition::Floating { x, y },
+        }
+    }
+}
+
+impl ToolbarPosition {
+    fn core(self) -> display::ToolbarPosition {
+        match self {
+            ToolbarPosition::Top => display::ToolbarPosition::Top,
+            ToolbarPosition::Bottom => display::ToolbarPosition::Bottom,
+            ToolbarPosition::Left => display::ToolbarPosition::Left,
+            ToolbarPosition::Right => display::ToolbarPosition::Right,
+            // Clamped to the canvas; not-a-number docks at the bottom.
+            ToolbarPosition::Floating { x, y } => display::ToolbarPosition::floating(x, y),
+        }
+    }
+}
+
+impl DeviceClass {
+    fn core(self) -> display::DeviceClass {
+        match self {
+            DeviceClass::Tablet => display::DeviceClass::Tablet,
+            DeviceClass::Phone => display::DeviceClass::Phone,
+        }
+    }
 }
 
 /// The tools an app has, starts with, and cannot take off.
@@ -58,7 +110,7 @@ impl From<display::ToolbarLayout> for ToolbarLayout {
     fn from(l: display::ToolbarLayout) -> Self {
         ToolbarLayout {
             tools: l.tools,
-            position: l.position.as_str().to_owned(),
+            position: l.position.into(),
         }
     }
 }
@@ -67,7 +119,7 @@ impl ToolbarLayout {
     fn core(&self) -> display::ToolbarLayout {
         display::ToolbarLayout {
             tools: self.tools.clone(),
-            position: display::ToolbarPosition::parse(&self.position),
+            position: self.position.core(),
         }
     }
 }
@@ -134,6 +186,38 @@ pub fn toolbar_layout_move(layout: ToolbarLayout, from: u32, to: u32) -> Toolbar
     layout.core().moved(from as usize, to as usize).into()
 }
 
+/// Where a dragged pen tray lands when let go at `drop_x`, `drop_y`: docked
+/// to the nearest canvas edge within `snap_distance`, otherwise floating
+/// with the whole tray on the canvas. All values are canvas points (dp on
+/// Android) from the top-left corner; the app animates the move.
+#[uniffi::export]
+pub fn toolbar_snap(
+    drop_x: f64,
+    drop_y: f64,
+    canvas_width: f64,
+    canvas_height: f64,
+    tray_width: f64,
+    tray_height: f64,
+    snap_distance: f64,
+) -> ToolbarPosition {
+    display::snap_toolbar(
+        drop_x,
+        drop_y,
+        canvas_width,
+        canvas_height,
+        tray_width,
+        tray_height,
+        snap_distance,
+    )
+    .into()
+}
+
+/// The distance in points (dp) within which a dropped tray docks, 48.
+#[uniffi::export]
+pub fn toolbar_snap_distance() -> f64 {
+    display::TOOLBAR_SNAP_DISTANCE
+}
+
 /// Reads the synced value; missing or damaged JSON gives the default (off).
 #[uniffi::export]
 pub fn eye_comfort_parse(json: Option<String>) -> EyeComfort {
@@ -185,6 +269,30 @@ impl InkLibrary {
 
     pub fn set_eye_comfort(&self, comfort: EyeComfort) -> Result<(), InksteadError> {
         Ok(self.inner.set_eye_comfort(&comfort.core())?)
+    }
+
+    /// Where the pen tray sits on this class of device, from the synced
+    /// settings; `None` until it was moved on a device of this class (show
+    /// the bottom dock, or carry over the layout's own position).
+    pub fn toolbar_position(
+        &self,
+        device_class: DeviceClass,
+    ) -> Result<Option<ToolbarPosition>, InksteadError> {
+        Ok(self
+            .inner
+            .toolbar_position(device_class.core())?
+            .map(Into::into))
+    }
+
+    /// Stores where the pen tray sits for every device of this class.
+    pub fn set_toolbar_position(
+        &self,
+        device_class: DeviceClass,
+        position: ToolbarPosition,
+    ) -> Result<(), InksteadError> {
+        Ok(self
+            .inner
+            .set_toolbar_position(device_class.core(), position.core())?)
     }
 }
 
@@ -247,10 +355,10 @@ mod tests {
     fn toolbar_layout_round_trips() {
         let layout = toolbar_layout_default(offer());
         assert_eq!(layout.tools, ["ballpoint", "eraser", "more"]);
-        assert_eq!(layout.position, "floating");
+        assert_eq!(layout.position, ToolbarPosition::Bottom);
         let moved = toolbar_layout_move(
             ToolbarLayout {
-                position: "right".into(),
+                position: ToolbarPosition::Floating { x: 0.2, y: 0.6 },
                 ..layout
             },
             0,
@@ -260,6 +368,48 @@ mod tests {
         assert_eq!(back, moved);
         assert_eq!(back.tools, ["eraser", "ballpoint", "more"]);
         assert!(toolbar_tools().contains(&"lasso".to_owned()));
+        // A layout stored by an app before the pen tray.
+        let old = r#"{"v":1,"tools":["eraser"],"position":"floating"}"#;
+        assert_eq!(
+            toolbar_layout_parse(Some(old.into()), offer()).position,
+            ToolbarPosition::Bottom
+        );
+        // A place off the canvas is pulled back onto it.
+        let off = toolbar_layout_clean(
+            ToolbarLayout {
+                tools: vec!["eraser".into()],
+                position: ToolbarPosition::Floating {
+                    x: 3.0,
+                    y: f64::NAN,
+                },
+            },
+            offer(),
+        );
+        assert_eq!(off.position, ToolbarPosition::Bottom);
+    }
+
+    #[test]
+    fn the_tray_snaps_and_its_position_syncs_per_device_class() {
+        let d = toolbar_snap_distance();
+        assert_eq!(d, 48.0);
+        assert_eq!(
+            toolbar_snap(500.0, 20.0, 1000.0, 800.0, 300.0, 60.0, d),
+            ToolbarPosition::Top
+        );
+        assert_eq!(
+            toolbar_snap(500.0, 400.0, 1000.0, 800.0, 300.0, 60.0, d),
+            ToolbarPosition::Floating { x: 0.5, y: 0.5 }
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        assert_eq!(lib.toolbar_position(DeviceClass::Phone).unwrap(), None);
+        lib.set_toolbar_position(DeviceClass::Phone, ToolbarPosition::Left)
+            .unwrap();
+        assert_eq!(
+            lib.toolbar_position(DeviceClass::Phone).unwrap(),
+            Some(ToolbarPosition::Left)
+        );
+        assert_eq!(lib.toolbar_position(DeviceClass::Tablet).unwrap(), None);
     }
 
     #[test]
