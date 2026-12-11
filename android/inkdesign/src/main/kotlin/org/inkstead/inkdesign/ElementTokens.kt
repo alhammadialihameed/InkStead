@@ -18,13 +18,13 @@ object AddPageOptionsTokens {
     fun ring(c: InkTokens.Colors): Color = c.accent
     fun track(c: InkTokens.Colors): Color = c.surfaceSunken
     fun segmentFill(c: InkTokens.Colors): Color = c.surfaceRaised
-    fun switchOn(c: InkTokens.Colors): Color = c.accent
-    fun knob(c: InkTokens.Colors): Color = c.onAccent
+    fun switchOn(c: InkTokens.Colors): Color = c.accentFill
+    fun knob(c: InkTokens.Colors): Color = c.onAccentFill
     fun tilePage(c: InkTokens.Colors): Color = c.page
     fun tileLine(c: InkTokens.Colors): Color = c.templateLine
     fun import(c: InkTokens.Colors): Color = c.accent
-    fun button(c: InkTokens.Colors): Color = c.accent
-    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun button(c: InkTokens.Colors): Color = c.accentFill
+    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
@@ -37,8 +37,8 @@ object AppLockTokens {
     fun icon(c: InkTokens.Colors): Color = c.onSurface
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun text(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun unlockFill(c: InkTokens.Colors): Color = c.accent
-    fun unlockLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun unlockFill(c: InkTokens.Colors): Color = c.accentFill
+    fun unlockLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun quiet(c: InkTokens.Colors): Color = c.accent
     fun failedTile(c: InkTokens.Colors): Color = c.dangerContainer
     fun failedIcon(c: InkTokens.Colors): Color = c.danger
@@ -64,14 +64,14 @@ object AskCardTokens {
     fun fieldEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun placeholder(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun value(c: InkTokens.Colors): Color = c.onSurface
-    fun send(c: InkTokens.Colors): Color = c.accent
-    fun sendIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun send(c: InkTokens.Colors): Color = c.accentFill
+    fun sendIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun meta(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun answer(c: InkTokens.Colors): Color = c.onSurface
     fun caret(c: InkTokens.Colors): Color = c.accent
     fun source(c: InkTokens.Colors): Color = c.accent
-    fun primary(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primary(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun action(c: InkTokens.Colors): Color = c.accent
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun sendDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -89,8 +89,8 @@ object AssistantMessagesTokens {
     fun meta(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun source(c: InkTokens.Colors): Color = c.accent
     fun sourceFill(c: InkTokens.Colors): Color = c.accentContainer
-    fun play(c: InkTokens.Colors): Color = c.accent
-    fun playIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun play(c: InkTokens.Colors): Color = c.accentFill
+    fun playIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun wave(c: InkTokens.Colors): Color = c.outlineStrong
     fun played(c: InkTokens.Colors): Color = c.accent
     fun photoEdge(c: InkTokens.Colors): Color = c.outline
@@ -108,13 +108,13 @@ object AudioPlayerTokens {
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun icon(c: InkTokens.Colors): Color = c.onSurface
-    fun play(c: InkTokens.Colors): Color = c.accent
-    fun playIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun play(c: InkTokens.Colors): Color = c.accentFill
+    fun playIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun played(c: InkTokens.Colors): Color = c.accent
     fun wave(c: InkTokens.Colors): Color = c.outlineStrong
     fun head(c: InkTokens.Colors): Color = c.onSurface
-    fun mark(c: InkTokens.Colors): Color = c.accent
-    fun markNumber(c: InkTokens.Colors): Color = c.onAccent
+    fun mark(c: InkTokens.Colors): Color = c.accentFill
+    fun markNumber(c: InkTokens.Colors): Color = c.onAccentFill
     fun time(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun speedEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun progress(c: InkTokens.Colors): Color = c.accent
@@ -168,8 +168,8 @@ object BacklinksTokens {
 
 /** Badge (group 3). */
 object BadgeTokens {
-    fun countFill(c: InkTokens.Colors): Color = c.accent
-    fun countText(c: InkTokens.Colors): Color = c.onAccent
+    fun countFill(c: InkTokens.Colors): Color = c.accentFill
+    fun countText(c: InkTokens.Colors): Color = c.onAccentFill
     fun neutralFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun neutralText(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun newFill(c: InkTokens.Colors): Color = c.accentContainer
@@ -200,8 +200,8 @@ object BannerTokens {
 
 /** Button (group 1). */
 object ButtonTokens {
-    fun primaryFill(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primaryFill(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun secondaryFill(c: InkTokens.Colors): Color = c.surfaceRaised
     fun secondaryEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun secondaryLabel(c: InkTokens.Colors): Color = c.onSurface
@@ -224,10 +224,10 @@ object CalendarTokens {
     fun day(c: InkTokens.Colors): Color = c.onSurface
     fun todayRing(c: InkTokens.Colors): Color = c.accent
     fun todayLabel(c: InkTokens.Colors): Color = c.accent
-    fun chosenFill(c: InkTokens.Colors): Color = c.accent
-    fun chosenLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun chosenFill(c: InkTokens.Colors): Color = c.accentFill
+    fun chosenLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun dot(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun dotChosen(c: InkTokens.Colors): Color = c.onAccent
+    fun dotChosen(c: InkTokens.Colors): Color = c.onAccentFill
     fun hoverFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun entry(c: InkTokens.Colors): Color = c.onSurface
     fun entryEdge(c: InkTokens.Colors): Color = c.accent
@@ -247,14 +247,14 @@ object CameraControlsTokens {
     fun label(c: InkTokens.Colors): Color = c.onSurface
     fun line(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun warning(c: InkTokens.Colors): Color = c.warning
-    fun toolOn(c: InkTokens.Colors): Color = c.accent
-    fun toolOnIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun toolOn(c: InkTokens.Colors): Color = c.accentFill
+    fun toolOnIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun shutter(c: InkTokens.Colors): Color = c.onSurface
     fun thumbEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun countFill(c: InkTokens.Colors): Color = c.accent
-    fun countLabel(c: InkTokens.Colors): Color = c.onAccent
-    fun saveFill(c: InkTokens.Colors): Color = c.accent
-    fun saveLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun countFill(c: InkTokens.Colors): Color = c.accentFill
+    fun countLabel(c: InkTokens.Colors): Color = c.onAccentFill
+    fun saveFill(c: InkTokens.Colors): Color = c.accentFill
+    fun saveLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun menu(c: InkTokens.Colors): Color = c.surfaceRaised
     fun menuEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun check(c: InkTokens.Colors): Color = c.accent
@@ -264,8 +264,8 @@ object CameraControlsTokens {
 
 /** Card mark (group 7). */
 object CardMarkTokens {
-    fun fill(c: InkTokens.Colors): Color = c.accent
-    fun icon(c: InkTokens.Colors): Color = c.onAccent
+    fun fill(c: InkTokens.Colors): Color = c.accentFill
+    fun icon(c: InkTokens.Colors): Color = c.onAccentFill
     fun fillUntinted(c: InkTokens.Colors): Color = c.lasso
     fun iconUntinted(c: InkTokens.Colors): Color = c.page
     fun ring(c: InkTokens.Colors): Color = c.accent
@@ -290,8 +290,8 @@ object CardTokens {
     fun icon(c: InkTokens.Colors): Color = c.accent
     fun status(c: InkTokens.Colors): Color = c.success
     fun action(c: InkTokens.Colors): Color = c.accent
-    fun button(c: InkTokens.Colors): Color = c.accent
-    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun button(c: InkTokens.Colors): Color = c.accentFill
+    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun new(c: InkTokens.Colors): Color = c.accent
     fun learning(c: InkTokens.Colors): Color = c.warning
     fun due(c: InkTokens.Colors): Color = c.success
@@ -304,8 +304,8 @@ object CardTokens {
 /** Checkbox (group 1). */
 object CheckboxTokens {
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun boxOn(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun boxOn(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun mark(c: InkTokens.Colors): Color = c.accent
     fun label(c: InkTokens.Colors): Color = c.onSurface
     fun labelDone(c: InkTokens.Colors): Color = c.onSurfaceMuted
@@ -329,8 +329,8 @@ object ChoiceCardTokens {
     fun selectedMark(c: InkTokens.Colors): Color = c.accent
     fun markCheck(c: InkTokens.Colors): Color = c.onAccent
     fun selectedTitle(c: InkTokens.Colors): Color = c.onAccentContainer
-    fun badgeFill(c: InkTokens.Colors): Color = c.accent
-    fun badgeLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun badgeFill(c: InkTokens.Colors): Color = c.accentFill
+    fun badgeLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun pillFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun pillLabel(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun previewPage(c: InkTokens.Colors): Color = c.page
@@ -384,10 +384,10 @@ object ComposerTokens {
     fun placeholder(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun value(c: InkTokens.Colors): Color = c.onSurface
     fun mic(c: InkTokens.Colors): Color = c.onSurface
-    fun sendFill(c: InkTokens.Colors): Color = c.accent
-    fun sendIcon(c: InkTokens.Colors): Color = c.onAccent
-    fun recordFill(c: InkTokens.Colors): Color = c.accent
-    fun recordIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun sendFill(c: InkTokens.Colors): Color = c.accentFill
+    fun sendIcon(c: InkTokens.Colors): Color = c.onAccentFill
+    fun recordFill(c: InkTokens.Colors): Color = c.accentFill
+    fun recordIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun recordDot(c: InkTokens.Colors): Color = c.danger
     fun time(c: InkTokens.Colors): Color = c.onSurface
     fun hint(c: InkTokens.Colors): Color = c.onSurfaceMuted
@@ -423,13 +423,13 @@ object ConsentSheetTokens {
     fun text(c: InkTokens.Colors): Color = c.onSurface
     fun small(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun action(c: InkTokens.Colors): Color = c.accent
-    fun primaryFill(c: InkTokens.Colors): Color = c.accent
-    fun primaryText(c: InkTokens.Colors): Color = c.onAccent
+    fun primaryFill(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryText(c: InkTokens.Colors): Color = c.onAccentFill
     fun dangerFill(c: InkTokens.Colors): Color = c.danger
     fun dangerText(c: InkTokens.Colors): Color = c.onDanger
     fun tickEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun tickFill(c: InkTokens.Colors): Color = c.accent
-    fun tickCheck(c: InkTokens.Colors): Color = c.onAccent
+    fun tickFill(c: InkTokens.Colors): Color = c.accentFill
+    fun tickCheck(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledText(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
@@ -495,8 +495,8 @@ object CropHandlesTokens {
     fun line(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun warning(c: InkTokens.Colors): Color = c.warning
     fun action(c: InkTokens.Colors): Color = c.accent
-    fun doneFill(c: InkTokens.Colors): Color = c.accent
-    fun doneLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun doneFill(c: InkTokens.Colors): Color = c.accentFill
+    fun doneLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun ratio(c: InkTokens.Colors): Color = c.onSurface
     fun ratioFill(c: InkTokens.Colors): Color = c.accentContainer
     fun ratioEdge(c: InkTokens.Colors): Color = c.accent
@@ -623,8 +623,8 @@ object EditorBlocksTokens {
     fun quoteBar(c: InkTokens.Colors): Color = c.outlineStrong
     fun quoteText(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun box(c: InkTokens.Colors): Color = c.outlineStrong
-    fun boxOn(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun boxOn(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun doneText(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun codeFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun code(c: InkTokens.Colors): Color = c.onSurface
@@ -658,8 +658,8 @@ object EmptyStateTokens {
     fun stroke(c: InkTokens.Colors): Color = c.accent
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun text(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun primaryFill(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primaryFill(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun quietLabel(c: InkTokens.Colors): Color = c.accent
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledLabel(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -769,8 +769,8 @@ object FlashcardTokens {
     fun fieldLabel(c: InkTokens.Colors): Color = c.onSurface
     fun placeholder(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun side(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun addFill(c: InkTokens.Colors): Color = c.accent
-    fun addLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun addFill(c: InkTokens.Colors): Color = c.accentFill
+    fun addLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledLabel(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun typeFill(c: InkTokens.Colors): Color = c.surfaceRaised
@@ -1024,8 +1024,8 @@ object ListMenuTokens {
     fun count(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun tick(c: InkTokens.Colors): Color = c.accent
     fun box(c: InkTokens.Colors): Color = c.outlineStrong
-    fun boxOn(c: InkTokens.Colors): Color = c.accent
-    fun boxCheck(c: InkTokens.Colors): Color = c.onAccent
+    fun boxOn(c: InkTokens.Colors): Color = c.accentFill
+    fun boxCheck(c: InkTokens.Colors): Color = c.onAccentFill
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun separator(c: InkTokens.Colors): Color = c.outline
     fun danger(c: InkTokens.Colors): Color = c.danger
@@ -1114,8 +1114,8 @@ object LocalGraphTokens {
     fun cardEdge(c: InkTokens.Colors): Color = c.outline
     fun cardTitle(c: InkTokens.Colors): Color = c.onSurface
     fun cardMeta(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun open(c: InkTokens.Colors): Color = c.accent
-    fun openLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun open(c: InkTokens.Colors): Color = c.accentFill
+    fun openLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun legend(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun legendMark(c: InkTokens.Colors): Color = c.outlineStrong
     fun depthEdge(c: InkTokens.Colors): Color = c.accent
@@ -1156,8 +1156,8 @@ object NoteInfoTokens {
     fun value(c: InkTokens.Colors): Color = c.onSurface
     fun tagEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun box(c: InkTokens.Colors): Color = c.outlineStrong
-    fun boxOn(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun boxOn(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun link(c: InkTokens.Colors): Color = c.accent
     fun divider(c: InkTokens.Colors): Color = c.outline
     fun action(c: InkTokens.Colors): Color = c.accent
@@ -1185,8 +1185,8 @@ object NoteViewsPanelTokens {
     fun source(c: InkTokens.Colors): Color = c.accent
     fun sourceFill(c: InkTokens.Colors): Color = c.accentContainer
     fun checkEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun check(c: InkTokens.Colors): Color = c.accent
-    fun checkIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun check(c: InkTokens.Colors): Color = c.accentFill
+    fun checkIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun rule(c: InkTokens.Colors): Color = c.outline
     fun node(c: InkTokens.Colors): Color = c.surfaceSunken
     fun nodeEdge(c: InkTokens.Colors): Color = c.outlineStrong
@@ -1198,8 +1198,8 @@ object NoteViewsPanelTokens {
     fun field(c: InkTokens.Colors): Color = c.surfaceSunken
     fun fieldEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun placeholder(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun primary(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primary(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun action(c: InkTokens.Colors): Color = c.accent
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -1221,8 +1221,8 @@ object NotebookTileTokens {
     fun kind(c: InkTokens.Colors): Color = c.onSurface
     fun badgeFill(c: InkTokens.Colors): Color = c.surfaceRaised
     fun badge(c: InkTokens.Colors): Color = c.onSurface
-    fun newFill(c: InkTokens.Colors): Color = c.accent
-    fun new(c: InkTokens.Colors): Color = c.onAccent
+    fun newFill(c: InkTokens.Colors): Color = c.accentFill
+    fun new(c: InkTokens.Colors): Color = c.onAccentFill
     fun card(c: InkTokens.Colors): Color = c.surfaceRaised
     fun cardText(c: InkTokens.Colors): Color = c.onSurface
     fun folder(c: InkTokens.Colors): Color = c.success
@@ -1233,8 +1233,8 @@ object NotebookTileTokens {
     fun add(c: InkTokens.Colors): Color = c.accent
     fun selectFill(c: InkTokens.Colors): Color = c.surfaceRaised
     fun selectEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun selected(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun selected(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
@@ -1245,8 +1245,8 @@ object NumberedStepsTokens {
     fun todoNumber(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun currentEdge(c: InkTokens.Colors): Color = c.accent
     fun currentNumber(c: InkTokens.Colors): Color = c.accent
-    fun doneFill(c: InkTokens.Colors): Color = c.accent
-    fun doneCheck(c: InkTokens.Colors): Color = c.onAccent
+    fun doneFill(c: InkTokens.Colors): Color = c.accentFill
+    fun doneCheck(c: InkTokens.Colors): Color = c.onAccentFill
     fun text(c: InkTokens.Colors): Color = c.onSurface
     fun textDone(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun line(c: InkTokens.Colors): Color = c.outline
@@ -1266,8 +1266,8 @@ object OnboardingStepTokens {
     fun quiet(c: InkTokens.Colors): Color = c.accent
     fun dot(c: InkTokens.Colors): Color = c.outlineStrong
     fun dotNow(c: InkTokens.Colors): Color = c.accent
-    fun primaryFill(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primaryFill(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledLabel(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
@@ -1317,8 +1317,8 @@ object PageStripTokens {
     fun current(c: InkTokens.Colors): Color = c.accent
     fun hover(c: InkTokens.Colors): Color = c.surfaceSunken
     fun mark(c: InkTokens.Colors): Color = c.lasso
-    fun badge(c: InkTokens.Colors): Color = c.accent
-    fun badgeLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun badge(c: InkTokens.Colors): Color = c.accentFill
+    fun badgeLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun add(c: InkTokens.Colors): Color = c.surfaceSunken
     fun addEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun addIcon(c: InkTokens.Colors): Color = c.onSurface
@@ -1339,8 +1339,8 @@ object PageThumbnailTokens {
     fun ring(c: InkTokens.Colors): Color = c.accent
     fun numberCurrent(c: InkTokens.Colors): Color = c.accent
     fun ribbon(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
-    fun checkFill(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun checkFill(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun chevron(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
@@ -1572,8 +1572,8 @@ object QuizTokens {
     fun wrongEdge(c: InkTokens.Colors): Color = c.danger
     fun wrongMark(c: InkTokens.Colors): Color = c.danger
     fun reason(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun nextFill(c: InkTokens.Colors): Color = c.accent
-    fun nextLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun nextFill(c: InkTokens.Colors): Color = c.accentFill
+    fun nextLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun almostFill(c: InkTokens.Colors): Color = c.warningContainer
     fun almostText(c: InkTokens.Colors): Color = c.onSurface
     fun almostMark(c: InkTokens.Colors): Color = c.warning
@@ -1598,8 +1598,8 @@ object RecognitionResultTokens {
     fun picked(c: InkTokens.Colors): Color = c.accentContainer
     fun pickedEdge(c: InkTokens.Colors): Color = c.accent
     fun pickedLabel(c: InkTokens.Colors): Color = c.onAccentContainer
-    fun insert(c: InkTokens.Colors): Color = c.accent
-    fun insertLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun insert(c: InkTokens.Colors): Color = c.accentFill
+    fun insertLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun action(c: InkTokens.Colors): Color = c.accent
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -1622,8 +1622,8 @@ object RecordingBarTokens {
     fun label(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun track(c: InkTokens.Colors): Color = c.outlineStrong
     fun recorded(c: InkTokens.Colors): Color = c.accent
-    fun mark(c: InkTokens.Colors): Color = c.accent
-    fun markNumber(c: InkTokens.Colors): Color = c.onAccent
+    fun mark(c: InkTokens.Colors): Color = c.accentFill
+    fun markNumber(c: InkTokens.Colors): Color = c.onAccentFill
     fun button(c: InkTokens.Colors): Color = c.surfaceSunken
     fun buttonLabel(c: InkTokens.Colors): Color = c.onSurface
     fun stop(c: InkTokens.Colors): Color = c.danger
@@ -1646,8 +1646,8 @@ object RecoveryCodeTokens {
     fun actionFill(c: InkTokens.Colors): Color = c.surfaceRaised
     fun actionEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun actionLabel(c: InkTokens.Colors): Color = c.onSurface
-    fun primaryFill(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primaryFill(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun link(c: InkTokens.Colors): Color = c.accent
     fun done(c: InkTokens.Colors): Color = c.success
     fun fieldFill(c: InkTokens.Colors): Color = c.surfaceRaised
@@ -1666,8 +1666,8 @@ object ReminderCardTokens {
     fun `when`(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun task(c: InkTokens.Colors): Color = c.onSurface
     fun source(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun doneFill(c: InkTokens.Colors): Color = c.accent
-    fun doneText(c: InkTokens.Colors): Color = c.onAccent
+    fun doneFill(c: InkTokens.Colors): Color = c.accentFill
+    fun doneText(c: InkTokens.Colors): Color = c.onAccentFill
     fun laterFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun laterText(c: InkTokens.Colors): Color = c.accent
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -1681,8 +1681,8 @@ object ReviewButtonsTokens {
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun label(c: InkTokens.Colors): Color = c.onSurface
     fun interval(c: InkTokens.Colors): Color = c.onSurfaceMuted
-    fun mainFill(c: InkTokens.Colors): Color = c.accent
-    fun mainLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun mainFill(c: InkTokens.Colors): Color = c.accentFill
+    fun mainLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledEdge(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun disabledLabel(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -1743,8 +1743,8 @@ object SearchResultTokens {
     fun inkPage(c: InkTokens.Colors): Color = c.pageTinted
     fun ink(c: InkTokens.Colors): Color = c.inkDisplayCap
     fun inkRing(c: InkTokens.Colors): Color = c.accent
-    fun play(c: InkTokens.Colors): Color = c.accent
-    fun playIcon(c: InkTokens.Colors): Color = c.onAccent
+    fun play(c: InkTokens.Colors): Color = c.accentFill
+    fun playIcon(c: InkTokens.Colors): Color = c.onAccentFill
     fun progress(c: InkTokens.Colors): Color = c.accent
     fun progressTrack(c: InkTokens.Colors): Color = c.outline
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -1776,8 +1776,8 @@ object SegmentedControlTokens {
     fun labelSelected(c: InkTokens.Colors): Color = c.onSurface
     fun fillSelected(c: InkTokens.Colors): Color = c.accentContainer
     fun labelOnFill(c: InkTokens.Colors): Color = c.onAccentContainer
-    fun pill(c: InkTokens.Colors): Color = c.accent
-    fun labelOnPill(c: InkTokens.Colors): Color = c.onAccent
+    fun pill(c: InkTokens.Colors): Color = c.accentFill
+    fun labelOnPill(c: InkTokens.Colors): Color = c.onAccentFill
     fun edgeDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun labelDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun pillDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -1800,8 +1800,8 @@ object SettingsRowsTokens {
     fun header(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun where(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun group(c: InkTokens.Colors): Color = c.surfaceRaised
-    fun tile(c: InkTokens.Colors): Color = c.accent
-    fun tileSymbol(c: InkTokens.Colors): Color = c.onAccent
+    fun tile(c: InkTokens.Colors): Color = c.accentFill
+    fun tileSymbol(c: InkTokens.Colors): Color = c.onAccentFill
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun hint(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun value(c: InkTokens.Colors): Color = c.onSurfaceMuted
@@ -1812,8 +1812,8 @@ object SettingsRowsTokens {
     fun radio(c: InkTokens.Colors): Color = c.outlineStrong
     fun switchOff(c: InkTokens.Colors): Color = c.surfaceSunken
     fun switchEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun switchOn(c: InkTokens.Colors): Color = c.accent
-    fun switchKnob(c: InkTokens.Colors): Color = c.onAccent
+    fun switchOn(c: InkTokens.Colors): Color = c.accentFill
+    fun switchKnob(c: InkTokens.Colors): Color = c.onAccentFill
     fun action(c: InkTokens.Colors): Color = c.accent
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
@@ -2013,8 +2013,8 @@ object StreakTokens {
     fun count(c: InkTokens.Colors): Color = c.onSurface
     fun note(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun dayEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun dayFill(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun dayFill(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun todayRing(c: InkTokens.Colors): Color = c.accent
     fun dayLetter(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun todayLetter(c: InkTokens.Colors): Color = c.onSurface
@@ -2088,8 +2088,8 @@ object SwitchTokens {
     fun trackOff(c: InkTokens.Colors): Color = c.surfaceSunken
     fun edgeOff(c: InkTokens.Colors): Color = c.outlineStrong
     fun knobOff(c: InkTokens.Colors): Color = c.outlineStrong
-    fun trackOn(c: InkTokens.Colors): Color = c.accent
-    fun knobOn(c: InkTokens.Colors): Color = c.onAccent
+    fun trackOn(c: InkTokens.Colors): Color = c.accentFill
+    fun knobOn(c: InkTokens.Colors): Color = c.onAccentFill
     fun label(c: InkTokens.Colors): Color = c.onSurface
     fun hint(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun trackDisabled(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -2192,8 +2192,8 @@ object TagChipTokens {
     fun selectedEdge(c: InkTokens.Colors): Color = c.accent
     fun selectedLabel(c: InkTokens.Colors): Color = c.onAccentContainer
     fun check(c: InkTokens.Colors): Color = c.onAccentContainer
-    fun newFill(c: InkTokens.Colors): Color = c.accent
-    fun newLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun newFill(c: InkTokens.Colors): Color = c.accentFill
+    fun newLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledEdge(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun disabledLabel(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -2214,8 +2214,8 @@ object TapeStripTokens {
 /** Task row (group 7). */
 object TaskRowTokens {
     fun boxEdge(c: InkTokens.Colors): Color = c.outlineStrong
-    fun boxOn(c: InkTokens.Colors): Color = c.accent
-    fun check(c: InkTokens.Colors): Color = c.onAccent
+    fun boxOn(c: InkTokens.Colors): Color = c.accentFill
+    fun check(c: InkTokens.Colors): Color = c.onAccentFill
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun titleDone(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun meta(c: InkTokens.Colors): Color = c.onSurfaceMuted
@@ -2406,8 +2406,8 @@ object TranscriptTokens {
     fun speaker(c: InkTokens.Colors): Color = c.onSurface
     fun time(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun text(c: InkTokens.Colors): Color = c.onSurface
-    fun mark(c: InkTokens.Colors): Color = c.accent
-    fun markNumber(c: InkTokens.Colors): Color = c.onAccent
+    fun mark(c: InkTokens.Colors): Color = c.accentFill
+    fun markNumber(c: InkTokens.Colors): Color = c.onAccentFill
     fun current(c: InkTokens.Colors): Color = c.accentContainer
     fun currentEdge(c: InkTokens.Colors): Color = c.accent
     fun currentText(c: InkTokens.Colors): Color = c.onAccentContainer
@@ -2423,8 +2423,8 @@ object TranscriptTokens {
     fun cardAction(c: InkTokens.Colors): Color = c.accent
     fun field(c: InkTokens.Colors): Color = c.surfaceRaised
     fun fieldEdge(c: InkTokens.Colors): Color = c.accent
-    fun save(c: InkTokens.Colors): Color = c.accent
-    fun saveLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun save(c: InkTokens.Colors): Color = c.accentFill
+    fun saveLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun cancel(c: InkTokens.Colors): Color = c.accent
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -2443,8 +2443,8 @@ object TrashRowTokens {
     fun daysSoon(c: InkTokens.Colors): Color = c.danger
     fun restore(c: InkTokens.Colors): Color = c.accent
     fun delete(c: InkTokens.Colors): Color = c.danger
-    fun swipeRestore(c: InkTokens.Colors): Color = c.accent
-    fun swipeRestoreLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun swipeRestore(c: InkTokens.Colors): Color = c.accentFill
+    fun swipeRestoreLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun swipeDelete(c: InkTokens.Colors): Color = c.danger
     fun swipeDeleteLabel(c: InkTokens.Colors): Color = c.onDanger
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -2488,8 +2488,8 @@ object VersionHistoryTokens {
     fun addedText(c: InkTokens.Colors): Color = c.success
     fun removedText(c: InkTokens.Colors): Color = c.danger
     fun legend(c: InkTokens.Colors): Color = c.onSurface
-    fun primary(c: InkTokens.Colors): Color = c.accent
-    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun primary(c: InkTokens.Colors): Color = c.accentFill
+    fun primaryLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
 
@@ -2532,8 +2532,8 @@ object WidgetTokens {
     fun meta(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun taskMark(c: InkTokens.Colors): Color = c.outlineStrong
     fun overdue(c: InkTokens.Colors): Color = c.danger
-    fun button(c: InkTokens.Colors): Color = c.accent
-    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccent
+    fun button(c: InkTokens.Colors): Color = c.accentFill
+    fun buttonLabel(c: InkTokens.Colors): Color = c.onAccentFill
     fun button2(c: InkTokens.Colors): Color = c.surfaceSunken
     fun button2Edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun button2Label(c: InkTokens.Colors): Color = c.onSurface
@@ -2551,8 +2551,8 @@ object WidthPickerTokens {
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun selectedFill(c: InkTokens.Colors): Color = c.accentContainer
     fun dotOnFill(c: InkTokens.Colors): Color = c.onAccentContainer
-    fun pill(c: InkTokens.Colors): Color = c.accent
-    fun dotOnPill(c: InkTokens.Colors): Color = c.onAccent
+    fun pill(c: InkTokens.Colors): Color = c.accentFill
+    fun dotOnPill(c: InkTokens.Colors): Color = c.onAccentFill
     fun value(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun dotOnPillDisabled(c: InkTokens.Colors): Color = c.surfaceRaised

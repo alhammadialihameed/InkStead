@@ -15,13 +15,13 @@ public enum AddPageOptionsTokens {
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func track(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func segmentFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
-    public static func switchOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func knob(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func switchOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func knob(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func tilePage(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func tileLine(_ c: Tokens.Color) -> SwiftUI.Color { c.templateLine }
     public static func `import`(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
@@ -34,8 +34,8 @@ public enum AppLockTokens {
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func unlockFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func unlockLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func unlockFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func unlockLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func quiet(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func failedTile(_ c: Tokens.Color) -> SwiftUI.Color { c.dangerContainer }
     public static func failedIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
@@ -61,14 +61,14 @@ public enum AskCardTokens {
     public static func fieldEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func placeholder(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func value(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func send(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func sendIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func send(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func sendIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func meta(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func answer(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func caret(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func source(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func sendDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -86,8 +86,8 @@ public enum AssistantMessagesTokens {
     public static func meta(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func source(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func sourceFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
-    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func wave(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func played(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func photoEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
@@ -105,13 +105,13 @@ public enum AudioPlayerTokens {
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func played(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func wave(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func head(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func time(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func speedEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func progress(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -165,8 +165,8 @@ public enum BacklinksTokens {
 
 /// Badge (group 3).
 public enum BadgeTokens {
-    public static func countFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func countText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func countFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func countText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func neutralFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func neutralText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func newFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
@@ -197,8 +197,8 @@ public enum BannerTokens {
 
 /// Button (group 1).
 public enum ButtonTokens {
-    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func secondaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func secondaryEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func secondaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -221,10 +221,10 @@ public enum CalendarTokens {
     public static func day(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func todayRing(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func todayLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func chosenFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func chosenLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func chosenFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func chosenLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func dot(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func dotChosen(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func dotChosen(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func hoverFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func entry(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func entryEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -244,14 +244,14 @@ public enum CameraControlsTokens {
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func line(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func warning(_ c: Tokens.Color) -> SwiftUI.Color { c.warning }
-    public static func toolOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func toolOnIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func toolOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func toolOnIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func shutter(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func thumbEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func countFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func countLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
-    public static func saveFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func saveLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func countFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func countLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
+    public static func saveFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func saveLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func menu(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func menuEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -261,8 +261,8 @@ public enum CameraControlsTokens {
 
 /// Card mark (group 7).
 public enum CardMarkTokens {
-    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func fillUntinted(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func iconUntinted(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -287,8 +287,8 @@ public enum CardTokens {
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func status(_ c: Tokens.Color) -> SwiftUI.Color { c.success }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func new(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func learning(_ c: Tokens.Color) -> SwiftUI.Color { c.warning }
     public static func due(_ c: Tokens.Color) -> SwiftUI.Color { c.success }
@@ -301,8 +301,8 @@ public enum CardTokens {
 /// Checkbox (group 1).
 public enum CheckboxTokens {
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func labelDone(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
@@ -326,8 +326,8 @@ public enum ChoiceCardTokens {
     public static func selectedMark(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func markCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
     public static func selectedTitle(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
-    public static func badgeFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func badgeLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func badgeFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func badgeLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func pillFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func pillLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func previewPage(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
@@ -381,10 +381,10 @@ public enum ComposerTokens {
     public static func placeholder(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func value(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func mic(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func sendFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func sendIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
-    public static func recordFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func recordIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func sendFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func sendIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
+    public static func recordFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func recordIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func recordDot(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func time(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func hint(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
@@ -420,13 +420,13 @@ public enum ConsentSheetTokens {
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func small(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func dangerFill(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func dangerText(_ c: Tokens.Color) -> SwiftUI.Color { c.onDanger }
     public static func tickEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func tickFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func tickCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func tickFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func tickCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
@@ -492,8 +492,8 @@ public enum CropHandlesTokens {
     public static func line(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func warning(_ c: Tokens.Color) -> SwiftUI.Color { c.warning }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func doneLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func doneLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func ratio(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func ratioFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func ratioEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -620,8 +620,8 @@ public enum EditorBlocksTokens {
     public static func quoteBar(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func quoteText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func box(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func doneText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func codeFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func code(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -655,8 +655,8 @@ public enum EmptyStateTokens {
     public static func stroke(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func quietLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -766,8 +766,8 @@ public enum FlashcardTokens {
     public static func fieldLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func placeholder(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func side(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func addFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func addLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func addFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func addLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func typeFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
@@ -1021,8 +1021,8 @@ public enum ListMenuTokens {
     public static func count(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func tick(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func box(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func boxCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func boxCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func separator(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
     public static func danger(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
@@ -1111,8 +1111,8 @@ public enum LocalGraphTokens {
     public static func cardEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
     public static func cardTitle(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func cardMeta(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func `open`(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func openLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func `open`(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func openLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func legend(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func legendMark(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func depthEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -1153,8 +1153,8 @@ public enum NoteInfoTokens {
     public static func value(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func tagEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func box(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func link(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func divider(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -1182,8 +1182,8 @@ public enum NoteViewsPanelTokens {
     public static func source(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func sourceFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func checkEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func checkIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func checkIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func rule(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
     public static func node(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func nodeEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
@@ -1195,8 +1195,8 @@ public enum NoteViewsPanelTokens {
     public static func field(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func fieldEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func placeholder(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -1218,8 +1218,8 @@ public enum NotebookTileTokens {
     public static func kind(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func badgeFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func badge(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func newFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func new(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func newFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func new(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func card(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func cardText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func folder(_ c: Tokens.Color) -> SwiftUI.Color { c.success }
@@ -1230,8 +1230,8 @@ public enum NotebookTileTokens {
     public static func add(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func selectFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func selectEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func selected(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func selected(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
@@ -1242,8 +1242,8 @@ public enum NumberedStepsTokens {
     public static func todoNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func currentEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func currentNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func doneCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func doneCheck(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func textDone(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func line(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
@@ -1263,8 +1263,8 @@ public enum OnboardingStepTokens {
     public static func quiet(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func dot(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func dotNow(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
@@ -1314,8 +1314,8 @@ public enum PageStripTokens {
     public static func current(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func hover(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
-    public static func badge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func badgeLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func badge(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func badgeLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func add(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func addEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func addIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -1336,8 +1336,8 @@ public enum PageThumbnailTokens {
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func numberCurrent(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func ribbon(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
-    public static func checkFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func checkFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func chevron(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
@@ -1569,8 +1569,8 @@ public enum QuizTokens {
     public static func wrongEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func wrongMark(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func reason(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func nextFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func nextLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func nextFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func nextLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func almostFill(_ c: Tokens.Color) -> SwiftUI.Color { c.warningContainer }
     public static func almostText(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func almostMark(_ c: Tokens.Color) -> SwiftUI.Color { c.warning }
@@ -1595,8 +1595,8 @@ public enum RecognitionResultTokens {
     public static func picked(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func pickedEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func pickedLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
-    public static func insert(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func insertLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func insert(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func insertLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -1619,8 +1619,8 @@ public enum RecordingBarTokens {
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func track(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func recorded(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func stop(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
@@ -1643,8 +1643,8 @@ public enum RecoveryCodeTokens {
     public static func actionFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func actionEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func actionLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func link(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func done(_ c: Tokens.Color) -> SwiftUI.Color { c.success }
     public static func fieldFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
@@ -1663,8 +1663,8 @@ public enum ReminderCardTokens {
     public static func when(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func task(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func source(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func doneText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func doneFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func doneText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func laterFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func laterText(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -1678,8 +1678,8 @@ public enum ReviewButtonsTokens {
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func interval(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
-    public static func mainFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func mainLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func mainFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func mainLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -1740,8 +1740,8 @@ public enum SearchResultTokens {
     public static func inkPage(_ c: Tokens.Color) -> SwiftUI.Color { c.pageTinted }
     public static func ink(_ c: Tokens.Color) -> SwiftUI.Color { c.inkDisplayCap }
     public static func inkRing(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func play(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func playIcon(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func progress(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func progressTrack(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -1773,8 +1773,8 @@ public enum SegmentedControlTokens {
     public static func labelSelected(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func fillSelected(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func labelOnFill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
-    public static func pill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func labelOnPill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func pill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func labelOnPill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func edgeDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func labelDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func pillDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -1797,8 +1797,8 @@ public enum SettingsRowsTokens {
     public static func header(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func `where`(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func group(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
-    public static func tile(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func tileSymbol(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func tile(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func tileSymbol(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func hint(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func value(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
@@ -1809,8 +1809,8 @@ public enum SettingsRowsTokens {
     public static func radio(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func switchOff(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func switchEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func switchOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func switchKnob(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func switchOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func switchKnob(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
@@ -2010,8 +2010,8 @@ public enum StreakTokens {
     public static func count(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func note(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func dayEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func dayFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func dayFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func todayRing(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func dayLetter(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func todayLetter(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -2085,8 +2085,8 @@ public enum SwitchTokens {
     public static func trackOff(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func edgeOff(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func knobOff(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func trackOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func knobOn(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func trackOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func knobOn(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func hint(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func trackDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -2189,8 +2189,8 @@ public enum TagChipTokens {
     public static func selectedEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func selectedLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
     public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
-    public static func newFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func newLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func newFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func newLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -2211,8 +2211,8 @@ public enum TapeStripTokens {
 /// Task row (group 7).
 public enum TaskRowTokens {
     public static func boxEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
-    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func boxOn(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func titleDone(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func meta(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
@@ -2403,8 +2403,8 @@ public enum TranscriptTokens {
     public static func speaker(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func time(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func mark(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func markNumber(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func current(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func currentEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func currentText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
@@ -2420,8 +2420,8 @@ public enum TranscriptTokens {
     public static func cardAction(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func field(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func fieldEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func save(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func saveLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func save(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func saveLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func cancel(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -2440,8 +2440,8 @@ public enum TrashRowTokens {
     public static func daysSoon(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func restore(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func delete(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
-    public static func swipeRestore(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func swipeRestoreLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func swipeRestore(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func swipeRestoreLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func swipeDelete(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func swipeDeleteLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onDanger }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -2485,8 +2485,8 @@ public enum VersionHistoryTokens {
     public static func addedText(_ c: Tokens.Color) -> SwiftUI.Color { c.success }
     public static func removedText(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func legend(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
-    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func primary(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func primaryLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
 
@@ -2529,8 +2529,8 @@ public enum WidgetTokens {
     public static func meta(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func taskMark(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func overdue(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
-    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func button(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func buttonLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func button2(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func button2Edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func button2Label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -2548,8 +2548,8 @@ public enum WidthPickerTokens {
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func selectedFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func dotOnFill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
-    public static func pill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
-    public static func dotOnPill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
+    public static func pill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }
+    public static func dotOnPill(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentFill }
     public static func value(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func dotOnPillDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }

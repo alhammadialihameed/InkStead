@@ -15,8 +15,8 @@
     "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
   },
   "tokens": {
-    "button-primary-fill": "accent",
-    "button-primary-label": "on-accent",
+    "button-primary-fill": "accent-fill",
+    "button-primary-label": "on-accent-fill",
     "button-secondary-fill": "surface-raised",
     "button-secondary-edge": "outline-strong",
     "button-secondary-label": "on-surface",
