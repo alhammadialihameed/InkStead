@@ -389,7 +389,7 @@ val hasLockedTitleBindings: Boolean = hasCoreBindings && providers
 val hasCrashBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("installCrashReporting", "crashLog", "crashHasBuiltInServer", "launchBegin", "markOffered").all { name ->
+        listOf("installCrashReporting", "crashLog", "crashHasBuiltInServer", "crashEndpointValid", "launchBegin", "markOffered").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

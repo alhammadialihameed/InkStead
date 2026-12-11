@@ -252,7 +252,7 @@ sidebar card shows the active ways as small icons, and its details list them und
   ```
 
   `xcodebuild ... INKSTEAD_GOOGLE_CLIENT_ID=...` works too. Google: an OAuth client of type iOS with bundle id
-  `org.inkstead.app`, scopes `drive.appdata` and `drive.file`; its redirect is the reversed client id
+  `org.inkstead.app`, scope `drive.appdata`; its redirect is the reversed client id
   (`com.googleusercontent.apps.123-abc:/oauth2redirect`), made by the app. Dropbox: an app with "App folder"
   access; add `db-<app key>://oauth` to its redirect URIs. OneDrive (M8): a Microsoft Entra app registration for
   personal and work or school accounts with the delegated permissions `Files.ReadWrite.AppFolder` and

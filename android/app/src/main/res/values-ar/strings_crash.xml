@@ -25,7 +25,7 @@
     <string name="crash_dest_inkstead">خادم تقارير Inkstead</string>
     <string name="crash_dest_email">البريد الإلكتروني</string>
     <string name="crash_dest_custom">خادمي الخاص (GlitchTip أو Sentry)</string>
-    <string name="crash_email_hint">عنوان البريد الإلكتروني (فارغ: Inkstead)</string>
+    <string name="crash_email_hint">عنوان البريد الإلكتروني</string>
     <string name="crash_dsn_hint">DSN، مثل https://key@crash.example.org/1</string>
     <string name="crash_invalid">يبدو أن هذا العنوان غير صحيح.</string>
     <string name="crash_saved_reports">التقارير المحفوظة</string>

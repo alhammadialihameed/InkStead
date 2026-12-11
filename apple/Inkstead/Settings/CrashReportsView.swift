@@ -191,7 +191,7 @@ struct CrashReportsSettingsView: View {
                 .accessibilityIdentifier("crash.endpoint")
                 if endpoint.kind != .inkstead {
                     InkTextField(
-                        Text(verbatim: endpoint.kind == .email ? CL.tr("Email address (empty: Inkstead)") : CL.tr("DSN, such as https://key@crash.example.org/1")),
+                        Text(verbatim: endpoint.kind == .email ? CL.tr("Email address") : CL.tr("DSN, such as https://key@crash.example.org/1")),
                         text: $endpoint.address,
                         leftToRight: true
                     )

@@ -68,11 +68,32 @@ pub const BUILT_IN_DSN: &str = match option_env!("INKSTEAD_CRASH_DSN") {
     Some(d) => d,
     None => "",
 };
-/// The address for "send by email".
+/// The address for "send by email", set when a release is built
+/// (`INKSTEAD_CRASH_EMAIL`); empty unless configured at build time, so an
+/// unconfigured build never addresses a draft to a third party.
 pub const BUILT_IN_EMAIL: &str = match option_env!("INKSTEAD_CRASH_EMAIL") {
     Some(e) => e,
-    None => "crashes@inkstead.app",
+    None => "",
 };
+
+pub(crate) fn resolve_email(configured: &str, built_in: &str) -> Option<String> {
+    let configured = configured.trim();
+    if !configured.is_empty() {
+        return Some(configured.to_owned());
+    }
+    let built_in = built_in.trim();
+    if !built_in.is_empty() {
+        return Some(built_in.to_owned());
+    }
+    None
+}
+
+pub(crate) fn email_for_built_in(endpoint: &Endpoint, built_in: &str) -> Option<String> {
+    match endpoint {
+        Endpoint::Email(a) => resolve_email(a, built_in),
+        Endpoint::Inkstead | Endpoint::Custom(_) => resolve_email("", built_in),
+    }
+}
 
 /// `privacy.crashReports`: whether a report is sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,7 +131,7 @@ pub enum Endpoint {
     /// The Inkstead crash server ([`BUILT_IN_DSN`]).
     #[default]
     Inkstead,
-    /// By email, to this address ([`BUILT_IN_EMAIL`] when empty).
+    /// By email, to this address ([`BUILT_IN_EMAIL`] when empty, if set at build time).
     Email(String),
     /// A self-hosted GlitchTip or Sentry server: its DSN.
     Custom(String),
@@ -140,11 +161,12 @@ impl Endpoint {
         }
     }
 
-    /// The email address, for [`Endpoint::Email`].
+    /// The email address, for [`Endpoint::Email`]. `None` for other
+    /// endpoints, or when empty and no [`BUILT_IN_EMAIL`] was set at build
+    /// time.
     pub fn email(&self) -> Option<String> {
         match self {
-            Endpoint::Email(a) if a.is_empty() => Some(BUILT_IN_EMAIL.to_owned()),
-            Endpoint::Email(a) => Some(a.clone()),
+            Endpoint::Email(a) => resolve_email(a, BUILT_IN_EMAIL),
             _ => None,
         }
     }

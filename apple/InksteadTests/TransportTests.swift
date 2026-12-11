@@ -30,6 +30,12 @@ final class TransportTests: XCTestCase {
     func testEmptyOrUnexpandedClientIDMeansNotConfigured() {
         XCTAssertEqual(CloudConfig.clientID(for: .googleDrive, info: [:]), "")
         XCTAssertEqual(CloudConfig.clientID(for: .googleDrive, info: [CloudConfig.googleClientIDKey: ""]), "")
+        XCTAssertEqual(CloudConfig.clientID(for: .oneDrive, info: [:]), "")
+        XCTAssertEqual(CloudConfig.clientID(for: .oneDrive, info: [CloudConfig.oneDriveClientIDKey: ""]), "")
+        XCTAssertEqual(CloudConfig.clientID(for: .oneDrive, info: [CloudConfig.oneDriveClientIDKey: "$(INKSTEAD_ONEDRIVE_CLIENT_ID)"]), "")
+        XCTAssertEqual(CloudConfig.clientID(for: .oneDrive, info: [CloudConfig.oneDriveClientIDKey: "${INKSTEAD_ONEDRIVE_CLIENT_ID}"]), "")
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: [:]), "")
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: ["CFBundleIdentifier": "org.inkstead.app"]), "")
         XCTAssertEqual(CloudConfig.clientID(for: .dropbox, info: [CloudConfig.dropboxAppKeyKey: "$(INKSTEAD_DROPBOX_APP_KEY)"]), "")
         XCTAssertEqual(CloudConfig.clientID(for: .dropbox, info: [CloudConfig.dropboxAppKeyKey: "${INKSTEAD_DROPBOX_APP_KEY}"]), "")
         XCTAssertEqual(CloudConfig.redirectURI(for: .dropbox, info: [:]), "")
@@ -45,6 +51,26 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(CloudConfig.googleRedirect(forClientID: "not-a-google-id"), "")
     }
 
+    func testOneDriveRedirectUsesBundleIdentifierOrOverride() {
+        let missingBundle: [String: Any] = [CloudConfig.oneDriveClientIDKey: " 0000-1111 "]
+        XCTAssertEqual(CloudConfig.clientID(for: .oneDrive, info: missingBundle), "0000-1111")
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: missingBundle), "")
+
+        let info: [String: Any] = [
+            CloudConfig.oneDriveClientIDKey: " 0000-1111 ",
+            "CFBundleIdentifier": "org.inkstead.app",
+        ]
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: info), "msauth.org.inkstead.app://auth")
+
+        var unexpandedOverride = info
+        unexpandedOverride[CloudConfig.oneDriveRedirectKey] = "$(INKSTEAD_ONEDRIVE_REDIRECT_URI)"
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: unexpandedOverride), "msauth.org.inkstead.app://auth")
+
+        var configured = info
+        configured[CloudConfig.oneDriveRedirectKey] = " org.inkstead.app://oauth "
+        XCTAssertEqual(CloudConfig.redirectURI(for: .oneDrive, info: configured), "org.inkstead.app://oauth")
+    }
+
     func testConfiguredRedirectWins() {
         let info: [String: Any] = [
             CloudConfig.dropboxAppKeyKey: "k3y",
@@ -58,6 +84,47 @@ final class TransportTests: XCTestCase {
         let redirect = "db-k3y://oauth"
         XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "db-k3y://oauth?code=1&state=2")!, for: redirect))
         XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "https://example.org/?code=1")!, for: redirect))
+    }
+
+    func testProviderCallbackMatchingWithFakeConfig() {
+        let info: [String: Any] = [
+            CloudConfig.googleClientIDKey: "123-abc.apps.googleusercontent.com",
+            CloudConfig.oneDriveClientIDKey: "0000-1111",
+            CloudConfig.dropboxAppKeyKey: "k3y",
+            "CFBundleIdentifier": "org.inkstead.app",
+        ]
+        let googleRedirect = CloudConfig.redirectURI(for: .googleDrive, info: info)
+        let oneDriveRedirect = CloudConfig.redirectURI(for: .oneDrive, info: info)
+        let dropboxRedirect = CloudConfig.redirectURI(for: .dropbox, info: info)
+
+        XCTAssertEqual(googleRedirect, "com.googleusercontent.apps.123-abc:/oauth2redirect")
+        XCTAssertEqual(oneDriveRedirect, "msauth.org.inkstead.app://auth")
+        XCTAssertEqual(dropboxRedirect, "db-k3y://oauth")
+
+        // Matching callbacks (including case-insensitive scheme comparison).
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "com.googleusercontent.apps.123-abc:/oauth2redirect?code=g1&state=s1")!, for: googleRedirect))
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "COM.GOOGLEUSERCONTENT.APPS.123-ABC:/oauth2redirect?code=g1&state=s1")!, for: googleRedirect))
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "msauth.org.inkstead.app://auth?code=m1&state=s2")!, for: oneDriveRedirect))
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "MSAUTH.ORG.INKSTEAD.APP://auth?code=m1&state=s2")!, for: oneDriveRedirect))
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "db-k3y://oauth?code=d1&state=s3")!, for: dropboxRedirect))
+        XCTAssertTrue(CloudSignIn.isRedirect(URL(string: "DB-K3Y://oauth?code=d1&state=s3")!, for: dropboxRedirect))
+
+        // Cross-provider schemes and wrong scheme/host URLs are rejected.
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "com.googleusercontent.apps.999-zzz:/oauth2redirect?code=g1&state=s1")!, for: googleRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "https://accounts.google.com/oauth2redirect?code=g1")!, for: googleRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "msauth.org.inkstead.app://auth?code=g1")!, for: googleRedirect))
+
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "msauth.org.other.app://auth?code=m1&state=s2")!, for: oneDriveRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "https://login.microsoftonline.com/auth?code=m1")!, for: oneDriveRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "db-k3y://oauth?code=m1")!, for: oneDriveRedirect))
+
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "db-other://oauth?code=d1&state=s3")!, for: dropboxRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "https://evil.example/oauth?code=d1")!, for: dropboxRedirect))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "com.googleusercontent.apps.123-abc:/oauth2redirect?code=d1")!, for: dropboxRedirect))
+
+        // Missing or scheme-less redirect URIs never match.
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "msauth.org.inkstead.app://auth?code=m1")!, for: ""))
+        XCTAssertFalse(CloudSignIn.isRedirect(URL(string: "msauth.org.inkstead.app://auth?code=m1")!, for: "/oauth"))
     }
 
     // MARK: Bonjour
