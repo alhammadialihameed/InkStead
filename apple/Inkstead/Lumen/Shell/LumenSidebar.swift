@@ -31,6 +31,37 @@ struct LumenSidebar: View {
     @State private var viewCounts: [String: Int] = [:]
 
     var body: some View {
+        // The footer sits under the list, not over it: the list ends at its hairline, so its last rows (Tasks, Trash)
+        // scroll fully above the sync row instead of showing through it on the glass pane.
+        VStack(spacing: 0) {
+            places
+            if !typeSize.isAccessibilitySize {
+                // The footer: a hairline above, the sync row and Settings, 12 pt from the bottom (shell.js).
+                VStack(spacing: 0) {
+                    colors.outline.frame(height: 0.5).accessibilityHidden(true)
+                    syncRow
+                        .padding(.horizontal, Tokens.Spacing.s2)
+                        .padding(.top, Tokens.Spacing.s1)
+                        .padding(.bottom, Tokens.Spacing.s3)
+                }
+            }
+        }
+        // One header (board shell.js `sb-lib`): the brand tile with the library switcher in the bar, beside the
+        // system's button that hides the sidebar. The wordmark and the library row under it said the same twice.
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { SidebarCollabBlock(lumenHeader: true) }
+        }
+        .modifier(LumenSidebarPane())
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lumen.sidebar")
+        .task(id: "\(store.revision)|\(showsExtraPlaces)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
+            await loadCounts()
+        }
+    }
+
+    /// The places, the folders and More, in the system's sidebar list.
+    private var places: some View {
         List {
             Section {
                 ForEach(LumenShellPlaces.topGroup) { section in
@@ -75,29 +106,6 @@ struct LumenSidebar: View {
         .listStyle(.sidebar)
         .environment(\.defaultMinListRowHeight, 0)
         .environment(\.lumenSidebarRows, true)
-        .safeAreaInset(edge: .bottom) {
-            if !typeSize.isAccessibilitySize {
-                // The footer: a hairline above, the sync row and Settings, 12 pt from the bottom (shell.js).
-                VStack(spacing: 0) {
-                    colors.outline.frame(height: 0.5).accessibilityHidden(true)
-                    syncRow
-                        .padding(.horizontal, Tokens.Spacing.s2)
-                        .padding(.top, Tokens.Spacing.s1)
-                        .padding(.bottom, Tokens.Spacing.s3)
-                }
-            }
-        }
-        // One header (board shell.js `sb-lib`): the brand tile with the library switcher in the bar, beside the
-        // system's button that hides the sidebar. The wordmark and the library row under it said the same twice.
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) { SidebarCollabBlock(lumenHeader: true) }
-        }
-        .modifier(LumenSidebarPane())
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("lumen.sidebar")
-        .task(id: "\(store.revision)|\(showsExtraPlaces)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
-            await loadCounts()
-        }
     }
 
     private var syncRow: some View {
