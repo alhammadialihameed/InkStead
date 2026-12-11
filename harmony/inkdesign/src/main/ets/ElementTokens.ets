@@ -26,10 +26,10 @@ export class AddPageOptionsTokens {
     return c.surfaceRaised;
   }
   static switchOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static knob(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static tilePage(c: ThemeColors): string {
     return c.page;
@@ -41,10 +41,10 @@ export class AddPageOptionsTokens {
     return c.accent;
   }
   static button(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static buttonLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabled(c: ThemeColors): string {
     return c.onSurfaceDisabled;
@@ -75,10 +75,10 @@ export class AppLockTokens {
     return c.onSurfaceMuted;
   }
   static unlockFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static unlockLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static quiet(c: ThemeColors): string {
     return c.accent;
@@ -148,10 +148,10 @@ export class AskCardTokens {
     return c.onSurface;
   }
   static send(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static sendIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static meta(c: ThemeColors): string {
     return c.onSurfaceMuted;
@@ -166,10 +166,10 @@ export class AskCardTokens {
     return c.accent;
   }
   static primary(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static action(c: ThemeColors): string {
     return c.accent;
@@ -215,10 +215,10 @@ export class AssistantMessagesTokens {
     return c.accentContainer;
   }
   static play(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static playIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static wave(c: ThemeColors): string {
     return c.outlineStrong;
@@ -264,10 +264,10 @@ export class AudioPlayerTokens {
     return c.onSurface;
   }
   static play(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static playIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static played(c: ThemeColors): string {
     return c.accent;
@@ -279,10 +279,10 @@ export class AudioPlayerTokens {
     return c.onSurface;
   }
   static mark(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static markNumber(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static time(c: ThemeColors): string {
     return c.onSurfaceMuted;
@@ -420,10 +420,10 @@ export class BacklinksTokens {
 /** Badge (group 3). */
 export class BadgeTokens {
   static countFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static countText(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static neutralFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -500,10 +500,10 @@ export class BannerTokens {
 /** Button (group 1). */
 export class ButtonTokens {
   static primaryFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static secondaryFill(c: ThemeColors): string {
     return c.surfaceRaised;
@@ -564,16 +564,16 @@ export class CalendarTokens {
     return c.accent;
   }
   static chosenFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static chosenLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static dot(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
   static dotChosen(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static hoverFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -625,10 +625,10 @@ export class CameraControlsTokens {
     return c.warning;
   }
   static toolOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static toolOnIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static shutter(c: ThemeColors): string {
     return c.onSurface;
@@ -637,16 +637,16 @@ export class CameraControlsTokens {
     return c.outlineStrong;
   }
   static countFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static countLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static saveFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static saveLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static menu(c: ThemeColors): string {
     return c.surfaceRaised;
@@ -668,10 +668,10 @@ export class CameraControlsTokens {
 /** Card mark (group 7). */
 export class CardMarkTokens {
   static fill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static icon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static fillUntinted(c: ThemeColors): string {
     return c.lasso;
@@ -738,10 +738,10 @@ export class CardTokens {
     return c.accent;
   }
   static button(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static buttonLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static newColor(c: ThemeColors): string {
     return c.accent;
@@ -772,10 +772,10 @@ export class CheckboxTokens {
     return c.outlineStrong;
   }
   static boxOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static mark(c: ThemeColors): string {
     return c.accent;
@@ -839,10 +839,10 @@ export class ChoiceCardTokens {
     return c.onAccentContainer;
   }
   static badgeFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static badgeLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static pillFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -934,16 +934,16 @@ export class ComposerTokens {
     return c.onSurface;
   }
   static sendFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static sendIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static recordFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static recordIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static recordDot(c: ThemeColors): string {
     return c.danger;
@@ -1026,10 +1026,10 @@ export class ConsentSheetTokens {
     return c.accent;
   }
   static primaryFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryText(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static dangerFill(c: ThemeColors): string {
     return c.danger;
@@ -1041,10 +1041,10 @@ export class ConsentSheetTokens {
     return c.outlineStrong;
   }
   static tickFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static tickCheck(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabledFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -1210,10 +1210,10 @@ export class CropHandlesTokens {
     return c.accent;
   }
   static doneFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static doneLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static ratio(c: ThemeColors): string {
     return c.onSurface;
@@ -1538,10 +1538,10 @@ export class EditorBlocksTokens {
     return c.outlineStrong;
   }
   static boxOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static doneText(c: ThemeColors): string {
     return c.onSurfaceMuted;
@@ -1635,10 +1635,10 @@ export class EmptyStateTokens {
     return c.onSurfaceMuted;
   }
   static primaryFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static quietLabel(c: ThemeColors): string {
     return c.accent;
@@ -1912,10 +1912,10 @@ export class FlashcardTokens {
     return c.onSurfaceMuted;
   }
   static addFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static addLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabledFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -2530,10 +2530,10 @@ export class ListMenuTokens {
     return c.outlineStrong;
   }
   static boxOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static boxCheck(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static highlight(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -2765,10 +2765,10 @@ export class LocalGraphTokens {
     return c.onSurfaceMuted;
   }
   static open(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static openLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static legend(c: ThemeColors): string {
     return c.onSurfaceMuted;
@@ -2864,10 +2864,10 @@ export class NoteInfoTokens {
     return c.outlineStrong;
   }
   static boxOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static link(c: ThemeColors): string {
     return c.accent;
@@ -2943,10 +2943,10 @@ export class NoteViewsPanelTokens {
     return c.outlineStrong;
   }
   static check(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static checkIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static rule(c: ThemeColors): string {
     return c.outline;
@@ -2982,10 +2982,10 @@ export class NoteViewsPanelTokens {
     return c.onSurfaceMuted;
   }
   static primary(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static action(c: ThemeColors): string {
     return c.accent;
@@ -3043,10 +3043,10 @@ export class NotebookTileTokens {
     return c.onSurface;
   }
   static newFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static newColor(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static card(c: ThemeColors): string {
     return c.surfaceRaised;
@@ -3079,10 +3079,10 @@ export class NotebookTileTokens {
     return c.outlineStrong;
   }
   static selected(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabled(c: ThemeColors): string {
     return c.onSurfaceDisabled;
@@ -3107,10 +3107,10 @@ export class NumberedStepsTokens {
     return c.accent;
   }
   static doneFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static doneCheck(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static text(c: ThemeColors): string {
     return c.onSurface;
@@ -3162,10 +3162,10 @@ export class OnboardingStepTokens {
     return c.accent;
   }
   static primaryFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabledFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -3291,10 +3291,10 @@ export class PageStripTokens {
     return c.lasso;
   }
   static badge(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static badgeLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static add(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -3343,10 +3343,10 @@ export class PageThumbnailTokens {
     return c.accent;
   }
   static checkFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static chevron(c: ThemeColors): string {
     return c.onSurfaceMuted;
@@ -3896,10 +3896,10 @@ export class QuizTokens {
     return c.onSurfaceMuted;
   }
   static nextFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static nextLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static almostFill(c: ThemeColors): string {
     return c.warningContainer;
@@ -3966,10 +3966,10 @@ export class RecognitionResultTokens {
     return c.onAccentContainer;
   }
   static insert(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static insertLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static action(c: ThemeColors): string {
     return c.accent;
@@ -4030,10 +4030,10 @@ export class RecordingBarTokens {
     return c.accent;
   }
   static mark(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static markNumber(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static button(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -4094,10 +4094,10 @@ export class RecoveryCodeTokens {
     return c.onSurface;
   }
   static primaryFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static link(c: ThemeColors): string {
     return c.accent;
@@ -4146,10 +4146,10 @@ export class ReminderCardTokens {
     return c.onSurfaceMuted;
   }
   static doneFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static doneText(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static laterFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -4183,10 +4183,10 @@ export class ReviewButtonsTokens {
     return c.onSurfaceMuted;
   }
   static mainFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static mainLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabledFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -4345,10 +4345,10 @@ export class SearchResultTokens {
     return c.accent;
   }
   static play(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static playIcon(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static progress(c: ThemeColors): string {
     return c.accent;
@@ -4428,10 +4428,10 @@ export class SegmentedControlTokens {
     return c.onAccentContainer;
   }
   static pill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static labelOnPill(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static edgeDisabled(c: ThemeColors): string {
     return c.onSurfaceDisabled;
@@ -4484,10 +4484,10 @@ export class SettingsRowsTokens {
     return c.surfaceRaised;
   }
   static tile(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static tileSymbol(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static title(c: ThemeColors): string {
     return c.onSurface;
@@ -4520,10 +4520,10 @@ export class SettingsRowsTokens {
     return c.outlineStrong;
   }
   static switchOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static switchKnob(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static action(c: ThemeColors): string {
     return c.accent;
@@ -4991,10 +4991,10 @@ export class StreakTokens {
     return c.outlineStrong;
   }
   static dayFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static todayRing(c: ThemeColors): string {
     return c.accent;
@@ -5157,10 +5157,10 @@ export class SwitchTokens {
     return c.outlineStrong;
   }
   static trackOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static knobOn(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static label(c: ThemeColors): string {
     return c.onSurface;
@@ -5415,10 +5415,10 @@ export class TagChipTokens {
     return c.onAccentContainer;
   }
   static newFill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static newLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static disabledFill(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -5462,10 +5462,10 @@ export class TaskRowTokens {
     return c.outlineStrong;
   }
   static boxOn(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static check(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static title(c: ThemeColors): string {
     return c.onSurface;
@@ -5887,10 +5887,10 @@ export class TranscriptTokens {
     return c.onSurface;
   }
   static mark(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static markNumber(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static current(c: ThemeColors): string {
     return c.accentContainer;
@@ -5938,10 +5938,10 @@ export class TranscriptTokens {
     return c.accent;
   }
   static save(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static saveLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static cancel(c: ThemeColors): string {
     return c.accent;
@@ -5990,10 +5990,10 @@ export class TrashRowTokens {
     return c.danger;
   }
   static swipeRestore(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static swipeRestoreLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static swipeDelete(c: ThemeColors): string {
     return c.danger;
@@ -6109,10 +6109,10 @@ export class VersionHistoryTokens {
     return c.onSurface;
   }
   static primary(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static primaryLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static focus(c: ThemeColors): string {
     return c.focusRing;
@@ -6214,10 +6214,10 @@ export class WidgetTokens {
     return c.danger;
   }
   static button(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static buttonLabel(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static button2(c: ThemeColors): string {
     return c.surfaceSunken;
@@ -6263,10 +6263,10 @@ export class WidthPickerTokens {
     return c.onAccentContainer;
   }
   static pill(c: ThemeColors): string {
-    return c.accent;
+    return c.accentFill;
   }
   static dotOnPill(c: ThemeColors): string {
-    return c.onAccent;
+    return c.onAccentFill;
   }
   static value(c: ThemeColors): string {
     return c.onSurfaceMuted;
