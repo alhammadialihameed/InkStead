@@ -38,9 +38,10 @@ class LumenShellFrameTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    private fun frame(layout: AppLayout, shell: Boolean) {
+    private fun frame(layout: AppLayout, shell: Boolean, extraPlaces: Boolean = false) {
         val settings = AppSettings.inMemory()
         settings.lumen.set(LumenArea.Shell, shell)
+        settings.lumen.set(LumenArea.ExtraPlaces, extraPlaces)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme { AppFrame(layout) { version } }
@@ -107,5 +108,27 @@ class LumenShellFrameTest {
         none("tab-Today")
         // The five tabs of the frame before the Lumen shell.
         compose.onNode(hasText("Study") and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun tagsHideUnderTheShellUntilExtraPlacesAreOn() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        waitForTag("home-allNotes")
+        none("home-tags")
+    }
+
+    @Test
+    fun extraPlacesBringTagsBack() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
+    }
+
+    @Test
+    fun withTheShellOffTagsStay() {
+        frame(AppLayout.BottomBar, shell = false)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
     }
 }
