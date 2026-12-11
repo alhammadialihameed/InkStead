@@ -378,7 +378,7 @@ private struct FileArt: View {
             .fill(colors.surfaceRaised)
             .overlay {
                 if isLumenBook {
-                    LumenEpubCover(title: entry.shownName, cover: thumbnail)
+                    LumenEpubCover(title: LumenEpub.coverTitle(entry.shownName), cover: thumbnail)
                 } else if let thumbnail {
                     Image(uiImage: thumbnail)
                         .resizable()

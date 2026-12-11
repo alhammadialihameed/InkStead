@@ -40,6 +40,10 @@ final class LumenEpubTests: XCTestCase {
     func testTheProgressBarAndThePageColoursFollowTheBoard() {
         XCTAssertEqual(LumenEpub.progressWidth(isNarrow: false), 520)
         XCTAssertEqual(LumenEpub.progressWidth(isNarrow: true), 330)
+        XCTAssertEqual(LumenEpub.coverTitle("Letters from the sea.epub"), "Letters from the sea")
+        XCTAssertEqual(LumenEpub.coverTitle("Timekeeping.EPUB"), "Timekeeping")
+        XCTAssertEqual(LumenEpub.coverTitle("Notes"), "Notes")
+        XCTAssertLessThan(LumenEpub.titleMinWidth, LumenEpub.titleMaxWidth)
         XCTAssertEqual(LumenEpubThemeOrder.themes, [.auto, .light, .sepia, .dark, .black])
         XCTAssertEqual(Set(LumenEpubThemeOrder.themes), Set(EpubTheme.allCases), "every page colour is offered")
     }
