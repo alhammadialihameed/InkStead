@@ -39,12 +39,13 @@ struct LumenTodayView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                if #unavailable(iOS 26) {
+                if sizeClass == .regular {
+                    // iPad: the over-line and large title head the page itself, as on the board (places/Today); the
+                    // split view's detail bar shows titles inline.
+                    pageHeader
+                } else if #unavailable(iOS 26) {
                     // No over-line in the bar before iOS 26: the date heads the page, once.
-                    Text(verbatim: Self.overline())
-                        .font(.footnote.weight(.semibold))
-                        .textCase(.uppercase)
-                        .foregroundStyle(colors.onSurfaceMuted)
+                    overlineText
                 }
                 hero
                 if sizeClass == .regular {
@@ -78,7 +79,7 @@ struct LumenTodayView: View {
             .frame(maxWidth: .infinity)
         }
         .lumenCanvas(.grouped)
-        .lumenLargeTitle(LumenTodayStrings.tr("Today"), overline: Self.overline())
+        .modifier(LumenTodayTitle(inPage: sizeClass == .regular))
         .accessibilityIdentifier("lumen.today")
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker { data, ext in capturePhoto(data, ext: ext) }
@@ -91,6 +92,29 @@ struct LumenTodayView: View {
             await model.load(store.backend)
             shown = true
         }
+    }
+
+    // MARK: Title
+
+    private var overlineText: some View {
+        Text(verbatim: Self.overline())
+            .font(.footnote.weight(.semibold))
+            .textCase(.uppercase)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityIdentifier("lumen.overline")
+    }
+
+    /// The page's own title on iPad: over-line, then "Today" in the large title size.
+    private var pageHeader: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            overlineText
+            Text(verbatim: LumenTodayStrings.tr("Today"))
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.top, Tokens.Spacing.s2)
     }
 
     // MARK: Hero
@@ -369,5 +393,24 @@ struct LumenTodayTaskRow: View {
         .padding(.leading, Tokens.Spacing.s2)
         .padding(.trailing, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s1)
+    }
+}
+
+/// Today's title: the bar's large title with the over-line on iPhone; on iPad the page heads itself, so the bar keeps
+/// the name for the system (VoiceOver, the app switcher) without drawing it twice.
+private struct LumenTodayTitle: ViewModifier {
+    let inPage: Bool
+
+    func body(content: Content) -> some View {
+        if inPage {
+            content
+                .navigationTitle(Text(verbatim: LumenTodayStrings.tr("Today")))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                }
+        } else {
+            content.lumenLargeTitle(LumenTodayStrings.tr("Today"), overline: LumenTodayView.overline())
+        }
     }
 }
