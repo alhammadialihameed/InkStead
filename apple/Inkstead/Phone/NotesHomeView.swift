@@ -165,7 +165,8 @@ struct NotesHomeView: View {
 
     /// A row's count at its trailing end, muted (Lumen).
     private func count(_ value: Int) -> some View {
-        Text(value, format: .number)
+        // In the app's own digits ("٢٣" in Arabic), as the other counts.
+        Text(verbatim: L10n.number(value))
             .font(.body.monospacedDigit())
             .foregroundStyle(colors.onSurfaceMuted)
     }

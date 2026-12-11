@@ -117,7 +117,7 @@ struct LumenSectionHeading<Trailing: View>: View {
                     .tracking(-0.35)
                     .foregroundStyle(colors.onSurface)
                 if let count {
-                    Text(count, format: .number)
+                    Text(verbatim: L10n.number(count))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
