@@ -2299,7 +2299,7 @@ object TipTokens {
 object ToastStackTokens {
     fun container(c: InkTokens.Colors): Color = c.onSurface
     fun text(c: InkTokens.Colors): Color = c.surface
-    fun action(c: InkTokens.Colors): Color = c.surface
+    fun action(c: InkTokens.Colors): Color = c.accentInverse
     fun behind(c: InkTokens.Colors): Color = c.onSurface
     fun focus(c: InkTokens.Colors): Color = c.surface
 }

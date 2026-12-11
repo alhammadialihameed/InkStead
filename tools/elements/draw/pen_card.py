@@ -15,7 +15,7 @@ CSS = """
 .pc-wrap{display:grid;justify-items:center;width:100%}
 .pc{width:100%;max-width:340px;padding:14px 16px;border-radius:28px;background:var(--e-pen-card-fill);color:var(--e-pen-card-title);
 font-size:var(--fs,15px);box-shadow:0 0 0 .5px rgba(10,14,30,.10),0 22px 48px -12px rgba(10,14,30,.30),0 4px 12px -2px rgba(10,14,30,.10);
-transform-origin:50% 100%;transition:transform 300ms cubic-bezier(.2,.8,.2,1),opacity 160ms cubic-bezier(.2,.8,.2,1)}
+transform-origin:50% 100%;transition:transform 260ms cubic-bezier(.2,.8,.2,1),opacity 160ms cubic-bezier(.2,.8,.2,1)}
 .t-hc-light .pc,.t-hc-dark .pc,.t-eink .pc{box-shadow:0 0 0 1.5px var(--e-pen-card-edge)}
 .pc-wrap.closed .pc{transform:scale(.94) translateY(16px);opacity:0}
 .stage.m-reduced .pc{transition:opacity 160ms linear;transform:none!important}

@@ -18,6 +18,7 @@
   --tint: #1f5eff;
   --tint-soft: rgba(31, 94, 255, 0.11);
   --tint-ring: rgba(31, 94, 255, 0.35);
+  --accent-inverse: #b6c6ff;
   --danger: #d70015;
   --on-danger: #ffffff;
   --danger-container: #fbe6e8;
@@ -78,6 +79,7 @@
   --tint: #5b8cff;
   --tint-soft: rgba(91, 140, 255, 0.18);
   --tint-ring: rgba(91, 140, 255, 0.45);
+  --accent-inverse: #1f5eff;
   --danger: #ff6961;
   --on-danger: #690005;
   --danger-container: #3c262a;
@@ -122,6 +124,7 @@
   --tint: #1f5eff;
   --tint-soft: rgba(31, 94, 255, 0.11);
   --tint-ring: rgba(31, 94, 255, 0.35);
+  --accent-inverse: #b6c6ff;
   --danger: #d70015;
   --on-danger: #ffffff;
   --danger-container: #fce9e6;
@@ -166,6 +169,7 @@
   --tint: #0039b8;
   --tint-soft: rgba(0, 57, 184, 0.16);
   --tint-ring: #0039b8;
+  --accent-inverse: #c9d6ff;
   --danger: #9a000d;
   --on-danger: #ffffff;
   --danger-container: #fbe6e8;
@@ -210,6 +214,7 @@
   --tint: #b6c6ff;
   --tint-soft: rgba(182, 198, 255, 0.22);
   --tint-ring: #b6c6ff;
+  --accent-inverse: #0039b8;
   --danger: #ffb4ab;
   --on-danger: #690005;
   --danger-container: #3c262a;
@@ -254,6 +259,7 @@
   --tint: #000000;
   --tint-soft: #e6e6e6;
   --tint-ring: #000000;
+  --accent-inverse: #ffffff;
   --danger: #000000;
   --on-danger: #ffffff;
   --danger-container: #ffffff;

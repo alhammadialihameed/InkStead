@@ -14,14 +14,14 @@
   "parts": {
     "Container": "The front toast's inverted capsule in on-surface, 48 pt tall, full radius, bottom centre above the pen tray.",
     "Text": "One sentence in surface color.",
-    "Action": "Undo (or one other action) as a bold text button in surface color.",
+    "Action": "Undo (or one other action) as a semibold text-only button in accent-inverse, the accent that reads on the inverted capsule. On e-ink accent-inverse is the toast text color, and the action is underlined so it still reads as a button.",
     "Older toast": "The toast it replaced: 10 pt higher, scale 0.94, fading out behind the front one. It cannot be used. Decoration.",
     "Focus ring": "2 pt ring with a 2 pt gap around the focused action, in surface color."
   },
   "tokens": {
     "toast-stack-container": "on-surface",
     "toast-stack-text": "surface",
-    "toast-stack-action": "surface",
+    "toast-stack-action": "accent-inverse",
     "toast-stack-behind": "on-surface",
     "toast-stack-focus": "surface"
   },
@@ -175,14 +175,14 @@
       "platform": "apple",
       "step": "none",
       "control": "InkToastStack: a ZStack of at most two InkToasts at the bottom centre",
-      "colors": "Capsule ToastStackTokens.container, text ToastStackTokens.text, action ToastStackTokens.action, older toast ToastStackTokens.behind, focus ToastStackTokens.focus.",
+      "colors": "Capsule ToastStackTokens.container, text ToastStackTokens.text, action ToastStackTokens.action (accent-inverse, semibold, text only; underlined in e-ink), older toast ToastStackTokens.behind, focus ToastStackTokens.focus.",
       "behaviour": "Insertion .move(edge: .bottom) + .opacity; the older gets scaleEffect(0.94), offset(y: -10) and fades. Reduce Motion: one toast, .opacity transition. The older toast is accessibilityHidden."
     },
     {
       "platform": "android",
       "step": "own-style",
       "control": "SnackbarHost with our own stacking: the previous Snackbar is kept for 320 ms behind the new one",
-      "colors": "Snackbar(containerColor = ToastStackTokens.container, contentColor = ToastStackTokens.text, actionColor = ToastStackTokens.action); older one ToastStackTokens.behind.",
+      "colors": "Snackbar(containerColor = ToastStackTokens.container, contentColor = ToastStackTokens.text, actionColor = ToastStackTokens.action, semibold text button; underlined in e-ink); older one ToastStackTokens.behind.",
       "behaviour": "slideInVertically + fadeIn for the new one; the old one animates scale 0.94, offset -10 dp, alpha to 0 with the standard spec. Animations off: one Snackbar, fade."
     },
     {
@@ -198,7 +198,7 @@
     "Lumen kit (Apple): proto/lumen/kit/motion.js, toast stack (.toast.mo-prev steps back, gone under reduced motion); proto/lumen/kit/css.js, .toast (48 pt capsule).",
     "Lumen kit (Android): proto/lumen-android/kit/motion.js and kit-extra/read.js snack(), mo-prev snackbar stack.",
     "briefs/motion-CATALOG.md, pattern 3: stacked toast.",
-    "The Toast element (design/elements/toast.json): content, one action, colors.",
-    "design/tokens: motion animation toast (toast-rise 320 ms), toast-hold 4000 ms."
+    "The Toast element (design/elements/toast.json): content and one action. Lumen kit .toast .btn-plain: the action in the accent that reads on the inverted capsule (accent-inverse).",
+    "design/tokens: accent-inverse; motion animation toast (toast-rise 320 ms), toast-hold 4000 ms."
   ]
 }

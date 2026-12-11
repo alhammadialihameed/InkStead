@@ -91,6 +91,11 @@
       "$value": "#000000",
       "$description": "Ring around a selected item or a focused field (Lumen tintRing). Solid in the high-contrast and e-ink themes."
     },
+    "accent-inverse": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text-only accent actions on an inverse surface, such as Undo on a toast (Material 3 inversePrimary). The toast background is `on-surface`, its text `surface`. E-ink has no color here: it is the toast text color, and the element adds an underline."
+    },
     "danger": {
       "$type": "color",
       "$value": "#000000",

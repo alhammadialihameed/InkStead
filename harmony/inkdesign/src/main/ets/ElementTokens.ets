@@ -5671,7 +5671,7 @@ export class ToastStackTokens {
     return c.surface;
   }
   static action(c: ThemeColors): string {
-    return c.surface;
+    return c.accentInverse;
   }
   static behind(c: ThemeColors): string {
     return c.onSurface;

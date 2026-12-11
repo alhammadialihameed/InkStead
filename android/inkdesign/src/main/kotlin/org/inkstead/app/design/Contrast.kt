@@ -30,6 +30,7 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     tint = tint,
     tintSoft = tintSoft,
     tintRing = tintRing,
+    accentInverse = accentInverse,
     danger = danger,
     onDanger = onDanger,
     dangerContainer = dangerContainer,
