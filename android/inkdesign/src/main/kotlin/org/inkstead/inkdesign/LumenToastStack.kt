@@ -181,6 +181,8 @@ fun LumenToastStack(
 private fun LumenToastView(toast: LumenToast, onAction: () -> Unit, modifier: Modifier, usable: Boolean) {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
+    // Undo in accent-inverse, semibold; in e-ink the toast's text color, underlined.
+    val actionColor = if (eink) ToastStackTokens.text(ink) else ToastStackTokens.action(ink)
     Snackbar(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 560.dp),
         shape = RoundedCornerShape(999.dp),
@@ -192,9 +194,9 @@ private fun LumenToastView(toast: LumenToast, onAction: () -> Unit, modifier: Mo
                     onClick = onAction,
                     enabled = usable,
                     colors = ButtonDefaults.textButtonColors(
-                        contentColor = ToastStackTokens.action(ink),
+                        contentColor = actionColor,
                         // The toast behind is never dimmed: it fades as a whole and takes no touch.
-                        disabledContentColor = ToastStackTokens.action(ink),
+                        disabledContentColor = actionColor,
                     ),
                 ) {
                     Text(
