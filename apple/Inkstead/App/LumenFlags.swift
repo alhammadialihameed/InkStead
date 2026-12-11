@@ -49,8 +49,9 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
 ///
 /// A flag is read from what the app saved itself, never from a launch argument: UserDefaults answers from launch
 /// arguments first, and a Release build must not let `-lumen.shell YES` change what the app shows around the app lock
-/// and the library. Debug builds have one switch of their own, `-lumen.all`, through `TestSwitches`, which turns every
-/// area on; Settings › Developer (Debug builds) turns single areas on and off.
+/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every area on,
+/// and `-lumen.<area>` one area (`-lumen.shell -lumen.extraPlaces`), for one start; Settings › Developer (Debug
+/// builds) turns single areas on and off and saves them.
 @Observable
 final class LumenFlags {
     static let shared = LumenFlags()
@@ -63,20 +64,32 @@ final class LumenFlags {
     private(set) var saved: Set<LumenArea>
     /// `-lumen.all` (Debug builds only).
     let allOn: Bool
+    /// The areas a `-lumen.<area>` argument turned on for this start (Debug builds only).
+    let launched: Set<LumenArea>
 
     /// - Parameters:
     ///   - savedValues: what the app saved, by key; nil reads the app's own saved settings (not the arguments).
     init(defaults: UserDefaults = .standard, savedValues: [String: Any]? = nil,
-         allOn: Bool = TestSwitches.has(LumenFlags.allArgument)) {
+         allOn: Bool = TestSwitches.has(LumenFlags.allArgument),
+         launched: Set<LumenArea> = LumenFlags.launchedAreas()) {
         self.defaults = defaults
         self.allOn = allOn
+        self.launched = launched
         let values = savedValues ?? Self.savedValues(of: defaults)
         saved = Set(LumenArea.allCases.filter { Self.isOn(values[$0.key]) })
     }
 
     /// Whether `area` shows its Lumen screens.
     func isOn(_ area: LumenArea) -> Bool {
-        allOn || saved.contains(area)
+        allOn || launched.contains(area) || saved.contains(area)
+    }
+
+    /// The Debug launch argument that turns `area` on for one start: `-lumen.shell`, `-lumen.extraPlaces`.
+    static func argument(for area: LumenArea) -> String { "-lumen.\(area.rawValue)" }
+
+    /// The areas turned on by their launch argument; none in Release, where `TestSwitches` reads no argument.
+    static func launchedAreas(has: (String) -> Bool = TestSwitches.has) -> Set<LumenArea> {
+        Set(LumenArea.allCases.filter { has(argument(for: $0)) })
     }
 
     /// Turns `area` on or off on this device.

@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+extension EnvironmentValues {
+    /// The sidebar's folder and tag rows draw the Lumen look: the chosen row with the selection pill's fill and edge
+    /// and its label in on-accent-container (design/elements/sidebar.json). Off in the old sidebar.
+    @Entry var lumenSidebarRows = false
+}
+
+/// The iPad sidebar of the Lumen shell (Lumen kit shell.js, design/elements/sidebar.json): the library switcher,
+/// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The places
+/// outside the first release (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
+/// `extraPlaces` on (LumenShellPlaces). Rows are 40 pt with 12 pt corners; the chosen row is tint-soft with its label,
+/// icon and count in the accent, semibold, and the 1.5 pt accent edge (check_selected_edge). The pane is the system's
+/// floating glass sidebar on iOS 26 and the raised surface with its edge otherwise.
+struct LumenSidebar: View {
+    let selection: SidebarSelection
+    let showsExtraPlaces: Bool
+    let onSelect: (SidebarSelection) -> Void
+    let onSettings: () -> Void
+    var onSyncSettings: () -> Void = {}
+    var onAddDevice: () -> Void = {}
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsTags = true
+    @State private var counts: [LibrarySection: Int] = [:]
+    @State private var viewCounts: [String: Int] = [:]
+
+    var body: some View {
+        List {
+            Section {
+                row(SidebarCollabBlock())
+                ForEach(LumenShellPlaces.topGroup) { section in
+                    if section == .search {
+                        row(placeRow(section).keyboardShortcut("f", modifiers: [.command, .shift]))
+                    } else {
+                        row(placeRow(section))
+                    }
+                }
+            }
+            Section {
+                row(SidebarFolderList(parent: "", depth: 0, selection: selection, onSelect: onSelect))
+            } header: {
+                header(Text("Folders"))
+            }
+            if !store.savedSearches.isEmpty {
+                Section {
+                    ForEach(store.savedSearches) { saved in
+                        row(SidebarSavedSearchRow(saved: saved) { store.openSavedSearch(saved) })
+                    }
+                } header: {
+                    header(Text(search: "Saved searches"))
+                }
+            }
+            Section {
+                if LumenShellPlaces.showsTags(showsExtraPlaces: showsExtraPlaces) {
+                    row(tagsGroup)
+                }
+                ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
+                if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {
+                    row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
+                    row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
+                }
+            } header: {
+                header(Text("More"))
+            }
+            // At the accessibility text sizes the sync row scrolls with the rest (UI-21).
+            if typeSize.isAccessibilitySize {
+                Section { row(syncRow) }
+            }
+        }
+        .listStyle(.sidebar)
+        .environment(\.defaultMinListRowHeight, 0)
+        .environment(\.lumenSidebarRows, true)
+        .safeAreaInset(edge: .bottom) {
+            if !typeSize.isAccessibilitySize {
+                // The footer: a hairline above, the sync row and Settings, 12 pt from the bottom (shell.js).
+                VStack(spacing: 0) {
+                    colors.outline.frame(height: 0.5).accessibilityHidden(true)
+                    syncRow
+                        .padding(.horizontal, Tokens.Spacing.s2)
+                        .padding(.top, Tokens.Spacing.s1)
+                        .padding(.bottom, Tokens.Spacing.s3)
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { BrandHeader() }
+        }
+        .modifier(LumenSidebarPane())
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("lumen.sidebar")
+        .task(id: "\(store.revision)|\(showsExtraPlaces)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
+            await loadCounts()
+        }
+    }
+
+    private var syncRow: some View {
+        LumenSidebarSyncRow(onSettings: onSettings, onSyncSettings: onSyncSettings, onAddDevice: onAddDevice)
+    }
+
+    private func placeRow(_ section: LibrarySection) -> some View {
+        LumenSidebarRow(section: section, isSelected: selection == .section(section), count: count(section)) {
+            onSelect(.section(section))
+        }
+    }
+
+    /// A section header: semibold 12.5 in the secondary label colour (shell.js).
+    private func header(_ text: Text) -> some View {
+        text.font(.caption.weight(.semibold)).foregroundStyle(SidebarTokens.subtitle(colors))
+    }
+
+    /// One row of the list: the row draws its own selection, so the list adds no background or line.
+    private func row(_ content: some View) -> some View {
+        content
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 1, leading: Tokens.Spacing.s2, bottom: 1, trailing: Tokens.Spacing.s2))
+    }
+
+    /// All notes always shows its count; Pinned and Tasks only when there is something.
+    private func count(_ section: LibrarySection) -> Int? {
+        switch section {
+        case .allNotes: counts[.allNotes]
+        case .pinned, .tasks: counts[section].flatMap { $0 > 0 ? $0 : nil }
+        default: nil
+        }
+    }
+
+    private var tagsGroup: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                placeRow(.tags)
+                if !store.tags.isEmpty {
+                    InkTapArea {
+                        withInkAnimation(Tokens.Motion.disclosure) { showsTags.toggle() }
+                    } label: {
+                        Image(systemName: "chevron.forward")
+                            .font(.caption.weight(.semibold))
+                            .rotationEffect(.degrees(showsTags ? PlacesBidi.openDisclosure(layoutDirection) : 0))
+                            .foregroundStyle(SidebarTokens.rowIcon(colors))
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(showsTags ? Text("Hide tags") : Text("Show tags"))
+                }
+            }
+            if showsTags {
+                ForEach(TagNode.tree(store.tags)) { node in
+                    SidebarTagRow(node: node, depth: 0, selection: selection, onSelect: onSelect)
+                }
+            }
+        }
+    }
+
+    /// The counts beside Pinned, All notes and Tasks, from the library through the core, off the main thread.
+    private func loadCounts() async {
+        guard let backend = store.backend else { return }
+        let box = UncheckedSendable(backend)
+        let extra = showsExtraPlaces
+        let views = extra ? KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar) : []
+        let found = await Task.detached(priority: .utility) { () -> ([LibrarySection: Int], [String: Int]) in
+            var counts: [LibrarySection: Int] = [
+                .pinned: (try? box.value.pinnedItems().count) ?? 0,
+                .allNotes: AllNotes.count(box.value),
+            ]
+            var perView: [String: Int] = [:]
+            if extra, box.value.knowledge != nil {
+                let open = ((try? box.value.knowledge?.tasks(TaskQuery())) ?? []).filter { !$0.done }
+                counts[.tasks] = open.count
+                for view in views {
+                    perView[view.id] = open.filter(TaskFilters(view: view).matches).count
+                }
+            }
+            return (counts, perView)
+        }.value
+        counts = found.0
+        viewCounts = found.1
+    }
+}
+
+/// A place in the Lumen sidebar: a 22 pt icon in the muted label colour, the name (medium 15) and the count (medium
+/// 14, digits of equal width), 40 pt high with 12 pt corners. The chosen row is tint-soft with icon, name and count
+/// in the accent, semibold, and the accent edge; the fill crossfades in `quick`, at once in e-ink mode.
+struct LumenSidebarRow: View {
+    let section: LibrarySection
+    let isSelected: Bool
+    var count: Int?
+    let action: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 40
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        InkTapArea(action: action) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: section.systemImage)
+                    .font(.body)
+                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
+                    .frame(width: iconWidth)
+                Text(section.title)
+                    .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                Spacer(minLength: 0)
+                if let count {
+                    Text(count, format: .number.locale(AppSettings.shared.locale))
+                        .font(.subheadline.weight(isSelected ? .semibold : .medium).monospacedDigit())
+                        .foregroundStyle(isSelected ? colors.accent : SidebarTokens.subtitle(colors))
+                }
+            }
+            .padding(.leading, Tokens.Spacing.s3)
+            .padding(.trailing, 14)
+            .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+            .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft)
+            .contentShape(shape)
+            .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("sidebar.\(section.rawValue)")
+    }
+}
+
+/// The sync row at the sidebar's foot (shell.js footer, 52 pt): the sync state with its icon, its title (bold 13) and
+/// when it last synced (medium 12), or the import or indexing under way, with Settings beside it. A tap opens the
+/// sync details.
+struct LumenSidebarSyncRow: View {
+    let onSettings: () -> Void
+    let onSyncSettings: () -> Void
+    var onAddDevice: () -> Void = {}
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var showsDetails = false
+    /// In a compact window (Split View, Slide Over) the details show as a sheet with Done.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// What the second line says instead of the last sync, while the library is busy.
+    private var busyLabel: String? {
+        if let run = store.importRun, !run.isFinished { return run.bannerLabel }
+        if store.isIndexing, store.indexIsSlow, !store.indexState.ready { return IndexingHint.label(store.indexState) }
+        return nil
+    }
+
+    var body: some View {
+        let info = store.syncInfo
+        HStack(spacing: Tokens.Spacing.s2) {
+            InkTapArea {
+                if info.isEnabled { showsDetails = true } else { onSyncSettings() }
+            } label: {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    SyncHealthIcon(health: info.health, transports: info.transports)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: info.health.title)
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(SidebarTokens.row(colors))
+                            .lineLimit(wrappingAtLargeSizes: 1)
+                            .minimumScaleFactor(0.7)
+                        if let busyLabel {
+                            Text(verbatim: busyLabel)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(SidebarTokens.subtitle(colors))
+                                .lineLimit(wrappingAtLargeSizes: 1)
+                                .accessibilityIdentifier("sidebar.busy")
+                        } else {
+                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(SidebarTokens.subtitle(colors))
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Shows sync details and your devices"))
+            .accessibilityIdentifier("sidebar.sync")
+            .popover(isPresented: $showsDetails, arrowEdge: .leading) {
+                SyncDetailsView(
+                    onAddDevice: { showsDetails = false; onAddDevice() },
+                    onSettings: { showsDetails = false; onSyncSettings() },
+                    isSheet: sizeClass == .compact
+                )
+                .environment(store)
+                .inkThemed()
+                .frame(minWidth: 340, idealWidth: 360)
+                .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+
+            InkTapArea(action: onSettings) {
+                Image(systemName: "gearshape")
+                    .font(.body)
+                    .foregroundStyle(SidebarTokens.rowIcon(colors))
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .keyboardShortcut(",", modifiers: .command)
+            .accessibilityLabel(Text("Settings"))
+            .accessibilityIdentifier("settings.open")
+        }
+        .frame(minHeight: 52)
+        .inkAnimation(Tokens.Motion.syncStatus, value: info.health)
+    }
+}
+
+/// The sidebar pane: the system's Liquid Glass sidebar on iOS 26; the raised surface with its 1 pt edge on iOS 18,
+/// with Reduce Transparency or Increase Contrast and in e-ink mode (sidebar.json: Pane, Edge).
+private struct LumenSidebarPane: ViewModifier {
+    @Environment(\.inkColors) private var colors
+    @Environment(\.inkEInk) private var eink
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+
+    func body(content: Content) -> some View {
+        let reduce = InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+        if LumenGlass.isSolid(reduceTransparency: reduce, increasedContrast: contrast == .increased, eink: eink) {
+            content
+                .scrollContentBackground(.hidden)
+                .background(SidebarTokens.pane(colors))
+                .overlay(alignment: .trailing) {
+                    SidebarTokens.edge(colors).frame(width: 1).ignoresSafeArea().accessibilityHidden(true)
+                }
+                .toolbarBackground(SidebarTokens.pane(colors), for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        } else {
+            content
+        }
+    }
+}

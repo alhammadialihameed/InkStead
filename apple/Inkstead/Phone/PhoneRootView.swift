@@ -22,6 +22,7 @@ enum PhoneTab: String, Hashable {
 enum PhoneSectionRoute {
     static func destination(_ section: LibrarySection) -> (tab: PhoneTab, routes: [LibraryRoute]) {
         switch section {
+        case .today: (.today, [])
         case .voiceNotes: (.voice, [])
         case .study: (.study, [])
         case .tasks: (.tasks, [])

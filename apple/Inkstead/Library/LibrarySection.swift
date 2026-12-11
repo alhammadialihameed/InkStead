@@ -6,6 +6,8 @@ import SwiftUI
 /// Folders are listed between All notes and Tags once the library has some.
 enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
     case search
+    /// Today in the Lumen shell's sidebar (LumenShellPlaces); the old sidebar shows Today among the knowledge places.
+    case today
     case recent
     case pinned
     case allNotes
@@ -26,6 +28,7 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
     var title: LocalizedStringKey {
         switch self {
         case .search: "Search"
+        case .today: "Today"
         case .recent: "Recent"
         case .pinned: "Pinned"
         case .allNotes: "All notes"
@@ -40,6 +43,8 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
     var systemImage: String {
         switch self {
         case .search: "magnifyingglass"
+        // The design's Today icon is the calendar (chrome.js TABS), as the iPhone's Today tab.
+        case .today: "calendar"
         case .recent: "clock"
         case .pinned: "pin"
         // The design's tab icons as SF Symbols (chrome.js TABS: notebook, book, task, mic; HIG: SF Symbols). SF
@@ -59,6 +64,7 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
     var placeholderMessage: LocalizedStringKey {
         switch self {
         case .search: "Search finds typed text and handwriting in every note."
+        case .today: "Nothing for today yet"
         case .recent: "Notes you open show up here."
         case .pinned: "Pin notes to see them here."
         case .allNotes: "Notebooks, markdown notes, PDFs and ePubs show up here."
