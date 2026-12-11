@@ -4,26 +4,26 @@
       "short": {
         "$type": "duration",
         "$value": "120ms",
-        "$description": "Small state changes: selection, toggles."
+        "$description": "Small state changes: selection, toggles, press states (Lumen tap)."
       },
       "medium": {
         "$type": "duration",
-        "$value": "200ms",
-        "$description": "Popovers, menus, tabs."
+        "$value": "180ms",
+        "$description": "Popovers, menus, tabs (Lumen quick)."
       },
       "long": {
         "$type": "duration",
-        "$value": "300ms",
-        "$description": "Sheets and page turns."
+        "$value": "260ms",
+        "$description": "Toolbars collapsing, the pen tray docking, page turns (Lumen base)."
       },
       "extra-long": {
         "$type": "duration",
-        "$value": "400ms",
-        "$description": "Opening a notebook from its tile, the theme switch scene and the logo loader. The only animation longer than 300ms."
+        "$value": "560ms",
+        "$description": "Opening a notebook from its tile and the logo loader (Lumen page). The only animation longer than 420ms, apart from the breathe loop."
       },
       "stagger": {
         "$type": "duration",
-        "$value": "30ms",
+        "$value": "40ms",
         "$description": "Delay between items that enter as a group, such as tiles on first load. At most 6 items are staggered; the rest appear with the last one."
       },
       "toast-hold": {
@@ -34,7 +34,22 @@
       "reduced": {
         "$type": "duration",
         "$value": "0ms",
-        "$description": "Used for every duration when reduced motion or e-ink mode is on; changes cross-fade or happen at once."
+        "$description": "E-ink mode: every duration is 0 and the final state shows at once. Reduce Motion is not 0; it uses animation.crossfade (duration.reduced-crossfade)."
+      },
+      "reduced-crossfade": {
+        "$type": "duration",
+        "$value": "160ms",
+        "$description": "The Reduce Motion crossfade: every move becomes a fade of this length, without movement or scale."
+      },
+      "theme-crossfade": {
+        "$type": "duration",
+        "$value": "350ms",
+        "$description": "The appearance switch: the window crossfades its colors once."
+      },
+      "breathe-period": {
+        "$type": "duration",
+        "$value": "3800ms",
+        "$description": "One breath of the breathe loop (the single glow while something is live); it runs forward and back, so a full cycle is twice this."
       }
     },
     "easing": {
@@ -42,8 +57,8 @@
         "$type": "cubicBezier",
         "$value": [
           0.2,
-          0,
-          0,
+          0.8,
+          0.2,
           1
         ],
         "$description": "Default for things entering or settling."
@@ -51,7 +66,7 @@
       "in-out": {
         "$type": "cubicBezier",
         "$value": [
-          0.4,
+          0.45,
           0,
           0.2,
           1
@@ -71,12 +86,22 @@
       "in": {
         "$type": "cubicBezier",
         "$value": [
-          0.3,
+          0.4,
           0,
           1,
           1
         ],
         "$description": "Things leaving the screen for good: dismissed sheets and toasts."
+      },
+      "linear": {
+        "$type": "cubicBezier",
+        "$value": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "$description": "Fades with no movement: the Reduce Motion crossfade and the appearance switch."
       }
     },
     "spring": {
@@ -84,10 +109,10 @@
         "$type": "spring",
         "$value": {
           "response": 0.3,
-          "dampingFraction": 0.85,
+          "dampingFraction": 0.78,
           "stiffness": 438.6
         },
-        "$description": "Direct manipulation that should keep up with the finger or pen: tool selection, swatches, toggles, dragging a page."
+        "$description": "Direct manipulation that should keep up with the finger or pen: tool selection, swatches, toggles, dragging a page. Lumen: response 0.3, damping 0.78; a small settle only on controls the finger holds."
       },
       "smooth": {
         "$type": "spring",
@@ -106,6 +131,69 @@
           "stiffness": 246.7
         },
         "$description": "Rare, for moments of finishing something: a sticky note landing, a study streak day filling in. Never on tools or navigation."
+      },
+      "quick": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.18,
+          "dampingFraction": 0.85,
+          "stiffness": 1218.5
+        },
+        "$description": "Lumen quick on Apple: SwiftUI .snappy(duration: 0.18). Press states, chips, toggles; controls only."
+      },
+      "standard": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.42,
+          "dampingFraction": 1.0,
+          "stiffness": 223.8
+        },
+        "$description": "Lumen standard on Apple: SwiftUI .smooth(duration: 0.42). Sheets, pills, list inserts, toasts."
+      },
+      "emphasized": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.56,
+          "dampingFraction": 1.0,
+          "stiffness": 125.9
+        },
+        "$description": "Lumen emphasized on Apple: SwiftUI .smooth(duration: 0.56). Opening a notebook or document."
+      },
+      "spatial-fast": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.1679,
+          "dampingFraction": 0.9,
+          "stiffness": 1400.0
+        },
+        "$description": "Material 3 MotionScheme.standard fastSpatialSpec: Lumen quick on Android."
+      },
+      "spatial-default": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.2375,
+          "dampingFraction": 0.9,
+          "stiffness": 700.0
+        },
+        "$description": "Material 3 MotionScheme.standard defaultSpatialSpec: Lumen standard on Android."
+      },
+      "spatial-slow": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.3628,
+          "dampingFraction": 0.9,
+          "stiffness": 300.0
+        },
+        "$description": "Material 3 MotionScheme.standard slowSpatialSpec: Lumen emphasized on Android."
+      },
+      "effects-default": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.1571,
+          "dampingFraction": 1.0,
+          "stiffness": 1600.0
+        },
+        "$description": "Material 3 MotionScheme.standard defaultEffectsSpec (color and opacity): Lumen fade on Android."
       }
     },
     "scale": {
@@ -135,8 +223,8 @@
       "crossfade": {
         "$type": "animation",
         "$value": {
-          "duration": "short",
-          "easing": "out"
+          "duration": "reduced-crossfade",
+          "easing": "linear"
         },
         "$description": "A change in place: one state fading into the next. Reduced motion uses it for every named animation."
       },
@@ -239,8 +327,8 @@
       "theme-switch": {
         "$type": "animation",
         "$value": {
-          "duration": "extra-long",
-          "easing": "in-out"
+          "duration": "theme-crossfade",
+          "easing": "linear"
         },
         "$description": "The sample page crossfading between light, dark and paper."
       },
@@ -271,6 +359,79 @@
           "spring": "smooth"
         },
         "$description": "The Recent row in the library settling on a cover after it was flung or dragged."
+      }
+    },
+    "token": {
+      "$description": "The Lumen motion tokens (quick, standard, emphasized, fade, breathe): the same names on every platform, with each platform's own values where the Lumen kit gives them (`android`). `reduced` is what Reduce Motion or Remove animations uses instead: a named animation, or `still` (a loop holds still). `eink` is `off`: no motion and no glow in e-ink mode. Content never uses a spring that overshoots.",
+      "quick": {
+        "$type": "motionToken",
+        "$value": {
+          "animation": {
+            "spring": "quick"
+          },
+          "android": {
+            "spring": "spatial-fast"
+          },
+          "reduced": "crossfade",
+          "eink": "off"
+        },
+        "$description": "Press states, chips, toggles, menus opening: controls only."
+      },
+      "standard": {
+        "$type": "motionToken",
+        "$value": {
+          "animation": {
+            "spring": "standard"
+          },
+          "android": {
+            "spring": "spatial-default"
+          },
+          "reduced": "crossfade",
+          "eink": "off"
+        },
+        "$description": "Sheets, the selection pill, list inserts, toasts, the pen tray settling."
+      },
+      "emphasized": {
+        "$type": "motionToken",
+        "$value": {
+          "animation": {
+            "spring": "emphasized"
+          },
+          "android": {
+            "spring": "spatial-slow"
+          },
+          "reduced": "crossfade",
+          "eink": "off"
+        },
+        "$description": "Opening a notebook or document from its tile (container transform, zoom)."
+      },
+      "fade": {
+        "$type": "motionToken",
+        "$value": {
+          "animation": {
+            "duration": "medium",
+            "easing": "out"
+          },
+          "android": {
+            "spring": "effects-default"
+          },
+          "reduced": "crossfade",
+          "eink": "off"
+        },
+        "$description": "Color, opacity and blur changes in place."
+      },
+      "breathe": {
+        "$type": "motionToken",
+        "$value": {
+          "animation": {
+            "duration": "breathe-period",
+            "easing": "in-out"
+          },
+          "repeat": "reverse",
+          "reduced": "still",
+          "eink": "off"
+        },
+        "$description": "The single glow while something is live (recording, syncing, AI working). Repeats forward and back; held still with Reduce Motion, gone in e-ink mode."
       }
     },
     "$description": "Durations and easing for platform animations. Springs use response (seconds) and damping fraction as in SwiftUI and ArkUI; stiffness is the equivalent value for Jetpack Compose with dampingRatio set to the damping fraction."

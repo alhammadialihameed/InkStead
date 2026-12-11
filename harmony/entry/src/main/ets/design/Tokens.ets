@@ -24,5 +24,6 @@ export {
   Curve,
   Spring,
   MotionNamed,
+  MotionToken,
   Motion
 } from 'inkdesign';

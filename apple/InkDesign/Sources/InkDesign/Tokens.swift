@@ -382,12 +382,15 @@ public enum Tokens {
     public enum Motion {
         /// Durations in seconds.
         public static let short: TimeInterval = 0.12
-        public static let medium: TimeInterval = 0.2
-        public static let long: TimeInterval = 0.3
-        public static let extraLong: TimeInterval = 0.4
-        public static let stagger: TimeInterval = 0.03
+        public static let medium: TimeInterval = 0.18
+        public static let long: TimeInterval = 0.26
+        public static let extraLong: TimeInterval = 0.56
+        public static let stagger: TimeInterval = 0.04
         public static let toastHold: TimeInterval = 4.0
         public static let reduced: TimeInterval = 0.0
+        public static let reducedCrossfade: TimeInterval = 0.16
+        public static let themeCrossfade: TimeInterval = 0.35
+        public static let breathePeriod: TimeInterval = 3.8
 
         public struct Curve: Sendable {
             public let x1: Double, y1: Double, x2: Double, y2: Double
@@ -397,10 +400,11 @@ public enum Tokens {
             }
         }
 
-        public static let easeOut = Curve(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
-        public static let easeInOut = Curve(x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0)
+        public static let easeOut = Curve(x1: 0.2, y1: 0.8, x2: 0.2, y2: 1.0)
+        public static let easeInOut = Curve(x1: 0.45, y1: 0.0, x2: 0.2, y2: 1.0)
         public static let easeEmphasized = Curve(x1: 0.3, y1: 0.0, x2: 0.0, y2: 1.0)
-        public static let easeIn = Curve(x1: 0.3, y1: 0.0, x2: 1.0, y2: 1.0)
+        public static let easeIn = Curve(x1: 0.4, y1: 0.0, x2: 1.0, y2: 1.0)
+        public static let easeLinear = Curve(x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0)
 
         public struct Spring: Sendable {
             public let response: Double, dampingFraction: Double
@@ -410,9 +414,16 @@ public enum Tokens {
             }
         }
 
-        public static let springSnappy = Spring(response: 0.3, dampingFraction: 0.85)
+        public static let springSnappy = Spring(response: 0.3, dampingFraction: 0.78)
         public static let springSmooth = Spring(response: 0.45, dampingFraction: 1.0)
         public static let springBouncy = Spring(response: 0.4, dampingFraction: 0.7)
+        public static let springQuick = Spring(response: 0.18, dampingFraction: 0.85)
+        public static let springStandard = Spring(response: 0.42, dampingFraction: 1.0)
+        public static let springEmphasized = Spring(response: 0.56, dampingFraction: 1.0)
+        public static let springSpatialFast = Spring(response: 0.1679, dampingFraction: 0.9)
+        public static let springSpatialDefault = Spring(response: 0.2375, dampingFraction: 0.9)
+        public static let springSpatialSlow = Spring(response: 0.3628, dampingFraction: 0.9)
+        public static let springEffectsDefault = Spring(response: 0.1571, dampingFraction: 1.0)
 
         public static let scaleEnter: CGFloat = 0.94
 
@@ -440,7 +451,7 @@ public enum Tokens {
 
         public static let select = Named.spring(springSnappy)
         public static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
-        public static let crossfade = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        public static let crossfade = Named.tween(duration: reducedCrossfade, curve: easeLinear, exit: easeLinear)
         public static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
         public static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
         public static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
@@ -453,11 +464,36 @@ public enum Tokens {
         public static let rollingCount = Named.spring(springSnappy)
         public static let reminder = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
         public static let openNotebook = Named.tween(duration: extraLong, curve: easeEmphasized, exit: easeEmphasized)
-        public static let themeSwitch = Named.tween(duration: extraLong, curve: easeInOut, exit: easeInOut)
+        public static let themeSwitch = Named.tween(duration: themeCrossfade, curve: easeLinear, exit: easeLinear)
         public static let swipeAction = Named.spring(springSnappy)
         public static let stickyNote = Named.spring(springBouncy)
         public static let streak = Named.spring(springBouncy)
         public static let recentShelf = Named.spring(springSmooth)
+
+        /// A Lumen motion token: its animation, what Reduce Motion uses instead and what e-ink mode does.
+        public struct Token: Sendable {
+            /// The animation with motion on.
+            public let named: Named
+            /// Repeats for as long as it runs, forward and back (the breathe loop).
+            public let loops: Bool
+            /// With Reduce Motion: this animation instead, or nil to hold still.
+            public let reduced: Named?
+            /// In e-ink mode: this animation instead, or nil for none at all.
+            public let eink: Named?
+
+            /// The animation to run, or nil when the change shows at once or the loop holds still.
+            public func animation(reduced isReduced: Bool, eink isEink: Bool) -> Animation? {
+                if isEink { return eink?.animation }
+                if isReduced { return reduced?.animation }
+                return loops ? named.animation.repeatForever(autoreverses: true) : named.animation
+            }
+        }
+
+        public static let quick = Token(named: Named.spring(springQuick), loops: false, reduced: crossfade, eink: nil)
+        public static let standard = Token(named: Named.spring(springStandard), loops: false, reduced: crossfade, eink: nil)
+        public static let emphasized = Token(named: Named.spring(springEmphasized), loops: false, reduced: crossfade, eink: nil)
+        public static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut), loops: false, reduced: crossfade, eink: nil)
+        public static let breathe = Token(named: Named.tween(duration: breathePeriod, curve: easeInOut, exit: easeInOut), loops: true, reduced: nil, eink: nil)
     }
 }
 

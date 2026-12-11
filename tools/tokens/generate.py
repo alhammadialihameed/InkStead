@@ -86,6 +86,20 @@ class NamedAnimation:
 
 
 @dataclass(frozen=True)
+class MotionToken:
+    """A Lumen motion token from motion.json (`motion.token`): its animation, Android's own where the kit gives one,
+    whether it loops, and its fallbacks. `reduced` names the animation Reduce Motion uses instead, or is None to
+    hold still; in e-ink mode a token is always off."""
+    animation: NamedAnimation
+    android: NamedAnimation | None
+    loops: bool
+    reduced: str | None
+
+    def on(self, platform: str) -> NamedAnimation:
+        return self.android if platform == "android" and self.android is not None else self.animation
+
+
+@dataclass(frozen=True)
 class TypeStyle:
     size: float
     line_height: float
@@ -110,6 +124,7 @@ class Model:
     springs: list[tuple[str, Spring]] = field(default_factory=list)
     scales: list[tuple[str, float]] = field(default_factory=list)
     animations: list[tuple[str, NamedAnimation]] = field(default_factory=list)
+    motion_tokens: list[tuple[str, MotionToken]] = field(default_factory=list)
 
     def duration_ms(self, name: str) -> int:
         return dict(self.durations)[name]
@@ -288,7 +303,56 @@ def load_model(root: Path) -> Model:
         crossfade = dict(model.animations).get(REDUCED_ANIMATION)
         if crossfade is None or crossfade.spring is not None:
             raise TokenError(f"motion.json: animation.{REDUCED_ANIMATION} must be a tween; reduced motion uses it")
+    for n, v in tokens_of(motion.get("token", {}), "motion.token", "motionToken"):
+        model.motion_tokens.append((n, parse_motion_token(model, v, f"motion.json:token.{n}")))
+    check_motion_names(model)
     return model
+
+
+MOTION_TOKEN_KEYS = {"animation", "android", "repeat", "reduced", "eink"}
+# Reduce Motion holds a loop still (the breathe glow stays at rest); every other token crossfades.
+STILL = "still"
+
+
+def parse_motion_token(model: Model, value: object, where: str) -> MotionToken:
+    if not isinstance(value, dict) or "animation" not in value:
+        raise TokenError(f"{where}: expected an object with an animation")
+    unknown = set(value) - MOTION_TOKEN_KEYS
+    if unknown:
+        raise TokenError(f"{where}: unknown keys {sorted(unknown)}")
+    animation = parse_animation(model, value["animation"], f"{where}.animation")
+    android = parse_animation(model, value["android"], f"{where}.android") if "android" in value else None
+    repeat = value.get("repeat")
+    if repeat not in (None, "reverse"):
+        raise TokenError(f"{where}: repeat is 'reverse' or absent, got {repeat!r}")
+    loops = repeat == "reverse"
+    if loops and any(a is not None and a.spring is not None for a in (animation, android)):
+        raise TokenError(f"{where}: a loop must be a tween")
+    reduced = value.get("reduced")
+    if reduced == STILL:
+        if not loops:
+            raise TokenError(f"{where}: only a loop holds still with reduced motion; others name an animation")
+        reduced = None
+    else:
+        target = dict(model.animations).get(reduced)
+        if target is None or target.spring is not None:
+            raise TokenError(f"{where}: reduced must be '{STILL}' or a tween in motion.animation, got {reduced!r}")
+    # Lumen: no motion and no glow in e-ink mode (review/motion/HANDOFF.md). Written out so the file says it.
+    if value.get("eink") != "off":
+        raise TokenError(f"{where}: eink must be 'off'")
+    return MotionToken(animation, android, loops, reduced)
+
+
+def check_motion_names(model: Model) -> None:
+    """Durations, named animations and motion tokens share one namespace in the generated code."""
+    seen: dict[str, str] = {}
+    for kind, names in (("duration", [n for n, _ in model.durations]),
+                        ("animation", [n for n, _ in model.animations]),
+                        ("token", [n for n, _ in model.motion_tokens])):
+        for n in names:
+            if camel(n) in seen:
+                raise TokenError(f"motion.json: {kind}.{n} has the same code name as {seen[camel(n)]}")
+            seen[camel(n)] = f"{kind}.{n}"
 
 
 # Reduced motion turns every named animation into this one (design/motion.md, rule 6).
@@ -469,6 +533,7 @@ def swift_internal(model: Model) -> str:
         "        }",
         "",
         *[f"        static let {camel(n)} = {swift_named(a)}" for n, a in model.animations],
+        *swift_tokens(model),
         "    }",
         "}",
         "",
@@ -487,6 +552,35 @@ def swift_internal(model: Model) -> str:
         "",
     ]
     return "\n".join(out)
+
+
+def swift_tokens(model: Model) -> list[str]:
+    if not model.motion_tokens:
+        return []
+    return [
+        "",
+        "        /// A Lumen motion token: its animation, what Reduce Motion uses instead and what e-ink mode does.",
+        "        struct Token: Sendable {",
+        "            /// The animation with motion on.",
+        "            let named: Named",
+        "            /// Repeats for as long as it runs, forward and back (the breathe loop).",
+        "            let loops: Bool",
+        "            /// With Reduce Motion: this animation instead, or nil to hold still.",
+        "            let reduced: Named?",
+        "            /// In e-ink mode: this animation instead, or nil for none at all.",
+        "            let eink: Named?",
+        "",
+        "            /// The animation to run, or nil when the change shows at once or the loop holds still.",
+        "            func animation(reduced isReduced: Bool, eink isEink: Bool) -> Animation? {",
+        "                if isEink { return eink?.animation }",
+        "                if isReduced { return reduced?.animation }",
+        "                return loops ? named.animation.repeatForever(autoreverses: true) : named.animation",
+        "            }",
+        "        }",
+        "",
+        *[f"        static let {camel(n)} = Token(named: {swift_named(t.on('apple'))}, loops: {str(t.loops).lower()}, "
+          f"reduced: {camel(t.reduced) if t.reduced else 'nil'}, eink: nil)" for n, t in model.motion_tokens],
+    ]
 
 
 def swift_named(a: NamedAnimation) -> str:
@@ -526,6 +620,9 @@ def kotlin(model: Model) -> str:
         "import androidx.compose.animation.core.CubicBezierEasing",
         "import androidx.compose.animation.core.Easing",
         "import androidx.compose.animation.core.FiniteAnimationSpec",
+        *(["import androidx.compose.animation.core.InfiniteRepeatableSpec",
+           "import androidx.compose.animation.core.RepeatMode",
+           "import androidx.compose.animation.core.infiniteRepeatable"] if model.motion_tokens else []),
         "import androidx.compose.animation.core.spring",
         "import androidx.compose.animation.core.tween",
         "import androidx.compose.runtime.Immutable",
@@ -617,11 +714,39 @@ def kotlin(model: Model) -> str:
         "        }",
         "",
         *[f"        val {camel(n)} = {kotlin_named(model, a)}" for n, a in model.animations],
+        *kotlin_tokens(model),
         "    }",
         "}",
         "",
     ]
     return "\n".join(out)
+
+
+def kotlin_tokens(model: Model) -> list[str]:
+    if not model.motion_tokens:
+        return []
+    return [
+        "",
+        "        /**",
+        "         * A Lumen motion token: [named] with motion on, [reduced] with Reduce Motion or Remove animations (null:",
+        "         * hold still), [eink] in e-ink mode (null: no animation at all). [loops]: repeats forward and back.",
+        "         */",
+        "        class Token(val named: Named, val loops: Boolean, val reduced: Named?, val eink: Named?) {",
+        "            /** The animation to run, or null when the change shows at once or the loop holds still. */",
+        "            fun forMode(reduced: Boolean, eink: Boolean): Named? = when {",
+        "                eink -> this.eink",
+        "                reduced -> this.reduced",
+        "                else -> named",
+        "            }",
+        "",
+        "            /** The loop of a token that [loops]: [named] forever, forward and back. */",
+        "            fun <T> loopSpec(): InfiniteRepeatableSpec<T> =",
+        "                infiniteRepeatable(tween(named.durationMillis, easing = named.easing), RepeatMode.Reverse)",
+        "        }",
+        "",
+        *[f"        val {camel(n)} = Token({kotlin_named(model, t.on('android'))}, {str(t.loops).lower()}, "
+          f"{camel(t.reduced) if t.reduced else 'null'}, null)" for n, t in model.motion_tokens],
+    ]
 
 
 def kotlin_named(model: Model, a: NamedAnimation) -> str:
@@ -731,6 +856,19 @@ def arkts(model: Model) -> str:
         "  spring: Spring | undefined;",
         "}",
         "",
+        *([
+            "/**",
+            " * A Lumen motion token: named with motion on, reduced with reduced motion (undefined: hold still), eink in",
+            " * e-ink mode (undefined: no animation at all). loops: repeats forward and back.",
+            " */",
+            "export interface MotionToken {",
+            "  named: MotionNamed;",
+            "  loops: boolean;",
+            "  reduced: MotionNamed | undefined;",
+            "  eink: MotionNamed | undefined;",
+            "}",
+            "",
+        ] if model.motion_tokens else []),
         "export class Motion {",
         *[f"  static readonly {camel(n)}: number = {ms};" for n, ms in model.durations],
         *[f"  static readonly {easing_name(n)}: Curve = {{ x1: {num(e[0])}, y1: {num(e[1])}, x2: {num(e[2])}, y2: {num(e[3])} }};"
@@ -739,6 +877,10 @@ def arkts(model: Model) -> str:
           for n, s in model.springs],
         *[f"  static readonly {scale_name(n)}: number = {num(v)};" for n, v in model.scales],
         *[f"  static readonly {camel(n)}: MotionNamed = {arkts_named(model, a)};" for n, a in model.animations],
+        *[f"  static readonly {camel(n)}: MotionToken = {{ named: {arkts_named(model, t.on('harmony'))}, "
+          f"loops: {str(t.loops).lower()}, "
+          f"reduced: {arkts_named(model, dict(model.animations)[t.reduced]) if t.reduced else 'undefined'}, "
+          f"eink: undefined }};" for n, t in model.motion_tokens],
         "}",
         "",
     ]

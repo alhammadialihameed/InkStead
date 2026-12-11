@@ -6,6 +6,9 @@ package org.inkstead.app.design
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
@@ -391,24 +394,35 @@ object InkTokens {
     object Motion {
         /** Durations in milliseconds, for tween(durationMillis = ...). */
         const val short: Int = 120
-        const val medium: Int = 200
-        const val long: Int = 300
-        const val extraLong: Int = 400
-        const val stagger: Int = 30
+        const val medium: Int = 180
+        const val long: Int = 260
+        const val extraLong: Int = 560
+        const val stagger: Int = 40
         const val toastHold: Int = 4000
         const val reduced: Int = 0
+        const val reducedCrossfade: Int = 160
+        const val themeCrossfade: Int = 350
+        const val breathePeriod: Int = 3800
 
-        val easeOut = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-        val easeInOut = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
+        val easeOut = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
+        val easeInOut = CubicBezierEasing(0.45f, 0.0f, 0.2f, 1.0f)
         val easeEmphasized = CubicBezierEasing(0.3f, 0.0f, 0.0f, 1.0f)
-        val easeIn = CubicBezierEasing(0.3f, 0.0f, 1.0f, 1.0f)
+        val easeIn = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
+        val easeLinear = CubicBezierEasing(0.0f, 0.0f, 1.0f, 1.0f)
 
         /** Use with spring(dampingRatio = ..., stiffness = ...). */
         class Spring(val dampingRatio: Float, val stiffness: Float)
 
-        val springSnappy = Spring(dampingRatio = 0.85f, stiffness = 438.6f)
+        val springSnappy = Spring(dampingRatio = 0.78f, stiffness = 438.6f)
         val springSmooth = Spring(dampingRatio = 1.0f, stiffness = 195.0f)
         val springBouncy = Spring(dampingRatio = 0.7f, stiffness = 246.7f)
+        val springQuick = Spring(dampingRatio = 0.85f, stiffness = 1218.5f)
+        val springStandard = Spring(dampingRatio = 1.0f, stiffness = 223.8f)
+        val springEmphasized = Spring(dampingRatio = 1.0f, stiffness = 125.9f)
+        val springSpatialFast = Spring(dampingRatio = 0.9f, stiffness = 1400.0f)
+        val springSpatialDefault = Spring(dampingRatio = 0.9f, stiffness = 700.0f)
+        val springSpatialSlow = Spring(dampingRatio = 0.9f, stiffness = 300.0f)
+        val springEffectsDefault = Spring(dampingRatio = 1.0f, stiffness = 1600.0f)
 
         const val scaleEnter: Float = 0.94f
 
@@ -428,7 +442,7 @@ object InkTokens {
 
         val select = Named(300, easeOut, easeOut, springSnappy)
         val inkChange = Named(short, easeOut, easeOut)
-        val crossfade = Named(short, easeOut, easeOut)
+        val crossfade = Named(reducedCrossfade, easeLinear, easeLinear)
         val popover = Named(medium, easeOut, easeIn)
         val disclosure = Named(medium, easeOut, easeOut)
         val bar = Named(medium, easeOut, easeIn)
@@ -441,10 +455,33 @@ object InkTokens {
         val rollingCount = Named(300, easeOut, easeOut, springSnappy)
         val reminder = Named(long, easeInOut, easeInOut)
         val openNotebook = Named(extraLong, easeEmphasized, easeEmphasized)
-        val themeSwitch = Named(extraLong, easeInOut, easeInOut)
+        val themeSwitch = Named(themeCrossfade, easeLinear, easeLinear)
         val swipeAction = Named(300, easeOut, easeOut, springSnappy)
         val stickyNote = Named(400, easeOut, easeOut, springBouncy)
         val streak = Named(400, easeOut, easeOut, springBouncy)
         val recentShelf = Named(450, easeOut, easeOut, springSmooth)
+
+        /**
+         * A Lumen motion token: [named] with motion on, [reduced] with Reduce Motion or Remove animations (null:
+         * hold still), [eink] in e-ink mode (null: no animation at all). [loops]: repeats forward and back.
+         */
+        class Token(val named: Named, val loops: Boolean, val reduced: Named?, val eink: Named?) {
+            /** The animation to run, or null when the change shows at once or the loop holds still. */
+            fun forMode(reduced: Boolean, eink: Boolean): Named? = when {
+                eink -> this.eink
+                reduced -> this.reduced
+                else -> named
+            }
+
+            /** The loop of a token that [loops]: [named] forever, forward and back. */
+            fun <T> loopSpec(): InfiniteRepeatableSpec<T> =
+                infiniteRepeatable(tween(named.durationMillis, easing = named.easing), RepeatMode.Reverse)
+        }
+
+        val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, crossfade, null)
+        val standard = Token(Named(238, easeOut, easeOut, springSpatialDefault), false, crossfade, null)
+        val emphasized = Token(Named(363, easeOut, easeOut, springSpatialSlow), false, crossfade, null)
+        val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, crossfade, null)
+        val breathe = Token(Named(breathePeriod, easeInOut, easeInOut), true, null, null)
     }
 }

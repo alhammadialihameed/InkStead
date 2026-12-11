@@ -262,23 +262,35 @@
   --font-arabic: "Inkstead Text", "Markazi Text", "SF Arabic", "HarmonyOS Sans Naskh Arabic", serif;
   --font-mono: "IBM Plex Mono", "SF Mono", "Roboto Mono", Menlo, monospace;
   --duration-short: 120ms;
-  --duration-medium: 200ms;
-  --duration-long: 300ms;
-  --duration-extra-long: 400ms;
-  --duration-stagger: 30ms;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-medium: 180ms;
+  --duration-long: 260ms;
+  --duration-extra-long: 560ms;
+  --duration-stagger: 40ms;
+  --duration-reduced-crossfade: 160ms;
+  --duration-theme-crossfade: 350ms;
+  --duration-breathe-period: 3800ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
   --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
-  --ease-in: cubic-bezier(0.3, 0, 1, 1);
-  /* CSS stand-ins for the springs; the apps use real springs. */
-  --ease-snappy: cubic-bezier(0.25, 1.1, 0.5, 1);
-  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
-  --ease-bouncy: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-linear: linear;
+  /* CSS stand-ins for the springs (the Lumen kit's); the apps use real springs. */
+  --ease-snappy: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bouncy: cubic-bezier(0.3, 1.6, 0.5, 1);
+  /* Lumen motion tokens: a duration and a curve each (Apple values; Android uses Material 3 springs). */
+  --motion-quick: 180ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  --motion-standard: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-emphasized: 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fade: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-breathe: 3800ms cubic-bezier(0.45, 0, 0.2, 1);
 }
+/* Reduce Motion: every move becomes a 160 ms crossfade; the breathe loop holds still. */
 @media (prefers-reduced-motion: reduce) {
   :root { --duration-short: 0ms; --duration-medium: 0ms; --duration-long: 0ms; --duration-extra-long: 0ms; --duration-stagger: 0ms; }
+  :root { --motion-quick: 160ms linear; --motion-standard: 160ms linear; --motion-emphasized: 160ms linear; --motion-fade: 160ms linear; --motion-breathe: 0ms linear; }
 }
-[data-theme="eink"] { --duration-short: 0ms; --duration-medium: 0ms; --duration-long: 0ms; --duration-extra-long: 0ms; --duration-stagger: 0ms; }
+[data-theme="eink"] { --duration-short: 0ms; --duration-medium: 0ms; --duration-long: 0ms; --duration-extra-long: 0ms; --duration-stagger: 0ms; --duration-reduced-crossfade: 0ms; --duration-theme-crossfade: 0ms; --motion-quick: 0ms linear; --motion-standard: 0ms linear; --motion-emphasized: 0ms linear; --motion-fade: 0ms linear; --motion-breathe: 0ms linear; }
 .large-title { font-family: var(--font-ui); font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px; }
 .title { font-family: var(--font-ui); font-size: 22px; line-height: 28px; font-weight: 600; }
 .headline { font-family: var(--font-ui); font-size: 17px; line-height: 22px; font-weight: 600; }

@@ -90,10 +90,10 @@ class RealTokens(unittest.TestCase):
     def test_known_values(self):
         self.assertIn("surface: SwiftUI.Color(hex: 0xF2F2F7)", self.files[g.SWIFT_OUT])
         self.assertIn("static let s4: CGFloat = 16", self.files[g.SWIFT_OUT])
-        self.assertIn("static let medium: TimeInterval = 0.2", self.files[g.SWIFT_OUT])
+        self.assertIn("static let medium: TimeInterval = 0.18", self.files[g.SWIFT_OUT])
         self.assertIn("val s4 = 16.dp", self.files[g.KOTLIN_OUT])
         self.assertIn("val body = 17.sp", self.files[g.KOTLIN_OUT])
-        self.assertIn("const val medium: Int = 200", self.files[g.KOTLIN_OUT])
+        self.assertIn("const val medium: Int = 180", self.files[g.KOTLIN_OUT])
         self.assertIn("static readonly s4: number = 16;", self.files[g.ARKTS_OUT])
 
     def test_the_harmony_app_reaches_every_token_through_the_library(self):
@@ -127,6 +127,25 @@ class RealTokens(unittest.TestCase):
         self.assertIn("val sheet = Named(450, easeOut, easeOut, springSmooth)", kotlin)
         self.assertIn("static readonly scaleEnter: number = 0.94;", arkts)
         self.assertIn("const val toastHold: Int = 4000", kotlin)
+
+    def test_lumen_motion_tokens_reach_every_file(self):
+        # quick, standard, emphasized, fade and breathe: Apple's values on Apple, Material 3 springs on Android,
+        # each with its Reduce Motion fallback and off in e-ink mode.
+        swift, kotlin, arkts = (self.files[o] for o in (g.SWIFT_OUT, g.KOTLIN_OUT, g.ARKTS_OUT))
+        self.assertEqual([n for n, _ in self.model.motion_tokens],
+                         ["quick", "standard", "emphasized", "fade", "breathe"])
+        self.assertIn("static let quick = Token(named: Named.spring(springQuick), loops: false, "
+                      "reduced: crossfade, eink: nil)", swift)
+        self.assertIn("val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, crossfade, null)", kotlin)
+        self.assertIn("val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, crossfade, null)", kotlin)
+        self.assertIn("static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut)", swift)
+        self.assertIn("static let breathe = Token(named: Named.tween(duration: breathePeriod, curve: easeInOut, "
+                      "exit: easeInOut), loops: true, reduced: nil, eink: nil)", swift)
+        self.assertIn("val breathe = Token(Named(breathePeriod, easeInOut, easeInOut), true, null, null)", kotlin)
+        self.assertIn("const val breathePeriod: Int = 3800", kotlin)
+        self.assertIn("static readonly breathe: MotionToken = { named: { duration: 3800,", arkts)
+        self.assertIn("val springSpatialDefault = Spring(dampingRatio = 0.9f, stiffness = 700.0f)", kotlin)
+        self.assertIn("static let springStandard = Spring(response: 0.42, dampingFraction: 1.0)", swift)
 
     def test_output_is_deterministic(self):
         self.assertEqual(self.files, g.generate(g.ROOT))
@@ -227,6 +246,42 @@ class CheckMode(unittest.TestCase):
         code, text = self.edit_motion(change)
         self.assertEqual(code, 2)
         self.assertIn("crossfade", text)
+
+    def test_motion_token_eink_must_be_off(self):
+        def change(motion):
+            motion["token"]["quick"]["$value"]["eink"] = "fade"
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("token.quick", text)
+
+    def test_only_a_loop_holds_still(self):
+        def change(motion):
+            motion["token"]["standard"]["$value"]["reduced"] = "still"
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("token.standard", text)
+
+    def test_motion_token_falls_back_to_a_tween(self):
+        def change(motion):
+            motion["token"]["fade"]["$value"]["reduced"] = "sheet"
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("token.fade", text)
+
+    def test_a_loop_must_be_a_tween(self):
+        def change(motion):
+            motion["token"]["breathe"]["$value"]["animation"] = {"spring": "smooth"}
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("loop", text)
+
+    def test_motion_names_must_not_collide(self):
+        # A duration named like a token would declare the same name twice in Swift and Kotlin.
+        def change(motion):
+            motion["duration"]["fade"] = {"$type": "duration", "$value": "100ms"}
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("duration.fade", text)
 
     def test_unknown_theme_file_is_an_error(self):
         shutil.copy(self.tmp / g.TOKENS_DIR / "color.light.json",
