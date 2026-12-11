@@ -87,6 +87,11 @@ fun FirstRun(
     onSync: ((org.inkstead.app.library.SyncPick) -> Unit)? = null,
     onFinish: (FirstRunEnd) -> Unit,
 ) {
+    // The Lumen design of the same steps, while its flag is on (LumenFlags.firstRun); off, this screen as it was.
+    if (LocalAppSettings.current?.lumen?.firstRun == true) {
+        org.inkstead.app.lumen.firstrun.LumenFirstRun(folderOffered, onSync, onFinish)
+        return
+    }
     val ink = LocalInkColors.current
     var step by rememberSaveable { mutableStateOf(FirstRunStep.Welcome) }
     var place by rememberSaveable { mutableStateOf(FirstRunPlace.Device) }

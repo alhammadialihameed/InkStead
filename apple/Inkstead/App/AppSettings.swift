@@ -570,6 +570,7 @@ enum LumenFlagKey {
     static let settings = "lumen.settings"
     static let notebook = "lumen.notebook"
     static let pdf = "lumen.pdf"
+    static let sync = "lumen.sync"
     static let importer = "lumen.import"
     static let extraPlaces = "lumen.extraPlaces"
 }

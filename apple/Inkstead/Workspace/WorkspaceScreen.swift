@@ -373,6 +373,9 @@ private struct WorkspaceTabStrip: View {
             stripButton(WSL.tr("New tab"), symbol: "plus", id: "workspace.new") { onNew(false) }
         }
         .padding(.horizontal, Tokens.Spacing.s2)
+        // A 48 pt tab strip stops growing at the largest standard size (HIG: Toolbars); each tab shows whole in
+        // the Large Content Viewer.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(height: Tokens.Size.hitTarget + Tokens.Spacing.s1)
         .background(colors.surfaceSunken)
         .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
@@ -487,7 +490,8 @@ private struct WorkspaceTabStrip: View {
                         .font(.subheadline.weight(isActive ? .semibold : .regular))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(1)
-                        .frame(maxWidth: 180, alignment: .leading)
+                        .frame(maxWidth: 220, alignment: .leading)
+                        .accessibilityIdentifier("workspace.tabTitle")
                     if isBeside {
                         Image(systemName: "rectangle.righthalf.filled")
                             .font(.caption)
@@ -506,6 +510,7 @@ private struct WorkspaceTabStrip: View {
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("workspace.tab")
+            .accessibilityShowsLargeContentViewer { Text(verbatim: store.tabTitle(tab)) }
             .accessibilityAddTraits(isActive ? .isSelected : [])
             // The tab menu as screen reader actions (UI-20 item 4).
             .accessibilityActions {

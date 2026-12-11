@@ -78,6 +78,41 @@ struct LumenSettingsSidebar: View {
     #endif
 }
 
+/// The iPad sidebar's search. Classic Settings keeps the system's sidebar field. Lumen draws its own header, as the
+/// board does (settings.js `pl-side`): "Settings" as a 24 pt title on the leading side and the search field on the
+/// fill, its prompt in the muted text color. The system field on the iOS 26 sidebar glass drew its prompt at about
+/// 1.2:1 (design review of #1115).
+struct SettingsSidebarSearch: ViewModifier {
+    let lumen: Bool
+    @Binding var query: String
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        Text("Settings")
+                            .font(.system(size: titleSize, weight: .bold))
+                            .foregroundStyle(colors.onSurface)
+                            .accessibilityAddTraits(.isHeader)
+                        InkSearchField(Text("Search settings"), text: $query, cancelLabel: Text("Cancel"),
+                                       fieldIdentifier: "settings.search.field")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.top, Tokens.Spacing.s4)
+                    .padding(.bottom, Tokens.Spacing.s2)
+                }
+        } else {
+            content.searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
+        }
+    }
+}
+
 /// A group's row on the Lumen list: its tile and name.
 private struct LumenSettingsGroupLabel: View {
     let group: SettingsGroup
@@ -113,6 +148,13 @@ struct LumenSettingsRowLabel: View {
                 .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 .lineLimit(wrappingAtLargeSizes: 2)
             Spacer(minLength: 0)
+            // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
+            if inset {
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, inset ? Tokens.Spacing.s3 : 0)
         // A phone's row takes the list's own height and padding (52 pt with the tile); an iPad's pads itself.
@@ -146,13 +188,24 @@ struct LumenScopePill: View {
 
 // MARK: - Theme
 
-/// Settings › Appearance in Lumen (board settings.js `appearance`): three small pages, Light, Dark and Automatic,
-/// over one segmented control, with "Follows you" under it, and Paper as Light's warm look. A change crossfades the
+/// Settings › Appearance in Lumen (board settings.js `appearance`): three small pages without names, Light, Dark and
+/// Automatic, over one segmented control that names them, with the choice's state line and "Follows you" under it, and Paper as Light's warm look. A change crossfades the
 /// window once (theme-switch, 350 ms; the Reduce Motion fade; at once in e-ink mode), through the same
 /// `AppSettings.setTheme` as the classic theme cards.
 struct LumenThemeCard: View {
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
     private var settings: AppSettings { AppSettings.shared }
+
+    /// The line under the control (board `pl-tstate`): what the choice does, and for Automatic what it shows now.
+    private func state(_ segment: LumenThemeSegment) -> String {
+        switch segment {
+        case .light: LumenSettingsStrings.tr("Always light")
+        case .dark: LumenSettingsStrings.tr("Always dark")
+        case .automatic: scheme == .dark ? LumenSettingsStrings.tr("Follows iOS. Now Dark")
+            : LumenSettingsStrings.tr("Follows iOS. Now Light")
+        }
+    }
 
     var body: some View {
         let theme = settings.theme
@@ -170,14 +223,23 @@ struct LumenThemeCard: View {
             }), segments: LumenThemeSegment.allCases.map { InkSegment($0, $0.title) })
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("settings.theme.segments")
-            LumenScopePill(scope: .followsYou)
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                Text(verbatim: state(segment))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("settings.theme.state")
+                Spacer(minLength: Tokens.Spacing.s2)
+                LumenScopePill(scope: .followsYou)
+            }
         }
         .padding(.vertical, Tokens.Spacing.s2)
         InkToggle(isOn: Binding(get: { theme == .paper }, set: { on in
             InkMotion.themeSwitch { settings.setTheme(LumenThemeSegment.theme(from: theme, paper: on)) }
         })) {
+            // Dimmed outside Light, with the reason in its line instead of the description.
             SettingLabel(Text(verbatim: LumenSettingsStrings.tr("Warm paper look")),
-                         detail: Text(verbatim: LumenSettingsStrings.tr("Cream interface and pages in Light.")), scope: .followsYou)
+                         detail: Text(verbatim: segment == .light ? LumenSettingsStrings.tr("Cream interface and pages in Light.")
+                                        : LumenSettingsStrings.tr("Only in Light")), scope: .followsYou)
         }
         .disabled(segment != .light)
         .accessibilityIdentifier("settings.theme.paper")
@@ -218,10 +280,6 @@ private struct LumenThemePreview: View {
                         .strokeBorder(colors.accent, lineWidth: 2.5)
                 }
             }
-            segment.title
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(isOn ? colors.accent : colors.onSurface)
-                .lineLimit(wrappingAtLargeSizes: 1)
         }
         .inkAnimation(Tokens.Motion.quick.named, value: isOn)
     }

@@ -980,8 +980,9 @@ private struct GroupSections: View {
             .accessibilityIdentifier("applock.after")
             .settingsRow("applock.after")
         } header: {
-            // Lumen: from its own table, which has it in Arabic too.
-            SettingsSectionHeader(lumen ? Text(verbatim: LumenSettingsStrings.tr("App lock")) : Text("App lock"))
+            // From the Encryption table, where the key lives with its Arabic and Dutch: the default table has no
+            // "App lock", so the classic header stayed English in Arabic (design review of #1115).
+            SettingsSectionHeader(Text(verbatim: EL.tr("App lock")))
         } footer: {
             Text(verbatim: L10n.tr("The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on."))
         }
