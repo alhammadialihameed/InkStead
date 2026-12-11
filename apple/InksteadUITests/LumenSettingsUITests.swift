@@ -148,12 +148,14 @@ final class LumenSettingsShotsUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let settings = app.buttons["settings.open"].firstMatch
-        if !settings.waitForExistence(timeout: 10) {
-            // The system's Show Sidebar, also in Arabic.
+        // Portrait keeps the sidebar hidden: shown with its toggle (also in Arabic), then Settings scrolled to in it.
+        if !(settings.waitForExistence(timeout: 10) && settings.isHittable) {
             let toggle = app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label IN %@",
                                                           ["Show Sidebar", "إظهار الشريط الجانبي"])).firstMatch
             if toggle.exists { toggle.tap() }
+            _ = app.buttons["sidebar.allNotes"].firstMatch.waitForExistence(timeout: 3)
         }
+        if !(settings.exists && settings.isHittable), pad { _ = SidebarList.row(app, "settings.open") }
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         settings.tap()
         XCTAssertTrue(app.buttons["settings.group.general"].firstMatch.waitForExistence(timeout: 5))
