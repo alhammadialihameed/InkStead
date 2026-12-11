@@ -11,7 +11,7 @@ extension EnvironmentValues {
 /// The iPad sidebar of the Lumen shell (Lumen kit shell.js, design/elements/sidebar.json): the library switcher,
 /// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The places
 /// outside the first release (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
-/// `extraPlaces` on (LumenShellPlaces). Rows are 40 pt with 12 pt corners; the chosen row is tint-soft with its label,
+/// `extraPlaces` on (LumenShellPlaces). Rows are 38 pt with 12 pt corners; the chosen row is tint-soft with its label,
 /// icon and count in the accent, semibold, and the 1.5 pt accent edge (check_selected_edge). The pane is the system's
 /// floating glass sidebar on iOS 26 and the raised surface with its edge otherwise.
 struct LumenSidebar: View {
@@ -33,7 +33,6 @@ struct LumenSidebar: View {
     var body: some View {
         List {
             Section {
-                row(SidebarCollabBlock())
                 ForEach(LumenShellPlaces.topGroup) { section in
                     if section == .search {
                         row(placeRow(section).keyboardShortcut("f", modifiers: [.command, .shift]))
@@ -88,8 +87,10 @@ struct LumenSidebar: View {
                 }
             }
         }
+        // One header (board shell.js `sb-lib`): the brand tile with the library switcher in the bar, beside the
+        // system's button that hides the sidebar. The wordmark and the library row under it said the same twice.
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { BrandHeader() }
+            ToolbarItem(placement: .topBarLeading) { SidebarCollabBlock(lumenHeader: true) }
         }
         .modifier(LumenSidebarPane())
         .navigationBarTitleDisplayMode(.inline)
@@ -183,8 +184,8 @@ struct LumenSidebar: View {
     }
 }
 
-/// A place in the Lumen sidebar: a 22 pt icon in the muted label colour, the name (medium 15) and the count (medium
-/// 14, digits of equal width), 40 pt high with 12 pt corners. The chosen row is tint-soft with icon, name and count
+/// A place in the Lumen sidebar: a 22 pt icon in the label colour, the name (medium 15) and the count (medium 14,
+/// digits of equal width), 38 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
 /// in the accent, semibold, and the accent edge; the fill crossfades in `quick`, at once in e-ink mode.
 struct LumenSidebarRow: View {
     let section: LibrarySection
@@ -194,18 +195,20 @@ struct LumenSidebarRow: View {
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
-    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 40
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 38
+    @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 18
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: section.systemImage)
-                    .font(.body)
-                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
+                    .font(.system(size: iconSize))
+                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
                     .frame(width: iconWidth)
                 Text(section.title)
-                    .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                    .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
                     .lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
