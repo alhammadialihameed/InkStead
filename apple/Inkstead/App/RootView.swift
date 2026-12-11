@@ -39,6 +39,10 @@ struct RootView: View {
                     if FoldLayout.usesTabletShell(idiom: idiom, windowWidth: width, sizeClass: shownClass) {
                         TabletRootView()
                             .environment(\.foldOffset, FoldLayout.foldOffset(idiom: idiom, windowWidth: width))
+                    } else if LumenFlags.shared.shell {
+                        // The Lumen tab bar (Today, Library, Search, Settings) behind its flag; the iPad shell
+                        // switches its sidebar inside TabletRootView.
+                        LumenPhoneRootView(showsExtraPlaces: LumenFlags.shared.showsExtraPlaces)
                     } else {
                         PhoneRootView()
                     }
