@@ -152,12 +152,12 @@ enum LibraryTestSteps {
     static let englishLabels: [String: String] = [
         "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
         "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page",
-        "new.more": "More",
+        "new.more": "More", "new.whiteboard": "Whiteboard",
     ]
 
     /// The same in Arabic, for the tests that walk the Arabic screens (Localizable.xcstrings).
     static let arabicLabels: [String: String] = [
-        "new.webPage": "صفحة ويب", "new.more": "المزيد",
+        "new.webPage": "صفحة ويب", "new.more": "المزيد", "new.whiteboard": "سبورة",
     ]
 
     /// Opens a file of the library (a PDF, an ePub) whose name contains `name`, from All notes; false when it isn't

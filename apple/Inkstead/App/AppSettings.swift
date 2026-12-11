@@ -572,6 +572,7 @@ enum LumenFlagKey {
     static let pdf = "lumen.pdf"
     static let sync = "lumen.sync"
     static let share = "lumen.share"
+    static let whiteboard = "lumen.whiteboard"
     static let extraPlaces = "lumen.extraPlaces"
 }
 
