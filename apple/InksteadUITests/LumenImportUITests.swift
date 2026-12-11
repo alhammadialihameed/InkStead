@@ -34,9 +34,10 @@ final class LumenImportUITests: XCTestCase {
             }
             XCTAssertTrue(card.exists, "no \(id) card")
         }
-        // Back to the top, where OneNote is.
-        for _ in 0..<4 where !(onenote.exists && onenote.isHittable) {
+        // Back to the top: until the card sits well inside the page, below its solid header (a hit test there throws).
+        for _ in 0..<4 {
             let page = app.scrollViews.allElementsBoundByIndex.last ?? app.scrollViews.firstMatch
+            if onenote.exists, onenote.frame.minY > page.frame.minY + 80, onenote.frame.maxY < page.frame.maxY { break }
             let start = page.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: page.frame.height * 0.3))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: page.frame.height * 0.5)))
         }
