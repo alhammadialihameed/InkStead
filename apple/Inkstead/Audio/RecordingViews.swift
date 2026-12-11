@@ -190,6 +190,7 @@ struct RecordingCard: View {
             }
         }
         .padding(Tokens.Spacing.s3)
+        .modifier(RecordingCardSurface())
     }
 
     /// In a row while their words fit on one line, else one under the other: with Ask the four buttons wrapped letter by
@@ -333,6 +334,20 @@ private struct RecordingBarSurface: ViewModifier {
             content
                 .background(Capsule().fill(colors.surfaceRaised))
                 .overlay(Capsule().strokeBorder(colors.outlineStrong))
+        }
+    }
+}
+
+/// The recording card's popover: Lumen sets it on the raised surface, so the page does not show through the time and
+/// the wave (glass only on the controls); else the system popover as it was.
+private struct RecordingCardSurface: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenVoice.isOn {
+            content.presentationBackground(colors.surfaceRaised)
+        } else {
+            content
         }
     }
 }
