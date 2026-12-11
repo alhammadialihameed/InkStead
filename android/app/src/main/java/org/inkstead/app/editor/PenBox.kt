@@ -179,7 +179,7 @@ fun PenBox(
                     if (renaming && chosen != null) {
                         org.inkstead.app.ui.NameDialog(
                             title = stringResource(R.string.rename_preset),
-                            initial = chosen.name,
+                            initial = org.inkstead.app.lumen.notebook.shownPenName(chosen),
                             confirmLabel = stringResource(R.string.action_rename),
                             onDismiss = { renaming = false },
                             placeholder = stringResource(R.string.pen_name),
@@ -274,7 +274,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                     ) {
                         StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
                         Text(
-                            preset.name, style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1,
+                            org.inkstead.app.lumen.notebook.shownPenName(preset), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }

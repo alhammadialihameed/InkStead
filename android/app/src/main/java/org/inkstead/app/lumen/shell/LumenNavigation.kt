@@ -2,8 +2,6 @@
 
 package org.inkstead.app.lumen.shell
 
-import androidx.activity.BackEventCompat
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -14,11 +12,9 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,18 +39,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,8 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
@@ -74,7 +63,6 @@ import org.inkstead.app.design.inkFadeIn
 import org.inkstead.app.design.inkFadeOut
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenMotionMode
-import org.inkstead.inkdesign.LumenPredictiveBack
 import org.inkstead.inkdesign.SidebarTokens
 import org.inkstead.inkdesign.TabBarTokens
 import org.inkstead.inkdesign.inMode
@@ -134,53 +122,6 @@ fun Modifier.lumenPlaceGrow(scope: AnimatedVisibilityScope): Modifier {
         if (it == EnterExitState.PreEnter) LumenShellSize.SWITCH_SCALE else 1f
     }
     return graphicsLayer { scaleX = scale; scaleY = scale }
-}
-
-/**
- * A place with predictive back (DS-Motion-PredictiveBack, the list-detail pane's own behaviour): while the system back
- * gesture is held the place shrinks toward 90 %, moves up to 24 dp the way the finger goes and rounds its corners
- * ([LumenPredictiveBack.frame]); when it completes [onBack] runs and the places switch ([lumenPlaceSwitch]); when it
- * is cancelled the place springs back (Motion.standard). Reduce motion: nothing follows the finger, the switch after
- * release is the crossfade; e-ink: nothing moves, back happens at once. Back from a key or a button runs [onBack]
- * straight away, as a BackHandler does: the same callbacks, so Back means what it meant without the Lumen shell.
- */
-@Composable
-fun LumenBackPane(enabled: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val mode = lumenMotionMode()
-    val follows = mode == LumenMotionMode.Full
-    val progress = remember { Animatable(0f) }
-    var fromLeft by remember { mutableStateOf(true) }
-    val scope = rememberCoroutineScope()
-    val back by rememberUpdatedState(onBack)
-    LaunchedEffect(enabled) { if (enabled) progress.snapTo(0f) }
-    PredictiveBackHandler(enabled) { events ->
-        try {
-            events.collect { event ->
-                fromLeft = event.swipeEdge == BackEventCompat.EDGE_LEFT
-                if (follows) progress.snapTo(event.progress)
-            }
-            back()
-        } catch (cancelled: CancellationException) {
-            scope.launch {
-                val spring = Motion.standard.inMode(mode).takeIf { follows }
-                if (spring == null) progress.snapTo(0f) else progress.animateTo(0f, spring.spec())
-            }
-            throw cancelled
-        }
-    }
-    val density = LocalDensity.current
-    Box(
-        modifier.graphicsLayer {
-            val p = progress.value
-            if (p <= 0f) return@graphicsLayer
-            val frame = LumenPredictiveBack.frame(p, fromLeft, LumenMotionMode.Full)
-            scaleX = frame.scale
-            scaleY = frame.scale
-            translationX = with(density) { frame.shift.toPx() }
-            shape = RoundedCornerShape(frame.corner)
-            clip = true
-        },
-    ) { content() }
 }
 
 /** The phone's navigation bar (kit .m-nb): the [tabs] with the selected one's indicator; TalkBack reads each as a tab. */
@@ -338,7 +279,7 @@ fun LumenDrawerRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LumenTopBar(
-    title: String,
+    title: String?,
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -347,7 +288,11 @@ fun LumenTopBar(
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = {
+            if (title != null) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("barTitle"))
+            }
+        },
         navigationIcon = {
             if (onBack != null) {
                 // Mirrors itself in right-to-left (autoMirrored drawable).

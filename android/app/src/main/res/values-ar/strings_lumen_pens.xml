@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen notebook (LumenArea.Notebook): the names of the default pens in the pen box. -->
+<resources>
+    <string name="lumen_pen_ballpoint_black">قلم حبر جاف أسود</string>
+    <string name="lumen_pen_ballpoint_blue">قلم حبر جاف أزرق</string>
+    <string name="lumen_pen_ballpoint_red">قلم حبر جاف أحمر</string>
+    <string name="lumen_pen_fountain_black">قلم حبر سائل أسود</string>
+    <string name="lumen_pen_pencil_gray">قلم رصاص رمادي</string>
+    <string name="lumen_pen_highlighter_yellow">قلم تمييز أصفر</string>
+</resources>

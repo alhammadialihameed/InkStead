@@ -81,6 +81,9 @@ struct ScanReviewView: View {
     @Bindable var session: ScanSession
     let onClose: () -> Void
 
+    /// The Lumen look of Scan (`LumenFlags.scan`, off by default): capsule buttons, the page tools on glass.
+    private var lumen: Bool { LumenFlags.shared.scan }
+
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -167,8 +170,7 @@ struct ScanReviewView: View {
                     .foregroundStyle(colors.onSurface)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                    .modifier(ScanBarButtonSurface(lumen: lumen))
                     .frame(minHeight: Tokens.Size.hitTarget)
                 }
                 .accessibilityLabel(Text(verbatim: ScanL10n.tr("Capture") + ", " + session.captureMode.title))
@@ -179,8 +181,7 @@ struct ScanReviewView: View {
                         .foregroundStyle(colors.onSurface)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 36)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                        .modifier(ScanBarButtonSurface(lumen: lumen))
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
@@ -194,7 +195,7 @@ struct ScanReviewView: View {
                     .foregroundStyle(canSave ? colors.onAccent : colors.onSurfaceDisabled)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(canSave ? colors.accent : colors.surfaceSunken))
+                    .background(RoundedRectangle(cornerRadius: lumen ? 100 : 10, style: .continuous).fill(canSave ? colors.accent : colors.surfaceSunken))
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
@@ -405,9 +406,9 @@ struct ScanToolBar: View {
             }
         }
         .padding(6)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
-        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+        // Lumen: 26 pt corners. Solid, not glass: glass over the dark stage took the labels' contrast in light mode.
+        .scanControlSurface(RoundedRectangle(cornerRadius: LumenFlags.shared.scan ? 26 : 18, style: .continuous),
+                            lumen: false, shadow: true)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 760)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -675,7 +676,8 @@ struct CameraOffView: View {
                 }
                 .padding(Tokens.Spacing.s6)
                 .frame(maxWidth: 440)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).fill(colors.surfaceRaised))
+                // Lumen: the raised card in 28 pt corners with its edge and shadow (content, never glass).
+                .modifier(ScanCardSurface(lumen: LumenFlags.shared.scan))
                 .padding(Tokens.Spacing.s6)
                 .frame(maxWidth: .infinity, minHeight: UIScreen.main.bounds.height * 0.8)
             }
@@ -706,13 +708,7 @@ struct CameraOffView: View {
                 .foregroundStyle(filled ? colors.onAccent : plain ? colors.onSurfaceMuted : colors.onSurface)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
-                .background {
-                    if filled {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent)
-                    } else if !plain {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline)
-                    }
-                }
+                .scanWideButton(lumen: LumenFlags.shared.scan, filled: filled, plain: plain)
                 .contentShape(Rectangle())
         }
         .accessibilityIdentifier(id)
@@ -831,8 +827,8 @@ struct ScanCaptureModeBar: View {
             }
         }
         .padding(4)
-        .background(Capsule().fill(colors.surfaceRaised))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        // Solid over the camera in both looks: glass over a moving picture can't keep the labels readable.
+        .scanControlSurface(Capsule(), lumen: false)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(scan: "Capture"))
         .accessibilityIdentifier("scan.capture.mode")
@@ -885,5 +881,33 @@ struct ScanCaptureModePicker: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(scan: "Capture"))
         .accessibilityIdentifier("scan.start.capture")
+    }
+}
+
+/// Review scan's bar buttons (Capture, Add pages): a glass capsule in Lumen, the raised 10 pt box otherwise.
+private struct ScanBarButtonSurface: ViewModifier {
+    let lumen: Bool
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content.scanControlSurface(Capsule(), lumen: true)
+        } else {
+            content.scanControlSurface(RoundedRectangle(cornerRadius: 10, style: .continuous), lumen: false)
+        }
+    }
+}
+
+/// The start and camera-off card: the Lumen card in 28 pt corners, or the raised box as before.
+private struct ScanCardSurface: ViewModifier {
+    let lumen: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content.lumenCard(radius: 28, padding: 0)
+        } else {
+            content.background(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).fill(colors.surfaceRaised))
+        }
     }
 }

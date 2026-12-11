@@ -5,7 +5,7 @@ import Observation
 
 /// An area of the app that moves to the Lumen design on its own, behind its own flag.
 enum LumenArea: String, CaseIterable, Identifiable, Sendable {
-    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, importer
+    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge, importer
     /// The places outside the first Lumen release. Off: they are hidden while the Lumen shell is on.
     case extraPlaces
 
@@ -26,6 +26,9 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .sync: LumenFlagKey.sync
         case .share: LumenFlagKey.share
         case .tasks: LumenFlagKey.tasks
+        case .study: LumenFlagKey.study
+        case .scan: LumenFlagKey.scan
+        case .knowledge: LumenFlagKey.knowledge
         case .importer: LumenFlagKey.importer
         case .extraPlaces: LumenFlagKey.extraPlaces
         }
@@ -46,6 +49,9 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .sync: LumenSyncStrings.tr("Sync and devices")
         case .share: LumenShareStrings.tr("Share and export")
         case .tasks: LumenTasksStrings.tr("Tasks")
+        case .study: LumenStudyStrings.tr("Study")
+        case .scan: LumenScanStrings.tr("Scan")
+        case .knowledge: LumenKnowledgeStrings.tr("Knowledge")
         case .importer: LumenImportStrings.tr("Import")
         case .extraPlaces: LumenStrings.tr("Extra places")
         }
@@ -115,6 +121,9 @@ final class LumenFlags {
     var sync: Bool { isOn(.sync) }
     var share: Bool { isOn(.share) }
     var tasks: Bool { isOn(.tasks) }
+    var study: Bool { isOn(.study) }
+    var scan: Bool { isOn(.scan) }
+    var knowledge: Bool { isOn(.knowledge) }
     var importer: Bool { isOn(.importer) }
     var settings: Bool { isOn(.settings) }
     var notebook: Bool { isOn(.notebook) }

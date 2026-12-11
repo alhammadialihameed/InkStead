@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -1035,13 +1034,7 @@ private fun WaitingDeviceRow(name: String, onClick: () -> Unit) {
 /** "Only this phone (tablet, computer) so far…": a Chromebook or desktop window is a computer. */
 @Composable
 private fun onlyThisLine(): Int {
-    val context = LocalContext.current
-    val smallest = LocalConfiguration.current.smallestScreenWidthDp
-    val computer = remember(context) {
-        val pm = context.packageManager
-        pm.hasSystemFeature("android.hardware.type.pc") || pm.hasSystemFeature("org.chromium.arc.device_management")
-    }
-    return when (org.inkstead.app.library.AddDeviceWay.form(smallest, computer)) {
+    return when (org.inkstead.app.library.deviceForm()) {
         org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.sync_only_this_phone
         org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.sync_only_this_tablet
         org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.sync_only_this_computer

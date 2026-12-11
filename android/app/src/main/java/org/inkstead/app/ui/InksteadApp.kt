@@ -899,7 +899,7 @@ private fun AppFrameBody(
 
     // Back closes the editor, then Settings, then walks up the folders to All notes, and on a
     // phone from there to the Notes home. The Lumen shell's frames walk up the folders themselves, with predictive
-    // back (LumenBackPane), under the same condition.
+    // back (LumenPredictiveBackPane), under the same condition.
     val lumenShell = settings.lumen.shell
     val libraryBack = !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null
     BackHandler(enabled = !lumenShell && libraryBack && place != rootPlace) {

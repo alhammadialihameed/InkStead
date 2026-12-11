@@ -48,8 +48,10 @@ class LumenSearchModelTest {
     @Test
     fun sourceTabsAreAllAndTheSourcesFound() {
         assertEquals(listOf(SearchTab.All, SearchTab.Handwriting, SearchTab.Pdf, SearchTab.Typed), LumenSearchModel.sources(all))
-        // Text and a name are both typed: one source, so no tabs.
-        assertEquals(emptyList<SearchTab>(), LumenSearchModel.sources(listOf(outline, outlineName)))
+        // Text and a name are both typed: one source, still its tab next to All, as on the board and on Apple.
+        assertEquals(listOf(SearchTab.All, SearchTab.Typed), LumenSearchModel.sources(listOf(outline, outlineName)))
+        // Nothing found: no tabs.
+        assertEquals(emptyList<SearchTab>(), LumenSearchModel.sources(emptyList()))
     }
 
     @Test
