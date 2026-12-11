@@ -13,6 +13,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -114,6 +115,7 @@ import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.display.ToolbarPlacement
+import org.inkstead.app.lumen.notebook.LumenHintRoom
 import org.inkstead.app.lumen.notebook.LumenInspectorPanel
 import org.inkstead.app.lumen.notebook.LumenInspectorSheet
 import org.inkstead.app.lumen.notebook.LumenInspectorWidth
@@ -1860,7 +1862,8 @@ fun NotebookEditorScreen(
                                     }
                                 }
                             }
-                            if (penBoxOpen && !reading && !(lumen && !trayCompact)) AwayFromHand(popover) { penBox(false) }
+                            // Lumen: the pen box is the card out of the tray, on a phone too.
+                            if (penBoxOpen && !reading && !showsLumenTray) AwayFromHand(popover) { penBox(false) }
                             val replaying = strokeReplay
                             if (replaying != null) StrokeReplayBar(
                                 state = replaying,
@@ -1948,9 +1951,9 @@ fun NotebookEditorScreen(
                                         shadow = shadow,
                                     )
                                 },
-                                // Tablets: the pen box grows out of the tray; a phone keeps it over the page.
-                                penCardOpen = penBoxOpen && !trayCompact,
-                                penCard = if (!trayCompact) lumenPenCard else null,
+                                // The pen box grows out of the tray, on a tablet and on a phone.
+                                penCardOpen = penBoxOpen,
+                                penCard = lumenPenCard,
                                 leftInset = if (rtl) inspectorInset else 0.dp,
                                 rightInset = if (rtl) 0.dp else inspectorInset,
                             )
@@ -1991,22 +1994,32 @@ fun NotebookEditorScreen(
                                 }
                             }
                         }
-                        // The hints at the top go below a Lumen tray docked there, and below the Lumen page pill (48 dp
-                        // and its margin) in the top corner, which on a phone the hint would otherwise cover.
-                        val hintTop = when {
-                            showsLumenTray && lumenTray != null && lumenTray.dock == LumenTrayDock.Top ->
-                                lumenTray.traySize.height.dp + LumenTrayLayout.margin(trayCompact).dp + Spacing.s3
-                            lumenTray != null -> 48.dp + Spacing.s3 * 2
-                            else -> 48.dp
+                        // The hints at the top go below the Lumen page pill (48 dp and its margin) in the top corner,
+                        // which on a phone the hint would otherwise cover, and never over the Lumen tray: below a tray
+                        // across their band, inward of a side rail.
+                        val hintRoom = if (lumenTray != null) {
+                            LumenHintRoom.of(
+                                tray = if (showsLumenTray) lumenTray.resting else androidx.compose.ui.geometry.Rect.Zero,
+                                area = lumenTray.area,
+                                base = (48.dp + Spacing.s3 * 2).value,
+                                height = LumenHintRoom.HEIGHT,
+                                gap = Spacing.s3.value,
+                            )
+                        } else {
+                            LumenHintRoom(48f, 0f, 0f)
                         }
+                        val hintPlace = Modifier
+                            .align(Alignment.TopCenter)
+                            .absolutePadding(left = hintRoom.left.dp, right = hintRoom.right.dp)
+                            .padding(top = hintRoom.top.dp)
                         // Flow 11: the first new notebook says where to write, until its first stroke.
-                        if (firstHint && !bare && !reading) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = hintTop))
+                        if (firstHint && !bare && !reading) FirstNotebookHint(hintPlace)
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
                             CanvasHint(
                                 stringResource(R.string.cv_point_shape_hint),
-                                Modifier.align(Alignment.TopCenter).padding(top = hintTop).testTag("pointShapeHint"),
+                                hintPlace.testTag("pointShapeHint"),
                                 onDone = { cv.canvas.finishPointShape() },
                             )
                         }
@@ -2439,16 +2452,20 @@ private fun TitleBar(
     ) {
         val titleBlock: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "notebookBack")
-        BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
+        // A Lumen phone gives the title this room: its page pill opens the pages, and More has Pages.
+        if (!(lumen && compact)) {
+            BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
+        }
         // The title, then "Page 48 of 48" under it (M3 top app bar; Ali 2026-11-26, A7: the page only, no folder).
-        // In the Lumen pill the title keeps only the room it needs.
+        // In the Lumen pill the title keeps only the room it needs; on a phone a size smaller (board `iphoneNavBar`),
+        // and a title still too long loses its middle, so its start and end both stay readable.
         Column(Modifier.weight(1f, fill = !lumen).padding(start = 4.dp, end = if (lumen) Spacing.s3 else 0.dp, top = 2.dp, bottom = 2.dp)) {
             Text(
                 state.notebookTitle,
-                style = MaterialTheme.typography.titleLarge,
+                style = if (lumen && compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 color = ink.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = if (lumen) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("notebookTitle"),
             )
             Text(
@@ -2494,7 +2511,9 @@ private fun TitleBar(
             BarDivider()
         }
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
-        BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
+        // A Lumen phone's bar is Back, the title, Undo, insert and More (board `iphoneNavBar`): Redo and the
+        // Inspector are in More, so the title has its room.
+        if (!(lumen && compact)) BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
         if (insertGroup != null && !compact) {
             BarDivider()
             insertGroup()
@@ -2513,7 +2532,7 @@ private fun TitleBar(
             BarDivider()
             onShare?.let { BarButton(R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
         }
-        if (lumen) onInspector?.let { BarButton(R.drawable.ic_sliders, R.string.lumen_nb_inspector, pressed = inspectorOpen, tag = "editor.inspector", onClick = it) }
+        if (lumen && !compact) onInspector?.let { BarButton(R.drawable.ic_sliders, R.string.lumen_nb_inspector, pressed = inspectorOpen, tag = "editor.inspector", onClick = it) }
         Box {
             BarButton(R.drawable.ic_more, R.string.more, pressed = more, onClick = { more = true }, tag = "more")
             val close = { more = false }
@@ -2521,6 +2540,12 @@ private fun TitleBar(
             // The note's More (#174, flow 2 `e2-more`, `e2-phone-more`): the page, how you work,
             // the notebook, and Delete page last.
             val page = buildList<@Composable () -> Unit> {
+                // What a Lumen phone's bar leaves out: Redo, the Inspector and the pages panel.
+                if (lumen && compact) {
+                    add { MoreItem(R.drawable.ic_redo, stringResource(R.string.redo), "moreRedo", close, enabled = state.canRedo, onClick = onRedo) }
+                    onInspector?.let { open -> add { MoreItem(R.drawable.ic_sliders, stringResource(R.string.lumen_nb_inspector), "moreInspector", close, onClick = open) } }
+                    add { MoreItem(R.drawable.ic_sidebar, stringResource(R.string.editor_pages_panel), "morePagesPanel", close, onClick = onTogglePanel) }
+                }
                 onFind?.let { find -> add { MoreItem(R.drawable.ic_search, stringResource(R.string.find_in_notebook), "findInNotebook", close, shortcut = "Ctrl+F", onClick = find) } }
                 add {
                     MoreItem(
