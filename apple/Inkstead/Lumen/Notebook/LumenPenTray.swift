@@ -20,6 +20,8 @@ struct LumenTrayLayer: View {
     @Bindable var model: NotebookEditorModel
     let tray: LumenTrayState
     let isCompact: Bool
+    /// The open inspector panel on the screen (iPad), which the tray is drawn clear of; nil when it is closed.
+    var inspector: CGRect?
 
     @Environment(\.layoutDirection) private var appDirection
     @Environment(\.inkColors) private var colors
@@ -30,6 +32,7 @@ struct LumenTrayLayer: View {
     var body: some View {
         GeometryReader { geo in
             let area = geo.size
+            let shift = clearing(geo.frame(in: .global), area: area)
             ZStack(alignment: .topLeading) {
                 if tray.isDragging { dropZones(area) }
                 Group {
@@ -44,8 +47,11 @@ struct LumenTrayLayer: View {
                 .environment(\.layoutDirection, appDirection)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tray.measured($0) }
                 .position(tray.centre(area: area, margin: margin))
+                // Clear of the inspector: a layout offset only, the kept position stays. A jump with Reduce Motion.
+                .offset(x: shift)
+                .transaction(value: shift) { if InkMotion.isReduced { $0.animation = nil } }
                 if model.showsPenBox, !isCompact, !tray.folded {
-                    penCard(area)
+                    penCard(area, shift: shift)
                 }
             }
             .frame(width: area.width, height: area.height, alignment: .topLeading)
@@ -97,8 +103,18 @@ struct LumenTrayLayer: View {
     // MARK: The pen card
 
     /// The pen box as a card beside the tray: above a bottom or floating tray, under a top one, beside a side one.
-    private func penCard(_ area: CGSize) -> some View {
-        let centre = tray.centre(area: area, margin: margin)
+    /// How far the tray is drawn sideways to stay clear of the open inspector: from its dock's place, so a drag
+    /// doesn't change it.
+    private func clearing(_ frame: CGRect, area: CGSize) -> CGFloat {
+        guard let inspector, !isCompact else { return 0 }
+        let covered = inspector.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        let docked = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)
+        return LumenTrayLayout.clearing(covered, centre: docked, tray: tray.traySize, area: area, margin: margin)
+    }
+
+    private func penCard(_ area: CGSize, shift: CGFloat) -> some View {
+        let base = tray.centre(area: area, margin: margin)
+        let centre = CGPoint(x: base.x + shift, y: base.y)
         let traySize = tray.traySize
         let gap: CGFloat = Tokens.Spacing.s3
         let card = cardSize == .zero ? CGSize(width: 360, height: 300) : cardSize

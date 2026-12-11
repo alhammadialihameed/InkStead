@@ -177,6 +177,24 @@ enum LumenTrayLayout {
     }
 }
 
+extension LumenTrayLayout {
+    /// How far the tray moves sideways to stay clear of the inspector at `covered` (page area points, the screen's
+    /// way round), so it stays whole beside the panel (board pen.js `penRect`). Only how it is drawn: the kept
+    /// position doesn't change. A tray that doesn't reach under the panel stays; one too wide for the room left keeps
+    /// to the far margin.
+    static func clearing(_ covered: CGRect?, centre: CGPoint, tray: CGSize, area: CGSize, margin: CGFloat) -> CGFloat {
+        guard let covered, !covered.isEmpty, tray.width > 0, tray.height > 0 else { return 0 }
+        let frame = CGRect(x: centre.x - tray.width / 2, y: centre.y - tray.height / 2, width: tray.width, height: tray.height)
+        guard frame.intersects(covered) else { return 0 }
+        if covered.midX >= area.width / 2 {
+            // The panel on the right: the tray ends a margin before it, but starts no closer than a margin to the left.
+            return max(covered.minX - margin - frame.maxX, margin - frame.minX)
+        } else {
+            return min(covered.maxX + margin - frame.minX, area.width - margin - frame.maxX)
+        }
+    }
+}
+
 /// One editor's pen tray: where it is, whether it is folded, and a drag in progress. The position comes from the
 /// library's store for this device class and goes back there once the tray lands.
 @MainActor

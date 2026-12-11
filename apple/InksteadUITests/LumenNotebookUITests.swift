@@ -70,6 +70,28 @@ final class LumenNotebookUITests: XCTestCase {
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "the tray didn't come back")
     }
 
+    /// With the inspector open on an iPad, a tray docked on the right is drawn beside the panel, whole; the kept
+    /// place stays the right edge, where it goes back once the inspector closes.
+    @MainActor
+    func testARightTrayMovesClearOfTheInspector() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the inspector is a panel on an iPad only")
+        let (app, canvas) = LumenNotebook.open()
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
+        XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
+        let docked = tray.frame
+        app.buttons["editor.inspector"].firstMatch.tap()
+        let panel = app.descendants(matching: .any)["inspector"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "no inspector")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThanOrEqual(tray.frame.maxX, panel.frame.minX, "the tray is under the inspector: \(tray.frame), \(panel.frame)")
+        XCTAssertEqual(tray.frame.size, docked.size, "the tray kept its shape")
+        XCTAssertEqual(tray.value as? String, "Pen tray docked on the right", "the kept place changed")
+        app.buttons["inspector.close"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(tray.frame, docked, "the tray didn't go back to the right edge")
+    }
+
     /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
     @MainActor
     func testPenCardAndInspectorOpen() {
@@ -222,6 +244,17 @@ final class LumenNotebookShotsUITests: XCTestCase {
         for (name, edge) in [("top", CGVector(dx: 0.5, dy: 0)), ("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5))] {
             LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
             try capture(name, app)
+        }
+        // iPad: the inspector open with the tray docked on its side (the right; in Arabic the trailing panel is on
+        // the left), drawn beside the panel.
+        if pad {
+            if language == "ar" { LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 0, dy: 0.5))) }
+            app.buttons["editor.inspector"].firstMatch.tap()
+            _ = app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5)
+            Thread.sleep(forTimeInterval: 1)
+            try capture("inspector", app)
+            app.buttons["inspector.close"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.8)
         }
         LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.6))
         try capture("floating", app)
