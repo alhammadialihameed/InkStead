@@ -310,16 +310,21 @@ object InkTokens {
         val s2 = 8.dp
         val s3 = 12.dp
         val s4 = 16.dp
+        val s5 = 20.dp
         val s6 = 24.dp
         val s8 = 32.dp
+        val s10 = 40.dp
         val s12 = 48.dp
     }
 
     object Radius {
-        val s = 6.dp
-        val m = 10.dp
+        val xs = 6.dp
+        val s = 8.dp
+        val m = 12.dp
         val l = 16.dp
         val xl = 24.dp
+        val panel = 28.dp
+        val sheet = 34.dp
         val full = 999.dp
     }
 
@@ -346,8 +351,8 @@ object InkTokens {
         val mdH1 = 30.sp
         val mdH2 = 24.sp
         val mdH3 = 20.sp
-        val mdBody = 18.sp
-        val mdQuote = 18.sp
+        val mdBody = 19.sp
+        val mdQuote = 19.sp
         val arBody = 18.sp
         val arHeading = 26.sp
         val code = 15.sp
@@ -365,8 +370,8 @@ object InkTokens {
         val mdH1 = 38.sp
         val mdH2 = 32.sp
         val mdH3 = 28.sp
-        val mdBody = 29.sp
-        val mdQuote = 29.sp
+        val mdBody = 30.sp
+        val mdQuote = 30.sp
         val arBody = 36.sp
         val arHeading = 44.sp
         val code = 22.sp
@@ -374,12 +379,12 @@ object InkTokens {
 
     object FontWeights {
         val largeTitle = FontWeight(700)
-        val title = FontWeight(600)
+        val title = FontWeight(700)
         val headline = FontWeight(600)
         val body = FontWeight(400)
-        val callout = FontWeight(500)
-        val subhead = FontWeight(400)
-        val footnote = FontWeight(400)
+        val callout = FontWeight(400)
+        val subhead = FontWeight(500)
+        val footnote = FontWeight(500)
         val caption = FontWeight(500)
         val mdH1 = FontWeight(600)
         val mdH2 = FontWeight(600)

@@ -1,24 +1,39 @@
 {
   "radius": {
-    "s": {
+    "xs": {
       "$type": "dimension",
       "$value": "6px",
-      "$description": "Swatches in the palette grid, small chips."
+      "$description": "Swatches in the palette grid, small chips (Lumen xs)."
+    },
+    "s": {
+      "$type": "dimension",
+      "$value": "8px",
+      "$description": "Page tiles, chips and tooltips (Lumen s and tile)."
     },
     "m": {
       "$type": "dimension",
-      "$value": "10px",
-      "$description": "Buttons, inputs, tool buttons, list row selection."
+      "$value": "12px",
+      "$description": "Buttons, inputs, tool buttons, list rows and their selection (Lumen m and row)."
     },
     "l": {
       "$type": "dimension",
       "$value": "16px",
-      "$description": "Notebook tiles, popovers, banners."
+      "$description": "Popovers, menus, banners and list groups (Lumen l)."
     },
     "xl": {
       "$type": "dimension",
       "$value": "24px",
-      "$description": "Sheets and dialogs."
+      "$description": "Cards and dialogs (Lumen card)."
+    },
+    "panel": {
+      "$type": "dimension",
+      "$value": "28px",
+      "$description": "Side panels and floating panels (Lumen panel)."
+    },
+    "sheet": {
+      "$type": "dimension",
+      "$value": "34px",
+      "$description": "Sheets (Lumen sheet), concentric with the device corners."
     },
     "full": {
       "$type": "dimension",

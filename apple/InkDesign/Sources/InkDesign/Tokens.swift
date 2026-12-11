@@ -296,16 +296,21 @@ public enum Tokens {
         public static let s2: CGFloat = 8
         public static let s3: CGFloat = 12
         public static let s4: CGFloat = 16
+        public static let s5: CGFloat = 20
         public static let s6: CGFloat = 24
         public static let s8: CGFloat = 32
+        public static let s10: CGFloat = 40
         public static let s12: CGFloat = 48
     }
 
     public enum Radius {
-        public static let s: CGFloat = 6
-        public static let m: CGFloat = 10
+        public static let xs: CGFloat = 6
+        public static let s: CGFloat = 8
+        public static let m: CGFloat = 12
         public static let l: CGFloat = 16
         public static let xl: CGFloat = 24
+        public static let panel: CGFloat = 28
+        public static let sheet: CGFloat = 34
         public static let full: CGFloat = 999
     }
 
@@ -313,7 +318,7 @@ public enum Tokens {
         public static let hitTarget: CGFloat = 44
         public static let hitTargetEink: CGFloat = 56
         public static let toolButton: CGFloat = 44
-        public static let toolbarHeight: CGFloat = 56
+        public static let toolbarHeight: CGFloat = 52
         public static let tabHeight: CGFloat = 40
         public static let swatch: CGFloat = 28
         public static let sidebarWidth: CGFloat = 264
@@ -333,8 +338,8 @@ public enum Tokens {
         public static let mdH1: CGFloat = 30
         public static let mdH2: CGFloat = 24
         public static let mdH3: CGFloat = 20
-        public static let mdBody: CGFloat = 18
-        public static let mdQuote: CGFloat = 18
+        public static let mdBody: CGFloat = 19
+        public static let mdQuote: CGFloat = 19
         public static let arBody: CGFloat = 18
         public static let arHeading: CGFloat = 26
         public static let code: CGFloat = 15
@@ -353,8 +358,8 @@ public enum Tokens {
         public static let mdH1: CGFloat = 38
         public static let mdH2: CGFloat = 32
         public static let mdH3: CGFloat = 28
-        public static let mdBody: CGFloat = 29
-        public static let mdQuote: CGFloat = 29
+        public static let mdBody: CGFloat = 30
+        public static let mdQuote: CGFloat = 30
         public static let arBody: CGFloat = 36
         public static let arHeading: CGFloat = 44
         public static let code: CGFloat = 22
@@ -362,12 +367,12 @@ public enum Tokens {
 
     public enum FontWeight {
         public static let largeTitle: Font.Weight = .bold
-        public static let title: Font.Weight = .semibold
+        public static let title: Font.Weight = .bold
         public static let headline: Font.Weight = .semibold
         public static let body: Font.Weight = .regular
-        public static let callout: Font.Weight = .medium
-        public static let subhead: Font.Weight = .regular
-        public static let footnote: Font.Weight = .regular
+        public static let callout: Font.Weight = .regular
+        public static let subhead: Font.Weight = .medium
+        public static let footnote: Font.Weight = .medium
         public static let caption: Font.Weight = .medium
         public static let mdH1: Font.Weight = .semibold
         public static let mdH2: Font.Weight = .semibold

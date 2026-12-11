@@ -298,16 +298,21 @@ export class Spacing {
   static readonly s2: number = 8;
   static readonly s3: number = 12;
   static readonly s4: number = 16;
+  static readonly s5: number = 20;
   static readonly s6: number = 24;
   static readonly s8: number = 32;
+  static readonly s10: number = 40;
   static readonly s12: number = 48;
 }
 
 export class Radius {
-  static readonly s: number = 6;
-  static readonly m: number = 10;
+  static readonly xs: number = 6;
+  static readonly s: number = 8;
+  static readonly m: number = 12;
   static readonly l: number = 16;
   static readonly xl: number = 24;
+  static readonly panel: number = 28;
+  static readonly sheet: number = 34;
   static readonly full: number = 999;
 }
 
@@ -334,8 +339,8 @@ export class TypeSize {
   static readonly mdH1: number = 30;
   static readonly mdH2: number = 24;
   static readonly mdH3: number = 20;
-  static readonly mdBody: number = 18;
-  static readonly mdQuote: number = 18;
+  static readonly mdBody: number = 19;
+  static readonly mdQuote: number = 19;
   static readonly arBody: number = 18;
   static readonly arHeading: number = 26;
   static readonly code: number = 15;
@@ -353,8 +358,8 @@ export class LineHeight {
   static readonly mdH1: number = 38;
   static readonly mdH2: number = 32;
   static readonly mdH3: number = 28;
-  static readonly mdBody: number = 29;
-  static readonly mdQuote: number = 29;
+  static readonly mdBody: number = 30;
+  static readonly mdQuote: number = 30;
   static readonly arBody: number = 36;
   static readonly arHeading: number = 44;
   static readonly code: number = 22;
@@ -362,12 +367,12 @@ export class LineHeight {
 
 export class FontWeights {
   static readonly largeTitle: number = 700;
-  static readonly title: number = 600;
+  static readonly title: number = 700;
   static readonly headline: number = 600;
   static readonly body: number = 400;
-  static readonly callout: number = 500;
-  static readonly subhead: number = 400;
-  static readonly footnote: number = 400;
+  static readonly callout: number = 400;
+  static readonly subhead: number = 500;
+  static readonly footnote: number = 500;
   static readonly caption: number = 500;
   static readonly mdH1: number = 600;
   static readonly mdH2: number = 600;

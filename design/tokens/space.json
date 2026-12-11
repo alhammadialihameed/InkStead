@@ -20,6 +20,11 @@
       "$value": "16px",
       "$description": "Screen gutter on phones, padding of popovers and cards."
     },
+    "5": {
+      "$type": "dimension",
+      "$value": "20px",
+      "$description": "Screen margin on iPad (Lumen marginPad) and gap between cards in a row."
+    },
     "6": {
       "$type": "dimension",
       "$value": "24px",
@@ -29,6 +34,11 @@
       "$type": "dimension",
       "$value": "32px",
       "$description": "Gap between groups in settings and empty states."
+    },
+    "10": {
+      "$type": "dimension",
+      "$value": "40px",
+      "$description": "Space above a large title and between page sections (Lumen x4)."
     },
     "12": {
       "$type": "dimension",
