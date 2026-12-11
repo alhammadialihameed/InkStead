@@ -41,16 +41,17 @@ object LumenPdfLayout {
     data class Room(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f)
 
     /**
-     * The room a tray docked on an edge takes from the pages: its depth and the margin it keeps from that edge. A
-     * floating or folded tray takes none (the folded tray is a small round button, the PDF stays where it was).
+     * The room a tray docked on an edge takes from the pages: its depth, the margin it keeps from that edge and a
+     * [GAP] to the page. A floating or folded tray takes none (the folded tray is a small round button, the PDF stays
+     * where it was).
      */
     fun room(dock: LumenTrayDock, tray: Size, margin: Float, folded: Boolean): Room {
         if (folded || tray.width <= 0f || tray.height <= 0f) return Room()
         return when (dock) {
-            LumenTrayDock.Top -> Room(top = tray.height + margin)
-            LumenTrayDock.Bottom -> Room(bottom = tray.height + margin)
-            LumenTrayDock.Left -> Room(left = tray.width + margin)
-            LumenTrayDock.Right -> Room(right = tray.width + margin)
+            LumenTrayDock.Top -> Room(top = tray.height + margin + GAP)
+            LumenTrayDock.Bottom -> Room(bottom = tray.height + margin + GAP)
+            LumenTrayDock.Left -> Room(left = tray.width + margin + GAP)
+            LumenTrayDock.Right -> Room(right = tray.width + margin + GAP)
             is LumenTrayDock.Floating -> Room()
         }
     }
@@ -66,6 +67,9 @@ object LumenPdfLayout {
         val bottom = centre.y + tray.height / 2f
         return if (bottom > area.height - band) (area.height - top).coerceAtLeast(0f) else 0f
     }
+
+    /** Between a docked tray and the page: the tray's size is kept in whole dp, so the page never touches it. */
+    const val GAP: Float = 4f
 
     /** The page bar's height and the space around it: what [lift] keeps clear. */
     const val BAR_BAND: Float = 48f + 8f * 2 + 18f

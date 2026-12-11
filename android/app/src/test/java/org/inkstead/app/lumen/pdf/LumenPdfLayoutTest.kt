@@ -16,10 +16,10 @@ class LumenPdfLayoutTest {
 
     @Test
     fun aDockedTrayTakesItsDepthAndMarginFromThatEdgeOnly() {
-        assertEquals(LumenPdfLayout.Room(bottom = 84f), LumenPdfLayout.room(LumenTrayDock.Bottom, row, margin, folded = false))
-        assertEquals(LumenPdfLayout.Room(top = 84f), LumenPdfLayout.room(LumenTrayDock.Top, row, margin, folded = false))
-        assertEquals(LumenPdfLayout.Room(left = 84f), LumenPdfLayout.room(LumenTrayDock.Left, rail, margin, folded = false))
-        assertEquals(LumenPdfLayout.Room(right = 84f), LumenPdfLayout.room(LumenTrayDock.Right, rail, margin, folded = false))
+        assertEquals(LumenPdfLayout.Room(bottom = 88f), LumenPdfLayout.room(LumenTrayDock.Bottom, row, margin, folded = false))
+        assertEquals(LumenPdfLayout.Room(top = 88f), LumenPdfLayout.room(LumenTrayDock.Top, row, margin, folded = false))
+        assertEquals(LumenPdfLayout.Room(left = 88f), LumenPdfLayout.room(LumenTrayDock.Left, rail, margin, folded = false))
+        assertEquals(LumenPdfLayout.Room(right = 88f), LumenPdfLayout.room(LumenTrayDock.Right, rail, margin, folded = false))
     }
 
     @Test
