@@ -13,6 +13,8 @@ struct LumenPDFTrayLayer: View {
     @Bindable var model: PDFReaderModel
     let tray: LumenTrayState
     let isCompact: Bool
+    /// The open inspector panel on the screen (iPad), which the tray is drawn clear of; nil when it is closed.
+    var inspector: CGRect?
 
     @Environment(\.layoutDirection) private var appDirection
     @Environment(\.inkColors) private var colors
@@ -22,6 +24,7 @@ struct LumenPDFTrayLayer: View {
     var body: some View {
         GeometryReader { geo in
             let area = geo.size
+            let shift = clearing(geo.frame(in: .global), area: area)
             ZStack(alignment: .topLeading) {
                 if tray.isDragging { dropZones(area) }
                 Group {
@@ -36,12 +39,25 @@ struct LumenPDFTrayLayer: View {
                 .environment(\.layoutDirection, appDirection)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tray.measured($0) }
                 .position(tray.centre(area: area, margin: margin))
+                // Clear of the inspector, as in the notebook: a layout offset only, the kept position stays. A jump
+                // with Reduce Motion.
+                .offset(x: shift)
+                .transaction(value: shift) { if InkMotion.isReduced { $0.animation = nil } }
             }
             .frame(width: area.width, height: area.height, alignment: .topLeading)
             .environment(\.lumenTrayAreaOrigin, geo.frame(in: .global).origin)
         }
         // The screen's left and right (UI-06): the positions don't mirror; the tray's own contents do.
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// How far the tray is drawn sideways to stay clear of the open inspector: from its dock's place, so a drag
+    /// doesn't change it.
+    private func clearing(_ frame: CGRect, area: CGSize) -> CGFloat {
+        guard let inspector, !isCompact else { return 0 }
+        let covered = inspector.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        let docked = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)
+        return LumenTrayLayout.clearing(covered, centre: docked, tray: tray.traySize, area: area, margin: margin)
     }
 
     /// The four edges a dragged tray can dock to; the one it would land in now in the tint.

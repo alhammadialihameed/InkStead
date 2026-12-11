@@ -1167,6 +1167,7 @@ private fun AppFrameBody(
         val scan = org.inkstead.app.scan.LocalScan.current?.takeIf { org.inkstead.app.ui.sync.hasCamera(context) }
         NotesHome(
             repository = repository,
+            tags = settings.lumen.showsExtraPlaces,
             onPlace = ::go,
             onOpen = { open(it) },
             onOpenSync = { syncCode = SyncPage.Main.name },

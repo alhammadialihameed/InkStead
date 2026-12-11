@@ -19,11 +19,7 @@ final class LumenPDFUITests: XCTestCase {
     @MainActor
     func testTheTrayFloatsAndDocksAndInkStillReachesThePage() throws {
         let app = try LumenPDF.open()
-        // The reader's own Draw with finger (More), as the simulator has no Apple Pencil.
-        app.buttons["pdf.more"].firstMatch.tap()
-        let finger = app.buttons["Draw with finger"].firstMatch
-        XCTAssertTrue(finger.waitForExistence(timeout: 5), "no Draw with finger in More")
-        finger.tap()
+        LumenPDF.fingerDraws(app)
         LumenPDF.annotate(app)
         let tray = app.otherElements["lumen.tray"].firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "no Lumen tray while annotating")
@@ -49,6 +45,85 @@ final class LumenPDFUITests: XCTestCase {
         XCTAssertEqual(tray.value as? String, "Pen tray docked on the left")
         XCTAssertGreaterThan(tray.frame.height, tray.frame.width, "a side tray stands upright")
         XCTAssertTrue(app.buttons["pdf.tool.ballpoint"].firstMatch.exists, "no pens on the rail")
+    }
+
+    /// Write keeps the pens out and says the file stays a PDF; ink still reaches the page; Read puts the pens away.
+    @MainActor
+    func testWriteKeepsThePensOutAndReadPutsThemAway() throws {
+        let app = try LumenPDF.open()
+        LumenPDF.fingerDraws(app)
+        LumenPDF.setMode(app, write: true)
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "no tray in Write")
+        let note = app.descendants(matching: .any)["pdf.writeNote"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "no Still a PDF note in Write")
+        app.buttons["pdf.writeNote.ok"].firstMatch.tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "the note stays after OK")
+        if !LumenPDF.isPhone(app) {
+            XCTAssertFalse(app.buttons["pdf.annotate"].exists, "Annotate stays in the bar while writing")
+            XCTAssertTrue(app.buttons["pdf.addPage"].exists, "no Add page while writing")
+            // A stroke in the middle of the page is ink, as with Annotate.
+            let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+            let area = pages.frame.intersection(app.windows.firstMatch.frame)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: area.midX - 60, dy: area.midY - 80))
+                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: area.midX + 60, dy: area.midY - 70)))
+            let undo = app.buttons["pdf.undo"].firstMatch
+            XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo while writing")
+            XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 5), "the stroke in Write was lost")
+        }
+        LumenPDF.setMode(app, write: false)
+        XCTAssertTrue(tray.waitForNonExistence(timeout: 5), "the tray stays after Read")
+        XCTAssertTrue(app.buttons["pdf.annotate"].firstMatch.waitForExistence(timeout: 5), "no Annotate after Read")
+    }
+
+    /// The inspector: Pen, Page and Info; on an iPad a panel at the right with a right-docked tray drawn clear of it,
+    /// back in its place when the inspector closes; on an iPhone a large sheet with Done.
+    @MainActor
+    func testTheInspectorShowsPenPageAndInfo() throws {
+        let app = try LumenPDF.open()
+        LumenPDF.setMode(app, write: true)
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "no tray in Write")
+        let phone = LumenPDF.isPhone(app)
+        var docked = CGRect.zero
+        if !phone {
+            let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+            let area = pages.frame.intersection(app.windows.firstMatch.frame)
+            let window = app.windows.firstMatch.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            LumenNotebook.drag(app, to: origin.withOffset(CGVector(dx: window.maxX - 8, dy: area.midY)))
+            XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
+            docked = tray.frame
+            app.buttons["pdf.inspector"].firstMatch.tap()
+        } else {
+            app.buttons["pdf.more"].firstMatch.tap()
+            let item = app.buttons["pdf.more.inspector"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no Pen, page and info in More")
+            item.tap()
+        }
+        let inspector = app.descendants(matching: .any)["inspector"].firstMatch
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5), "no inspector")
+        XCTAssertTrue(app.buttons["inspector.tool.ballpoint"].firstMatch.waitForExistence(timeout: 5), "no pens in the Pen tab")
+        if !phone {
+            let clear = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in tray.frame.maxX <= inspector.frame.minX + 1 },
+                                                  object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [clear], timeout: 5), .completed, "the tray sits under the inspector")
+            XCTAssertEqual(tray.value as? String, "Pen tray docked on the right", "the kept dock changed")
+        }
+        LumenPDF.tab(app, 1)
+        XCTAssertTrue(app.buttons["inspector.addPage"].firstMatch.waitForExistence(timeout: 5), "no Add page in the Page tab")
+        XCTAssertTrue(app.descendants(matching: .any)["inspector.pageBound"].firstMatch.exists, "no This page line")
+        LumenPDF.tab(app, 2)
+        XCTAssertTrue(app.descendants(matching: .any)["inspector.info.pages"].firstMatch.waitForExistence(timeout: 5),
+                      "no Pages in the Info tab")
+        let close = app.buttons[phone ? "inspector.done" : "inspector.close"].firstMatch
+        XCTAssertTrue(close.exists, "no way to close the inspector")
+        close.tap()
+        XCTAssertTrue(inspector.waitForNonExistence(timeout: 5), "the inspector stays")
+        if !phone {
+            XCTAssertTrue(tray.wait(for: \.frame, toEqual: docked, timeout: 5), "the tray is not back at the right")
+        }
     }
 
     @MainActor
@@ -86,10 +161,43 @@ enum LumenPDF {
 
     @MainActor
     static func isPhone(_ app: XCUIApplication) -> Bool { app.windows.firstMatch.frame.width < 560 }
+
+    /// The reader's own Draw with finger (More), as the simulator has no Apple Pencil.
+    @MainActor
+    static func fingerDraws(_ app: XCUIApplication) {
+        app.buttons["pdf.more"].firstMatch.tap()
+        let finger = app.buttons["Draw with finger"].firstMatch
+        XCTAssertTrue(finger.waitForExistence(timeout: 5), "no Draw with finger in More")
+        finger.tap()
+    }
+
+    /// Read or Write: the switch in the title bar on an iPad, More on an iPhone.
+    @MainActor
+    static func setMode(_ app: XCUIApplication, write: Bool) {
+        if isPhone(app) {
+            app.buttons["pdf.more"].firstMatch.tap()
+            let item = app.buttons["pdf.more.mode"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no Read or Write in More")
+            item.tap()
+        } else {
+            // By place, so it works in every language: Read, then Write.
+            let switcher = app.descendants(matching: .any)["pdf.mode"].firstMatch
+            XCTAssertTrue(switcher.waitForExistence(timeout: 5), "no Read or Write in the title bar")
+            switcher.buttons.element(boundBy: write ? 1 : 0).tap()
+        }
+    }
+
+    /// An inspector tab by place (Pen, Page, Info), in any language.
+    @MainActor
+    static func tab(_ app: XCUIApplication, _ index: Int) {
+        let tabs = app.descendants(matching: .any)["inspector.tabs"].firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5), "no inspector tabs")
+        tabs.buttons.element(boundBy: index).tap()
+    }
 }
 
 /// Review pictures of the Lumen PDF reader: reading with the page pill, then annotating with the tray at the bottom,
-/// on the left and floating. Runs only when SCREENSHOT_DIR is set; SCREENSHOT_THEME and SCREENSHOT_LANGUAGE choose
+/// on the left and floating, then Write and the inspector's three tabs. Runs only when SCREENSHOT_DIR is set; SCREENSHOT_THEME and SCREENSHOT_LANGUAGE choose
 /// the look and name the files.
 final class LumenPDFShotsUITests: XCTestCase {
     private var outputDir: URL!
@@ -131,6 +239,27 @@ final class LumenPDFShotsUITests: XCTestCase {
         try capture("annotate-left", app)
         LumenNotebook.drag(app, to: origin.withOffset(CGVector(dx: area.midX, dy: area.minY + 0.6 * area.height)))
         try capture("annotate-floating", app)
+        // Write, with its note; then the inspector beside a tray on the right (iPad) or as a sheet (iPhone).
+        LumenPDF.annotate(app)
+        LumenPDF.setMode(app, write: true)
+        Thread.sleep(forTimeInterval: 1)
+        try capture("write", app)
+        app.buttons["pdf.writeNote.ok"].firstMatch.tap()
+        if LumenPDF.isPhone(app) {
+            app.buttons["pdf.more"].firstMatch.tap()
+            app.buttons["pdf.more.inspector"].firstMatch.tap()
+        } else {
+            LumenNotebook.drag(app, to: origin.withOffset(CGVector(dx: window.maxX - 8, dy: area.midY)))
+            app.buttons["pdf.inspector"].firstMatch.tap()
+        }
+        Thread.sleep(forTimeInterval: 1.2)
+        try capture("inspector-pen", app)
+        LumenPDF.tab(app, 1)
+        Thread.sleep(forTimeInterval: 0.5)
+        try capture("inspector-page", app)
+        LumenPDF.tab(app, 2)
+        Thread.sleep(forTimeInterval: 0.5)
+        try capture("inspector-info", app)
     }
 
     @MainActor

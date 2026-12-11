@@ -35,54 +35,13 @@ struct LumenNotebookInspector: View {
     static let width: CGFloat = 340
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            InkSegmentedControl(Text(verbatim: LumenNotebookStrings.tr("Inspector")), selection: $tab,
-                                segments: LumenInspectorTab.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .padding(.bottom, Tokens.Spacing.s2)
-                .accessibilityIdentifier("inspector.tabs")
-            ScrollView {
-                Group {
-                    switch tab {
-                    case .pen: PenBoxView(model: model, inInspector: true)
-                    case .page: pageTab
-                    case .info: NotebookInfoPanel(model: model).padding(Tokens.Spacing.s4)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("inspector")
-    }
-
-    private var header: some View {
-        HStack {
-            Text(verbatim: LumenNotebookStrings.tr("Inspector"))
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            if isSheet {
-                InkButton(L10n.tr("Done"), variant: .quiet, action: onClose)
-                    .accessibilityIdentifier("inspector.done")
-            } else {
-                InkTapArea(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Close inspector")))
-                .accessibilityIdentifier("inspector.close")
+        LumenInspectorShell(isSheet: isSheet, tab: $tab, onClose: onClose) { tab in
+            switch tab {
+            case .pen: PenBoxView(model: model, inInspector: true)
+            case .page: pageTab
+            case .info: NotebookInfoPanel(model: model).padding(Tokens.Spacing.s4)
             }
         }
-        .padding(.leading, Tokens.Spacing.s4)
-        .padding(.trailing, Tokens.Spacing.s2)
-        .padding(.vertical, Tokens.Spacing.s2)
     }
 
     // MARK: Page
@@ -127,6 +86,63 @@ struct LumenNotebookInspector: View {
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         }
         .accessibilityIdentifier(id)
+    }
+}
+
+/// The inspector's frame (board pen.js `inspector`): the header with its close button (Done in a sheet), the Pen,
+/// Page and Info tabs, and the chosen tab's content scrolling under them. The notebook and the PDF reader fill it
+/// with their own tabs.
+struct LumenInspectorShell<Content: View>: View {
+    let isSheet: Bool
+    @Binding var tab: LumenInspectorTab
+    let onClose: () -> Void
+    @ViewBuilder let content: (LumenInspectorTab) -> Content
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            InkSegmentedControl(Text(verbatim: LumenNotebookStrings.tr("Inspector")), selection: $tab,
+                                segments: LumenInspectorTab.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.bottom, Tokens.Spacing.s2)
+                .accessibilityIdentifier("inspector.tabs")
+            ScrollView {
+                content(tab)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("inspector")
+    }
+
+    private var header: some View {
+        HStack {
+            Text(verbatim: LumenNotebookStrings.tr("Inspector"))
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if isSheet {
+                InkButton(L10n.tr("Done"), variant: .quiet, action: onClose)
+                    .accessibilityIdentifier("inspector.done")
+            } else {
+                InkTapArea(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Close inspector")))
+                .accessibilityIdentifier("inspector.close")
+            }
+        }
+        .padding(.leading, Tokens.Spacing.s4)
+        .padding(.trailing, Tokens.Spacing.s2)
+        .padding(.vertical, Tokens.Spacing.s2)
     }
 }
 

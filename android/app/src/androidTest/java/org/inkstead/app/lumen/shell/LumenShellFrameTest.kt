@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.lumen.LumenArea
@@ -38,9 +37,10 @@ class LumenShellFrameTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    private fun frame(layout: AppLayout, shell: Boolean, vararg also: LumenArea) {
+    private fun frame(layout: AppLayout, shell: Boolean, extraPlaces: Boolean = false, also: List<LumenArea> = emptyList()) {
         val settings = AppSettings.inMemory()
         settings.lumen.set(LumenArea.Shell, shell)
+        settings.lumen.set(LumenArea.ExtraPlaces, extraPlaces)
         also.forEach { settings.lumen.set(it, true) }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -72,8 +72,10 @@ class LumenShellFrameTest {
         compose.onNodeWithTag("tab-Search").performClick()
         waitForTag("search")
         compose.onNodeWithTag("tab-Search").assertIsSelected()
-        // The system Back, as a key: it goes through the same callbacks as the gesture.
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        // The system Back through the activity's dispatcher, where the gesture's callbacks are. Not as a key: Search
+        // focuses its field, and where the soft keyboard then shows (the tablet emulator), the first Back key only
+        // closes the keyboard, as it does for people.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Notes").assertIsSelected()
     }
@@ -99,7 +101,7 @@ class LumenShellFrameTest {
     @Test
     fun theBarLeavesOutATitleThePlaceDrawsItself() {
         // The Lumen Today draws "Today" large, so the bar has no title (LumenShell.ownsTitle).
-        frame(AppLayout.BottomBar, shell = true, LumenArea.Today)
+        frame(AppLayout.BottomBar, shell = true, also = listOf(LumenArea.Today))
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Today").performClick()
         waitForTag("todaySettings")
@@ -110,7 +112,7 @@ class LumenShellFrameTest {
     fun theTabletsNewOpensTheLibrarysNewMenu() {
         // With the Lumen library, New in the rail or the drawer is the library's own menu (LumenNewMenuEntries):
         // only that menu has Import.
-        frame(AppLayout.Sidebar, shell = true, LumenArea.Library)
+        frame(AppLayout.Sidebar, shell = true, also = listOf(LumenArea.Library))
         waitForTag("newButton")
         compose.onAllNodesWithTag("newButton")[0].performClick()
         waitForTag("new-Import")
@@ -138,5 +140,27 @@ class LumenShellFrameTest {
         none("tab-Today")
         // The five tabs of the frame before the Lumen shell.
         compose.onNode(hasText("Study") and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun tagsHideUnderTheShellUntilExtraPlacesAreOn() {
+        frame(AppLayout.BottomBar, shell = true)
+        waitForTag("notesHome")
+        waitForTag("home-allNotes")
+        none("home-tags")
+    }
+
+    @Test
+    fun extraPlacesBringTagsBack() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
+    }
+
+    @Test
+    fun withTheShellOffTagsStay() {
+        frame(AppLayout.BottomBar, shell = false)
+        waitForTag("notesHome")
+        waitForTag("home-tags")
     }
 }

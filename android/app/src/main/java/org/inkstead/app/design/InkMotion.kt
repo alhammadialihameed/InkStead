@@ -668,6 +668,33 @@ fun LumenRoll(
 }
 
 /**
+ * A Lumen card growing out of what it belongs to (the pen card out of its tray), from [origin] on that side, with the
+ * standard token: fade and grow from 60 %. Reduce motion: a fade; e-ink and "Remove animations": at once.
+ */
+@Composable
+fun lumenGrowIn(origin: TransformOrigin): EnterTransition {
+    val mode = lumenMotionMode()
+    val named = if (inkAnimates()) Motion.standard.inMode(mode) else null
+    return when {
+        named == null -> EnterTransition.None
+        mode == LumenMotionMode.Reduced -> fadeIn(named.spec())
+        else -> fadeIn(named.spec()) + scaleIn(named.spec(), initialScale = 0.6f, transformOrigin = origin)
+    }
+}
+
+/** The way back of [lumenGrowIn]: shrink toward [origin] and fade. */
+@Composable
+fun lumenGrowOut(origin: TransformOrigin): ExitTransition {
+    val mode = lumenMotionMode()
+    val named = if (inkAnimates()) Motion.standard.inMode(mode) else null
+    return when {
+        named == null -> ExitTransition.None
+        mode == LumenMotionMode.Reduced -> fadeOut(named.exitSpec())
+        else -> fadeOut(named.exitSpec()) + scaleOut(named.exitSpec(), targetScale = 0.6f, transformOrigin = origin)
+    }
+}
+
+/**
  * Text swap (Lumen): a status line, title or result that changes rises 12 dp into place from soft to sharp (the blur
  * from API 31), with the standard token; the old one fades. Reduce motion: crossfade; e-ink: at once.
  */

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_nb_tray">شريط الأقلام</string>
+    <string name="lumen_nb_tray_handle">مقبض شريط الأقلام</string>
+    <string name="lumen_nb_fold">طيّ شريط الأقلام</string>
+    <string name="lumen_nb_show_tray">إظهار شريط الأقلام</string>
+    <string name="lumen_nb_dock_bottom">تثبيت في الأسفل</string>
+    <string name="lumen_nb_dock_top">تثبيت في الأعلى</string>
+    <string name="lumen_nb_dock_left">تثبيت على اليسار</string>
+    <string name="lumen_nb_dock_right">تثبيت على اليمين</string>
+    <string name="lumen_nb_docked_bottom">تم تثبيت شريط الأقلام في الأسفل</string>
+    <string name="lumen_nb_docked_top">تم تثبيت شريط الأقلام في الأعلى</string>
+    <string name="lumen_nb_docked_left">تم تثبيت شريط الأقلام على اليسار</string>
+    <string name="lumen_nb_docked_right">تم تثبيت شريط الأقلام على اليمين</string>
+    <string name="lumen_nb_floating">شريط الأقلام عائم</string>
+    <string name="lumen_nb_bottom">أسفل</string>
+    <string name="lumen_nb_position_footer">أو اسحب الشريط من مقبضه. يبقى اليسار واليمين في الجهة نفسها من الشاشة في كل اللغات.</string>
+    <string name="lumen_nb_inspector">المُعايِن</string>
+    <string name="lumen_nb_close_inspector">إغلاق المُعايِن</string>
+    <string name="lumen_nb_tab_pen">القلم</string>
+    <string name="lumen_nb_tab_page">الصفحة</string>
+    <string name="lumen_nb_tab_info">المعلومات</string>
+    <string name="lumen_nb_page_of">%1$d من %2$d</string>
+    <string name="lumen_nb_kind">النوع</string>
+    <string name="lumen_nb_kind_paper">ورق</string>
+    <string name="lumen_nb_kind_whiteboard">سبّورة</string>
+    <string name="lumen_nb_change_paper">تغيير الورق…</string>
+    <string name="lumen_nb_add_page">إضافة صفحة</string>
+    <string name="lumen_nb_overview">نظرة عامة على الصفحات</string>
+</resources>

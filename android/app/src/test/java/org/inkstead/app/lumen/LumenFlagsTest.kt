@@ -71,15 +71,32 @@ class LumenFlagsTest {
     }
 
     @Test
-    fun theLaunchExtraTurnsEverythingOnInDebugBuildsOnly() {
+    fun theLaunchExtraTurnsEveryAreaButTheExtraPlacesOnInDebugBuildsOnly() {
         LumenFlags.allForThisRun = true
         val debug = flags(debug = true)
-        for (area in LumenArea.entries) assertTrue(area.name, debug.isOn(area))
+        for (area in LumenArea.entries - LumenArea.ExtraPlaces) assertTrue(area.name, debug.isOn(area))
+        assertTrue(debug.allOnForThisRun)
+        // lumen.all is the Lumen build as testers get it: the extra places stay hidden under the shell.
+        assertFalse(debug.isOn(LumenArea.ExtraPlaces))
+        assertFalse(debug.showsExtraPlaces)
+        // Their own switch (Settings › Developer) brings them back for this device.
+        debug.set(LumenArea.ExtraPlaces, true)
         assertTrue(debug.showsExtraPlaces)
+        debug.set(LumenArea.ExtraPlaces, false)
         // Nothing is stored: the next plain start has the stored flags.
         assertTrue(store.isEmpty())
         val release = flags(debug = false)
         for (area in LumenArea.entries) assertFalse(area.name, release.isOn(area))
+        assertFalse(release.allOnForThisRun)
+    }
+
+    @Test
+    fun theOnExtraCanStillNameTheExtraPlaces() {
+        LumenFlags.allForThisRun = true
+        LumenFlags.onForThisRun = LumenFlags.areasIn("extraPlaces")
+        val debug = flags(debug = true)
+        assertTrue(debug.isOn(LumenArea.ExtraPlaces))
+        assertTrue(debug.showsExtraPlaces)
     }
 
     @Test
