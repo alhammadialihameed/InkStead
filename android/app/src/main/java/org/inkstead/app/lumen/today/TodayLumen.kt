@@ -151,7 +151,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 
     LaunchedEffect(repository.revision, revision) {
-        runCatching {
+        val read = runCatching {
             val known = repository.know {
                 Triple(
                     tasks(TaskFilter()).filter { t -> TaskGroups.dateOf(t)?.let { !it.isAfter(today) } == true },
@@ -160,13 +160,17 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                 )
             }
             known to repository.io { recent(RECENT_LOOKED_AT) }
-        }.onSuccess { (known, recent) ->
-            tasks = TodayLumenModel.merge(known.first, tasks, struck)
-            agenda = known.second
-            hasDailyNote = known.third
-            hero = TodayLumenModel.hero(recent)
         }
-        loaded = true
+        // The state changes on the main thread, whatever thread the reads resumed on.
+        withContext(Dispatchers.Main) {
+            read.onSuccess { (known, recent) ->
+                tasks = TodayLumenModel.merge(known.first, tasks, struck)
+                agenda = known.second
+                hasDailyNote = known.third
+                hero = TodayLumenModel.hero(recent)
+            }
+            loaded = true
+        }
     }
     LaunchedEffect(showSystemCalendar, today, calendarPermissionTick) {
         if (!showSystemCalendar || !CalendarEvents.hasPermission(context)) {
