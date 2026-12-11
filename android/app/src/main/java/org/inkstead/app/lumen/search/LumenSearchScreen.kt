@@ -411,7 +411,8 @@ private fun Results(
     }
     if (sources.isNotEmpty()) {
         SourceTabs(
-            tabs = sources,
+            // With a kind chosen, a source without hits of that kind has no tab (the chosen tab stays).
+            tabs = sources.filter { it == SearchTab.All || it == tab || LumenSearchModel.tabCount(all, kindShown, it) > 0 },
             selected = tab,
             count = { LumenSearchModel.tabCount(all, kindShown, it) },
             onSelect = { state.tab = it },

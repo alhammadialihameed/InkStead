@@ -2128,11 +2128,12 @@ private fun FormattingBar(
     // The same buttons in both looks; Lumen only changes where the bar sits and adds Hide keyboard at its end.
     val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
         { buttons ->
-            org.inkstead.app.lumen.markdown.LumenFormatBarFrame(modifier, testTag = "formattingBar") {
+            // On a tablet the capsule hugs its buttons, so none is cut under Hide keyboard (LumenFormatBarFrame).
+            org.inkstead.app.lumen.markdown.LumenFormatBarFrame(modifier, testTag = "formattingBar", hug = lumen.wide) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.weight(1f, fill = !lumen.wide).horizontalScroll(rememberScrollState()).testTag("formattingBarButtons"),
                 ) { buttons() }
                 org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
             }

@@ -192,7 +192,7 @@ fun PenBox(
                         if (renaming && chosen != null) {
                             org.inkstead.app.ui.NameDialog(
                                 title = stringResource(R.string.rename_preset),
-                                initial = chosen.name,
+                                initial = org.inkstead.app.lumen.notebook.shownPenName(chosen),
                                 confirmLabel = stringResource(R.string.action_rename),
                                 onDismiss = { renaming = false },
                                 placeholder = stringResource(R.string.pen_name),
@@ -293,7 +293,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                         // Two lines, so "Black ballpoint" reads whole; every tile keeps two, so the row stays even.
                         // A name longer still ends in an ellipsis, never loses its middle.
                         Text(
-                            preset.name,
+                            org.inkstead.app.lumen.notebook.shownPenName(preset),
                             style = MaterialTheme.typography.labelMedium,
                             color = ink.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
