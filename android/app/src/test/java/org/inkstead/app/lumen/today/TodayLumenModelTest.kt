@@ -76,4 +76,26 @@ class TodayLumenModelTest {
         assertEquals("3 books to return", TodayLumenModel.agendaTitle("3 books to return", hasTime = false))
         assertEquals("10:00 ", TodayLumenModel.agendaTitle("10:00 ", hasTime = true))
     }
+
+    @Test
+    fun anAgendaTimeIsOneLeftToRightRunWithStartBeforeEnd() {
+        // In an Arabic row the range must read 09:00–10:30, not 10:30–09:00: the isolate keeps it one LTR run.
+        assertEquals("\u206609:00–10:30\u2069", TodayLumenModel.timeRange("09:00", "10:30"))
+        assertEquals("\u206614:00\u2069", TodayLumenModel.timeRange("14:00", null))
+        assertEquals(null, TodayLumenModel.timeRange(null, null))
+        assertEquals("\u206616:00–17:00\u2069", TodayLumenModel.ltr("16:00–17:00"))
+    }
+
+    @Test
+    fun theIsolatedRangeKeepsItsOrderInsideRightToLeftText() {
+        val row = "\u0645\u062D\u0627\u0636\u0631\u0629 " + TodayLumenModel.timeRange("09:00", "10:30")
+        val bidi = java.text.Bidi(row, java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
+        // Without the isolate the dash between two numbers takes the row's right-to-left level, and the two times swap
+        // places on screen. Inside it the dash is left-to-right like the digits, so start stays before end.
+        val dash = row.indexOf('–')
+        assertEquals(0, bidi.getLevelAt(dash) % 2)
+        assertEquals(0, bidi.getLevelAt(row.indexOf("09:00")) % 2)
+        val bare = java.text.Bidi("\u0645 09:00–10:30", java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
+        assertEquals(1, bare.getLevelAt(7) % 2)
+    }
 }
