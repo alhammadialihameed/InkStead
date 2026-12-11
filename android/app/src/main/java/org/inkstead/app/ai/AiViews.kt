@@ -6,8 +6,8 @@ package org.inkstead.app.ai
 // source of the note, builds the prompt, keeps the source numbers and writes the file; the app
 // shows tabs (Phase 4).
 //
-// Privacy: views are made on this device only, by the local model or the system model (Gemini
-// Nano). The core refuses an external engine for views.
+// Privacy: views are made on this device only, by the local model. The core refuses an external
+// engine for views. Android has no system model: the app carries no Google code (PLT-03).
 
 data class ViewSpec(
     /** A built-in name (`overview`, `key-points`, …) or `custom`. */

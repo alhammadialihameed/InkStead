@@ -13,8 +13,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Reads the printed text of a picture on a notebook page with the platform's text reader (ML Kit
- * in the Play build) and has the core keep it next to the picture (`assets/<file>.ocr.json`), so
+ * Reads the printed text of a picture on a notebook page with the platform's text reader
+ * (PictureReaders; none until the core engine comes, DOC-13) and has the core keep it next to the picture (`assets/<file>.ocr.json`), so
  * search finds its words as a Scan hit. Used right after a scan is saved as notebook pages, and by
  * [HandwritingQueue] for pictures that were never read. Off the main thread.
  */
@@ -22,7 +22,7 @@ object NotebookPictureReader {
     /** Pictures being read now (`<notebook>/assets/<file>`), so the save and the queue never read one twice. */
     private val reading = ConcurrentHashMap.newKeySet<String>()
 
-    /** True when this build reads pictures (not the F-Droid build). */
+    /** True when this build reads pictures (not until the core engine, DOC-13). */
     val available: Boolean get() = OcrBridge.available
 
     /** Pictures are read at most this long on the long side (about 250 dpi on a letter page). */

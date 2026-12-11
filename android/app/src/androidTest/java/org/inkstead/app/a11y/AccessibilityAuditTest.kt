@@ -198,8 +198,8 @@ class AccessibilityAuditTest {
     }
 
     /**
-     * Pages that read "milk" with the recognizer and keep it, like the core with the Play build's
-     * ML Kit (the stub has no recognizer).
+     * Pages that read "milk" with the recognizer and keep it, like the core with a handwriting
+     * recognizer (the stub has none).
      */
     private class RecognizingNotebook(private val inner: InkNotebookHandle) : InkNotebookHandle by inner {
         @Volatile private var stored: String? = null

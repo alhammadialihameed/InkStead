@@ -41,7 +41,7 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .notebook: LumenStrings.tr("Notebook")
         case .pdf: LumenStrings.tr("PDF")
         case .sync: LumenSyncStrings.tr("Sync and devices")
-        case .extraPlaces: LumenStrings.tr("Places outside the first release")
+        case .extraPlaces: LumenStrings.tr("Extra places")
         }
     }
 }

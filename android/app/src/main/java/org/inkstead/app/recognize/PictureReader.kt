@@ -18,7 +18,7 @@ data class PictureWord(
  * picture and the core keeps the words next to the file. Called off the main thread.
  */
 interface PictureReader {
-    /** Written to the `.ocr.json`, for example `mlkit-text-latin`. */
+    /** Written to the `.ocr.json` (docs/formats/recognition-format.md). */
     val id: String
     val version: String
 
@@ -30,22 +30,10 @@ interface PictureReader {
 }
 
 /**
- * Finds the text recognizer for pictures: ML Kit Text Recognition in src/mlkit, which the Play
- * build compiles and the F-Droid build leaves out (null there, until the core's own engine comes).
+ * The text recognizer for pictures of this build. None for now: the app carries no Google code
+ * (PLT-03), so scans save without recognized text until the core's own engine comes (DOC-13,
+ * deferred), and OcrBridge hides Recognize text. The engine plugs in here.
  */
 object PictureReaders {
-    internal const val ML_KIT_CLASS = "org.inkstead.app.recognize.MlKitTextReader"
-
-    val platform: PictureReader? by lazy { load(ML_KIT_CLASS) }
-
-    internal fun load(className: String): PictureReader? =
-        try {
-            Class.forName(className).getField("INSTANCE").get(null) as PictureReader
-        } catch (e: ReflectiveOperationException) {
-            null
-        } catch (e: LinkageError) {
-            null
-        } catch (e: RuntimeException) {
-            null
-        }
+    val platform: PictureReader? = null
 }

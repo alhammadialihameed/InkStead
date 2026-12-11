@@ -14,7 +14,7 @@ data class ReadWord(val text: String, val alt: List<String>, val conf: Double, v
  * Called off the main thread; [read] may block while a language model downloads.
  */
 interface HandwritingReader {
-    /** Written to the page's `.text.json`, for example `mlkit-digital-ink`. */
+    /** Written to the page's `.text.json`, for example `apple-vision` (docs/formats/recognition-format.md). */
     val id: String
     val version: String
 
@@ -59,24 +59,12 @@ object HandwritingModel {
 }
 
 /**
- * Finds the handwriting recognizer: ML Kit Digital Ink in src/mlkit, which the Play build
- * compiles and the F-Droid build (`-Pinkstead.fdroid=true`) leaves out, so null there.
+ * The handwriting recognizer of this build. None for now: the app carries no Google code (PLT-03),
+ * so handwriting search and live math wait for the core's own engine (AUD-12, deferred). Pages
+ * recognized on another device still sync in and are found. The engine plugs in here.
  */
 object HandwritingReaders {
-    internal const val ML_KIT_CLASS = "org.inkstead.app.recognize.MlKitInkReader"
-
-    val platform: HandwritingReader? by lazy { load(ML_KIT_CLASS) }
-
-    internal fun load(className: String): HandwritingReader? =
-        try {
-            Class.forName(className).getField("INSTANCE").get(null) as HandwritingReader
-        } catch (e: ReflectiveOperationException) {
-            null
-        } catch (e: LinkageError) {
-            null
-        } catch (e: RuntimeException) {
-            null
-        }
+    val platform: HandwritingReader? = null
 
     /** The languages to read in, in order: the app's languages, then the device's (AUD-12 setting default). */
     fun preferredLanguages(): List<String> {

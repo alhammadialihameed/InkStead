@@ -9,6 +9,9 @@ import SwiftUI
 struct ToolTray: View {
     @Bindable var model: NotebookEditorModel
     var placement: ToolbarPlacement = .floating
+    /// Inside the Lumen pen tray (LumenFlags.notebook): the tray draws its own glass, grip and pen card, so this
+    /// view leaves out its fill, edge and shadow, the pen box popover and the position picker. Off, as before.
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
@@ -45,18 +48,7 @@ struct ToolTray: View {
                 .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(colors.surfaceRaised)
-                // No shadow on e-ink: gray gradients are what the panel shows worst.
-                .shadow(color: .black.opacity(display.eink ? 0 : 0.10), radius: 18, y: 10)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1) // outline-ok: the tray's container; its tools have their own
-        )
-        .padding(placement.isVertical ? .vertical : .horizontal, Tokens.Spacing.s2)
+        .modifier(ToolTrayChrome(isOn: !lumen, vertical: placement.isVertical, eink: display.eink))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tools")
         .accessibilityIdentifier("toolTray")
@@ -67,12 +59,14 @@ struct ToolTray: View {
                 Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
             }
             // Inline, not a submenu: the menu's preview is the whole tray, and on iOS 18.2 the submenu opened
-            // under it, where its rows took no taps (E4 hand check, iPad Air 11).
-            InkPicker(DL.tr("Toolbar position"), selection: Binding(
-                get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-            ), kind: .inline) {
-                ForEach(ToolbarPlacement.allCases) { place in
-                    Text(verbatim: place.title).tag(place)
+            // under it, where its rows took no taps (E4 hand check, iPad Air 11). The Lumen tray moves by its grip.
+            if !lumen {
+                InkPicker(DL.tr("Toolbar position"), selection: Binding(
+                    get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
+                ), kind: .inline) {
+                    ForEach(ToolbarPlacement.allCases) { place in
+                        Text(verbatim: place.title).tag(place)
+                    }
                 }
             }
         }
@@ -85,7 +79,7 @@ struct ToolTray: View {
         // On the tray, not the color button, so the pencil can open it with
         // any tool active. The floating tray shows it as a panel above it
         // instead (flow 2, Pen settings A2), from the editor.
-        .popover(isPresented: placement == .floating ? .constant(false) : $model.showsPenBox, arrowEdge: arrowEdge) {
+        .popover(isPresented: placement == .floating || lumen ? .constant(false) : $model.showsPenBox, arrowEdge: arrowEdge) {
             PenBoxView(model: model)
                 .inkThemed()
         }
@@ -172,6 +166,35 @@ struct ToolTray: View {
     }
 
     private var trailing: some View { ToolOptionsContent(model: model) }
+}
+
+/// The classic tray's container: its fill, edge and shadow (none on e-ink: gray gradients are what the panel shows
+/// worst). Off inside the Lumen tray, which draws its own.
+private struct ToolTrayChrome: ViewModifier {
+    let isOn: Bool
+    let vertical: Bool
+    let eink: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .background(
+                    RoundedRectangle(cornerRadius: 30, style: .continuous)
+                        .fill(colors.surfaceRaised)
+                        .shadow(color: .black.opacity(eink ? 0 : 0.10), radius: 18, y: 10)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 30, style: .continuous)
+                        .strokeBorder(colors.outline, lineWidth: eink ? 2 : 1) // outline-ok: the tray's container; its tools have their own
+                )
+                .padding(vertical ? .vertical : .horizontal, Tokens.Spacing.s2)
+        } else {
+            content
+        }
+    }
 }
 
 /// The active tool's options: colors, the eraser's mode and sizes, hints.
@@ -284,6 +307,10 @@ struct ToolOptionsBar: View {
 /// hold it and slide to a tool (`e2-phone-fan`): six tools and More on an arc above the tray.
 struct PhoneToolBar: View {
     @Bindable var model: NotebookEditorModel
+    /// Inside the Lumen pen tray: no capsule of its own (the tray draws its glass).
+    var lumen = false
+    /// The tray docked at the top (Lumen): the fan opens below the pen, toward the page.
+    var fanBelow = false
     @State private var fanOpen = false
     /// While the pen is held: the fan item under the finger.
     @State private var hovered: String?
@@ -388,12 +415,18 @@ struct PhoneToolBar: View {
         }
         .padding(.horizontal, Tokens.Spacing.s1)
         .padding(.vertical, Tokens.Spacing.s1)
-        .background(
-            Capsule()
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
-        )
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the fan's container
+        .background {
+            if !lumen {
+                Capsule()
+                    .fill(colors.surfaceRaised)
+                    .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
+            }
+        }
+        .overlay {
+            if !lumen {
+                Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1) // outline-ok: the fan's container
+            }
+        }
     }
 
     /// At the accessibility sizes the sheets open full height: the large text needs the room, and
@@ -486,7 +519,9 @@ struct PhoneToolBar: View {
             // From 160° on the leading side to 20° on the trailing side.
             let angle = (160.0 - 140.0 * Double(i) / Double(max(count - 1, 1))) * .pi / 180
             let leading: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
-            return CGPoint(x: centreX + leading * r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
+            // Docked at the top (Lumen) the arc opens downward, toward the page.
+            let rise = Self.item / 2 + r * CGFloat(sin(angle))
+            return CGPoint(x: centreX + leading * r * CGFloat(cos(angle)), y: fanBelow ? penCentre.y + rise : penCentre.y - rise)
         }
     }
 
@@ -508,7 +543,7 @@ struct PhoneToolBar: View {
             }
             // f12_fan_phone: over the tool in hand, what a second tap does.
             if let active = zip(fan, spots).first(where: { isActive($0.0) }) {
-                let spot = CGPoint(x: active.1.x, y: active.1.y - Self.item / 2 - Tokens.Spacing.s3)
+                let spot = CGPoint(x: active.1.x, y: fanBelow ? active.1.y + Self.item / 2 + Tokens.Spacing.s3 : active.1.y - Self.item / 2 - Tokens.Spacing.s3)
                 Text("Tap again for its panel")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(colors.onSurface)

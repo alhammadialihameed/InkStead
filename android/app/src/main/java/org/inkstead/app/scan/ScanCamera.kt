@@ -101,7 +101,7 @@ private val Cam = InkTokens.Theme.DARK.colors
 private val Rail = CameraControlsTokens.bar(Cam)
 
 /**
- * Inkstead's own camera (Capture A4), for devices without a system scanner: the preview, and a
+ * Inkstead's own camera (Capture A4), the only scanner on Android (no Play services, PLT-03): the preview, and a
  * side rail with the flash, the filter for new pages, the framing grid, the shutter and the
  * pages taken so far. There is no edge finding here, so each page is captured by hand and the
  * crop is fixed in the review.
@@ -115,7 +115,6 @@ internal fun ScanCameraScreen(
     onReview: () -> Unit,
     onDenied: () -> Unit,
     onToast: (String) -> Unit,
-    onCaptureModeChanged: (ScanCaptureMode) -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -256,7 +255,6 @@ internal fun ScanCameraScreen(
                 Pill(
                     when {
                         flow.retake >= 0 -> stringResource(R.string.scan_retaking, flow.retake + 1)
-                        flow.captureMode == ScanCaptureMode.Automatic -> stringResource(R.string.scan_capture_automatic)
                         else -> stringResource(R.string.scan_manual)
                     },
                     Modifier.align(Alignment.TopCenter).testTag("scanCameraStatus"),
@@ -290,12 +288,6 @@ internal fun ScanCameraScreen(
             busy = busy,
             onShoot = ::shoot,
             onReview = onReview,
-            onToggleCaptureMode = {
-                val next = flow.captureMode.toggled()
-                flow.captureMode = next
-                ScanCapturePrefs.save(context, next)
-                onCaptureModeChanged(next)
-            },
         )
     }
 }
@@ -307,11 +299,7 @@ private fun CameraRail(
     busy: Boolean,
     onShoot: () -> Unit,
     onReview: () -> Unit,
-    onToggleCaptureMode: () -> Unit,
 ) {
-    val captureLabel = stringResource(
-        if (flow.captureMode == ScanCaptureMode.Automatic) R.string.scan_capture_automatic else R.string.scan_manual,
-    )
     val flashName = stringResource(
         when (flow.flash) {
             ScanFlow.Flash.On -> R.string.scan_flash_on
@@ -337,14 +325,6 @@ private fun CameraRail(
             .padding(vertical = Spacing.s4)
             .testTag("scanRail"),
     ) {
-        RailButton(
-            R.drawable.ic_camera,
-            captureLabel,
-            stringResource(R.string.scan_capture_mode_state, captureLabel),
-            "scanCaptureMode",
-            on = flow.captureMode == ScanCaptureMode.Manual,
-            onClick = onToggleCaptureMode,
-        )
         RailButton(
             if (flow.flash == ScanFlow.Flash.Off) R.drawable.ic_flash_off else R.drawable.ic_flash,
             flashName,

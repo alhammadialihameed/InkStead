@@ -148,9 +148,9 @@ Comes early because everything after it has to fit the sync model.
   models yet; until a model is installed Q&A finds passages by keyword only.
 - [x] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. With the math model
   (pix2text-mfr 1.5, MIT, about 120 MB, run in the core with tract) a lassoed formula is read as LaTeX on the device,
-  fractions and roots included, on all three apps and in the F-Droid build too; it is downloaded from the signed
+  fractions and roots included, on all three apps, Android's one build included; it is downloaded from the signed
   model list as kind `math` under Audio and AI › Handwritten math. Without it, handwriting is read as text by the
-  platform recognizer (Vision on iPad, ML Kit in the Android Play build, Core Vision Kit on HarmonyOS) and turned
+  platform recognizer (Vision on iPad, Core Vision Kit on HarmonyOS; Android has none until the core engine, AUD-12) and turned
   into a formula. Tested with a test model list and the real model on the development Mac (`1+2=3`, `2x+5=4` and
   `\frac{3}{4}` read exactly, 0.1 to 0.3 s each).
 
@@ -361,13 +361,13 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   uses the muted token, and the iPad audit includes contrast. Library items and tabs have their menu as VoiceOver
   and TalkBack actions (HarmonyOS, without named actions in ArkUI, says a long press opens the menu); the
   Markdown source has a Headings rotor on iPad; ink pages have Undo, Redo and "Recognize this page" (on Android
-  with ML Kit Digital Ink in the Play build, also in the page's More menu; the F-Droid build has no recognizer),
+  hidden until the core's handwriting engine comes, AUD-12: the one Android build has no ML Kit, PLT-03),
   and their text boxes and images are elements of their own; custom colors read as the closest name on iPad too;
   the HarmonyOS planner, PDF and ePub readers and ink blocks have 48 vp touch areas. All three say the tool when
   it changes and "New content from <device>" when another device's ink lands on the page on screen (at most every
   30 seconds; both can be turned off in Settings › Accessibility and follow you), and a long press on a toolbar
   button shows its name large past 1.5 times the text size (Large Content Viewer, tooltip, popup; UI-20, UI-21).
-  ML Kit's usage reporting against the Play Data safety form and a spoken run with VoiceOver, TalkBack and the
+  The Play Data safety form and a spoken run with VoiceOver, TalkBack and the
   HarmonyOS screen reader on real devices are under [Before release](#before-release) (the TalkBack on the
   Android emulator image would not start from the shell, and the HarmonyOS emulators run only in mainland China).
 - [ ] Performance and pen latency measured on real tablets
@@ -448,7 +448,7 @@ Linux get the Android UI through Compose Multiplatform. All three use the same R
 - [ ] Mac: a Mac Catalyst target in the Xcode project (Mac menus, windows, keyboard shortcuts, drawing with mouse,
   trackpad or a drawing tablet), on the Mac App Store; native SwiftUI screens only where Catalyst falls short
 - [ ] Shared Kotlin UI: move the Android screens into a Kotlin Multiplatform module, with Android-only parts
-  (camera, ML Kit, audio, notifications) behind interfaces that the desktop fills in or leaves out
+  (camera, audio, notifications) behind interfaces that the desktop fills in or leaves out
 - [ ] Windows and Linux: a Compose Multiplatform desktop app on that module, calling the core through the same UniFFI
   Kotlin bindings (JNA) the Android app uses; the core built for Windows and Linux on x86_64 and arm64
 - [ ] Pen on desktop: a thin native layer for pressure and tilt (Windows Pointer Input `WM_POINTER`, Linux libinput
@@ -464,7 +464,7 @@ Code:
 - [x] Office import on Android and HarmonyOS
 - [x] OneNote `.one` and `.onepkg` import
 - [x] Second window on iPad and HarmonyOS
-- [x] Math from handwriting on Android (ML Kit in the Play build; with the math model in every build, F-Droid too)
+- [x] Math from handwriting on Android (with the math model; the ML Kit path was removed with PLT-03's one build)
 - [x] Pressure curve (PEN-03): Light, Default and Firm under Pen and handwriting › Pressure on all three apps, as the
   prototype shows; the core owns the curve (also a custom bezier) and applies it as samples come in, so it changes
   new strokes only
@@ -590,8 +590,10 @@ Devices:
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
   real pen (iPad, Android, HarmonyOS)
 - [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
-- [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and ML Kit's own usage
-  reporting checked against the Play Data safety form
+- [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and the Play Data safety
+  form filled in for the one Android build (no ML Kit or other Google SDK since 11 December 2026, PLT-03)
+- [ ] Android handwriting recognition (AUD-12) and text recognition of scans (DOC-13) from the core's own engine:
+  deferred, the seams (`HandwritingReaders`, `PictureReaders`, `NativeOcr`) are ready
 - [ ] App lock, after the gaps under M9 are fixed, on real phones and tablets on all three platforms (face, finger,
   passcode): every window and everything open in it, several windows, an external display, the quick note, requests
   that arrive while locked, a real keyboard, and VoiceOver, TalkBack and the HarmonyOS screen reader
