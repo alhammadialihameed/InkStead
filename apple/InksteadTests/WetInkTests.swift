@@ -121,14 +121,17 @@ final class WetInkTests: XCTestCase {
         _ = write(Array(samples.prefix(300)))
         var perEvent: [Int: [Double]] = [:]
         var lifts: [Double] = []
-        for _ in 0..<3 {
+        for _ in 0..<5 {
             let run = write(samples)
             for (count, seconds) in run.events { perEvent[count, default: []].append(seconds) }
             lifts.append(run.lift)
         }
-        let medians = perEvent.mapValues(median)
-        let early = median(medians.filter { (150..<250).contains($0.key) }.map(\.value))
-        let late = median(medians.filter { (1900...2000).contains($0.key) }.map(\.value))
+        // Each event's fastest of the runs: other work on a busy machine only ever adds time, so the minimum is the
+        // event's own cost, while work that really grows with the stroke grows in every run (the old way, about 10x).
+        // The median of the runs let one slow run through: 3.4x on a loaded Mac with the code unchanged.
+        let fastest = perEvent.mapValues { $0.min() ?? 0 }
+        let early = median(fastest.filter { (150..<250).contains($0.key) }.map(\.value))
+        let late = median(fastest.filter { (1900...2000).contains($0.key) }.map(\.value))
         let lift = median(lifts)
         print(String(format: "%@ (%@): %.1f µs per event at 200 samples, %.1f µs at 2000 (%.1fx); pen lift %.1f ms",
                      name, CoreBridge.isLinked ? "core" : "stub", early * 1e6, late * 1e6, late / early, lift * 1e3))

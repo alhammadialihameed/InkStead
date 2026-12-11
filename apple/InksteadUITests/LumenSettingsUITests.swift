@@ -70,8 +70,16 @@ final class LumenSettingsUITests: XCTestCase {
         XCTAssertTrue(settingsFlag.waitForExistence(timeout: 5), "no Lumen switches")
         // The last switch; the list makes it once scrolled to.
         let extra = app.switches["developer.lumen.extraPlaces"].firstMatch
-        for _ in 0..<4 where !(extra.exists && extra.isHittable) {
-            app.switches["developer.lumen.shell"].firstMatch.swipeUp(velocity: .slow)
+        // Dragged on the row of a Lumen switch in the middle of the screen, beside the switch: the list grows with
+        // each area, the first switch scrolls away after the first swipe, and the last one sits at the screen's edge.
+        let switches = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH %@", "developer.lumen."))
+        for _ in 0..<8 where !(extra.exists && extra.isHittable) {
+            let visible = switches.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+            guard !visible.isEmpty else { break }
+            let row = visible[visible.count / 2]
+            let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -160, dy: 0))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
+                        thenHoldForDuration: 0.2)
             _ = extra.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(extra.exists, "no Extra places switch")
