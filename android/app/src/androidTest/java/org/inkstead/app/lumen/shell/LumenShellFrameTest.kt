@@ -107,6 +107,17 @@ class LumenShellFrameTest {
     }
 
     @Test
+    fun theTabletsNewOpensTheLibrarysNewMenu() {
+        // With the Lumen library, New in the rail or the drawer is the library's own menu (LumenNewMenuEntries):
+        // only that menu has Import.
+        frame(AppLayout.Sidebar, shell = true, LumenArea.Library)
+        waitForTag("newButton")
+        compose.onAllNodesWithTag("newButton")[0].performClick()
+        waitForTag("new-Import")
+        compose.onNodeWithTag("new-Notebook").assertIsDisplayed()
+    }
+
+    @Test
     fun theTabletDrawerOrRailOpensToday() {
         frame(AppLayout.Sidebar, shell = true)
         // An expanded window has the drawer, a medium one the rail with Today in it.

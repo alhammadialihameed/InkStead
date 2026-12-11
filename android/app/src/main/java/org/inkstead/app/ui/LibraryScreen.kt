@@ -375,6 +375,8 @@ fun LibraryScreen(
             "Notebook" -> newNotebook()
             "Note" -> dialog = FolderDialog.NewNote
             "Folder" -> dialog = FolderDialog.NewFolder
+            // The Lumen New menu in the rail or the drawer (LumenNewMenuEntries) imports into the folder on screen.
+            "Import" -> startImport()
             "Whiteboard", "Planner" -> canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.valueOf(request), folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
             else -> menuRequests++
         }
@@ -920,10 +922,10 @@ private fun FolderToolbar(
 /**
  * The New menu in Lumen (board Library, FAB menu): what makes a page first (Notebook, Note, the canvases), then Scan
  * and Folder, then what brings something in (Import…, Web page) and the knowledge entries. Only what the app has; the
- * same tags as the other menu.
+ * same tags as the other menu. The Lumen shell's New in the rail and the drawer opens this same menu (RailNewButton).
  */
 @Composable
-private fun LumenNewMenuEntries(
+internal fun LumenNewMenuEntries(
     folder: String,
     onDone: () -> Unit,
     onNew: (ItemKind) -> Unit,

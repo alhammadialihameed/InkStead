@@ -233,7 +233,20 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 modifier = semantics,
             )
         }
-        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        // The Lumen shell with the Lumen library: the library's own New menu, in the board's order. A pick goes to the
+        // library on screen through LibraryNewRequest, as the other items here do.
+        val lumenMenu = org.inkstead.app.lumen.shell.LocalLumenShell.current && LocalAppSettings.current?.lumen?.library == true
+        if (lumenMenu) {
+            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("railNewMenu")) {
+                LumenNewMenuEntries(
+                    folder,
+                    onDone = { menu = false },
+                    onNew = { kind -> onNew(kind.name) },
+                    onNewCanvas = { kind -> onNew(kind.name) },
+                    onImport = { onNew("Import") },
+                )
+            }
+        } else InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             listOf(
                 Triple("Notebook", R.string.kind_notebook, R.drawable.ic_notebook),
                 Triple("Note", R.string.kind_note, R.drawable.ic_note),
