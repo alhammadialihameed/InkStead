@@ -52,7 +52,8 @@ private fun Color.css(): String {
  * Wraps the core's reading view body in a page styled from the tokens. Each paragraph takes its
  * direction from its first strong character (`unicode-bidi: plaintext`); code stays left to right.
  */
-fun readingPage(body: String, ink: InkTokens.Colors, dark: Boolean): String = """
+/** [extraCss] goes last, so it wins: the Lumen reading style while LumenFlags.markdown is on, nothing otherwise. */
+fun readingPage(body: String, ink: InkTokens.Colors, dark: Boolean, extraCss: String = ""): String = """
 <!doctype html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,6 +86,7 @@ td, th { border: 1px solid ${ink.outline.css()}; padding: 4px 8px; }
 hr { border: 0; border-top: 1px solid ${ink.outline.css()}; }
 ul.contains-task-list, ul:has(> li > input[type=checkbox]) { list-style: none; padding-inline-start: 4px; }
 ${ReadingRender.css(ink, dark)}
+$extraCss
 </style>${if (ReadingRender.usesMath(body)) "\n<link rel=\"stylesheet\" href=\"$KATEX_CSS\">" else ""}</head>
 <body>
 $body
