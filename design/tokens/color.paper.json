@@ -43,7 +43,7 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#6b655a",
+      "$value": "#5f5a50",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "on-surface-disabled": {
@@ -103,7 +103,7 @@
     },
     "danger": {
       "$type": "color",
-      "$value": "#d70015",
+      "$value": "#c40013",
       "$description": "Destructive actions and error text, always with an icon or a word."
     },
     "on-danger": {
