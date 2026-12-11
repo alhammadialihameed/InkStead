@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumen · Motion · Open notebook</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=Inter+Tight:wght@500;600;700&family=Caveat:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+
+body{margin:0}
+[data-theme=light]{--bg:#FFFFFF;--bg2:#F2F2F7;--card:#FFFFFF;--card2:#F2F2F7;--elev:#FFFFFF;--label:#0B0B0F;--label2:#6E6E73;--label3:#3A3A40;--label4:#C7C7CC;--sep:rgba(10,14,30,.10);--sep-strong:rgba(10,14,30,.16);--fill:rgba(118,118,128,.10);--fill2:rgba(118,118,128,.14);--fill3:rgba(118,118,128,.18);--tint:#1F5EFF;--tint-text:#1F5EFF;--tint-fill:#1F5EFF;--tint-soft:rgba(31,94,255,.11);--tint-ring:rgba(31,94,255,.35);--on-tint:#FFFFFF;--danger:#D70015;--danger-soft:rgba(215,0,21,.10);--warn:#B25000;--success:#1E7F34;--success-soft:rgba(30,127,52,.12);--record:#E5281C;--again:#D70015;--hard:#B25000;--good:#1E7F34;--easy:#1F5EFF;--scrim:rgba(10,14,30,.28);--toast:rgba(22,24,30,.92);--on-toast:#FFFFFF;--ai:#6A4BD8;--ai-soft:rgba(106,75,216,.10);--page:#FFFFFF;--rule:#E4E9F1;--rule-soft:#E8ECF2;--shelf:#E9ECF2;--focus:#1F5EFF;--sh-tile:0 0 0 .5px rgba(10,14,30,.10),0 1px 2px rgba(10,14,30,.05),0 10px 24px -10px rgba(10,14,30,.22);--sh-card:0 0 0 .5px rgba(10,14,30,.08),0 1px 2px rgba(10,14,30,.04),0 24px 48px -24px rgba(10,14,30,.28);--sh-pop:0 0 0 .5px rgba(10,14,30,.10),0 22px 48px -12px rgba(10,14,30,.30),0 4px 12px -2px rgba(10,14,30,.10);--sh-sheet:0 -1px 0 rgba(10,14,30,.06),0 -20px 60px -20px rgba(10,14,30,.30);--g-bg:linear-gradient(180deg,rgba(255,255,255,.66) 0%,rgba(255,255,255,.44) 100%);--g-blur:blur(24px) saturate(180%);--g-shadow:0 0 0 .5px rgba(10,14,30,.10),0 12px 32px -8px rgba(10,14,30,.22),0 2px 6px -1px rgba(10,14,30,.08),inset 0 -1px 1px rgba(255,255,255,.35);--g-rim:linear-gradient(140deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.55) 22%,rgba(255,255,255,.08) 48%,rgba(255,255,255,.18) 72%,rgba(255,255,255,.7) 100%);--g-sheen:radial-gradient(130% 70% at 22% -10%,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);--g-solid:#F7F7F9;--g-thick:linear-gradient(180deg,rgba(255,255,255,.86) 0%,rgba(250,250,252,.78) 100%);--switch-on:#34C759;--knob:#FFFFFF;--cover-label:#FBF8F1;--pdf-page:#FFFFFF;--ink-a:#1B2547;--ink-k:#111114;--ink-g:#6B6F7A;--ink-b:#2457C5;--ink-t:#0E7C74;--ink-n:#2F7A3B;--ink-u:#9E2A44;--ink-r:#C8372D;--ink-s:#B0621C;--ink-m:#59607A;--hl-y:#FFE24D;--hl-gr:#68D391;--hl-p:#FF9CCB;--hl-bl:#8CCBFF;--hl-blend:multiply;--hl-op:.72;color-scheme:light}
+[data-theme=dark]{--bg:#0B0C10;--bg2:#08090C;--card:#17191F;--card2:#22252D;--elev:#1E2027;--label:#F4F5F8;--label2:#9EA1AB;--label3:#C9CCD4;--label4:#4A4D57;--sep:rgba(255,255,255,.09);--sep-strong:rgba(255,255,255,.14);--fill:rgba(118,118,128,.22);--fill2:rgba(118,118,128,.30);--fill3:rgba(118,118,128,.36);--tint:#5B8CFF;--tint-text:#7DA3FF;--tint-fill:#2E66FF;--tint-soft:rgba(91,140,255,.18);--tint-ring:rgba(91,140,255,.45);--on-tint:#FFFFFF;--danger:#FF6961;--danger-soft:rgba(255,105,97,.16);--warn:#FFA94D;--success:#4CD07D;--success-soft:rgba(76,208,125,.16);--record:#FF453A;--again:#FF6961;--hard:#FFA94D;--good:#4CD07D;--easy:#7DA3FF;--scrim:rgba(0,0,0,.50);--toast:rgba(240,241,245,.94);--on-toast:#0B0C10;--ai:#A994FF;--ai-soft:rgba(169,148,255,.16);--page:#15171D;--rule:#262A34;--rule-soft:#23262F;--shelf:#1A1D24;--focus:#7DA3FF;--sh-tile:0 0 0 .5px rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.4),0 12px 28px -12px rgba(0,0,0,.7);--sh-card:0 0 0 .5px rgba(255,255,255,.07),0 24px 48px -24px rgba(0,0,0,.8);--sh-pop:0 0 0 .5px rgba(255,255,255,.12),0 24px 56px -12px rgba(0,0,0,.75),0 4px 14px -2px rgba(0,0,0,.5);--sh-sheet:0 -1px 0 rgba(255,255,255,.08),0 -24px 60px -20px rgba(0,0,0,.8);--g-bg:linear-gradient(180deg,rgba(44,47,56,.62) 0%,rgba(28,30,37,.52) 100%);--g-blur:blur(26px) saturate(160%);--g-shadow:0 0 0 .5px rgba(255,255,255,.10),0 14px 36px -8px rgba(0,0,0,.65),0 2px 6px -1px rgba(0,0,0,.4),inset 0 -1px 1px rgba(255,255,255,.04);--g-rim:linear-gradient(140deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.14) 22%,rgba(255,255,255,.02) 48%,rgba(255,255,255,.05) 72%,rgba(255,255,255,.22) 100%);--g-sheen:radial-gradient(130% 70% at 22% -10%,rgba(255,255,255,.10),rgba(255,255,255,0) 55%);--g-solid:#24262D;--g-thick:linear-gradient(180deg,rgba(40,43,51,.92) 0%,rgba(32,34,41,.9) 100%);--switch-on:#30D158;--knob:#FFFFFF;--cover-label:#FBF8F1;--pdf-page:#F4F1EA;--ink-a:#DCE3F7;--ink-k:#F2F2F5;--ink-g:#A9ADB8;--ink-b:#7FA4FF;--ink-t:#4CC7BB;--ink-n:#6FCB7C;--ink-u:#F07F98;--ink-r:#FF7A6E;--ink-s:#F0A45E;--ink-m:#AEB4C8;--hl-y:#B89A12;--hl-gr:#2F8F57;--hl-p:#A8467A;--hl-bl:#2F6EA8;--hl-blend:screen;--hl-op:.62;color-scheme:dark}
+[data-theme=paper]{--bg:#FBF8F1;--bg2:#F3EEE3;--card:#FFFDF8;--card2:#F1ECE0;--elev:#FFFDF8;--label:#0B0B0F;--label2:#6B655A;--label3:#3D3A33;--label4:#CFC6B4;--sep:rgba(60,45,20,.12);--sep-strong:rgba(60,45,20,.18);--fill:rgba(120,105,80,.10);--fill2:rgba(120,105,80,.15);--fill3:rgba(120,105,80,.20);--tint:#1F5EFF;--tint-text:#1F5EFF;--tint-fill:#1F5EFF;--tint-soft:rgba(31,94,255,.11);--tint-ring:rgba(31,94,255,.35);--on-tint:#FFFFFF;--danger:#D70015;--danger-soft:rgba(215,0,21,.10);--warn:#B25000;--success:#1E7F34;--success-soft:rgba(30,127,52,.12);--record:#E5281C;--again:#D70015;--hard:#B25000;--good:#1E7F34;--easy:#1F5EFF;--scrim:rgba(10,14,30,.28);--toast:rgba(22,24,30,.92);--on-toast:#FFFFFF;--ai:#6A4BD8;--ai-soft:rgba(106,75,216,.10);--page:#FBF7EE;--rule:#E6DCC6;--rule-soft:#ECE3D0;--shelf:#EFE7D8;--focus:#1F5EFF;--sh-tile:0 0 0 .5px rgba(10,14,30,.10),0 1px 2px rgba(10,14,30,.05),0 10px 24px -10px rgba(10,14,30,.22);--sh-card:0 0 0 .5px rgba(10,14,30,.08),0 1px 2px rgba(10,14,30,.04),0 24px 48px -24px rgba(10,14,30,.28);--sh-pop:0 0 0 .5px rgba(10,14,30,.10),0 22px 48px -12px rgba(10,14,30,.30),0 4px 12px -2px rgba(10,14,30,.10);--sh-sheet:0 -1px 0 rgba(10,14,30,.06),0 -20px 60px -20px rgba(10,14,30,.30);--g-bg:linear-gradient(180deg,rgba(255,252,244,.70) 0%,rgba(255,250,238,.48) 100%);--g-blur:blur(24px) saturate(180%);--g-shadow:0 0 0 .5px rgba(10,14,30,.10),0 12px 32px -8px rgba(10,14,30,.22),0 2px 6px -1px rgba(10,14,30,.08),inset 0 -1px 1px rgba(255,255,255,.35);--g-rim:linear-gradient(140deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.55) 22%,rgba(255,255,255,.08) 48%,rgba(255,255,255,.18) 72%,rgba(255,255,255,.7) 100%);--g-sheen:radial-gradient(130% 70% at 22% -10%,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);--g-solid:#F7F2E7;--g-thick:linear-gradient(180deg,rgba(255,253,247,.88) 0%,rgba(251,247,238,.8) 100%);--switch-on:#34C759;--knob:#FFFFFF;--cover-label:#FBF8F1;--pdf-page:#FFFFFF;--ink-a:#1B2547;--ink-k:#111114;--ink-g:#6B6F7A;--ink-b:#2457C5;--ink-t:#0E7C74;--ink-n:#2F7A3B;--ink-u:#9E2A44;--ink-r:#C8372D;--ink-s:#B0621C;--ink-m:#59607A;--hl-y:#FFE24D;--hl-gr:#68D391;--hl-p:#FF9CCB;--hl-bl:#8CCBFF;--hl-blend:multiply;--hl-op:.72;color-scheme:light}
+[data-theme=dark][data-pages=light],[data-theme=dark] [data-pages=light]{--page:#F7F6F2;--rule:#E2E5EC;--rule-soft:#E6E9EF;--hl-blend:multiply;--hl-op:.72;--ink-a:#1B2547;--ink-k:#111114;--ink-g:#6B6F7A;--ink-b:#2457C5;--ink-t:#0E7C74;--ink-n:#2F7A3B;--ink-u:#9E2A44;--ink-r:#C8372D;--ink-s:#B0621C;--ink-m:#59607A;--hl-y:#FFE24D;--hl-gr:#68D391;--hl-p:#FF9CCB;--hl-bl:#8CCBFF;}
+.pc-white{--page:#FFFFFF;--rule:#E4E9F1}.pc-cream{--page:#FBF7EE;--rule:#E6DCC6}.pc-gray{--page:#F1F2F4;--rule:#DADDE3}.pc-night{--page:#15171D;--rule:#262A34}
+[data-contrast=more]{--label2:var(--label3);--sep:var(--sep-strong);--label4:var(--label2)}
+
+/* ---------- base ---------- */
+.lm{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--label);background:var(--bg);-webkit-font-smoothing:antialiased;font-feature-settings:'cv11' 1,'ss03' 1;transition:background-color 260ms cubic-bezier(.45,0,.2,1),color 260ms cubic-bezier(.45,0,.2,1)}
+.lm *{box-sizing:border-box}
+.lm :where(button){font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lm :where(a){color:inherit;text-decoration:none;cursor:pointer}
+.lm :where(input,textarea){font:inherit;color:inherit}
+.lm :where(h1,h2,h3,h4,p){margin:0}
+.lm :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:10px}
+.lm [hidden]{display:none!important}
+.abs{position:absolute}.rel{position:relative}.fill-abs{position:absolute;inset:0}
+.row-f{display:flex;align-items:center}.col-f{display:flex;flex-direction:column}.grow{flex:1;min-width:0}
+.ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.noshrink{flex-shrink:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- type ---------- */
+.t-large{font:700 34px/41px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.4px}
+.t-title1{font:700 28px/34px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.5px}
+.t-title2{font:700 22px/28px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.4px}
+.t-title3{font:700 20px/25px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.35px}
+.t-headline{font:600 17px/22px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.3px}
+.t-body{font:400 17px/22px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.3px}
+.t-callout{font:400 16px/21px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.2px}
+.t-subhead{font:500 15px/20px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.15px}
+.t-footnote{font:500 13px/18px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-0.05px}
+.t-caption{font:500 12px/16px Inter,system-ui,-apple-system,sans-serif;letter-spacing:0px}
+.t-caption2{font:500 11px/13px Inter,system-ui,-apple-system,sans-serif;letter-spacing:0.05px}
+.t-over{font:600 11.5px/14px Inter,system-ui,-apple-system,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--label2)}
+.t-card{font:700 30px/36px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.7px}
+.t-serif{font-family:'Source Serif 4',Georgia,serif}
+.t-read{font:400 19px/30px 'Source Serif 4',Georgia,serif;letter-spacing:0}
+.t-mono{font-family:'SF Mono',Menlo,ui-monospace,monospace}
+.num{font-family:'Inter Tight',Inter,sans-serif;font-feature-settings:'tnum' 1}
+.hand{font-family:Caveat,cursive;font-weight:500}
+.sec,.lm a.sec{color:var(--label2)}.ter,.lm a.ter{color:var(--label3)}.qua{color:var(--label4)}.tint,.lm a.tint,.lm button.tint{color:var(--tint-text)}.danger,.lm button.danger{color:var(--danger)}.ok{color:var(--success)}
+.w5{font-weight:500}.w6{font-weight:600}.w7{font-weight:700}
+
+/* ---------- Liquid Glass (controls only, never content) ---------- */
+.glass{position:relative;border-radius:999px;background:var(--g-bg);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow);color:var(--label)}
+.glass::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;background:var(--g-rim);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:var(--g-sheen)}
+.glass>*{position:relative;z-index:1}
+.glass.thick{background:var(--g-thick)}
+.glass.tinted{background:linear-gradient(180deg,rgba(52,112,255,.92),rgba(31,94,255,.88));box-shadow:0 0 0 .5px rgba(10,30,120,.25),0 8px 18px -8px rgba(31,94,255,.45),0 2px 6px rgba(10,14,30,.10);color:#fff}
+[data-rt=on] .glass,[data-rt=on] .glass.thick{background:var(--g-solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-rt=on] .glass::after{display:none}
+@media (prefers-reduced-transparency:reduce){.glass,.glass.thick{background:var(--g-solid);backdrop-filter:none;-webkit-backdrop-filter:none}.glass::after{display:none}}
+.gbtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:999px;color:var(--label);transition:background-color 120ms,transform 120ms cubic-bezier(.2,.8,.2,1)}
+.gbtn:active,.gbtn.is-pressed{background:var(--fill2);transform:scale(.94)}
+.gbtn.on{color:var(--tint-text);background:var(--tint-soft)}
+.gbtn[disabled],.gbtn.is-disabled{color:var(--label4);cursor:default}
+.gsep{width:.5px;height:26px;background:var(--sep-strong);margin:0 4px;flex-shrink:0}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 18px;border-radius:999px;font:600 15px/1 Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;white-space:nowrap;transition:transform 120ms cubic-bezier(.2,.8,.2,1),filter 120ms,background-color 180ms,opacity 180ms}
+.btn:active,.btn.is-pressed{transform:scale(.96);filter:brightness(.92)}
+.btn-filled{background:var(--tint-fill);color:var(--on-tint)}
+.btn-dark{background:var(--label);color:var(--bg)}
+.btn-tinted{background:var(--tint-soft);color:var(--tint-text)}
+.btn-gray{background:var(--fill);color:var(--label)}
+.btn-plain{background:none;color:var(--tint-text);padding:0 8px}
+.btn-danger{background:var(--danger-soft);color:var(--danger)}
+.btn-danger-filled{background:#D70015;color:#fff}
+.btn-s{height:36px;padding:0 13px;font-size:13.5px;gap:6px}
+.btn-l{height:52px;padding:0 24px;font-size:17px}
+/* Arabic sits low in a 1:1 line box; the font's own line box centres its ink like Latin (DS i18n pass) */
+.lm[lang=ar] .btn{padding-bottom:3px}.lm[lang=ar] .btn>svg{margin-top:3px}
+.btn-wide{width:100%}
+.btn-rect{border-radius:14px}
+.btn-icon{width:44px;padding:0}
+.btn[disabled],.btn.is-disabled{opacity:.38;cursor:default;transform:none;filter:none}
+
+/* ---------- lists (grouped inset) ---------- */
+.list{background:var(--card);border-radius:24px;overflow:hidden}
+.list-head{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 8px;font:700 20px/25px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.35px}
+.list-label{padding:20px 20px 7px;font:600 13px/18px Inter,system-ui,-apple-system,sans-serif;color:var(--label2)}
+.list-foot{padding:8px 20px 0;font:500 13px/18px Inter,system-ui,-apple-system,sans-serif;color:var(--label2)}
+.row{position:relative;display:flex;align-items:center;gap:13px;min-height:52px;padding:8px 16px;width:100%;text-align:start;color:var(--label);transition:background-color 120ms}
+.row:active,.row.is-pressed{background:var(--fill)}
+.row.on{background:var(--tint-soft)}
+.list>.row+.row::before,.list>*+.row::before{content:'';position:absolute;top:0;inset-inline-end:0;inset-inline-start:var(--sep-inset,16px);height:.5px;background:var(--sep)}
+.row-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff}
+.row-main{flex:1;min-width:0;line-height:1.25}
+.row-title{font:500 15.5px/20px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-sub{font:500 12.5px/16px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.row-value{font:500 15px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);white-space:nowrap}
+.row-chev{color:var(--label4);flex-shrink:0;display:flex}
+.row.danger .row-title{color:var(--danger)}
+.row.tintrow .row-title{color:var(--tint-text)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+.dot-s{width:7px;height:7px}
+
+/* ---------- toggle, segmented, slider, stepper ---------- */
+.switch{appearance:none;-webkit-appearance:none;margin:0;width:51px;height:31px;border-radius:16px;background:var(--fill3);position:relative;flex-shrink:0;cursor:pointer;transition:background-color 260ms cubic-bezier(.2,.8,.2,1)}
+.switch::before{content:'';position:absolute;inset-inline-start:2px;top:2px;width:27px;height:27px;border-radius:50%;background:var(--knob);box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform 260ms cubic-bezier(.34,1.32,.64,1)}
+.switch:checked{background:var(--switch-on)}
+.switch:checked::before{transform:translateX(20px)}
+/* right to inset-inline-start: the knob starts at the leading (right) edge, so on moves it left */
+.switch:checked:dir(rtl)::before{transform:translateX(-20px)}
+.switch:disabled{opacity:.4}
+.seg{display:flex;padding:3px;border-radius:999px;background:var(--fill);gap:2px;height:38px}
+.seg>button,.seg>a{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font:600 13.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.1px;color:var(--label);padding:0 12px;white-space:nowrap;transition:background-color 180ms,box-shadow 180ms}
+.seg>.on{background:var(--card);box-shadow:0 0 0 .5px rgba(10,14,30,.06),0 3px 8px rgba(10,14,30,.12)}
+[data-theme=dark] .seg>.on{background:#3A3D46;box-shadow:none}
+.seg-s{height:32px}.seg-s>button{font-size:12.5px}
+.slider{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;--v:50%}
+.slider::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--tint) var(--v),var(--fill3) var(--v))}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 3px 8px rgba(0,0,0,.18),0 1px 1px rgba(0,0,0,.12)}
+.slider::-moz-range-track{height:4px;border-radius:2px;background:var(--fill3)}
+.slider::-moz-range-progress{height:4px;border-radius:2px;background:var(--tint)}
+.slider::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.18)}
+.stepper{display:inline-flex;align-items:center;height:34px;border-radius:999px;background:var(--fill);overflow:hidden}
+.stepper>button{width:46px;height:34px;display:flex;align-items:center;justify-content:center}
+.stepper>i{width:.5px;height:18px;background:var(--sep-strong)}
+
+/* ---------- fields ---------- */
+.search{display:flex;align-items:center;gap:8px;height:40px;padding-block:0 0;padding-inline:12px 6px;border-radius:999px;background:var(--fill);color:var(--label2)}
+.search input{flex:1;min-width:0;border:0;background:none;outline:none;font:500 16px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;color:var(--label)}
+.search input::placeholder{color:var(--label2)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label{font:600 13px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);padding-inline-start:4px}
+.input{height:46px;border-radius:14px;border:0;outline:none;background:var(--fill);padding:0 14px;font:500 16px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;color:var(--label);width:100%}
+.input::placeholder{color:var(--label2)}
+.input:focus{box-shadow:0 0 0 2px var(--tint-ring)}
+textarea.input{height:auto;padding:12px 14px;line-height:22px;resize:none}
+
+/* ---------- chips, tokens, badges, progress ---------- */
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:999px;background:var(--fill);font:600 13.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.1px;color:var(--label);white-space:nowrap;transition:background-color 180ms,color 180ms}
+.chip.on{background:var(--label);color:var(--bg)}
+.chip.tinted{background:var(--tint-soft);color:var(--tint-text)}
+.chip-s{height:28px;padding:0 10px;font-size:12.5px}
+.token{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:var(--tint-soft);color:var(--tint-text);font:600 12.5px Inter,system-ui,-apple-system,sans-serif}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 7px;border-radius:10px;background:var(--tint-fill);color:#fff;font:600 12px/20px 'Inter Tight',Inter,sans-serif;font-feature-settings:'tnum' 1}
+.badge-dark{background:var(--label);color:var(--bg)}
+.badge-soft{background:var(--fill2);color:var(--label2)}
+.badge-red{background:var(--record);color:#fff}
+.badge-ai{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;background:var(--ai-soft);color:var(--ai);font:700 11px/20px Inter,system-ui,-apple-system,sans-serif;letter-spacing:.04em}
+.progress{height:4px;border-radius:2px;background:var(--fill3);overflow:hidden;--v:0%}
+.progress>i{display:block;height:100%;width:var(--v);background:var(--label);border-radius:2px;transition:width 260ms cubic-bezier(.2,.8,.2,1)}
+.progress.tint>i{background:var(--tint)}
+
+/* ---------- menus, popovers, sheets, alerts, toasts ---------- */
+.menu{position:absolute;min-width:250px;padding:6px;border-radius:24px;background:var(--g-thick);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);box-shadow:var(--sh-pop);z-index:60;transform-origin:var(--origin,top right)}
+[data-rt=on] .menu{background:var(--g-solid);backdrop-filter:none}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border-radius:14px;font:500 15.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;text-align:start;color:var(--label)}
+.menu-item>.grow{white-space:nowrap}
+.menu-item:active,.menu-item.is-pressed,.menu-item.hover{background:var(--fill2)}
+.menu-item .mi-ic{margin-inline-start:auto;display:flex;color:var(--label)}
+.menu-item .mi-check{width:18px;display:flex;color:var(--label);margin-inline-end:-4px}
+.menu-item.danger,.menu-item.danger .mi-ic{color:var(--danger)}
+.menu-item[disabled]{color:var(--label4)}
+.menu-sep{height:.5px;background:var(--sep-strong);margin:5px 12px}
+.menu-gap{height:7px;margin:3px -6px;background:var(--fill)}
+.menu-head{padding:8px 14px 4px;font:600 12.5px Inter,system-ui,-apple-system,sans-serif;color:var(--label2)}
+.menu-row{display:flex;gap:6px;padding:4px 4px 6px}
+.menu-row>button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border-radius:14px;background:var(--fill);font:500 12px Inter,system-ui,-apple-system,sans-serif}
+.popover{position:absolute;border-radius:28px;background:var(--g-thick);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);box-shadow:var(--sh-pop);z-index:60;transform-origin:var(--origin,top center);overflow:hidden}
+[data-rt=on] .popover{background:var(--g-solid);backdrop-filter:none}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:70}
+.sheet{position:absolute;inset-inline-start:0;inset-inline-end:0;bottom:0;border-start-start-radius:34px;border-start-end-radius:34px;border-end-end-radius:0;border-end-start-radius:0;background:var(--card);box-shadow:var(--sh-sheet);z-index:80;display:flex;flex-direction:column;overflow:hidden}
+.sheet.inset{inset-inline-start:8px;inset-inline-end:8px;bottom:8px;border-radius:36px}
+.sheet.medium{height:52%}.sheet.large{top:62px}.sheet.small{height:34%}
+/* Every board's content sits in .lm-screen (same box as the root). iOS rule (owner decision 3): only a full-height
+   (large detent) sheet on iPhone scales the screen behind it to .94 with rounded corners on black; medium and small
+   detents do not, and iPad form sheets never do. Same numbers as Motion-SheetPresent (.94 from the top edge, 36 pt
+   corners). The large sheet is counter-scaled (and moved down 30) so it keeps its full size and place.
+   Individual scale/translate properties, so the sheet's own entrance transform still runs. */
+.lm-screen{position:absolute;inset:0;background:inherit;transform-origin:50% 0;transition:scale 420ms cubic-bezier(.22,1,.36,1),border-radius 420ms cubic-bezier(.22,1,.36,1)}
+.lm:has(.sheet.large)::before{content:'';position:absolute;inset:0;background:#000}
+.lm-screen:has(.sheet.large){scale:.94;border-radius:36px}
+.lm-screen:has(.sheet.large) .sheet.large{scale:1.0638;translate:0 30px}
+.lm[data-motion=reduced]>.lm-screen{transition:none}
+/* iOS 26 / Motion-SheetPresent: a partial-height sheet floats inset from the edges with all corners rounded; the
+   large detent meets the edges. The sheet rises from below the bottom edge either way. */
+.sheet.medium,.sheet.small{inset-inline-start:8px;inset-inline-end:8px;bottom:8px;border-radius:40px}
+@keyframes lm-sheet-in-inset{from{transform:translateY(calc(100% + 12px))}to{transform:none}}
+.sheet.medium.anim-sheet,.sheet.small.anim-sheet{animation-name:lm-sheet-in-inset}
+.sheet-form{position:absolute;left:50%;top:50%;width:560px;max-height:720px;transform:translate(-50%,-50%);border-radius:34px;background:var(--card);box-shadow:var(--sh-pop);z-index:80;display:flex;flex-direction:column;overflow:hidden}
+.grabber{width:38px;height:5px;border-radius:3px;background:var(--fill3);margin:7px auto 0;flex-shrink:0}
+.sheet-form.grouped,.sheet.grouped{background:var(--bg2)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 8px;flex-shrink:0}
+.sheet-head>.sh-title{position:absolute;inset-inline-start:0;inset-inline-end:0;text-align:center;font:600 17px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.3px;pointer-events:none}
+.sheet-body{flex:1;overflow:auto;padding:4px 16px 24px}
+.alert{position:absolute;left:50%;top:50%;width:300px;transform:translate(-50%,-50%);border-radius:30px;background:var(--g-thick);backdrop-filter:var(--g-blur);-webkit-backdrop-filter:var(--g-blur);box-shadow:var(--sh-pop);z-index:90;padding:22px 18px 16px;text-align:center}
+[data-rt=on] .alert{background:var(--g-solid);backdrop-filter:none}
+.alert-title{font:600 17px/22px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.3px}
+.alert-msg{font:400 14px/19px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);margin-top:6px}
+.alert-actions{display:flex;gap:8px;margin-top:18px}
+.alert-actions>.btn{flex:1}
+.toast{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;height:48px;padding:0 8px 0 18px;border-radius:999px;background:var(--toast);color:var(--on-toast);font:500 14.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.15px;white-space:nowrap;z-index:95;box-shadow:0 12px 28px -10px rgba(10,14,30,.45)}
+.toast .btn-plain{color:#8EB0FF;font-size:14.5px}
+[data-theme=dark] .toast .btn-plain{color:#1F5EFF}
+
+/* ---------- bars ---------- */
+.toolbar{position:absolute;height:52px;display:flex;align-items:center;padding:0 4px;z-index:20}
+.toolbar-phone{height:48px;padding:0 2px}
+.title-pill{display:flex;align-items:center;gap:2px;height:52px;padding-block:0 0;padding-inline:4px 18px}
+.title-pill .tp-text{margin-inline-start:6px;display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.title-pill .tp-title{font:600 15px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title-pill .tp-sub{font:500 12px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);margin-top:2px;white-space:nowrap}
+.nav{position:absolute;inset-inline-start:0;inset-inline-end:0;top:54px;height:52px;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.nav-title{position:absolute;inset-inline-start:84px;inset-inline-end:84px;text-align:center;font:600 17px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.nav-large{font:700 34px/41px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.4px}
+.nav-over{font:600 13px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);letter-spacing:.02em;text-transform:uppercase}
+.tabbar{position:absolute;inset-inline-start:16px;inset-inline-end:16px;bottom:20px;height:64px;display:flex;align-items:center;padding:0 5px;z-index:20}
+.tab{flex:1;height:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--label);font:500 10.5px Inter,system-ui,-apple-system,sans-serif;letter-spacing:.05px;transition:background-color 180ms,color 180ms}
+.tab.on{background:var(--fill2);color:var(--tint-text);font-weight:600}
+.tabbar-fade{position:absolute;inset-inline-start:0;inset-inline-end:0;bottom:0;height:120px;pointer-events:none;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg2) 70%,transparent));z-index:19}
+
+/* ---------- iPad sidebar ---------- */
+.sidebar{position:absolute;inset-inline-start:10px;top:10px;width:264px;height:800px;border-radius:28px;padding:0 10px;z-index:30}
+.sb-top{height:32px}
+.sb-lib{display:flex;align-items:center;justify-content:space-between;padding-block:0 0;padding-inline:8px 2px;height:48px}
+.sb-libbtn{display:flex;align-items:center;gap:10px;height:44px;font:700 17px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.3px}
+.sb-mark{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;box-shadow:0 0 0 .5px rgba(0,0,0,.1)}
+.sb-mark>svg{display:block;width:100%;height:100%}
+.sb-row{display:flex;align-items:center;gap:12px;width:100%;height:40px;padding-block:0 0;padding-inline:12px 14px;border-radius:12px;color:var(--label);font:500 15px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.15px;transition:background-color 120ms}
+.sb-row .sb-ic{width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--label3)}
+.sb-row .sb-label{flex:1;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-row .sb-count{font:500 14px 'Inter Tight',Inter,sans-serif;font-feature-settings:'tnum' 1;color:var(--label2)}
+.sb-row:active,.sb-row.is-pressed{background:var(--fill)}
+.tab:active,.tab.is-pressed{background:var(--fill)}
+.chip:active,.chip.is-pressed{filter:brightness(.9)}
+.chip[disabled],.chip.is-disabled,.row.is-disabled,.seg.is-disabled,.stepper.is-disabled,.swatch.is-disabled,.wbtn.is-disabled,.input:disabled{opacity:.38;cursor:default}
+.input.is-focus{box-shadow:0 0 0 2px var(--tint-ring)}
+.sb-row.on{background:var(--tint-soft);color:var(--tint-text);font-weight:600}
+.sb-row.on .sb-ic,.sb-row.on .sb-count{color:var(--tint-text)}
+.sb-head{font:600 12.5px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);padding:16px 14px 6px;letter-spacing:.01em}
+.sb-foot{position:absolute;inset-inline-start:10px;inset-inline-end:10px;bottom:12px;height:52px;display:flex;align-items:center;justify-content:space-between;border-top:.5px solid var(--sep);padding-block:6px 0;padding-inline:10px 0}
+.sb-sync{display:flex;align-items:center;gap:9px;height:44px;text-align:start;line-height:1.2}
+.sb-sync b{display:block;font:600 13px Inter,system-ui,-apple-system,sans-serif}
+.sb-sync span{display:block;font:500 12px Inter,system-ui,-apple-system,sans-serif;color:var(--label2)}
+.sb-echo{position:absolute;inset-inline-start:0;top:0;width:340px;height:100%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 270px,transparent 330px);mask-image:linear-gradient(90deg,#000 0,#000 270px,transparent 330px)}
+.sb-echo>div{position:absolute;inset:-60px;filter:blur(40px);opacity:.5}
+[data-theme=dark] .sb-echo>div{opacity:.35}
+
+/* ---------- pen tray ---------- */
+.tray{position:absolute;overflow:hidden;z-index:20;transition:width 420ms cubic-bezier(.22,1,.36,1),height 420ms cubic-bezier(.22,1,.36,1),left 420ms cubic-bezier(.22,1,.36,1),top 420ms cubic-bezier(.22,1,.36,1),border-radius 420ms cubic-bezier(.22,1,.36,1)}
+.tray-tools{display:flex}
+.tray-tool{position:relative;display:flex;justify-content:center;align-items:flex-start;transition:padding-top 260ms cubic-bezier(.34,1.32,.64,1)}
+.tray-tool svg{display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(10,14,30,.12))}
+.tray-tool .tt-dot{position:absolute;left:50%;bottom:6px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--tint);opacity:0}
+.tray-tool.on .tt-dot{opacity:1}
+.swatch{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform 120ms cubic-bezier(.34,1.32,.64,1)}
+.swatch>i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15),inset 0 1px 1px rgba(255,255,255,.25);transition:transform 260ms cubic-bezier(.34,1.32,.64,1)}
+.swatch.on{box-shadow:0 0 0 2.5px var(--sw,currentColor)}
+.swatch.on>i{transform:scale(.96);box-shadow:0 0 0 2.5px var(--card)}
+.swatch:active>i{transform:scale(.86)}
+.swatch-s{width:32px;height:44px}.swatch-s>i{width:21px;height:21px}
+.swatch-s.on{box-shadow:none}.swatch-s.on>i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--sw,currentColor);transform:scale(.9)}
+.swatch-wheel>i{background:conic-gradient(from 0deg,#ff3b30,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);-webkit-mask:radial-gradient(circle,transparent 7px,#000 7.5px);mask:radial-gradient(circle,transparent 7px,#000 7.5px);box-shadow:none}
+.wbtn{width:72px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--fill);transition:background-color 180ms,box-shadow 180ms}
+.wbtn.on{background:var(--tint-soft);box-shadow:inset 0 0 0 1.5px var(--tint)}
+.pen-panel-head{display:flex;align-items:center;justify-content:space-between;height:28px}
+.ink-surface{touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.ink-surface.erasing{cursor:cell}
+.lasso-path{fill:rgba(31,94,255,.06);stroke:var(--tint);stroke-width:1.5;stroke-dasharray:5 5;animation:lm-ants .6s linear infinite}
+.sel-box{position:absolute;border:1.5px solid var(--tint);border-radius:8px;background:rgba(31,94,255,.04);pointer-events:none}
+.sel-box i{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--tint)}
+.sel-bar{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:2px;height:48px;padding:0 4px;border-radius:999px;background:var(--toast);color:var(--on-toast);box-shadow:var(--sh-pop);z-index:60;animation:lm-fade-in 180ms cubic-bezier(.2,.8,.2,1) both}
+.sel-bar button{height:40px;padding:0 12px;border-radius:999px;font:600 14px/1 Inter,system-ui,-apple-system,sans-serif;color:inherit;display:flex;align-items:center;gap:6px}
+.sel-bar button:active{background:rgba(255,255,255,.14)}
+.sel-bar .sb-sep{width:1px;height:22px;background:rgba(255,255,255,.18)}
+
+/* ink colour classes: fill for SVG ink, color for handwriting text */
+.ik-a{fill:var(--ink-a)}.ic-a{color:var(--ink-a)}.ik-k{fill:var(--ink-k)}.ic-k{color:var(--ink-k)}.ik-g{fill:var(--ink-g)}.ic-g{color:var(--ink-g)}.ik-b{fill:var(--ink-b)}.ic-b{color:var(--ink-b)}.ik-t{fill:var(--ink-t)}.ic-t{color:var(--ink-t)}.ik-n{fill:var(--ink-n)}.ic-n{color:var(--ink-n)}.ik-u{fill:var(--ink-u)}.ic-u{color:var(--ink-u)}.ik-r{fill:var(--ink-r)}.ic-r{color:var(--ink-r)}.ik-s{fill:var(--ink-s)}.ic-s{color:var(--ink-s)}.ik-m{fill:var(--ink-m)}.ic-m{color:var(--ink-m)}
+.hl-y{fill:var(--hl-y)}.hl-gr{fill:var(--hl-gr)}.hl-p{fill:var(--hl-p)}.hl-bl{fill:var(--hl-bl)}
+.rl{stroke:var(--rule);stroke-width:1}
+.hlr{mix-blend-mode:var(--hl-blend);opacity:var(--hl-op)}
+.page{background:var(--page);transition:background-color 260ms cubic-bezier(.45,0,.2,1)}
+.paper-lined{background-image:repeating-linear-gradient(180deg,transparent 0,transparent calc(var(--gap,36px) - 1px),var(--rule) calc(var(--gap,36px) - 1px),var(--rule) var(--gap,36px));background-position:0 var(--top,0)}
+.paper-dotted{background-image:radial-gradient(circle,var(--rule) 1.3px,transparent 1.6px);background-size:var(--gap,28px) var(--gap,28px);background-position:calc(var(--gap,28px)/2) var(--top,0)}
+.paper-grid{background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);background-size:var(--gap,28px) var(--gap,28px);background-position:0 var(--top,0)}
+
+/* ---------- tiles ---------- */
+.tile{position:relative;border-radius:8px;overflow:hidden;background:var(--card);box-shadow:var(--sh-tile);transition:transform 260ms cubic-bezier(.34,1.32,.64,1),box-shadow 260ms}
+.tile-cell{display:flex;flex-direction:column;align-items:flex-start;color:var(--label)}
+.tile-cell:active .tile{transform:scale(.97)}
+.tile-box{width:100%;display:flex;align-items:flex-end}
+.tile-label{margin-top:10px;width:100%}
+.tile-title{font:600 13.5px/17px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-meta{font:500 12px/16px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-cell.sel .tile{box-shadow:0 0 0 3px var(--tint),var(--sh-tile)}
+.tile-check{position:absolute;inset-inline-end:6px;bottom:6px;width:24px;height:24px;border-radius:50%;background:var(--tint);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff;z-index:3}
+.tile-badge{position:absolute;inset-inline-start:6px;top:6px;height:20px;padding:0 7px;border-radius:6px;background:rgba(11,11,15,.72);color:#fff;font:600 10.5px/20px Inter,system-ui,-apple-system,sans-serif;letter-spacing:.02em;z-index:3;display:flex;align-items:center;gap:4px}
+.tile-drop .tile{box-shadow:0 0 0 3px var(--tint),0 18px 32px -12px rgba(31,94,255,.45);transform:scale(1.04)}
+.card{background:var(--card);border-radius:24px;overflow:hidden}
+.card-shadow{box-shadow:var(--sh-card)}
+.well{background:var(--card2);border-radius:14px}
+
+/* ---------- empty, skeleton, loader ---------- */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 32px}
+.empty-art{margin-bottom:20px}
+.empty-title{font:700 22px/28px Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.4px}
+.empty-body{font:400 15px/21px Inter,system-ui,-apple-system,sans-serif;color:var(--label2);margin-top:8px;max-width:340px;text-wrap:pretty}
+.empty-actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+.skel{background:linear-gradient(90deg,var(--fill) 0%,var(--fill2) 40%,var(--fill) 80%);background-size:300% 100%;animation:lm-shimmer 1.4s linear infinite;border-radius:8px}
+
+/* ---------- motion ---------- */
+@keyframes lm-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes lm-fade-out{from{opacity:1}to{opacity:0}}
+@keyframes lm-sheet-in{from{transform:translateY(102%)}to{transform:none}}
+@keyframes lm-sheet-form-in{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes lm-pop-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes lm-alert-in{from{opacity:0;transform:translate(-50%,-50%) scale(1.1)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes lm-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes lm-toast-in{from{opacity:0;transform:translate(-50%,18px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes lm-page-turn{0%{transform:perspective(1800px) rotateY(0);transform-origin:0 50%}100%{transform:perspective(1800px) rotateY(-100deg);transform-origin:0 50%;opacity:.2}}
+@keyframes lm-page-slide{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes lm-flip-in{0%{transform:perspective(1400px) rotateY(-90deg)}100%{transform:perspective(1400px) rotateY(0)}}
+@keyframes lm-flip-out{0%{transform:perspective(1400px) rotateY(0)}100%{transform:perspective(1400px) rotateY(90deg)}}
+@keyframes lm-card-away{0%{transform:none;opacity:1}100%{transform:translate(var(--dx,-120%),-20px) rotate(var(--rot,-8deg));opacity:0}}
+@keyframes lm-card-up{from{transform:translateY(22px) scale(.95);opacity:.6}to{transform:none;opacity:1}}
+@keyframes lm-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.55}}
+@keyframes lm-ring{0%{transform:scale(.8);opacity:.6}100%{transform:scale(1.9);opacity:0}}
+@keyframes lm-spin{to{transform:rotate(360deg)}}
+@keyframes lm-wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes lm-shimmer{from{background-position:100% 0}to{background-position:-200% 0}}
+@keyframes lm-check{0%{stroke-dashoffset:24}100%{stroke-dashoffset:0}}
+@keyframes lm-draw{from{stroke-dashoffset:var(--len,600)}to{stroke-dashoffset:0}}
+@keyframes lm-ants{to{stroke-dashoffset:-10}}
+@keyframes lm-cover-open{0%{transform:perspective(2000px) rotateY(0)}100%{transform:perspective(2000px) rotateY(-112deg)}}
+@keyframes lm-grow{from{transform:scale(var(--from,.2));opacity:.4}to{transform:none;opacity:1}}
+@keyframes lm-strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes lm-count{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
+/* Entrance animations fill backwards only: a finished fade must not keep an opacity/transform effect on the
+   element, because that makes it a backdrop root and every glass control inside it loses its blur. */
+.anim-fade{animation:lm-fade-in 260ms cubic-bezier(.2,.8,.2,1) backwards}
+.anim-sheet{animation:lm-sheet-in 420ms cubic-bezier(.22,1,.36,1) both}
+.anim-sheet-form{animation:lm-sheet-form-in 420ms cubic-bezier(.22,1,.36,1) both}
+.anim-pop{animation:lm-pop-in 260ms cubic-bezier(.34,1.32,.64,1) backwards}
+.anim-alert{animation:lm-alert-in 260ms cubic-bezier(.22,1,.36,1) both}
+.anim-rise{animation:lm-rise 320ms cubic-bezier(.2,.8,.2,1) backwards}
+.anim-toast{animation:lm-toast-in 320ms cubic-bezier(.34,1.32,.64,1) both}
+.anim-scrim{animation:lm-fade-in 260ms cubic-bezier(.2,.8,.2,1) backwards}
+.anim-page{animation:lm-page-slide 560ms cubic-bezier(.22,1,.36,1) backwards}
+.anim-flip{animation:lm-flip-in 260ms cubic-bezier(.2,.8,.2,1) both}
+.anim-pulse{animation:lm-pulse 1.4s cubic-bezier(.45,0,.2,1) infinite}
+.anim-ring{animation:lm-ring 1.6s cubic-bezier(.2,.8,.2,1) infinite}
+.anim-spin{animation:lm-spin 1s linear infinite}
+.anim-wave{transform-origin:50% 50%;animation:lm-wave 1s cubic-bezier(.45,0,.2,1) infinite}
+.anim-stagger>*{animation:lm-rise 320ms cubic-bezier(.2,.8,.2,1) backwards}
+.anim-stagger>*:nth-child(1){animation-delay:0ms}.anim-stagger>*:nth-child(2){animation-delay:40ms}.anim-stagger>*:nth-child(3){animation-delay:80ms}.anim-stagger>*:nth-child(4){animation-delay:120ms}.anim-stagger>*:nth-child(5){animation-delay:160ms}.anim-stagger>*:nth-child(6){animation-delay:200ms}.anim-stagger>*:nth-child(7){animation-delay:240ms}.anim-stagger>*:nth-child(8){animation-delay:280ms}.anim-stagger>*:nth-child(9){animation-delay:320ms}.anim-stagger>*:nth-child(10){animation-delay:360ms}.anim-stagger>*:nth-child(11){animation-delay:400ms}.anim-stagger>*:nth-child(12){animation-delay:440ms}
+.anim-card-away{animation:lm-card-away 340ms cubic-bezier(.4,0,1,1) both}
+.anim-card-up{animation:lm-card-up 320ms cubic-bezier(.22,1,.36,1) backwards}
+.anim-count{animation:lm-count 260ms cubic-bezier(.34,1.32,.64,1) backwards}
+.d1{animation-delay:60ms}.d2{animation-delay:120ms}.d3{animation-delay:180ms}.d4{animation-delay:240ms}.d5{animation-delay:300ms}
+@media (prefers-reduced-motion:reduce){.lm [class*=anim-]{animation-name:lm-fade-in!important;animation-duration:160ms!important;animation-iteration-count:1!important;animation-delay:0ms!important}.lm *{transition-duration:160ms!important;transition-property:opacity,background-color,color!important}}
+[data-motion=reduced] [class*=anim-]{animation-name:lm-fade-in!important;animation-duration:160ms!important;animation-iteration-count:1!important;animation-delay:0ms!important}
+[data-motion=reduced] *{transition-property:opacity,background-color,color!important;transition-duration:160ms!important}
+/* Lumen glow: a soft blue light behind a hero surface (owner request, round 2). Use sparingly: one per screen, on a hero card, a page header or an empty state, never behind reading or writing content. */
+.glow{position:relative;isolation:isolate;overflow:hidden}
+.glow::before,.glow::after{content:"";position:absolute;pointer-events:none;z-index:-1;border-radius:50%}
+.glow::before{inset-inline-start:-18%;top:-10%;width:92%;height:230%;background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 36%,transparent),color-mix(in srgb,var(--tint) 15%,transparent) 55%,transparent)}
+.glow::after{inset-inline-end:-12%;top:-70%;width:52%;height:170%;background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 18%,transparent),transparent)}
+[data-theme=dark] .glow::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 40%,transparent),color-mix(in srgb,var(--tint) 16%,transparent) 55%,transparent)}
+[data-theme=dark] .glow::after{background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 20%,transparent),transparent)}
+.glow.glow-soft::before{opacity:.6}.glow.glow-soft::after{opacity:.6}
+.glow-bg{position:absolute;pointer-events:none;border-radius:50%;width:720px;height:520px;background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 16%,transparent),transparent);z-index:0}
+[data-theme=dark] .glow-bg{background:radial-gradient(closest-side,color-mix(in srgb,var(--tint) 22%,transparent),transparent)}
+[data-contrast=more] .glow::before,[data-contrast=more] .glow::after,[data-contrast=more] .glow-bg{display:none}
+/* ---- languages and right to left (kit/i18n.js). Written with logical properties. ---- */
+/* Arabic type (design/tokens/type.json): interface = system font (SF Arabic; Noto Sans Arabic stands in off Apple).
+   Reading text (Markdown, ePub, note text) = Markazi Text at the same optical size as the Latin reading text:
+   Source Serif 17 px pairs with Markazi 21 px (size-adjust 123.5%); headings 26 px with 30 px (x 0.934 below).
+   The +15% interface line height is a web-prototype stand-in; the apps use the system font's own line metrics.
+   Noto Naskh Arabic is a downloadable reading font (ePub font menu, Settings > Fonts).
+   Each Arabic face repeats the exact weights Google serves for its Latin family: a wider range (100 900) wins
+   weight matching for weights the Latin family lacks, and Latin text then falls back to another face. */
+@font-face{font-family:Inter;src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Inter;src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Inter;src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Inter;src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Inter Tight';src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:'Inter Tight';src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:'Inter Tight';src:local('SF Arabic'),local('.SF Arabic'),url(https://fonts.gstatic.com/s/notosansarabic/v33/nwpCtLGrOAZMl5nJ_wfgRg3DrWFZWsnVBJ_sS6tlqHHFlj4wv4r4xA.woff2) format('woff2');font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Serif 4';src:local('Markazi Text'),url(https://fonts.gstatic.com/s/markazitext/v28/syk0-ydym6AtQaiEtX7yhqbVpHWVF1E.woff2) format('woff2');font-weight:400;font-display:swap;size-adjust:123.5%;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:'Source Serif 4';src:local('Markazi Text'),url(https://fonts.gstatic.com/s/markazitext/v28/syk0-ydym6AtQaiEtX7yhqbVpHWVF1E.woff2) format('woff2');font-weight:600;font-display:swap;size-adjust:123.5%;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:'Source Serif 4';src:local('Markazi Text'),url(https://fonts.gstatic.com/s/markazitext/v28/syk0-ydym6AtQaiEtX7yhqbVpHWVF1E.woff2) format('woff2');font-weight:700;font-display:swap;size-adjust:123.5%;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Inkstead Arabic Read';src:local('Markazi Text'),url(https://fonts.gstatic.com/s/markazitext/v28/syk0-ydym6AtQaiEtX7yhqbVpHWVF1E.woff2) format('woff2');font-weight:400 700;font-display:swap;size-adjust:123.5%;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Inkstead Naskh';src:local('Noto Naskh Arabic'),url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Caveat;src:url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Caveat;src:url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Caveat;src:url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}@font-face{font-family:Caveat;src:url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+/* reading surfaces take the Arabic reading face first; the ePub font menu swaps it for Naskh through --ar-read */
+.lm .md-col{font-family:var(--ar-read,'Inkstead Arabic Read'),var(--md-font)}
+/* reading headings pair 26 px Latin with 30 px Markazi (1.154), not the body ratio (1.235) */
+.lm .ar-book .ech{font-size:calc(1.6em * .934)}
+.lm .md-read .md-h1:dir(rtl){font-size:calc(var(--md-fs) * 2 * .934)}.lm .md-read .md-h2:dir(rtl){font-size:calc(var(--md-fs) * 1.3 * .934)}
+.lm .epage{font-family:var(--ar-read,'Inkstead Arabic Read'),var(--er-font)}
+/* Arabic interface type only: content (pages, ink, PDF, code) keeps its English letter spacing, caps and wrapping */
+.lm[lang=ar] :not(:is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col),:is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col) *){letter-spacing:0!important;text-transform:none!important}
+/* amounts, prices and numbers with a unit stay on one line in every language: digits and currency never break */
+.amt{white-space:nowrap;unicode-bidi:isolate}
+/* never mirror: handwriting and page content, PDF, media controls, clocks, code and math */
+.lm[dir=rtl] :is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col){direction:ltr}
+/* an Arabic book reads right to left in every interface language: first page on the right */
+.lm .espread.ar-book.ar-book,.lm .ar-book .epage.epage{direction:rtl}
+/* icons with a direction turn round; play, clocks, checkmarks, pens and logos do not */
+.lm[dir=rtl] .ic-dir{scale:-1 1}
+/* Holes keep their own direction inside RTL lines: English content stays readable, Arabic UI stays RTL (the table adds an RLM where Arabic starts with a Latin word). */
+.lm[dir=rtl] .sc-interp{unicode-bidi:plaintext}
+/* a right-to-left book or note keeps its own direction in any interface language */
+.lm .ar-book,.lm .ar-book .epage{direction:rtl}
+/* inserted names (wikilinks, tags, file names, code) are isolated so punctuation does not jump (UI-08) */
+.lm :is(.md-wl,.md-tag,.md-code,bdi,.iso){unicode-bidi:isolate}
+/* Arabic reading text: 1.25 x the Latin line height (UI-08); interface text is +15% (kit/i18n.js arCss) */
+.lm [lang=ar].t-read,.lm .ar-read{line-height:37.5px}
+.lm .ar-book .epage{line-height:calc(var(--er-lh) * 1.25)}
+.lm .md-col .md-p:dir(rtl){line-height:2.03}.lm .md-read .md-p:dir(rtl){line-height:2.13}
+.lm .md-col :is(.md-li,.md-task,.md-q):dir(rtl){line-height:2}
+/* long text (owner, i18n fix): the English layout is the baseline. Rows, sidebar rows, tab labels, buttons, chips and
+   menu items keep their English height and line count in every language; translations are chosen to fit, and a
+   trailing value is the only thing that truncates (it gives way to the title). Never mid-word on a button or tab. */
+.row-value{flex-shrink:1;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.tab>span{white-space:nowrap;max-width:100%;overflow:hidden;text-align:center}
+.btn,.btn-s,.btn-l,.chip,.seg>button,.seg>a,.tab>span{overflow-wrap:normal;hyphens:manual}
+/* overlines and menu headers are one-line labels; Arabic has no letter case, so the tracking only breaks joins */
+.t-over,.menu-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge-ai{white-space:nowrap;flex-shrink:0}
+[lang=ar] .t-over,.t-over:dir(rtl){letter-spacing:0}
+/* segmented controls that no longer fit become a pull-down (checked after each render, kit/i18n.js) */
+.seg-fit{position:relative;min-width:0}
+.seg-fit>.seg{width:100%}
+.seg-fit.seg-fold>.seg{position:absolute;visibility:hidden;width:max-content;pointer-events:none;top:0;inset-inline-start:0}
+.seg-pull{display:none}
+.seg-fit.seg-fold>.seg-pull{display:flex;align-items:center;gap:8px;width:100%;height:38px;padding-block:0 0;padding-inline:16px 12px;border-radius:999px;background:var(--fill);font:600 13.5px Inter,system-ui,sans-serif;letter-spacing:-.1px;color:var(--label);text-align:start}
+.seg-fit.seg-fold>.seg-pull>.grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-s+.seg-pull,.seg-fit.seg-fold>.seg-s+.seg-pull{height:32px;font-size:12.5px}
+.seg-fit .seg-menu{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:60}
+/* ---- right to left, visual pass (10 Dec) ---- */
+/* sliders and the sidebar echo fill from the right; media scrubbers keep tape direction (HIG) */
+.lm[dir=rtl] .slider::-webkit-slider-runnable-track{background:linear-gradient(270deg,var(--tint) var(--v),var(--fill3) var(--v))}
+.lm[dir=rtl] .sb-echo{-webkit-mask-image:linear-gradient(270deg,#000 0,#000 270px,transparent 330px);mask-image:linear-gradient(270deg,#000 0,#000 270px,transparent 330px)}
+/* a truncating line or snippet that is a Latin name keeps its own order and is cut at its end, on the right edge (kit/i18n.js _bidiCheck) */
+.lm[dir=rtl] [data-bidi=ltr]{direction:ltr;text-align:end}
+/* keyboard shortcuts read ⌘K in every language */
+.lm[dir=rtl] :is(.pl-kbd,.us-key,kbd){direction:ltr;unicode-bidi:isolate}
+/* drawings with a label in two versions (folder tiles): the Arabic one shows in Arabic only */
+.lm .ar-only{display:none}.lm[lang=ar] .ar-only{display:inline}.lm[lang=ar] .lat-only{display:none}
+/* Arabic wraps without single-word last lines; short blocks balance */
+.lm[lang=ar] :not(:is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col),:is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col) *){text-wrap-style:pretty}
+/* wrap style is inherited: content roots take the default back, at zero specificity so a board's own rule still wins */
+:where(.lm[lang=ar]) :where(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col){text-wrap-style:auto}
+.lm[lang=ar] :is(h1,h2,h3,.t-subhead,.t-footnote,.t-caption,.sh-title,.row-sub,.sec):not(:is(.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code,.md-col) *){text-wrap-style:balance}
+/* dots below the line (ي ج ب) are not cut by one-line boxes: they clip sideways only (kit/i18n.js _bidiCheck) */
+.lm[lang=ar] [data-tx]{overflow-x:clip!important;overflow-y:visible!important}
+
+
+.app-icon{display:inline-block;flex:none;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 3px 8px -4px rgba(0,0,0,.3)}
+.app-icon>svg,.app-icon-set svg{display:block;width:100%;height:100%}
+.app-icon-set{display:block;width:100%;height:100%}
+.app-icon-set>i{display:none;width:100%;height:100%}
+.lm:not([data-appicon]) .app-icon-set>.ai-arch,.lm[data-appicon=""] .app-icon-set>.ai-arch,.lm[data-appicon=arch] .app-icon-set>.ai-arch,.lm[data-appicon=paper] .app-icon-set>.ai-paper,.lm[data-appicon=lighton] .app-icon-set>.ai-lighton,.lm[data-appicon=nib] .app-icon-set>.ai-nib,.lm[data-appicon=stroke] .app-icon-set>.ai-stroke{display:block}
+.brand-mark{display:inline-block;flex:none}.brand-mark>svg{display:block;width:100%;height:100%}
+.brand-mark .bm-d,[data-theme=dark] .brand-mark .bm-l{display:none}[data-theme=dark] .brand-mark .bm-d{display:block}
+
+
+:where(span,b,small,strong,em)[data-roll]{display:inline-block}[data-roll]{font-variant-numeric:tabular-nums}
+.mo-oldv{pointer-events:none;z-index:1}.mo-oldv.back{z-index:3}
+.toast.mo-prev{animation:mo-toastb 320ms cubic-bezier(.2,.8,.2,1) forwards;pointer-events:none}
+@keyframes mo-toastb{from{opacity:1;transform:translateX(-50%)}to{opacity:0;transform:translate(-50%,-10px) scale(.94)}}
+.mo-theming,.mo-theming *{transition:background-color 350ms linear,color 350ms linear,border-color 350ms linear,fill 350ms linear,stroke 350ms linear,box-shadow 350ms linear!important}
+[data-motion=reduced] .toast.mo-prev{display:none}
+@media (prefers-reduced-motion:reduce){.toast.mo-prev{display:none}}
+
+
+@keyframes lm-reveal{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px -20px -20px -20px)}}
+.reveal{animation:lm-reveal 700ms cubic-bezier(.3,.7,.2,1) both}
+[data-motion=reduced] .reveal{animation:lm-fade-in 160ms both}
+@media (prefers-reduced-motion:reduce){.reveal{animation:lm-fade-in 160ms both}}
+.mv{transition:all 560ms cubic-bezier(.2,.8,.2,1)}
+.mv-fast{transition:all 300ms cubic-bezier(.2,.8,.2,1)}
+[data-motion=reduced] .mv,[data-motion=reduced] .mv-fast{transition:opacity 160ms!important}
+.on-cover{position:absolute;inset-inline-start:0;top:0;width:124px;height:164px;transform-origin:0 50%;backface-visibility:hidden}
+.lm[lang=ar] .on-cover{transform-origin:100% 50%}
+@scope ([lang=ar]) to (.page,.pageink,.ink-surface,.pdf-pg,.pdf-page,.pdf-stage,.sc-page,.sl,.epage,.espread,.no-mirror,.ltr,pre,code,.md-math,.md-mm,.md-code) {
+:scope /* ---------- type ---------- */
+.t-large{line-height:47px}
+:scope .t-title1{line-height:39px}
+:scope .t-title2{line-height:32px}
+:scope .t-title3{line-height:28.5px}
+:scope .t-headline{line-height:25.5px}
+:scope .t-body{line-height:25.5px}
+:scope .t-callout{line-height:24px}
+:scope .t-subhead{line-height:23px}
+:scope .t-footnote{line-height:20.5px}
+:scope .t-caption{line-height:18.5px}
+:scope .t-caption2{line-height:15px}
+:scope .t-over{line-height:16px}
+:scope .t-card{line-height:41.5px}
+:scope /* ---------- buttons ---------- */
+.btn{line-height:1.15}
+:scope .list-head{line-height:28.5px}
+:scope .list-label{line-height:20.5px}
+:scope .list-foot{line-height:20.5px}
+:scope .row-main{line-height:1.44}
+:scope .row-title{line-height:23px}
+:scope .row-sub{line-height:18.5px}
+:scope textarea.input{line-height:25.5px}
+:scope .badge{line-height:23px}
+:scope .badge-ai{line-height:23px}
+:scope .alert-title{line-height:25.5px}
+:scope .alert-msg{line-height:22px}
+:scope .title-pill .tp-text{line-height:1.32}
+:scope .nav-large{line-height:47px}
+:scope .sb-sync{line-height:1.38}
+:scope .sel-bar button{line-height:1.15}
+:scope .tile-title{line-height:19.5px}
+:scope .tile-meta{line-height:18.5px}
+:scope .tile-badge{line-height:23px}
+:scope .empty-title{line-height:32px}
+:scope .empty-body{line-height:24px}
+}
+</style>
+</helmet>
+<div class="lm " dir="{{ dirAttr }}" lang="{{ langAttr }}" data-appicon="{{ appIconId }}" data-theme="{{ themeName }}" data-motion="{{ motionAttr }}" data-rt="{{ rtAttr }}" data-contrast="{{ contrastAttr }}" data-pages="{{ pagesAttr }}" style="width:1180px;height:820px;position:relative;overflow:hidden;">
+<div class="lm-screen">
+<div aria-hidden="true" style="position:absolute;inset-inline-start:0;top:0;inset-inline-end:0;height:24px;z-index:50;font:600 13px/24px Inter,system-ui,sans-serif;color:var(--label);letter-spacing:-.1px;pointer-events:none">
+<span class="num" style="position:absolute;inset-inline-start:22px;top:1px;font-family:Inter,system-ui,sans-serif">9:41</span><span style="position:absolute;inset-inline-start:58px;top:1px;font-weight:500">{{ _tr.k0 }}</span>
+<span style="position:absolute;inset-inline-end:22px;top:6px;display:flex;align-items:center;gap:6px"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.2l2.1-2.4a3 3 0 0 0-4.2 0zM3.6 6.6a6.3 6.3 0 0 1 8.8 0l1.5-1.7a8.6 8.6 0 0 0-11.8 0zM.7 3.4a10.6 10.6 0 0 1 14.6 0L16.8 1.7a12.9 12.9 0 0 0-17.6 0z" fill="currentColor"/></svg><span style="font:600 12px Inter,system-ui,sans-serif;line-height:12px">100%</span><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" stroke-opacity=".38"/><rect x="2" y="2" width="20" height="9" rx="2.2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" fill-opacity=".4"/></svg></span></div>
+<div style="position:absolute;inset-inline-start:304px;top:86px"><div class="mv" style="opacity:{{ gridOp }}"><h1 class="t-large"><bdi>Physics 201</bdi></h1><div class="sec t-subhead" style="margin-top:2px">{{ _tr.k1 }}</div></div></div>
+<div style="position:absolute;inset-inline-start:454px;top:200px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-cell" style="width:130px">
+<div class="tile-box" style="height:164px;justify-content:flex-start"><div class="tile" style="width:124px;height:164px;border-radius:7px;"><div style="position:absolute;inset:0;background:#E8772E;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#B4531A,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#B4531A;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Lecture 13</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">Physics 201</div></div></div></div></div>
+<div class="tile-label"><div class="tile-title" data-bidi="ltr"><bdi>Lecture 13</bdi></div><div class="tile-meta" data-bidi="ltr"><bdi>Physics 201</bdi></div></div></div></div></div><div style="position:absolute;inset-inline-start:604px;top:200px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-cell" style="width:130px">
+<div class="tile-box" style="height:164px;justify-content:flex-start"><div class="tile" style="width:124px;height:164px;border-radius:7px;"><div style="position:absolute;inset:0;background:#2F6FDB;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#1F4EA6,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#1F4EA6;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Lab book</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">Thesis</div></div></div></div></div>
+<div class="tile-label"><div class="tile-title" data-bidi="ltr"><bdi>Lab book</bdi></div><div class="tile-meta" data-bidi="ltr"><bdi>Thesis</bdi></div></div></div></div></div><div style="position:absolute;inset-inline-start:754px;top:200px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-cell" style="width:130px">
+<div class="tile-box" style="height:164px;justify-content:flex-start"><div class="tile" style="width:124px;height:164px;border-radius:7px;"><div style="position:absolute;inset:0;background:#8FA98A;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#5E7A5A,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#5E7A5A;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Field notes</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">Journal</div></div></div></div></div>
+<div class="tile-label"><div class="tile-title" data-bidi="ltr"><bdi>Field notes</bdi></div><div class="tile-meta" data-bidi="ltr"><bdi>Journal</bdi></div></div></div></div></div><div style="position:absolute;inset-inline-start:904px;top:200px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-cell" style="width:130px">
+<div class="tile-box" style="height:164px;justify-content:flex-start"><div class="tile" style="width:124px;height:164px;border-radius:7px;"><div style="position:absolute;inset:0;background:#E58FA6;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#B45B76,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#B45B76;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Studio</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">sketches</div></div></div></div></div>
+<div class="tile-label"><div class="tile-title" data-bidi="ltr"><bdi>Studio</bdi></div><div class="tile-meta" data-bidi="ltr"><bdi>sketches</bdi></div></div></div></div></div><div style="position:absolute;inset-inline-start:1054px;top:200px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-cell" style="width:130px">
+<div class="tile-box" style="height:164px;justify-content:flex-start"><div class="tile" style="width:124px;height:164px;border-radius:7px;"><div style="position:absolute;inset:0;background:#F1C24B;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#C7951D,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#C7951D;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Weeknight</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">dinners</div></div></div></div></div>
+<div class="tile-label"><div class="tile-title" data-bidi="ltr"><bdi>Weeknight</bdi></div><div class="tile-meta" data-bidi="ltr"><bdi>dinners</bdi></div></div></div></div></div>
+<div style="position:absolute;inset-inline-start:304px;top:372px;width:130px"><div class="mv" style="opacity:{{ gridOp }}"><div class="tile-title" data-bidi="ltr"><bdi>Lecture 14</bdi></div><div class="tile-meta">{{ _tr.k2 }}</div></div></div>
+<div class="mv" style="{{ bookStyle }};position:absolute;overflow:hidden;box-shadow:var(--sh-tile);z-index:10">
+<div class="page mv" style="position:absolute;left:0;top:0;width:1180px;height:820px;transform-origin:0 0;{{ pageStyle }}"><svg width="1180" height="820" style="position:absolute;inset-inline-start:0;top:0" aria-hidden="true"><path d="M0 206.5H1180" class="rl"/><path d="M0 242.5H1180" class="rl"/><path d="M0 278.5H1180" class="rl"/><path d="M0 314.5H1180" class="rl"/><path d="M0 350.5H1180" class="rl"/><path d="M0 386.5H1180" class="rl"/><path d="M0 422.5H1180" class="rl"/><path d="M0 458.5H1180" class="rl"/><path d="M0 494.5H1180" class="rl"/><path d="M0 530.5H1180" class="rl"/><path d="M0 566.5H1180" class="rl"/><path d="M0 602.5H1180" class="rl"/><path d="M0 638.5H1180" class="rl"/><path d="M0 674.5H1180" class="rl"/><path d="M0 710.5H1180" class="rl"/><path d="M0 746.5H1180" class="rl"/><path d="M0 782.5H1180" class="rl"/><path d="M0 818.5H1180" class="rl"/></svg><div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:104.2px;font-size:52px;line-height:57.2px;font-weight:600;white-space:nowrap;transform:rotate(-0.6deg);transform-origin:0 70%;letter-spacing:0px">Lecture 14 — Thermodynamics</div>
+<div class="hand ic-m" style="position:absolute;inset-inline-start:1030px;top:127.9px;font-size:24px;line-height:26.4px;font-weight:500;white-space:nowrap;transform:rotate(-1deg);transform-origin:0 70%;letter-spacing:0.1px">Tue 9 Dec</div>
+<div class="hand ic-m" style="position:absolute;inset-inline-start:86px;top:180px;font-size:25px;line-height:27.5px;font-weight:500;white-space:nowrap;transform:rotate(-0.4deg);transform-origin:0 70%;letter-spacing:0.1px">Prof. Adeyemi · room B12 · 9:00</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:210.5px;font-size:31px;line-height:34.1px;font-weight:600;white-space:nowrap;transform:rotate(-0.4deg);transform-origin:0 70%;letter-spacing:0.1px">Today: 1st law, work, heat, cycles</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:246.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(0.2deg);transform-origin:0 70%;letter-spacing:0.1px">System = the gas we look at</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:282.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(-0.3deg);transform-origin:0 70%;letter-spacing:0.1px">Surroundings = everything else</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:318.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(0.3deg);transform-origin:0 70%;letter-spacing:0.1px"><span style="position:relative;display:inline-block"><svg viewBox="0 0 100 40" preserveAspectRatio="none" style="position:absolute;inset-inline-start:-12px;top:-2px;width:calc(100% + 24px);height:calc(100% + 6px);overflow:visible" aria-hidden="true"><path d="M10.9 13.7L11.4 13.2L12.1 12.7L13 12.2L14 11.7L15.1 11.2L16.2 10.7L17.4 10.2L18.7 9.7L19.9 9.2L21.1 8.8L22.3 8.4L23.6 8.1L24.9 7.7L26.2 7.3L27.6 7L29 6.6L30.4 6.3L31.9 6L33.3 5.7L34.8 5.4L36.4 5.2L38 5L39.6 4.8L41.3 4.7L43 4.5L44.7 4.4L46.4 4.3L48.2 4.3L49.9 4.3L51.5 4.3L53.2 4.3L54.9 4.4L56.5 4.5L58.2 4.6L59.9 4.8L61.6 5L63.2 5.2L64.8 5.4L66.4 5.6L68 5.9L69.5 6.2L71 6.5L72.5 6.8L73.9 7.1L75.4 7.4L76.8 7.8L78.2 8.2L79.5 8.6L80.8 9L82 9.4L83.2 9.9L84.4 10.4L85.6 10.8L86.7 11.4L87.8 11.9L88.8 12.4L89.7 12.9L90.6 13.5L91.3 14L91.9 14.5L92.4 15.1L92.8 15.6L93.1 16.1L93.4 16.7L93.6 17.3L93.7 17.8L93.8 18.4L93.9 19L93.9 19.6L93.9 20.2L93.8 20.8L93.8 21.4L93.7 22L93.5 22.6L93.3 23.2L93.1 23.7L92.8 24.3L92.4 24.9L92 25.4L91.5 25.9L90.9 26.5L90.2 27L89.4 27.6L88.5 28.2L87.6 28.7L86.6 29.2L85.5 29.8L84.4 30.3L83.3 30.7L82.1 31.2L80.8 31.6L79.5 32L78.1 32.4L76.7 32.8L75.2 33.1L73.6 33.5L72.1 33.8L70.5 34.1L68.9 34.4L67.3 34.7L65.7 34.9L64 35.1L62.3 35.4L60.6 35.6L58.9 35.7L57.2 35.9L55.4 36L53.6 36.2L51.9 36.2L50.1 36.3L48.4 36.3L46.5 36.4L44.7 36.4L42.9 36.3L41 36.3L39.2 36.2L37.4 36.1L35.6 35.9L33.9 35.8L32.3 35.5L30.7 35.3L29.1 35L27.5 34.7L26 34.3L24.5 33.9L23.1 33.5L21.7 33L20.3 32.6L19 32.1L17.7 31.7L16.5 31.2L15.2 30.7L14 30.2L12.9 29.7L11.7 29.2L10.7 28.6L9.7 28.1L8.8 27.5L7.9 27L7.2 26.4L6.6 25.8L6 25.2L5.5 24.6L5.1 24L4.7 23.4L4.4 22.8L4.2 22.2L4 21.6L3.9 20.9L3.8 20.3L3.8 19.7L3.8 19.1L3.9 18.5L4 17.9L4.2 17.3L4.5 16.6L4.9 16L5.3 15.4L5.7 14.8L6.3 14.2L6.9 13.6L7.6 13L8.4 12.4L9.2 11.8L10.1 11.2L11.1 10.6L12.1 10L13.2 9.5L14.3 8.9L15.5 8.4L16.8 7.9L18.2 7.3L19.8 6.8L21.5 6.2L23.2 5.7L24.8 5.2L26.3 4.8L27.7 4.4L28.8 4.1L29.7 3.8A0.3 0.3 0 0 1 29.6 3.3L28.7 3.6L27.5 3.9L26.2 4.2L24.6 4.7L23 5.1L21.3 5.6L19.6 6.1L18 6.6L16.5 7.1L15.2 7.6L14 8.1L12.8 8.6L11.7 9.1L10.6 9.7L9.6 10.3L8.6 10.8L7.7 11.4L6.8 12L6.1 12.7L5.4 13.3L4.8 14L4.2 14.6L3.7 15.3L3.3 16L3 16.8L2.7 17.5L2.5 18.2L2.4 19L2.4 19.7L2.4 20.4L2.4 21.2L2.6 21.9L2.8 22.6L3.1 23.4L3.4 24.1L3.9 24.8L4.4 25.5L4.9 26.2L5.6 26.9L6.3 27.5L7.1 28.1L8 28.7L9 29.3L10 29.9L11.1 30.5L12.3 31L13.5 31.5L14.7 32L15.9 32.5L17.2 33L18.5 33.5L19.9 34L21.2 34.4L22.7 34.9L24.1 35.3L25.7 35.7L27.2 36.1L28.8 36.5L30.4 36.8L32 37.1L33.7 37.3L35.5 37.5L37.3 37.7L39.1 37.8L40.9 37.9L42.8 38L44.7 38L46.5 38.1L48.4 38.1L50.2 38.1L52 38L53.7 38L55.5 37.9L57.3 37.7L59.1 37.6L60.8 37.4L62.6 37.2L64.3 37L65.9 36.8L67.6 36.6L69.2 36.3L70.8 36L72.4 35.7L74 35.4L75.6 35.1L77.1 34.7L78.6 34.3L80.1 33.9L81.4 33.5L82.7 33.1L84 32.6L85.2 32.1L86.4 31.6L87.5 31L88.5 30.4L89.5 29.8L90.5 29.2L91.3 28.6L92.1 28L92.8 27.4L93.5 26.7L94 26L94.5 25.3L94.8 24.6L95.1 23.8L95.4 23.1L95.5 22.4L95.7 21.7L95.7 21L95.8 20.3L95.8 19.6L95.7 18.9L95.7 18.2L95.6 17.5L95.4 16.7L95.1 16L94.8 15.3L94.3 14.5L93.8 13.8L93.2 13.2L92.4 12.6L91.6 12L90.6 11.4L89.6 10.8L88.6 10.3L87.4 9.8L86.3 9.2L85.1 8.8L83.8 8.3L82.6 7.9L81.3 7.4L80 7L78.6 6.6L77.2 6.2L75.8 5.9L74.3 5.6L72.8 5.2L71.3 4.9L69.7 4.7L68.2 4.4L66.6 4.2L65 3.9L63.4 3.7L61.7 3.5L60 3.3L58.3 3.2L56.6 3.1L54.9 3L53.2 2.9L51.6 2.8L49.9 2.8L48.1 2.9L46.4 2.9L44.6 3L42.9 3.1L41.2 3.2L39.5 3.3L37.8 3.5L36.2 3.7L34.6 3.9L33.1 4.2L31.5 4.5L30.1 4.8L28.6 5.1L27.2 5.5L25.8 5.9L24.5 6.3L23.2 6.8L21.9 7.2L20.7 7.7L19.5 8.2L18.3 8.8L17.1 9.4L15.9 10L14.8 10.6L13.7 11.2L12.7 11.7L11.8 12.2L11.1 12.5L10.4 12.6A0.6 0.6 0 0 1 10.9 13.7Z" class="ik-r"/></svg>State</span> variables: p, V, T, n</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:354.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(-0.2deg);transform-origin:0 70%;letter-spacing:0.1px">State function: only the state counts,</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:390.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(-0.4deg);transform-origin:0 70%;letter-spacing:0.1px">  not the path (U, S, H)</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:426.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(0.2deg);transform-origin:0 70%;letter-spacing:0.1px">Path functions: Q and W (write <svg width="21" height="30" viewBox="0 0 21 30" style="vertical-align:-7px;margin-block:0 0;margin-inline:1.2px -1.5px;overflow:visible" aria-hidden="true"><path d="M15.9 4.6L15.5 4.7L15.1 4.6L14.6 4.3L14.1 4.1L13.6 3.8L13 3.5L12.4 3.3L11.9 3.3L11.3 3.3L10.9 3.5L10.4 3.8L10 4.1L9.6 4.4L9.2 4.7L8.8 5.1L8.5 5.5L8.3 6L8.2 6.5L8.2 7.1L8.3 7.6L8.4 8.2L8.6 8.8L8.8 9.3L9.1 9.8L9.6 10.3L10.1 10.8L10.6 11.1L11.1 11.4L11.6 11.7L12 12.1L12.3 12.4L12.6 12.7L12.9 13.2L13.1 13.7L13.4 14.2L13.6 14.8L13.8 15.4L13.9 15.9L14 16.5L14 17L13.9 17.6L13.7 18.2L13.4 18.9L13.1 19.6L12.7 20.2L12.3 20.8L12 21.3L11.6 21.7L11.2 21.9L10.7 22L10.2 22.1L9.7 22.1L9.2 22L8.8 21.9L8.5 21.7L8.2 21.5L8 21.3L7.8 21L7.5 20.6L7.3 20.2L7.1 19.7L6.9 19.3L6.8 18.8L6.8 18.5L6.8 18L6.9 17.4L7.1 16.8L7.3 16.1L7.6 15.4L8 14.8L8.3 14.2L8.7 13.7L9 13.3L9.5 12.9L10.1 12.6L10.6 12.4L11.1 12.2L11.6 12L12.1 11.9L12.4 11.8A0.1 0.1 0 0 1 12.3 11.5L12 11.6L11.6 11.7L11 11.9L10.5 12L9.9 12.3L9.3 12.5L8.7 12.8L8.2 13.2L7.7 13.6L7.1 14.2L6.6 14.8L6.1 15.4L5.7 16.1L5.3 16.8L5 17.6L4.8 18.3L4.8 19.1L4.9 19.8L5.1 20.5L5.4 21.2L5.8 21.8L6.2 22.3L6.7 22.8L7.2 23.1L7.9 23.3L8.5 23.4L9.1 23.4L9.8 23.4L10.4 23.2L11 23L11.6 22.7L12.2 22.4L12.7 22L13.2 21.5L13.7 20.8L14.1 20.1L14.5 19.4L14.9 18.7L15.2 17.9L15.4 17.2L15.5 16.5L15.4 15.7L15.3 15L15.2 14.3L14.9 13.6L14.7 13L14.4 12.4L14.1 11.8L13.7 11.2L13.2 10.7L12.7 10.3L12.2 9.9L11.7 9.5L11.3 9.2L11 8.9L10.9 8.7L10.7 8.4L10.5 8L10.4 7.6L10.2 7.2L10.1 6.8L10.1 6.5L10 6.2L10 6L10 5.8L10.1 5.5L10.3 5.2L10.6 5L11 4.8L11.3 4.7L11.7 4.6L11.9 4.5L12.3 4.5L12.7 4.6L13.2 4.6L13.8 4.8L14.3 5L14.8 5.2L15.2 5.4L15.4 5.7A0.6 0.6 0 0 1 15.9 4.6Z" class="ik-a"/></svg>)</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:462.5px;font-size:31px;line-height:34.1px;font-weight:600;white-space:nowrap;transform:rotate(-0.3deg);transform-origin:0 70%;letter-spacing:0.1px">Ideal gas: pV = nRT</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:498.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(0.3deg);transform-origin:0 70%;letter-spacing:0.1px">R = 8.31 J / (mol K)</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:534.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(-0.2deg);transform-origin:0 70%;letter-spacing:0.1px">1 atm = 101.3 kPa, 0 °C = 273 K</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:570.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(-0.3deg);transform-origin:0 70%;letter-spacing:0.1px">Equilibrium: no net flows, p and T uniform</div>
+<div class="hand ic-r" style="position:absolute;inset-inline-start:84px;top:607.4px;font-size:30px;line-height:33px;font-weight:500;white-space:nowrap;transform:rotate(-0.8deg);transform-origin:0 70%;letter-spacing:0.1px">quiz Thu: units!</div>
+<div class="hand ic-a" style="position:absolute;inset-inline-start:86px;top:642.5px;font-size:31px;line-height:34.1px;font-weight:500;white-space:nowrap;transform:rotate(0.2deg);transform-origin:0 70%;letter-spacing:0.1px">sign rule (Clausius): W by the gas > 0</div>
+<div class="hand ic-r" style="position:absolute;inset-inline-start:600px;top:218px;font-size:25px;line-height:27.5px;font-weight:500;white-space:nowrap;transform:rotate(-2deg);transform-origin:0 70%;letter-spacing:0.1px">careful: δQ, not dQ</div>
+<div class="hand ic-m" style="position:absolute;inset-inline-start:770px;top:653.1px;font-size:26px;line-height:28.6px;font-weight:500;white-space:nowrap;transform:rotate(-0.5deg);transform-origin:0 70%;letter-spacing:0.1px">closed system: no mass flows</div><svg width="1180" height="820" viewBox="0 0 1180 820" style="position:absolute;inset-inline-start:0px;top:0px;overflow:visible" aria-hidden="true"><path d="M90 170.9L112.3 170.2L142.6 169.7L178.8 169L218.5 168.2L259.7 167.5L300 166.9L343.5 166.4L392.6 165.9L443.1 165.2L490.7 164.5L531.1 163.9L560 163.4A0.4 0.4 0 0 1 560 162.6L531.1 162.8L490.7 163L443.1 163.3L392.6 163.8L343.4 164.4L300 165.1L259.7 165.8L218.5 166.6L178.7 167.4L142.6 168.2L112.3 168.9L90 169.1A0.9 0.9 0 0 1 90 170.9Z" class="ik-a"/><path d="M76.6 489.7L75.5 487.3L73.2 483.8L70.4 479.7L68 475.2L66.8 470.8L67.5 466.9L70.9 463.5L78.1 461L89.7 459.5L105 458.5L123.3 457.9L143.5 457.7L164.9 457.7L186.7 457.8L208 458L228 458.1L248.1 458.1L269.8 458L292.2 457.9L314.3 458L335.3 458.3L354.1 458.8L370 459.6L381.9 461L389.3 463.1L392.7 465.9L393.3 469.3L391.9 473L389.3 476.8L386.3 480.3L383.8 483.3L382.8 485.3A0.2 0.2 0 0 1 383.2 485.5L384.1 483.4L386.5 480.5L389.6 477.1L392.4 473.3L394 469.3L393.4 465.5L389.6 462.3L382.1 459.9L370.1 458.3L354.2 457.2L335.3 456.6L314.3 456.4L292.2 456.4L269.8 456.5L248.1 456.7L228 456.8L208.1 456.7L186.8 456.5L165 456.2L143.5 456.1L123.2 456.3L105 456.9L89.6 458L77.9 459.9L70.4 462.6L66.6 466.4L65.8 470.9L67.2 475.5L69.8 480.1L72.6 484.2L74.8 487.7L75.4 490.1A0.6 0.6 0 0 1 76.6 489.7Z" class="ik-a"/><path d="M383.4 472.1L384.4 474.8L386.7 478.7L389.4 483.3L391.7 488.2L392.8 493.1L392 497.5L388.4 501.3L380.9 503.9L369 505.5L353.2 506.4L334.4 506.7L313.6 506.5L291.6 506L269.4 505.4L247.9 504.9L228 504.6L208.3 504.7L187.3 504.9L165.8 505.3L144.7 505.5L124.7 505.5L106.8 505.2L91.6 504.4L80.1 503L72.7 500.7L69.1 497.6L68.1 493.9L69 489.9L71.1 485.8L73.5 482L75.5 478.8L76.2 476.5A0.2 0.2 0 0 1 75.8 476.4L75.2 478.6L73.2 481.8L70.7 485.6L68.5 489.7L67.5 493.9L68.5 498L72.4 501.4L79.9 503.8L91.5 505.4L106.7 506.3L124.7 506.7L144.7 506.8L165.8 506.7L187.3 506.4L208.3 506.2L228 506.2L247.9 506.4L269.4 506.8L291.6 507.3L313.6 507.6L334.4 507.8L353.2 507.5L369.1 506.6L381.1 504.9L388.8 502L392.8 497.9L393.7 493.1L392.4 488L390 483L387.3 478.3L385.2 474.5L384.6 471.8A0.6 0.6 0 0 1 383.4 472.1Z" class="ik-a"/><path d="M780.1 359L780.4 361L780.5 363.5L780.6 366.5L780.5 369.9L780.4 373.6L780.3 377.4L780.3 381.2L780.2 385.1L780.2 388.8L780.2 392.3L780.2 395.6L780.2 398.9L780.1 402.2L780.1 405.5L780.1 408.9L780 412.2L780 415.5L780 418.9L779.9 422.2L779.9 425.5L779.9 428.8L779.9 432.2L779.9 435.5L779.8 438.8L779.8 442.1L779.8 445.5L779.8 448.8L779.8 452.1L779.8 455.4L779.8 458.8L779.8 462.1L779.8 465.4L779.9 468.7L779.9 472.1L779.9 475.4L779.9 478.7L780 482.1L780 485.4L780.1 488.7L780.1 492L780.2 495.4L780.3 498.7L780.3 502L780.4 505.3L780.5 508.7L780.6 512L780.7 515.3L780.8 518.6L781 522L781.1 525.3L781.3 528.8L781.5 532.5L781.8 536.3L782 540.2L782.2 544L782.4 547.6L782.6 551L782.8 554L782.9 556.5L783 558.5A0.3 0.3 0 0 1 783.7 558.5L783.6 556.5L783.6 554L783.5 551L783.5 547.6L783.5 543.9L783.5 540.1L783.4 536.2L783.4 532.4L783.4 528.7L783.4 525.2L783.3 521.9L783.3 518.6L783.2 515.2L783.1 511.9L783 508.6L782.9 505.3L782.8 502L782.7 498.6L782.6 495.3L782.6 492L782.5 488.7L782.4 485.3L782.4 482L782.3 478.7L782.3 475.4L782.2 472.1L782.2 468.7L782.1 465.4L782.1 462.1L782.1 458.8L782 455.4L782 452.1L782 448.8L782 445.5L782 442.1L781.9 438.8L781.9 435.5L781.9 432.2L781.9 428.8L781.9 425.5L781.9 422.2L781.9 418.9L781.9 415.5L781.9 412.2L781.9 408.9L782 405.6L782 402.2L782 398.9L782 395.6L782 392.3L782 388.8L781.9 385.1L781.8 381.2L781.7 377.4L781.6 373.5L781.4 369.9L781.3 366.5L781.3 363.5L781.4 361L781.6 359A0.8 0.8 0 0 1 780.1 359Z" class="ik-a"/><path d="M783.1 559.2L785 558.9L787.3 558.7L790.2 558.7L793.3 558.6L796.7 558.7L800.3 558.7L803.9 558.6L807.5 558.6L811 558.5L814.3 558.4L817.4 558.3L820.5 558.3L823.6 558.2L826.7 558.1L829.8 558.1L832.9 558L836.1 558L839.2 557.9L842.3 557.9L845.4 557.8L848.5 557.8L851.6 557.7L854.8 557.6L857.9 557.6L861 557.5L864.1 557.5L867.2 557.4L870.3 557.4L873.4 557.4L876.5 557.3L879.7 557.3L882.8 557.3L885.9 557.3L889 557.3L892.1 557.3L895.2 557.3L898.3 557.3L901.5 557.3L904.6 557.3L907.7 557.3L910.8 557.3L913.9 557.3L917 557.3L920.2 557.3L923.3 557.3L926.4 557.3L929.5 557.3L932.6 557.3L935.7 557.3L938.8 557.2L942.1 557.2L945.6 557.1L949.2 557L952.8 556.9L956.4 556.8L959.8 556.7L962.9 556.6L965.8 556.6L968.1 556.6L970 556.5A0.2 0.2 0 0 1 970 556.1L968.1 556.1L965.8 556.1L962.9 556L959.8 556L956.4 555.9L952.8 555.9L949.2 555.8L945.6 555.7L942.1 555.7L938.8 555.6L935.7 555.5L932.6 555.5L929.5 555.5L926.4 555.4L923.3 555.4L920.2 555.4L917 555.4L913.9 555.4L910.8 555.4L907.7 555.4L904.6 555.4L901.5 555.4L898.3 555.4L895.2 555.4L892.1 555.4L889 555.4L885.9 555.5L882.8 555.5L879.6 555.5L876.5 555.6L873.4 555.7L870.3 555.7L867.2 555.8L864.1 555.9L860.9 556L857.8 556.1L854.7 556.1L851.6 556.2L848.5 556.3L845.4 556.4L842.3 556.4L839.2 556.5L836 556.6L832.9 556.6L829.8 556.7L826.7 556.7L823.6 556.8L820.5 556.8L817.3 556.9L814.2 556.9L811 557L807.5 557.1L803.9 557.2L800.3 557.3L796.7 557.5L793.3 557.7L790.1 557.9L787.3 558L784.9 557.9L783.1 557.7A0.8 0.8 0 0 1 783.1 559.2Z" class="ik-a"/><path d="M970.6 556.4L970.4 554.5L970.4 551.9L970.5 549L970.6 545.6L970.9 542L971.1 538.3L971.3 534.4L971.4 530.6L971.5 526.9L971.5 523.5L971.5 520.2L971.5 516.9L971.4 513.6L971.4 510.3L971.3 507L971.2 503.7L971.2 500.5L971.1 497.2L971.1 493.9L971 490.6L971 487.3L971 484L971 480.7L971 477.4L971 474.1L971 470.8L971 467.6L971 464.3L971 461L971 457.7L971 454.4L970.9 451.1L970.9 447.8L970.9 444.5L970.8 441.2L970.7 437.9L970.7 434.6L970.6 431.3L970.6 428.1L970.5 424.8L970.5 421.5L970.4 418.2L970.3 414.9L970.3 411.6L970.2 408.3L970.1 405L970.1 401.7L970 398.5L969.8 395.2L969.7 391.9L969.5 388.4L969.3 384.8L969.1 381L968.9 377.1L968.6 373.4L968.4 369.8L968.3 366.4L968.1 363.5L968 361L967.9 359A0.3 0.3 0 0 1 967.4 359L967.4 361L967.5 363.5L967.5 366.5L967.6 369.8L967.6 373.4L967.6 377.2L967.6 381L967.6 384.8L967.6 388.5L967.6 391.9L967.6 395.2L967.7 398.5L967.7 401.8L967.7 405.1L967.8 408.4L967.8 411.7L967.9 414.9L968 418.2L968 421.5L968.1 424.8L968.2 428.1L968.3 431.4L968.4 434.7L968.5 438L968.6 441.3L968.7 444.6L968.8 447.8L968.9 451.1L969 454.4L969.1 457.7L969.1 461L969.2 464.3L969.2 467.6L969.2 470.8L969.2 474.1L969.2 477.4L969.2 480.7L969.2 484L969.2 487.3L969.2 490.6L969.2 493.9L969.2 497.2L969.2 500.5L969.2 503.8L969.2 507.1L969.2 510.3L969.2 513.6L969.2 516.9L969.2 520.2L969.2 523.5L969.2 526.9L969.1 530.6L969.1 534.4L969.2 538.2L969.3 542L969.4 545.6L969.4 548.9L969.4 551.9L969.3 554.4L969 556.4A0.8 0.8 0 0 1 970.6 556.4Z" class="ik-a"/><path d="M787.3 428.3L789.1 427.8L791.3 428.2L794 428.5L797 428.6L800.2 428.6L803.6 428.6L807 428.6L810.4 428.6L813.7 428.6L816.7 428.6L819.6 428.7L822.6 428.7L825.5 428.8L828.4 428.8L831.4 428.9L834.3 429L837.3 429L840.2 429.1L843.2 429.1L846.1 429.2L849.1 429.2L852 429.2L855 429.1L857.9 429.1L860.9 429L863.8 429L866.8 428.9L869.7 428.9L872.6 428.9L875.5 428.8L878.5 428.8L881.4 428.8L884.3 428.8L887.2 428.8L890.2 428.9L893.1 428.9L896.1 428.9L899 428.8L902 428.8L904.9 428.8L907.9 428.7L910.9 428.6L913.8 428.5L916.7 428.4L919.7 428.3L922.6 428.2L925.6 428.1L928.5 427.9L931.4 427.8L934.4 427.7L937.5 427.6L940.7 427.4L944.1 427.3L947.6 427.1L950.9 427L954.1 426.9L957.1 426.7L959.8 426.5L962 425.7L963.7 425.1A1.2 1.2 0 0 1 963.7 422.7L961.9 422.2L959.6 421.5L957 421.4L954 421.5L950.8 421.5L947.4 421.6L944 421.6L940.6 421.7L937.3 421.7L934.2 421.7L931.3 421.8L928.3 421.8L925.4 421.9L922.5 421.9L919.5 422L916.6 422L913.7 422.1L910.7 422.1L907.8 422.1L904.9 422.1L901.9 422.1L899 422.1L896.1 422.1L893.2 422.1L890.2 422.1L887.3 422L884.3 422L881.4 422L878.4 422L875.5 422L872.5 422.1L869.6 422.1L866.6 422.2L863.7 422.3L860.7 422.4L857.8 422.5L854.9 422.6L851.9 422.7L849 422.8L846.1 422.9L843.2 422.9L840.2 422.9L837.3 423L834.4 423L831.4 423L828.5 423L825.5 423L822.6 423L819.6 423.1L816.7 423.1L813.6 423.2L810.3 423.3L806.9 423.4L803.5 423.5L800.1 423.6L796.9 423.7L793.9 424L791.3 424.4L789 424.8L787.3 424.4A1.9 1.9 0 0 1 787.3 428.3Z" class="ik-a"/><path d="M876.2 424.1L876 423.2L876 422.1L876 420.8L876.2 419.3L876.3 417.7L876.5 416L876.6 414.3L876.7 412.6L876.8 411L876.8 409.4L876.8 407.9L876.9 406.5L876.9 405L876.9 403.5L876.9 402L876.9 400.6L876.9 399.1L876.9 397.6L877 396.2L877 394.7L877.1 393.3L877.1 391.8L877.2 390.3L877.3 388.9L877.4 387.4L877.4 385.9L877.5 384.5L877.6 383L877.6 381.5L877.6 380L877.6 378.5L877.6 377.1L877.6 375.6L877.6 374.1L877.6 372.6L877.5 371.2L877.5 369.7L877.4 368.2L877.4 366.8L877.4 365.3L877.4 363.8L877.4 362.4L877.4 360.9L877.4 359.4L877.4 358L877.4 356.5L877.5 355L877.5 353.6L877.5 352.1L877.4 350.6L877.4 349.1L877.3 347.4L877.3 345.7L877.2 344L877.1 342.3L877 340.7L876.9 339.2L876.8 337.9L876.8 336.8L876.7 335.9A0.3 0.3 0 0 1 876.2 335.9L876.2 336.8L876.2 337.9L876.2 339.2L876.1 340.7L876.1 342.3L876.1 344L876 345.7L876 347.4L876 349.1L875.9 350.6L875.9 352.1L875.9 353.5L875.8 355L875.8 356.5L875.7 357.9L875.7 359.4L875.6 360.9L875.6 362.3L875.5 363.8L875.5 365.3L875.5 366.8L875.4 368.3L875.4 369.7L875.4 371.2L875.4 372.7L875.4 374.1L875.4 375.6L875.4 377.1L875.4 378.5L875.4 380L875.4 381.5L875.4 382.9L875.3 384.4L875.3 385.8L875.2 387.3L875.2 388.8L875.1 390.3L875.1 391.7L875.1 393.2L875.1 394.7L875.1 396.2L875.1 397.6L875.1 399.1L875.1 400.6L875.2 402.1L875.2 403.5L875.2 405L875.2 406.5L875.2 407.9L875.2 409.4L875.2 410.9L875.2 412.6L875.1 414.3L875.2 416L875.2 417.7L875.2 419.3L875.2 420.8L875.2 422.1L875.1 423.2L874.8 424.1A0.7 0.7 0 0 1 876.2 424.1Z" class="ik-a"/><path d="M860.8 336.5L861.1 336.3L861.5 336.2L862 336.2L862.5 336.3L863.1 336.4L863.7 336.6L864.3 336.7L864.9 336.7L865.5 336.7L866.1 336.7L866.6 336.6L867.2 336.5L867.7 336.5L868.2 336.4L868.7 336.4L869.3 336.3L869.8 336.2L870.3 336.2L870.8 336.2L871.3 336.1L871.8 336.1L872.3 336.2L872.8 336.2L873.4 336.2L873.9 336.2L874.4 336.3L874.9 336.3L875.5 336.3L876 336.3L876.6 336.3L877.1 336.3L877.6 336.3L878.2 336.3L878.7 336.3L879.2 336.2L879.8 336.2L880.3 336.2L880.8 336.2L881.3 336.1L881.9 336.1L882.4 336.1L882.9 336L883.5 336L884 335.9L884.5 335.9L885 335.9L885.5 335.8L886.1 335.8L886.6 335.7L887.1 335.7L887.6 335.6L888.2 335.5L888.8 335.4L889.4 335.4L890 335.3L890.6 335.2L891.1 335.2L891.6 335.1L892 335.1L892.3 335.1A0.2 0.2 0 0 1 892.3 334.6L892 334.6L891.6 334.5L891.1 334.5L890.6 334.4L890 334.3L889.4 334.2L888.8 334.1L888.2 334L887.6 333.9L887 333.9L886.5 333.9L885.9 333.9L885.4 334L884.9 334L884.3 334.1L883.8 334.1L883.3 334.2L882.8 334.3L882.2 334.3L881.7 334.4L881.2 334.4L880.7 334.5L880.2 334.5L879.6 334.6L879.1 334.7L878.6 334.7L878.1 334.7L877.6 334.8L877.1 334.8L876.5 334.8L876 334.8L875.5 334.8L875 334.8L874.5 334.8L874 334.8L873.4 334.7L872.9 334.7L872.4 334.7L871.8 334.7L871.3 334.7L870.7 334.7L870.2 334.7L869.7 334.7L869.1 334.8L868.6 334.8L868.1 334.8L867.6 334.8L867 334.9L866.5 334.9L866 334.9L865.5 334.9L864.9 334.9L864.3 334.9L863.7 335L863.1 335.1L862.5 335.3L862 335.3L861.5 335.3L861.1 335.3L860.8 335A0.8 0.8 0 0 1 860.8 336.5Z" class="ik-a"/><circle cx="851" cy="497.3" r="2.7" class="ik-a"/><path d="M850.9 497.4L851 497.4L851.1 497.5L851.2 497.6L851.3 497.8L851.4 498L851.5 498.2L851.6 498.4L851.7 498.6L851.8 498.8L851.9 498.9L852 499L852.2 499.2L852.3 499.3L852.4 499.5L852.5 499.6L852.6 499.8L852.7 499.9L852.8 500.1L853 500.2L853.1 500.4L853.2 500.5L853.4 500.7L853.5 500.8L853.6 500.9L853.8 501.1L853.9 501.2L854.1 501.3L854.2 501.5L854.4 501.6L854.6 501.7L854.8 501.8L855 501.9L855.2 502L855.4 502.1L855.5 502.1L855.7 502.2L855.9 502.3L856 502.3L856.2 502.4L856.3 502.5L856.4 502.6L856.5 502.7L856.6 502.8L856.7 503L856.8 503.1L856.9 503.3L857 503.4L857.2 503.6L857.3 503.8L857.5 503.9L857.6 504L857.8 504.2L858 504.3L858.2 504.4L858.4 504.5L858.5 504.6L858.7 504.7L858.9 504.8L859 504.9L859.1 504.9A0.2 0.2 0 0 1 859.3 504.7L859.2 504.6L859.1 504.5L859 504.4L858.8 504.3L858.7 504.1L858.6 503.9L858.4 503.8L858.3 503.6L858.2 503.4L858.1 503.3L858 503.2L857.9 503L857.8 502.9L857.7 502.8L857.5 502.6L857.4 502.4L857.3 502.3L857.2 502.1L857 502L856.8 501.8L856.6 501.7L856.5 501.6L856.3 501.5L856.1 501.4L855.9 501.3L855.7 501.2L855.5 501.2L855.4 501.1L855.3 501L855.2 500.9L855 500.8L854.9 500.7L854.8 500.6L854.7 500.4L854.6 500.3L854.5 500.2L854.4 500L854.3 499.9L854.1 499.7L854 499.6L853.9 499.5L853.8 499.3L853.7 499.2L853.6 499L853.5 498.9L853.4 498.7L853.3 498.6L853.1 498.4L853 498.2L852.9 498.1L852.7 497.9L852.6 497.8L852.4 497.7L852.2 497.5L852 497.5L851.8 497.4L851.6 497.3L851.5 497.2L851.4 497.1L851.4 496.9A0.4 0.4 0 0 1 850.9 497.4Z" class="ik-a"/><circle cx="830.1" cy="493.5" r="2.7" class="ik-a"/><circle cx="904.3" cy="535.3" r="2.7" class="ik-a"/><circle cx="826.4" cy="523.1" r="2.7" class="ik-a"/><path d="M826.4 522.9L826.3 523L826.3 523.1L826.2 523.1L826.1 523.1L826 523L825.9 523L825.8 523L825.7 523L825.6 523L825.5 523L825.5 523L825.4 523L825.3 523L825.2 523L825.1 523L825 523L824.9 523.1L824.8 523.1L824.7 523.2L824.6 523.2L824.5 523.3L824.5 523.4L824.4 523.5L824.3 523.5L824.2 523.6L824.2 523.7L824.1 523.7L824.1 523.8L824 523.9L824 523.9L823.9 524L823.9 524L823.8 524.1L823.7 524.1L823.7 524.2L823.6 524.2L823.6 524.3L823.5 524.3L823.4 524.3L823.4 524.4L823.3 524.4L823.2 524.4L823.1 524.4L823.1 524.4L823 524.4L822.9 524.4L822.8 524.4L822.7 524.4L822.7 524.5L822.6 524.5L822.5 524.6L822.4 524.6L822.3 524.7L822.3 524.7L822.2 524.8L822.1 524.8L822 524.9L822 524.9L821.9 524.9L821.9 525A0.1 0.1 0 0 1 821.9 525.2L822 525.2L822 525.1L822.1 525.1L822.2 525.1L822.3 525.1L822.4 525.1L822.5 525.1L822.6 525.1L822.7 525.1L822.8 525.1L822.9 525.1L822.9 525.1L823 525.1L823.1 525.1L823.2 525L823.2 525L823.3 524.9L823.4 524.9L823.5 524.8L823.6 524.8L823.6 524.7L823.7 524.7L823.8 524.6L823.9 524.5L823.9 524.5L824 524.4L824.1 524.4L824.1 524.3L824.2 524.3L824.3 524.2L824.3 524.2L824.4 524.1L824.5 524L824.5 524L824.6 523.9L824.6 523.8L824.7 523.8L824.7 523.7L824.8 523.7L824.9 523.7L824.9 523.7L825 523.8L825 523.8L825.1 523.8L825.2 523.8L825.3 523.8L825.3 523.8L825.4 523.8L825.5 523.8L825.7 523.8L825.7 523.7L825.8 523.7L825.9 523.7L826 523.6L826.1 523.6L826.2 523.5L826.3 523.4L826.4 523.4L826.4 523.5L826.5 523.6A0.3 0.3 0 0 1 826.4 522.9Z" class="ik-a"/><circle cx="906.8" cy="517.8" r="2.7" class="ik-a"/><circle cx="937" cy="522.9" r="2.7" class="ik-a"/><circle cx="936.4" cy="526.7" r="2.7" class="ik-a"/><path d="M936.3 527L936.3 526.9L936.4 526.9L936.5 526.9L936.6 527L936.7 527.1L936.8 527.2L936.9 527.3L937.1 527.3L937.2 527.3L937.4 527.3L937.5 527.2L937.7 527.2L937.8 527.1L937.9 527L938 527L938.1 526.9L938.2 526.9L938.2 526.9L938.3 526.9L938.4 526.9L938.5 526.9L938.6 526.9L938.6 527L938.7 527L938.8 527L938.9 527.1L939 527.1L939.1 527.1L939.2 527.1L939.4 527.1L939.5 527.1L939.6 527.1L939.7 527.1L939.8 527.1L939.9 527.1L940 527.1L940.1 527.1L940.2 527.1L940.3 527.1L940.4 527.1L940.5 527.1L940.6 527.1L940.7 527.1L940.8 527.1L940.9 527.1L941 527.1L941.1 527.1L941.2 527L941.3 527L941.4 526.9L941.6 526.9L941.7 526.8L941.8 526.7L941.9 526.7L942 526.6L942.1 526.5L942.2 526.5L942.3 526.4L942.3 526.4L942.4 526.4A0.1 0.1 0 0 1 942.4 526.2L942.3 526.2L942.2 526.3L942.1 526.3L942 526.3L941.9 526.3L941.8 526.3L941.7 526.3L941.5 526.3L941.4 526.3L941.3 526.3L941.3 526.3L941.2 526.2L941.1 526.2L941 526.2L940.9 526.2L940.8 526.2L940.7 526.2L940.6 526.2L940.5 526.2L940.4 526.2L940.3 526.2L940.1 526.2L940 526.2L939.9 526.2L939.8 526.3L939.7 526.3L939.6 526.3L939.6 526.3L939.5 526.3L939.4 526.3L939.3 526.3L939.2 526.3L939.1 526.3L939.1 526.2L938.9 526.2L938.8 526.2L938.7 526.2L938.6 526.3L938.5 526.3L938.3 526.3L938.2 526.4L938.1 526.4L938 526.5L937.9 526.5L937.8 526.5L937.7 526.6L937.6 526.6L937.5 526.6L937.4 526.5L937.4 526.5L937.3 526.5L937.3 526.4L937.2 526.4L937.1 526.4L936.9 526.4L936.8 526.5L936.7 526.5L936.6 526.5L936.5 526.4L936.5 526.3A0.4 0.4 0 0 1 936.3 527Z" class="ik-a"/><circle cx="927.6" cy="525.3" r="2.7" class="ik-a"/><circle cx="948" cy="445.9" r="2.7" class="ik-a"/><circle cx="807.5" cy="540.4" r="2.7" class="ik-a"/><path d="M807.7 540.1L807.5 540.1L807.4 540.1L807.2 540L807 539.8L806.9 539.7L806.7 539.5L806.5 539.3L806.3 539.2L806.2 539.1L806 539L805.8 538.9L805.7 538.8L805.5 538.7L805.4 538.5L805.2 538.4L805.1 538.3L804.9 538.1L804.7 538L804.5 537.9L804.4 537.8L804.2 537.7L804 537.6L803.8 537.5L803.6 537.4L803.4 537.3L803.2 537.2L803.1 537.1L802.9 537L802.7 536.9L802.5 536.8L802.4 536.7L802.2 536.6L802 536.5L801.8 536.4L801.7 536.3L801.5 536.2L801.3 536.1L801.1 535.9L801 535.8L800.8 535.7L800.6 535.6L800.5 535.5L800.3 535.4L800.1 535.3L800 535.2L799.8 535.1L799.6 535L799.4 534.9L799.2 534.8L799 534.7L798.8 534.6L798.6 534.5L798.4 534.4L798.2 534.4L797.9 534.3L797.7 534.3L797.5 534.2L797.3 534.1L797.2 534.1L797.1 534A0.2 0.2 0 0 1 796.9 534.3L797 534.4L797.2 534.5L797.3 534.6L797.5 534.7L797.7 534.9L797.8 535L798 535.2L798.2 535.3L798.4 535.4L798.6 535.6L798.7 535.7L798.9 535.8L799.1 535.9L799.2 536L799.4 536.1L799.6 536.2L799.8 536.3L800 536.4L800.1 536.5L800.3 536.6L800.5 536.7L800.7 536.7L800.9 536.8L801 536.9L801.2 537L801.4 537.1L801.6 537.2L801.8 537.3L801.9 537.4L802.1 537.5L802.3 537.6L802.5 537.7L802.7 537.8L802.9 537.9L803 538L803.2 538.1L803.4 538.2L803.5 538.3L803.7 538.4L803.9 538.5L804 538.6L804.2 538.8L804.3 538.9L804.5 539L804.6 539.1L804.8 539.3L804.9 539.4L805.1 539.6L805.3 539.7L805.5 539.8L805.6 539.9L805.9 540.1L806.1 540.2L806.3 540.2L806.6 540.3L806.8 540.3L807 540.4L807.2 540.5L807.3 540.6L807.3 540.7A0.4 0.4 0 0 1 807.7 540.1Z" class="ik-a"/><circle cx="834.6" cy="463" r="2.7" class="ik-a"/><circle cx="879.7" cy="522" r="2.7" class="ik-a"/><circle cx="854.2" cy="456.1" r="2.7" class="ik-a"/><path d="M854.4 456.3L854.3 456.2L854.4 456.1L854.4 456L854.5 455.9L854.6 455.8L854.8 455.8L854.9 455.7L855 455.6L855.1 455.5L855.2 455.5L855.3 455.4L855.4 455.3L855.4 455.2L855.5 455.2L855.6 455.1L855.7 455L855.8 454.9L855.9 454.9L856 454.8L856.1 454.7L856.2 454.7L856.3 454.6L856.4 454.6L856.5 454.5L856.6 454.5L856.7 454.4L856.8 454.4L856.9 454.3L857 454.3L857.1 454.2L857.2 454.1L857.3 454L857.4 454L857.5 453.9L857.6 453.8L857.7 453.7L857.8 453.7L857.9 453.6L857.9 453.5L858 453.4L858.1 453.4L858.2 453.3L858.3 453.3L858.4 453.2L858.5 453.2L858.6 453.1L858.7 453L858.8 453L858.9 452.9L859 452.8L859.1 452.7L859.2 452.6L859.3 452.5L859.4 452.4L859.4 452.3L859.5 452.2L859.6 452.1L859.7 452L859.7 451.9L859.7 451.8A0.1 0.1 0 0 1 859.6 451.7L859.6 451.8L859.5 451.8L859.4 451.9L859.3 452L859.2 452.1L859.1 452.1L859 452.2L858.9 452.3L858.8 452.4L858.7 452.4L858.6 452.5L858.5 452.5L858.4 452.6L858.3 452.6L858.2 452.7L858.1 452.7L858 452.8L857.9 452.9L857.8 452.9L857.7 453L857.6 453.1L857.5 453.2L857.4 453.2L857.3 453.3L857.2 453.4L857.2 453.5L857.1 453.6L857 453.7L856.9 453.8L856.9 453.8L856.8 453.9L856.7 453.9L856.6 454L856.5 454L856.4 454.1L856.3 454.1L856.2 454.2L856.1 454.3L856 454.4L855.9 454.4L855.8 454.5L855.7 454.6L855.6 454.6L855.5 454.7L855.4 454.8L855.3 454.8L855.2 454.9L855.1 455L855 455.1L854.9 455.1L854.8 455.2L854.7 455.3L854.6 455.4L854.5 455.5L854.4 455.6L854.4 455.7L854.3 455.8L854.2 455.9L854.1 455.9L853.9 455.8A0.3 0.3 0 0 1 854.4 456.3Z" class="ik-a"/><circle cx="936.1" cy="517.6" r="2.7" class="ik-a"/><circle cx="819.4" cy="451.5" r="2.7" class="ik-a"/><circle cx="824.6" cy="500.1" r="2.7" class="ik-a"/><path d="M824.4 500.4L824.5 500.3L824.6 500.3L824.6 500.4L824.7 500.5L824.7 500.6L824.8 500.8L824.9 500.9L825 500.9L825.1 501L825.3 501L825.5 501L825.6 501L825.7 501L825.8 500.9L825.9 500.9L826 500.9L826.1 500.9L826.2 500.9L826.3 500.9L826.3 500.9L826.4 501L826.4 501L826.5 501.1L826.5 501.1L826.6 501.2L826.7 501.2L826.7 501.3L826.8 501.3L826.9 501.4L827 501.4L827.1 501.4L827.1 501.5L827.2 501.5L827.3 501.6L827.4 501.6L827.5 501.6L827.6 501.7L827.7 501.7L827.8 501.7L827.9 501.7L828.1 501.7L828.2 501.7L828.3 501.7L828.4 501.7L828.5 501.7L828.6 501.7L828.7 501.7L828.8 501.6L828.9 501.6L828.9 501.6L829 501.6L829.1 501.6L829.2 501.6L829.3 501.6L829.4 501.6L829.6 501.6L829.6 501.6L829.7 501.6L829.8 501.6L829.9 501.6A0.1 0.1 0 0 1 829.9 501.3L829.8 501.3L829.8 501.3L829.7 501.3L829.6 501.2L829.5 501.2L829.4 501.2L829.3 501.1L829.2 501.1L829.1 501L829 501L828.9 501L828.8 501L828.7 501L828.6 500.9L828.5 500.9L828.4 500.9L828.4 500.9L828.3 500.9L828.2 500.8L828.2 500.8L828.1 500.7L828.1 500.7L828 500.7L827.9 500.6L827.9 500.6L827.8 500.5L827.7 500.5L827.6 500.4L827.5 500.4L827.4 500.4L827.4 500.3L827.3 500.3L827.2 500.3L827.1 500.3L827 500.2L826.9 500.2L826.8 500.2L826.7 500.2L826.5 500.2L826.4 500.2L826.3 500.2L826.1 500.2L826 500.3L825.9 500.3L825.8 500.3L825.7 500.3L825.7 500.3L825.6 500.3L825.5 500.3L825.5 500.2L825.5 500.2L825.5 500.2L825.4 500.1L825.3 500.1L825.2 500.1L825.1 500.1L825 500L824.9 500L824.8 499.9L824.9 499.8A0.4 0.4 0 0 1 824.4 500.4Z" class="ik-a"/><path d="M876 631.6L874.3 629.9L872 627.3L869.5 624.2L867.3 621L866 618L866 615.6L867.8 613.2L871.6 610.5L876.4 607.7L881.2 604.8L885 601.8L886.8 598.5L885.8 595.1L882.8 592.1L878.9 589.2L874.9 586.3L871.7 583.6L870.2 581.3L870.2 579.1L871.2 576.4L872.9 573.6L874.9 571L876.7 568.7L877.9 567.1A0.3 0.3 0 0 1 877.3 566.7L876.1 568.2L874.1 570.3L871.8 572.8L869.7 575.6L868.3 578.6L868.2 581.9L870.3 584.9L873.8 587.8L877.9 590.6L881.7 593.3L884.4 596L885.2 598.3L883.7 600.6L880.1 603.2L875.4 605.9L870.5 608.7L866.4 611.6L864 614.8L864.1 618.4L865.8 621.9L868.4 625.1L871.2 628L873.7 630.5L875 632.4A0.6 0.6 0 0 1 876 631.6Z" class="ik-r"/><path d="M880.3 577.1L880.3 576.7L880.3 576.3L880.3 575.8L880.2 575.2L880.1 574.6L880 574L879.9 573.4L879.8 572.7L879.7 572.2L879.5 571.6L879.4 571.1L879.2 570.6L879.1 570L879 569.4L878.8 568.9L878.6 568.4L878.4 567.9L878.2 567.5L878 567.1L877.9 566.9A0.3 0.3 0 0 1 877.3 566.9L877.3 567.3L877.3 567.6L877.2 568.1L877.2 568.6L877.2 569.2L877.3 569.8L877.3 570.3L877.4 570.9L877.5 571.5L877.6 572L877.6 572.6L877.8 573.2L877.9 573.8L878 574.4L878.2 575L878.4 575.6L878.5 576.2L878.7 576.6L879 577L879.1 577.3A0.6 0.6 0 0 1 880.3 577.1Z" class="ik-r"/><path d="M877.2 566.4L877 566.6L876.6 566.8L876.2 567L875.8 567.2L875.3 567.6L874.9 567.9L874.4 568.3L874 568.7L873.6 569.2L873.2 569.6L872.8 570.1L872.4 570.6L871.9 571.1L871.4 571.6L870.9 572L870.4 572.5L870 573L869.8 573.5L869.6 574L869.4 574.3A0.4 0.4 0 0 1 870 574.8L870.3 574.6L870.7 574.4L871.2 574.1L871.7 573.7L872.2 573.2L872.6 572.7L873.1 572.2L873.5 571.7L874 571.2L874.4 570.9L874.9 570.5L875.3 570.2L875.8 569.8L876.2 569.5L876.6 569.1L877 568.7L877.3 568.3L877.6 567.9L877.8 567.5L878 567.4A0.6 0.6 0 0 1 877.2 566.4Z" class="ik-r"/><path d="M913.9 348.5L913.7 348L913.7 347.2L913.8 346.4L914 345.4L914.1 344.4L914.3 343.3L914.5 342.2L914.6 341.1L914.6 340.1L914.6 339.1L914.6 338.1L914.6 337.2L914.6 336.2L914.6 335.2L914.5 334.3L914.5 333.4L914.5 332.4L914.5 331.5L914.5 330.5L914.5 329.6L914.5 328.7L914.6 327.7L914.6 326.8L914.6 325.8L914.7 324.9L914.7 324L914.8 323L914.8 322.1L914.8 321.1L914.9 320.2L914.9 319.2L914.9 318.3L914.9 317.3L914.9 316.4L914.9 315.4L914.9 314.5L914.9 313.5L914.9 312.6L914.9 311.6L914.9 310.7L914.8 309.7L914.8 308.8L914.7 307.8L914.7 306.9L914.6 305.9L914.5 305L914.5 304.1L914.4 303.1L914.4 302.2L914.3 301.2L914.2 300.2L914.1 299.2L914 298.1L913.9 297L913.8 295.9L913.8 294.9L913.7 293.9L913.6 293.1L913.6 292.4L913.5 291.8A0.3 0.3 0 0 1 913 291.8L913 292.4L913 293.1L913 294L913 294.9L912.9 295.9L912.9 297L912.9 298.1L912.9 299.2L912.8 300.3L912.8 301.3L912.8 302.2L912.8 303.2L912.8 304.1L912.8 305.1L912.9 306L912.9 307L912.9 307.9L912.9 308.8L912.9 309.8L912.9 310.7L912.9 311.7L912.8 312.6L912.8 313.5L912.8 314.5L912.8 315.4L912.7 316.4L912.7 317.3L912.7 318.2L912.7 319.2L912.7 320.1L912.7 321.1L912.7 322L912.7 323L912.7 323.9L912.7 324.9L912.7 325.8L912.7 326.7L912.7 327.7L912.7 328.6L912.8 329.6L912.8 330.6L912.8 331.5L912.9 332.5L912.9 333.4L912.9 334.3L913 335.3L913 336.2L913 337.2L913 338.1L913 339L912.9 340L912.9 341.1L912.9 342.1L912.9 343.2L912.9 344.3L912.9 345.4L913 346.3L912.9 347.2L912.8 347.9L912.6 348.5A0.7 0.7 0 0 1 913.9 348.5Z" class="ik-r"/><path d="M918.9 300.7L918.8 300.4L918.7 299.9L918.4 299.5L918.1 299L917.8 298.5L917.4 298L917.2 297.4L916.9 296.8L916.7 296.3L916.4 295.8L916.2 295.3L915.9 294.8L915.6 294.3L915.3 293.8L915 293.4L914.7 292.9L914.3 292.5L914 292.2L913.8 291.9L913.6 291.7A0.3 0.3 0 0 1 913 291.9L913.1 292.2L913.2 292.6L913.3 293.1L913.4 293.6L913.5 294.1L913.7 294.6L913.9 295.2L914.2 295.7L914.4 296.2L914.7 296.7L915 297.2L915.4 297.7L915.7 298.2L916.1 298.8L916.4 299.3L916.7 299.9L917 300.4L917.2 300.8L917.6 301.1L917.8 301.3A0.6 0.6 0 0 1 918.9 300.7Z" class="ik-r"/><path d="M912.8 291.5L912.7 291.8L912.4 292L912.1 292.4L911.8 292.8L911.5 293.2L911.2 293.7L910.9 294.1L910.5 294.6L910.2 295.1L909.9 295.6L909.6 296.1L909.3 296.7L909 297.3L908.7 298L908.4 298.6L908.1 299.2L908 299.9L907.9 300.5L907.8 301L907.7 301.3A0.3 0.3 0 0 1 908.3 301.6L908.5 301.3L908.9 301L909.3 300.6L909.8 300.1L910.1 299.5L910.5 298.9L910.8 298.3L911.1 297.7L911.4 297.1L911.7 296.6L911.9 296.1L912.2 295.6L912.4 295.1L912.7 294.5L912.9 294L913.2 293.6L913.4 293.1L913.5 292.7L913.6 292.3L913.8 292.1A0.6 0.6 0 0 1 912.8 291.5Z" class="ik-r"/><text x="984.7" y="430.4" font-family="Caveat,cursive" font-weight="600" font-size="25.2" class="ik-a">piston</text><text x="984.7" y="501.8" font-family="Caveat,cursive" font-weight="600" font-size="25.2" class="ik-a">gas: p, V, T</text><text x="890.2" y="632" font-family="Caveat,cursive" font-weight="600" font-size="25.2" class="ik-r">Q in</text><text x="923.8" y="308.6" font-family="Caveat,cursive" font-weight="600" font-size="25.2" class="ik-r">W out</text><text x="823" y="390.5" font-family="Caveat,cursive" font-weight="600" font-size="21" class="ik-m">system</text></svg></div>
+<div class="mv on-cover" style="{{ coverStyle }}"><div style="position:absolute;inset:0;background:#E8772E;overflow:hidden">
+<div style="position:absolute;inset:0;background:radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,rgba(255,255,255,.018) 1px 3px)"></div>
+<div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:9.3px;background:linear-gradient(90deg,#B4531A,rgba(0,0,0,0))"></div>
+<div style="position:absolute;inset-inline-end:16.1px;top:0;bottom:0;width:4.3px;background:#B4531A;opacity:.55"></div>
+<div style="position:absolute;inset-inline-start:21.1px;inset-inline-end:32.2px;top:32.8px;padding:5.6px 7.4px;background:#FBF8F1;border-radius:2.5px;box-shadow:0 .5px 1px rgba(0,0,0,.2)">
+<div class="hand" style="font-size:16.1px;line-height:1;color:#1B2547;font-weight:600;white-space:nowrap">Lecture 14</div>
+<div class="hand" style="font-size:11.8px;line-height:1.1;color:#59607A;white-space:nowrap">Physics 201</div></div></div></div></div>
+<sc-if value="{{ chrome }}" hint-placeholder-val="{{ false }}"><div class="anim-fade" style="position:absolute;inset:0;z-index:20;pointer-events:none"><div style="pointer-events:auto"><div class="glass title-pill" style="position:absolute;inset-inline-start:16px;top:28px;max-width:520px;z-index:20">
+<a href="iPad-Library.dc.html" class="gbtn" aria-label="{{ _tr.k3 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-dir"><path d="M15 5l-7 7 7 7"/></svg></a>
+<button class="gbtn" onClick="{{ noop }}" aria-label="{{ _tr.k4 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-dir"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5zM9.5 5.5v13M5 9h2M5 12h2"/></svg></button>
+<div class="tp-text"><span class="tp-title"><bdi>Lecture 14 — Thermodynamics</bdi></span><span class="tp-sub"><bdi>Physics 201</bdi> · {{ _tr.k5 }}</span></div></div><div style="position:absolute;inset-inline-end:16px;top:28px;display:flex;gap:12px;align-items:center;z-index:20"><div class="glass" style="height:52px;display:flex;align-items:center;padding:0 4px;"><button class="gbtn" aria-label="{{ _tr.k6 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-dir"><path d="M9 7L4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12"/></svg></button><button class="gbtn" aria-label="{{ _tr.k7 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-dir"><path d="M15 7l4.5 4.5L15 16M19 11.5H9.5a5 5 0 0 0 0 10H12"/></svg></button></div><div class="glass" style="height:52px;display:flex;align-items:center;padding:0 4px;"><button class="gbtn" aria-label="{{ _tr.k8 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8v11M8 7.5l4-4 4 4M7 10.5H5.5v9.5h13v-9.5H17"/></svg></button><button class="gbtn" aria-label="{{ _tr.k9 }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div></div></div></sc-if>
+<label class="glass" style="position:absolute;inset-inline-start:954px;top:752px;height:44px;display:flex;align-items:center;gap:10px;padding-block:0 0;padding-inline:16px 8px;z-index:200;font:600 13px Inter,system-ui,sans-serif;cursor:pointer" for="rm">{{ _tr.k10 }}<input id="rm" type="checkbox" class="switch" checked="{{ rmOn }}" onChange="{{ flipRm }}" style="transform:scale(.8)"></label>
+<div class="glass" style="position:absolute;inset-inline-start:24px;bottom:24px;height:52px;display:flex;align-items:center;gap:12px;padding-block:0 0;padding-inline:18px 6px;z-index:200">
+<span style="display:flex;flex-direction:column;line-height:1.15"><span style="font:600 14px Inter,system-ui,sans-serif;letter-spacing:-.2px">{{ _tr.k11 }}</span><span class="sec" style="font:500 11.5px Inter,system-ui,sans-serif">{{ _tr.k12 }}</span></span>
+<button class="btn btn-filled btn-s" onClick="{{ replayAll }}" aria-label="Replay Open notebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11V9.5a3 3 0 0 1 3-3h12M16.5 3.5l3 3-3 3M19.5 13v1.5a3 3 0 0 1-3 3h-12M7.5 20.5l-3-3 3-3"/></svg>{{ _tr.k13 }}</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"language":{"editor":"enum","options":["EN","NL","AR","Pseudo"],"default":"EN"},"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = {"theme":null,"run":true,"s":0};
+    this._ROWS = [["Tue 9 Dec","di 9 dec","الثلاثاء 9 ديسمبر"],["14 notebooks and PDFs","14 notitieboeken en PDF's","14 دفترًا وملف PDF"],["Edited 9:41","","عُدّل 9:41"],["Back","Terug","رجوع"],["Pages, bookmarks, outline and layers","Pagina's, bladwijzers, overzicht en lagen","الصفحات والإشارات والمخطط والطبقات"],["page 1 of 12","","الصفحة 1 من 12"],["Undo","Herstel","تراجع"],["Redo","Opnieuw","إعادة"],["Share","Deel","مشاركة"],["More","Meer","المزيد"],["Reduce Motion","Verminder beweging","تقليل الحركة"],["Open notebook","Notitieboek openen","فتح دفتر"],["The cover grows into the page, 560 ms","De omslag groeit uit tot de pagina, 560 ms","يكبر الغلاف ليصبح الصفحة، 560 م.ث"],["Replay","Speel opnieuw af","إعادة التشغيل"]]; this._LROWS = [["Listen is off. Turn it on again in Settings, AI","Luisteren is uit. Zet het weer aan in Instellingen, AI","الاستماع متوقف. شغّله من الإعدادات، الذكاء الاصطناعي"]]; this._GROWS = [["wd1:Mon","","ن"],["wd1:Tue","","ث"],["wd1:Wed","","ر"],["wd1:Thu","","خ"],["wd1:Fri","","ج"],["wd1:Sat","","س"],["wd1:Sun","","ح"],["Today","","اليوم"],["Yesterday","","أمس"],["Tomorrow","","غدًا"],["This week","","هذا الأسبوع"],["Later","","لاحقًا"],["Earlier this week","","في وقت سابق من هذا الأسبوع"],["Synced","","متزامن"],["up to date","","محدّث"],["Up to date","","محدّث"],["Syncing","","جارٍ المزامنة"],["Offline","","غير متصل"],["Practice","","تدريب"],["Note","","ملاحظة"],["Notebook","","دفتر"],["Web note","","ملاحظة ويب"],["AI draft","","مسودة ذكاء اصطناعي"],["Deck","","المجموعة"],["Recording","","تسجيل"],["Scan","","مسح ضوئي"],["Whiteboard","","سبورة"],["Slides","","عرض تقديمي"],["Database view","","عرض قاعدة بيانات"],["Sample","","عيّنة"],["Finished","","مكتمل"],["handwriting","","خط اليد"],["Handwriting","","الكتابة اليدوية"],["Highlighted","","تم التمييز"],["Underlined","","سُطّر"],["Struck through","","شُطب"],["Note added","","أُضيفت ملاحظة"],["Bookmark removed","","أزيلت العلامة المرجعية"],["Filters","","المرشحات"],["Matched a likely reading","","تطابق مع قراءة مرجّحة"],["All libraries","","كل المكتبات"],["Background","","الخلفية"],["On this iPad","","على هذا الـ iPad"],["On this iPhone","","على هذا الـ iPhone"],["Slide breaks","","فواصل الشرائح"],["Blue-black","","أزرق داكن"],["Live math on for this page","","الرياضيات الحية مفعّلة لهذه الصفحة"],["Live math on for the whole notebook","","الرياضيات الحية مفعّلة للدفتر كله"],["PDF","","‏‏PDF"],["n11:cards due","","بطاقة مستحقة"]]; this._FITS = [];
+    const rv = this.renderVals, dm = this.componentDidMount, du = this.componentDidUpdate;
+    this.renderVals = () => { this._moPre(); const v = this._i18n(rv.call(this)); v._fit = this._fitVals(); return v; };
+    this.componentDidMount = (...a) => { if (dm) dm.apply(this, a); this._fitSoon(); this._bidiSoon(); this._mo(); };
+    this.componentDidUpdate = (...a) => { if (du) du.apply(this, a); this._fitSoon(); this._bidiSoon(); this._mo(); }; }
+
+  themeName() { return this.state.theme || (this.props.dark ? 'dark' : 'light'); }
+  set(patch) { this.setState(patch); }
+  on(patch) { return () => this.setState(typeof patch === 'function' ? patch(this.state) : patch); }
+  toggle(key) { return () => this.setState({ [key]: !this.state[key] }); }
+  // play([[ms, patch], ...]): timed state changes from now; cancels a running sequence first.
+  play(steps) { this.stop(); this._seq = steps.map(([ms, patch]) => setTimeout(() => this.setState(typeof patch === 'function' ? patch(this.state) : patch), ms)); }
+  stop() { (this._seq || []).forEach(clearTimeout); this._seq = []; if (this._tick) { clearInterval(this._tick); this._tick = null; } }
+  componentWillUnmount() { this.stop(); }
+  replay(key) { const k = key || 'run'; this.setState({ [k]: false }); setTimeout(() => this.setState({ [k]: true }), 40); }
+  // AI switches (core AiSwitch): the aiFeatures tweak is the master switch; listenOff is AiSwitch Listen.
+  _tell(m) { if (this.say) this.say(m); else if (this.toastShow) this.toastShow(m); }
+  aiShown() { return this.props.aiFeatures !== false && !this.state.aiOff; }
+  baseVals() {
+    const t = this.themeName(); const ai = this.aiShown();
+    return {
+      aiShow: ai, aiHidden: !ai, listenShow: ai && !this.state.listenOff,
+      listenTurnOff: () => { clearInterval(this._lt); this.setState({ listenOff: true, listen: false, lplay: false, ov: null, sheet: null, menu: null }); this._tell('Listen is off. Turn it on again in Settings, AI'); },
+      themeName: t, isDark: t === 'dark', isLight: t !== 'dark',
+      motionAttr: this.state.reduceMotion ? 'reduced' : 'full',
+      rtAttr: this.state.reduceTransparency ? 'on' : 'off',
+      contrastAttr: this.state.moreContrast ? 'more' : 'normal',
+      pagesAttr: this.state.pagesLight ? 'light' : 'auto',
+    };
+  }
+
+  // ---- languages (kit/i18n.js) ----
+  langId() { const l = this.props.language || 'EN'; return l === 'NL' || l === 'AR' || l === 'Pseudo' ? l : 'EN'; }
+  _pseudo(s) { const M = {"a":"á","b":"ƀ","c":"ç","d":"ð","e":"é","f":"ƒ","g":"ĝ","h":"ĥ","i":"î","j":"ĵ","k":"ķ","l":"ļ","m":"ɱ","n":"ñ","o":"ö","p":"þ","q":"ǫ","r":"ŕ","s":"š","t":"ţ","u":"û","v":"ṽ","w":"ŵ","x":"ẋ","y":"ý","z":"ž","A":"Å","B":"Ɓ","C":"Ç","D":"Ð","E":"É","F":"Ƒ","G":"Ĝ","H":"Ĥ","I":"Î","J":"Ĵ","K":"Ķ","L":"Ļ","M":"Ṁ","N":"Ñ","O":"Ö","P":"Þ","Q":"Ǫ","R":"Ŕ","S":"Š","T":"Ţ","U":"Û","V":"Ṽ","W":"Ŵ","X":"Ẋ","Y":"Ý","Z":"Ž"}; const a = s.replace(/[A-Za-z]/g, c => M[c] || c); const pad = Math.max(1, Math.round(s.length * 0.4)); const letters = a.replace(/[^\p{L}]/gu, '') || 'x'; let p = ''; while (p.length < pad) p += letters; return '[' + a + ' ' + p.slice(0, pad) + ']'; }
+  // Text built in logic with values: _tf('{0} of {1} pages', a, b) looks the template row up like markup templates do.
+  _tf(s, ...a) { const l = this.langId(); let t = this._trFor(l).map.get(s); if (t === undefined && l === 'AR') { const g = (this._GROWS || []).find(r => r[0] === s); if (g && g[2]) t = g[2]; } const x = t === undefined ? (l === 'Pseudo' ? this._pseudo(s) : s) : t;
+    if (l === 'AR' && t !== undefined) return this._arFill(x, n => a[n]);
+    const out = x.replace(/\{(\d+)\}/g, (m, n) => a[+n] == null ? '' : String(a[+n])); if (l === 'AR' && t === undefined) { const c = this._arCompose(out, this._trFor(l).map); if (c) return c; } return out; }
+  _lx(row, l) { return l === 'NL' ? (row[1] || row[0]) : l === 'AR' ? (row[2] || row[0]) : l === 'Pseudo' ? this._pseudo(row[0]) : row[0]; }
+  // Arabic: values put into a translated line are isolated, numbers agree with their noun, and the line stays right to left
+  _arFill(t, vals) { const A = this._arLib(); return A.rtl(A.plural(t.replace(/\{(\d+)\}/g, (m, n) => { const x = vals(+n); return x == null ? '' : A.iso(String(x)); }))); }
+  _arCompose(s, map) { const g = this._gmap || (this._gmap = new Map((this._GROWS || []).map(r => [r[0], r[2]]))); this._cmp = this._cmp || new Map(); if (this._cmp.has(s)) return this._cmp.get(s);
+    const r = this._arLib().compose(s, x => { const a = map.get(x); if (a !== undefined && a !== x) return a; const b = g.get(x); return b ? b : null; }); this._cmp.set(s, r); return r; }
+  _trFor(l) {
+    this._trc = this._trc || {}; if (this._trc[l]) return this._trc[l];
+    const R = this._ROWS || [], L = this._LROWS || []; const tr = {}; const map = new Map();
+    const tp = [];
+    R.forEach((r, i) => { const t = this._lx(r, l); tr['k' + i] = t; if (r[3]) tp.push(['k' + i, t, r[3]]); else map.set(r[0], t); });
+    L.forEach(r => map.set(r[0], this._lx(r, l)));
+    return (this._trc[l] = { tr, map, tp });
+  }
+  _deepTr(v, map, d) {
+    if (typeof v === 'string') { const t = map.get(v); if (t !== undefined) return t; if (this._isAr) { const c = this._arCompose(v, map); if (c) return c; if (/[؀-ۿ]/.test(v) && this._arLib().firstStrong(v) === 'L') return '‏' + v; } return v; }
+    if (d > 5 || !v || typeof v !== 'object') return v;
+    if (Array.isArray(v)) { let ch = false; const o = v.map(x => { const y = this._deepTr(x, map, d + 1); if (y !== x) ch = true; return y; }); return ch ? o : v; }
+    if (v._noTr) return v; // user content in logic data (canvas text, connector labels): never translated
+    const pr = Object.getPrototypeOf(v); if (pr !== Object.prototype && pr !== null) return v;
+    let ch = false; const o = {}; for (const k in v) { const y = this._deepTr(v[k], map, d + 1); if (y !== v[k]) ch = true; o[k] = y; } return ch ? o : v;
+  }
+  _i18n(v) {
+    const l = this.langId(); const c = this._trFor(l);
+    this._isAr = l === 'AR';
+    const out = l === 'EN' ? v : this._deepTr(v, c.map, 0);
+    out._tr = c.tr;
+    if (c.tp.length) { const tr = Object.assign({}, c.tr); const get = p => p.split('.').reduce((o, k) => (o == null ? o : o[k]), out);
+      c.tp.forEach(([k, t, ps]) => { tr[k] = l === 'AR' && t !== this._ROWS[+k.slice(1)][0] ? this._arFill(t, n => { const x = get(ps[n]); return x == null ? x : this._deepTr(x, c.map, 6); }) : t.replace(/\{(\d+)\}/g, (a, n) => { const x = get(ps[+n]); return x == null ? '' : String(x); }); }); out._tr = tr; }
+    out.langAttr = l === 'AR' ? 'ar' : l === 'NL' ? 'nl' : l === 'Pseudo' ? 'en-XA' : 'en'; out.dirAttr = l === 'AR' ? 'rtl' : 'ltr';
+    // English content (PDF pages) keeps English hyphenation inside the Arabic interface; other languages keep the board's own
+    out.contentLang = l === 'AR' ? 'en' : out.langAttr;
+    out.isRtl = l === 'AR'; out.isLtr = l !== 'AR'; if (!out.appIconId) out.appIconId = 'arch';
+    return out;
+  }
+  // Right to left: a truncating line or snippet whose text is a Latin name or quote is laid out left to right
+  // (so it is cut at its end, not its start) and stays on the right edge; keyboard shortcuts read ⌘K.
+  _bidiSoon() { if (this.langId() !== 'AR' || typeof document === 'undefined') return; clearTimeout(this._bdT); this._bdT = setTimeout(() => this._bidiCheck(), 30); }
+  _bidiCheck() {
+    const root = this._bdRoot || (this._bdRoot = document.querySelector('.lm')); if (!root || root.getAttribute('dir') !== 'rtl') return;
+    const A = this._arLib(); const NO = '.page,.pageink,.epage,.espread,.pdf-pg,.pdf-page,.pdf-stage,.sl,.sc-page,.ink-surface,.no-mirror,svg,[class*="md-"],textarea,input';
+    root.querySelectorAll('*').forEach(el => {
+      if (el.children.length > 8 || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
+      const t = el.textContent; const ell = !!t && t.length < 700 && getComputedStyle(el).textOverflow === 'ellipsis'; const want = !!t && t.length < 700 && /[A-Za-z]/.test(t) && (ell || el.matches('.pl-snip,.pl-kbd,.us-key,kbd,.bidi-auto'));
+      const ltr = want && !el.closest(NO) && A.firstStrong(t.trim()) === 'L' && !/[؀-ۿ]/.test(t);
+      if (ltr) { if (el.getAttribute('data-bidi') !== 'ltr') el.setAttribute('data-bidi', 'ltr'); } else if (el.hasAttribute('data-bidi')) el.removeAttribute('data-bidi');
+      // one-line boxes in Arabic clip sideways only, so dots below the line (ي ج ب) and marks above are never cut
+      if (ell) { const cs = getComputedStyle(el); const one = cs.whiteSpace === 'nowrap'; if (one && !el.hasAttribute('data-tx')) el.setAttribute('data-tx', ''); if (one && /[؀-ۿ]/.test(t)) this._arCut(el); }
+    });
+  }
+  // An Arabic line that ends in a Latin name would lose the start of that name to the CSS ellipsis (the
+  // browser cuts visually, at the left edge). Cut it at its logical end instead, as UILabel does.
+  _arCut(el) {
+    const ends = (s) => { for (let i = s.length - 1; i >= 0; i--) { if (/[A-Za-z]/.test(s[i])) return 'L'; if (/[؀-ۿ]/.test(s[i])) return 'R'; } return ''; };
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, last = null; while ((n = tw.nextNode())) if (/\S/.test(n.data)) last = n;
+    if (!last) return; if (last._cut && last.data !== last._cut) last._full = null; const full = last._full || last.data;
+    if (last._full) last.data = full;
+    if (ends(el.textContent) !== 'L' || el.scrollWidth <= el.clientWidth + 1) return;
+    const pdi = full.endsWith('⁩') ? '⁩' : ''; let core = pdi ? full.slice(0, -1) : full;
+    while (core.length > 1 && el.scrollWidth > el.clientWidth + 1) { core = core.slice(0, -1).replace(/[\s·,—-]+$/, ''); last.data = core + '…' + pdi; }
+    last._full = full; last._cut = last.data;
+  }
+  // Long text: segmented controls that no longer fit fold into a pull-down; checked after each render.
+  _fitCheck() {
+    if (typeof document === 'undefined') return;
+    const root = this._fitRoot || (this._fitRoot = document.querySelector('.lm')); if (!root) return;
+    const next = {};
+    root.querySelectorAll('[data-fit]').forEach(w => { const id = w.getAttribute('data-fit'); const s = w.querySelector('.seg'); if (!s) return;
+      const need = [...s.children].reduce((t, b) => t + (b.scrollWidth || 0), 0) + 6; next[id] = need > w.clientWidth + 1; });
+    const cur = this.state.segFold || {}; const ch = Object.keys(next).some(k => !!cur[k] !== next[k]);
+    if (ch) this.setState({ segFold: Object.assign({}, cur, next) });
+  }
+  _fitVals() {
+    const f = this.state.segFold || {}; const o = this.state.segOpen || null; const vals = {};
+    const ids = this._FITS || [];
+    ids.forEach(id => { vals[id] = { fold: !!f[id], flat: !f[id], cls: f[id] ? 'seg-fold' : '', open: o === id,
+      toggle: () => this.setState({ segOpen: this.state.segOpen === id ? null : id }), close: () => this.setState({ segOpen: null }) }; });
+    return vals;
+  }
+
+  _arLib() { return this.__arl || (this.__arl = (function () {
+var AR_L = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+var DAYS = { Mon: 'الإثنين', Tue: 'الثلاثاء', Wed: 'الأربعاء', Thu: 'الخميس', Fri: 'الجمعة', Sat: 'السبت', Sun: 'الأحد',
+  Monday: 'الإثنين', Tuesday: 'الثلاثاء', Wednesday: 'الأربعاء', Thursday: 'الخميس', Friday: 'الجمعة', Saturday: 'السبت', Sunday: 'الأحد' };
+var MONTHS = { Jan: 'يناير', Feb: 'فبراير', Mar: 'مارس', Apr: 'أبريل', May: 'مايو', Jun: 'يونيو', Jul: 'يوليو', Aug: 'أغسطس', Sep: 'سبتمبر', Oct: 'أكتوبر', Nov: 'نوفمبر', Dec: 'ديسمبر',
+  January: 'يناير', February: 'فبراير', March: 'مارس', April: 'أبريل', June: 'يونيو', July: 'يوليو', August: 'أغسطس', September: 'سبتمبر', October: 'أكتوبر', November: 'نوفمبر', December: 'ديسمبر' };
+var REL = { Today: 'اليوم', today: 'اليوم', Yesterday: 'أمس', yesterday: 'أمس', Tomorrow: 'غدًا', tomorrow: 'غدًا', Now: 'الآن', now: 'الآن' };
+// forms: one, two (nominative), two (after a preposition), 3 to 10, 11 to 99
+var NOUNS = {
+  card: ['بطاقة', 'بطاقتان', 'بطاقتين', 'بطاقات', 'بطاقة'], note: ['ملاحظة', 'ملاحظتان', 'ملاحظتين', 'ملاحظات', 'ملاحظة'],
+  page: ['صفحة', 'صفحتان', 'صفحتين', 'صفحات', 'صفحة'], item: ['عنصر', 'عنصران', 'عنصرين', 'عناصر', 'عنصرًا'],
+  folder: ['مجلد', 'مجلدان', 'مجلدين', 'مجلدات', 'مجلدًا'], day: ['يوم', 'يومان', 'يومين', 'أيام', 'يومًا'],
+  minute: ['دقيقة', 'دقيقتان', 'دقيقتين', 'دقائق', 'دقيقة'], hour: ['ساعة', 'ساعتان', 'ساعتين', 'ساعات', 'ساعة'],
+  device: ['جهاز', 'جهازان', 'جهازين', 'أجهزة', 'جهازًا'], word: ['كلمة', 'كلمتان', 'كلمتين', 'كلمات', 'كلمة'],
+  change: ['تغيير', 'تغييران', 'تغييرين', 'تغييرات', 'تغييرًا'], result: ['نتيجة', 'نتيجتان', 'نتيجتين', 'نتائج', 'نتيجة'],
+  answer: ['إجابة', 'إجابتان', 'إجابتين', 'إجابات', 'إجابة'], slide: ['شريحة', 'شريحتان', 'شريحتين', 'شرائح', 'شريحة'],
+  deck: ['مجموعة', 'مجموعتان', 'مجموعتين', 'مجموعات', 'مجموعة'], person: ['شخص', 'شخصان', 'شخصين', 'أشخاص', 'شخصًا'],
+  recording: ['تسجيل', 'تسجيلان', 'تسجيلين', 'تسجيلات', 'تسجيلًا'], task: ['مهمة', 'مهمتان', 'مهمتين', 'مهام', 'مهمة'],
+  file: ['ملف', 'ملفان', 'ملفين', 'ملفات', 'ملفًا'], highlight: ['تمييز', 'تمييزان', 'تمييزين', 'تمييزات', 'تمييزًا'],
+  request: ['طلب', 'طلبان', 'طلبين', 'طلبات', 'طلبًا'], week: ['أسبوع', 'أسبوعان', 'أسبوعين', 'أسابيع', 'أسبوعًا'],
+  book: ['كتاب', 'كتابان', 'كتابين', 'كتب', 'كتابًا'], notebook: ['دفتر', 'دفتران', 'دفترين', 'دفاتر', 'دفترًا'],
+  tab: ['علامة تبويب', 'علامتا تبويب', 'علامتي تبويب', 'علامات تبويب', 'علامة تبويب'], session: ['جلسة', 'جلستان', 'جلستين', 'جلسات', 'جلسة'],
+  paper: ['ورقة', 'ورقتان', 'ورقتين', 'أوراق', 'ورقة'], question: ['سؤال', 'سؤالان', 'سؤالين', 'أسئلة', 'سؤالًا'],
+  month: ['شهر', 'شهران', 'شهرين', 'أشهر', 'شهرًا'], reply: ['رد', 'ردان', 'ردين', 'ردود', 'ردًا']
+};
+var EN_N = { card: 'card', cards: 'card', note: 'note', notes: 'note', page: 'page', pages: 'page', item: 'item', items: 'item', folder: 'folder', folders: 'folder',
+  day: 'day', days: 'day', device: 'device', devices: 'device', word: 'word', words: 'word', change: 'change', changes: 'change', result: 'result', results: 'result',
+  answer: 'answer', answers: 'answer', slide: 'slide', slides: 'slide', deck: 'deck', decks: 'deck', person: 'person', people: 'person', recording: 'recording', recordings: 'recording',
+  task: 'task', tasks: 'task', file: 'file', files: 'file', highlight: 'highlight', highlights: 'highlight', request: 'request', requests: 'request', week: 'week', weeks: 'week',
+  book: 'book', books: 'book', notebook: 'notebook', notebooks: 'notebook', tab: 'tab', tabs: 'tab', session: 'session', sessions: 'session', paper: 'paper', papers: 'paper',
+  question: 'question', questions: 'question', month: 'month', months: 'month', reply: 'reply', replies: 'reply' };
+var PREP = /(?:^|\s)(?:قبل|منذ|بعد|في|من|خلال|لمدة|نحو|آخر|كل|إلى|حتى)\s*$/;
+function arNum(n, key, before, shown) {
+  var f = NOUNS[key]; var d = shown || String(n); if (!f) return d;
+  if (n === 1) return d + '\u00a0' + f[0];
+  if (n === 2) return PREP.test(before || '') ? f[2] : f[1];
+  var m = n % 100;
+  if (m >= 3 && m <= 10) return d + '\u00a0' + f[3];
+  if (m >= 11 && m <= 99) return d + '\u00a0' + f[4];
+  return d + '\u00a0' + f[0];
+}
+var FORM_KEY = null, FORM_RE = null;
+function formIndex() {
+  if (FORM_RE) return;
+  FORM_KEY = {}; var all = [];
+  Object.keys(NOUNS).forEach(function (k) { NOUNS[k].forEach(function (w) { if (!FORM_KEY[w]) { FORM_KEY[w] = k; all.push(w); } }); });
+  all.sort(function (a, b) { return b.length - a.length; });
+  FORM_RE = new RegExp('(^|[^\\d.,:/])(\\d[\\d,٬]*)(\\s+)(' + all.join('|') + ')(?![\\u0621-\\u064A])', 'g');
+}
+// numbers and their nouns agree; "91 %" loses its space
+function plural(s) {
+  if (typeof s !== 'string' || !/\d/.test(s) || !AR_L.test(s)) return s;
+  formIndex();
+  s = s.replace(FORM_RE, function (all, pre, num, sp, w, off, str) {
+    var n = parseInt(num.replace(/[,٬]/g, ''), 10); if (!isFinite(n)) return all;
+    return pre + arNum(n, FORM_KEY[w], str.slice(Math.max(0, off - 12), off + pre.length), num);
+  });
+  return s.replace(/(\d) %/g, '$1%');
+}
+function firstStrong(s) {
+  var depth = 0;
+  for (var i = 0; i < s.length; i++) { var c = s[i];
+    if (c === '⁦' || c === '⁧' || c === '⁨') { depth++; continue; } if (c === '⁩') { if (depth) depth--; continue; } if (depth) continue;
+    if (c === '‏' || AR_L.test(c)) return 'R'; if (/[A-Za-zÀ-ɏ]/.test(c)) return 'L'; }
+  return null;
+}
+// right-to-left paragraph even when the line starts with a name
+function rtl(s) { return firstStrong(s) === 'L' ? '‏' + s : s; }
+function iso(s) { return /[A-Za-z]/.test(s) ? '⁨' + s + '⁩' : s; }
+function quote(s) { var m = /^[“"](.*)[”"]$/.exec(s); return m ? '«' + iso(m[1]) + '»' : iso(s); }
+var D = 'Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday';
+var M = 'January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
+var RX = [
+  [new RegExp('^(?:(' + D + ') )?(\\d{1,2}) (' + M + ')(?: (\\d{4}))?$'), function (m) { return (m[1] ? DAYS[m[1]] + ' ' : '') + m[2] + ' ' + MONTHS[m[3]] + (m[4] ? ' ' + m[4] : ''); }],
+  [new RegExp('^(' + D + ') (\\d{1,2}) (' + M + ')$'), function (m) { return DAYS[m[1]] + ' ' + m[2] + ' ' + MONTHS[m[3]]; }],
+  [new RegExp('^(' + M + ') (\\d{4})$'), function (m) { return MONTHS[m[1]] + ' ' + m[2]; }],
+  [new RegExp('^(' + D + '|Today|Yesterday|Tomorrow|today|yesterday) (\\d{1,2}[:.]\\d{2})$'), function (m) { return (DAYS[m[1]] || REL[m[1]]) + ' ' + m[2]; }],
+  [new RegExp('^(' + D + ')$'), function (m) { return DAYS[m[1]]; }],
+  [/^(Today|Yesterday|Tomorrow|today|yesterday|tomorrow|Now|now)$/, function (m) { return REL[m[1]]; }],
+  [/^(\d[\d,]*) ([a-z]+)$/, function (m) { var k = EN_N[m[2]]; return k ? arNum(parseInt(m[1].replace(/,/g, ''), 10), k, '', m[1]) : null; }],
+  [/^(\d+) min$/, function (m) { return m[1] + ' د'; }],
+  [/^(\d+) min ago$/, function (m) { return 'قبل ' + m[1] + ' د'; }],
+  [/^About (\d+) min left$/, function (m) { return 'بقي نحو ' + m[1] + ' د'; }],
+  [/^(\d+) open$/, function (m) { return m[1] + ' مفتوحة'; }],
+  [/^(\d+) of (\d+)$/, function (m) { return m[1] + ' من ' + m[2]; }],
+  [/^(\d+) of (\d+) ([a-z]+)$/, function (m) { var k = EN_N[m[3]]; return k ? m[1] + ' من ' + arNum(+m[2], k, 'من') : null; }],
+  [/^[Pp]age (\d+|[ivxlc]+)$/, function (m) { return 'الصفحة ' + m[1]; }],
+  [/^[Pp]age (\d+) of (\d+)$/, function (m) { return 'الصفحة ' + m[1] + ' من ' + m[2]; }],
+  [/^(\d+) highlights? since yesterday$/, function (m) { return arNum(+m[1], 'highlight', '') + ' منذ أمس'; }],
+  [/^Now (\d+ ?%)$/, function (m) { return 'الآن ' + m[1].replace(' ', ''); }],
+  [/^(\d+(?:\.\d+)?) mm$/, function (m) { return m[1] + ' مم'; }],
+  [/^depth (\d+)$/, function (m) { return 'العمق ' + m[1]; }],
+  [/^Block (\d+) of (\d+)$/, function (m) { return 'الجولة ' + m[1] + ' من ' + m[2]; }],
+  [/^long break after (\d+)$/, function (m) { return 'استراحة طويلة بعد ' + m[1]; }],
+  [/^Sending (\d+) changes?$/, function (m) { return 'جارٍ إرسال ' + arNum(+m[1], 'change', ''); }],
+  [/^(\d+) changes? waiting$/, function (m) { return arNum(+m[1], 'change', '') + ' بالانتظار'; }],
+  [/^Bookmark added on page (\d+)$/, function (m) { return 'أُضيفت علامة مرجعية في الصفحة ' + m[1]; }],
+  [/^Copied with a link to page (\d+)$/, function (m) { return 'نُسخ مع رابط إلى الصفحة ' + m[1]; }],
+  [/^Next: (.+)$/, function (m) { return 'التالي: ' + iso(m[1]); }],
+  [/^Dictation: (.+)$/, function (m) { return 'الإملاء: ' + quote(m[1]); }],
+  [/^Handwritten in (.+)$/, function (m) { return 'بخط اليد في ' + iso(m[1]); }],
+  [/^read as (.+)$/, function (m) { return 'قُرئت ' + quote(m[1]); }],
+  [/^(.+) said$/, function (m) { return 'قال ' + iso(m[1]); }],
+  [/^in (.+)$/, function (m) { return 'في ' + iso(m[1]); }]
+];
+function seg(p, lookup) {
+  var t = lookup(p); if (t != null) return t;
+  var m = /^Due (.+)$/.exec(p); if (m) { var d = seg(m[1], lookup); return d == null ? null : 'التسليم ' + d; }
+  m = /^Edited (.+)$/.exec(p); if (m) { var e = seg(m[1], lookup); return 'عُدّل ' + (e == null ? m[1] : e); }
+  for (var i = 0; i < RX.length; i++) { if (!RX[i][1]) continue; var x = RX[i][0].exec(p); if (x) { var r = RX[i][1](x); if (r != null) return r; } }
+  return null;
+}
+// Returns the Arabic line, or null when nothing in it is interface text.
+function compose(s, lookup) {
+  if (typeof s !== 'string' || !/[A-Za-z]{2}/.test(s) || AR_L.test(s) || s.length > 160 || /[<{]/.test(s)) return null;
+  var parts = s.split(' · '); var hit = false;
+  var out = parts.map(function (p) {
+    var lead = /^\s*/.exec(p)[0], trail = /\s*$/.exec(p)[0], core = p.trim();
+    if (!core) return p;
+    var t = seg(core, lookup); if (t != null) { hit = true; return lead + t + trail; }
+    if (/^[“"].*[”"]$/.test(core)) return lead + quote(core) + trail;
+    return lead + iso(core) + trail;
+  });
+  if (!hit) return null;
+  return rtl(plural(out.join(' · ')));
+}
+// Build-time variant: the segments, so markup can hold one hole per translated part.
+function segments(s, lookup) {
+  if (typeof s !== 'string' || !/[A-Za-z]{2}/.test(s) || AR_L.test(s) || s.length > 160) return null;
+  var parts = s.split(' · '); var hit = false;
+  var out = parts.map(function (p) { var core = p.trim(); if (!core) return { lit: p };
+    var t = seg(core, lookup); if (t != null) { hit = true; return { en: core, ar: plural(t), lead: /^\s*/.exec(p)[0], trail: /\s*$/.exec(p)[0] }; }
+    return /[A-Za-z]/.test(core) ? { lat: p } : { lit: p }; });
+  return hit ? out : null;
+}
+
+; return { plural: plural, compose: compose, rtl: rtl, iso: iso, firstStrong: firstStrong }; })()); }
+
+
+get MO_PILLS() { return '.seg,.tabbar,.pl-chips,[data-pill]'; }
+get MO_VIEWS() { return '.mo-view,[data-mo-view]'; }
+get MO_SRC() { return '[data-ct],.tile-cell'; }
+_moRoot() { return typeof document === 'undefined' ? null : document.querySelector('.lm'); }
+_moOff(r) { return r.getAttribute('data-motion') === 'reduced' || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+_moDir(r) { return r.getAttribute('dir') === 'rtl' ? -1 : 1; }
+_moNum(v) { const t = String(v).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)); const m = t.match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; }
+_moBox(el, c) { const a = el.getBoundingClientRect(), b = c.getBoundingClientRect(); const k = c.offsetWidth ? b.width / c.offsetWidth : 1; return { x: (a.left - b.left) / k, y: (a.top - b.top) / k, w: a.width / k, h: a.height / k }; }
+_moFrom(sel) { const el = typeof document === 'undefined' ? null : document.querySelector(sel); if (el) this._moTap = { t: Date.now(), back: false, edge: false, src: el.getBoundingClientRect(), rad: getComputedStyle(el).borderRadius }; }
+_moPre() {
+const r = this._moRoot(); if (!r) return;
+if (!this._moBound) { this._moBound = true; r.addEventListener('pointerdown', (e) => this._moDown(e), true); }
+const key = this.themeName ? this.themeName() : '';
+if (this._moTheme && key !== this._moTheme && !this._moOff(r)) { r.classList.add('mo-theming'); clearTimeout(this._moThT); this._moThT = setTimeout(() => r.classList.remove('mo-theming'), 460); }
+this._moTheme = key;
+}
+_moDown(e) {
+const t = e.target; if (!t || !t.closest) return;
+const view = t.closest(this.MO_VIEWS) || t.closest('.lm-screen'); const src = t.closest(this.MO_SRC);
+this._moTap = { t: Date.now(), src: src && view && view.contains(src) ? src.getBoundingClientRect() : null, rad: src ? getComputedStyle(src).borderRadius : '0px' };
+}
+_moGhost(c, cur, a, b) {
+cur.animate([{ top: (a.y - b.y) + 'px', left: (a.x - b.x) + 'px', right: ((b.x + b.w) - (a.x + a.w)) + 'px', bottom: ((b.y + b.h) - (a.y + a.h)) + 'px' }, { top: '0px', left: '0px', right: '0px', bottom: '0px' }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::before' });
+}
+_mo() {
+const r = this._moRoot(); if (!r) return; const off = this._moOff(r); const d = this._moDir(r);
+const seen = this._moSeen || (this._moSeen = new WeakMap()); const first = !this._moReady; this._moReady = true;
+const fade = (el, out) => el.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: out ? 'forwards' : 'none' });
+r.querySelectorAll('[data-roll]').forEach((el) => { const v = el.textContent; const p = seen.get(el); seen.set(el, v); if (first || p == null || p === v) return;
+if (off) { fade(el); return; }
+if (el.getAttribute('data-roll') === 'swap') { el.animate([{ transform: 'translateY(10px)', filter: 'blur(4px)', opacity: 0 }, { transform: 'none', filter: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }); return; }
+const up = this._moNum(v) >= this._moNum(p) ? 1 : -1;
+el.animate([{ transform: 'translateY(' + (up * 42) + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' }); });
+r.querySelectorAll(this.MO_PILLS).forEach((c) => { const on = Array.prototype.filter.call(c.children, (x) => x.classList.contains('on'));
+const cur = on.length === 1 ? on[0] : null; const prev = seen.get(c); const box = cur ? this._moBox(cur, c) : null; seen.set(c, cur ? { el: cur, box } : null);
+if (first || off || !cur || !prev || prev.el === cur || !prev.el.isConnected) return; this._moGhost(c, cur, prev.box, box); });
+r.querySelectorAll('[data-deck]').forEach((el) => { const k = el.getAttribute('data-deck'); const p = seen.get(el); seen.set(el, k); if (first || p == null || p === k) return;
+if (off) { fade(el); return; }
+el.animate([{ transform: 'translateY(6px) scale(.97)', opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); });
+const tp = this._moTap; let used = false;
+if (this._moFlow) r.querySelectorAll('[data-mo-pin]').forEach((el) => { if (!el.classList.contains('mo-oldv')) this._moUnpin(el); });
+r.querySelectorAll(this.MO_VIEWS).forEach((v) => { if (seen.has(v)) return; seen.set(v, 1); if (first || v.classList.contains('mo-oldv')) return;
+const o = r.querySelector('.mo-oldv'); const recent = tp && Date.now() - tp.t < 1500; used = used || !!recent; const back = o && o.classList.contains('back');
+if (o && this._moFlow && (o.hasAttribute('data-mo-pin') || getComputedStyle(o).position === 'static')) { this._moFlow(v, o, back ? 'back' : o.classList.contains('swap') ? 'swap' : recent && tp.src ? 'ct' : 'push', d, off, recent ? tp : null); return; }
+if (off) { fade(v); if (o) fade(o, true); return; }
+const z = (el, n) => { el.style.zIndex = n; };
+if (back) { o.animate([{ transform: 'none' }, { transform: 'translateX(' + (d * 100) + '%)' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+v.animate([{ transform: 'translateX(' + (-d * 30) + '%)', filter: 'brightness(.94)' }, { transform: 'none', filter: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); return; }
+if (recent && tp.src && (o || v.hasAttribute('data-mo-view'))) { const vr = v.getBoundingClientRect(); const k = v.offsetWidth ? vr.width / v.offsetWidth : 1; const s = tp.src;
+const ins = [s.top - vr.top, vr.right - s.right, vr.bottom - s.bottom, s.left - vr.left].map((n) => Math.max(0, n / k).toFixed(1) + 'px').join(' ');
+z(v, 2); const a = v.animate([{ clipPath: 'inset(' + ins + ' round ' + tp.rad + ')', opacity: 0 }, { opacity: 1, offset: 0.3 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.22,1,.36,1)' }); a.onfinish = () => z(v, '');
+if (o) o.animate([{ filter: 'none' }, { filter: 'brightness(.9)' }], { duration: 560, fill: 'forwards' }); return; }
+if (!o) { v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; }
+o.animate([{ transform: 'none', filter: 'none' }, { transform: 'translateX(' + (-d * 30) + '%)', filter: 'brightness(.94)' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+z(v, 2); const a = v.animate([{ transform: 'translateX(' + (d * 100) + '%)', boxShadow: '0 0 0 rgba(0,0,0,0)' }, { transform: 'none', boxShadow: '-8px 0 24px rgba(0,0,0,.08)', offset: 0.9 }, { transform: 'none', boxShadow: '0 0 0 rgba(0,0,0,0)' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); a.onfinish = () => z(v, ''); });
+if (used) this._moTap = null;
+}
+_moPin(o, v) { if (o.hasAttribute('data-mo-pin')) return; const w = o.offsetWidth; o.setAttribute('data-mo-pin', ''); Object.assign(o.style, { position: 'absolute', boxSizing: 'border-box', width: w + 'px', margin: '0px' }); o.style.top = v.offsetTop + 'px'; o.style.left = v.offsetLeft + 'px'; }
+_moUnpin(el) { el.removeAttribute('data-mo-pin'); el.getAnimations().forEach((a) => a.cancel()); ['position', 'boxSizing', 'width', 'margin', 'top', 'left', 'background', 'zIndex'].forEach((k) => { el.style[k] = ''; }); }
+_moBg(el) { for (let p = el.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (c && c !== 'transparent' && !c.endsWith(', 0)')) return c; } return ''; }
+_moFlow(v, o, mode, d, off, tp) {
+this._moPin(o, v);
+if (off) { o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
+if (mode === 'swap') { o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }); v.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; }
+const bg = this._moBg(v); const keep = (el, z) => { el.style.background = bg; el.style.zIndex = z; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; };
+const done = (a, el) => { a.onfinish = () => { el.style.background = ''; el.style.zIndex = ''; if (!el.hasAttribute('data-mo-pin')) el.style.position = ''; }; };
+const T = 420;
+if (mode === 'back') { keep(o, 3); keep(v, 1); o.animate([{ transform: 'none' }, { transform: 'translateX(' + (d * 100) + '%)' }], { duration: T, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+done(v.animate([{ transform: 'translateX(' + (-d * 30) + '%)', filter: 'brightness(.94)' }, { transform: 'none', filter: 'none' }], { duration: T, easing: 'cubic-bezier(.22,1,.36,1)' }), v); return; }
+keep(o, 0); keep(v, 2);
+if (mode === 'ct' && tp && tp.src) { const vr = v.getBoundingClientRect(); const k = v.offsetWidth ? vr.width / v.offsetWidth : 1; const s = tp.src;
+const ins = [s.top - vr.top, vr.right - s.right, vr.bottom - s.bottom, s.left - vr.left].map((n) => Math.max(0, n / k).toFixed(1) + 'px').join(' ');
+done(v.animate([{ clipPath: 'inset(' + ins + ' round ' + tp.rad + ')', opacity: 0 }, { opacity: 1, offset: 0.3 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.22,1,.36,1)' }), v);
+o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560, fill: 'forwards' }); return; }
+o.animate([{ transform: 'none', filter: 'none', opacity: 1 }, { transform: 'translateX(' + (-d * 30) + '%)', filter: 'brightness(.94)', opacity: 0 }], { duration: T, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+done(v.animate([{ transform: 'translateX(' + (d * 100) + '%)' }, { transform: 'none' }], { duration: T, easing: 'cubic-bezier(.22,1,.36,1)' }), v);
+}
+
+  _fitSoon() { if (!this._FITS.length) return; clearTimeout(this._fitT); this._fitT = setTimeout(() => this._fitCheck(), 40); }
+
+
+
+  componentDidMount() { this.go(); }
+  go() { this.setState({ s: 0 }); this.play([[350, { s: 1 }], [1000, { s: 2 }]]); }
+  
+  vals() { const s = this.state.s; const st = this.state; return Object.assign({ replayAll: () => this.go() }, {
+    gridOp: s ? 0 : 1, chrome: s >= 2, noop: () => {},
+    // Arabic: the grid mirrors, so the book starts from the mirrored tile and its cover hinges on the other edge
+    bookStyle: s ? 'left:0;top:0;width:1180px;height:820px;border-radius:0' : 'left:' + (this.langId() === 'AR' ? 1180 - 304 - 124 : 304) + 'px;top:200px;width:124px;height:164px;border-radius:7px',
+    pageStyle: s ? 'transform:scale(1)' : 'transform:scale(0.1051,0.2000)',
+    coverStyle: s ? 'transform:scale(9.516,5.000) perspective(900px) rotateY(' + (this.langId() === 'AR' ? 70 : -70) + 'deg);opacity:0' : 'transform:none;opacity:1',
+    rmOn: !!st.reduceMotion, flipRm: this.toggle('reduceMotion') }); }
+
+  renderVals() { const b = this.baseVals(); return Object.assign(b, this.vals ? this.vals(b) : {}); }
+}
+</script>
+</body>
+</html>
