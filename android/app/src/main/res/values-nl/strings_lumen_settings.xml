@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_settings_app_lock">App-vergrendeling</string>
+    <string name="lumen_settings_right_away">Meteen</string>
+    <string name="lumen_settings_minutes">%1$d min</string>
+    <string name="lumen_settings_automatic">Automatisch</string>
+    <string name="lumen_settings_warm_paper">Warme papierlook</string>
+    <string name="lumen_settings_warm_paper_detail">Crèmekleurige interface en pagina\'s in Licht.</string>
+    <string name="lumen_settings_quick_note">Snelle notitie</string>
+    <string name="lumen_settings_developer">Ontwikkelaar</string>
+    <string name="lumen_settings_developer_footer">Zet het nieuwe ontwerp per onderdeel aan, alleen op dit apparaat. Extra plekken blijven verborgen onder de Lumen-schil tot je ze aanzet.</string>
+    <string name="lumen_settings_all_on">Elk Lumen-onderdeel staat aan voor deze start (lumen.all). Extra plekken heeft een eigen schakelaar.</string>
+    <string name="lumen_area_shell">Lumen-schil</string>
+    <string name="lumen_area_first_run">Eerste start</string>
+    <string name="lumen_area_library">Bibliotheek</string>
+    <string name="lumen_area_today">Vandaag</string>
+    <string name="lumen_area_search">Zoeken</string>
+    <string name="lumen_area_markdown">Markdown-notities</string>
+    <string name="lumen_area_settings">Instellingen</string>
+    <string name="lumen_area_notebook">Notitieboek</string>
+    <string name="lumen_area_pdf">PDF</string>
+    <string name="lumen_area_extra_places">Extra plekken</string>
+    <string name="lumen_area_extra_places_detail">Studie, Taken, Spraaknotities, Tags en de andere plekken buiten de eerste release.</string>
+</resources>

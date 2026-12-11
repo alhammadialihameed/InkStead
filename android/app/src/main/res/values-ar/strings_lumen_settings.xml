@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_settings_app_lock">قفل التطبيق</string>
+    <string name="lumen_settings_right_away">فورًا</string>
+    <string name="lumen_settings_minutes">%1$d د</string>
+    <string name="lumen_settings_automatic">تلقائي</string>
+    <string name="lumen_settings_warm_paper">مظهر الورق الدافئ</string>
+    <string name="lumen_settings_warm_paper_detail">واجهة وصفحات بلون كريمي في الوضع الفاتح.</string>
+    <string name="lumen_settings_quick_note">ملاحظة سريعة</string>
+    <string name="lumen_settings_developer">المطوّر</string>
+    <string name="lumen_settings_developer_footer">يشغّل التصميم الجديد قسمًا بعد قسم، على هذا الجهاز فقط. تبقى الأماكن الإضافية مخفية تحت هيكل Lumen حتى تشغّلها.</string>
+    <string name="lumen_settings_all_on">كل أقسام Lumen مفعّلة في هذا التشغيل (lumen.all). للأماكن الإضافية مفتاحها الخاص.</string>
+    <string name="lumen_area_shell">هيكل Lumen</string>
+    <string name="lumen_area_first_run">التشغيل الأول</string>
+    <string name="lumen_area_library">المكتبة</string>
+    <string name="lumen_area_today">اليوم</string>
+    <string name="lumen_area_search">البحث</string>
+    <string name="lumen_area_markdown">ملاحظات Markdown</string>
+    <string name="lumen_area_settings">الإعدادات</string>
+    <string name="lumen_area_notebook">الدفتر</string>
+    <string name="lumen_area_pdf">PDF</string>
+    <string name="lumen_area_extra_places">أماكن إضافية</string>
+    <string name="lumen_area_extra_places_detail">الدراسة والمهام والملاحظات الصوتية والوسوم وبقية الأماكن خارج الإصدار الأول.</string>
+</resources>

@@ -290,7 +290,9 @@ fun AppLockGate() {
     ) {
         // Back leaves the app instead of closing the lock.
         BackHandler { activity.moveTaskToBack(true) }
-        AppLockScreen(onUnlock = ask)
+        // Lumen: Quick note on the cover, only where a capture is allowed while locked (the capture screen's own rule).
+        val quickNote = org.inkstead.app.lumen.settings.rememberLockQuickNote()
+        AppLockScreen(onUnlock = ask, onQuickNote = quickNote.takeIf { lock.capturesWhileLocked })
     }
 }
 
@@ -325,9 +327,16 @@ private fun hideFromRecents(activity: Activity, hide: Boolean) {
     }
 }
 
-/** "Inkstead is locked" and the button that asks again. */
+/**
+ * "Inkstead is locked" and the button that asks again. With Lumen Settings on (LumenArea.Settings) the Lumen cover,
+ * which shows [onQuickNote] as Quick note when given; the classic screen has no Quick note.
+ */
 @Composable
-fun AppLockScreen(onUnlock: () -> Unit) {
+fun AppLockScreen(onUnlock: () -> Unit, onQuickNote: (() -> Unit)? = null) {
+    if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.settings == true) {
+        org.inkstead.app.lumen.settings.LumenLockCover(onUnlock, onQuickNote)
+        return
+    }
     val ink = LocalInkColors.current
     val lockedTitle = stringResource(R.string.applock_locked_title)
     Box(
