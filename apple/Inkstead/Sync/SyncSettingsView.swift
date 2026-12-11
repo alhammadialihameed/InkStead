@@ -30,10 +30,14 @@ struct SyncSettingsView: View {
                 // ADR 0002: this device's keys are gone from the Keychain; the recovery code brings it back in.
                 List {
                     Section {
+                        if LumenSync.isOn {
+                            LumenSyncKeyMissingCard()
+                        } else {
                         InkBanner(.warning, title: "This device's sync keys are missing",
                                   message: "Your notes are here as files. To sync this library again, restore it with your recovery code.")
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("sync.keysMissing")
+                        }
                         NavigationLink {
                             RecoverLibraryView()
                         } label: {
@@ -41,7 +45,9 @@ struct SyncSettingsView: View {
                         }
                         .accessibilityIdentifier("sync.keysMissing.recover")
                     }
+                    .lumenSyncRow()
                 }
+                .lumenSyncCanvas()
             } else if info.isEnabled {
                 SyncOnPage(
                     info: info, devices: devices, isWorking: isWorking,
@@ -57,6 +63,7 @@ struct SyncSettingsView: View {
                 .id(restored)
             } else {
                 List { offSections }
+                    .lumenSyncCanvas()
             }
         }
         .navigationTitle(Text("Sync and devices"))
@@ -136,6 +143,7 @@ struct SyncSettingsView: View {
             .padding(.vertical, Tokens.Spacing.s2)
             }
         }
+        .lumenSyncRow()
         // design/sync.md: the ways to sync are on this page, as on Android and HarmonyOS.
         SyncMethodSections()
         Section {
@@ -164,6 +172,7 @@ struct SyncSettingsView: View {
         } header: {
             Text("I use Inkstead on another device")
         }
+        .lumenSyncRow()
     }
 
     // MARK: Actions

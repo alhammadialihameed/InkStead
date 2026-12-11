@@ -1,6 +1,102 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Does the other device show this code?" : {
+      "comment" : "Add a device on iPhone: asked over the six digits both devices show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل يعرض الجهاز الآخر هذا الرمز؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Does the other device show this code?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont het andere apparaat deze code?"
+          }
+        }
+      }
+    },
+    "Key missing" : {
+      "comment" : "The state of a device whose sync keys are gone (ADR 0002), as a small uppercase label over the card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المفتاح مفقود"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key missing"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleutel ontbreekt"
+          }
+        }
+      }
+    },
+    "Open Inkstead on the new device" : {
+      "comment" : "Add a device on iPhone: step 1. The new device can be a phone, tablet or Mac.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح Inkstead على الجهاز الجديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Inkstead on the new device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Inkstead op het nieuwe apparaat"
+          }
+        }
+      }
+    },
+    "Scan this code with your other device" : {
+      "comment" : "Add a device on iPhone: the heading over the steps. The other device can be a phone, tablet or Mac.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح هذا الرمز بجهازك الآخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan this code with your other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan deze code met je andere apparaat"
+          }
+        }
+      }
+    },
     "Sync and devices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20,6 +116,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisatie en apparaten"
+          }
+        }
+      }
+    },
+    "Waiting for a scan…" : {
+      "comment" : "Add a device: the second line under the countdown, while the QR code shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار المسح…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a scan…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op een scan…"
+          }
+        }
+      }
+    },
+    "Waiting for the words…" : {
+      "comment" : "Add a device: the second line under the countdown, while the six words show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار الكلمات…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the words…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op de woorden…"
           }
         }
       }
