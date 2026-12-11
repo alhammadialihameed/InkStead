@@ -78,7 +78,7 @@ public enum InkAccessibilityChoice {
     }
 }
 
-/// How an element moves (design/motion.md): its named animation, a crossfade in duration-short with Reduce Motion,
+/// How an element moves (design/motion.md): its named animation, the reduced-fade (160 ms) with Reduce Motion,
 /// nothing at all in e-ink mode.
 struct InkElementMotion {
     var reduced: Bool
@@ -95,9 +95,9 @@ struct InkElementMotion {
                   eink: environment.inkEInk)
     }
 
-    /// A change of state: the named animation, or the crossfade with Reduce Motion.
+    /// A change of state: the named animation, or the Reduce Motion fade.
     func change(_ named: Tokens.Motion.Named) -> Animation? {
-        eink ? nil : reduced ? Tokens.Motion.crossfade.animation : named.animation
+        eink ? nil : reduced ? Tokens.Motion.reducedFade.animation : named.animation
     }
 
     /// Movement only, such as a press scale: none with Reduce Motion or in e-ink mode.

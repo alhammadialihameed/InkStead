@@ -3,8 +3,18 @@
   "color": {
     "surface": {
       "$type": "color",
+      "$value": "#0b0c10",
+      "$description": "Background of library content, editors and the chrome of notes, PDFs and notebooks (Lumen bg). On Android the Material 3 surface.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#121318"
+        }
+      }
+    },
+    "surface-grouped": {
+      "$type": "color",
       "$value": "#08090c",
-      "$description": "App background behind lists, the sidebar and the canvas area."
+      "$description": "Grouped canvas behind cards: Today, Study, Settings and grouped lists (Lumen bg2, the Android canvas). Cards on it use `surface-raised`."
     },
     "surface-raised": {
       "$type": "color",
@@ -34,7 +44,12 @@
     "on-surface-muted": {
       "$type": "color",
       "$value": "#9ea1ab",
-      "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
+      "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#c6c6d0"
+        }
+      }
     },
     "on-surface-disabled": {
       "$type": "color",
@@ -54,12 +69,37 @@
     "accent-container": {
       "$type": "color",
       "$value": "#232e47",
-      "$description": "Background of the selected tool, the selected list row and the active tab."
+      "$description": "Background of the selected tool, the selected list row and the active tab.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#25356a"
+        }
+      }
     },
     "on-accent-container": {
       "$type": "color",
       "$value": "#dce3ff",
       "$description": "Text and icons on `accent-container`."
+    },
+    "accent-fill": {
+      "$type": "color",
+      "$value": "#2e66ff",
+      "$description": "Filled accent buttons and the selected navigation pill (Lumen tintFill, Android primary). Text on it uses `on-accent-fill`. `accent` stays the color of accent text, links and selection edges.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#5b8cff"
+        }
+      }
+    },
+    "on-accent-fill": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text and icons on an `accent-fill` fill.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#00133f"
+        }
+      }
     },
     "danger": {
       "$type": "color",

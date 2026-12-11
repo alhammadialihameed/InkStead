@@ -30,13 +30,24 @@
     "toolbar-height": {
       "$type": "dimension",
       "$value": "52px",
-      "$description": "Docked editor toolbar: 52pt on iPad and iPhone (Lumen bar), 56dp on Android and HarmonyOS.",
+      "$description": "Docked editor toolbar: 52pt on iPad (Lumen bar), 56dp on Android and HarmonyOS.",
       "$extensions": {
         "org.inkstead.platform": {
           "android": "56px",
           "harmony": "56px"
         }
       }
+    },
+    "toolbar-height-compact": {
+      "$type": "dimension",
+      "$value": "48px",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "56px",
+          "harmony": "56px"
+        }
+      },
+      "$description": "Docked editor toolbar in compact width: 48pt on iPhone (Lumen barPhone), 56dp on Android and HarmonyOS."
     },
     "tab-height": {
       "$type": "dimension",

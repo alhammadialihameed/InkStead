@@ -7,8 +7,10 @@ import XCTest
 /// with them (Design/Motion.swift), like the Android and HarmonyOS apps.
 final class MotionTests: XCTestCase {
     func testNamedAnimationsUseTheSpecsTokens() {
-        // Lumen: Reduce Motion turns every move into a 160 ms crossfade.
-        XCTAssertEqual(InkMotion.timing(Tokens.Motion.crossfade).0, Tokens.Motion.reducedCrossfade)
+        // Lumen: an ordinary crossfade is the fade (180 ms ease-out); Reduce Motion has its own 160 ms linear fade.
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.crossfade).0, Tokens.Motion.medium)
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.reducedFade).0, Tokens.Motion.reducedCrossfade)
+        XCTAssertEqual(InkMotion.timing(Tokens.Motion.toast).0, Tokens.Motion.toastRise)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.popover).0, Tokens.Motion.medium)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.pageTurn).0, Tokens.Motion.long)
         XCTAssertEqual(InkMotion.timing(Tokens.Motion.openNotebook).0, Tokens.Motion.extraLong)

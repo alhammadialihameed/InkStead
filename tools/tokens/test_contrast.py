@@ -14,12 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import generate as g  # noqa: E402
 
-SURFACES = ["surface", "surface-raised", "surface-sunken"]
+SURFACES = ["surface", "surface-grouped", "surface-raised", "surface-sunken"]
 
 # Text: foreground, background.
 TEXT = [
     *[(fg, bg) for fg in ("on-surface", "on-surface-muted", "accent", "danger", "warning", "success") for bg in SURFACES],
     ("on-accent", "accent"),
+    ("on-accent-fill", "accent-fill"),
     ("on-accent-container", "accent-container"),
     # Secondary text in a selected row or the active tab.
     ("on-surface-muted", "accent-container"),
@@ -32,7 +33,7 @@ TEXT = [
 
 # Icons, control borders and the focus ring: 3:1.
 NON_TEXT = [
-    *[(fg, bg) for fg in ("outline-strong", "focus-ring", "accent") for bg in SURFACES],
+    *[(fg, bg) for fg in ("outline-strong", "focus-ring", "accent", "accent-fill") for bg in SURFACES],
     ("accent", "accent-container"),
 ]
 
@@ -63,15 +64,16 @@ class Contrast(unittest.TestCase):
     def test_every_pair_in_every_theme(self):
         model = g.load_model(g.ROOT)
         failures = []
-        for theme in g.THEMES:
-            colors = dict(model.themes[theme])
+        # Every platform's own colors: Android has its Material 3 surfaces and primary roles.
+        for platform, theme in ((p, t) for p in g.PLATFORMS for t in g.THEMES):
+            colors = dict(g.theme_colors(model, theme, platform))
             text_min = 7.0 if theme in HIGH_CONTRAST else 4.5
             for pairs, minimum in ((TEXT, text_min), (NON_TEXT, 3.0)):
                 for fg, bg in pairs:
-                    self.assertEqual(colors[fg].a, 255, f"{theme} {fg} must be opaque")
+                    self.assertEqual(colors[fg].a, 255, f"{platform} {theme} {fg} must be opaque")
                     ratio = contrast(colors[fg], colors[bg])
                     if ratio < minimum:
-                        failures.append(f"{theme}: {fg} on {bg} is {ratio:.2f}:1, needs {minimum}:1")
+                        failures.append(f"{platform} {theme}: {fg} on {bg} is {ratio:.2f}:1, needs {minimum}:1")
         self.assertEqual(failures, [], "\n".join(failures))
 
 

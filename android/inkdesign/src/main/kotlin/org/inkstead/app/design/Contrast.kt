@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.lerp
  */
 fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     surface = surface,
+    surfaceGrouped = surfaceGrouped,
     surfaceRaised = surfaceRaised,
     surfaceSunken = surfaceSunken,
     outline = outlineStrong,
@@ -24,6 +25,8 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     onAccent = onAccent,
     accentContainer = accentContainer,
     onAccentContainer = onAccentContainer,
+    accentFill = accentFill,
+    onAccentFill = onAccentFill,
     danger = danger,
     onDanger = onDanger,
     dangerContainer = dangerContainer,

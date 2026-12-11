@@ -76,19 +76,27 @@ class RealTokens(unittest.TestCase):
         swift = self.files[g.SWIFT_OUT]
         kotlin = self.files[g.KOTLIN_OUT]
         arkts = self.files[g.ARKTS_OUT]
-        for theme, colors in self.model.themes.items():
-            for name, c in colors:
+        for theme in g.THEMES:
+            for (name, a), (_, k), (_, h) in zip(*(g.theme_colors(self.model, theme, p) for p in g.PLATFORMS)):
                 with self.subTest(theme=theme, name=name):
-                    self.assertIn(g.swift_color(c), swift)
-                    self.assertIn(f"{g.camel(name)} = {g.kotlin_color(c)}", kotlin)
-                    self.assertIn(f"{g.camel(name)}: '{g.arkts_color(c)}'", arkts)
+                    self.assertIn(g.swift_color(a), swift)
+                    self.assertIn(f"{g.camel(name)} = {g.kotlin_color(k)}", kotlin)
+                    self.assertIn(f"{g.camel(name)}: '{g.arkts_color(h)}'", arkts)
         for theme in g.THEMES:
             self.assertIn(f"static let {g.camel(theme)} = Color(", swift)
             self.assertIn(f"val {g.camel(theme)} = Colors(", kotlin)
             self.assertIn(f"export const {g.camel(theme)}: ThemeColors = {{", arkts)
 
+    def test_android_keeps_its_material_surfaces(self):
+        # Lumen on Android: the M3 surface and primary roles; Apple keeps the Lumen white surface and tint fill.
+        self.assertIn("surface: SwiftUI.Color(hex: 0xFFFFFF)", self.files[g.SWIFT_OUT])
+        self.assertIn("surface = Color(0xFFFBFAFF),", self.files[g.KOTLIN_OUT])
+        dark = dict(g.theme_colors(self.model, "dark", "apple")), dict(g.theme_colors(self.model, "dark", "android"))
+        self.assertEqual((dark[0]["accent-fill"].rgb, dark[1]["accent-fill"].rgb), (0x2E66FF, 0x5B8CFF))
+        self.assertEqual((dark[0]["on-accent-fill"].rgb, dark[1]["on-accent-fill"].rgb), (0xFFFFFF, 0x00133F))
+
     def test_known_values(self):
-        self.assertIn("surface: SwiftUI.Color(hex: 0xF2F2F7)", self.files[g.SWIFT_OUT])
+        self.assertIn("surface: SwiftUI.Color(hex: 0xFFFFFF)", self.files[g.SWIFT_OUT])
         self.assertIn("static let s4: CGFloat = 16", self.files[g.SWIFT_OUT])
         self.assertIn("static let medium: TimeInterval = 0.18", self.files[g.SWIFT_OUT])
         self.assertIn("val s4 = 16.dp", self.files[g.KOTLIN_OUT])
@@ -126,6 +134,10 @@ class RealTokens(unittest.TestCase):
         self.assertIn("static let sheet = Named.spring(springSmooth)", swift)
         self.assertIn("val sheet = Named(450, easeOut, easeOut, springSmooth)", kotlin)
         self.assertIn("static readonly scaleEnter: number = 0.94;", arkts)
+        # Ordinary crossfades are the Lumen fade; Reduce Motion has its own 160 ms linear fade.
+        self.assertIn("static let crossfade = Named.tween(duration: medium, curve: easeOut, exit: easeOut)", swift)
+        self.assertIn("static let reducedFade = Named.tween(duration: reducedCrossfade, curve: easeLinear, exit: easeLinear)", swift)
+        self.assertIn("val toast = Named(toastRise, easeOut, easeIn)", kotlin)
         self.assertIn("const val toastHold: Int = 4000", kotlin)
 
     def test_lumen_motion_tokens_reach_every_file(self):
@@ -135,9 +147,9 @@ class RealTokens(unittest.TestCase):
         self.assertEqual([n for n, _ in self.model.motion_tokens],
                          ["quick", "standard", "emphasized", "fade", "breathe"])
         self.assertIn("static let quick = Token(named: Named.spring(springQuick), loops: false, "
-                      "reduced: crossfade, eink: nil)", swift)
-        self.assertIn("val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, crossfade, null)", kotlin)
-        self.assertIn("val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, crossfade, null)", kotlin)
+                      "reduced: reducedFade, eink: nil)", swift)
+        self.assertIn("val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, reducedFade, null)", kotlin)
+        self.assertIn("val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, reducedFade, null)", kotlin)
         self.assertIn("static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut)", swift)
         self.assertIn("static let breathe = Token(named: Named.tween(duration: breathePeriod, curve: easeInOut, "
                       "exit: easeInOut), loops: true, reduced: nil, eink: nil)", swift)
@@ -238,6 +250,13 @@ class CheckMode(unittest.TestCase):
         code, text = self.edit_motion(change)
         self.assertEqual(code, 2)
         self.assertIn("animation.sheet", text)
+
+    def test_reduced_fade_must_stay_a_tween(self):
+        def change(motion):
+            motion["animation"]["reduced-fade"]["$value"] = {"spring": "smooth"}
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("reduced-fade", text)
 
     def test_crossfade_must_stay_a_tween(self):
         # Reduced motion turns every named animation into the crossfade.

@@ -28,7 +28,7 @@ python3 -m unittest discover -s tools/tokens
 
 ## What it generates
 
-Colors per theme, the pen palette (`ink.json`), spacing, radius, sizes, type sizes, line heights and weights, and motion durations, easing curves, springs, the popover scale and the named animations of `design/motion.md` (`motion.animation`: a duration, an easing and an optional exit easing, or a spring; `crossfade` must stay a tween because reduced motion uses it). Shadows and font families are not generated yet; they are CSS strings in the JSON and each platform needs its own form.
+Colors per theme, the pen palette (`ink.json`), spacing, radius, sizes, type sizes, line heights and weights, and motion durations, easing curves, springs, the popover scale and the named animations of `design/motion.md` (`motion.animation`: a duration, an easing and an optional exit easing, or a spring; `crossfade` and `reduced-fade` must stay tweens because reduced motion uses them; `motion.token` adds the Lumen tokens with their Reduce Motion and e-ink fallbacks). Colors and sizes may differ per platform through `$extensions` `org.inkstead.platform` (`apple`, `android`, `harmony`), such as Android's Material 3 surface. Shadows and font families are not generated yet; they are CSS strings in the JSON and each platform needs its own form.
 
 Names are camelCase versions of the JSON keys (`surface-raised` becomes `surfaceRaised`, `hc-light` becomes `hcLight`). Spacing keys are numbers on the 4pt grid, so they get an `s` prefix (`space.4` is `s4`, 16pt). Easings and springs get `ease` and `spring` prefixes because `in` is a keyword.
 

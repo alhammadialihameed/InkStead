@@ -7,6 +7,7 @@ public enum Tokens {
     /// Semantic colors for one theme. Every theme has the same fields.
     public struct Color: Sendable {
         public let surface: SwiftUI.Color
+        public let surfaceGrouped: SwiftUI.Color
         public let surfaceRaised: SwiftUI.Color
         public let surfaceSunken: SwiftUI.Color
         public let outline: SwiftUI.Color
@@ -18,6 +19,8 @@ public enum Tokens {
         public let onAccent: SwiftUI.Color
         public let accentContainer: SwiftUI.Color
         public let onAccentContainer: SwiftUI.Color
+        public let accentFill: SwiftUI.Color
+        public let onAccentFill: SwiftUI.Color
         public let danger: SwiftUI.Color
         public let onDanger: SwiftUI.Color
         public let dangerContainer: SwiftUI.Color
@@ -41,7 +44,8 @@ public enum Tokens {
     }
 
     public static let light = Color(
-        surface: SwiftUI.Color(hex: 0xF2F2F7),
+        surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF2F2F7),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xF2F2F7),
         outline: SwiftUI.Color(hex: 0xE6E7E8),
@@ -53,6 +57,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xEDF2FF),
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x1F5EFF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -76,7 +82,8 @@ public enum Tokens {
     )
 
     public static let dark = Color(
-        surface: SwiftUI.Color(hex: 0x08090C),
+        surface: SwiftUI.Color(hex: 0x0B0C10),
+        surfaceGrouped: SwiftUI.Color(hex: 0x08090C),
         surfaceRaised: SwiftUI.Color(hex: 0x17191F),
         surfaceSunken: SwiftUI.Color(hex: 0x22252D),
         outline: SwiftUI.Color(hex: 0x2C2E33),
@@ -88,6 +95,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0x00133F),
         accentContainer: SwiftUI.Color(hex: 0x232E47),
         onAccentContainer: SwiftUI.Color(hex: 0xDCE3FF),
+        accentFill: SwiftUI.Color(hex: 0x2E66FF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0xFF6961),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -111,7 +120,8 @@ public enum Tokens {
     )
 
     public static let paper = Color(
-        surface: SwiftUI.Color(hex: 0xF3EEE3),
+        surface: SwiftUI.Color(hex: 0xFBF8F1),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF3EEE3),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFDF8),
         surfaceSunken: SwiftUI.Color(hex: 0xF1ECE0),
         outline: SwiftUI.Color(hex: 0xE8E4DD),
@@ -123,6 +133,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xE6ECF9),
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x1F5EFF),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFCE9E6),
@@ -146,7 +158,8 @@ public enum Tokens {
     )
 
     public static let hcLight = Color(
-        surface: SwiftUI.Color(hex: 0xF2F2F7),
+        surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xF2F2F7),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xF2F2F7),
         outline: SwiftUI.Color(hex: 0x5A5B66),
@@ -158,6 +171,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xDCE3FF),
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
+        accentFill: SwiftUI.Color(hex: 0x0039B8),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0x9A000D),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -181,7 +196,8 @@ public enum Tokens {
     )
 
     public static let hcDark = Color(
-        surface: SwiftUI.Color(hex: 0x08090C),
+        surface: SwiftUI.Color(hex: 0x0B0C10),
+        surfaceGrouped: SwiftUI.Color(hex: 0x08090C),
         surfaceRaised: SwiftUI.Color(hex: 0x17191F),
         surfaceSunken: SwiftUI.Color(hex: 0x22252D),
         outline: SwiftUI.Color(hex: 0xA9A9B3),
@@ -193,6 +209,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0x000B2B),
         accentContainer: SwiftUI.Color(hex: 0x232E47),
         onAccentContainer: SwiftUI.Color(hex: 0xF0EFF7),
+        accentFill: SwiftUI.Color(hex: 0xB6C6FF),
+        onAccentFill: SwiftUI.Color(hex: 0x000B2B),
         danger: SwiftUI.Color(hex: 0xFFB4AB),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -217,6 +235,7 @@ public enum Tokens {
 
     public static let eink = Color(
         surface: SwiftUI.Color(hex: 0xFFFFFF),
+        surfaceGrouped: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xEBEBEB),
         outline: SwiftUI.Color(hex: 0x7A7A7A),
@@ -228,6 +247,8 @@ public enum Tokens {
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xE6E6E6),
         onAccentContainer: SwiftUI.Color(hex: 0x000000),
+        accentFill: SwiftUI.Color(hex: 0x000000),
+        onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0x000000),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFFFFFF),
@@ -319,6 +340,7 @@ public enum Tokens {
         public static let hitTargetEink: CGFloat = 56
         public static let toolButton: CGFloat = 44
         public static let toolbarHeight: CGFloat = 52
+        public static let toolbarHeightCompact: CGFloat = 48
         public static let tabHeight: CGFloat = 40
         public static let swatch: CGFloat = 28
         public static let sidebarWidth: CGFloat = 264
@@ -389,6 +411,7 @@ public enum Tokens {
         public static let short: TimeInterval = 0.12
         public static let medium: TimeInterval = 0.18
         public static let long: TimeInterval = 0.26
+        public static let toastRise: TimeInterval = 0.32
         public static let extraLong: TimeInterval = 0.56
         public static let stagger: TimeInterval = 0.04
         public static let toastHold: TimeInterval = 4.0
@@ -456,11 +479,12 @@ public enum Tokens {
 
         public static let select = Named.spring(springSnappy)
         public static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
-        public static let crossfade = Named.tween(duration: reducedCrossfade, curve: easeLinear, exit: easeLinear)
+        public static let crossfade = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        public static let reducedFade = Named.tween(duration: reducedCrossfade, curve: easeLinear, exit: easeLinear)
         public static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
         public static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
         public static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
-        public static let toast = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        public static let toast = Named.tween(duration: toastRise, curve: easeOut, exit: easeIn)
         public static let syncStatus = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
         public static let panel = Named.spring(springSmooth)
         public static let sheet = Named.spring(springSmooth)
@@ -494,10 +518,10 @@ public enum Tokens {
             }
         }
 
-        public static let quick = Token(named: Named.spring(springQuick), loops: false, reduced: crossfade, eink: nil)
-        public static let standard = Token(named: Named.spring(springStandard), loops: false, reduced: crossfade, eink: nil)
-        public static let emphasized = Token(named: Named.spring(springEmphasized), loops: false, reduced: crossfade, eink: nil)
-        public static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut), loops: false, reduced: crossfade, eink: nil)
+        public static let quick = Token(named: Named.spring(springQuick), loops: false, reduced: reducedFade, eink: nil)
+        public static let standard = Token(named: Named.spring(springStandard), loops: false, reduced: reducedFade, eink: nil)
+        public static let emphasized = Token(named: Named.spring(springEmphasized), loops: false, reduced: reducedFade, eink: nil)
+        public static let fade = Token(named: Named.tween(duration: medium, curve: easeOut, exit: easeOut), loops: false, reduced: reducedFade, eink: nil)
         public static let breathe = Token(named: Named.tween(duration: breathePeriod, curve: easeInOut, exit: easeInOut), loops: true, reduced: nil, eink: nil)
     }
 }

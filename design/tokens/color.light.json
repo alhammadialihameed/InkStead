@@ -3,8 +3,18 @@
   "color": {
     "surface": {
       "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Background of library content, editors and the chrome of notes, PDFs and notebooks (Lumen bg). On Android the Material 3 surface.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "#fbfaff"
+        }
+      }
+    },
+    "surface-grouped": {
+      "$type": "color",
       "$value": "#f2f2f7",
-      "$description": "App background behind lists, the sidebar and the canvas area."
+      "$description": "Grouped canvas behind cards: Today, Study, Settings and grouped lists (Lumen bg2, the Android canvas). Cards on it use `surface-raised`."
     },
     "surface-raised": {
       "$type": "color",
@@ -60,6 +70,16 @@
       "$type": "color",
       "$value": "#0a2a85",
       "$description": "Text and icons on `accent-container`."
+    },
+    "accent-fill": {
+      "$type": "color",
+      "$value": "#1f5eff",
+      "$description": "Filled accent buttons and the selected navigation pill (Lumen tintFill, Android primary). Text on it uses `on-accent-fill`. `accent` stays the color of accent text, links and selection edges."
+    },
+    "on-accent-fill": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text and icons on an `accent-fill` fill."
     },
     "danger": {
       "$type": "color",

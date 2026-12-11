@@ -22,6 +22,7 @@ object InkTokens {
     @Immutable
     class Colors(
         val surface: Color,
+        val surfaceGrouped: Color,
         val surfaceRaised: Color,
         val surfaceSunken: Color,
         val outline: Color,
@@ -33,6 +34,8 @@ object InkTokens {
         val onAccent: Color,
         val accentContainer: Color,
         val onAccentContainer: Color,
+        val accentFill: Color,
+        val onAccentFill: Color,
         val danger: Color,
         val onDanger: Color,
         val dangerContainer: Color,
@@ -56,7 +59,8 @@ object InkTokens {
     )
 
     val light = Colors(
-        surface = Color(0xFFF2F2F7),
+        surface = Color(0xFFFBFAFF),
+        surfaceGrouped = Color(0xFFF2F2F7),
         surfaceRaised = Color(0xFFFFFFFF),
         surfaceSunken = Color(0xFFF2F2F7),
         outline = Color(0xFFE6E7E8),
@@ -68,6 +72,8 @@ object InkTokens {
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFEDF2FF),
         onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF1F5EFF),
+        onAccentFill = Color(0xFFFFFFFF),
         danger = Color(0xFFD70015),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFBE6E8),
@@ -91,18 +97,21 @@ object InkTokens {
     )
 
     val dark = Colors(
-        surface = Color(0xFF08090C),
+        surface = Color(0xFF121318),
+        surfaceGrouped = Color(0xFF08090C),
         surfaceRaised = Color(0xFF17191F),
         surfaceSunken = Color(0xFF22252D),
         outline = Color(0xFF2C2E33),
         outlineStrong = Color(0xFF7C7F89),
         onSurface = Color(0xFFF4F5F8),
-        onSurfaceMuted = Color(0xFF9EA1AB),
+        onSurfaceMuted = Color(0xFFC6C6D0),
         onSurfaceDisabled = Color(0xFF6C6F79),
         accent = Color(0xFF7DA3FF),
         onAccent = Color(0xFF00133F),
-        accentContainer = Color(0xFF232E47),
+        accentContainer = Color(0xFF25356A),
         onAccentContainer = Color(0xFFDCE3FF),
+        accentFill = Color(0xFF5B8CFF),
+        onAccentFill = Color(0xFF00133F),
         danger = Color(0xFFFF6961),
         onDanger = Color(0xFF690005),
         dangerContainer = Color(0xFF3C262A),
@@ -126,7 +135,8 @@ object InkTokens {
     )
 
     val paper = Colors(
-        surface = Color(0xFFF3EEE3),
+        surface = Color(0xFFFBF7EE),
+        surfaceGrouped = Color(0xFFF3EEE3),
         surfaceRaised = Color(0xFFFFFDF8),
         surfaceSunken = Color(0xFFF1ECE0),
         outline = Color(0xFFE8E4DD),
@@ -138,6 +148,8 @@ object InkTokens {
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFE6ECF9),
         onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF1F5EFF),
+        onAccentFill = Color(0xFFFFFFFF),
         danger = Color(0xFFD70015),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFCE9E6),
@@ -161,7 +173,8 @@ object InkTokens {
     )
 
     val hcLight = Colors(
-        surface = Color(0xFFF2F2F7),
+        surface = Color(0xFFFFFFFF),
+        surfaceGrouped = Color(0xFFF2F2F7),
         surfaceRaised = Color(0xFFFFFFFF),
         surfaceSunken = Color(0xFFF2F2F7),
         outline = Color(0xFF5A5B66),
@@ -173,6 +186,8 @@ object InkTokens {
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFDCE3FF),
         onAccentContainer = Color(0xFF0A2A85),
+        accentFill = Color(0xFF0039B8),
+        onAccentFill = Color(0xFFFFFFFF),
         danger = Color(0xFF9A000D),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFBE6E8),
@@ -196,7 +211,8 @@ object InkTokens {
     )
 
     val hcDark = Colors(
-        surface = Color(0xFF08090C),
+        surface = Color(0xFF121318),
+        surfaceGrouped = Color(0xFF08090C),
         surfaceRaised = Color(0xFF17191F),
         surfaceSunken = Color(0xFF22252D),
         outline = Color(0xFFA9A9B3),
@@ -208,6 +224,8 @@ object InkTokens {
         onAccent = Color(0xFF000B2B),
         accentContainer = Color(0xFF232E47),
         onAccentContainer = Color(0xFFF0EFF7),
+        accentFill = Color(0xFFB6C6FF),
+        onAccentFill = Color(0xFF000B2B),
         danger = Color(0xFFFFB4AB),
         onDanger = Color(0xFF690005),
         dangerContainer = Color(0xFF3C262A),
@@ -232,6 +250,7 @@ object InkTokens {
 
     val eink = Colors(
         surface = Color(0xFFFFFFFF),
+        surfaceGrouped = Color(0xFFFFFFFF),
         surfaceRaised = Color(0xFFFFFFFF),
         surfaceSunken = Color(0xFFEBEBEB),
         outline = Color(0xFF7A7A7A),
@@ -243,6 +262,8 @@ object InkTokens {
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFE6E6E6),
         onAccentContainer = Color(0xFF000000),
+        accentFill = Color(0xFF000000),
+        onAccentFill = Color(0xFFFFFFFF),
         danger = Color(0xFF000000),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFFFFFF),
@@ -333,6 +354,7 @@ object InkTokens {
         val hitTargetEink = 56.dp
         val toolButton = 48.dp
         val toolbarHeight = 56.dp
+        val toolbarHeightCompact = 56.dp
         val tabHeight = 40.dp
         val swatch = 28.dp
         val sidebarWidth = 264.dp
@@ -401,6 +423,7 @@ object InkTokens {
         const val short: Int = 120
         const val medium: Int = 180
         const val long: Int = 260
+        const val toastRise: Int = 320
         const val extraLong: Int = 560
         const val stagger: Int = 40
         const val toastHold: Int = 4000
@@ -447,11 +470,12 @@ object InkTokens {
 
         val select = Named(300, easeOut, easeOut, springSnappy)
         val inkChange = Named(short, easeOut, easeOut)
-        val crossfade = Named(reducedCrossfade, easeLinear, easeLinear)
+        val crossfade = Named(medium, easeOut, easeOut)
+        val reducedFade = Named(reducedCrossfade, easeLinear, easeLinear)
         val popover = Named(medium, easeOut, easeIn)
         val disclosure = Named(medium, easeOut, easeOut)
         val bar = Named(medium, easeOut, easeIn)
-        val toast = Named(medium, easeOut, easeIn)
+        val toast = Named(toastRise, easeOut, easeIn)
         val syncStatus = Named(medium, easeOut, easeOut)
         val panel = Named(450, easeOut, easeOut, springSmooth)
         val sheet = Named(450, easeOut, easeOut, springSmooth)
@@ -483,10 +507,10 @@ object InkTokens {
                 infiniteRepeatable(tween(named.durationMillis, easing = named.easing), RepeatMode.Reverse)
         }
 
-        val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, crossfade, null)
-        val standard = Token(Named(238, easeOut, easeOut, springSpatialDefault), false, crossfade, null)
-        val emphasized = Token(Named(363, easeOut, easeOut, springSpatialSlow), false, crossfade, null)
-        val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, crossfade, null)
+        val quick = Token(Named(168, easeOut, easeOut, springSpatialFast), false, reducedFade, null)
+        val standard = Token(Named(238, easeOut, easeOut, springSpatialDefault), false, reducedFade, null)
+        val emphasized = Token(Named(363, easeOut, easeOut, springSpatialSlow), false, reducedFade, null)
+        val fade = Token(Named(157, easeOut, easeOut, springEffectsDefault), false, reducedFade, null)
         val breathe = Token(Named(breathePeriod, easeInOut, easeInOut), true, null, null)
     }
 }

@@ -16,6 +16,11 @@
         "$value": "260ms",
         "$description": "Toolbars collapsing, the pen tray docking, page turns (Lumen base)."
       },
+      "toast-rise": {
+        "$type": "duration",
+        "$value": "320ms",
+        "$description": "A toast rising in and a replaced toast stepping back (Lumen toast)."
+      },
       "extra-long": {
         "$type": "duration",
         "$value": "560ms",
@@ -34,7 +39,7 @@
       "reduced": {
         "$type": "duration",
         "$value": "0ms",
-        "$description": "E-ink mode: every duration is 0 and the final state shows at once. Reduce Motion is not 0; it uses animation.crossfade (duration.reduced-crossfade)."
+        "$description": "E-ink mode: every duration is 0 and the final state shows at once. Reduce Motion is not 0; it uses animation.reduced-fade."
       },
       "reduced-crossfade": {
         "$type": "duration",
@@ -204,7 +209,7 @@
       }
     },
     "animation": {
-      "$description": "The named animations of design/motion.md. A tween names a duration and an easing (and an exit easing for things that leave for good); a spring names a spring. With reduced motion every one of them becomes the crossfade, without movement or scale; in e-ink mode every duration is 0.",
+      "$description": "The named animations of design/motion.md. A tween names a duration and an easing (and an exit easing for things that leave for good); a spring names a spring. With reduced motion every one of them becomes reduced-fade, without movement or scale; in e-ink mode every duration is 0.",
       "select": {
         "$type": "animation",
         "$value": {
@@ -223,10 +228,18 @@
       "crossfade": {
         "$type": "animation",
         "$value": {
+          "duration": "medium",
+          "easing": "out"
+        },
+        "$description": "A change in place: one state fading into the next (the Lumen fade, 180ms ease-out)."
+      },
+      "reduced-fade": {
+        "$type": "animation",
+        "$value": {
           "duration": "reduced-crossfade",
           "easing": "linear"
         },
-        "$description": "A change in place: one state fading into the next. Reduced motion uses it for every named animation."
+        "$description": "The Reduce Motion replacement for every move: a 160ms linear fade without movement or scale (Lumen). Only for reduced motion; ordinary crossfades use crossfade."
       },
       "popover": {
         "$type": "animation",
@@ -257,7 +270,7 @@
       "toast": {
         "$type": "animation",
         "$value": {
-          "duration": "medium",
+          "duration": "toast-rise",
           "easing": "out",
           "exit": "in"
         },
@@ -362,7 +375,7 @@
       }
     },
     "token": {
-      "$description": "The Lumen motion tokens (quick, standard, emphasized, fade, breathe): the same names on every platform, with each platform's own values where the Lumen kit gives them (`android`). `reduced` is what Reduce Motion or Remove animations uses instead: a named animation, or `still` (a loop holds still). `eink` is `off`: no motion and no glow in e-ink mode. Content never uses a spring that overshoots.",
+      "$description": "The Lumen motion tokens (quick, standard, emphasized, fade, breathe): the same names on every platform, with each platform's own values where the Lumen kit gives them (`android`). `reduced` is what Reduce Motion or Remove animations uses instead: a named animation (reduced-fade), or `still` (a loop holds still). `eink` is `off`: no motion and no glow in e-ink mode. Content never uses a spring that overshoots.",
       "quick": {
         "$type": "motionToken",
         "$value": {
@@ -372,7 +385,7 @@
           "android": {
             "spring": "spatial-fast"
           },
-          "reduced": "crossfade",
+          "reduced": "reduced-fade",
           "eink": "off"
         },
         "$description": "Press states, chips, toggles, menus opening: controls only."
@@ -386,7 +399,7 @@
           "android": {
             "spring": "spatial-default"
           },
-          "reduced": "crossfade",
+          "reduced": "reduced-fade",
           "eink": "off"
         },
         "$description": "Sheets, the selection pill, list inserts, toasts, the pen tray settling."
@@ -400,7 +413,7 @@
           "android": {
             "spring": "spatial-slow"
           },
-          "reduced": "crossfade",
+          "reduced": "reduced-fade",
           "eink": "off"
         },
         "$description": "Opening a notebook or document from its tile (container transform, zoom)."
@@ -415,7 +428,7 @@
           "android": {
             "spring": "effects-default"
           },
-          "reduced": "crossfade",
+          "reduced": "reduced-fade",
           "eink": "off"
         },
         "$description": "Color, opacity and blur changes in place."

@@ -24,8 +24,12 @@ class MotionTest {
 
     @Test
     fun namedAnimationsUseTheSpecsTokens() {
-        // Lumen: Reduce Motion turns every move into a 160 ms crossfade.
-        assertEquals(Motion.reducedCrossfade, Motion.crossfade.durationMillis)
+        // Lumen: an ordinary crossfade is the fade (180 ms ease-out); Reduce Motion has its own 160 ms linear fade.
+        assertEquals(Motion.medium, Motion.crossfade.durationMillis)
+        assertEquals(Motion.easeOut, Motion.crossfade.easing)
+        assertEquals(Motion.reducedCrossfade, Motion.reducedFade.durationMillis)
+        assertEquals(Motion.easeLinear, Motion.reducedFade.easing)
+        assertEquals(Motion.toastRise, Motion.toast.durationMillis)
         assertEquals(Motion.medium, Motion.popover.durationMillis)
         assertEquals(Motion.easeIn, Motion.popover.exitEasing)
         assertEquals(Motion.easeIn, Motion.toast.exitEasing)
@@ -50,7 +54,7 @@ class MotionTest {
         assertEquals(Motion.springSpatialSlow, Motion.emphasized.named.spring)
         assertEquals(Motion.springEffectsDefault, Motion.fade.named.spring)
         for (token in listOf(Motion.quick, Motion.standard, Motion.emphasized, Motion.fade)) {
-            assertEquals(Motion.crossfade, token.forMode(reduced = true, eink = false))
+            assertEquals(Motion.reducedFade, token.forMode(reduced = true, eink = false))
             assertNull(token.forMode(reduced = false, eink = true))
         }
         // The breathe loop: 3.8 s forward and back, held still with Reduce Motion, gone in e-ink mode.

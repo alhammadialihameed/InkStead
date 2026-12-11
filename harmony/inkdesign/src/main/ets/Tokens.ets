@@ -8,6 +8,7 @@
 /** Semantic colors for one theme. Every theme has the same fields. */
 export interface ThemeColors {
   surface: string;
+  surfaceGrouped: string;
   surfaceRaised: string;
   surfaceSunken: string;
   outline: string;
@@ -19,6 +20,8 @@ export interface ThemeColors {
   onAccent: string;
   accentContainer: string;
   onAccentContainer: string;
+  accentFill: string;
+  onAccentFill: string;
   danger: string;
   onDanger: string;
   dangerContainer: string;
@@ -42,7 +45,8 @@ export interface ThemeColors {
 }
 
 export const light: ThemeColors = {
-  surface: '#F2F2F7',
+  surface: '#FFFFFF',
+  surfaceGrouped: '#F2F2F7',
   surfaceRaised: '#FFFFFF',
   surfaceSunken: '#F2F2F7',
   outline: '#E6E7E8',
@@ -54,6 +58,8 @@ export const light: ThemeColors = {
   onAccent: '#FFFFFF',
   accentContainer: '#EDF2FF',
   onAccentContainer: '#0A2A85',
+  accentFill: '#1F5EFF',
+  onAccentFill: '#FFFFFF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -77,7 +83,8 @@ export const light: ThemeColors = {
 };
 
 export const dark: ThemeColors = {
-  surface: '#08090C',
+  surface: '#0B0C10',
+  surfaceGrouped: '#08090C',
   surfaceRaised: '#17191F',
   surfaceSunken: '#22252D',
   outline: '#2C2E33',
@@ -89,6 +96,8 @@ export const dark: ThemeColors = {
   onAccent: '#00133F',
   accentContainer: '#232E47',
   onAccentContainer: '#DCE3FF',
+  accentFill: '#2E66FF',
+  onAccentFill: '#FFFFFF',
   danger: '#FF6961',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -112,7 +121,8 @@ export const dark: ThemeColors = {
 };
 
 export const paper: ThemeColors = {
-  surface: '#F3EEE3',
+  surface: '#FBF8F1',
+  surfaceGrouped: '#F3EEE3',
   surfaceRaised: '#FFFDF8',
   surfaceSunken: '#F1ECE0',
   outline: '#E8E4DD',
@@ -124,6 +134,8 @@ export const paper: ThemeColors = {
   onAccent: '#FFFFFF',
   accentContainer: '#E6ECF9',
   onAccentContainer: '#0A2A85',
+  accentFill: '#1F5EFF',
+  onAccentFill: '#FFFFFF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FCE9E6',
@@ -147,7 +159,8 @@ export const paper: ThemeColors = {
 };
 
 export const hcLight: ThemeColors = {
-  surface: '#F2F2F7',
+  surface: '#FFFFFF',
+  surfaceGrouped: '#F2F2F7',
   surfaceRaised: '#FFFFFF',
   surfaceSunken: '#F2F2F7',
   outline: '#5A5B66',
@@ -159,6 +172,8 @@ export const hcLight: ThemeColors = {
   onAccent: '#FFFFFF',
   accentContainer: '#DCE3FF',
   onAccentContainer: '#0A2A85',
+  accentFill: '#0039B8',
+  onAccentFill: '#FFFFFF',
   danger: '#9A000D',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -182,7 +197,8 @@ export const hcLight: ThemeColors = {
 };
 
 export const hcDark: ThemeColors = {
-  surface: '#08090C',
+  surface: '#0B0C10',
+  surfaceGrouped: '#08090C',
   surfaceRaised: '#17191F',
   surfaceSunken: '#22252D',
   outline: '#A9A9B3',
@@ -194,6 +210,8 @@ export const hcDark: ThemeColors = {
   onAccent: '#000B2B',
   accentContainer: '#232E47',
   onAccentContainer: '#F0EFF7',
+  accentFill: '#B6C6FF',
+  onAccentFill: '#000B2B',
   danger: '#FFB4AB',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -218,6 +236,7 @@ export const hcDark: ThemeColors = {
 
 export const eink: ThemeColors = {
   surface: '#FFFFFF',
+  surfaceGrouped: '#FFFFFF',
   surfaceRaised: '#FFFFFF',
   surfaceSunken: '#EBEBEB',
   outline: '#7A7A7A',
@@ -229,6 +248,8 @@ export const eink: ThemeColors = {
   onAccent: '#FFFFFF',
   accentContainer: '#E6E6E6',
   onAccentContainer: '#000000',
+  accentFill: '#000000',
+  onAccentFill: '#FFFFFF',
   danger: '#000000',
   onDanger: '#FFFFFF',
   dangerContainer: '#FFFFFF',
@@ -321,6 +342,7 @@ export class Size {
   static readonly hitTargetEink: number = 56;
   static readonly toolButton: number = 48;
   static readonly toolbarHeight: number = 56;
+  static readonly toolbarHeightCompact: number = 56;
   static readonly tabHeight: number = 40;
   static readonly swatch: number = 28;
   static readonly sidebarWidth: number = 264;
@@ -425,6 +447,7 @@ export class Motion {
   static readonly short: number = 120;
   static readonly medium: number = 180;
   static readonly long: number = 260;
+  static readonly toastRise: number = 320;
   static readonly extraLong: number = 560;
   static readonly stagger: number = 40;
   static readonly toastHold: number = 4000;
@@ -450,11 +473,12 @@ export class Motion {
   static readonly scaleEnter: number = 0.94;
   static readonly select: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.78 } };
   static readonly inkChange: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
-  static readonly crossfade: MotionNamed = { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly crossfade: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly reducedFade: MotionNamed = { duration: 160, curve: { x1: 0, y1: 0, x2: 1, y2: 1 }, exit: { x1: 0, y1: 0, x2: 1, y2: 1 }, spring: undefined };
   static readonly popover: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
   static readonly disclosure: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
   static readonly bar: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
-  static readonly toast: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly toast: MotionNamed = { duration: 320, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 1, y2: 1 }, spring: undefined };
   static readonly syncStatus: MotionNamed = { duration: 180, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: undefined };
   static readonly panel: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
   static readonly sheet: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, exit: { x1: 0.2, y1: 0.8, x2: 0.2, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };

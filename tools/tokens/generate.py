@@ -112,6 +112,8 @@ class TypeStyle:
 class Model:
     # theme -> [(name, color)], names in source order, same for every theme
     themes: dict[str, list[tuple[str, Rgba]]] = field(default_factory=dict)
+    # platform -> theme -> color name -> value, from a color's $extensions (PLATFORM_KEY)
+    color_overrides: dict[str, dict[str, dict[str, Rgba]]] = field(default_factory=dict)
     ink: list[tuple[str, Rgba]] = field(default_factory=list)
     space: list[tuple[str, float]] = field(default_factory=list)
     radius: list[tuple[str, float]] = field(default_factory=list)
@@ -209,6 +211,12 @@ def platform_overrides(group: dict, where: str) -> dict[str, dict[str, float]]:
     return out
 
 
+def theme_colors(model: Model, theme: str, platform: str) -> list[tuple[str, Rgba]]:
+    """One theme's colors with this platform's own values, such as Android's Material 3 surface."""
+    own = model.color_overrides.get(platform, {}).get(theme, {})
+    return [(n, own.get(n, c)) for n, c in model.themes[theme]]
+
+
 def sizes(model: Model, platform: str) -> list[tuple[str, float]]:
     """The size tokens with this platform's own values."""
     own = model.size_overrides.get(platform, {})
@@ -245,6 +253,14 @@ def load_model(root: Path) -> Model:
             (name, parse_color(v, f"{path.name}:{name}"))
             for name, v in tokens_of(group, path.name, "color")
         ]
+        for name, token in group.items():
+            if name.startswith("$") or not isinstance(token, dict):
+                continue
+            for platform, value in token.get("$extensions", {}).get(PLATFORM_KEY, {}).items():
+                if platform not in PLATFORMS:
+                    raise TokenError(f"{path.name}:{name}: unknown platform {platform!r}")
+                model.color_overrides.setdefault(platform, {}).setdefault(theme, {})[name] = \
+                    parse_color(value, f"{path.name}:{name}.{platform}")
 
     reference = [n for n, _ in model.themes[THEMES[0]]]
     problems = []
@@ -300,9 +316,10 @@ def load_model(root: Path) -> Model:
     for n, v in tokens_of(motion.get("animation", {}), "motion.animation", "animation"):
         model.animations.append((n, parse_animation(model, v, f"motion.json:animation.{n}")))
     if model.animations:
-        crossfade = dict(model.animations).get(REDUCED_ANIMATION)
-        if crossfade is None or crossfade.spring is not None:
-            raise TokenError(f"motion.json: animation.{REDUCED_ANIMATION} must be a tween; reduced motion uses it")
+        for name in TWEEN_ANIMATIONS:
+            tween = dict(model.animations).get(name)
+            if tween is None or tween.spring is not None:
+                raise TokenError(f"motion.json: animation.{name} must be a tween; reduced motion uses it")
     for n, v in tokens_of(motion.get("token", {}), "motion.token", "motionToken"):
         model.motion_tokens.append((n, parse_motion_token(model, v, f"motion.json:token.{n}")))
     check_motion_names(model)
@@ -355,8 +372,10 @@ def check_motion_names(model: Model) -> None:
             seen[camel(n)] = f"{kind}.{n}"
 
 
-# Reduced motion turns every named animation into this one (design/motion.md, rule 6).
-REDUCED_ANIMATION = "crossfade"
+# Reduced motion turns every move into reduced-fade (design/motion.md, rule 6); a moving element falls back to the
+# crossfade where the platform keeps the change. Both must stay tweens.
+REDUCED_ANIMATION = "reduced-fade"
+TWEEN_ANIMATIONS = ("crossfade", REDUCED_ANIMATION)
 
 
 def parse_animation(model: Model, value: object, where: str) -> NamedAnimation:
@@ -435,7 +454,7 @@ def swift_internal(model: Model) -> str:
 
     for theme in THEMES:
         out.append(f"    static let {camel(theme)} = Color(")
-        rows = [f"        {camel(n)}: {swift_color(c)}" for n, c in model.themes[theme]]
+        rows = [f"        {camel(n)}: {swift_color(c)}" for n, c in theme_colors(model, theme, "apple")]
         out.append(",\n".join(rows))
         out += ["    )", ""]
 
@@ -641,7 +660,7 @@ def kotlin(model: Model) -> str:
 
     for theme in THEMES:
         out.append(f"    val {camel(theme)} = Colors(")
-        out += [f"        {camel(n)} = {kotlin_color(c)}," for n, c in model.themes[theme]]
+        out += [f"        {camel(n)} = {kotlin_color(c)}," for n, c in theme_colors(model, theme, "android")]
         out += ["    )", ""]
 
     out += [
@@ -785,7 +804,7 @@ def arkts(model: Model) -> str:
 
     for theme in THEMES:
         out.append(f"export const {camel(theme)}: ThemeColors = {{")
-        out.append(",\n".join(f"  {camel(n)}: '{arkts_color(c)}'" for n, c in model.themes[theme]))
+        out.append(",\n".join(f"  {camel(n)}: '{arkts_color(c)}'" for n, c in theme_colors(model, theme, "harmony")))
         out += ["};", ""]
 
     out += [
