@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_md_where">%1$s · %2$s</string>
+    <string name="lumen_md_empty_text">ابدأ الكتابة. اكتب / لإضافة كتل: جدول، رياضيات، شيفرة، مخطط، كتابة يدوية.</string>
+    <string name="lumen_md_empty_text_simple">ابدأ الكتابة. يضيف الشريط أدناه القوائم وقوائم المهام والصور والكتابة اليدوية.</string>
+    <string name="lumen_md_start_writing">ابدأ الكتابة</string>
+    <string name="lumen_md_use_template">استخدم قالبًا</string>
+    <string name="lumen_md_hide_keyboard">إخفاء لوحة المفاتيح</string>
+</resources>

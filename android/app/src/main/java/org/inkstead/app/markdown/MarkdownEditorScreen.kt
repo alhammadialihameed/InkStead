@@ -399,7 +399,9 @@ private fun NoteEditor(
     val properties = remember(value.text) {
         runCatching { repository.core.noteProperties(value.text) }.getOrDefault(emptyList())
     }
-    LaunchedEffect(view, value.text, dark) {
+    // Lumen's reading style (LumenFlags.markdown); empty while the flag is off.
+    val readingCss = if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownText.readingCss(ink) else ""
+    LaunchedEffect(view, value.text, dark, readingCss) {
         if (view != NoteView.Reading) return@LaunchedEffect
         val text = value.text
         // Diagrams are cached per theme: the plain call keys them by the light theme, so a dark
@@ -409,7 +411,7 @@ private fun NoteEditor(
                 ?.let(ReadingRender::uniqueDiagramIds)
                 ?: runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("")
         }
-        page = readingPage(body, ink, dark)
+        page = readingPage(body, ink, dark, readingCss)
         // Formulas and diagrams the cache does not have yet: draw them once, then show them.
         val kb = KnowledgeSettings.forApp(context)
         val filled = runCatching {
@@ -418,7 +420,7 @@ private fun NoteEditor(
                 kb.bool(KnowledgeSettings.RENDER_MATH), kb.bool(KnowledgeSettings.RENDER_DIAGRAMS),
             )
         }.getOrNull()
-        if (filled != null) page = readingPage(filled, ink, dark)
+        if (filled != null) page = readingPage(filled, ink, dark, readingCss)
     }
     val query = if (view != NoteView.Reading && value.selection.collapsed) {
         MarkdownEditing.wikilinkQuery(value.text, value.selection.start)
@@ -940,6 +942,12 @@ private fun NoteEditor(
         // A fold across the editor (a half-open foldable): the title bar takes its phone form, so its buttons
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
+        // The Lumen design of this editor while its flag is on (LumenFlags.markdown); off, everything as it was.
+        val lumenLook = if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownLook(wide = !(width.isCompact || fold.split)) else null
+        val lumen = lumenLook != null
+        CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
+        // Lumen: the panels beside the note (outline, views, note info) sit on the grouped canvas, the note on the page.
+        val panel = if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier
         Column(Modifier.fillMaxSize().then(fold.modifier)) {
             val phoneBar = width.isCompact || fold.split
             NoteTitleBar(
@@ -1074,13 +1082,14 @@ private fun NoteEditor(
                     )
                 },
             )
-            HorizontalDivider(color = ink.outline)
+            // Lumen: the bar and the page are one surface, with no line between them (board `Markdown`).
+            if (!lumen) HorizontalDivider(color = ink.outline)
             org.inkstead.app.collab.CollabBar(collab, peersHere, allPeers, collabState, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
             dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
                 AnimatedVisibility(wide && outlineOpen, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
                     Row(Modifier.fillMaxHeight()) {
-                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight(), cursor = value.selection.start)
+                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight().then(panel), cursor = value.selection.start)
                         Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                 }
@@ -1090,13 +1099,23 @@ private fun NoteEditor(
                     } else if (view == NoteView.Reading) {
                         if (properties.isNotEmpty()) {
                             // M1: a chip opens Note info, a tag chip its tag; status cycles only in bases.
-                            PropertyChipLine(
-                                properties,
-                                onStatus = null,
-                                onEdit = { infoTab = InfoTab.Info; infoOpen = true },
-                                onTag = navigation.onTag,
-                                modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp).testTag("propertyChips"),
-                            )
+                            if (lumen) {
+                                org.inkstead.app.lumen.markdown.LumenPropertiesCard(
+                                    properties,
+                                    onEdit = { infoTab = InfoTab.Info; infoOpen = true },
+                                    onTag = navigation.onTag,
+                                    onAdd = null,
+                                    modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp),
+                                )
+                            } else {
+                                PropertyChipLine(
+                                    properties,
+                                    onStatus = null,
+                                    onEdit = { infoTab = InfoTab.Info; infoOpen = true },
+                                    onTag = navigation.onTag,
+                                    modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp).testTag("propertyChips"),
+                                )
+                            }
                         }
                         page?.let { html ->
                             ReadingView(
@@ -1120,9 +1139,11 @@ private fun NoteEditor(
                     } else {
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
-                        val styled = remember(value.text, spans, view, selection, colors, editorMode) {
-                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple)
+                        val styled = remember(value.text, spans, view, selection, colors, editorMode, lumen) {
+                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple, lumen = lumen)
                         }
+                        // Lumen: each paragraph follows its first strong letter, with no letter spacing (LumenMarkdownText).
+                        val bodyStyle = MarkdownBodyStyle.copy(color = ink.onSurface).let { if (lumen) org.inkstead.app.lumen.markdown.LumenMarkdownText.body(it) else it }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
                             text = value.text,
@@ -1163,11 +1184,22 @@ private fun NoteEditor(
                                         formulas = formulas,
                                         blocks = blocks,
                                         env = blockEnv,
-                                        textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
+                                        textStyle = bodyStyle,
                                         cursorBrush = SolidColor(ink.accent),
                                         focus = focus,
                                         properties = if (chipLine) {
-                                            { _ -> PropertyChipLine(properties, onStatus = null, onEdit = { infoTab = InfoTab.Info; infoOpen = true }, onTag = navigation.onTag) }
+                                            if (lumen) {
+                                                { _ ->
+                                                    org.inkstead.app.lumen.markdown.LumenPropertiesCard(
+                                                        properties,
+                                                        onEdit = { infoTab = InfoTab.Info; infoOpen = true },
+                                                        onTag = navigation.onTag,
+                                                        onAdd = { infoTab = InfoTab.Info; infoOpen = true },
+                                                    )
+                                                }
+                                            } else {
+                                                { _ -> PropertyChipLine(properties, onStatus = null, onEdit = { infoTab = InfoTab.Info; infoOpen = true }, onTag = navigation.onTag) }
+                                            }
                                         } else {
                                             null
                                         },
@@ -1193,7 +1225,7 @@ private fun NoteEditor(
                                 BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
-                                textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
+                                textStyle = bodyStyle,
                                 cursorBrush = SolidColor(ink.accent),
                                 visualTransformation = transformation,
                                 onTextLayout = { textLayout = it },
@@ -1220,6 +1252,21 @@ private fun NoteEditor(
                                     .focusRequester(focus)
                                     .then(toolsMenu)
                                     .testTag("noteText"),
+                                )
+                            }
+                            // Lumen: the board's empty note under a note with nothing in it yet.
+                            if (lumen && org.inkstead.app.lumen.markdown.LumenMarkdownText.isEmptyNote(value.text)) {
+                                org.inkstead.app.lumen.markdown.LumenEmptyNote(
+                                    title = title,
+                                    advanced = editorMode == EditorMode.Advanced,
+                                    onStart = {
+                                        val end = value.text.length
+                                        val text = if (value.text.isEmpty() || value.text.endsWith("\n")) value.text else value.text + "\n"
+                                        if (text != value.text) onValueChange(TextFieldValue(text, TextRange(text.length))) else value = value.copy(selection = TextRange(end))
+                                        runCatching { focus.requestFocus() }
+                                    },
+                                    onTemplate = if (editorMode == EditorMode.Advanced) ({ insertingTemplate = true }) else null,
+                                    modifier = Modifier.widthIn(max = 720.dp),
                                 )
                             }
                             // DOC-16: under a note saved from the web, Refresh from the web and how it was kept.
@@ -1331,7 +1378,7 @@ private fun NoteEditor(
                         noteViews,
                         sheet = false,
                         onClose = { viewsOpen = false },
-                        modifier = Modifier.width(380.dp).fillMaxHeight(),
+                        modifier = Modifier.width(380.dp).fillMaxHeight().then(panel),
                         onCopied = ::viewCopied,
                         onOpenSource = { ref -> openViewSource(ref.path) },
                         show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
@@ -1344,7 +1391,7 @@ private fun NoteEditor(
                 }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    Column(Modifier.width(340.dp).fillMaxHeight()) {
+                    Column(Modifier.width(340.dp).fillMaxHeight().then(panel)) {
                         InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false })
                         if (infoTab == InfoTab.Graph) {
                             GraphPanel(
@@ -1368,6 +1415,7 @@ private fun NoteEditor(
                     }
                 }
             }
+        }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
         reviewingCard?.let { request ->
@@ -1745,6 +1793,13 @@ private fun NoteTitleBar(
     insert: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
+    if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
+        org.inkstead.app.lumen.markdown.LumenNoteTitleBar(
+            compact, title, folder, view, canUndo, canRedo, outlineOpen, infoOpen,
+            onBack, onOutline, onInfo, onUndo, onRedo, onView, showsViews, onShare, insert, extra,
+        )
+        return
+    }
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var viewMenu by remember { mutableStateOf(false) }
@@ -2069,102 +2124,127 @@ private fun FormattingBar(
     val shape = RoundedCornerShape(28.dp)
     var more by remember { mutableStateOf(false) }
     var headings by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
-        Surface(
-            color = ink.surfaceRaised,
-            shape = shape,
-            shadowElevation = 3.dp,
-            modifier = Modifier.testTag("formattingBar"),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.s2, vertical = 6.dp),
-            ) {
-                if (link != null) {
-                    Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
-                }
-                if (tag != null) {
-                    Chip(isolate("#$tag")) { onTag(tag) }
-                }
-                // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
-                Box {
-                    FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
-                        headings = true
-                    }
-                    InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
-                        Text(
-                            stringResource(R.string.md_heading_level),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = ink.onSurfaceMuted,
-                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                        )
-                        (0..4).forEach { level ->
-                            DropdownMenuItem(
-                                text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
-                                trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                                onClick = {
-                                    headings = false
-                                    onAction { MarkdownEditing.setHeading(it, level) }
-                                },
-                                modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
-                            )
-                        }
-                        if (headingLevel > 0) {
-                            Text(
-                                stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ink.onSurfaceMuted,
-                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                            )
-                        }
-                    }
-                }
-                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-                BarDivider()
-                // List and Checklist: what kind of line this is, one at a time (`f3_md_live`).
-                Row(Modifier.selectableGroup()) {
-                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
-                    }
-                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
-                    }
-                }
-                BarDivider()
-                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
-                    onAction(MarkdownEditing::insertWikilink)
-                }
-                RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
-                    onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
-                }
-                extra()
-                Box {
-                    RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
-                    InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                        listOf<Pair<Int, (TextEdit) -> TextEdit>>(
-                            R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
-                            R.string.format_highlight to { e: TextEdit -> MarkdownEditing.wrap(e, "==") },
-                            R.string.format_code to { e: TextEdit -> MarkdownEditing.wrap(e, "`") },
-                            R.string.format_link to { e: TextEdit -> MarkdownEditing.insertLink(e) },
-                            R.string.format_numbers to { e: TextEdit -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                        ).forEach { (label, action) ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(label)) },
-                                onClick = {
-                                    more = false
-                                    onAction(action)
-                                },
-                            )
-                        }
-                    }
-                }
-                insert?.invoke()
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current
+    // The same buttons in both looks; Lumen only changes where the bar sits and adds Hide keyboard at its end.
+    val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
+        { buttons ->
+            // On a tablet the capsule hugs its buttons, so none is cut under Hide keyboard (LumenFormatBarFrame).
+            org.inkstead.app.lumen.markdown.LumenFormatBarFrame(modifier, testTag = "formattingBar", hug = lumen.wide) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f, fill = !lumen.wide).horizontalScroll(rememberScrollState()).testTag("formattingBarButtons"),
+                ) { buttons() }
+                org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
             }
         }
+    } else {
+        { buttons ->
+            Box(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
+                Surface(
+                    color = ink.surfaceRaised,
+                    shape = shape,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.testTag("formattingBar"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = Spacing.s2, vertical = 6.dp),
+                    ) { buttons() }
+                }
+            }
+        }
+    }
+    frame {
+        if (link != null) {
+            Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+        }
+        if (tag != null) {
+            Chip(isolate("#$tag")) { onTag(tag) }
+        }
+        // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
+        Box {
+            FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
+                headings = true
+            }
+            InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
+                Text(
+                    stringResource(R.string.md_heading_level),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                )
+                (0..4).forEach { level ->
+                    DropdownMenuItem(
+                        text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
+                        trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            headings = false
+                            onAction { MarkdownEditing.setHeading(it, level) }
+                        },
+                        modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
+                    )
+                }
+                if (headingLevel > 0) {
+                    Text(
+                        stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                    )
+                }
+            }
+        }
+        FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+        FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+        if (lumen != null) {
+            // Lumen (board `mk-fbar`): Strikethrough, Highlight and Code next to Bold and Italic instead of in More.
+            RichButton(R.drawable.ic_strikethrough, stringResource(R.string.format_strike), "fmtStrike") { onAction { MarkdownEditing.wrap(it, "~~") } }
+            RichButton(R.drawable.ic_highlighter, stringResource(R.string.format_highlight), "fmtHighlight") { onAction { MarkdownEditing.wrap(it, "==") } }
+            RichButton(R.drawable.ic_code, stringResource(R.string.format_code), "fmtCode") { onAction { MarkdownEditing.wrap(it, "`") } }
+        }
+        BarDivider()
+        // List and Checklist: what kind of line this is, one at a time (`f3_md_live`).
+        Row(Modifier.selectableGroup()) {
+            RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
+                onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+            }
+            RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
+                onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+            }
+        }
+        BarDivider()
+        RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
+            onAction(MarkdownEditing::insertWikilink)
+        }
+        RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
+            onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
+        }
+        extra()
+        Box {
+            RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
+            InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                listOf<Pair<Int, (TextEdit) -> TextEdit>>(
+                    R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
+                    R.string.format_highlight to { e: TextEdit -> MarkdownEditing.wrap(e, "==") },
+                    R.string.format_code to { e: TextEdit -> MarkdownEditing.wrap(e, "`") },
+                    R.string.format_link to { e: TextEdit -> MarkdownEditing.insertLink(e) },
+                    R.string.format_numbers to { e: TextEdit -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                ).drop(if (lumen != null) 3 else 0).forEach { (label, action) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = {
+                            more = false
+                            onAction(action)
+                        },
+                    )
+                }
+            }
+        }
+        insert?.invoke()
     }
 }
 
