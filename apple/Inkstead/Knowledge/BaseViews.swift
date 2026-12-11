@@ -346,7 +346,8 @@ struct BaseScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .background(colors.surface)
+        // Lumen (LumenFlags.knowledge): the grouped canvas, the table and list on a card over it.
+        .background(LumenKnowledge.isOn ? colors.surfaceGrouped : colors.surface)
         .editorTips()
         .task {
             if model == nil { model = BaseModel(library: library, source: source) }
@@ -527,9 +528,9 @@ private struct BaseContent: View {
                 switch model.currentView?.kind ?? "table" {
                 case "kanban":
                     BaseBoard(model: model, compact: compact, onOpenNote: onOpenNote, onNew: { newCardGroup = $0 }, pill: $dragPill)
-                case "list": list
+                case "list": lumenCard(list)
                 case "cards": cards
-                default: table
+                default: lumenCard(table)
                 }
             }
         }
@@ -635,7 +636,7 @@ private struct BaseContent: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(wrappingAtLargeSizes: 1)
                 Text(verbatim: baseName)
-                    .font(.reading(.headline, weight: .semibold))
+                    .font(lumen ? .title2.weight(.bold) : .reading(.headline, weight: .semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(wrappingAtLargeSizes: 1)
                     .accessibilityAddTraits(.isHeader)
@@ -676,7 +677,25 @@ private struct BaseContent: View {
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s2)
         .frame(minHeight: Tokens.Size.toolbarHeight)
-        .background(colors.surface)
+        .background(lumen ? Color.clear : colors.surface)
+    }
+
+    /// Lumen (LumenFlags.knowledge, off by default): the board's look on the same controls.
+    private var lumen: Bool { LumenKnowledge.isOn }
+
+    /// The table or list on the board's rounded card (`kb-table`, 18) with Lumen; as it was otherwise.
+    @ViewBuilder
+    private func lumenCard<Content: View>(_ content: Content) -> some View {
+        if lumen, !compact {
+            content
+                .scrollContentBackground(.hidden)
+                .background(colors.surfaceRaised)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.bottom, Tokens.Spacing.s4)
+        } else {
+            content
+        }
     }
 
     private func barButton(_ symbol: String, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
@@ -707,8 +726,36 @@ private struct BaseContent: View {
         }
     }
 
-    /// The views on a sunken track, the open one raised in the accent.
+    /// The views on a sunken track, the open one raised in the accent. Lumen: a pill per view, the open one tinted.
+    @ViewBuilder
     private var viewSwitcher: some View {
+        if lumen {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    ForEach(model.result.views) { view in
+                        let selected = view.name == model.currentView?.name
+                        InkTapArea {
+                            model.viewName = view.name
+                            Task { await model.load() }
+                        } label: {
+                            LumenToolPill(isOn: selected) {
+                                Label { Text(verbatim: view.name) } icon: { Image(systemName: Self.icon(view.kind)) }
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                            }
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                        }
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("base.view.\(view.name)")
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            classicViewSwitcher
+        }
+    }
+
+    private var classicViewSwitcher: some View {
         HStack(spacing: 2) {
             ForEach(model.result.views) { view in
                 let selected = view.name == model.currentView?.name
@@ -774,7 +821,7 @@ private struct BaseContent: View {
                         .foregroundStyle(colors.onAccent)
                         .padding(.horizontal, Tokens.Spacing.s4)
                         .frame(minHeight: 40)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent))
+                        .background(RoundedRectangle(cornerRadius: lumen ? 20 : 12, style: .continuous).fill(colors.accent))
                 }
                 .padding(.leading, Tokens.Spacing.s1)
                 .accessibilityIdentifier("base.newNote")
