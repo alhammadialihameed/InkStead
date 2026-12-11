@@ -24,6 +24,7 @@ public enum Tokens {
         public let tint: SwiftUI.Color
         public let tintSoft: SwiftUI.Color
         public let tintRing: SwiftUI.Color
+        public let accentInverse: SwiftUI.Color
         public let danger: SwiftUI.Color
         public let onDanger: SwiftUI.Color
         public let dangerContainer: SwiftUI.Color
@@ -65,6 +66,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0x1F5EFF),
         tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
         tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
+        accentInverse: SwiftUI.Color(hex: 0xB6C6FF),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -106,6 +108,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0x5B8CFF),
         tintSoft: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.18),
         tintRing: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.45),
+        accentInverse: SwiftUI.Color(hex: 0x1F5EFF),
         danger: SwiftUI.Color(hex: 0xFF6961),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -147,6 +150,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0x1F5EFF),
         tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
         tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
+        accentInverse: SwiftUI.Color(hex: 0xB6C6FF),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFCE9E6),
@@ -188,6 +192,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0x0039B8),
         tintSoft: SwiftUI.Color(hex: 0x0039B8, opacity: 0.16),
         tintRing: SwiftUI.Color(hex: 0x0039B8),
+        accentInverse: SwiftUI.Color(hex: 0xC9D6FF),
         danger: SwiftUI.Color(hex: 0x9A000D),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -229,6 +234,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0xB6C6FF),
         tintSoft: SwiftUI.Color(hex: 0xB6C6FF, opacity: 0.22),
         tintRing: SwiftUI.Color(hex: 0xB6C6FF),
+        accentInverse: SwiftUI.Color(hex: 0x0039B8),
         danger: SwiftUI.Color(hex: 0xFFB4AB),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -270,6 +276,7 @@ public enum Tokens {
         tint: SwiftUI.Color(hex: 0x000000),
         tintSoft: SwiftUI.Color(hex: 0xE6E6E6),
         tintRing: SwiftUI.Color(hex: 0x000000),
+        accentInverse: SwiftUI.Color(hex: 0xFFFFFF),
         danger: SwiftUI.Color(hex: 0x000000),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFFFFFF),

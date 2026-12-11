@@ -21,6 +21,9 @@ TEXT = [
     *[(fg, bg) for fg in ("on-surface", "on-surface-muted", "accent", "danger", "warning", "success") for bg in SURFACES],
     ("on-accent", "accent"),
     ("on-accent-fill", "accent-fill"),
+    # The Undo action on a toast: the toast is an inverse surface (on-surface behind, surface text).
+    ("accent-inverse", "on-surface"),
+    ("surface", "on-surface"),
     ("on-accent-container", "accent-container"),
     # Secondary text in a selected row or the active tab.
     ("on-surface-muted", "accent-container"),
