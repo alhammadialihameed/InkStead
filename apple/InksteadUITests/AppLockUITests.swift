@@ -15,7 +15,24 @@ final class AppLockUITests: XCTestCase {
 
     @MainActor
     func testLockRemovesLibraryContentFromAccessibilityUntilUnlock() {
-        let app = launch(["-demo.seed"])
+        checkLockRemovesLibraryContent(launch(["-demo.seed"]))
+    }
+
+    /// The same with Lumen Settings on (`-lumen.settings`): its lock cover is a new look only, and hides as much.
+    @MainActor
+    func testLumenLockCoverRemovesLibraryContentFromAccessibilityUntilUnlock() {
+        let app = launch(["-demo.seed", "-lumen.settings"])
+        checkLockRemovesLibraryContent(app)
+        // The Lumen cover once more, for its quick note: off here, so Unlock is the only button.
+        let unlock = returnToLockedApp(app)
+        XCTAssertEqual(app.buttons.matching(identifier: "applock.quickNote").count, 0)
+        XCTAssertTrue(unlock.isHittable)
+        unlock.tap()
+        XCTAssertTrue(unlock.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func checkLockRemovesLibraryContent(_ app: XCUIApplication) {
         LibraryTestSteps.showAllNotes(app)
         let addNote = app.buttons["library.new"].firstMatch
         let titles = app.buttons.matching(identifier: "library.note")
