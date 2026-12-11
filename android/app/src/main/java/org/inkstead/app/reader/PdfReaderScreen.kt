@@ -1034,7 +1034,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             }
                             if (session.tool == ReaderTool.Select) {
                                 // Mark A1: the hint while the finger selects text.
-                                SelectHint(Modifier.align(Alignment.BottomEnd).padding(Spacing.s4))
+                                // Lumen: above the page bar, which stays at the bottom while text is selected.
+                                val overBar = if (lumenPdf && !chromeHidden) LumenPdfLayout.BAR_BAND.dp else 0.dp
+                                SelectHint(Modifier.align(Alignment.BottomEnd).padding(bottom = overBar).padding(Spacing.s4))
                             }
                             takeover.prompt?.let { p ->
                                 PdfExternalTakeoverBanner(
