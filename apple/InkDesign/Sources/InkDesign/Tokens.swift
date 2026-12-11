@@ -21,6 +21,9 @@ public enum Tokens {
         public let onAccentContainer: SwiftUI.Color
         public let accentFill: SwiftUI.Color
         public let onAccentFill: SwiftUI.Color
+        public let tint: SwiftUI.Color
+        public let tintSoft: SwiftUI.Color
+        public let tintRing: SwiftUI.Color
         public let danger: SwiftUI.Color
         public let onDanger: SwiftUI.Color
         public let dangerContainer: SwiftUI.Color
@@ -59,6 +62,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
         accentFill: SwiftUI.Color(hex: 0x1F5EFF),
         onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x1F5EFF),
+        tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
+        tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -97,6 +103,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0xDCE3FF),
         accentFill: SwiftUI.Color(hex: 0x2E66FF),
         onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x5B8CFF),
+        tintSoft: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.18),
+        tintRing: SwiftUI.Color(hex: 0x5B8CFF, opacity: 0.45),
         danger: SwiftUI.Color(hex: 0xFF6961),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -135,6 +144,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
         accentFill: SwiftUI.Color(hex: 0x1F5EFF),
         onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x1F5EFF),
+        tintSoft: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.11),
+        tintRing: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.35),
         danger: SwiftUI.Color(hex: 0xD70015),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFCE9E6),
@@ -149,7 +161,7 @@ public enum Tokens {
         templateLineTinted: SwiftUI.Color(hex: 0xE6DCC6),
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x1A1A1A),
-        lasso: SwiftUI.Color(hex: 0x1A52E0),
+        lasso: SwiftUI.Color(hex: 0x1F5EFF),
         answerInk: SwiftUI.Color(hex: 0x1F5FBF),
         scrim: SwiftUI.Color(hex: 0x0A0E1E, opacity: 0.28),
         glow: SwiftUI.Color(hex: 0x1F5EFF, opacity: 0.36),
@@ -173,6 +185,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0x0A2A85),
         accentFill: SwiftUI.Color(hex: 0x0039B8),
         onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x0039B8),
+        tintSoft: SwiftUI.Color(hex: 0x0039B8, opacity: 0.16),
+        tintRing: SwiftUI.Color(hex: 0x0039B8),
         danger: SwiftUI.Color(hex: 0x9A000D),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFBE6E8),
@@ -211,6 +226,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0xF0EFF7),
         accentFill: SwiftUI.Color(hex: 0xB6C6FF),
         onAccentFill: SwiftUI.Color(hex: 0x000B2B),
+        tint: SwiftUI.Color(hex: 0xB6C6FF),
+        tintSoft: SwiftUI.Color(hex: 0xB6C6FF, opacity: 0.22),
+        tintRing: SwiftUI.Color(hex: 0xB6C6FF),
         danger: SwiftUI.Color(hex: 0xFFB4AB),
         onDanger: SwiftUI.Color(hex: 0x690005),
         dangerContainer: SwiftUI.Color(hex: 0x3C262A),
@@ -249,6 +267,9 @@ public enum Tokens {
         onAccentContainer: SwiftUI.Color(hex: 0x000000),
         accentFill: SwiftUI.Color(hex: 0x000000),
         onAccentFill: SwiftUI.Color(hex: 0xFFFFFF),
+        tint: SwiftUI.Color(hex: 0x000000),
+        tintSoft: SwiftUI.Color(hex: 0xE6E6E6),
+        tintRing: SwiftUI.Color(hex: 0x000000),
         danger: SwiftUI.Color(hex: 0x000000),
         onDanger: SwiftUI.Color(hex: 0xFFFFFF),
         dangerContainer: SwiftUI.Color(hex: 0xFFFFFF),

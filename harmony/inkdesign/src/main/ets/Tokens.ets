@@ -22,6 +22,9 @@ export interface ThemeColors {
   onAccentContainer: string;
   accentFill: string;
   onAccentFill: string;
+  tint: string;
+  tintSoft: string;
+  tintRing: string;
   danger: string;
   onDanger: string;
   dangerContainer: string;
@@ -60,6 +63,9 @@ export const light: ThemeColors = {
   onAccentContainer: '#0A2A85',
   accentFill: '#1F5EFF',
   onAccentFill: '#FFFFFF',
+  tint: '#1F5EFF',
+  tintSoft: '#1C1F5EFF',
+  tintRing: '#591F5EFF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -98,6 +104,9 @@ export const dark: ThemeColors = {
   onAccentContainer: '#DCE3FF',
   accentFill: '#2E66FF',
   onAccentFill: '#FFFFFF',
+  tint: '#5B8CFF',
+  tintSoft: '#2E5B8CFF',
+  tintRing: '#735B8CFF',
   danger: '#FF6961',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -136,6 +145,9 @@ export const paper: ThemeColors = {
   onAccentContainer: '#0A2A85',
   accentFill: '#1F5EFF',
   onAccentFill: '#FFFFFF',
+  tint: '#1F5EFF',
+  tintSoft: '#1C1F5EFF',
+  tintRing: '#591F5EFF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FCE9E6',
@@ -150,7 +162,7 @@ export const paper: ThemeColors = {
   templateLineTinted: '#E6DCC6',
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#1A1A1A',
-  lasso: '#1A52E0',
+  lasso: '#1F5EFF',
   answerInk: '#1F5FBF',
   scrim: '#470A0E1E',
   glow: '#5C1F5EFF',
@@ -174,6 +186,9 @@ export const hcLight: ThemeColors = {
   onAccentContainer: '#0A2A85',
   accentFill: '#0039B8',
   onAccentFill: '#FFFFFF',
+  tint: '#0039B8',
+  tintSoft: '#290039B8',
+  tintRing: '#0039B8',
   danger: '#9A000D',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -212,6 +227,9 @@ export const hcDark: ThemeColors = {
   onAccentContainer: '#F0EFF7',
   accentFill: '#B6C6FF',
   onAccentFill: '#000B2B',
+  tint: '#B6C6FF',
+  tintSoft: '#38B6C6FF',
+  tintRing: '#B6C6FF',
   danger: '#FFB4AB',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -250,6 +268,9 @@ export const eink: ThemeColors = {
   onAccentContainer: '#000000',
   accentFill: '#000000',
   onAccentFill: '#FFFFFF',
+  tint: '#000000',
+  tintSoft: '#E6E6E6',
+  tintRing: '#000000',
   danger: '#000000',
   onDanger: '#FFFFFF',
   dangerContainer: '#FFFFFF',

@@ -81,6 +81,21 @@
       "$value": "#ffffff",
       "$description": "Text and icons on an `accent-fill` fill."
     },
+    "tint": {
+      "$type": "color",
+      "$value": "#1f5eff",
+      "$description": "Selection blue (Lumen tint): the lasso, selected-row and segment indicators, selection handles and the glow. Not for text; accent text uses `accent`."
+    },
+    "tint-soft": {
+      "$type": "color",
+      "$value": "rgba(31, 94, 255, 0.11)",
+      "$description": "Soft selection fill behind selected text, rows and items (Lumen tintSoft)."
+    },
+    "tint-ring": {
+      "$type": "color",
+      "$value": "rgba(31, 94, 255, 0.35)",
+      "$description": "Ring around a selected item or a focused field (Lumen tintRing). Solid in the high-contrast and e-ink themes."
+    },
     "danger": {
       "$type": "color",
       "$value": "#d70015",
@@ -153,8 +168,8 @@
     },
     "lasso": {
       "$type": "color",
-      "$value": "#1a52e0",
-      "$description": "Lasso path and selection handles on the canvas."
+      "$value": "#1f5eff",
+      "$description": "Lasso path, selection handles and the selection chips on the canvas: the selection blue (`tint`) where white chip text and the white page keep 4.5:1. In dark the deeper #2E66FF (pages stay white in dark unless set to Tinted) and in high contrast dark #0039B8."
     },
     "answer-ink": {
       "$type": "color",

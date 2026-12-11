@@ -33,7 +33,7 @@ TEXT = [
 
 # Icons, control borders and the focus ring: 3:1.
 NON_TEXT = [
-    *[(fg, bg) for fg in ("outline-strong", "focus-ring", "accent", "accent-fill") for bg in SURFACES],
+    *[(fg, bg) for fg in ("outline-strong", "focus-ring", "accent", "accent-fill", "tint") for bg in SURFACES],
     ("accent", "accent-container"),
 ]
 
