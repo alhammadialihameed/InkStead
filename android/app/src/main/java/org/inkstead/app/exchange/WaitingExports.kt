@@ -36,6 +36,8 @@ class WaitingExports(
     private val shared: File,
     private val session: Session = process,
     private val disk: Disk = Disk(),
+    /** The wall clock an export's number starts from. Tests pin it, so the numbers they expect don't depend on when they run. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /**
      * What waits: the ids of whole exports, of those that aren't whole, and of those that couldn't be checked, each oldest
@@ -110,7 +112,7 @@ class WaitingExports(
      */
     fun make(export: (File) -> List<File>): String {
         val id = synchronized(session) {
-            var number = System.currentTimeMillis()
+            var number = clock()
             while (isUsed(number)) number++
             number.toString().also { session.held += it }
         }
