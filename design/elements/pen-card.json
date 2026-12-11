@@ -1,0 +1,227 @@
+{
+  "id": "pen-card",
+  "name": "Pen card",
+  "group": 5,
+  "order": 36,
+  "purpose": "The current pen's options, opened by a second tap on the active pen: width presets (0.3, 0.5, 0.7, 1.0 mm), opacity and pressure (Soft, Natural, Firm). It grows out of the tray at the pen and shrinks back into it. Everything else about pens is in the inspector (All pen settings) or the Pen box.",
+  "surfaces": [
+    "surface",
+    "page",
+    "page-tinted"
+  ],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Card": "A popover-like card in surface-raised, 360 pt wide on iPad, panel radius (28), popover shadow. On iPhone and Android phones it is a small sheet. Edge in outline-strong in high contrast and e-ink.",
+    "Title": "The pen's name and current width (Fountain pen 0.5 mm) in on-surface.",
+    "Label": "Section labels (Width, Opacity, Pressure) in on-surface-muted.",
+    "Width presets": "Four chips with an outline-strong edge; the chosen one is a Selection pill.",
+    "Opacity slider": "A track in outline-strong with its filled part and thumb in accent.",
+    "Pressure choice": "Soft, Natural, Firm: a small segmented choice; the chosen one is a Selection pill.",
+    "Selected": "The chosen width or pressure: accent-container fill with a 1.5 pt accent edge and on-accent-container text.",
+    "Focus ring": "2 pt ring with a 2 pt gap in focus-ring."
+  },
+  "tokens": {
+    "pen-card-fill": "surface-raised",
+    "pen-card-edge": "outline-strong",
+    "pen-card-title": "on-surface",
+    "pen-card-label": "on-surface-muted",
+    "pen-card-chip-edge": "outline-strong",
+    "pen-card-track": "outline-strong",
+    "pen-card-thumb": "accent",
+    "pen-card-selected-fill": "accent-container",
+    "pen-card-selected-edge": "accent",
+    "pen-card-selected-text": "on-accent-container",
+    "pen-card-disabled": "on-surface-disabled",
+    "pen-card-focus": "focus-ring"
+  },
+  "states": [
+    {
+      "key": "rest",
+      "label": "Open",
+      "kind": "rest"
+    },
+    {
+      "key": "selected",
+      "label": "Width 0.5 mm chosen",
+      "kind": "selected"
+    },
+    {
+      "key": "hover",
+      "label": "Hover on 0.7",
+      "kind": "hover"
+    },
+    {
+      "key": "pressed",
+      "label": "Pressed on 0.7",
+      "kind": "pressed"
+    },
+    {
+      "key": "focused",
+      "label": "Focused on 0.7",
+      "kind": "focused"
+    },
+    {
+      "key": "disabled",
+      "label": "Pressure off (drawing with a finger)",
+      "kind": "disabled"
+    }
+  ],
+  "checks": [
+    {
+      "state": "rest",
+      "part": "Card",
+      "token": "pen-card-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "rest",
+      "part": "Title",
+      "token": "pen-card-title",
+      "against": "pen-card-fill",
+      "kind": "text"
+    },
+    {
+      "state": "rest",
+      "part": "Label",
+      "token": "pen-card-label",
+      "against": "pen-card-fill",
+      "kind": "text"
+    },
+    {
+      "state": "rest",
+      "part": "Width presets",
+      "token": "pen-card-chip-edge",
+      "against": "pen-card-fill",
+      "kind": "part"
+    },
+    {
+      "state": "rest",
+      "part": "Opacity slider",
+      "token": "pen-card-track",
+      "against": "pen-card-fill",
+      "kind": "part"
+    },
+    {
+      "state": "rest",
+      "part": "Opacity slider",
+      "token": "pen-card-thumb",
+      "against": "pen-card-fill",
+      "kind": "part"
+    },
+    {
+      "state": "selected",
+      "part": "Selected",
+      "token": "pen-card-selected-fill",
+      "against": "pen-card-fill",
+      "kind": "decoration"
+    },
+    {
+      "state": "selected",
+      "part": "Selected",
+      "token": "pen-card-selected-edge",
+      "against": "pen-card-fill",
+      "kind": "part"
+    },
+    {
+      "state": "selected",
+      "part": "Selected",
+      "token": "pen-card-selected-text",
+      "against": "pen-card-selected-fill",
+      "kind": "text"
+    },
+    {
+      "state": "hover",
+      "part": "Width presets",
+      "token": "pen-card-title",
+      "against": "pen-card-fill",
+      "kind": "text"
+    },
+    {
+      "state": "pressed",
+      "part": "Width presets",
+      "token": "pen-card-title",
+      "against": "pen-card-fill",
+      "kind": "text"
+    },
+    {
+      "state": "focused",
+      "part": "Width presets",
+      "token": "pen-card-title",
+      "against": "pen-card-fill",
+      "kind": "text"
+    },
+    {
+      "state": "focused",
+      "part": "Focus ring",
+      "token": "pen-card-focus",
+      "against": "pen-card-fill",
+      "kind": "focus"
+    },
+    {
+      "state": "disabled",
+      "part": "Pressure choice",
+      "token": "pen-card-disabled",
+      "against": "pen-card-fill",
+      "kind": "disabled"
+    }
+  ],
+  "variants": [
+    {
+      "name": "Popover (iPad, Android tablets)",
+      "use": "Beside the tray, grown from the active pen, 360 pt wide."
+    },
+    {
+      "name": "Small sheet (iPhone, Android phones)",
+      "use": "The same content as a small sheet over the tray."
+    }
+  ],
+  "rtl": "The card grows from the pen wherever the pen is. Inside, labels start at the right and the width chips run right to left; the opacity slider fills from the right. Numbers stay Western digits with mm.",
+  "large_text": "Labels and chips grow; the width chips wrap to two rows and the pressure choice becomes a menu when its words no longer fit. The card scrolls inside its height.",
+  "motion": "Opens by growing out of the tray at the pen: duration long (260 ms) with easing out from scale 0.94 at the pen (motion scale enter), the content fading in over 160 ms. Closes by shrinking back into its pen in 220 ms ease-in. The chosen width and pressure move with the Selection pill. Reduced motion: a 160 ms fade in place (motion reduced-fade). E-ink: it appears and leaves at once.",
+  "reader": [
+    {
+      "platform": "apple",
+      "says": "“Fountain pen, 0.5 millimetres.” Then “Width, 0.5 millimetres, selected, button, 2 of 4”, “Opacity, 100 percent, adjustable”, “Pressure, Natural, selected”."
+    },
+    {
+      "platform": "android",
+      "says": "“Fountain pen, 0.5 millimetres.” Then “Selected, 0.5 millimetres, Width, 2 of 4”, “Opacity, 100 percent, slider”, “Selected, Natural, Pressure”."
+    },
+    {
+      "platform": "harmony",
+      "says": "Deferred. HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "apple",
+      "step": "own-style",
+      "control": "A popover (iPad) or a sheet with a small detent (iPhone) holding our chips, a Slider and a segmented Picker",
+      "colors": "Card PenCardTokens.fill; edge PenCardTokens.edge in high contrast and e-ink; chosen width and pressure .inkSelected with PenCardTokens.selectedFill and selectedEdge; slider tint PenCardTokens.thumb; focus PenCardTokens.focus.",
+      "behaviour": "Grows from the pen with a scale transition anchored at the pen; Reduce Motion: opacity transition. Check on a device with VoiceOver, a keyboard and Reduce Motion (#236)."
+    },
+    {
+      "platform": "android",
+      "step": "own-style",
+      "control": "A Popup (tablet) or ModalBottomSheet (phone) with FilterChips, a Slider and a SingleChoiceSegmentedButtonRow",
+      "colors": "Card PenCardTokens.fill; edge PenCardTokens.edge in high contrast and e-ink; chosen chip and segment PenCardTokens.selectedFill with a 1.5 dp PenCardTokens.selectedEdge border; slider PenCardTokens.thumb and track; focus PenCardTokens.focus.",
+      "behaviour": "scaleIn(initialScale 0.94, transformOrigin at the pen) + fadeIn; animations off: fadeIn only. Check on a device with TalkBack, a keyboard and animations off (#236)."
+    },
+    {
+      "platform": "harmony",
+      "step": "none",
+      "control": "Deferred",
+      "colors": "Deferred.",
+      "behaviour": "HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "icons": [],
+  "sources": [
+    "Lumen kit (Apple): proto/lumen/gen/foundation/patterns.js, Pen card (360 pt, width presets, opacity, pressure; opens with ease out, here duration long 260 ms; closes in 220 ms ease in, Reduce Motion 160 ms fade).",
+    "Lumen kit (Apple): proto/lumen/kit/css.js, .popover (radius 28) and .wbtn.on (tint-soft fill with a 1.5 tint edge).",
+    "design/tokens: surface-raised, accent, accent-container, radius panel, shadow popover; motion duration long, easing out, scale enter and reduced-fade."
+  ]
+}

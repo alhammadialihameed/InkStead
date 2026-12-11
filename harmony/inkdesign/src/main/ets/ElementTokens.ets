@@ -2209,6 +2209,22 @@ export class FormulaGraphTokens {
   }
 }
 
+/** Glow (group 2). */
+export class GlowTokens {
+  static card(c: ThemeColors): string {
+    return c.surfaceRaised;
+  }
+  static light(c: ThemeColors): string {
+    return c.tint;
+  }
+  static title(c: ThemeColors): string {
+    return c.onSurface;
+  }
+  static text(c: ThemeColors): string {
+    return c.onSurfaceMuted;
+  }
+}
+
 /** Guide line (group 5). */
 export class GuideLineTokens {
   static line(c: ThemeColors): string {
@@ -3445,6 +3461,46 @@ export class PenBoxTokens {
   }
 }
 
+/** Pen card (group 5). */
+export class PenCardTokens {
+  static fill(c: ThemeColors): string {
+    return c.surfaceRaised;
+  }
+  static edge(c: ThemeColors): string {
+    return c.outlineStrong;
+  }
+  static title(c: ThemeColors): string {
+    return c.onSurface;
+  }
+  static label(c: ThemeColors): string {
+    return c.onSurfaceMuted;
+  }
+  static chipEdge(c: ThemeColors): string {
+    return c.outlineStrong;
+  }
+  static track(c: ThemeColors): string {
+    return c.outlineStrong;
+  }
+  static thumb(c: ThemeColors): string {
+    return c.accent;
+  }
+  static selectedFill(c: ThemeColors): string {
+    return c.accentContainer;
+  }
+  static selectedEdge(c: ThemeColors): string {
+    return c.accent;
+  }
+  static selectedText(c: ThemeColors): string {
+    return c.onAccentContainer;
+  }
+  static disabled(c: ThemeColors): string {
+    return c.onSurfaceDisabled;
+  }
+  static focus(c: ThemeColors): string {
+    return c.focusRing;
+  }
+}
+
 /** Popover (group 2). */
 export class PopoverTokens {
   static panel(c: ThemeColors): string {
@@ -4388,6 +4444,28 @@ export class SegmentedControlTokens {
   }
   static labelOnPillDisabled(c: ThemeColors): string {
     return c.surfaceRaised;
+  }
+  static focus(c: ThemeColors): string {
+    return c.focusRing;
+  }
+}
+
+/** Selection pill (group 1). */
+export class SelectionPillTokens {
+  static fill(c: ThemeColors): string {
+    return c.accentContainer;
+  }
+  static edge(c: ThemeColors): string {
+    return c.accent;
+  }
+  static label(c: ThemeColors): string {
+    return c.onSurfaceMuted;
+  }
+  static labelSelected(c: ThemeColors): string {
+    return c.onAccentContainer;
+  }
+  static disabled(c: ThemeColors): string {
+    return c.onSurfaceDisabled;
   }
   static focus(c: ThemeColors): string {
     return c.focusRing;
@@ -5584,6 +5662,25 @@ export class TipTokens {
   }
 }
 
+/** Toast stack (group 3). */
+export class ToastStackTokens {
+  static container(c: ThemeColors): string {
+    return c.onSurface;
+  }
+  static text(c: ThemeColors): string {
+    return c.surface;
+  }
+  static action(c: ThemeColors): string {
+    return c.accentInverse;
+  }
+  static behind(c: ThemeColors): string {
+    return c.onSurface;
+  }
+  static focus(c: ThemeColors): string {
+    return c.surface;
+  }
+}
+
 /** Toast (group 3). */
 export class ToastTokens {
   static container(c: ThemeColors): string {
@@ -5903,6 +6000,31 @@ export class TrashRowTokens {
   }
   static swipeDeleteLabel(c: ThemeColors): string {
     return c.onDanger;
+  }
+  static disabled(c: ThemeColors): string {
+    return c.onSurfaceDisabled;
+  }
+  static focus(c: ThemeColors): string {
+    return c.focusRing;
+  }
+}
+
+/** Tray dock (group 5). */
+export class TrayDockTokens {
+  static fill(c: ThemeColors): string {
+    return c.surfaceRaised;
+  }
+  static edge(c: ThemeColors): string {
+    return c.outlineStrong;
+  }
+  static grip(c: ThemeColors): string {
+    return c.outlineStrong;
+  }
+  static target(c: ThemeColors): string {
+    return c.tint;
+  }
+  static icon(c: ThemeColors): string {
+    return c.onSurface;
   }
   static disabled(c: ThemeColors): string {
     return c.onSurfaceDisabled;

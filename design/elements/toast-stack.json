@@ -1,0 +1,204 @@
+{
+  "id": "toast-stack",
+  "name": "Toast stack",
+  "group": 3,
+  "order": 13,
+  "purpose": "How toasts follow each other in Lumen: when a new toast comes while one is showing, the older one steps back behind it and fades, so at most two show at once and only the front one can be used. Each toast is the Toast element: one sentence, at most one action, usually Undo. A third toast replaces the one behind.",
+  "surfaces": [
+    "surface",
+    "surface-raised"
+  ],
+  "main_state": "two",
+  "motion_state": "one",
+  "font_size": 15,
+  "parts": {
+    "Container": "The front toast's inverted capsule in on-surface, 48 pt tall, full radius, bottom centre above the pen tray.",
+    "Text": "One sentence in surface color.",
+    "Action": "Undo (or one other action) as a semibold text-only button in accent-inverse, the accent that reads on the inverted capsule. On e-ink accent-inverse is the toast text color, and the action is underlined so it still reads as a button.",
+    "Older toast": "The toast it replaced: 10 pt higher, scale 0.94, fading out behind the front one. It cannot be used. Decoration.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action, in surface color."
+  },
+  "tokens": {
+    "toast-stack-container": "on-surface",
+    "toast-stack-text": "surface",
+    "toast-stack-action": "accent-inverse",
+    "toast-stack-behind": "on-surface",
+    "toast-stack-focus": "surface"
+  },
+  "states": [
+    {
+      "key": "one",
+      "label": "One toast with Undo",
+      "kind": "rest"
+    },
+    {
+      "key": "two",
+      "label": "Two deep: the older steps back",
+      "kind": "rest"
+    },
+    {
+      "key": "hover",
+      "label": "Hover on Undo",
+      "kind": "hover"
+    },
+    {
+      "key": "pressed",
+      "label": "Pressed on Undo",
+      "kind": "pressed"
+    },
+    {
+      "key": "focused",
+      "label": "Focused on Undo",
+      "kind": "focused"
+    },
+    {
+      "key": "disabled",
+      "label": "After Undo: the action leaves (never dimmed)",
+      "kind": "disabled"
+    }
+  ],
+  "checks": [
+    {
+      "state": "one",
+      "part": "Container",
+      "token": "toast-stack-container",
+      "against": "surfaces",
+      "kind": "part"
+    },
+    {
+      "state": "one",
+      "part": "Text",
+      "token": "toast-stack-text",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "one",
+      "part": "Action",
+      "token": "toast-stack-action",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "two",
+      "part": "Container",
+      "token": "toast-stack-container",
+      "against": "surfaces",
+      "kind": "part"
+    },
+    {
+      "state": "two",
+      "part": "Text",
+      "token": "toast-stack-text",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "two",
+      "part": "Action",
+      "token": "toast-stack-action",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "two",
+      "part": "Older toast",
+      "token": "toast-stack-behind",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "hover",
+      "part": "Action",
+      "token": "toast-stack-action",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "pressed",
+      "part": "Action",
+      "token": "toast-stack-action",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "focused",
+      "part": "Action",
+      "token": "toast-stack-action",
+      "against": "toast-stack-container",
+      "kind": "text"
+    },
+    {
+      "state": "focused",
+      "part": "Focus ring",
+      "token": "toast-stack-focus",
+      "against": "toast-stack-container",
+      "kind": "focus"
+    },
+    {
+      "state": "disabled",
+      "part": "Text",
+      "token": "toast-stack-text",
+      "against": "toast-stack-container",
+      "kind": "text"
+    }
+  ],
+  "variants": [
+    {
+      "name": "One toast",
+      "use": "The usual case: one toast rises, holds and leaves."
+    },
+    {
+      "name": "Two deep",
+      "use": "A second action before the first toast left: the new one rises in front, the older steps back and fades. Undo on the front toast undoes only its own action."
+    }
+  ],
+  "rtl": "The stack stays centred; in Arabic the text starts at the right and the action sits at the left. The older toast steps straight up, not sideways.",
+  "large_text": "Each toast grows in height as its text wraps; the older one keeps its offset above the front one, at most 560 pt wide.",
+  "motion": "A new toast rises from the bottom edge with the toast animation (320 ms, ease-out) while the older one steps back (10 pt up, scale 0.94) and fades over the same 320 ms; the front toast holds for toast-hold (4 s) and leaves with ease-in. It waits while the pen is down and while the screen reader is on it. Reduced motion: no stacking; the new toast replaces the old one with a 160 ms crossfade in place. E-ink: it replaces the old one at once.",
+  "reader": [
+    {
+      "platform": "apple",
+      "says": "Announces only the new toast: “Deleted page 12.” Then “Undo, button”. The older toast is hidden from VoiceOver."
+    },
+    {
+      "platform": "android",
+      "says": "A polite live region for the new Snackbar only: “Deleted page 12.” Then “Undo, button”. With TalkBack on it stays until dismissed."
+    },
+    {
+      "platform": "harmony",
+      "says": "Deferred. HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "apple",
+      "step": "none",
+      "control": "InkToastStack: a ZStack of at most two InkToasts at the bottom centre",
+      "colors": "Capsule ToastStackTokens.container, text ToastStackTokens.text, action ToastStackTokens.action (accent-inverse, semibold, text only; underlined in e-ink), older toast ToastStackTokens.behind, focus ToastStackTokens.focus.",
+      "behaviour": "Insertion .move(edge: .bottom) + .opacity; the older gets scaleEffect(0.94), offset(y: -10) and fades. Reduce Motion: one toast, .opacity transition. The older toast is accessibilityHidden."
+    },
+    {
+      "platform": "android",
+      "step": "own-style",
+      "control": "SnackbarHost with our own stacking: the previous Snackbar is kept for 320 ms behind the new one",
+      "colors": "Snackbar(containerColor = ToastStackTokens.container, contentColor = ToastStackTokens.text, actionColor = ToastStackTokens.action, semibold text button; underlined in e-ink); older one ToastStackTokens.behind.",
+      "behaviour": "slideInVertically + fadeIn for the new one; the old one animates scale 0.94, offset -10 dp, alpha to 0 with the standard spec. Animations off: one Snackbar, fade."
+    },
+    {
+      "platform": "harmony",
+      "step": "none",
+      "control": "Deferred",
+      "colors": "Deferred.",
+      "behaviour": "HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "icons": [],
+  "sources": [
+    "Lumen kit (Apple): proto/lumen/kit/motion.js, toast stack (.toast.mo-prev steps back, gone under reduced motion); proto/lumen/kit/css.js, .toast (48 pt capsule).",
+    "Lumen kit (Android): proto/lumen-android/kit/motion.js and kit-extra/read.js snack(), mo-prev snackbar stack.",
+    "briefs/motion-CATALOG.md, pattern 3: stacked toast.",
+    "The Toast element (design/elements/toast.json): content and one action. Lumen kit .toast .btn-plain: the action in the accent that reads on the inverted capsule (accent-inverse).",
+    "design/tokens: accent-inverse; motion animation toast (toast-rise 320 ms), toast-hold 4000 ms."
+  ]
+}

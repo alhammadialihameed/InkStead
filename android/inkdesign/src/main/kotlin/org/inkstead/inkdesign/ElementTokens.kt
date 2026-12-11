@@ -889,6 +889,14 @@ object FormulaGraphTokens {
     fun handleRing(c: InkTokens.Colors): Color = c.page
 }
 
+/** Glow (group 2). */
+object GlowTokens {
+    fun card(c: InkTokens.Colors): Color = c.surfaceRaised
+    fun light(c: InkTokens.Colors): Color = c.tint
+    fun title(c: InkTokens.Colors): Color = c.onSurface
+    fun text(c: InkTokens.Colors): Color = c.onSurfaceMuted
+}
+
 /** Guide line (group 5). */
 object GuideLineTokens {
     fun line(c: InkTokens.Colors): Color = c.lasso
@@ -1386,6 +1394,22 @@ object PenBoxTokens {
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
 
+/** Pen card (group 5). */
+object PenCardTokens {
+    fun fill(c: InkTokens.Colors): Color = c.surfaceRaised
+    fun edge(c: InkTokens.Colors): Color = c.outlineStrong
+    fun title(c: InkTokens.Colors): Color = c.onSurface
+    fun label(c: InkTokens.Colors): Color = c.onSurfaceMuted
+    fun chipEdge(c: InkTokens.Colors): Color = c.outlineStrong
+    fun track(c: InkTokens.Colors): Color = c.outlineStrong
+    fun thumb(c: InkTokens.Colors): Color = c.accent
+    fun selectedFill(c: InkTokens.Colors): Color = c.accentContainer
+    fun selectedEdge(c: InkTokens.Colors): Color = c.accent
+    fun selectedText(c: InkTokens.Colors): Color = c.onAccentContainer
+    fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
+    fun focus(c: InkTokens.Colors): Color = c.focusRing
+}
+
 /** Popover (group 2). */
 object PopoverTokens {
     fun panel(c: InkTokens.Colors): Color = c.surfaceRaised
@@ -1758,6 +1782,16 @@ object SegmentedControlTokens {
     fun labelDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun pillDisabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun labelOnPillDisabled(c: InkTokens.Colors): Color = c.surfaceRaised
+    fun focus(c: InkTokens.Colors): Color = c.focusRing
+}
+
+/** Selection pill (group 1). */
+object SelectionPillTokens {
+    fun fill(c: InkTokens.Colors): Color = c.accentContainer
+    fun edge(c: InkTokens.Colors): Color = c.accent
+    fun label(c: InkTokens.Colors): Color = c.onSurfaceMuted
+    fun labelSelected(c: InkTokens.Colors): Color = c.onAccentContainer
+    fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
 
@@ -2261,6 +2295,15 @@ object TipTokens {
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }
 
+/** Toast stack (group 3). */
+object ToastStackTokens {
+    fun container(c: InkTokens.Colors): Color = c.onSurface
+    fun text(c: InkTokens.Colors): Color = c.surface
+    fun action(c: InkTokens.Colors): Color = c.accentInverse
+    fun behind(c: InkTokens.Colors): Color = c.onSurface
+    fun focus(c: InkTokens.Colors): Color = c.surface
+}
+
 /** Toast (group 3). */
 object ToastTokens {
     fun container(c: InkTokens.Colors): Color = c.onSurface
@@ -2404,6 +2447,17 @@ object TrashRowTokens {
     fun swipeRestoreLabel(c: InkTokens.Colors): Color = c.onAccent
     fun swipeDelete(c: InkTokens.Colors): Color = c.danger
     fun swipeDeleteLabel(c: InkTokens.Colors): Color = c.onDanger
+    fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
+    fun focus(c: InkTokens.Colors): Color = c.focusRing
+}
+
+/** Tray dock (group 5). */
+object TrayDockTokens {
+    fun fill(c: InkTokens.Colors): Color = c.surfaceRaised
+    fun edge(c: InkTokens.Colors): Color = c.outlineStrong
+    fun grip(c: InkTokens.Colors): Color = c.outlineStrong
+    fun target(c: InkTokens.Colors): Color = c.tint
+    fun icon(c: InkTokens.Colors): Color = c.onSurface
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }

@@ -1,0 +1,316 @@
+{
+  "id": "tray-dock",
+  "name": "Tray dock",
+  "group": 5,
+  "order": 35,
+  "purpose": "Where the pen tray sits and how it moves: docked to the bottom, top, left or right edge, or floating where it was let go, and folded into one button. A grip at the tray's start moves it; while it is dragged the edges show where it can dock. The tools inside are the Tool tray element; this element is the tray's frame, grip, drop zones and fold.",
+  "surfaces": [
+    "surface",
+    "page",
+    "page-tinted"
+  ],
+  "main_state": "near",
+  "motion_state": "floating",
+  "font_size": 15,
+  "touch_target": "The grip is 44 pt by the tray's thickness on iPad and iPhone, 48 dp on Android; 56 in e-ink mode.",
+  "parts": {
+    "Tray": "The tray's frame in surface-raised: 68 pt thick on iPad, 62 pt on iPhone, 68 dp on Android, the same in every dock; panel radius (28) ends. Card shadow; no shadow in e-ink and high contrast, where the edge carries it.",
+    "Edge": "The tray's edge in outline-strong, drawn in e-ink and high contrast instead of the shadow. Decoration, as the Tool tray's edge: the pens and the grip carry the contrast, and on a white page in a dark theme the edge is the only line around the tray.",
+    "Grip": "Two short bars (4 by 24) at the tray's start in outline-strong. Drag to move, tap to fold or unfold.",
+    "Drop zone": "A 2 pt line in tint along each edge where the tray can dock, shown only while dragging; the nearest one is solid, the others faint. Decoration: the tray under the finger, the snap and the haptic show where it goes, and the line has to sit on any page color.",
+    "Folded button": "The folded tray: one round button at the same dock showing the active pen in on-surface.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the grip, inside the tray."
+  },
+  "tokens": {
+    "tray-dock-fill": "surface-raised",
+    "tray-dock-edge": "outline-strong",
+    "tray-dock-grip": "outline-strong",
+    "tray-dock-target": "tint",
+    "tray-dock-icon": "on-surface",
+    "tray-dock-disabled": "on-surface-disabled",
+    "tray-dock-focus": "focus-ring"
+  },
+  "states": [
+    {
+      "key": "bottom",
+      "label": "Docked at the bottom",
+      "kind": "rest"
+    },
+    {
+      "key": "top",
+      "label": "Docked at the top",
+      "kind": "rest"
+    },
+    {
+      "key": "left",
+      "label": "Docked at the left",
+      "kind": "rest"
+    },
+    {
+      "key": "right",
+      "label": "Docked at the right",
+      "kind": "rest"
+    },
+    {
+      "key": "floating",
+      "label": "Floating where it was let go",
+      "kind": "rest"
+    },
+    {
+      "key": "folded",
+      "label": "Folded into one button",
+      "kind": "rest"
+    },
+    {
+      "key": "dragging",
+      "label": "Dragging: drop zones show",
+      "kind": "pressed"
+    },
+    {
+      "key": "near",
+      "label": "Dragging within 48 of the bottom: its zone lights",
+      "kind": "pressed"
+    },
+    {
+      "key": "focused",
+      "label": "Grip focused (arrow keys move it)",
+      "kind": "focused"
+    },
+    {
+      "key": "disabled",
+      "label": "Locked while presenting",
+      "kind": "disabled"
+    }
+  ],
+  "checks": [
+    {
+      "state": "bottom",
+      "part": "Tray",
+      "token": "tray-dock-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "bottom",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "bottom",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "top",
+      "part": "Tray",
+      "token": "tray-dock-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "top",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "top",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "left",
+      "part": "Tray",
+      "token": "tray-dock-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "left",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "left",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "right",
+      "part": "Tray",
+      "token": "tray-dock-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "right",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "right",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "floating",
+      "part": "Tray",
+      "token": "tray-dock-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "floating",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "floating",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "folded",
+      "part": "Edge",
+      "token": "tray-dock-edge",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "folded",
+      "part": "Folded button",
+      "token": "tray-dock-icon",
+      "against": "tray-dock-fill",
+      "kind": "text"
+    },
+    {
+      "state": "dragging",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "dragging",
+      "part": "Drop zone",
+      "token": "tray-dock-target",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "near",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "near",
+      "part": "Drop zone",
+      "token": "tray-dock-target",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "focused",
+      "part": "Grip",
+      "token": "tray-dock-grip",
+      "against": "tray-dock-fill",
+      "kind": "part"
+    },
+    {
+      "state": "focused",
+      "part": "Focus ring",
+      "token": "tray-dock-focus",
+      "against": "tray-dock-fill",
+      "kind": "focus"
+    },
+    {
+      "state": "disabled",
+      "part": "Grip",
+      "token": "tray-dock-disabled",
+      "against": "tray-dock-fill",
+      "kind": "disabled"
+    }
+  ],
+  "variants": [
+    {
+      "name": "Docked",
+      "use": "The usual place: bottom by default, or top, left or right. A top dock moves the page down (112 pt iPad, 88 pt iPhone) so the tray never covers the title."
+    },
+    {
+      "name": "Floating",
+      "use": "Let go more than 48 from every dock: the tray stays where it was let go, kept inside the safe area, and turns to match the nearest edge."
+    },
+    {
+      "name": "Folded",
+      "use": "Tap the grip: the tray folds into one button with the active pen at the same dock. Tap it to unfold."
+    }
+  ],
+  "rtl": "Docks are physical, not mirrored: a tray docked at the left stays at the left in Arabic, because the hand that holds the pen does not change with the language. The tools inside the tray follow the reading order (Tool tray), and the grip stays at the tray's physical start for its dock.",
+  "large_text": "The tray does not grow with text size: it holds pens and icons. Labels show in the grip's and tools' accessibility labels and in large content viewer (Apple) on a long press.",
+  "motion": "The tray follows the finger 1:1 with no stretch. On release within 48 pt (48 dp) of a dock it snaps there with the motion token quick; further away it stays floating. While dragging, the nearest drop zone fades in with fade. Folding and unfolding use standard. A selection haptic when it reaches a dock. Reduced motion: it jumps to the dock and the zones show without fading. E-ink: it jumps, no shadow, no fades.",
+  "reader": [
+    {
+      "platform": "apple",
+      "says": "“Move pen tray, button. Docked at the bottom.” Actions: Dock at top, Dock at left, Dock at right, Dock at bottom, Fold."
+    },
+    {
+      "platform": "android",
+      "says": "“Move pen tray. Docked at the bottom.” Custom actions: Dock at top, Dock at left, Dock at right, Dock at bottom, Fold."
+    },
+    {
+      "platform": "harmony",
+      "says": "Deferred. HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "apple",
+      "step": "none",
+      "control": "InkTrayDock: our own container around the tool tray, a DragGesture on the grip",
+      "colors": "Frame TrayDockTokens.fill (glass on iOS 26, solid with Reduce Transparency); edge TrayDockTokens.edge in high contrast and e-ink; grip TrayDockTokens.grip; drop zones TrayDockTokens.target; focus TrayDockTokens.focus.",
+      "behaviour": "Snaps with the quick spring within 48 pt; accessibilityActions for each dock and Fold; sensoryFeedback(.selection) on dock. Reduce Motion: no spring. iPad and iPhone, same docks."
+    },
+    {
+      "platform": "android",
+      "step": "none",
+      "control": "InkTrayDock: our own container in an M3 floating toolbar shape, Animatable<Offset> on the grip",
+      "colors": "Frame TrayDockTokens.fill; edge TrayDockTokens.edge in high contrast and e-ink; grip TrayDockTokens.grip; drop zones TrayDockTokens.target; focus TrayDockTokens.focus.",
+      "behaviour": "Snaps with the spatial-fast spring (quick) within 48 dp; customActions for each dock and Fold; HapticFeedbackType.GestureThresholdActivate on dock. Animations off and e-ink: snapTo, no spring."
+    },
+    {
+      "platform": "harmony",
+      "step": "none",
+      "control": "Deferred",
+      "colors": "Deferred.",
+      "behaviour": "HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "icons": [],
+  "sources": [
+    "Lumen kit (Apple): proto/lumen/gen/foundation/patterns.js, Pen tray and docks (bottom, left, right, top, folded; 68 pt iPad, 62 pt iPhone).",
+    "Lumen kit (Android): proto/lumen-android/kit/css.js, .m-trayd, .m-trayg drop zones (no shadow and black zones in e-ink).",
+    "briefs/motion-CATALOG.md, pattern 10: spring dock and snap with clear states; review/side-by-side/kit-changes.md (trayDock).",
+    "design/tokens: surface-raised, outline-strong, tint, radius panel, shadow card; motion tokens quick, standard, fade."
+  ]
+}
