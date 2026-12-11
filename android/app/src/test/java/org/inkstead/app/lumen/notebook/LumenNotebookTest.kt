@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.notebook
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import org.inkstead.app.display.ToolbarPlacement
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.LumenFlags
+import org.inkstead.inkdesign.LumenMotionMode
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The Lumen notebook's tray rules: the flag, where a dropped tray lands (the core's answer, passed on as it is), the
+ * layout of each dock, the place kept per device class, the landing spring's start and the Settings choices.
+ */
+class LumenNotebookTest {
+    /** Stands in for the core: says what it was asked and answers [answer]. */
+    private class FakeCore(var answer: LumenTrayDock = LumenTrayDock.Bottom) : LumenTrayCore {
+        val asked = mutableListOf<List<Double>>()
+        val store = LumenMemoryTrayStore()
+        override val snapDistance: Double = 48.0
+
+        override fun snap(
+            dropX: Double,
+            dropY: Double,
+            areaWidth: Double,
+            areaHeight: Double,
+            trayWidth: Double,
+            trayHeight: Double,
+            snapDistance: Double,
+        ): LumenTrayDock {
+            asked += listOf(dropX, dropY, areaWidth, areaHeight, trayWidth, trayHeight, snapDistance)
+            return answer
+        }
+
+        override fun store(library: InkLibraryHandle): LumenTrayStore = store
+    }
+
+    private val area = Size(1000f, 800f)
+    private val tray = Size(400f, 86f)
+
+    @Before
+    fun writeAtOnce() {
+        LumenTrayWrites.inline = true
+    }
+
+    @After
+    fun writeLater() {
+        LumenTrayWrites.inline = false
+    }
+
+    @Test
+    fun theNotebookFlagIsOffByDefault() {
+        val flags = LumenFlags(read = { null }, write = { _, _ -> }, debugBuild = false)
+        assertFalse(flags.notebook)
+        flags.set(LumenArea.Notebook, true)
+        assertTrue(flags.notebook)
+        assertEquals("lumen.notebook", LumenArea.Notebook.key)
+    }
+
+    @Test
+    fun theCoreDecidesWhereADroppedTrayLands() {
+        val core = FakeCore(LumenTrayDock.Left)
+        val landing = LumenTraySnap.landing(Offset(20f, 400f), area, tray, core)
+        assertEquals(LumenTrayDock.Left, landing)
+        // The finger, the area, the tray and the core's own distance, as they are.
+        assertEquals(listOf(20.0, 400.0, 1000.0, 800.0, 400.0, 86.0, 48.0), core.asked.single())
+        core.answer = LumenTrayDock.Floating(0.4, 0.6)
+        assertEquals(LumenTrayDock.Floating(0.4, 0.6), LumenTraySnap.landing(Offset(400f, 480f), area, tray, core))
+    }
+
+    @Test
+    fun withoutTheCoreTheTrayStaysAtTheBottom() {
+        assertEquals(LumenTrayDock.Bottom, LumenTraySnap.landing(Offset(10f, 10f), area, tray, core = null))
+        assertEquals(48.0, LumenTraySnap.distance(core = null), 0.0)
+    }
+
+    @Test
+    fun eachDockHasItsPlace() {
+        val m = 16f
+        assertEquals(Offset(500f, 800f - m - 43f), LumenTrayLayout.centre(LumenTrayDock.Bottom, area, tray, m))
+        assertEquals(Offset(500f, m + 43f), LumenTrayLayout.centre(LumenTrayDock.Top, area, tray, m))
+        val rail = Size(86f, 400f)
+        assertEquals(Offset(m + 43f, 400f), LumenTrayLayout.centre(LumenTrayDock.Left, area, rail, m))
+        assertEquals(Offset(1000f - m - 43f, 400f), LumenTrayLayout.centre(LumenTrayDock.Right, area, rail, m))
+        assertEquals(Offset(500f, 400f), LumenTrayLayout.centre(LumenTrayDock.Floating(0.5, 0.5), area, tray, m))
+        // A floating tray stays whole inside the margins.
+        assertEquals(Offset(m + 200f, 800f - m - 43f), LumenTrayLayout.centre(LumenTrayDock.Floating(0.0, 1.0), area, tray, m))
+    }
+
+    @Test
+    fun theInspectorMovesASideOrFloatingTrayInward() {
+        val m = 16f
+        val rail = Size(86f, 400f)
+        val inset = 356f
+        assertEquals(Offset(1000f - inset - m - 43f, 400f), LumenTrayLayout.centre(LumenTrayDock.Right, area, rail, m, rightInset = inset))
+        val floating = LumenTrayLayout.centre(LumenTrayDock.Floating(0.9, 0.5), area, tray, m, rightInset = inset)
+        assertEquals(1000f - inset - m - 200f, floating.x, 0.01f)
+        // The left rail is not on the inspector's side.
+        assertEquals(Offset(m + 43f, 400f), LumenTrayLayout.centre(LumenTrayDock.Left, area, rail, m, rightInset = inset))
+    }
+
+    @Test
+    fun theFirstPlaceIsTheClassicToolbarsAndADropIsKeptPerDeviceClass() {
+        val core = FakeCore(LumenTrayDock.Right)
+        val store = LumenMemoryTrayStore()
+        val tablet = LumenTrayState(store, LumenTrayDeviceClass.Tablet, ToolbarPlacement.Floating, core)
+        // The classic bottom-centre tray is the bottom dock; its top and sides carry over.
+        assertEquals(LumenTrayDock.Bottom, tablet.dock)
+        assertEquals(LumenTrayDock.Left, LumenTrayState(LumenMemoryTrayStore(), LumenTrayDeviceClass.Tablet, ToolbarPlacement.Left, core).dock)
+        tablet.measured(Size(400.4f, 85.6f))
+        assertEquals(Size(400f, 86f), tablet.traySize)
+        tablet.dragged(Offset(300f, -10f), Offset(990f, 400f), area)
+        assertTrue(tablet.dragging)
+        assertEquals(LumenTrayDock.Right, tablet.hotDock)
+        assertEquals(LumenTrayDock.Right, tablet.drop(Offset(990f, 400f), area))
+        assertFalse(tablet.dragging)
+        assertNull(tablet.hotDock)
+        assertEquals(Offset.Zero, tablet.drag)
+        assertEquals(LumenTrayDock.Right, store.position(LumenTrayDeviceClass.Tablet))
+        // The phone's place is its own.
+        assertNull(store.position(LumenTrayDeviceClass.Phone))
+        assertEquals(LumenTrayDock.Right, LumenTrayState(store, LumenTrayDeviceClass.Tablet, ToolbarPlacement.Top, core).dock)
+        assertEquals(LumenTrayDock.Top, LumenTrayState(store, LumenTrayDeviceClass.Phone, ToolbarPlacement.Top, core).dock)
+    }
+
+    @Test
+    fun aFloatingDropIsNoHotZoneAndFoldingIsUndoneByALanding() {
+        val core = FakeCore(LumenTrayDock.Floating(0.5, 0.5))
+        val state = LumenTrayState(LumenMemoryTrayStore(), LumenTrayDeviceClass.Phone, ToolbarPlacement.Floating, core)
+        state.dragged(Offset(10f, 10f), Offset(500f, 400f), area)
+        assertNull(state.hotDock)
+        state.folded = true
+        state.place(LumenTrayDock.Top)
+        assertFalse(state.folded)
+        state.cancelDrag()
+        assertFalse(state.dragging)
+    }
+
+    @Test
+    fun theLibrarysOwnStoreComesFromTheCore() {
+        val core = FakeCore()
+        val library = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(InkLibraryHandle::class.java)) { _, _, _ -> null } as InkLibraryHandle
+        assertSame(core.store, LumenTrayBridge.store(library, core))
+        assertSame(LumenTrayBridge.fallback, LumenTrayBridge.store(library, core = null))
+        assertSame(LumenTrayBridge.fallback, LumenTrayBridge.store(null, core))
+    }
+
+    @Test
+    fun theLandingSpringStartsAtTheReleaseSpeedHeldAtEightWaysASecond() {
+        val from = Offset(0f, 0f)
+        val to = Offset(100f, 0f)
+        // 300 px/s toward a place 100 px away: three ways a second, sideways speed dropped.
+        assertOffset(Offset(300f, 0f), LumenTrayMotion.startVelocity(Offset(300f, 999f), from, to))
+        // A flick of 20 000 px/s is held at eight ways a second.
+        assertOffset(Offset(800f, 0f), LumenTrayMotion.startVelocity(Offset(20_000f, 0f), from, to))
+        assertOffset(Offset(-800f, 0f), LumenTrayMotion.startVelocity(Offset(-20_000f, 0f), from, to))
+        assertOffset(Offset.Zero, LumenTrayMotion.startVelocity(Offset(5000f, 5000f), from, from))
+    }
+
+    // Offset equality tells 0 from -0; the speed only has to be right.
+    private fun assertOffset(expected: Offset, actual: Offset) {
+        assertEquals(expected.x, actual.x, 0.001f)
+        assertEquals(expected.y, actual.y, 0.001f)
+    }
+
+    @Test
+    fun theTrayJumpsWithReduceMotionNoAnimationsAndEink() {
+        assertTrue(trayAnimates(LumenMotionMode.Full, animatorOn = true))
+        assertFalse(trayAnimates(LumenMotionMode.Reduced, animatorOn = true))
+        assertFalse(trayAnimates(LumenMotionMode.Eink, animatorOn = true))
+        assertFalse(trayAnimates(LumenMotionMode.Full, animatorOn = false))
+    }
+
+    @Test
+    fun leftAndRightArePhysicalAndTheDeviceClassFollowsTheSmallestWidth() {
+        assertTrue(LumenTrayDock.Left.vertical)
+        assertTrue(LumenTrayDock.Right.vertical)
+        assertFalse(LumenTrayDock.Bottom.vertical)
+        assertTrue(LumenTrayDock.Floating(0.2, 0.2).floating)
+        assertEquals(LumenTrayDeviceClass.Tablet, LumenTrayDeviceClass.of(600))
+        assertEquals(LumenTrayDeviceClass.Phone, LumenTrayDeviceClass.of(599))
+    }
+
+    @Test
+    fun settingsOffersFivePlacesAndKeepsAFloatingTrayWhereItFloats() {
+        assertEquals(5, LumenTrayChoice.entries.size)
+        assertEquals(LumenTrayChoice.Floating, LumenTrayChoice.of(LumenTrayDock.Floating(0.1, 0.9)))
+        assertEquals(LumenTrayDock.Floating(0.1, 0.9), LumenTrayChoice.Floating.dock(LumenTrayDock.Floating(0.1, 0.9)))
+        assertEquals(LumenTrayDock.Floating(0.5, 0.5), LumenTrayChoice.Floating.dock(LumenTrayDock.Left))
+        LumenTrayChoice.entries.filter { it != LumenTrayChoice.Floating }.forEach { choice ->
+            assertEquals(choice, LumenTrayChoice.of(choice.dock(LumenTrayDock.Bottom)))
+        }
+    }
+
+    @Test
+    fun thePageNumberRollsWithThePagingMirroredRightToLeft() {
+        assertTrue(LumenPageRoll.rollsUp(forward = true, rightToLeft = false))
+        assertFalse(LumenPageRoll.rollsUp(forward = false, rightToLeft = false))
+        assertFalse(LumenPageRoll.rollsUp(forward = true, rightToLeft = true))
+        assertTrue(LumenPageRoll.rollsUp(forward = false, rightToLeft = true))
+    }
+}
