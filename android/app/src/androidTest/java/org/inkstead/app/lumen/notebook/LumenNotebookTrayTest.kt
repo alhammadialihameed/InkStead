@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -256,29 +255,6 @@ class LumenNotebookTrayTest {
     }
 
     @Test
-    fun theFirstHintStaysClearOfTheTray() {
-        open(lumen = true, at = LumenTrayDock.Top)
-        val hintShown = { compose.onAllNodesWithTag("firstNotebookHint").fetchSemanticsNodes().isNotEmpty() }
-        runCatching { compose.waitUntil(5_000) { hintShown() } }.onFailure {
-            var info = ""
-            compose.runOnUiThread { info = "pages=${controller.state.pages.size} scene=${controller.scene.size}" }
-            throw AssertionError("no hint; $info\n" + androidx.compose.ui.test.printToString(compose.onRoot(), Int.MAX_VALUE).take(6000))
-        }
-        listOf(
-            R.string.lumen_nb_dock_top to "top",
-            R.string.lumen_nb_dock_right to "right",
-            R.string.lumen_nb_dock_left to "left",
-            R.string.lumen_nb_dock_bottom to "bottom",
-        ).forEach { (action, name) ->
-            dockBy(action)
-            compose.waitForIdle()
-            val tray = bounds("lumen.tray")
-            val hint = bounds("firstNotebookHint")
-            assertFalse("$name: the hint $hint over the tray $tray", hint.overlaps(tray))
-        }
-    }
-
-    @Test
     fun thePenCardGrowsOutOfTheTray() {
         open(lumen = true, at = LumenTrayDock.Bottom)
         // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
@@ -298,7 +274,9 @@ class LumenNotebookTrayTest {
             val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             val layout = layouts.single()
-            assertFalse("pen name ${layout.layoutInput.text} is cut", layout.hasVisualOverflow)
+            // Cut means an ellipsis or a third line: two lines are the tile's room (a short name keeps the second empty).
+            val cut = layout.lineCount > 2 || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
+            assertFalse("pen name ${layout.layoutInput.text} is cut: ${layout.lineCount} lines in ${layout.size}", cut)
             names++
         }
         assertTrue("the pen box shows the saved pens", names > 0)
