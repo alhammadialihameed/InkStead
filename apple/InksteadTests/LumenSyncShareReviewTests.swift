@@ -53,7 +53,7 @@ final class LumenSyncShareReviewTests: XCTestCase {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
             for key in ["Waiting for a scan…", "Waiting for the words…", "Scan this code with your other device",
-                        "Does the other device show this code?", "Key missing"] {
+                        "Does the other device show this code?", "Key missing", "Open Inkstead on the new device"] {
                 let text = bundle.localizedString(forKey: key, value: nil, table: LumenSyncStrings.table)
                 XCTAssertFalse(text.hasPrefix("·"), "\(language): \(key)")
                 XCTAssertFalse(text.contains(" · "), "\(language): \(key)")
@@ -63,6 +63,8 @@ final class LumenSyncShareReviewTests: XCTestCase {
         let arabic = try XCTUnwrap(Bundle(path: XCTUnwrap(Bundle.main.path(forResource: "ar", ofType: "lproj"))))
         XCTAssertFalse(arabic.localizedString(forKey: "Scan this code with your other device", value: nil,
                                               table: LumenSyncStrings.table).contains("اللوحي"), "no tablet on iPhone")
+        XCTAssertFalse(arabic.localizedString(forKey: "Open Inkstead on the new device", value: nil,
+                                              table: LumenSyncStrings.table).contains("اللوحي"), "no new tablet on iPhone")
     }
 
     // MARK: Views

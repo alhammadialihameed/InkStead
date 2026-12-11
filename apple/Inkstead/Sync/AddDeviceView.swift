@@ -323,7 +323,7 @@ struct AddDeviceView: View {
             Text("Your notebooks, pens and settings come over. No account or password needed.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            PairingStep(number: 1, title: "Open Inkstead on the new tablet", detail: "iPad, Android or Huawei. A phone works too.")
+            PairingStep(number: 1, title: LumenSyncWords.openOnNewStep, detail: "iPad, Android or Huawei. A phone works too.")
             PairingStep(number: 2, title: "Tap “Join a library from another device”", detail: "In Settings › Sync and devices, or From another device on its welcome screen.")
             if showsWords {
                 PairingStep(number: 3, title: "Type these six words on it", detail: "Under Can't scan? Enter six words. Then check that both screens show the same six digits.")

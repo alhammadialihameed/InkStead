@@ -46,6 +46,8 @@ final class LumenSyncUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["sync.countdown"].firstMatch.waitForExistence(timeout: 15), "no countdown")
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertTrue(app.staticTexts["Scan this code with your other device"].firstMatch.exists, "an iPhone says tablet")
+            let step = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "on the new device"))
+            XCTAssertTrue(step.firstMatch.exists, "step 1 says tablet on an iPhone")
         } else {
             XCTAssertTrue(app.staticTexts["Scan this code with your other tablet"].firstMatch.exists)
         }

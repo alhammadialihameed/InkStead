@@ -292,6 +292,13 @@ enum LumenSyncWords {
             : Text("Scan this code with your other tablet")
     }
 
+    /// Step 1 of Add a device. The translated words stand for themselves: they are no key of the main table, so
+    /// `Text` shows them as they are.
+    static var openOnNewStep: LocalizedStringKey {
+        usesDevice() ? LocalizedStringKey(LumenSyncStrings.tr("Open Inkstead on the new device"))
+            : "Open Inkstead on the new tablet"
+    }
+
     static var confirmQuestion: Text {
         usesDevice() ? Text(verbatim: LumenSyncStrings.tr("Does the other device show this code?"))
             : Text("Does the other tablet show this code?")

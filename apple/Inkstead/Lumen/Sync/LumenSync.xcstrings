@@ -49,6 +49,30 @@
         }
       }
     },
+    "Open Inkstead on the new device" : {
+      "comment" : "Add a device on iPhone: step 1. The new device can be a phone, tablet or Mac.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح Inkstead على الجهاز الجديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Inkstead on the new device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Inkstead op het nieuwe apparaat"
+          }
+        }
+      }
+    },
     "Scan this code with your other device" : {
       "comment" : "Add a device on iPhone: the heading over the steps. The other device can be a phone, tablet or Mac.",
       "extractionState" : "manual",
