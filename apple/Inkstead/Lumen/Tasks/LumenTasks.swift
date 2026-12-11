@@ -85,6 +85,8 @@ struct LumenTaskChip: View {
             .foregroundStyle(ink)
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 3)
+            // Whole words always: the chip keeps its width and the task's title wraps beside it (Arabic "Add date").
+            .fixedSize()
             .background(Capsule().fill(fill))
             .overlay {
                 // With Increase Contrast the chip keeps an edge of its own color.

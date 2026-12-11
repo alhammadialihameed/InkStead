@@ -105,7 +105,7 @@ final class LumenTasksShotsUITests: XCTestCase {
 
     @MainActor
     func testCaptureTasks() throws {
-        let app = LumenTasks.open(language: language, extra: ["-ui.theme", theme], landscape: false)
+        let app = LumenTasks.open(language: language, extra: ["-ui.theme", theme])
         // Portrait after the launch too: the device can still be turned from the test before, while XCUIDevice
         // believes it is upright, so it turns once and back (as LumenPDFShotsUITests ends up doing).
         for turn in [UIDeviceOrientation.landscapeRight, .landscapeLeft, .portrait] {
