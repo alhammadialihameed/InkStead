@@ -43,7 +43,7 @@ final class LumenSettingsUITests: XCTestCase {
     func testSearchFindsASettingAndOpensIt() {
         let app = launch()
         app.buttons["settings.open"].firstMatch.tap()
-        let field = app.searchFields.firstMatch
+        let field = settingsSearchField(app)
         XCTAssertTrue(app.buttons["settings.group.general"].firstMatch.waitForExistence(timeout: 5))
         for _ in 0..<4 where !(field.exists && field.isHittable) {
             app.buttons["settings.group.general"].firstMatch.swipeDown(velocity: .slow)
@@ -172,7 +172,7 @@ final class LumenSettingsShotsUITests: XCTestCase {
         try capture("privacy", app)
         back(app, pad: pad)
 
-        let field = app.searchFields.firstMatch
+        let field = settingsSearchField(app)
         // The field sits above the list and scrolls away with it.
         for _ in 0..<4 where !(field.exists && field.isHittable) {
             app.buttons["settings.group.general"].firstMatch.swipeDown(velocity: .slow)
@@ -220,4 +220,12 @@ final class LumenSettingsShotsUITests: XCTestCase {
         let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
         try app.screenshot().pngRepresentation.write(to: file)
     }
+}
+
+/// Settings' search field: Lumen's own field in the iPad sidebar (`settings.search.field`), the system's search field
+/// on a phone.
+@MainActor
+func settingsSearchField(_ app: XCUIApplication) -> XCUIElement {
+    let own = app.textFields["settings.search.field"].firstMatch
+    return own.waitForExistence(timeout: 2) ? own : app.searchFields.firstMatch
 }

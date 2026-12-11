@@ -109,7 +109,7 @@ struct SettingsView: View {
                         .scrollContentBackground(.hidden)
                         .background(canvas(sidebar: true).ignoresSafeArea())
                         .navigationTitle(Text("Settings"))
-                        .searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
+                        .modifier(SettingsSidebarSearch(lumen: lumen, query: $query))
                         .toolbar(removing: .sidebarToggle)
                         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
                 } detail: {
