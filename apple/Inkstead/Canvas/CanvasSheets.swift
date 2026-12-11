@@ -551,48 +551,41 @@ struct ExportSheet: View {
                     }
                 }
 
-                Section {
-                    if lumen, let results, !results.isEmpty {
-                        // Lumen: the finished file, then Share (the system share sheet).
-                        LumenExportResult(urls: results) {
-                            ShareLink(items: results) { LumenShareButtonLabel() }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("export.share")
-                        }
-                    } else if let results, !results.isEmpty {
-                        ShareLink(items: results) {
-                            Label {
-                                Text(canvas: results.count > 1 ? "Share \(results.count) images" : "Share export")
-                            } icon: {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                        }
-                        .accessibilityIdentifier("export.share")
-                    } else {
-                        InkButton(options.format.buttonTitle, variant: .primary) {
-                            results = model.exportNotebook(
-                                options: options,
-                                pageIDs: selectedPageIDs,
-                                layerIDs: Array(chosenLayers)
-                            )
-                        }
-                        .disabled(!canExport)
-                        .accessibilityIdentifier("export.action")
+                if lumen {
+                    // Lumen: the action sits in the bar pinned under the form; here only what it means.
+                    if options.format == .pdf && options.includeLinksAndBookmarks || options.format == .notebook {
+                        Section {} footer: { exportNote }
                     }
-                } footer: {
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                        Text(verbatim: estimatedSizeText)
-                            .font(.footnote)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .accessibilityIdentifier("export.sizeEstimate")
-                        if options.format == .pdf && options.includeLinksAndBookmarks {
-                            Text(canvas: "The outline becomes the PDF's bookmarks.")
-                        } else if options.format == .notebook {
-                            Text(canvas: "Exports the Inkstead notebook file so it can be opened on another device.")
+                } else {
+                    Section {
+                        if let results, !results.isEmpty {
+                            ShareLink(items: results) {
+                                Label {
+                                    Text(canvas: results.count > 1 ? "Share \(results.count) images" : "Share export")
+                                } icon: {
+                                    Image(systemName: "square.and.arrow.up")
+                                }
+                            }
+                            .accessibilityIdentifier("export.share")
+                        } else {
+                            InkButton(options.format.buttonTitle, variant: .primary) { export() }
+                                .disabled(!canExport)
+                                .accessibilityIdentifier("export.action")
+                        }
+                    } footer: {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                            sizeEstimate
+                            exportNote
                         }
                     }
                 }
             }
+            // Lumen (design review 2, share must-fix 1 and 3): Export always in view, then the finished file and
+            // Share in its place; the estimate only until the file exists.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if lumen { lumenActionBar }
+            }
+            .lumenSolidHeader(lumen)
             .navigationTitle(CanvasL10n.tr("Export"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -601,6 +594,7 @@ struct ExportSheet: View {
                 }
             }
         }
+        .lumenExportPresentation(lumen)
         .onAppear {
             syncChosenLayers()
         }
@@ -616,6 +610,49 @@ struct ExportSheet: View {
         }
         .onChange(of: options) { _, _ in
             results = nil
+        }
+    }
+
+    private func export() {
+        results = model.exportNotebook(options: options, pageIDs: selectedPageIDs, layerIDs: Array(chosenLayers))
+    }
+
+    private var sizeEstimate: some View {
+        Text(verbatim: estimatedSizeText)
+            .font(.footnote)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityIdentifier("export.sizeEstimate")
+    }
+
+    @ViewBuilder
+    private var exportNote: some View {
+        if options.format == .pdf && options.includeLinksAndBookmarks {
+            Text(canvas: "The outline becomes the PDF's bookmarks.")
+        } else if options.format == .notebook {
+            Text(canvas: "Exports the Inkstead notebook file so it can be opened on another device.")
+        }
+    }
+
+    /// Lumen: Export with the estimate under it; once the file exists, the file and Share instead, no estimate.
+    @ViewBuilder
+    private var lumenActionBar: some View {
+        LumenExportBar {
+            if let results, !results.isEmpty {
+                LumenExportResult(urls: results) {
+                    ShareLink(items: results) { LumenShareButtonLabel() }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("export.share")
+                }
+            } else {
+                InkButton(variant: .primary, action: export) {
+                    Text(verbatim: options.format.buttonTitle)
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .disabled(!canExport)
+                .accessibilityIdentifier("export.action")
+                sizeEstimate
+            }
         }
     }
 

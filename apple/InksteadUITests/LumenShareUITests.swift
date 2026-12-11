@@ -26,13 +26,17 @@ final class LumenShareUITests: XCTestCase {
         XCTAssertNotEqual(line.label, pdfLine, "the line did not follow the format")
         app.descendants(matching: .any)["export.format.pdf"].firstMatch.tap()
 
+        // Design review 2, share must-fix 1: Export is in view without a scroll (the bar pinned under the options).
         let export = app.buttons["export.action"].firstMatch
-        LumenShare.scroll(app, to: export)
-        XCTAssertTrue(export.exists, "no Export")
+        XCTAssertTrue(export.waitForExistence(timeout: 5), "no Export")
+        XCTAssertTrue(export.isHittable, "Export is below the fold")
+        XCTAssertTrue(app.staticTexts["export.sizeEstimate"].firstMatch.exists, "no estimate before the export")
         export.tap()
         let result = app.descendants(matching: .any)["export.result"].firstMatch
-        LumenShare.scroll(app, to: result, timeout: 20)
-        XCTAssertTrue(result.exists, "no finished file")
+        XCTAssertTrue(result.waitForExistence(timeout: 20), "no finished file")
+        XCTAssertTrue(result.isHittable, "the finished file is out of view")
+        // Must-fix 3: no estimate once the file exists, only its real size.
+        XCTAssertFalse(app.staticTexts["export.sizeEstimate"].firstMatch.exists, "a stale estimate under the finished file")
         let share = app.buttons["export.share"].firstMatch
         LumenShare.scroll(app, to: share)
         XCTAssertTrue(share.exists, "no Share")

@@ -627,6 +627,8 @@ struct DeviceRow: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(wrappingAtLargeSizes: 1)
+                    // Lumen: the end of a device's name tells devices apart ("… iPhone 17"), so it stays.
+                    .truncationMode(LumenSync.isOn ? .middle : .tail)
                 Text(verbatim: device.detail)
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
