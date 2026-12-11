@@ -118,4 +118,11 @@ class LumenShellTest {
         assertEquals(Place.Home, LumenShell.up(Place.Recent, Place.Home))
         assertEquals(Place.AllNotes, LumenShell.up(Place.Tag("x"), Place.AllNotes))
     }
+
+    @Test
+    fun tagsShowWithTheExtraPlacesInTheLumenSidebar() {
+        assertTrue(LumenShell.showsTags(lumen = false, extraPlaces = false))
+        assertFalse(LumenShell.showsTags(lumen = true, extraPlaces = false))
+        assertTrue(LumenShell.showsTags(lumen = true, extraPlaces = true))
+    }
 }

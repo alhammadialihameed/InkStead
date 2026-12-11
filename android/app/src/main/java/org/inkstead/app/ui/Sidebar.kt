@@ -181,8 +181,10 @@ fun ColumnScope.Sidebar(
 
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))
-        SidebarItem(SidebarDestination.Tags, place, onPlace)
-        TagTree(tags, place, onPlace)
+        if (org.inkstead.app.lumen.shell.LumenShell.showsTags(lumen, extraPlaces)) {
+            SidebarItem(SidebarDestination.Tags, place, onPlace)
+            TagTree(tags, place, onPlace)
+        }
         // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
         if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
         if (extraPlaces) ExtraPlaces(repository, place, onPlace)

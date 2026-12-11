@@ -56,6 +56,7 @@ import org.inkstead.app.ui.SnackbarOverFab
 import org.inkstead.app.ui.currentWidthClass
 import org.inkstead.app.ui.placeTitle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.LumenPredictiveBackPane
 
 /**
  * The app frame of the Lumen shell (LumenArea.Shell), in place of InksteadApp's PhoneFrame and TabletFrame: the phone
@@ -147,7 +148,7 @@ private data class PhoneShown(val tab: LumenTab, val place: Place?)
  * The Lumen phone frame (Phone-* boards, DS-Navigation compact): the places in the navigation bar ([LumenShell.phoneTabs]:
  * Today, Notes and Search, or the five with the extra places), a top app bar over every place but the Notes home, which
  * draws its own search bar, and New as a FAB on the places that make things. Every switch of page fades through
- * ([lumenPlaceSwitch]) and Back is predictive ([LumenBackPane], [LumenShell.back]).
+ * ([lumenPlaceSwitch]) and Back is predictive ([LumenPredictiveBackPane], [LumenShell.back]).
  *
  * [place] is the frame's place; one that another tab shows (Search, Today, or a place of the extra tabs, asked for by
  * a link, Ctrl+F or Search everywhere) selects that tab and leaves Notes where it was. [backEnabled] is false while
@@ -241,7 +242,7 @@ fun LumenPhoneFrame(
             Box(Modifier.padding(padding).fillMaxSize()) {
                 AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
                     val current = page == shown
-                    LumenBackPane(
+                    LumenPredictiveBackPane(
                         enabled = current && backEnabled && back != LumenShell.Back.System,
                         onBack = {
                             when (val to = LumenShell.back(notesPlace, root, selected)) {
@@ -251,6 +252,7 @@ fun LumenPhoneFrame(
                             }
                         },
                         modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
+                        key = page,
                     ) {
                         when (page.tab) {
                             LumenTab.Notes -> {
@@ -309,10 +311,11 @@ fun LumenTabletFrame(
                 CompositionLocalProvider(LocalNewInRail provides true) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
-                        LumenBackPane(
+                        LumenPredictiveBackPane(
                             enabled = p == place && backEnabled && back != LumenShell.Back.System,
                             onBack = { (LumenShell.back(place, root, tab = null) as? LumenShell.Back.Up)?.let { onPlace(it.place) } },
                             modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
+                            key = p,
                         ) { placeContent(p) }
                     }
                 }

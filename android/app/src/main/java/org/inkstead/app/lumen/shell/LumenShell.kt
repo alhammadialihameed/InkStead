@@ -77,6 +77,9 @@ object LumenShell {
     fun railTabs(extraPlaces: Boolean): List<LumenTab> =
         LumenTab.entries.filter { extraPlaces || !it.extra }
 
+    /** Tags sit with the extra places in the Lumen sidebar, as on Apple; Trash always shows. */
+    fun showsTags(lumen: Boolean, extraPlaces: Boolean): Boolean = !lumen || extraPlaces
+
     /** The tab a stored name opens (AppSettings.phoneTab), or the start tab when it is gone or hidden. */
     fun startTab(stored: String?, tabs: List<LumenTab>): LumenTab = tabs.firstOrNull { it.name == stored } ?: START
 
