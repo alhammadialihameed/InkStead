@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen notebook (LumenArea.Notebook): the names of the default pens in the pen box. -->
+<resources>
+    <string name="lumen_pen_ballpoint_black">Zwarte balpen</string>
+    <string name="lumen_pen_ballpoint_blue">Blauwe balpen</string>
+    <string name="lumen_pen_ballpoint_red">Rode balpen</string>
+    <string name="lumen_pen_fountain_black">Zwarte vulpen</string>
+    <string name="lumen_pen_pencil_gray">Grijs potlood</string>
+    <string name="lumen_pen_highlighter_yellow">Gele markeerstift</string>
+</resources>

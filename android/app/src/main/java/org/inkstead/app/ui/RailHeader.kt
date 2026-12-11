@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -233,7 +234,14 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 modifier = semantics,
             )
         }
-        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        // Lumen: in the drawer the menu is as wide as the drawer's rows (the drawer less the header's margins), so the
+        // count of the place under it (All notes "1") no longer shows past the menu's end edge.
+        val lumenDrawer = !compact && org.inkstead.app.lumen.shell.LocalLumenShell.current
+        InkDropdownMenu(
+            expanded = menu,
+            onDismissRequest = { menu = false },
+            modifier = if (lumenDrawer) Modifier.width(org.inkstead.app.lumen.shell.LumenShellSize.drawer - Spacing.s3 * 2) else Modifier,
+        ) {
             listOf(
                 Triple("Notebook", R.string.kind_notebook, R.drawable.ic_notebook),
                 Triple("Note", R.string.kind_note, R.drawable.ic_note),

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Lumen notebook (LumenArea.Notebook): the names of the default pens in the pen box. -->
+<resources>
+    <!-- The core's default pens (penbox.rs), shown in the app's language while their name is still the default. -->
+    <string name="lumen_pen_ballpoint_black">Black ballpoint</string>
+    <string name="lumen_pen_ballpoint_blue">Blue ballpoint</string>
+    <string name="lumen_pen_ballpoint_red">Red ballpoint</string>
+    <string name="lumen_pen_fountain_black">Black fountain pen</string>
+    <string name="lumen_pen_pencil_gray">Gray pencil</string>
+    <string name="lumen_pen_highlighter_yellow">Yellow highlighter</string>
+</resources>
