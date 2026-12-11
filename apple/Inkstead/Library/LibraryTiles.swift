@@ -370,11 +370,16 @@ private struct FileArt: View {
     @Environment(\.inkColors) private var colors
     @State private var thumbnail: UIImage?
 
+    /// A book under the Lumen ePub look (LumenFlags.epub): its cover as a book, with no file-type label over it.
+    private var isLumenBook: Bool { LumenEpub.isOn && entry.fileExtension.lowercased() == "epub" }
+
     var body: some View {
         RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
             .fill(colors.surfaceRaised)
             .overlay {
-                if let thumbnail {
+                if isLumenBook {
+                    LumenEpubCover(title: entry.shownName, cover: thumbnail)
+                } else if let thumbnail {
                     Image(uiImage: thumbnail)
                         .resizable()
                         .scaledToFill()
@@ -385,7 +390,7 @@ private struct FileArt: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !entry.fileExtension.isEmpty {
+                if !entry.fileExtension.isEmpty, !isLumenBook {
                     TileKindLabel(text: entry.fileExtension.uppercased())
                 }
             }

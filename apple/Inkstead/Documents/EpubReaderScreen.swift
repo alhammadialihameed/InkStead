@@ -628,6 +628,8 @@ struct EpubReaderView: View {
     private var isNarrow: Bool { width > 0 ? width < 560 : sizeClass == .compact }
     private var panelTrails: Bool { HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft) }
     private var barsHidden: Bool { model.chromeHidden }
+    /// The Lumen look of the chrome, the progress line and the reading settings (LumenFlags.epub); the book is the same.
+    private var lumen: Bool { LumenEpub.isOn }
 
     private var contentsPanel: some View {
         EpubContentsPanel(model: model, tab: $contentsTab, onSearch: openSearch) {
@@ -849,7 +851,12 @@ struct EpubReaderView: View {
                 ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
                     .transition(.inkSlide(.bottom))
             }
-            if showsHint, barsHidden, model.footnote == nil {
+            if showsHint, barsHidden, model.footnote == nil, lumen {
+                LumenEpubHint(text: Text("Tap the middle of the page for controls")) {
+                    withInkAnimation(Tokens.Motion.bar) { showsHint = false }
+                }
+                .transition(.inkFade)
+            } else if showsHint, barsHidden, model.footnote == nil {
                 Text("Tap the middle of the page for controls")
                     .font(.footnote)
                     .foregroundStyle(ink.opacity(0.8))
@@ -870,6 +877,79 @@ struct EpubReaderView: View {
 
     @ToolbarContentBuilder
     private var titleBarItems: some ToolbarContent {
+        if lumen {
+            lumenTitleBarItems
+        } else {
+            classicTitleBarItems
+        }
+    }
+
+    /// The Lumen bars (boards iPad-ePub, iPhone-ePub). iPad: back, Contents and the title together at the leading end,
+    /// then Search, Text and display, Bookmark, Highlights and notes and More. iPhone: back, the title in the middle,
+    /// Search, Text and display and More at the top; Contents, Bookmark and Highlights and notes in the bottom bar.
+    @ToolbarContentBuilder
+    private var lumenTitleBarItems: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            backButton
+            if !isNarrow {
+                contentsButton
+                lumenTitle(centred: false)
+            } else if foldOffset != nil {
+                lumenTitle(centred: false).beforeFold()
+            }
+        }
+        if isNarrow && foldOffset == nil {
+            ToolbarItem(placement: .principal) {
+                lumenTitle(centred: true)
+            }
+        }
+        if !isNarrow {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                searchButton
+                typographyButton
+                bookmarkButton
+                highlightsButton
+                moreMenu
+            }
+        } else {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                searchButton
+                typographyButton
+                moreMenu
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Spacer()
+                contentsButton
+                bookmarkButton
+                highlightsButton
+                Spacer()
+            }
+        }
+    }
+
+    private func lumenTitle(centred: Bool) -> some View {
+        LumenEpubTitle(title: model.title, subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: model.author),
+                       centred: centred, colors: barColors)
+            .accessibilityIdentifier("epub.title")
+    }
+
+    /// Highlights and notes, in the bar under the Lumen look (the same panel as More's first line).
+    private var highlightsButton: some View {
+        DocBarButton(label: "Highlights and notes", id: "epub.highlights",
+                     isOn: showsContents && contentsTab == .highlights) {
+            if showsContents && contentsTab == .highlights {
+                withInkAnimation(Tokens.Motion.panel) { showsContents = false }
+            } else {
+                openContents(.highlights)
+            }
+        } content: {
+            Image(systemName: "highlighter")
+        }
+        .environment(\.inkColors, barColors)
+    }
+
+    @ToolbarContentBuilder
+    private var classicTitleBarItems: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarLeading) {
             backButton
             // The open Duo: the title ends before the hinge instead of sitting on it in the middle.
@@ -1115,7 +1195,66 @@ struct EpubReaderView: View {
     }
 
     /// "Page 112 of 340 · 33 % · 2 h 10 min left in book" over a thin bar (DOC-08).
+    @ViewBuilder
     private var progressBar: some View {
+        if lumen {
+            lumenProgressBar
+        } else {
+            classicProgressBar
+        }
+    }
+
+    /// The Lumen progress line (board `eprog`): a 4 pt bar in the page's own ink, at most 520 wide (330 on iPhone),
+    /// and the line under it in medium 12.5. Tapping the bar still goes there; it fills from the book's first side.
+    private var lumenProgressBar: some View {
+        let progression = model.position?.progression ?? 0
+        return VStack(spacing: Tokens.Spacing.s2) {
+            LumenEpubProgressBar(progression: progression, rightToLeft: model.isRightToLeft,
+                                 track: ink.opacity(0.14), fill: ink.opacity(0.55))
+                .frame(maxWidth: LumenEpub.progressWidth(isNarrow: isNarrow))
+                .frame(height: 20)
+                .contentShape(Rectangle())
+                .overlay {
+                    GeometryReader { proxy in
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onEnded { value in
+                                        let x = min(max(0, value.location.x / max(1, proxy.size.width)), 1)
+                                        model.navigator?.go(toProgression: model.isRightToLeft ? 1 - x : x)
+                                    }
+                            )
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                }
+                .accessibilityElement()
+                .accessibilityLabel(Text("Reading progress"))
+                .accessibilityValue(Text(verbatim: progressLine(progression)))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: model.navigator?.goForward()
+                    case .decrement: model.navigator?.goBackward()
+                    @unknown default: break
+                    }
+                }
+                .accessibilityIdentifier("epub.progress")
+            Text(verbatim: progressLine(progression))
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(muted)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.top, Tokens.Spacing.s2)
+        .padding(.bottom, Tokens.Spacing.s3)
+        .background(chrome)
+        .environment(\.layoutDirection, model.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    private var classicProgressBar: some View {
         let progression = model.position?.progression ?? 0
         return VStack(spacing: Tokens.Spacing.s2) {
             GeometryReader { proxy in
@@ -1699,6 +1838,134 @@ struct EpubTypographyPanel: View {
     @ScaledMetric(relativeTo: .caption) private var cardMinWidth: CGFloat = 62
 
     var body: some View {
+        Group {
+            if LumenEpub.isOn {
+                lumenPanel
+            } else {
+                classicPanel
+            }
+        }
+        .frame(idealHeight: contentHeight > 0 ? contentHeight : 640)
+        .background(colors.surfaceRaised)
+        .accessibilityIdentifier("epub.typographyPanel")
+        .onAppear { size = model.fontScale }
+        .onChange(of: model.fontScale) { _, scale in size = scale }
+    }
+
+    // MARK: Lumen (board epub.js `aaBody`)
+
+    /// The fonts as chips, the size between two round buttons with its value under it, line spacing and margins in
+    /// words, the page colours as round swatches, and the switches in one grouped card. The same settings as before.
+    private var lumenPanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                Text("Text and display")
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        ForEach(EpubLayout.Font.allCases) { font in
+                            InkChip(Text(font.title), isOn: Binding(
+                                get: { model.layout.font == font },
+                                set: { if $0 { model.layout.font = font } }
+                            ))
+                            .accessibilityIdentifier("epub.font.\(font.rawValue)")
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Font"))
+                VStack(spacing: Tokens.Spacing.s1) {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        lumenSizeButton(small: true)
+                        InkSlider(
+                            Text("Text size"), value: $size, in: EpubTextSize.range, step: EpubTextSize.step,
+                            valueText: Text(verbatim: EpubTextSize.percent(size)),
+                            onValueEnd: { model.fontScale = EpubTextSize.clamped($0) },
+                            labelHidden: true
+                        )
+                        .accessibilityIdentifier("epub.size")
+                        lumenSizeButton(small: false)
+                    }
+                    Text(verbatim: LumenEpubStrings.tr("Text size \(EpubTextSize.percent(size))"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .monospacedDigit()
+                        .accessibilityHidden(true)
+                }
+                LumenEpubSettingsLabel(text: Text("Line spacing"))
+                InkSegmentedControl(Text("Line spacing"), selection: $model.layout.spacing, segments: [
+                    InkSegment(EpubLayout.Spacing.tight, Text(verbatim: LumenEpubStrings.tr("Tight"))),
+                    InkSegment(EpubLayout.Spacing.normal, Text(verbatim: LumenEpubStrings.tr("Normal"))),
+                    InkSegment(EpubLayout.Spacing.loose, Text(verbatim: LumenEpubStrings.tr("Loose"))),
+                ])
+                .accessibilityIdentifier("epub.spacing")
+                LumenEpubSettingsLabel(text: Text("Margins"))
+                InkSegmentedControl(Text("Margins"), selection: $model.layout.margins, segments: [
+                    InkSegment(EpubLayout.Margins.narrow, Text(verbatim: LumenEpubStrings.tr("Narrow"))),
+                    InkSegment(EpubLayout.Margins.normal, Text(verbatim: LumenEpubStrings.tr("Medium"))),
+                    InkSegment(EpubLayout.Margins.wide, Text(verbatim: LumenEpubStrings.tr("Wide"))),
+                ])
+                .accessibilityIdentifier("epub.margins")
+                LumenEpubSettingsLabel(text: Text("Page color"))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinWidth), spacing: Tokens.Spacing.s1)],
+                          alignment: .center, spacing: Tokens.Spacing.s2) {
+                    ForEach(LumenEpubThemeOrder.themes) { theme in
+                        LumenEpubThemeDot(name: Text(theme.title), isOn: model.theme == theme,
+                                          action: { model.theme = theme }) { swatch(theme) }
+                            .accessibilityIdentifier("epub.theme.\(theme.rawValue)")
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Page color"))
+                VStack(spacing: 0) {
+                    InkToggle("Justify text", isOn: $model.layout.justify)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                    Divider()
+                    InkToggle("Hyphenation", isOn: $model.layout.hyphenate)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                    Divider()
+                    InkToggle("Two columns in landscape", isOn: $model.layout.twoColumns)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .disabled(model.scroll)
+                    Divider()
+                    InkToggle("Scroll instead of pages", isOn: $model.scroll)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurface)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceSunken))
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, Tokens.Spacing.s4)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// The smaller and the larger text button either side of the slider (board `btn-gray btn-icon`): a round button
+    /// with a small or a large "Aa".
+    private func lumenSizeButton(small: Bool) -> some View {
+        InkTapArea {
+            model.fontScale = EpubTextSize.clamped(model.fontScale + (small ? -EpubTextSize.step : EpubTextSize.step))
+        } label: {
+            Image(systemName: "textformat.size")
+                .font(.system(size: small ? 12 : 18, weight: .semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(colors.surfaceSunken))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(small ? Text("Smaller text") : Text("Larger text"))
+        .accessibilityIdentifier(small ? "epub.size.smaller" : "epub.size.larger")
+    }
+
+    // MARK: Classic
+
+    private var classicPanel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 Text("Text and display")
@@ -1771,11 +2038,6 @@ struct EpubTypographyPanel: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(idealHeight: contentHeight > 0 ? contentHeight : 640)
-        .background(colors.surfaceRaised)
-        .accessibilityIdentifier("epub.typographyPanel")
-        .onAppear { size = model.fontScale }
-        .onChange(of: model.fontScale) { _, scale in size = scale }
     }
 
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
@@ -1947,6 +2209,11 @@ extension EpubLayout.Font {
         case .arabic: "Arabic"
         }
     }
+}
+
+/// The page colours in the Lumen order (board `th-dot`): Like the app first, then Light, Sepia, Dark and Black.
+enum LumenEpubThemeOrder {
+    static let themes: [EpubTheme] = [.auto, .light, .sepia, .dark, .black]
 }
 
 extension EpubTheme {

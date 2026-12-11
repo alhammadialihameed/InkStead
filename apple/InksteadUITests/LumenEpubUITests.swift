@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// The ePub reader in the Lumen design (`-lumen.all`, Debug builds): the same reader with the Lumen bars, progress line
+/// and reading settings, and pages that turn the book's way: a right-to-left book goes forward from the left edge.
+final class LumenEpubUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func launch(_ demo: String, language: String = "en") -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += [demo, "-lumen.all"] + UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func open(_ app: XCUIApplication, book: String) throws {
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: book), "\(book) is not in the library")
+        let title = app.descendants(matching: .any)["epub.title"].firstMatch
+        let opened = title.waitForExistence(timeout: 20)
+        if app.descendants(matching: .any)["epub.unavailable"].exists {
+            throw XCTSkip("this build has no ePub reader (the Readium packages)")
+        }
+        XCTAssertTrue(opened, "\(book) did not open")
+    }
+
+    /// The page the progress line names ("Page 3 of 9 · …"), in any of the app's digits.
+    @MainActor
+    private func page(_ app: XCUIApplication) -> Int? {
+        let progress = app.descendants(matching: .any)["epub.progress"].firstMatch
+        guard progress.waitForExistence(timeout: 10), let value = progress.value as? String else { return nil }
+        // The first run of digits, Western or Arabic-Indic, as a number.
+        let scalars = value.unicodeScalars.drop { $0.properties.numericType != .decimal }
+        let digits = scalars.prefix { $0.properties.numericType == .decimal }
+        guard !digits.isEmpty else { return nil }
+        return digits.reduce(0) { $0 * 10 + Int($1.properties.numericValue ?? 0) }
+    }
+
+    @MainActor
+    func testTheReaderHasTheLumenBarsAndSettings() throws {
+        let app = launch("-demo.epubReader")
+        try open(app, book: "Timekeeping")
+        for id in ["epub.back", "epub.contents", "epub.search", "epub.typography", "epub.bookmark", "epub.highlights",
+                   "epub.more", "epub.progress"] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].firstMatch.waitForExistence(timeout: 5), "no \(id)")
+        }
+        // Highlights and notes from the bar opens the same panel as from More.
+        app.buttons["epub.highlights"].firstMatch.tap()
+        let tab = app.descendants(matching: .any)["epub.tab.highlights"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "Highlights and notes did not open")
+        XCTAssertTrue(tab.isSelected, "the panel did not open on Highlights and notes")
+        let close = app.descendants(matching: .any)["epub.contents.close"].firstMatch
+        if close.exists { close.tap() } else { app.swipeDown() }
+
+        // Text and display: the fonts as chips, the page colours as swatches, the same settings.
+        let typography = app.buttons["epub.typography"].firstMatch
+        if !typography.isHittable { app.swipeDown() }
+        typography.tap()
+        let serif = app.descendants(matching: .any)["epub.font.serif"].firstMatch
+        XCTAssertTrue(serif.waitForExistence(timeout: 5), "no font chips")
+        let sepia = app.descendants(matching: .any)["epub.theme.sepia"].firstMatch
+        XCTAssertTrue(sepia.exists, "no Sepia page colour")
+        sepia.tap()
+        XCTAssertTrue(sepia.isSelected, "Sepia is not chosen after a tap")
+        XCTAssertTrue(app.descendants(matching: .any)["epub.spacing"].firstMatch.exists, "no line spacing")
+        XCTAssertTrue(app.descendants(matching: .any)["epub.margins"].firstMatch.exists, "no margins")
+    }
+
+    @MainActor
+    func testARightToLeftBookTurnsFromTheLeftEdge() throws {
+        let app = launch("-demo.epubArabic", language: "ar")
+        try open(app, book: "Letters from the sea")
+        let book = app.descendants(matching: .any)["epub.book"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 10), "no book")
+        // Let the book lay out its pages.
+        let first = page(app)
+        XCTAssertNotNil(first, "no page on the progress line")
+
+        // Forward in a right-to-left book is the left edge.
+        book.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        let next = expectation(for: NSPredicate { _, _ in (self.page(app) ?? 0) > (first ?? 0) }, evaluatedWith: nil)
+        wait(for: [next], timeout: 10)
+
+        // And back from the right edge.
+        let after = page(app)
+        book.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let back = expectation(for: NSPredicate { _, _ in (self.page(app) ?? 0) < (after ?? 0) }, evaluatedWith: nil)
+        wait(for: [back], timeout: 10)
+    }
+}
