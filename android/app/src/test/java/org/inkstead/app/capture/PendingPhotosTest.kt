@@ -360,7 +360,7 @@ class PendingPhotosTest {
     @Test
     fun aScanShotIsKeptWhenItsScreenAndScanFolderAreGone() = runBlocking {
         val cache = File(temp.root, "cache")
-        val flow = ScanFlow(ScanOrigin.Library(""), File(cache, "scan/one").apply { mkdirs() }, system = false)
+        val flow = ScanFlow(ScanOrigin.Library(""), File(cache, "scan/one").apply { mkdirs() })
         val file = scanShotFile(cache)
         val shot = PendingPhotos.begin(dir, file, PendingPhotos.SCAN, "/lib/a", null, 1_000L)
         file.writeBytes(byteArrayOf(6, 8))

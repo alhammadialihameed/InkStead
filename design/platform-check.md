@@ -4,6 +4,11 @@ The release step "UI and UX on every platform checked against design" (November 
 iPhone, Android and HarmonyOS apps differed from this folder and from each other, what was made the same, and
 what is still open. Motion is a separate step (`motion.md`); timing and curves were left alone here.
 
+Since 11 December 2026 Android ships one build without ML Kit or Google Play services (PLT-03). Where this report
+speaks of Android's Play build and F-Droid build, the F-Droid side is now how every Android install behaves: no
+system document scanner, no handwriting or text recognizer until the core engine (AUD-12, DOC-13), and Translate in
+the person's own app.
+
 How it was checked: the iPad app on the iPad Air 11-inch simulator and the Android app on the Inkstead_Tablet
 emulator, both light, English, with before and after screenshots of the same screens; HarmonyOS by reading the
 ArkUI code next to the other two (its phone and tablet emulators run only in mainland China) and with its

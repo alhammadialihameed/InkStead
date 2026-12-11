@@ -191,12 +191,10 @@ class MainActivity : AppCompatActivity() {
     /**
      * Debug builds only, for the emulator, which has no paper to scan (flow 10):
      * `--ez inkstead.scanSamples true` starts a scan in Review with the pictures pushed to
-     * Android/data/org.inkstead.app/files/scan-samples, `--ez inkstead.scanSamplesNext true` gives
-     * them to the next scan started in the app (Insert, Scan in a notebook), and `--ez inkstead.scanOwnCamera true`
-     * uses Inkstead's own camera even where the system scanner is there.
+     * Android/data/org.inkstead.app/files/scan-samples, and `--ez inkstead.scanSamplesNext true` gives
+     * them to the next scan started in the app (Insert, Scan in a notebook).
      */
     private fun scanDebugHooks(intent: Intent) {
-        if (DebugExtras.flag(intent, "inkstead.scanOwnCamera")) org.inkstead.app.scan.ScanSamples.ownCamera = true
         val samples = {
             getExternalFilesDir("scan-samples")?.listFiles()
                 ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png") }

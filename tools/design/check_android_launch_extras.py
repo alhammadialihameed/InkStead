@@ -38,7 +38,7 @@ HELPER = APP + "perf/DebugExtras.kt"
 NS = "{http://schemas.android.com/apk/res/android}"
 
 TEST_KEYS = ["demo.handwriting", "demo.perf", "perf.frames", "perf.playerEveryFrame", "tray.narrowMode", "lumen.all", "lumen.on",
-             "touch.record", "inkstead.scanOwnCamera", "inkstead.scanSamples", "inkstead.scanSamplesNext"]
+             "touch.record", "inkstead.scanSamples", "inkstead.scanSamplesNext"]
 
 BATTERY = {"BatteryManager.EXTRA_LEVEL", "BatteryManager.EXTRA_SCALE", "BatteryManager.EXTRA_PLUGGED"}
 # Who reads an intent, and which keys or parts of it. Never a test extra.

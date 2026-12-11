@@ -331,8 +331,8 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // The background queue reads waiting pages and pictures (Play build); without a recognizer
-        // (F-Droid) they stay unread, so there is no "still being recognized" banner.
+        // The background queue reads waiting pages and pictures; without a recognizer (none until
+        // the core engine, AUD-12) they stay unread, so there is no "still being recognized" banner.
         // Pages with pictures not read yet are counted by the queue itself; the core counts handwriting.
         val waiting = (if (queue.recognizes) found?.pendingPages ?: 0 else 0) + (if (queue.readsPictures) queue.picturePages else 0)
         if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
