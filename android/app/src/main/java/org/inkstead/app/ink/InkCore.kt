@@ -423,8 +423,8 @@ interface InkPageHandle {
     fun readStrokes(ids: List<String>): String? = null
 
     /**
-     * True when [recognizePage] has a text recognizer to use: ML Kit Digital Ink in the Play build.
-     * The F-Droid build has none until the core engine comes (AUD-12).
+     * True when [recognizePage] has a text recognizer to use (HandwritingReaders). There is none
+     * until the core engine comes (AUD-12).
      */
     val canRecognize: Boolean get() = false
 

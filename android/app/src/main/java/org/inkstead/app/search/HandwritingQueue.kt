@@ -52,7 +52,7 @@ import kotlin.coroutines.coroutineContext
  * WorkManager job), while the person writes or records, in battery saver and while the device
  * is hot (thermal status severe or worse). An edited page sends its notebook back to the front
  * once writing stops. Locked and encrypted notebooks are left alone ([closedNotebooks]). Without
- * a recognizer (the F-Droid build) it does not run.
+ * a recognizer (none until the core engine, AUD-12) it does not run.
  *
  * It also reads the printed text of pictures on notebook pages that have none yet ([NotebookPictures]:
  * pages scanned with Recognize text off or before it read them, pictures that came through sync),
@@ -75,13 +75,13 @@ object HandwritingQueue {
     var closedNotebooks by mutableIntStateOf(0)
         private set
 
-    /** True when this build reads handwriting for search (ML Kit in the Play build). */
+    /** True when this build reads handwriting for search: not yet, until the core engine comes (AUD-12). */
     val recognizes: Boolean get() = HandwritingReaders.platform != null && SearchMathBridge.search != null
 
-    /** True when this build reads the text of pictures on notebook pages (ML Kit in the Play build). */
+    /** True when this build reads the text of pictures on notebook pages: not yet, until the core engine comes (DOC-13). */
     val readsPictures: Boolean get() = NotebookPictureReader.available && SearchMathBridge.search != null
 
-    /** True when the queue runs at all; without a recognizer (the F-Droid build) it does not. */
+    /** True when the queue runs at all; without a recognizer (for now) it does not. */
     val runs: Boolean get() = recognizes || readsPictures
 
     /**

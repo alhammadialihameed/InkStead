@@ -64,7 +64,7 @@ class AndroidLaunchExtras(unittest.TestCase):
     def test_the_helper_must_check_debug_first(self):
         self.assertTrue(changed(check.HELPER, "BuildConfig.DEBUG && ", ""))
         self.assertTrue(changed(check.HELPER, "if (BuildConfig.DEBUG) ", "if (true) "))
-        self.assertTrue(changed(check.HELPER, "BuildConfig.DEBUG && ", "(BuildConfig.DEBUG || BuildConfig.FDROID) && "))
+        self.assertTrue(changed(check.HELPER, "BuildConfig.DEBUG && ", "(BuildConfig.DEBUG || BuildConfig.PROFILEABLE) && "))
         self.assertTrue(changed(check.HELPER, "    fun text", "    fun any(i: Intent) = i.getStringExtra(\"x\")\n\n    fun text"))
         self.assertTrue(changed(check.HELPER, "import org.inkstead.app.BuildConfig", "import org.example.BuildConfig"))
         self.assertTrue(check.problems({k: v for k, v in FILES.items() if k != check.HELPER}, MANIFESTS, BUILD))
@@ -108,7 +108,7 @@ class AndroidLaunchExtras(unittest.TestCase):
     def test_a_test_extra_built_from_pieces_fails(self):
         for new in ('val key = "demo." + "perf"', "val key = 'perf.' + frames", 'val key = "tray." + mode',
                     'val key = "touch." + "record"', 'val key = "inkstead.scan" + "Samples"',
-                    'val key = "inkstead." + "scanOwnCamera"'):
+                    'val key = "inkstead." + "scanSamplesNext"'):
             with self.subTest(new=new):
                 self.assertTrue(added(check.APP + "New.kt", new))
 

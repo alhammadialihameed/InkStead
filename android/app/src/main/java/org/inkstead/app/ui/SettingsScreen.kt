@@ -748,7 +748,7 @@ private fun GroupContent(
                 SettingRow(R.string.about_license, stringResource(R.string.about_license_value))
                 HorizontalDivider(color = ink.outline)
                 var licenses by remember { mutableStateOf(false) }
-                val parties = remember { thirdParties(withMlKit = !BuildConfig.FDROID) }
+                val parties = remember { thirdParties() }
                 // Flow 8: the core's Rust crates too, from the list made from core/Cargo.lock.
                 val crates = remember { CoreCrates.load(context) }
                 Column(mark(SettingsTarget.Licenses)) {

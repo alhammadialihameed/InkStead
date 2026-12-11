@@ -24,7 +24,6 @@ import org.inkstead.app.scan.BatteryStateProvider
 import org.inkstead.app.scan.OcrBridge
 import org.inkstead.app.scan.OcrState
 import org.inkstead.app.scan.SaveForm
-import org.inkstead.app.scan.ScanCaptureMode
 import org.inkstead.app.scan.ScanDestination
 import org.inkstead.app.scan.ScanFlow
 import org.inkstead.app.scan.ScanOcr
@@ -47,26 +46,6 @@ class Wave6ScanMathImportTest {
         ScanOcr.batteryProvider = BatteryStateProvider { false }
         ScanOcr.resetBatteryOverrides()
         FingerHintPrefs.setForTest(true)
-    }
-
-    // ------------------------------------------------------------------ Feature 1: Manual capture
-    @Test
-    fun scanCaptureMode_togglesAndRoundTripsStorage() {
-        assertEquals(ScanCaptureMode.Automatic, ScanCaptureMode.fromStored(null))
-        assertEquals(ScanCaptureMode.Automatic, ScanCaptureMode.fromStored("unknown"))
-        assertEquals(ScanCaptureMode.Manual, ScanCaptureMode.fromStored("manual"))
-        assertEquals(ScanCaptureMode.Manual, ScanCaptureMode.Automatic.toggled())
-        assertEquals(ScanCaptureMode.Automatic, ScanCaptureMode.Manual.toggled())
-
-        val flow = ScanFlow(
-            origin = ScanOrigin.Library("School"),
-            dir = File("build/tmp/scan-test"),
-            system = false,
-            initialCaptureMode = ScanCaptureMode.Manual,
-        )
-        assertEquals(ScanCaptureMode.Manual, flow.captureMode)
-        flow.captureMode = flow.captureMode.toggled()
-        assertEquals(ScanCaptureMode.Automatic, flow.captureMode)
     }
 
     // ---------------------------------------------------- Feature 2: Scan recognition languages
@@ -107,7 +86,7 @@ class Wave6ScanMathImportTest {
     // --------------------------------------------------- Feature 3: Saving failed / Pick folder
     @Test
     fun scanFlow_saveErrorRetainsStateAndClearsOnRetryInAnotherFolder() {
-        val flow = ScanFlow(ScanOrigin.Library("ReadOnly"), File("build/tmp/scan-err"), system = false)
+        val flow = ScanFlow(ScanOrigin.Library("ReadOnly"), File("build/tmp/scan-err"))
         flow.saveOpen = true
         flow.saveError = "Could not save scan"
         assertTrue(flow.saveOpen)
