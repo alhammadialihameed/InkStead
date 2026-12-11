@@ -1,0 +1,180 @@
+{
+  "id": "glow",
+  "name": "Glow",
+  "group": 2,
+  "order": 17,
+  "purpose": "The one blue Lumen light: a soft radial light behind one hero surface of a place (the Today hero card, the FirstRun welcome). One per screen, never behind reading or writing content, never on a list or a row. It breathes only while something is live (syncing, AI working, recording); otherwise it is still. It carries no information on its own: the card's text says what is live. For a status that needs reading, use a Banner or the Sync status.",
+  "surfaces": [
+    "surface-grouped",
+    "surface"
+  ],
+  "not_interactive": true,
+  "main_state": "live",
+  "motion_state": "live",
+  "font_size": 17,
+  "parts": {
+    "Card": "The hero surface the light sits in (surface-raised, card radius, card shadow). The light is clipped to it.",
+    "Light": "Two radial lights in tint: a large one from the leading top corner and a smaller one at the trailing top. Their strength is the shared glow token (tint at 36 % light, 40 % dark), which is transparent in high contrast and e-ink, so the light is gone there. Decoration.",
+    "Title": "The hero's title in on-surface. It keeps 7:1 or more over the brightest part of the light.",
+    "Text": "The hero's line in on-surface-muted: what is live (Syncing 3 notebooks, Recording)."
+  },
+  "tokens": {
+    "glow-card": "surface-raised",
+    "glow-light": "tint",
+    "glow-title": "on-surface",
+    "glow-text": "on-surface-muted"
+  },
+  "states": [
+    {
+      "key": "still",
+      "label": "Still: nothing is live",
+      "kind": "rest"
+    },
+    {
+      "key": "live",
+      "label": "Live: breathes while syncing, recording or AI working",
+      "kind": "rest"
+    },
+    {
+      "key": "hidden",
+      "label": "Increase Contrast, high contrast and e-ink: no light",
+      "kind": "rest"
+    }
+  ],
+  "checks": [
+    {
+      "state": "still",
+      "part": "Card",
+      "token": "glow-card",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "still",
+      "part": "Light",
+      "token": "glow-light",
+      "against": "glow-card",
+      "kind": "decoration"
+    },
+    {
+      "state": "still",
+      "part": "Title",
+      "token": "glow-title",
+      "against": "glow-card",
+      "kind": "text"
+    },
+    {
+      "state": "still",
+      "part": "Text",
+      "token": "glow-text",
+      "against": "glow-card",
+      "kind": "text"
+    },
+    {
+      "state": "live",
+      "part": "Card",
+      "token": "glow-card",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "live",
+      "part": "Light",
+      "token": "glow-light",
+      "against": "glow-card",
+      "kind": "decoration"
+    },
+    {
+      "state": "live",
+      "part": "Title",
+      "token": "glow-title",
+      "against": "glow-card",
+      "kind": "text"
+    },
+    {
+      "state": "live",
+      "part": "Text",
+      "token": "glow-text",
+      "against": "glow-card",
+      "kind": "text"
+    },
+    {
+      "state": "hidden",
+      "part": "Card",
+      "token": "glow-card",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "hidden",
+      "part": "Title",
+      "token": "glow-title",
+      "against": "glow-card",
+      "kind": "text"
+    },
+    {
+      "state": "hidden",
+      "part": "Text",
+      "token": "glow-text",
+      "against": "glow-card",
+      "kind": "text"
+    }
+  ],
+  "variants": [
+    {
+      "name": "Hero card",
+      "use": "Today hero: the light sits inside the card, clipped to its corners."
+    },
+    {
+      "name": "Full bleed",
+      "use": "FirstRun welcome: the light fills the top of the screen behind the headline, with no card around it."
+    }
+  ],
+  "rtl": "The large light comes from the leading top corner, so in Arabic it moves to the right. Text starts at the right.",
+  "large_text": "The card grows with its text; the light scales with the card and stays behind the title, never over it.",
+  "motion": "Still by default. While something is live the light breathes with the motion token breathe (3.8 s ease-in-out, reversing; opacity 0.55 to 0.85 of the glow token) and stops as soon as nothing is live. Reduced motion: the light holds still at its middle strength. E-ink: no light and no motion. Increase Contrast (Apple), high contrast (Android) and the high-contrast themes: no light.",
+  "reader": [
+    {
+      "platform": "apple",
+      "says": "Nothing: the light is hidden from VoiceOver. The card reads its title and line, for example “Today. Syncing 3 notebooks.”"
+    },
+    {
+      "platform": "android",
+      "says": "Nothing: the light has no semantics. The card reads its title and line."
+    },
+    {
+      "platform": "harmony",
+      "says": "Nothing: the light is not announced. HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "apple",
+      "step": "none",
+      "control": "InkGlow: a background of two RadialGradients in tint behind the hero card or header",
+      "colors": "Light from Tokens.Color.glow (tint with its alpha; clear in high contrast and e-ink); card GlowTokens.card, title GlowTokens.title, text GlowTokens.text.",
+      "behaviour": "Hidden when accessibilityDifferentiateWithoutColor or Increase Contrast is on, and in e-ink. Breathes with .easeInOut(duration: 3.8).repeatForever(autoreverses: true) only while live; still under Reduce Motion. accessibilityHidden(true)."
+    },
+    {
+      "platform": "android",
+      "step": "none",
+      "control": "InkGlow: Modifier.drawBehind with Brush.radialGradient in tint",
+      "colors": "Light from InkTokens colors glow (clear in high contrast and e-ink); card GlowTokens.card, title GlowTokens.title, text GlowTokens.text.",
+      "behaviour": "Hidden in e-ink and with high contrast text. rememberInfiniteTransition with tween(3800, FastOutSlowInEasing), RepeatMode.Reverse, only while live; still when animations are off (ANIMATOR_DURATION_SCALE 0)."
+    },
+    {
+      "platform": "harmony",
+      "step": "none",
+      "control": "Deferred",
+      "colors": "Deferred.",
+      "behaviour": "HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "icons": [],
+  "sources": [
+    "Lumen kit (Apple): proto/lumen/kit/css.js, .glow and .glow-bg (one per screen, hidden with more contrast).",
+    "Lumen kit (Android): proto/lumen-android/kit/css.js and kit/motion.js, .glow.mo-live (breathes while live, still under reduced motion, gone in e-ink).",
+    "review/motion/HANDOFF.md (Fallbacks) and briefs/motion-CATALOG.md (one soft blue glow per place; breathe).",
+    "design/tokens: glow, tint; motion token breathe."
+  ]
+}

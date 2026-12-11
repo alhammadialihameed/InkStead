@@ -1,0 +1,196 @@
+{
+  "id": "selection-pill",
+  "name": "Selection pill",
+  "group": 1,
+  "order": 18,
+  "purpose": "The mark of the selected item in a one-of-many row: a segment, a filter chip, a sidebar or list row. A soft blue fill with a 1.5 pt accent edge; the edge carries the 3:1, the fill alone never shows selection. When the choice changes the pill slides from the old item to the new one. For an on/off choice use a Switch or Checkbox; for many-of-many, checkmarks.",
+  "surfaces": [
+    "surface",
+    "surface-raised",
+    "surface-grouped",
+    "surface-sunken"
+  ],
+  "main_state": "selected",
+  "motion_state": "selected",
+  "font_size": 15,
+  "parts": {
+    "Fill": "The pill's fill in accent-container, the opaque stand-in for tint-soft. Decoration: it never shows selection alone.",
+    "Edge": "A 1.5 pt edge in accent around the fill: the selection mark, 3:1 on every surface.",
+    "Label": "The unselected items' labels in on-surface-muted.",
+    "Selected label": "The selected item's label in on-accent-container, semibold.",
+    "Focus ring": "2 pt ring with a 2 pt gap in focus-ring."
+  },
+  "tokens": {
+    "selection-pill-fill": "accent-container",
+    "selection-pill-edge": "accent",
+    "selection-pill-label": "on-surface-muted",
+    "selection-pill-label-selected": "on-accent-container",
+    "selection-pill-disabled": "on-surface-disabled",
+    "selection-pill-focus": "focus-ring"
+  },
+  "states": [
+    {
+      "key": "rest",
+      "label": "Rest",
+      "kind": "rest"
+    },
+    {
+      "key": "selected",
+      "label": "Selected",
+      "kind": "selected"
+    },
+    {
+      "key": "hover",
+      "label": "Hover",
+      "kind": "hover"
+    },
+    {
+      "key": "pressed",
+      "label": "Pressed",
+      "kind": "pressed"
+    },
+    {
+      "key": "focused",
+      "label": "Focused",
+      "kind": "focused"
+    },
+    {
+      "key": "disabled",
+      "label": "Disabled",
+      "kind": "disabled"
+    }
+  ],
+  "checks": [
+    {
+      "state": "rest",
+      "part": "Label",
+      "token": "selection-pill-label",
+      "against": "surfaces",
+      "kind": "text"
+    },
+    {
+      "state": "selected",
+      "part": "Fill",
+      "token": "selection-pill-fill",
+      "against": "surfaces",
+      "kind": "decoration"
+    },
+    {
+      "state": "selected",
+      "part": "Edge",
+      "token": "selection-pill-edge",
+      "against": "surfaces",
+      "kind": "part"
+    },
+    {
+      "state": "selected",
+      "part": "Selected label",
+      "token": "selection-pill-label-selected",
+      "against": "selection-pill-fill",
+      "kind": "text"
+    },
+    {
+      "state": "hover",
+      "part": "Label",
+      "token": "selection-pill-label",
+      "against": "surfaces",
+      "kind": "text"
+    },
+    {
+      "state": "pressed",
+      "part": "Label",
+      "token": "selection-pill-label",
+      "against": "surfaces",
+      "kind": "text"
+    },
+    {
+      "state": "focused",
+      "part": "Edge",
+      "token": "selection-pill-edge",
+      "against": "surfaces",
+      "kind": "part"
+    },
+    {
+      "state": "focused",
+      "part": "Focus ring",
+      "token": "selection-pill-focus",
+      "against": "surfaces",
+      "kind": "focus"
+    },
+    {
+      "state": "disabled",
+      "part": "Label",
+      "token": "selection-pill-disabled",
+      "against": "surfaces",
+      "kind": "disabled"
+    },
+    {
+      "state": "disabled",
+      "part": "Edge",
+      "token": "selection-pill-disabled",
+      "against": "surfaces",
+      "kind": "disabled"
+    }
+  ],
+  "variants": [
+    {
+      "name": "Segment",
+      "use": "Inside a segmented row: Read and Annotate, pressure Soft, Natural and Firm. Full radius."
+    },
+    {
+      "name": "Chip",
+      "use": "Filter chips: All, Notebooks, PDFs, Notes, Decks. Full radius."
+    },
+    {
+      "name": "Row",
+      "use": "The selected row in a sidebar or list. Radius m (12)."
+    }
+  ],
+  "rtl": "The row runs right to left; the pill slides toward the new item in the row's own direction, so it mirrors with the row.",
+  "large_text": "The pill grows with its label; a segmented row that no longer fits becomes a pull-down menu, and its chosen item keeps the pill in the menu.",
+  "motion": "The pill slides from the old item to the new one with the motion token standard, and the labels' colours crossfade over the same time. A selection haptic only on the pen tray's tool change. Reduced motion: the pill jumps and only the colours fade (reduced-fade). E-ink: it jumps; the fill is the e-ink grey with a black edge.",
+  "reader": [
+    {
+      "platform": "apple",
+      "says": "“Notebooks, selected, button, 2 of 5.” The pill itself is not announced; selected is the trait."
+    },
+    {
+      "platform": "android",
+      "says": "“Selected, Notebooks, 2 of 5.” The pill has no semantics; the item has selected = true."
+    },
+    {
+      "platform": "harmony",
+      "says": "Deferred. HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "apple",
+      "step": "own-style",
+      "control": "InkDesign .inkSelected with a matchedGeometryEffect between items",
+      "colors": "Fill SelectionPillTokens.fill, 1.5 pt edge SelectionPillTokens.edge, labels SelectionPillTokens.label and labelSelected, focus SelectionPillTokens.focus.",
+      "behaviour": "Slides with the standard spring; Reduce Motion: no matched geometry, the colours fade. The item carries .isSelected."
+    },
+    {
+      "platform": "android",
+      "step": "own-style",
+      "control": "SegmentedButton, FilterChip and NavigationDrawerItem with our selected colors; the pill drawn behind and moved with animateDpAsState",
+      "colors": "Fill SelectionPillTokens.fill, 1.5 dp border SelectionPillTokens.edge, labels SelectionPillTokens.label and labelSelected, focus SelectionPillTokens.focus. E-ink: black pill with white label, as the kit.",
+      "behaviour": "Slides with the spatial-default spring (standard); animations off: snaps, colours fade. Modifier.selectable(selected) on each item."
+    },
+    {
+      "platform": "harmony",
+      "step": "none",
+      "control": "Deferred",
+      "colors": "Deferred.",
+      "behaviour": "HarmonyOS NEXT is paused: this row is kept for the shape only and is not built or tested."
+    }
+  ],
+  "icons": [],
+  "sources": [
+    "Lumen kit (Apple): proto/lumen/kit/motion.js, sliding selection pill (.seg, .tabbar, .pl-chips, [data-pill]); proto/lumen/kit/css.js, .wbtn.on (tint-soft fill with a 1.5 tint edge).",
+    "Lumen kit (Android): proto/lumen-android/kit/motion.js, sliding pill on chip rows and [data-pill]; black in e-ink.",
+    "briefs/motion-CATALOG.md: calm pill slide with no stretch; tools/design/check_selected_edge.py (fill with its accent edge).",
+    "design/tokens: accent-container, accent, on-accent-container; motion token standard and reduced-fade."
+  ]
+}

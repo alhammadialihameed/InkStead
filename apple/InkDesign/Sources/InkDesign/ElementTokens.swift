@@ -886,6 +886,14 @@ public enum FormulaGraphTokens {
     public static func handleRing(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
 }
 
+/// Glow (group 2).
+public enum GlowTokens {
+    public static func card(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
+    public static func light(_ c: Tokens.Color) -> SwiftUI.Color { c.tint }
+    public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
+}
+
 /// Guide line (group 5).
 public enum GuideLineTokens {
     public static func line(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -1383,6 +1391,22 @@ public enum PenBoxTokens {
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
 
+/// Pen card (group 5).
+public enum PenCardTokens {
+    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
+    public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
+    public static func chipEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func track(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func thumb(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func selectedFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
+    public static func selectedEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func selectedText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
+    public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
+    public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
+}
+
 /// Popover (group 2).
 public enum PopoverTokens {
     public static func panel(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
@@ -1755,6 +1779,16 @@ public enum SegmentedControlTokens {
     public static func labelDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func pillDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func labelOnPillDisabled(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
+    public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
+}
+
+/// Selection pill (group 1).
+public enum SelectionPillTokens {
+    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
+    public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
+    public static func labelSelected(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
+    public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
 
@@ -2258,6 +2292,15 @@ public enum TipTokens {
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
 
+/// Toast stack (group 3).
+public enum ToastStackTokens {
+    public static func container(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
+    public static func action(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
+    public static func behind(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.surface }
+}
+
 /// Toast (group 3).
 public enum ToastTokens {
     public static func container(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -2401,6 +2444,17 @@ public enum TrashRowTokens {
     public static func swipeRestoreLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
     public static func swipeDelete(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func swipeDeleteLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onDanger }
+    public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
+    public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
+}
+
+/// Tray dock (group 5).
+public enum TrayDockTokens {
+    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
+    public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func grip(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func target(_ c: Tokens.Color) -> SwiftUI.Color { c.tint }
+    public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }
