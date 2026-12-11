@@ -20,6 +20,11 @@ import org.inkstead.inkdesign.InkBannerKind
  */
 @Composable
 fun LibraryReadyBanner(onHide: () -> Unit, modifier: Modifier = Modifier) {
+    // Lumen (LumenFlags library): a card on the grouped canvas, same words.
+    if (LocalAppSettings.current?.lumen?.library == true) {
+        org.inkstead.app.lumen.library.LumenReadyCard(onHide, modifier)
+        return
+    }
     val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     InkBanner(
         title = stringResource(R.string.ready_title_banner),

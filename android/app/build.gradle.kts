@@ -326,6 +326,19 @@ val hasWorkspaceBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the Lumen pen tray's dock (#1099): where a dropped tray lands and the synced
+ * position per device class. NativeTray then compiles; without it the Lumen tray stays at its classic place
+ * (LumenTrayBridge).
+ */
+val hasTrayBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("toolbarSnap", "toolbarSnapDistance", "toolbarPosition", "setToolbarPosition").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M9 display API (the custom toolbar, eye comfort and e-ink
  * detection) and the pressure curve (PEN-03). NativeDisplay then compiles; without it DisplayBridge uses PlainDisplayRules.
  */
@@ -553,6 +566,8 @@ android {
             if (hasPaperBindings) kotlin.directories += "src/nativepaper/kotlin"
             // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).
             if (hasDisplayBindings) kotlin.directories += "src/nativedisplay/kotlin"
+            // NativeTray adapts the Lumen pen tray's dock (LumenTrayBridge loads it by name).
+            if (hasTrayBindings) kotlin.directories += "src/nativetray/kotlin"
             // NativeLooks adapts the M9 looks API (LooksBridge loads it by name). Older bindings get
             // PlainLooks instead: library items without colors, covers or pins.
             if (hasLooksBindings) {

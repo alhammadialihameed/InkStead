@@ -91,6 +91,11 @@ fun RecentScreen(
     val items = rememberRecent(repository, RECENT_LIMIT)
     val clearRecent = rememberClearRecent(repository, snackbar)
     if (items == null) return
+    // Lumen (LumenFlags library): the same items on the grouped canvas.
+    if (LocalAppSettings.current?.lumen?.library == true) {
+        org.inkstead.app.lumen.library.LumenRecentScreen(items, onOpen, clearRecent, onAllNotes, modifier)
+        return
+    }
     if (items.isEmpty()) {
         EmptyState(
             stringResource(R.string.empty_recent),
@@ -160,7 +165,8 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
     val items = rememberLoaded(repository, looks) {
         repository.io { looks?.service()?.pinnedItems() ?: emptyList() }
     } ?: return
-    if (items.isEmpty()) {
+    val lumen = LocalAppSettings.current?.lumen?.library == true
+    if (items.isEmpty() && !lumen) {
         EmptyState(stringResource(R.string.empty_pinned), modifier, icon = R.drawable.ic_pin)
         return
     }
@@ -183,7 +189,8 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
         },
     )
     val compact = org.inkstead.app.ui.currentWidthClass().isCompact
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+    // Lumen (LumenFlags library): Lumen tiles on the grouped canvas; the actions and dialogs stay these.
+    if (lumen) org.inkstead.app.lumen.library.LumenPinnedScreen(items, actions, onOpen, modifier) else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
         columns = if (compact) {
             androidx.compose.foundation.lazy.grid.GridCells.Fixed(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 2 else 3)

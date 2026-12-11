@@ -96,8 +96,8 @@ fun ColumnScope.Sidebar(
     /** #253: the rail header (the open library and New) above the places; it names the library itself. */
     header: (@Composable ColumnScope.() -> Unit)? = null,
     /**
-     * False hides the places outside the first Lumen release (Voice notes, Study, Tasks and its views); only the Lumen
-     * shell passes false (LumenFlags.showsExtraPlaces).
+     * False hides the places outside the first Lumen release (Tags, Voice notes, Study, Tasks and its views); only the
+     * Lumen shell passes false (LumenFlags.showsExtraPlaces).
      */
     extraPlaces: Boolean = true,
 ) {
@@ -181,8 +181,11 @@ fun ColumnScope.Sidebar(
 
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))
-        SidebarItem(SidebarDestination.Tags, place, onPlace)
-        TagTree(tags, place, onPlace)
+        // Tags is one of the places outside the first Lumen release: under the Lumen shell it shows with the others.
+        if (extraPlaces) {
+            SidebarItem(SidebarDestination.Tags, place, onPlace)
+            TagTree(tags, place, onPlace)
+        }
         // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
         if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
         if (extraPlaces) ExtraPlaces(repository, place, onPlace)
@@ -195,7 +198,7 @@ fun ColumnScope.Sidebar(
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
 }
 
-/** Voice notes, Study, and Tasks with its saved views: the places a Lumen build can hide (LumenArea.ExtraPlaces). */
+/** Voice notes, Study, and Tasks with its saved views: with Tags, the places a Lumen build can hide (LumenArea.ExtraPlaces). */
 @Composable
 private fun ExtraPlaces(repository: InkRepository, place: Place, onPlace: (Place) -> Unit) {
     SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
