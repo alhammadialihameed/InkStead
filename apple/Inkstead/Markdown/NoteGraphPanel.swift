@@ -23,7 +23,59 @@ struct NoteGraphPanel: View {
     @GestureState private var pinch: (scale: CGFloat, anchor: CGPoint)?
     @GestureState private var drag: CGSize = .zero
 
+    /// Lumen (LumenFlags.knowledge, off by default): the graph on a card with a dot grid, the board's marks and a
+    /// legend. What the graph shows and does is the same.
+    private var lumen: Bool { LumenKnowledge.isOn }
+
     var body: some View {
+        if lumen {
+            lumenBody
+        } else {
+            classicBody
+        }
+    }
+
+    private var lumenBody: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            controls
+            GeometryReader { geometry in
+                ZStack {
+                    LumenDotGrid()
+                    if let graph {
+                        canvas(graph, size: geometry.size)
+                            // The graph is a picture of places, not a line of reading: the edges (drawn) and the
+                            // nodes (placed) keep one direction, so right to left they still meet. Labels read RTL.
+                            .environment(\.layoutDirection, .leftToRight)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .clipped()
+            }
+            .background(colors.surfaceRaised)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .lumenCardShadow(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+                LumenGraphLegend(kinds: Set(graph?.nodes.map(\.kind) ?? []))
+                Spacer(minLength: 0)
+                if let graph, graph.hidden > 0 {
+                    Text("\(graph.hidden) more not shown")
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityIdentifier("graph.hidden")
+                }
+            }
+            .padding(.horizontal, Tokens.Spacing.s1)
+        }
+        .padding(Tokens.Spacing.s3)
+        .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.showDailyNotes)|\(options.showHandwritingPages)|\(options.showPDFsAndFiles)|\(options.tags)|\(options.folders)") {
+            await load()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("graph.panel")
+    }
+
+    private var classicBody: some View {
         VStack(spacing: 0) {
             controls
             Divider()
@@ -87,12 +139,16 @@ struct NoteGraphPanel: View {
 
     private var controls: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            Text("Depth")
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
+            // Lumen: the segments alone, as the board; they keep "Depth" as their name.
+            if !lumen {
+                Text("Depth")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
             InkSegmentedControl(Text("Depth"), selection: Binding(get: { options.depth }, set: { d in setOptions { $0.depth = d } }),
                 segments: (1...3).map { InkSegment($0, Text(verbatim: "\($0)")) })
             .frame(maxWidth: 150)
+            .fixedSize(horizontal: lumen, vertical: false)
             .accessibilityIdentifier("graph.depth")
             Spacer(minLength: 0)
             filterMenu
@@ -109,7 +165,7 @@ struct NoteGraphPanel: View {
             }
         }
         .foregroundStyle(colors.onSurface)
-        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.horizontal, lumen ? 0 : Tokens.Spacing.s3)
         .padding(.vertical, Tokens.Spacing.s1)
     }
 
@@ -173,8 +229,25 @@ struct NoteGraphPanel: View {
                 }
             }
         } label: {
-            Image(systemName: filtering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            if lumen {
+                // Lumen: the board's "Filters" pill, tinted while a filter is on.
+                // The word where it fits, the icon alone where it doesn't (a narrow panel, longer words).
+                ViewThatFits(in: .horizontal) {
+                    LumenToolPill(isOn: filtering) {
+                        Label { Text(verbatim: LumenKnowledgeStrings.tr("Filters")).lineLimit(1) } icon: {
+                            Image(systemName: "line.3.horizontal.decrease")
+                        }
+                        .fixedSize()
+                    }
+                    LumenToolPill(isOn: filtering) {
+                        Image(systemName: "line.3.horizontal.decrease")
+                    }
+                }
+                .frame(minHeight: Tokens.Size.hitTarget)
+            } else {
+                Image(systemName: filtering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
         }
         .menuActionDismissBehavior(.disabled)
         .accessibilityLabel(Text("Filter graph"))
@@ -208,7 +281,11 @@ struct NoteGraphPanel: View {
     }
 
     private func radius(_ node: NoteGraphNode) -> CGFloat {
-        node.depth == 0 ? 14 : 6 + CGFloat(min(node.links, 12)) * 0.6
+        if lumen {
+            // The mark and the card-coloured ring around it, so an edge stops at the ring.
+            return LumenGraphMark.size(isCentre: node.depth == 0) / 2 + (node.depth == 0 ? 4 : 3)
+        }
+        return node.depth == 0 ? 14 : 6 + CGFloat(min(node.links, 12)) * 0.6
     }
 
     @ViewBuilder
@@ -227,7 +304,10 @@ struct NoteGraphPanel: View {
                     let color = central ? colors.accent : colors.outlineStrong
                     drawEdge(
                         in: edges, from: view.point(a.position), to: view.point(b.position),
-                        radii: (radius(a), radius(b)), both: edge.both, color: color
+                        radii: (radius(a), radius(b)), both: edge.both, color: color,
+                        // Lumen: the centre's links stronger, a link to a note not made yet dashed (board `kg-e`).
+                        width: lumen ? (central ? 1.8 : 1.3) : 1.2,
+                        dashed: lumen && (a.kind == .missing || b.kind == .missing)
                     )
                 }
             }
@@ -278,7 +358,8 @@ struct NoteGraphPanel: View {
     /// A line between two nodes, ending at their edges, with an arrowhead at
     /// the linked node (both ends when they link to each other).
     private func drawEdge(
-        in context: GraphicsContext, from p: CGPoint, to q: CGPoint, radii: (CGFloat, CGFloat), both: Bool, color: Color
+        in context: GraphicsContext, from p: CGPoint, to q: CGPoint, radii: (CGFloat, CGFloat), both: Bool, color: Color,
+        width: CGFloat = 1.2, dashed: Bool = false
     ) {
         let dx = q.x - p.x, dy = q.y - p.y
         let length = (dx * dx + dy * dy).squareRoot()
@@ -289,7 +370,7 @@ struct NoteGraphPanel: View {
         var line = Path()
         line.move(to: start)
         line.addLine(to: end)
-        context.stroke(line, with: .color(color), lineWidth: 1.2)
+        context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, dash: dashed ? [3, 4] : []))
         func head(at tip: CGPoint, dirX: CGFloat, dirY: CGFloat) {
             let size: CGFloat = 7
             var arrow = Path()
@@ -309,9 +390,27 @@ struct NoteGraphPanel: View {
             onOpen(node)
         } label: {
             VStack(spacing: 2) {
-                nodeShape(node, radius: r)
-                    .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
-                if showLabel {
+                if lumen {
+                    LumenGraphMark(kind: node.kind, isCentre: node.depth == 0, encrypted: node.encrypted)
+                        .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
+                } else {
+                    nodeShape(node, radius: r)
+                        .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
+                }
+                if showLabel, lumen {
+                    // Lumen: 12 medium on a card-coloured tag, the centre 13 bold, a note not made yet in italics.
+                    Text(verbatim: node.shownTitle)
+                        .font(node.depth == 0 ? .footnote.weight(.bold) : .caption.weight(.medium))
+                        .italic(node.kind == .missing)
+                        .foregroundStyle(node.kind == .missing ? colors.onSurfaceMuted : colors.onSurface)
+                        .lineLimit(wrappingAtLargeSizes: 2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 108)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(colors.surfaceRaised))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if showLabel {
                     Text(verbatim: node.shownTitle)
                         .font(node.depth == 0 ? .caption.weight(.semibold) : .caption2)
                         .foregroundStyle(node.kind == .missing ? colors.onSurfaceMuted : colors.onSurface)

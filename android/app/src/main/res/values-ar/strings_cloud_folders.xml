@@ -4,7 +4,6 @@
 <resources>
     <string name="location_title">موقع المكتبة</string>
     <string name="location_your_library">مكتبتك موجودة</string>
-    <string name="location_on_device">على هذا الجهاز اللوحي</string>
     <string name="location_open_folder">فتح مكتبة في مجلد…</string>
     <string name="location_new_folder">مكتبة جديدة في مجلد…</string>
     <string name="location_name_label">الاسم</string>

@@ -307,19 +307,56 @@ struct DailyNoteBar: View {
         }
     }
 
+    /// Lumen (LumenFlags.knowledge, off by default): round glass steppers, the day as a pill in words and Today as a
+    /// pill; the same actions.
+    private var lumen: Bool { LumenKnowledge.isOn }
+
+    /// "Monday 8 December" for a day (YYYY-MM-DD); the text as it is otherwise.
+    private func dayWords(_ day: String) -> String {
+        DayString.date(day).map {
+            $0.formatted(Date.FormatStyle(locale: AppSettings.shared.locale).weekday(.wide).day().month(.wide))
+        } ?? day
+    }
+
+    private func lumenStep(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+            .frame(width: 36, height: 36)
+            .lumenGlass(in: Circle())
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
+    }
+
     private var bar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             InkTapArea { step(-1) } label: {
-                Image(systemName: "chevron.backward").frame(width: Tokens.Size.hitTarget, height: 36)
+                if lumen {
+                    lumenStep("chevron.backward")
+                } else {
+                    Image(systemName: "chevron.backward").frame(width: Tokens.Size.hitTarget, height: 36)
+                }
             }
             .accessibilityLabel(Text(k: "Previous day"))
             InkTapArea { showsCalendar = true } label: {
-                Label {
-                    Text(verbatim: emptyDay ?? LibraryPath.stem(model.path))
-                } icon: {
-                    Image(systemName: "calendar")
+                if lumen {
+                    LumenToolPill {
+                        Label {
+                            Text(verbatim: dayWords(emptyDay ?? LibraryPath.stem(model.path)))
+                                .lineLimit(wrappingAtLargeSizes: 1)
+                        } icon: {
+                            Image(systemName: "calendar")
+                        }
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                } else {
+                    Label {
+                        Text(verbatim: emptyDay ?? LibraryPath.stem(model.path))
+                    } icon: {
+                        Image(systemName: "calendar")
+                    }
+                    .font(.subheadline.weight(.medium))
                 }
-                .font(.subheadline.weight(.medium))
             }
             .accessibilityLabel(Text(k: "Choose a day"))
             .popover(isPresented: $showsCalendar) {
@@ -348,12 +385,23 @@ struct DailyNoteBar: View {
                 }
             }
             InkTapArea { step(1) } label: {
-                Image(systemName: "chevron.forward").frame(width: Tokens.Size.hitTarget, height: 36)
+                if lumen {
+                    lumenStep("chevron.forward")
+                } else {
+                    Image(systemName: "chevron.forward").frame(width: Tokens.Size.hitTarget, height: 36)
+                }
             }
             .accessibilityLabel(Text(k: "Next day"))
             Spacer(minLength: 0)
-            InkTapArea { open(DayString.today) } label: { Text(k: "Today") }
-                .font(.subheadline)
+            InkTapArea { open(DayString.today) } label: {
+                if lumen {
+                    LumenToolPill { Text(k: "Today") }
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                } else {
+                    Text(k: "Today")
+                }
+            }
+            .font(.subheadline)
         }
         .foregroundStyle(colors.accent)
         .padding(.horizontal, Tokens.Spacing.s2)
@@ -364,19 +412,41 @@ struct DailyNoteBar: View {
         let name = DayString.date(day).map {
             $0.formatted(Date.FormatStyle(locale: AppSettings.shared.locale).weekday(.wide).day().month(.wide))
         } ?? day
+        let shape = RoundedRectangle(cornerRadius: lumen ? 28 : Tokens.Radius.m, style: .continuous)
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            Text(k: "No note for \(name)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
+            if lumen {
+                // Lumen: the board's hero card (`kh-hero`): the over-line in tint, the day, the line, Create.
+                Text(verbatim: LumenKnowledgeStrings.tr("Daily note"))
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.8)
+                    .foregroundStyle(colors.accent)
+                Text(verbatim: name)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Text(k: "No note for \(name)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+            }
             Text(k: "Make it from your Daily note template: plan, log and links.")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-            InkButton { open(day) } label: { Text(k: "Create daily note") }
-                .accessibilityIdentifier("daily.create")
+            InkButton { open(day) } label: {
+                if lumen {
+                    Label { Text(k: "Create daily note") } icon: { Image(systemName: "plus") }
+                } else {
+                    Text(k: "Create daily note")
+                }
+            }
+            .padding(.top, lumen ? Tokens.Spacing.s1 : 0)
+            .accessibilityIdentifier("daily.create")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Tokens.Spacing.s3)
-        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+        .padding(lumen ? Tokens.Spacing.s5 : Tokens.Spacing.s3)
+        .background(lumen ? colors.surfaceRaised : colors.surfaceSunken, in: shape)
+        .modifier(LumenCardShadowIf(on: lumen, shape: shape))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("daily.empty")
     }

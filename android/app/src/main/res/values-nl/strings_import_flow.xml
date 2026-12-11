@@ -13,6 +13,7 @@
     <string name="lib_start_place">Kies waar je bibliotheek staat</string>
     <string name="lib_start_place_tablet">Op deze tablet</string>
     <string name="lib_start_place_phone">Op deze telefoon</string>
+    <string name="lib_start_place_computer">Op deze computer</string>
     <string name="lib_start_import">Haal je notities uit een andere app</string>
     <plurals name="lib_start_import_meta">
         <item quantity="one">%1$s en nog %2$d</item>
