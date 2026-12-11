@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.today
+
+import org.inkstead.app.knowledge.TaskItem
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SyncState
+import org.inkstead.app.library.SyncStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The rules of the Lumen Today place: the hero, its glow, the struck tasks and the empty state. */
+class TodayLumenModelTest {
+    private fun item(path: String, kind: ItemKind = ItemKind.Note, encrypted: Boolean = false) =
+        LibraryItem(path, path.substringAfterLast('/'), kind, "", 0, 0, 0, encrypted = encrypted)
+
+    private fun task(id: String, done: Boolean = false) = TaskItem(id = id, path = "Tasks.md", source = "note", line = 1, text = id, done = done)
+
+    private fun status(state: SyncState, pending: Int = 0) = SyncStatus(state, null, pending, 0, 1, null)
+
+    @Test
+    fun theHeroIsTheLastOpenedItemThatIsNotAFolderOrLocked() {
+        assertNull(TodayLumenModel.hero(emptyList()))
+        val hero = TodayLumenModel.hero(listOf(item("A", ItemKind.Folder), item("B.md", encrypted = true), item("C.inkj", ItemKind.Notebook)))
+        assertEquals("C.inkj", hero?.path)
+    }
+
+    @Test
+    fun theGlowBreathesOnlyWhileTheLibrarySyncs() {
+        assertTrue(TodayLumenModel.live(status(SyncState.Connecting)))
+        assertTrue(TodayLumenModel.live(status(SyncState.Online, pending = 2)))
+        assertFalse(TodayLumenModel.live(status(SyncState.Online)))
+        assertFalse(TodayLumenModel.live(status(SyncState.Off)))
+        assertFalse(TodayLumenModel.live(status(SyncState.Offline, pending = 3)))
+        assertFalse(TodayLumenModel.live(status(SyncState.Error, pending = 1)))
+    }
+
+    @Test
+    fun aTickedTaskKeepsItsPlaceStruckUntilItsUndoRunsOut() {
+        val before = listOf(task("a"), task("b"), task("c"))
+        // The reload after ticking b no longer returns it: it stays second, done.
+        val after = TodayLumenModel.merge(listOf(task("a"), task("c")), before, setOf("b"))
+        assertEquals(listOf("a", "b", "c"), after.map { it.id })
+        assertTrue(after[1].done)
+        assertEquals(2, TodayLumenModel.openCount(after, setOf("b")))
+        // Once nothing is struck the reload is shown as it is.
+        assertEquals(listOf("a", "c"), TodayLumenModel.merge(listOf(task("a"), task("c")), after, emptySet()).map { it.id })
+    }
+
+    @Test
+    fun aStruckTaskTheReloadStillReturnsShowsDone() {
+        val after = TodayLumenModel.merge(listOf(task("a")), listOf(task("a")), setOf("a"))
+        assertTrue(after.single().done)
+        assertEquals(0, TodayLumenModel.openCount(after, setOf("a")))
+    }
+
+    @Test
+    fun todayIsEmptyOnlyWithNothingToContinueNoteTaskOrAgenda() {
+        assertTrue(TodayLumenModel.empty(null, false, emptyList(), 0))
+        assertFalse(TodayLumenModel.empty(item("A.md"), false, emptyList(), 0))
+        assertFalse(TodayLumenModel.empty(null, true, emptyList(), 0))
+        assertFalse(TodayLumenModel.empty(null, false, listOf(task("a")), 0))
+        assertFalse(TodayLumenModel.empty(null, false, emptyList(), 1))
+    }
+}
