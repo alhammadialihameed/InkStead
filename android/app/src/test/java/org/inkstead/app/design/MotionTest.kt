@@ -6,6 +6,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.LayoutDirection
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.display.EinkMotion
+import org.inkstead.inkdesign.LumenMotion
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.inMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +65,44 @@ class MotionTest {
         assertEquals(3800, Motion.breathe.named.durationMillis)
         assertNull(Motion.breathe.forMode(reduced = true, eink = false))
         assertNull(Motion.breathe.forMode(reduced = false, eink = true))
+    }
+
+    @Test
+    fun lumenHelpersUseTheLumenTokensAndTheirFallbacks() {
+        val motion = File("src/main/java/org/inkstead/app/design/InkMotion.kt").readText()
+        // Each Lumen helper asks the mode first and takes its animation from a Lumen token.
+        for ((helper, token) in listOf(
+            "fun LumenRoll(" to "Motion.quick.inMode(mode)",
+            "fun <T> LumenSwap(" to "Motion.standard.inMode(mode)",
+            "fun Modifier.lumenStagger(" to "Motion.standard.inMode(mode)",
+            "fun Modifier.lumenStrike(" to "Motion.reducedFade",
+        )) {
+            val body = motion.substringAfter(helper, missingDelimiterValue = "")
+            assertTrue("$helper is missing", body.isNotEmpty())
+            val own = body.substringBefore("\n}\n")
+            assertTrue("$helper reads lumenMotionMode()", "lumenMotionMode()" in own)
+            assertTrue("$helper uses $token", token in own)
+        }
+        // A roll is the quick token in full, the reduced 160 ms crossfade with Reduce motion, nothing in e-ink.
+        assertEquals(Motion.springSpatialFast, Motion.quick.inMode(LumenMotionMode.Full)!!.spring)
+        assertEquals(Motion.reducedCrossfade, Motion.quick.inMode(LumenMotionMode.Reduced)!!.durationMillis)
+        assertNull(Motion.quick.inMode(LumenMotionMode.Eink))
+        // Stagger: the first six items, Motion.stagger apart; the blur only from API 31 (minSdk is 29).
+        assertEquals(5 * Motion.stagger, LumenMotion.staggerDelayMillis(9, LumenMotionMode.Full))
+        assertFalse(LumenMotion.blursIn(29))
+        // Strike and horizontal rolls mirror in right-to-left.
+        assertEquals(1f, LumenMotion.strikeOrigin(LayoutDirection.Rtl).pivotFractionX)
+        assertEquals(-LumenMotion.readingSign(true, LayoutDirection.Ltr), LumenMotion.readingSign(true, LayoutDirection.Rtl))
+    }
+
+    @Test
+    fun loopsAndBlursOnlyInTheMotionHelpers() {
+        // The breathe loop runs only through lumenBreathe (live, motion in full); blur-to-sharp only through InkMotion.
+        val offenders = sources().filter { file ->
+            val text = file.readLines().filterNot { it.trimStart().startsWith("import ") }.joinToString("\n")
+            "BlurEffect(" in text || "rememberInfiniteTransition(" in text
+        }
+        assertTrue("Use lumenBreathe and the Lumen helpers in InkMotion: $offenders", offenders.isEmpty())
     }
 
     @Test

@@ -64,6 +64,7 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("composer", "Composer", 1) { ComposerGallery() },
     GalleryEntry("dialog", "Dialog", 1) { DialogGallery() },
     GalleryEntry("font-picker", "Font picker", 1) { FontPickerGallery() },
+    GalleryEntry("selection-pill", "Selection pill (Lumen)", 1) { SelectionPillGallery() },
     GalleryEntry("toolbar", "Toolbar", 2) { ToolbarGallery() },
     GalleryEntry("tab-bar", "Tab bar", 2) { TabBarGallery() },
     GalleryEntry("sheet", "Sheet", 2) { SheetGallery() },
@@ -80,8 +81,12 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("split-view", "Split view", 2) { SplitViewGallery() },
     GalleryEntry("floating-window", "Floating window", 2) { FloatingWindowGallery() },
     GalleryEntry("quick-switcher", "Quick switcher", 2) { QuickSwitcherGallery() },
+    GalleryEntry("lumen-surfaces", "Lumen canvas and card", 2) { LumenSurfacesGallery() },
+    GalleryEntry("glow", "Glow (Lumen)", 2) { GlowGallery() },
+    GalleryEntry("predictive-back", "Predictive back pane (Lumen)", 2) { PredictiveBackGallery() },
     GalleryEntry("banner", "Banner", 3) { BannerGallery() },
     GalleryEntry("toast", "Toast", 3) { ToastGallery() },
+    GalleryEntry("toast-stack", "Toast stack (Lumen)", 3) { ToastStackGallery() },
     GalleryEntry("tip", "Tip", 3) { TipGallery() },
     GalleryEntry("sync-status", "Sync status", 3) { SyncStatusGallery() },
     GalleryEntry("progress", "Progress", 3) { ProgressGallery() },
@@ -1557,4 +1562,63 @@ private fun WidgetGallery() {
     InkWidgetPreview("Today", tasks = listOf(InkWidgetTask("Hand in the lab report", "Yesterday, overdue", overdue = true), InkWidgetTask("Group meeting", "14:00, calendar")))
     InkWidgetPreview("Flashcards due", empty = "Nothing due today.")
     GalleryLog("widget-log", "Log $log")
+}
+
+@Composable
+private fun SelectionPillGallery() {
+    var view by remember { mutableStateOf(0) }
+    LumenSelectionPillRow(listOf("All", "Notebooks", "Notes", "PDFs"), view, { view = it }, tags = listOf("pill-all", "pill-notebooks", "pill-notes", "pill-pdfs"))
+    LumenSelectionPillRow(listOf("Day", "Week"), 1, {}, enabled = false, fill = false, modifier = Modifier.testTag("pill-disabled"))
+    Text(
+        "Selected chip",
+        color = SelectionPillTokens.labelSelected(LocalInkColors.current),
+        modifier = Modifier.lumenSelected(true).padding(horizontal = 16.dp, vertical = 10.dp).testTag("pill-chip"),
+    )
+}
+
+@Composable
+private fun LumenSurfacesGallery() {
+    LumenCanvas(Modifier.fillMaxWidth().testTag("lumen-canvas")) {
+        LumenCard(Modifier.fillMaxWidth().padding(16.dp).testTag("lumen-card")) {
+            Text("Recent", style = MaterialTheme.typography.titleMedium, color = LocalInkColors.current.onSurface, modifier = Modifier.padding(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun GlowGallery() {
+    var live by remember { mutableStateOf(true) }
+    LumenGlow(live, Modifier.fillMaxWidth().testTag("glow-card")) {
+        Text("Today", style = MaterialTheme.typography.titleLarge, color = GlowTokens.title(LocalInkColors.current))
+        Text(if (live) "Syncing 3 notebooks" else "Up to date", color = GlowTokens.text(LocalInkColors.current))
+    }
+    InkButton(if (live) "Stop syncing" else "Sync now", { live = !live }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("glow-live"))
+}
+
+@Composable
+private fun PredictiveBackGallery() {
+    var open by remember { mutableStateOf(true) }
+    LumenCanvas(Modifier.fillMaxWidth().height(160.dp)) {
+        if (open) {
+            LumenPredictiveBackPane(enabled = false, onBack = { open = false }, modifier = Modifier.fillMaxSize().testTag("back-pane")) {
+                LumenCard(Modifier.fillMaxSize().padding(16.dp)) {
+                    Text("Lecture 14", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(16.dp))
+                }
+            }
+        }
+    }
+    InkButton(if (open) "Back" else "Open", { open = !open }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("back-toggle"))
+}
+
+@Composable
+private fun ToastStackGallery() {
+    val state = remember { LumenToastState() }
+    var undone by remember { mutableStateOf(0) }
+    var moved by remember { mutableStateOf(0) }
+    InkButton("Move to trash", {
+        moved++
+        state.show("Moved $moved to the trash.", actionLabel = "Undo") { undone++ }
+    }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("toast-stack-open"))
+    Text("Undone $undone", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("toast-stack-undone"))
+    LumenToastStack(state, Modifier.fillMaxWidth().height(120.dp))
 }

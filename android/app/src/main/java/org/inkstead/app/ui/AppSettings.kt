@@ -104,6 +104,9 @@ class AppSettings(private val prefs: SharedPreferences?) {
         if (value == null) remove(key) else write(key, value)
     }
 
+    /** The Lumen design, one area at a time: this device only, never synced, all off by default. */
+    val lumen = org.inkstead.app.lumen.LumenFlags(::read, { key, value -> if (value == null) remove(key) else write(key, value) })
+
     var theme: ThemeChoice by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == read(KEY_THEME) } ?: ThemeChoice.System)
         private set
 

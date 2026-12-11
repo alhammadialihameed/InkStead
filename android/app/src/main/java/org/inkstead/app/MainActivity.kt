@@ -71,6 +71,8 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) scanDebugHooks(intent)
         // Debug builds: performance runs (docs/perf/measuring.md).
         if (DebugExtras.flag(intent, "demo.perf")) org.inkstead.app.perf.PerfDemo.requested = true
+        // Debug builds: every Lumen area on for this run (LumenFlags), for checking the Lumen work as a whole.
+        if (DebugExtras.flag(intent, "lumen.all")) org.inkstead.app.lumen.LumenFlags.allForThisRun = true
         if (savedInstanceState == null && DebugExtras.flag(intent, "perf.frames")) org.inkstead.app.perf.PerfFrames.attach(window)
         // How the tray fits a narrow window: more (the default) or scroll, to compare (M3 sizes).
         if (DebugExtras.text(intent, "tray.narrowMode") == "scroll") org.inkstead.app.editor.TrayNarrowMode.current = org.inkstead.app.editor.TrayNarrowMode.Scroll
@@ -112,6 +114,8 @@ class MainActivity : AppCompatActivity() {
                 org.inkstead.app.design.LocalAppLocked provides appLock.locked,
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
+                // Lumen motion (InkDesign's LumenMotion) turns moves into the reduced crossfade with Reduce motion.
+                org.inkstead.inkdesign.LocalReduceMotion provides settings.reduceMotion,
                 org.inkstead.app.media.LocalVideoPip provides videoPip,
             ) {
                 InksteadTheme(

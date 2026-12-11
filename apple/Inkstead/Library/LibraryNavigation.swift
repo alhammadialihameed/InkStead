@@ -61,6 +61,9 @@ extension View {
                     FolderScreen(path: path)
                 case .tag(let tag):
                     TagItemsScreen(tag: tag)
+                // Today is the iPhone's Today screen for now; the Lumen Today replaces it (A4).
+                case .section(.today):
+                    TodayView()
                 case .section(let section):
                     SectionScreen(section: section)
                 case .syncSettings:

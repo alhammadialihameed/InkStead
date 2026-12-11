@@ -8,8 +8,15 @@ import UIKit
 /// pen was seen, and what double-tapping the pen does.
 struct HandStep: View {
     let onContinue: () -> Void
+    /// The Lumen first run's Skip, a plain button under Continue (board FirstRun). The classic first run has its Skip
+    /// in the bar.
+    var onSkip: (() -> Void)?
+    /// The Lumen first run's look (LumenFlags.firstRun): a centred title, larger hand cards and a taller strip. Off,
+    /// the step is as it was.
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.self) private var environment
     @State private var hand = WritingHandSetting.shared.hand
     /// The hand the resting palm points to, before one is picked.
     @State private var guess: WritingHand?
@@ -23,18 +30,30 @@ struct HandStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            VStack(alignment: lumen ? .center : .leading, spacing: Tokens.Spacing.s2) {
                 Text("Which hand do you write with?")
-                    .font(.title2.weight(.semibold))
+                    .font(lumen ? .system(size: Self.isPad ? 34 : 30, weight: .bold) : .title2.weight(.semibold))
+                    .tracking(lumen ? -0.8 : 0)
                     .foregroundStyle(colors.onSurface)
+                    .multilineTextAlignment(lumen ? .center : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                // iPhone: no pen to try, a finger writes on the strip (hand-phone).
-                Text(Self.isPad ? "Try your pen below. Inkstead can suggest a hand from where your palm rests."
-                                : "Try it below with your finger.")
-                    .font(.subheadline)
+                // iPhone: no pen to try, a finger writes on the strip (hand-phone). Lumen names Apple Pencil, the
+                // platform's word.
+                Group {
+                    if lumen, Self.isPad {
+                        Text(verbatim: LumenFirstRunStrings.tr("Try Apple Pencil below. Inkstead can suggest a hand from where your palm rests."))
+                    } else {
+                        Text(Self.isPad ? "Try your pen below. Inkstead can suggest a hand from where your palm rests."
+                                        : "Try it below with your finger.")
+                    }
+                }
+                    .font(lumen ? .body : .subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(lumen ? .center : .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: lumen ? .center : .leading)
             handCards
             strip
             Label {
@@ -52,20 +71,32 @@ struct HandStep: View {
                 if Self.isPad, !finger { doubleTapRow }
             }
             // The Button element's primary variant, which draws its own disabled colors (no opacity).
-            InkButton(action: onContinue) {
-                Text("Continue")
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: Tokens.Spacing.s2) {
+                InkButton(action: onContinue) {
+                    Text("Continue")
+                        .frame(maxWidth: .infinity)
+                }
+                // Lumen shows the right hand chosen until another is picked, as a hand not set works as right.
+                .disabled(hand == nil && !lumen)
+                .accessibilityHint(hand == nil && !lumen ? Text("Tap Left hand or Right hand first. Or Skip, which picks right.") : Text(verbatim: ""))
+                .accessibilityIdentifier("onboarding.handNext")
+                if let onSkip {
+                    // Skip leaves the hand not set, which works as right.
+                    InkButton(variant: .quiet, action: onSkip) {
+                        Text("Skip")
+                    }
+                    .accessibilityHint(Text("Right hand is used."))
+                    .accessibilityIdentifier("onboarding.skip")
+                }
             }
-            .disabled(hand == nil)
-            .accessibilityHint(hand == nil ? Text("Tap Left hand or Right hand first. Or Skip, which picks right.") : Text(verbatim: ""))
-            .accessibilityIdentifier("onboarding.handNext")
         }
     }
 
     // MARK: Hands
 
     private var handHint: String {
-        if let hand {
+        // Lumen shows the right hand chosen while none is set and no palm suggested one, so it says what that does.
+        if let hand = hand ?? (lumen && guess == nil ? .right : nil) {
             return hand == .right
                 ? L10n.tr("Right hand: menus and pop-ups open on the left, away from your hand.")
                 : L10n.tr("Left hand: menus and pop-ups open on the right, away from your hand.")
@@ -80,7 +111,9 @@ struct HandStep: View {
     /// Left hand on the left, also in Arabic: the cards are about the
     /// physical hands.
     private var handCards: some View {
-        HandCardRow(hand: hand, guess: guess) { picked in
+        // Lumen: a hand not set works as right, so the right card shows chosen until another is picked.
+        HandCardRow(hand: lumen ? (hand ?? .right) : hand, guess: lumen ? (guess ?? .right) : guess,
+                    alwaysSuggests: lumen) { picked in
             hand = picked
             WritingHandSetting.shared.set(picked)
             UIAccessibility.post(notification: .announcement, argument: picked.effect)
@@ -89,8 +122,22 @@ struct HandStep: View {
 
     // MARK: The strip
 
+    /// The strip's corner: the card radius, 18 in Lumen.
+    private var stripShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: lumen ? 18 : Tokens.Radius.l, style: .continuous)
+    }
+
+    /// The strip's paper: Lumen uses the tinted page (white in light, the board's dark page #15171D in dark), so the
+    /// ink in `onSurface` shows in both; the classic strip keeps the page.
+    private var stripPage: Color { lumen ? colors.pageTinted : colors.page }
+
+    /// The ink, resolved in this view's environment, so it follows the same theme as the paper behind it.
+    private var stripInk: UIColor {
+        UIColor(Color(colors.onSurface.resolve(in: environment)))
+    }
+
     private var strip: some View {
-        PracticeStrip(fingerMode: finger, clear: clear, ink: UIColor(colors.onSurface)) { event in
+        PracticeStrip(fingerMode: finger, clear: clear, ink: stripInk) { event in
             switch event {
             case .stroke:
                 strokes += 1
@@ -100,12 +147,24 @@ struct HandStep: View {
                 if hand == nil { guess = side }
             }
         }
-        .frame(height: 112)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.page))
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+        .frame(height: lumen ? (Self.isPad ? 190 : 170) : 112)
+        .background {
+            ZStack {
+                stripShape.fill(stripPage)
+                if lumen { LumenStripLines() }
+            }
+        }
+        .clipShape(stripShape)
+        .overlay(stripShape.strokeBorder(colors.outline))
         .overlay {
-            if strokes == 0 {
+            if strokes == 0 && lumen {
+                Text(verbatim: LumenFirstRunStrings.tr("Write your name"))
+                    .font(.custom("Caveat-Medium", size: 30, relativeTo: .title2))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else if strokes == 0 {
                 Text(verbatim: finger ? L10n.tr("Write here with your finger") : L10n.tr("Write here with your pen"))
                     .font(.reading(size: 22, weight: .regular, relativeTo: .title3))
                     .italic()
@@ -122,7 +181,23 @@ struct HandStep: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .allowsHitTesting(false)
                 Spacer()
-                if strokes > 0 {
+                if strokes > 0 && lumen {
+                    // Lumen: a round glass button (solid where glass gives way), 40 by 40 in a full hit target.
+                    InkTapArea {
+                        clear += 1
+                        strokes = 0
+                    } label: {
+                        Image(systemName: "eraser")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .frame(width: 40, height: 40)
+                            .lumenGlass(in: Circle())
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text("Clear the practice strip"))
+                    .accessibilityIdentifier("onboarding.clearStrip")
+                } else if strokes > 0 {
                     InkTapArea {
                         clear += 1
                         strokes = 0
@@ -218,7 +293,7 @@ struct HandStep: View {
                 .foregroundStyle(colors.accent)
                 .frame(width: 24)
                 .accessibilityHidden(true)
-            (Text("Double-tap the pen:") + Text(verbatim: " ") + Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)).fontWeight(.semibold))
+            (doubleTapLead + Text(verbatim: " ") + Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)).fontWeight(.semibold))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,6 +310,10 @@ struct HandStep: View {
             .accessibilityValue(Text(verbatim: Self.doubleTapTitle(canvas.doubleTapAction)))
             .accessibilityIdentifier("onboarding.doubleTap")
         }
+    }
+
+    private var doubleTapLead: Text {
+        lumen ? Text(verbatim: LumenFirstRunStrings.tr("Double-tap Apple Pencil:")) : Text("Double-tap the pen:")
     }
 
     static let doubleTapActions = ["system", "eraser", "previous", "palette", "undo", "nothing"]
@@ -255,6 +334,9 @@ struct HandStep: View {
 private struct HandCardRow: View {
     let hand: WritingHand?
     let guess: WritingHand?
+    /// Lumen: the suggested hand keeps its badge also when it is the chosen one (board FirstRun), and the cards take
+    /// the Lumen look.
+    var alwaysSuggests = false
     let onPick: (WritingHand) -> Void
 
     @Environment(\.layoutDirection) private var direction
@@ -266,13 +348,16 @@ private struct HandCardRow: View {
             card(.left)
             card(.right)
         }
+        // Lumen: both cards as tall as the taller one, which carries the Suggested badge.
+        .fixedSize(horizontal: false, vertical: alwaysSuggests)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Writing hand"))
     }
 
     private func card(_ value: WritingHand) -> some View {
-        HandCard(hand: value, selected: hand == value, suggested: hand == nil && guess == value) { onPick(value) }
+        HandCard(hand: value, selected: hand == value, suggested: (alwaysSuggests || hand == nil) && guess == value,
+                 lumen: alwaysSuggests) { onPick(value) }
             .environment(\.layoutDirection, direction)
     }
 }
@@ -281,19 +366,24 @@ private struct HandCard: View {
     let hand: WritingHand
     let selected: Bool
     let suggested: Bool
+    var lumen = false
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         InkTapArea(action: action) {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: "hand.draw")
-                    .font(.title2)
+            // Lumen: a big card, the hand above its name and the radio in the corner, so the name keeps its line on
+            // an iPhone; otherwise one row.
+            let layout = lumen ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3))
+                               : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+            layout {
+                Image(systemName: lumen ? "hand.raised" : "hand.draw")
+                    .font(lumen ? .system(size: 46, weight: .light) : .title2)
                     .foregroundStyle(selected ? colors.accent : colors.onSurfaceMuted)
                     // The symbol is a right hand; a left hand is its mirror image.
                     .scaleEffect(x: hand == .left ? -1 : 1)
-                    .frame(width: 32)
+                    .frame(width: lumen ? 56 : 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: hand.title)
@@ -302,20 +392,22 @@ private struct HandCard: View {
                     if suggested {
                         Text("Suggested")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(colors.onAccentContainer)
+                            .foregroundStyle(lumen ? colors.accent : colors.onAccentContainer)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(colors.accentContainer))
+                            .background(Capsule().fill(lumen ? colors.tintSoft : colors.accentContainer))
                     }
                 }
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? colors.accent : colors.outlineStrong)
-                    .accessibilityHidden(true)
+                if !lumen {
+                    Spacer(minLength: 0)
+                    radio
+                }
             }
-            .padding(Tokens.Spacing.s3)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .padding(lumen ? Tokens.Spacing.s4 : Tokens.Spacing.s3)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: lumen ? .infinity : nil, alignment: .leading)
+            .overlay(alignment: .topTrailing) {
+                if lumen { radio.padding(Tokens.Spacing.s4) }
+            }
             // The one selected look (fill and accent edge); not selected, the outline, in accent on the suggested hand.
             .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous),
                          unselectedFill: colors.surfaceRaised)
@@ -332,6 +424,13 @@ private struct HandCard: View {
         .accessibilityValue(suggested ? Text("Suggested") : Text(verbatim: ""))
         .accessibilityHint(Text(verbatim: hand.effect))
         .accessibilityIdentifier("onboarding.hand.\(hand.rawValue)")
+    }
+
+    private var radio: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .foregroundStyle(selected ? colors.accent : colors.outlineStrong)
+            .accessibilityHidden(true)
     }
 }
 
@@ -590,4 +689,21 @@ private final class PalmWatcher: UIGestureRecognizer, UIGestureRecognizerDelegat
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
+/// The Lumen practice strip's ruled lines, as on paper. Decoration.
+private struct LumenStripLines: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Canvas { context, size in
+            var y: CGFloat = 44
+            while y < size.height {
+                context.stroke(Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) },
+                               with: .color(colors.templateLineTinted), lineWidth: 1)
+                y += 36
+            }
+        }
+        .accessibilityHidden(true)
+    }
 }

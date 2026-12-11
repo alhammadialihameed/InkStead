@@ -183,7 +183,7 @@ struct AppSidebar: View {
 
 /// The folders in `parent`, each with a disclosure arrow for its own folders.
 /// Children load when a folder is opened.
-private struct SidebarFolderList: View {
+struct SidebarFolderList: View {
     let parent: String
     let depth: Int
     let selection: SidebarSelection
@@ -227,12 +227,19 @@ private struct SidebarFolderRow: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.lumenSidebarRows) private var lumen
     /// The folder icon's slot grows with the text, so it never covers the name.
     @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 22
     @State private var isExpanded = false
     @State private var isTargeted = false
 
     private var isSelected: Bool { selection == .folder(folder.path) }
+
+    /// The Lumen sidebar's rows are 38 high (board shell.js `sb-row`), the app sidebar's a full hit target.
+    @ScaledMetric(relativeTo: .subheadline) private var lumenRowHeight: CGFloat = 38
+    private var rowHeight: CGFloat { lumen ? lumenRowHeight : Tokens.Size.hitTarget }
+
+    private var labelColor: Color { isSelected ? colors.accent : colors.onSurface }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -244,7 +251,7 @@ private struct SidebarFolderRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: rowHeight)
                         .contentShape(Rectangle())
                 }
                 .opacity(folder.childCount > 0 ? 1 : 0)
@@ -254,7 +261,7 @@ private struct SidebarFolderRow: View {
 
                 InkTapArea { onSelect(.folder(folder.path)) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        FolderGlyph(entry: folder, filled: isTargeted, fallback: isSelected ? colors.accent : colors.onSurface)
+                        FolderGlyph(entry: folder, filled: isTargeted, fallback: labelColor)
                             .frame(width: glyphWidth)
                         Text(verbatim: folder.name)
                             .font(.subheadline.weight(.medium))
@@ -266,9 +273,9 @@ private struct SidebarFolderRow: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
-                    .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                    .foregroundStyle(labelColor)
                     .padding(.trailing, Tokens.Spacing.s3)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -284,9 +291,11 @@ private struct SidebarFolderRow: View {
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
-            // A drop target shows the selected look: fill and accent edge (DS-1).
-            .inkSelected(isTargeted, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
-                         unselectedFill: isSelected ? colors.surfaceRaised : Color.clear)
+            // A drop target shows the selected look: fill and accent edge (DS-1). In the Lumen sidebar the chosen
+            // folder has it too (sidebar.json: chosen row fill and mark).
+            .inkSelected(isTargeted || (lumen && isSelected), in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: isSelected && !lumen ? colors.surfaceRaised : Color.clear,
+                         selectedFill: lumen && isSelected && !isTargeted ? colors.tintSoft : nil)
             // Dropping items on a sidebar folder moves them (UI-01).
             .dropDestination(for: String.self) { paths, _ in
                 var moved = false
@@ -305,7 +314,7 @@ private struct SidebarFolderRow: View {
     }
 }
 
-private struct SidebarTagRow: View {
+struct SidebarTagRow: View {
     let node: TagNode
     let depth: Int
     let selection: SidebarSelection
@@ -316,6 +325,8 @@ private struct SidebarTagRow: View {
     @State private var isExpanded = false
 
     private var isSelected: Bool { selection == .tag(node.tag) }
+
+    @Environment(\.lumenSidebarRows) private var lumen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -353,10 +364,10 @@ private struct SidebarTagRow: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
             .padding(.leading, CGFloat(depth + 1) * Tokens.Spacing.s3)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(isSelected ? colors.surfaceRaised : Color.clear)
-            )
+            // The Lumen sidebar marks the chosen tag with the selection pill's fill and edge (sidebar.json).
+            .inkSelected(lumen && isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: isSelected && !lumen ? colors.surfaceRaised : Color.clear,
+                         selectedFill: colors.tintSoft)
             if isExpanded, let children = node.children {
                 ForEach(children) { child in
                     SidebarTagRow(node: child, depth: depth + 1, selection: selection, onSelect: onSelect)
@@ -366,7 +377,7 @@ private struct SidebarTagRow: View {
     }
 }
 
-private struct SidebarSavedSearchRow: View {
+struct SidebarSavedSearchRow: View {
     let saved: SavedSearchEntry
     let action: () -> Void
 

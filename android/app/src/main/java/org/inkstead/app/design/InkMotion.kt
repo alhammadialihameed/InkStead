@@ -75,6 +75,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -84,6 +85,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.inkstead.app.display.EinkMotion
 import org.inkstead.app.design.InkTokens.Motion
+import android.os.Build
+import androidx.compose.animation.EnterExitState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.launch
+import org.inkstead.inkdesign.LumenMotion
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.inMode
+import org.inkstead.inkdesign.lumenMotionMode
 
 /*
  * Hand-written glue around the named animations in the generated Tokens.kt (design/motion.md).
@@ -609,3 +621,151 @@ fun Modifier.inkTurning(active: Boolean): Modifier {
 
 /** One turn of the syncing arrows. */
 private const val SYNC_TURN_MS = 1200
+
+/*
+ * Lumen motion (review/motion/HANDOFF.md), for the screens behind the Lumen flags. Each helper takes its animation from
+ * the Lumen motion tokens through InkDesign's LumenMotion core, which the Lumen elements (glow, toast stack, selection
+ * pill, predictive back) share: with Reduce motion a move becomes the reduced 160 ms crossfade, in e-ink nothing
+ * animates. The breathe loop (Modifier.lumenBreathe) and the toast rise (lumenToastRiseIn) live in that core, as the
+ * elements need them too.
+ */
+
+/**
+ * Count roll (Lumen): page numbers, counts and timers roll when they change, with the quick token. The new number comes
+ * up from below when it grows (or when [forward] paging says so) and drops in from above when it shrinks. With
+ * [horizontal] it slides along the reading direction instead, mirrored in right-to-left. Reduce motion: crossfade.
+ */
+@Composable
+fun LumenRoll(
+    value: Int,
+    modifier: Modifier = Modifier,
+    horizontal: Boolean = false,
+    forward: Boolean? = null,
+    content: @Composable (Int) -> Unit,
+) {
+    val mode = lumenMotionMode()
+    val layoutDirection = LocalLayoutDirection.current
+    AnimatedContent(
+        targetState = value,
+        transitionSpec = {
+            val grows = forward ?: (LumenMotion.rollSign(initialState, targetState) >= 0)
+            val named = Motion.quick.inMode(mode)
+            when {
+                named == null -> EnterTransition.None togetherWith ExitTransition.None
+                mode == LumenMotionMode.Reduced -> fadeIn(named.spec()) togetherWith fadeOut(named.exitSpec())
+                horizontal -> {
+                    val x = LumenMotion.readingSign(grows, layoutDirection)
+                    (slideInHorizontally(named.spec()) { -x * it } + fadeIn(named.spec())) togetherWith
+                        (slideOutHorizontally(named.exitSpec()) { x * it } + fadeOut(named.exitSpec()))
+                }
+                else -> (slideInVertically(named.spec()) { if (grows) it else -it } + fadeIn(named.spec())) togetherWith
+                    (slideOutVertically(named.exitSpec()) { if (grows) -it else it } + fadeOut(named.exitSpec()))
+            }
+        },
+        modifier = modifier.clipToBounds(),
+        label = "lumenRoll",
+    ) { content(it) }
+}
+
+/**
+ * Text swap (Lumen): a status line, title or result that changes rises 12 dp into place from soft to sharp (the blur
+ * from API 31), with the standard token; the old one fades. Reduce motion: crossfade; e-ink: at once.
+ */
+@Composable
+fun <T> LumenSwap(target: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val mode = lumenMotionMode()
+    val blurs = mode == LumenMotionMode.Full && LumenMotion.blursIn(Build.VERSION.SDK_INT)
+    val rise = with(LocalDensity.current) { LumenMotion.riseDistance.roundToPx() }
+    AnimatedContent(
+        targetState = target,
+        transitionSpec = {
+            val named = Motion.standard.inMode(mode)
+            when {
+                named == null -> EnterTransition.None togetherWith ExitTransition.None
+                mode == LumenMotionMode.Reduced -> fadeIn(named.spec()) togetherWith fadeOut(named.exitSpec())
+                else -> (slideInVertically(named.spec()) { rise } + fadeIn(named.spec())) togetherWith
+                    fadeOut(Motion.fade.named.exitSpec())
+            }
+        },
+        modifier = modifier,
+        label = "lumenSwap",
+    ) { value ->
+        val sharp by transition.animateFloat(
+            transitionSpec = { Motion.standard.named.spec() },
+            label = "lumenSwapSharp",
+        ) { if (it == EnterExitState.Visible) 1f else 0f }
+        Box(Modifier.graphicsLayer { if (blurs) renderEffect = lumenBlur(LumenMotion.revealBlur.toPx() * (1f - sharp)) }) {
+            content(value)
+        }
+    }
+}
+
+/**
+ * Stagger (Lumen): the first six items of a list arrive one after another, Motion.stagger apart, from soft to sharp
+ * (fade only below API 31); the rest arrive with the sixth. Use it on the first load of a list or on search results,
+ * with each item's [index]. Reduce motion: all fade in together; e-ink and "Remove animations": they are just there.
+ */
+@Composable
+fun Modifier.lumenStagger(index: Int): Modifier {
+    val mode = lumenMotionMode()
+    val named = Motion.standard.inMode(mode)?.takeIf { inkAnimates() }
+    val shown = remember { Animatable(if (named == null) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (named == null) return@LaunchedEffect
+        delay(LumenMotion.staggerDelayMillis(index, mode).toLong())
+        shown.animateTo(1f, named.spec())
+    }
+    val blurs = mode == LumenMotionMode.Full && LumenMotion.blursIn(Build.VERSION.SDK_INT)
+    return graphicsLayer {
+        alpha = shown.value
+        if (blurs) renderEffect = lumenBlur(LumenMotion.revealBlur.toPx() * (1f - shown.value))
+    }
+}
+
+/** Reveal (Lumen): one block arriving from soft to sharp, as the first item of a stagger. */
+@Composable
+fun Modifier.lumenReveal(): Modifier = lumenStagger(0)
+
+/**
+ * Strike (Lumen): when [done], a line in [color] draws through the text from the reading start (the right in
+ * right-to-left) and the row fades to half; undone, it draws back. Reduce motion: the line is there at once and the
+ * row crossfades; e-ink: both at once.
+ */
+@Composable
+fun Modifier.lumenStrike(done: Boolean, color: Color, thickness: Dp = 1.5.dp): Modifier {
+    val mode = lumenMotionMode()
+    val drawn = remember { Animatable(if (done) 1f else 0f) }
+    val faded = remember { Animatable(if (done) 1f else 0f) }
+    LaunchedEffect(done, mode) {
+        val to = if (done) 1f else 0f
+        when (mode) {
+            LumenMotionMode.Full -> {
+                launch { faded.animateTo(to, Motion.standard.named.spec()) }
+                drawn.animateTo(to, Motion.standard.named.spec())
+            }
+            LumenMotionMode.Reduced -> {
+                drawn.snapTo(to)
+                faded.animateTo(to, Motion.reducedFade.spec())
+            }
+            LumenMotionMode.Eink -> {
+                drawn.snapTo(to)
+                faded.snapTo(to)
+            }
+        }
+    }
+    val fromRight = LumenMotion.strikeOrigin(LocalLayoutDirection.current).pivotFractionX == 1f
+    return graphicsLayer { alpha = 1f - (1f - LumenMotion.DONE_ALPHA) * faded.value }
+        .drawWithContent {
+            drawContent()
+            val length = size.width * drawn.value
+            if (length > 0f) {
+                val y = size.height * 0.52f
+                val start = if (fromRight) size.width else 0f
+                val end = if (fromRight) size.width - length else length
+                drawLine(color, Offset(start, y), Offset(end, y), thickness.toPx())
+            }
+        }
+}
+
+/** A blur of [radius] px for blur-to-sharp, or none once it is sharp. */
+private fun lumenBlur(radius: Float): RenderEffect? = if (radius > 0.5f) BlurEffect(radius, radius) else null

@@ -136,6 +136,10 @@ struct FolderScreen: View {
         path.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(path)
     }
 
+    /// The Lumen shell (LumenFlags.shell) in a regular width: the place's large title and the round New button of
+    /// the board (Library, iPad). Off, or on an iPhone, the library looks as before.
+    private var lumenLargeTitle: Bool { LumenFlags.shared.shell && sizeClass == .regular }
+
     /// Grows with the text size, so at the largest sizes a tile is wide enough
     /// for the words of its title instead of breaking one in the middle.
     @ScaledMetric(relativeTo: .subheadline) private var tileScale: CGFloat = 1
@@ -151,7 +155,8 @@ struct FolderScreen: View {
             .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
             // All notes says its name in the heading over the items, with the count: a large title said it twice.
-            .navigationBarTitleDisplayMode(path.isEmpty ? .inline : .automatic)
+            // The Lumen shell on an iPad has the board's large title (34 bold) instead, and the heading then counts.
+            .navigationBarTitleDisplayMode(lumenLargeTitle ? .large : (path.isEmpty ? .inline : .automatic))
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
             // person's own Save).
@@ -500,8 +505,12 @@ struct FolderScreen: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3))
         return layout {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                // "All notes 128" on the home, "Items 24" in a folder.
-                if path.isEmpty {
+                // "All notes 128" on the home, "Items 24" in a folder; under the Lumen large title "128 notes".
+                if path.isEmpty, lumenLargeTitle {
+                    Text(verbatim: LumenShellStrings.tr("\(items.count) notes"))
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                } else if path.isEmpty {
                     Text(verbatim: title)
                         .font(.headline)
                         .foregroundStyle(colors.onSurface)
@@ -510,9 +519,11 @@ struct FolderScreen: View {
                         .font(.headline)
                         .foregroundStyle(colors.onSurface)
                 }
-                Text(path.isEmpty ? items.count : notes.count, format: .number)
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                if !(path.isEmpty && lumenLargeTitle) {
+                    Text(path.isEmpty ? items.count : notes.count, format: .number)
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -594,14 +605,26 @@ struct FolderScreen: View {
 
             // Decision 3 (2026-11-26): Notebook, Note, Whiteboard, Recording, Folder, then More with Scan document
             // and Import… first and the other kinds after them (owner list 7).
-            InkMenuButton {
-                newMenuItems
-            } label: {
-                ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
+            if !lumenLargeTitle {
+                InkMenuButton {
+                    newMenuItems
+                } label: {
+                    ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
+                }
+                .modifier(ProminentToolbarButton())
+                .disabled(store.backend == nil)
+                .accessibilityIdentifier("library.new")
             }
-            .modifier(ProminentToolbarButton())
-            .disabled(store.backend == nil)
-            .accessibilityIdentifier("library.new")
+        }
+        // The Lumen shell: New as the board's round tint button with a plus (52), on its own beside the bar's group.
+        // On iOS 26 the bar draws no shared glass behind it, so the round button keeps its own fill.
+        if lumenLargeTitle {
+            if #available(iOS 26, *) {
+                ToolbarItem(placement: .primaryAction) { lumenNewButton }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { lumenNewButton }
+            }
         }
         // On an iPhone the bar has no room for all of them: New (and the quick switcher) stay in
         // sight, and Ask, Grid or list and Import go in the bar's More menu (HIG: Toolbars, the
@@ -613,6 +636,17 @@ struct FolderScreen: View {
                 importMenu
             }
         }
+    }
+
+    private var lumenNewButton: some View {
+        InkMenuButton {
+            newMenuItems
+        } label: {
+            LumenNewButtonLabel()
+        }
+        .disabled(store.backend == nil)
+        .accessibilityLabel(Text("New"))
+        .accessibilityIdentifier("library.new")
     }
 
     /// Ask about the notes here (AUD-17), when AI is on.
@@ -998,6 +1032,23 @@ private struct ProminentToolbarButton: ViewModifier {
             content.buttonStyle(.borderedProminent) // ink-native: iOS 18 draws a toolbar Menu without the prominent fill; this is the system's own
                 .tint(colors.accent)
         }
+    }
+}
+
+/// The Lumen New button's face: a 52 round fill in the accent fill with a white-on-fill plus (board glassBtn tint,
+/// size 52). The plus says New to VoiceOver through the menu's label.
+private struct LumenNewButtonLabel: View {
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(isEnabled ? colors.onAccentFill : colors.onSurfaceDisabled)
+            .frame(width: 52, height: 52)
+            .background(Circle().fill(isEnabled ? colors.accentFill : colors.surfaceSunken))
+            .contentShape(Circle())
+            .accessibilityHidden(true)
     }
 }
 

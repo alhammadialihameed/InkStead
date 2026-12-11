@@ -74,6 +74,20 @@ struct FirstRunView: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        // Lumen (LumenFlags.firstRun, off by default): the same steps in the Lumen design; this view as it was otherwise.
+        if Self.showsLumen(LumenFlags.shared) {
+            LumenFirstRunView(onFinish: onFinish)
+        } else {
+            classic
+        }
+    }
+
+    /// Whether the first run shows in the Lumen design.
+    static func showsLumen(_ flags: LumenFlags) -> Bool {
+        flags.isOn(.firstRun)
+    }
+
+    private var classic: some View {
         VStack(spacing: 0) {
             HStack {
                 if step != .welcome {

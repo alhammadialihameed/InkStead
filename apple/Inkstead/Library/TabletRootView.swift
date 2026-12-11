@@ -30,22 +30,40 @@ struct TabletRootView: View {
         return typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
     }
 
+    /// The Lumen shell's sidebar when its flag is on, else the app sidebar; the rest of the shell is the same.
+    @ViewBuilder
     private var sidebar: some View {
-        AppSidebar(
-            selection: selection,
-            onSelect: { selected in
-                // The place already shown, chosen again: back to its top (HIG: Sidebars; Files does the same).
-                if selected == selection { reselected += 1 }
-                selection = selected
-                compactColumn = .detail
-            },
-            onSettings: { settingsSheet = SettingsSheet(page: nil) },
-            onSyncSettings: {
-                Perf.begin("open sync settings")
-                settingsSheet = SettingsSheet(page: .sync)
-            },
-            onAddDevice: { showsAddDevice = true }
-        )
+        let flags = LumenFlags.shared
+        if flags.shell {
+            LumenSidebar(
+                selection: selection,
+                showsExtraPlaces: flags.showsExtraPlaces,
+                onSelect: select,
+                onSettings: { settingsSheet = SettingsSheet(page: nil) },
+                onSyncSettings: openSyncSettings,
+                onAddDevice: { showsAddDevice = true }
+            )
+        } else {
+            AppSidebar(
+                selection: selection,
+                onSelect: select,
+                onSettings: { settingsSheet = SettingsSheet(page: nil) },
+                onSyncSettings: openSyncSettings,
+                onAddDevice: { showsAddDevice = true }
+            )
+        }
+    }
+
+    private func select(_ selected: SidebarSelection) {
+        // The place already shown, chosen again: back to its top (HIG: Sidebars; Files does the same).
+        if selected == selection { reselected += 1 }
+        selection = selected
+        compactColumn = .detail
+    }
+
+    private func openSyncSettings() {
+        Perf.begin("open sync settings")
+        settingsSheet = SettingsSheet(page: .sync)
     }
 
     private var detail: some View {
@@ -171,8 +189,15 @@ private struct DetailStack: View {
     var body: some View {
         @Bindable var navigator = navigator
         NavigationStack(path: $navigator.stack) {
-            SidebarDetail(selection: selection)
-                .libraryDestinations(navigator)
+            Group {
+                // The Lumen sidebar's Today row opens the iPhone's Today screen for now (A4 brings the Lumen Today).
+                if selection == .section(.today) {
+                    TodayView()
+                } else {
+                    SidebarDetail(selection: selection)
+                }
+            }
+            .libraryDestinations(navigator)
         }
         .environment(navigator)
         .onAppear { navigator.showElsewhere = onShowFolder }
