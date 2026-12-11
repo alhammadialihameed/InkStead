@@ -48,23 +48,30 @@ class LibraryHelpersTest {
     fun switcherListsMatchesBeforeCreate() {
         val ideas = note("Ideas")
         val later = note("Ideas for later", "Projects")
-        // A partial match: open the match first, create last.
+        // Only the rows for notes: "Search everywhere" and commands follow them (flow 5).
+        fun noteRows(query: String, matches: List<LibraryItem>) =
+            SwitcherRows.rows(query, matches).filter { it is SwitcherRows.Row.Open || it is SwitcherRows.Row.Create }
+        // A partial match: open the match first, create after it, then search everywhere.
         assertEquals(
-            listOf(SwitcherRows.Row.Open(later), SwitcherRows.Row.Create("Ideas for")),
+            listOf(
+                SwitcherRows.Row.Open(later),
+                SwitcherRows.Row.Create("Ideas for"),
+                SwitcherRows.Row.SearchEverywhere("Ideas for"),
+            ),
             SwitcherRows.rows(" Ideas for ", listOf(later)),
         )
         // A note with exactly that name, in any case: no create row.
         assertEquals(
             listOf(SwitcherRows.Row.Open(ideas), SwitcherRows.Row.Open(later)),
-            SwitcherRows.rows("ideas", listOf(ideas, later)),
+            noteRows("ideas", listOf(ideas, later)),
         )
         // A folder with the name does not count as a note.
         val folder = LibraryItem("Ideas", "Ideas", ItemKind.Folder, "", 0, 0, 0)
-        assertEquals(SwitcherRows.Row.Create("Ideas"), SwitcherRows.rows("Ideas", listOf(folder)).last())
+        assertEquals(SwitcherRows.Row.Create("Ideas"), noteRows("Ideas", listOf(folder)).last())
         // Nothing matches: create only. Empty or unusable names: matches only.
-        assertEquals(listOf(SwitcherRows.Row.Create("New idea")), SwitcherRows.rows("New idea", emptyList()))
-        assertEquals(listOf(SwitcherRows.Row.Open(ideas)), SwitcherRows.rows("", listOf(ideas)))
-        assertEquals(emptyList<SwitcherRows.Row>(), SwitcherRows.rows(" ... ", emptyList()))
+        assertEquals(listOf(SwitcherRows.Row.Create("New idea")), noteRows("New idea", emptyList()))
+        assertEquals(listOf(SwitcherRows.Row.Open(ideas)), noteRows("", listOf(ideas)))
+        assertEquals(emptyList<SwitcherRows.Row>(), noteRows(" ... ", emptyList()))
     }
 
     @Test
