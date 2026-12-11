@@ -73,6 +73,8 @@ class MainActivity : AppCompatActivity() {
         if (DebugExtras.flag(intent, "demo.perf")) org.inkstead.app.perf.PerfDemo.requested = true
         // Debug builds: every Lumen area on for this run (LumenFlags), for checking the Lumen work as a whole.
         if (DebugExtras.flag(intent, "lumen.all")) org.inkstead.app.lumen.LumenFlags.allForThisRun = true
+        // Debug builds: only the Lumen areas named, such as "shell" to see the Lumen shell without the extra places.
+        org.inkstead.app.lumen.LumenFlags.onForThisRun = org.inkstead.app.lumen.LumenFlags.areasIn(DebugExtras.text(intent, "lumen.on"))
         if (savedInstanceState == null && DebugExtras.flag(intent, "perf.frames")) org.inkstead.app.perf.PerfFrames.attach(window)
         // How the tray fits a narrow window: more (the default) or scroll, to compare (M3 sizes).
         if (DebugExtras.text(intent, "tray.narrowMode") == "scroll") org.inkstead.app.editor.TrayNarrowMode.current = org.inkstead.app.editor.TrayNarrowMode.Scroll

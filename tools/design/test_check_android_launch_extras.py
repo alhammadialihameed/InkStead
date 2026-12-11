@@ -36,7 +36,7 @@ class AndroidLaunchExtras(unittest.TestCase):
 
     def test_every_test_extra_read_directly_fails(self):
         for key in check.TEST_KEYS:
-            name = "text" if key == "tray.narrowMode" else "flag"
+            name = "text" if key in ("tray.narrowMode", "lumen.on") else "flag"
             old = f'DebugExtras.{name}(intent, "{key}")'
             for new in (f'intent?.getBooleanExtra("{key}", false) == true',
                         f'(BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent.hasExtra("{key}")',

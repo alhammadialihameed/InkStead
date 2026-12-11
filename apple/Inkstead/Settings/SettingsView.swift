@@ -16,6 +16,10 @@ enum SettingsPage: Hashable {
     /// server address, the same Wi-Fi only, or a provider's sign-in.
     case syncServer, syncLan
     case syncCloud(CloudService)
+    #if DEBUG
+    /// Settings › Developer: the Lumen flags (Debug builds only).
+    case developer
+    #endif
 }
 
 /// Where the settings sheet's navigation stack can go: a group (on a phone,
@@ -74,6 +78,13 @@ struct SettingsView: View {
     }
 
     private var settings: AppSettings { AppSettings.shared }
+    /// Settings in the Lumen design (LumenFlags.settings, off by default): the same pages, rows and saved settings in
+    /// the board's look. Off, the sheet is as it was.
+    private var lumen: Bool { LumenFlags.shared.settings }
+    /// The canvas behind the list and the pages: Lumen's grouped canvas, or the classic surfaces.
+    private func canvas(sidebar: Bool) -> Color {
+        lumen ? colors.surfaceGrouped : (sidebar ? colors.surfaceSunken : colors.surface)
+    }
     /// The narrowest sheet that holds the list and a group side by side.
     private static let splitWidth: CGFloat = 640
 
@@ -81,9 +92,9 @@ struct SettingsView: View {
         Group {
             if compact {
                 NavigationStack(path: $path) {
-                    SettingsSidebar(query: query, selection: nil, open: open)
+                    sidebar(selection: nil)
                         .scrollContentBackground(.hidden)
-                        .background(colors.surface.ignoresSafeArea())
+                        .background(canvas(sidebar: false).ignoresSafeArea())
                         .navigationTitle(Text("Settings"))
                         .navigationBarTitleDisplayMode(.large)
                         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
@@ -94,9 +105,9 @@ struct SettingsView: View {
                 foldHalves(width: width)
             } else {
                 NavigationSplitView(columnVisibility: .constant(.all)) {
-                    SettingsSidebar(query: query, selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }), open: open)
+                    sidebar(selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }))
                         .scrollContentBackground(.hidden)
-                        .background(colors.surfaceSunken.ignoresSafeArea())
+                        .background(canvas(sidebar: true).ignoresSafeArea())
                         .navigationTitle(Text("Settings"))
                         .searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
                         .toolbar(removing: .sidebarToggle)
@@ -111,6 +122,7 @@ struct SettingsView: View {
                 .navigationSplitViewStyle(.balanced)
             }
         }
+        .environment(\.lumenSettings, lumen)
         .environment(\.selectSettingsGroup, select)
         .environment(\.closeSettings, { dismiss() })
         .environment(\.settingsDone, { dismiss() })
@@ -146,9 +158,9 @@ struct SettingsView: View {
     private func foldHalves(width: CGFloat) -> some View {
         HStack(spacing: 0) {
             NavigationStack {
-                SettingsSidebar(query: query, selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }), open: open)
+                sidebar(selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }))
                     .scrollContentBackground(.hidden)
-                    .background(colors.surfaceSunken.ignoresSafeArea())
+                    .background(canvas(sidebar: true).ignoresSafeArea())
                     .navigationTitle(Text("Settings"))
                     .navigationBarTitleDisplayMode(.inline)
                     .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
@@ -163,11 +175,20 @@ struct SettingsView: View {
         }
     }
 
+    /// The list of groups: the Lumen list with its tiles, or the classic one.
+    @ViewBuilder private func sidebar(selection: Binding<SettingsGroup?>?) -> some View {
+        if lumen {
+            LumenSettingsSidebar(query: query, selection: selection, open: open)
+        } else {
+            SettingsSidebar(query: query, selection: selection, open: open)
+        }
+    }
+
     /// A group's page: its name as the large title of the bar, and Done.
     private func page(_ group: SettingsGroup) -> some View {
         SettingsGroupPage(group: group, jump: $jump, highlight: $highlight)
             .scrollContentBackground(.hidden)
-            .background(colors.surface.ignoresSafeArea())
+            .background(canvas(sidebar: false).ignoresSafeArea())
             .navigationBarTitleDisplayMode(.large)
             .settingsDone()
     }
@@ -197,6 +218,12 @@ struct SettingsView: View {
         case .syncServer: TurnOnSyncView()
         case .syncLan: LanOnlySetupView()
         case .syncCloud(let service): CloudSyncSetupView(service: service)
+        #if DEBUG
+        case .developer:
+            LumenDeveloperPage()
+                .scrollContentBackground(.hidden)
+                .background(canvas(sidebar: false).ignoresSafeArea())
+        #endif
         }
     }
 
@@ -274,6 +301,8 @@ struct AboutView: View {
     var title: String = L10n.tr("About")
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
+    /// Lumen lists Developer with the groups; the classic sheet keeps it here.
+    @Environment(\.lumenSettings) private var lumen
     @State private var addedPerfNotebook = false
 
     var body: some View {
@@ -320,7 +349,7 @@ struct AboutView: View {
                 }
             }
             #if DEBUG
-            LumenDeveloperSection()
+            if !lumen { LumenDeveloperSection() }
             #endif
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")

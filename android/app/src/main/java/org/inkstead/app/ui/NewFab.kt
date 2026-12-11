@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -118,12 +119,17 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 }
             }
         }
-        // M3 FAB menu: the open FAB (Close) turns to the primary color.
+        // M3 FAB menu: the open FAB (Close) turns to the primary color. The Lumen shell's FAB has no shadow in
+        // e-ink, where it stands out by a black edge (kit .m-fab, data-eink).
+        val einkEdge = org.inkstead.app.lumen.shell.LocalLumenShell.current && org.inkstead.app.design.LocalEink.current
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
             containerColor = if (open) ink.accent else ink.accentContainer,
             contentColor = if (open) ink.onAccent else ink.onAccentContainer,
-            modifier = Modifier.testTag("newButton"),
+            elevation = if (einkEdge) androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else androidx.compose.material3.FloatingActionButtonDefaults.elevation(),
+            modifier = Modifier
+                .then(if (einkEdge) Modifier.border(1.5.dp, ink.onSurface, androidx.compose.material3.FloatingActionButtonDefaults.shape) else Modifier)
+                .testTag("newButton"),
         ) {
             Icon(
                 painterResource(if (open) R.drawable.ic_close else R.drawable.ic_plus),

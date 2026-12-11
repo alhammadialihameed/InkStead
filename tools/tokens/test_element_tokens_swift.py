@@ -32,7 +32,7 @@ class ElementTokens(unittest.TestCase):
 
     def test_each_element_token_reads_its_shared_color(self):
         self.assertIn("public enum ButtonTokens {", self.text)
-        self.assertIn("public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }", self.text)
+        self.assertIn("public static func primaryFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentFill }", self.text)
         self.assertIn("public static func disabledLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }", self.text)
 
     def test_keywords_are_escaped(self):

@@ -25,16 +25,8 @@ struct SimpleFormattingBar: View {
             row(insertsInMore: true)
             ScrollView(.horizontal, showsIndicators: false) { row(insertsInMore: true) }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 14)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
-        )
+        // Lumen: a thick glass capsule (board `fbar`); otherwise the raised card.
+        .markdownBarSurface()
         .photosPicker(isPresented: $showsPhotos, selection: $pickedImage, matching: .images)
         .onChange(of: pickedImage) { _, item in
             guard let item else { return }
