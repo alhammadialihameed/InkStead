@@ -38,11 +38,30 @@ data class CrashEndpoint(val kind: Kind = Kind.Inkstead, val address: String = "
         Kind.Custom -> address.trim()
     }
 
-    /** Whether the address can be used: a DSN for a custom server, an address (or none) by email. */
+    /**
+     * Whether the endpoint has a valid destination: a DSN for a custom server, an explicit email
+     * address, or the build's `INKSTEAD_CRASH_EMAIL` when the core reports one.
+     */
     val valid: Boolean
+        get() = isValid(CrashBridge.support)
+
+    internal fun isValid(support: CrashSupport?): Boolean {
+        if (support != null) {
+            try {
+                return support.isEndpointValid(this)
+            } catch (_: LinkageError) {
+                // Bindings compiled without the native library (for example JVM unit tests): fall back.
+            } catch (_: RuntimeException) {
+                // Native bindings failed to initialise: fall back.
+            }
+        }
+        return fallbackValid
+    }
+
+    internal val fallbackValid: Boolean
         get() = when (kind) {
             Kind.Inkstead -> true
-            Kind.Email -> address.isBlank() || '@' in address
+            Kind.Email -> '@' in address.trim()
             Kind.Custom -> DSN.matches(address.trim())
         }
 
@@ -139,6 +158,9 @@ interface CrashSupport {
 
     /** Whether this build has the Inkstead crash server built in (release builds). */
     val hasBuiltInServer: Boolean
+
+    /** Whether [endpoint] has a valid destination according to the core. */
+    fun isEndpointValid(endpoint: CrashEndpoint): Boolean = endpoint.fallbackValid
 
     /** A deliberate panic in the core, for the developer row. */
     fun testPanic()

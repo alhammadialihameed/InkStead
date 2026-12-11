@@ -10,6 +10,7 @@ import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.display.ToolbarSetup
 import org.inkstead.core.ToolbarLayout
 import org.inkstead.core.ToolbarOffer
+import org.inkstead.core.ToolbarPosition
 import org.inkstead.core.eyeComfortMinutesToChange
 import org.inkstead.core.eyeComfortParse
 import org.inkstead.core.eyeComfortTint
@@ -31,9 +32,27 @@ import org.inkstead.core.looksLikeEink as ffiLooksLikeEink
 object NativeDisplay : DisplayRules {
     private fun ToolbarChoices.ffi() = ToolbarOffer(available, defaults, required)
 
-    private fun ToolbarSetup.ffi() = ToolbarLayout(tools, placement.stored)
+    private fun ToolbarSetup.ffi() = ToolbarLayout(
+        tools,
+        when (placement) {
+            ToolbarPlacement.Top -> ToolbarPosition.Top
+            ToolbarPlacement.Left -> ToolbarPosition.Left
+            ToolbarPlacement.Right -> ToolbarPosition.Right
+            ToolbarPlacement.Floating -> ToolbarPosition.Bottom
+        },
+    )
 
-    private fun ToolbarLayout.app() = ToolbarSetup(tools, ToolbarPlacement.fromStored(position))
+    // The bottom dock is this app's bottom-centre tray (Floating). A freely placed tray shows
+    // there too until the pen tray drag lands.
+    private fun ToolbarLayout.app() = ToolbarSetup(
+        tools,
+        when (position) {
+            ToolbarPosition.Top -> ToolbarPlacement.Top
+            ToolbarPosition.Left -> ToolbarPlacement.Left
+            ToolbarPosition.Right -> ToolbarPlacement.Right
+            ToolbarPosition.Bottom, is ToolbarPosition.Floating -> ToolbarPlacement.Floating
+        },
+    )
 
     private fun EyeComfort.ffi() = FfiEyeComfort(on, strength, scheduled, fromMinute.toUInt(), toMinute.toUInt())
 

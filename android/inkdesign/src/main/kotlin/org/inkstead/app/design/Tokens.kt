@@ -70,9 +70,9 @@ object InkTokens {
         outline = Color(0xFFE6E7E8),
         outlineStrong = Color(0xFF6E6E73),
         onSurface = Color(0xFF0B0B0F),
-        onSurfaceMuted = Color(0xFF6A6A6F),
+        onSurfaceMuted = Color(0xFF5B5B5F),
         onSurfaceDisabled = Color(0xFF8A8A8F),
-        accent = Color(0xFF1F5EFF),
+        accent = Color(0xFF1D57ED),
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFEDF2FF),
         onAccentContainer = Color(0xFF0A2A85),
@@ -82,7 +82,7 @@ object InkTokens {
         tintSoft = Color(0x1C1F5EFF),
         tintRing = Color(0x591F5EFF),
         accentInverse = Color(0xFFB6C6FF),
-        danger = Color(0xFFD70015),
+        danger = Color(0xFFC60013),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFBE6E8),
         warning = Color(0xFFB25000),
@@ -154,7 +154,7 @@ object InkTokens {
         outline = Color(0xFFE8E4DD),
         outlineStrong = Color(0xFF6B655A),
         onSurface = Color(0xFF0B0B0F),
-        onSurfaceMuted = Color(0xFF6B655A),
+        onSurfaceMuted = Color(0xFF5F5A50),
         onSurfaceDisabled = Color(0xFF8A8274),
         accent = Color(0xFF1A52E0),
         onAccent = Color(0xFFFFFFFF),
@@ -166,7 +166,7 @@ object InkTokens {
         tintSoft = Color(0x1C1F5EFF),
         tintRing = Color(0x591F5EFF),
         accentInverse = Color(0xFFB6C6FF),
-        danger = Color(0xFFD70015),
+        danger = Color(0xFFC40013),
         onDanger = Color(0xFFFFFFFF),
         dangerContainer = Color(0xFFFCE9E6),
         warning = Color(0xFFA84C00),
@@ -371,6 +371,7 @@ object InkTokens {
         val s = 8.dp
         val m = 12.dp
         val l = 16.dp
+        val card = 20.dp
         val xl = 24.dp
         val panel = 28.dp
         val sheet = 34.dp

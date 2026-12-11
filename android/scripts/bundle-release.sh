@@ -52,5 +52,17 @@ if [ "${core_size:-0}" -gt 150000000 ]; then
   echo "libinkstead_ffi.so is $core_size bytes: the native libraries were not stripped" >&2
   exit 1
 fi
-echo "signed with: $(keytool -printcert -jarfile "$aab" | grep -m1 'SHA1:')"
+# Every ABI in the bundle must carry the core: Play offers the app to each ABI it finds, and a
+# device on an ABI without libinkstead_ffi.so crashes at start (versionCode 2 had armeabi-v7a
+# and x86 from ML Kit). The ABI list is abiFilters in app/build.gradle.kts.
+abis=$(unzip -Z1 "$aab" | sed -n 's|^base/lib/\([^/]*\)/.*|\1|p' | sort -u)
+[ -n "$abis" ] || { echo "the bundle has no native libraries" >&2; exit 1; }
+for abi in $abis; do
+  if ! unzip -Z1 "$aab" | grep -qx "base/lib/$abi/libinkstead_ffi.so"; then
+    echo "base/lib/$abi has no libinkstead_ffi.so: build the core for it or drop it from abiFilters" >&2
+    exit 1
+  fi
+done
+echo "ABIs: $(echo $abis)"
+echo "signed with:$(keytool -printcert -jarfile "$aab" | grep -m1 'SHA1:')"
 echo "$aab"
