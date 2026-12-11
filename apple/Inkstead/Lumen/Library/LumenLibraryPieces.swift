@@ -69,7 +69,7 @@ struct LumenKindChips: View {
                     }
                 }
             }
-            .scrollClipDisabled()
+            // Kept inside its own frame: a chip that scrolls never runs under the order beside the row.
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(verbatim: LumenLibraryStrings.tr("Show only")))
             .accessibilityIdentifier("library.kinds")

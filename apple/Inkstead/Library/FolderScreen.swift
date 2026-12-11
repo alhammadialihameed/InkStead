@@ -164,6 +164,11 @@ struct FolderScreen: View {
     /// Not under the Lumen shell, whose large title already names the place.
     private var showsPlaceHeading: Bool { isLumen && sizeClass != .compact && !lumenLargeTitle }
 
+    /// The place's name as the bar's large title: under the Lumen shell on an iPad, and with the Lumen library on an
+    /// iPhone's All notes (board iphone/Library), where an inline title next to the bar's buttons was cut off ("All
+    /// notes" in Arabic). The heading over the items then only counts them.
+    private var usesLargeTitle: Bool { lumenLargeTitle || (isLumen && sizeClass == .compact && path.isEmpty) }
+
     /// What the grid or list shows: everything, or with Lumen only the chosen kind (folders always).
     private func shown(_ entries: [LibraryEntry]) -> [LibraryEntry] {
         isLumen ? entries.filter(kind.matches) : entries
@@ -177,7 +182,7 @@ struct FolderScreen: View {
             // All notes says its name in the heading over the items, with the count: a large title said it twice.
             // The Lumen shell on an iPad has the board's large title (34 bold) instead, and the heading then counts.
             // The Lumen library without the shell draws its own large heading in the content, with the bar inline.
-            .navigationBarTitleDisplayMode(lumenLargeTitle ? .large : (path.isEmpty || showsPlaceHeading ? .inline : .automatic))
+            .navigationBarTitleDisplayMode(usesLargeTitle ? .large : (path.isEmpty || showsPlaceHeading ? .inline : .automatic))
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
             // person's own Save).
@@ -562,19 +567,20 @@ struct FolderScreen: View {
     /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
     @ViewBuilder
     private var sectionHeading: some View {
-        if isLumen, lumenLargeTitle, path.isEmpty, recents.isEmpty {
+        if isLumen, usesLargeTitle, path.isEmpty, recents.isEmpty {
             // Under the Lumen shell's large title (which names the place): the count, then the chips and the order.
+            // The order beside the count, the chips on a row of their own: on an iPhone the chips would run under it.
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                Text(verbatim: LumenShellStrings.tr("\(items.count) notes"))
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("library.heading")
                 HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-                    LumenKindChips(entries: items, kind: $kind)
+                    Text(verbatim: LumenShellStrings.tr("\(items.count) notes"))
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("library.heading")
                     Spacer(minLength: 0)
                     sortMenu(lumen: true)
                 }
+                LumenKindChips(entries: items, kind: $kind)
             }
         } else if showsPlaceHeading, path.isEmpty, recents.isEmpty {
             // The place's large heading already says "All notes" and the count (board places/library): no second
