@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen
+
+import org.inkstead.app.ui.AppSettings
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The Lumen flags: one per area, off by default, kept on this device only, all on for a debug run. */
+class LumenFlagsTest {
+    private val store = HashMap<String, String>()
+
+    private fun flags(debug: Boolean = true) = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debug)
+
+    @After
+    fun reset() {
+        LumenFlags.allForThisRun = false
+    }
+
+    @Test
+    fun everyAreaHasItsOwnFlagAndAllStartOff() {
+        assertEquals(
+            listOf("shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "extraPlaces"),
+            LumenArea.entries.map { it.key.removePrefix("lumen.") },
+        )
+        val flags = flags()
+        for (area in LumenArea.entries) assertFalse(area.name, flags.isOn(area))
+        // Nothing changes while the flags are off: the extra places show as today.
+        assertTrue(flags.showsExtraPlaces)
+        assertFalse(AppSettings.inMemory().lumen.shell)
+    }
+
+    @Test
+    fun keysAreNotTestOrDebugSwitches() {
+        for (area in LumenArea.entries) {
+            for (prefix in listOf("test.", "debug.", "demo.", "perf.", "stub.", "fake.")) {
+                assertFalse(area.key, area.key.startsWith(prefix))
+            }
+        }
+    }
+
+    @Test
+    fun aFlagIsStoredOnThisDeviceAndOffRemovesIt() {
+        val flags = flags()
+        flags.set(LumenArea.Library, true)
+        assertTrue(flags.library)
+        assertEquals("true", store["lumen.library"])
+        assertTrue(flags().library)
+        flags.set(LumenArea.Library, false)
+        assertFalse(flags.library)
+        assertNull(store["lumen.library"])
+    }
+
+    @Test
+    fun extraPlacesHideBehindTheLumenShellOutsideDebugBuilds() {
+        val tester = flags(debug = false)
+        tester.set(LumenArea.Shell, true)
+        assertFalse(tester.showsExtraPlaces)
+        tester.set(LumenArea.ExtraPlaces, true)
+        assertFalse(tester.showsExtraPlaces)
+        store.remove("lumen.extraPlaces")
+        val debug = flags(debug = true)
+        assertFalse(debug.showsExtraPlaces)
+        debug.set(LumenArea.ExtraPlaces, true)
+        assertTrue(debug.showsExtraPlaces)
+    }
+
+    @Test
+    fun theLaunchExtraTurnsEverythingOnInDebugBuildsOnly() {
+        LumenFlags.allForThisRun = true
+        val debug = flags(debug = true)
+        for (area in LumenArea.entries) assertTrue(area.name, debug.isOn(area))
+        assertTrue(debug.showsExtraPlaces)
+        // Nothing is stored: the next plain start has the stored flags.
+        assertTrue(store.isEmpty())
+        val release = flags(debug = false)
+        for (area in LumenArea.entries) assertFalse(area.name, release.isOn(area))
+    }
+}
