@@ -26,8 +26,9 @@ final class SidebarUITests: XCTestCase {
         app.launch()
         let allNotes = app.buttons["sidebar.allNotes"].firstMatch
         // Should a split view still start with it hidden, Show Sidebar brings it.
-        if !allNotes.waitForExistence(timeout: 10), app.buttons["ToggleSidebar"].firstMatch.exists {
-            app.buttons["ToggleSidebar"].firstMatch.tap()
+        let toggle = LibraryTestSteps.sidebarToggle(app)
+        if !allNotes.waitForExistence(timeout: 10), toggle.exists {
+            toggle.tap()
         }
         XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "no All notes in the sidebar")
         // One system list holds the places (a collection view since iOS 16).
