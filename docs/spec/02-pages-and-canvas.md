@@ -314,7 +314,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 
 **Platform notes**
 - iPad: document scanner via `VNDocumentCameraViewController` (VisionKit).
-- Android: ML Kit Document Scanner when Google Play services are present; otherwise a plain CameraX capture with manual cropping (also for F-Droid and older Huawei tablets).
+- Android: a plain CameraX capture with manual cropping, on every device (one build without Google Play services, PLT-03).
 - HarmonyOS: Vision Kit `DocumentScanner`, or a Camera Kit capture.
 
 **Done when:**
@@ -732,13 +732,13 @@ Content is a markdown subset (CommonMark inline, headings, lists, tasks) so it s
 
 **Platform notes**
 - iPad: background removal with Vision (`VNGenerateForegroundInstanceMaskRequest`).
-- Android: ML Kit Subject Segmentation where Google Play services are present. Without them (F-Droid, older Huawei tablets), an open model in the core, or the option is unavailable (Q-PAG-6).
+- Android: an open model in the core, or the option is unavailable (Q-PAG-6). No ML Kit Subject Segmentation: the one Android build has no Google Play services (PLT-03).
 - HarmonyOS: Core Vision Kit subject segmentation, where available.
 
 **Done when:**
 - A sticker made from a lasso selection stays sharp at 400 % zoom.
 - A custom pack created on iPad shows up on Android and HarmonyOS within 10 s.
-- Background removal works on iPad and on an Android tablet with Google Play services.
+- Background removal works on iPad, and on Android once the core's model exists.
 
 ---
 
@@ -1152,7 +1152,7 @@ Decision: in the `.inkj` under `objects`, with the files themselves in `assets/`
 Decision: yes: CommonMark inline, headings, lists and tasks. Readable without Inkstead, consistent with the markdown side, and it makes "convert to note" easy.
 
 **Q-PAG-6 Sticker background removal on Android without Google Play services?**
-ML Kit doesn't work on F-Droid installs or older Huawei tablets.
+ML Kit doesn't work on F-Droid installs or older Huawei tablets, and since 11 December 2026 no Android build carries it (PLT-03).
 Decision: a small open segmentation model in the core as fallback, so the feature works everywhere. If that doesn't make M4, disable the option there for now with an explanation.
 
 **Q-PAG-7 Convert HEIC photos to JPEG on import?**

@@ -128,7 +128,7 @@ object MathPrefs {
 object MathActions {
     /**
      * "Math" on a selection of strokes; null without the M5 core, without strokes, or without a
-     * handwriting recognizer (the F-Droid build).
+     * handwriting recognizer or math model.
      */
     fun mathForSelection(screen: CanvasScreenState, sel: Selection): (() -> Unit)? {
         if (!offersMath(SearchMathBridge.math, sel.ids)) return null

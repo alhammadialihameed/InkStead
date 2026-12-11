@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import XCTest
+@testable import Inkstead
+
+/// The Lumen look of Sync and devices: behind its own flag (off by default), presentation only. Pairing, keys and
+/// end-to-end encryption run exactly as before (ADR 0002): the Lumen views reach no core, key or Keychain API; every
+/// action they show is a closure of the classic page or the same `store` call it makes.
+@MainActor
+final class LumenSyncTests: XCTestCase {
+    private let suiteName = "LumenSyncTests"
+
+    override func tearDown() {
+        UserDefaults().removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    func testTheFlagIsOffByDefaultAndItsOwn() throws {
+        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
+        XCTAssertFalse(flags.sync, "Sync and devices keeps its look until the flag is on")
+        flags.set(.sync, true)
+        XCTAssertTrue(flags.sync)
+        XCTAssertEqual(LumenArea.sync.key, "lumen.sync")
+        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).sync)
+        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).sync, "-lumen.all")
+    }
+
+    /// The Lumen files draw; they do not pair, sign in, revoke or touch keys. A word from this list in them would mean
+    /// the Lumen path does something the classic path doesn't.
+    func testTheLumenViewsReachNoCoreOrKeyAPI() throws {
+        let folder = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Inkstead/Lumen/Sync")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertFalse(files.isEmpty)
+        let forbidden = ["backend", "SecretStore", "Keychain", "revokeDevice", "pair(", "confirmPairing", "enableSync",
+                         "disableSync", "recoveryCode", "DeviceOwner", "signIn", "kSec"]
+        for file in files {
+            let code = try String(contentsOf: file, encoding: .utf8)
+                .split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+            for word in forbidden {
+                XCTAssertFalse(code.contains(word), "\(file.lastPathComponent) uses \(word)")
+            }
+        }
+    }
+
+    /// The status card's buttons call what they are given: Sync now and Add a device of the classic page.
+    func testTheStatusCardCallsTheActionsItIsGiven() {
+        var synced = 0, added = 0
+        let card = LumenSyncStatusCard(info: .off, devices: [], onSyncNow: { synced += 1 }, onAddDevice: { added += 1 })
+        card.onSyncNow()
+        card.onAddDevice()
+        XCTAssertEqual(synced, 1)
+        XCTAssertEqual(added, 1)
+        let host = UIHostingController(rootView: card.environment(LibraryStore()).inkThemed())
+        host.view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+        host.view.layoutIfNeeded()
+    }
+
+    func testDevicesTakeTheirPlatformsTile() {
+        XCTAssertEqual(LumenSync.tile(platform: "ipados", colors: Tokens.light), Tokens.light.accentFill)
+        XCTAssertEqual(LumenSync.tile(platform: "android", colors: Tokens.light), LumenSyncArt.android)
+        XCTAssertEqual(LumenSync.tile(platform: "harmonyos", colors: Tokens.light), LumenSyncArt.slate)
+    }
+
+    func testItsStringsAreInEnglishDutchAndArabic() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Inkstead/Lumen/Sync/LumenSync.xcstrings")
+        let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        XCTAssertFalse(strings.isEmpty)
+        for (key, entry) in strings {
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
+            XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
+        }
+    }
+}

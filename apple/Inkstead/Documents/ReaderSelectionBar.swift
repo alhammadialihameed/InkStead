@@ -40,6 +40,9 @@ protocol ReaderSelectionHost: AnyObject {
 /// Over a text selection: the highlight colors, then the actions and More.
 struct SelectionMenu<Host: ReaderSelectionHost>: View {
     let model: Host
+    /// Lumen (the PDF reader's LumenFlags.pdf, board read/pdf.js `selmenu`): a control on Liquid Glass in a
+    /// capsule's corners (the solid token with its edge where glass gives way). Off, the raised card as before.
+    var lumen = false
     let onLookUp: (String) -> Void
     let onFlashcard: (String, Int) -> Void
 
@@ -59,8 +62,7 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
             }
         }
         .padding(Tokens.Spacing.s1)
-        .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.16), radius: 22, y: 12))
-        .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: 1))
+        .modifier(SelectionMenuSurface(lumen: lumen, shape: shape))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Selection"))
         .accessibilityIdentifier("\(model.selectionIDPrefix).selectionBar")
@@ -261,5 +263,28 @@ enum ReaderShare {
     static func searchQuery(_ text: String) -> String {
         let folded = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
         return String(folded.prefix(maxQuery)).trimmingCharacters(in: .whitespaces)
+    }
+}
+
+/// The selection menu's surface: the raised card with its edge, or (Lumen) glass with the card shadow except in
+/// e-ink mode.
+private struct SelectionMenuSurface: ViewModifier {
+    let lumen: Bool
+    let shape: RoundedRectangle
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.inkEInk) private var eink
+
+    func body(content: Content) -> some View {
+        if lumen {
+            let glass = RoundedRectangle(cornerRadius: Tokens.Radius.l + 6, style: .continuous)
+            content
+                .lumenGlass(in: glass, interactive: false)
+                .shadow(color: .black.opacity(eink ? 0 : 0.16), radius: 22, y: 12)
+        } else {
+            content
+                .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.16), radius: 22, y: 12))
+                .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: 1))
+        }
     }
 }

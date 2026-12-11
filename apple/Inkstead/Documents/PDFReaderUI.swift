@@ -26,6 +26,8 @@ struct PDFReaderView: View {
     @State private var showsHistory = false
     @Environment(\.workspacePane) private var workspacePane
     @State private var showsSearch = false
+    /// Lumen: the annotation tray's place, the notebook's own (one per device class, through the core).
+    @State private var lumenTray: LumenTrayState?
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
     @State private var notePanel: NoteSidePanelItem?
     @State private var showsInfo = false
@@ -77,6 +79,9 @@ struct PDFReaderView: View {
     private var hasRoomForAll: Bool { !isNarrow && (width == 0 || width >= 780) }
 
     private var annotating: Bool { model.tool != .select }
+    /// The Lumen PDF reader (LumenFlags.pdf, off by default): the annotation tray docks or floats like the notebook's,
+    /// the page pill rolls, the selection menu sits on glass. Off, the reader is as it was.
+    private var lumen: Bool { LumenFlags.shared.pdf }
 
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
@@ -370,6 +375,7 @@ struct PDFReaderView: View {
                 GeometryReader { proxy in
                     SelectionMenu(
                         model: model,
+                        lumen: lumen,
                         onLookUp: { text in lookUp = LookUpTerm(text: text) },
                         onFlashcard: { text, page in flashcard = FlashcardDraft(back: text, page: page) }
                     )
@@ -395,12 +401,21 @@ struct PDFReaderView: View {
                 .transition(.inkFade)
             }
             bottomBars
+            // Lumen: the annotation tray over the pages, docked or floating; only its grip moves it.
+            if lumen, annotating, model.textSelection == nil, let lumenTray {
+                LumenPDFTrayLayer(model: model, tray: lumenTray, isCompact: isNarrow)
+                    .transition(.inkFade)
+            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { pagesSize = $0 }
         .overlay(alignment: .trailing) {
-            if !isNarrow, !barsHidden, model.pageCount > 1 {
+            // Lumen: the scrubber gives way to the tray while annotating.
+            if !isNarrow, !barsHidden, model.pageCount > 1, !(lumen && annotating) {
                 PageScrubber(model: model)
             }
+        }
+        .task(id: lumen) {
+            if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
         }
         // The highlight editor and Look up pop from the words on iPad; on iPhone (and on the open Duo, which
         // takes the compact width) they are sheets (popover and look-up-card elements).
@@ -459,8 +474,10 @@ struct PDFReaderView: View {
                 } else if model.tool == .lasso, model.lassoSelection == nil {
                     HintBar(text: Text("Circle your ink to select it"))
                 }
-                PDFPenTray(model: model)
-                    .transition(.inkSlide(.bottom))
+                if !lumen {
+                    PDFPenTray(model: model)
+                        .transition(.inkSlide(.bottom))
+                }
             } else if model.textSelection == nil, !barsHidden {
                 if showsReaderHint {
                     HintBar(text: Text("Tap the middle of the page to hide the controls"), symbol: "hand.tap")
@@ -471,7 +488,13 @@ struct PDFReaderView: View {
                     FormBar(model: model, count: formCount) { endFormEditing() }
                         .transition(.inkSlide(.bottom))
                 }
-                if isNarrow, model.pageCount > 0 {
+                if lumen, model.pageCount > 0 {
+                    // Lumen: the page pill on iPad too, its number rolling with the paging.
+                    LumenPDFPagePill(model: model) {
+                        sidebarTab = .contents
+                        showsSidebar = true
+                    }
+                } else if isNarrow, model.pageCount > 0 {
                     InkPagePill(
                         page: model.currentPage + 1, of: model.pageCount,
                         label: Text("Page \(model.currentPage + 1) of \(model.pageCount)")
@@ -484,6 +507,7 @@ struct PDFReaderView: View {
             }
         }
         .padding(.bottom, Tokens.Spacing.s4)
+        .modifier(LumenPDFTrayRoom(tray: lumen && annotating && model.textSelection == nil ? lumenTray : nil, isCompact: isNarrow))
         .padding(.horizontal, Tokens.Spacing.s4)
         .inFoldHalf()
         .inkAnimation(Tokens.Motion.bar, value: model.tool)
@@ -704,7 +728,8 @@ struct PDFReaderView: View {
                 searchButton
                 moreMenu
             } else {
-                if hasRoomForAll { pageField }
+                // Lumen: the page pill over the pages says where you are.
+                if hasRoomForAll, !lumen { pageField }
                 // P2: Undo and Redo only while Annotate is on; they join its group.
                 if annotating {
                     undoButton
@@ -730,6 +755,13 @@ struct PDFReaderView: View {
                 sidebarButton
                 Spacer()
                 annotateButton
+                if lumen {
+                    // Lumen (board read/pdf.js `phbar`): the previous and next page in the bar.
+                    Spacer()
+                    previousPageButton
+                    Spacer()
+                    nextPageButton
+                }
                 Spacer()
                 bookmarkButton
                 Spacer()
@@ -761,6 +793,24 @@ struct PDFReaderView: View {
         } content: {
             InkIconView(icon: .pen, size: 20)
         }
+    }
+
+    private var previousPageButton: some View {
+        DocBarButton(label: "Previous page", id: "pdf.previousPage") {
+            model.go(toPage: max(0, model.currentPage - 1))
+        } content: {
+            Image(systemName: "chevron.backward")
+        }
+        .disabled(model.currentPage <= 0)
+    }
+
+    private var nextPageButton: some View {
+        DocBarButton(label: "Next page", id: "pdf.nextPage") {
+            model.go(toPage: min(model.pageCount - 1, model.currentPage + 1))
+        } content: {
+            Image(systemName: "chevron.forward")
+        }
+        .disabled(model.currentPage >= model.pageCount - 1)
     }
 
     private var undoButton: some View {

@@ -40,8 +40,10 @@ final class LumenSettingsTests: XCTestCase {
         XCTAssertEqual(LumenFlags.argument(for: .settings), "-lumen.settings")
         flags.set(.settings, true)
         XCTAssertTrue(LumenFlags(defaults: suite, allOn: false, launched: []).settings)
-        // The Developer section's switch for the places outside the first release is there too.
+        // The Developer section's switch for the places outside the first release is there too, as Extra places.
         XCTAssertTrue(LumenArea.allCases.contains(.extraPlaces))
+        XCTAssertEqual(LumenArea.extraPlaces.title, "Extra places")
+        XCTAssertEqual(LumenSettingsStrings.tr("App lock"), "App lock")
     }
 
     // MARK: The list

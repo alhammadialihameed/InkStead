@@ -118,6 +118,9 @@ struct SyncSettingsView: View {
     @ViewBuilder
     private var offSections: some View {
         Section {
+            if LumenSync.isOn {
+                LumenSyncOffCard()
+            } else {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Label {
                     Text("Sync is off")
@@ -131,6 +134,7 @@ struct SyncSettingsView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             .padding(.vertical, Tokens.Spacing.s2)
+            }
         }
         // design/sync.md: the ways to sync are on this page, as on Android and HarmonyOS.
         SyncMethodSections()

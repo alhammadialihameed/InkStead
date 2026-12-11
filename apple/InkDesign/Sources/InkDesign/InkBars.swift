@@ -386,17 +386,30 @@ public struct InkPagePill: View {
     private let zoom: Text?
     private let label: Text
     private let action: () -> Void
+    /// Lumen's page-number roll: the number rolls up when the last change went forward, down when it went back
+    /// (mirrored right to left), with `quick`; a fade with Reduce Motion, nothing in e-ink mode. Nil: no roll.
+    private let rollsForward: Bool?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
 
     /// - Parameter label: what VoiceOver reads ("Page 47 of 48").
-    public init(page: Int, of count: Int, zoom: Text? = nil, label: Text, action: @escaping () -> Void) {
+    public init(page: Int, of count: Int, zoom: Text? = nil, label: Text, rollsForward: Bool? = nil, action: @escaping () -> Void) {
         self.page = page
         self.count = count
         self.zoom = zoom
         self.label = label
+        self.rollsForward = rollsForward
         self.action = action
+    }
+
+    private var motionMode: LumenMotionMode {
+        LumenMotionMode(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff),
+                        eink: eink)
     }
 
     public var body: some View {
@@ -405,6 +418,8 @@ public struct InkPagePill: View {
             HStack(spacing: Tokens.Spacing.s2) {
                 Text(verbatim: "\(page.formatted()) / \(count.formatted())")
                     .foregroundStyle(PagePositionPillTokens.label(colors))
+                    .modifier(PageRoll(page: page, forward: rollsForward, mode: motionMode,
+                                       rightToLeft: layoutDirection == .rightToLeft))
                 if let zoom {
                     zoom.foregroundStyle(PagePositionPillTokens.muted(colors))
                 }
@@ -421,6 +436,25 @@ public struct InkPagePill: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityHint(Text("Double-tap to go to a page."))
+    }
+}
+
+/// The page-number roll of `InkPagePill`, when it rolls.
+private struct PageRoll: ViewModifier {
+    let page: Int
+    let forward: Bool?
+    let mode: LumenMotionMode
+    let rightToLeft: Bool
+
+    func body(content: Content) -> some View {
+        if let forward {
+            let down = LumenMotion.pageRollCountsDown(forward: forward, rightToLeft: rightToLeft)
+            content
+                .contentTransition(mode == .full ? .numericText(countsDown: down) : .opacity)
+                .animation(LumenMotion.animation(LumenMotion.pageRoll, mode), value: page)
+        } else {
+            content
+        }
     }
 }
 

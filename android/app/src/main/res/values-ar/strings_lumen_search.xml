@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lumen search (lumen.search): the empty state when the library has nothing to search yet. -->
+<resources>
+    <string name="lumen_search_nothing_yet">لا يوجد ما يُبحث عنه بعد</string>
+    <string name="lumen_search_nothing_yet_detail">عندما تكتب بالقلم أو بلوحة المفاتيح أو تستورد ملفات، ستجدها هنا، بما فيها خط اليد.</string>
+</resources>

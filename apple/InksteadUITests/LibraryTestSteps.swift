@@ -54,9 +54,10 @@ enum LibraryTestSteps {
         }
     }
 
-    /// The bar's Show Sidebar button, by its identifier or by its label.
+    /// The bar's Show Sidebar button, by its identifier or by its label in the test languages (Arabic runs too).
     static func sidebarToggle(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label == 'Show Sidebar'")).firstMatch
+        let labels = ["Show Sidebar", "إظهار الشريط الجانبي", "Toon navigatiekolom"]
+        return app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label IN %@", labels)).firstMatch
     }
 
     /// Back one screen in the library: the navigation bar's own back button. The bar's first button is the sidebar's

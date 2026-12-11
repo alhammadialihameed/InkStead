@@ -196,8 +196,9 @@ struct AddDeviceView: View {
                     }
                     .frame(width: 220, height: 220)
                     .padding(Tokens.Spacing.s4)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(showsWords ? colors.surfaceRaised : Color.white)) // ink-content: a QR code is scanned on a white tile in every theme
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                    // Lumen: the code on a 28 pt rounded tile, as the board's scan card.
+                    .background(RoundedRectangle(cornerRadius: LumenSync.isOn ? 28 : Tokens.Radius.l, style: .continuous).fill(showsWords ? colors.surfaceRaised : Color.white)) // ink-content: a QR code is scanned on a white tile in every theme
+                    .overlay(RoundedRectangle(cornerRadius: LumenSync.isOn ? 28 : Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                     .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
 
                     if left > 0 {
@@ -602,11 +603,12 @@ struct ConfirmDigits: View {
         HStack(spacing: Tokens.Spacing.s1) {
             ForEach(Array(code.filter(\.isNumber).enumerated()), id: \.offset) { index, digit in
                 if index == 3 { Spacer().frame(width: Tokens.Spacing.s2) }
+                // Lumen (LumenFlags.sync): the board's large compare code, bold 34 on taller tiles.
                 Text(String(digit))
-                    .font(.title2.monospacedDigit().weight(.semibold))
+                    .font(LumenSync.isOn ? .system(size: 34, weight: .bold).monospacedDigit() : .title2.monospacedDigit().weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .frame(minWidth: 34, minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
+                    .frame(minWidth: LumenSync.isOn ? 40 : 34, minHeight: LumenSync.isOn ? 56 : 44)
+                    .background(RoundedRectangle(cornerRadius: LumenSync.isOn ? 12 : Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
             }
         }
         .environment(\.layoutDirection, .leftToRight)
