@@ -73,6 +73,13 @@ final class LumenLibraryTests: XCTestCase {
         XCTAssertEqual(groups.first?.1.map(\.path), ["a", "c"], "each group keeps the order it came in")
     }
 
+    func testATemplatesTokensAreLeftOutOfTheTilePreview() {
+        let lines = ["Week of {{date:MMM D}}", "Wins", "{{cursor}}", "{{title}} notes", "- ", "Next"]
+        XCTAssertEqual(LumenPreview.withoutTemplateTokens(lines, count: 3), ["Week of", "Wins", "notes"])
+        XCTAssertEqual(LumenPreview.withoutTemplateTokens(["Plain", "lines"], count: 3), ["Plain", "lines"])
+        XCTAssertEqual(LumenPreview.withoutTemplateTokens(["{{a}}", "{{b}}"], count: 3), [])
+    }
+
     func testTheLumenPiecesBuild() {
         let notebook = entry("Lecture.inkj", .notebook, pinned: true)
         let views: [AnyView] = [
