@@ -576,6 +576,7 @@ enum LumenFlagKey {
     static let study = "lumen.study"
     static let scan = "lumen.scan"
     static let knowledge = "lumen.knowledge"
+    static let math = "lumen.math"
     static let extraPlaces = "lumen.extraPlaces"
 }
 
