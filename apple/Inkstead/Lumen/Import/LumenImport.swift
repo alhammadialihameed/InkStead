@@ -22,13 +22,60 @@ enum LumenImport {
     /// An app's symbol on its tile (board `SRC`).
     static func symbol(_ app: ImportApp) -> String {
         switch app {
-        case .goodnotes, .notability: "pencil.tip"
+        // A neutral pen over a line (board "GoodNotes and Notability", a pencil); never a third-party logo.
+        case .goodnotes, .notability: "pencil.line"
         case .onenote: "book.closed"
         case .noteful, .starnote: "doc.richtext"
         case .obsidian, .niman: "doc.text"
         case .evernote: "archivebox"
         case .other: "folder"
         }
+    }
+}
+
+extension LumenImport {
+    /// A group's title. "Text and Markdown" comes from this area's own table, so Arabic keeps a space between "و" and
+    /// the Latin word and the line does not break apart in bidi ("النصوص و Markdown").
+    static func groupTitle(_ group: ImportAppGroup) -> String {
+        group == .text ? LumenImportStrings.tr("Text and Markdown") : group.title
+    }
+}
+
+/// The banner's picture in Lumen: three source tiles side by side, whole (no clipped stack), an arrow, then the
+/// Lumen Arch tile. Decoration: the words beside it say what Import does.
+struct LumenImportBannerArt: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 6) {
+                ForEach([ImportApp.goodnotes, .onenote, .obsidian], id: \.self) { app in
+                    Image(systemName: LumenImport.symbol(app))
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(LumenImportArt.symbol)
+                        .frame(width: 34, height: 34)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumenImportArt.tile(app)))
+                }
+            }
+            Image(systemName: "arrow.forward")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+            LumenBrandTile(side: 48, radius: 13)
+        }
+        .dynamicTypeSize(.large)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A sheet's navigation bar on a solid surface, so the scrolled list never shows through the title. Glass is for
+/// controls, not for a header over content.
+struct LumenSolidSheetHeader: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        content
+            .toolbarBackground(colors.surfaceRaised, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
     }
 }
 

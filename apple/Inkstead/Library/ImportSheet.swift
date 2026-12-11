@@ -53,11 +53,14 @@ struct ImportSheet: View {
                         .background(colors.surfaceRaised)
                         .importTitle(Text("Import notes"))
                         .toolbar { closeItem }
+                        // Lumen: a solid header, so the scrolled cards never show through the title.
+                        .modifier(LumenImportHeader())
                         .navigationDestination(for: ImportApp.self) { app in
                             sourceStep(app)
                                 .background(colors.surfaceRaised)
                                 .importTitle(Text(verbatim: app.name))
                                 .toolbar { closeItem }
+                                .modifier(LumenImportHeader())
                         }
                 }
                 .onChange(of: path) { old, new in
@@ -166,7 +169,7 @@ struct ImportSheet: View {
                 ForEach(groups, id: \.group) { entry in
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                         // Lumen: a quiet group title in sentence case (board `label`).
-                        Text(verbatim: LumenImport.isOn ? entry.group.title : entry.group.title.uppercased(with: AppSettings.shared.locale))
+                        Text(verbatim: LumenImport.isOn ? LumenImport.groupTitle(entry.group) : entry.group.title.uppercased(with: AppSettings.shared.locale))
                             .font(.footnote.weight(.semibold))
                             .tracking(LumenImport.isOn ? 0 : 0.4)
                             .foregroundStyle(colors.onSurfaceMuted)
@@ -220,7 +223,16 @@ struct ImportSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
     private var bannerArt: some View {
+        if LumenImport.isOn {
+            LumenImportBannerArt()
+        } else {
+            classicBannerArt
+        }
+    }
+
+    private var classicBannerArt: some View {
         HStack(spacing: 20) {
             ZStack(alignment: .topLeading) {
                 appTile("N").rotationEffect(.degrees(-8)).offset(x: 0, y: 14)
@@ -278,7 +290,8 @@ struct ImportSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(steps(app).enumerated()), id: \.offset) { index, line in
                             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                                Text(verbatim: L10n.number(index + 1) + ".")
+                                // Lumen: a dot, as the section above already has the number (no "1." under "1.").
+                                Text(verbatim: LumenImport.isOn ? "•" : L10n.number(index + 1) + ".")
                                     .monospacedDigit()
                                 Text(verbatim: line)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -1305,5 +1318,16 @@ private struct ImportDuplicateSheet: View {
             }
         }
         .interactiveDismissDisabled(true)
+    }
+}
+
+/// The import sheet's header: solid in Lumen (LumenFlags.importer), as before otherwise.
+private struct LumenImportHeader: ViewModifier {
+    func body(content: Content) -> some View {
+        if LumenImport.isOn {
+            content.modifier(LumenSolidSheetHeader())
+        } else {
+            content
+        }
     }
 }
