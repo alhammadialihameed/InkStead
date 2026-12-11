@@ -106,6 +106,30 @@ fun NotesHome(
         pinnedCount = withContext(Dispatchers.IO) { runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull() }
     }
 
+    // New (P3 A): the M3 FAB menu.
+    val entries = buildList {
+        add(Triple(HomeNew.Notebook, R.string.kind_notebook, R.drawable.ic_notebook))
+        add(Triple(HomeNew.Note, R.string.home_new_note, R.drawable.ic_note))
+        add(Triple(HomeNew.Whiteboard, R.string.cv_whiteboard_default_title, R.drawable.ic_kb_pen))
+        if (canRecord) add(Triple(HomeNew.Recording, R.string.home_new_recording, R.drawable.ic_mic))
+        // Ali, 2026-11-26: six at most (M3), so Scan document and Import… sit under More.
+        add(Triple(HomeNew.Folder, R.string.kind_folder, R.drawable.ic_folder))
+        add(Triple(HomeNew.More, R.string.home_new_more, R.drawable.ic_more))
+    }.map { (kind, label, icon) -> NewFabItem(icon, stringResource(label), "new-${kind.name}") { onNew(kind) } }
+    // Lumen (LumenFlags library): the same places and counts on the grouped canvas.
+    val lumen = LocalAppSettings.current?.lumen
+    if (lumen?.library == true) {
+        org.inkstead.app.lumen.library.LumenNotesHome(
+            repository = repository,
+            counts = org.inkstead.app.lumen.library.LumenHomeCounts(folders, allCount, pinnedCount, tagCount, trashCount),
+            onPlace = onPlace,
+            onOpenSync = onOpenSync,
+            showTags = lumen.showsExtraPlaces,
+            onOpenLibraries = onOpenLibraries,
+        ) { NewFab(entries, menuTag = "homeNewMenu") }
+        return
+    }
+
     Box(Modifier.fillMaxSize().background(ink.surface).testTag("notesHome")) {
         // A plain scrolling column: the home is short, and its parts come and go as the counts load.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
@@ -137,16 +161,6 @@ fun NotesHome(
                 HomeRow(R.drawable.ic_trash, stringResource(R.string.trash), trashCount.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) }
             }
         }
-        // New (P3 A): the M3 FAB menu.
-        val entries = buildList {
-            add(Triple(HomeNew.Notebook, R.string.kind_notebook, R.drawable.ic_notebook))
-            add(Triple(HomeNew.Note, R.string.home_new_note, R.drawable.ic_note))
-            add(Triple(HomeNew.Whiteboard, R.string.cv_whiteboard_default_title, R.drawable.ic_kb_pen))
-            if (canRecord) add(Triple(HomeNew.Recording, R.string.home_new_recording, R.drawable.ic_mic))
-            // Ali, 2026-11-26: six at most (M3), so Scan document and Import… sit under More.
-            add(Triple(HomeNew.Folder, R.string.kind_folder, R.drawable.ic_folder))
-            add(Triple(HomeNew.More, R.string.home_new_more, R.drawable.ic_more))
-        }.map { (kind, label, icon) -> NewFabItem(icon, stringResource(label), "new-${kind.name}") { onNew(kind) } }
         NewFab(entries, menuTag = "homeNewMenu")
     }
 }
