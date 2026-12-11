@@ -13,6 +13,7 @@
     <string name="lib_start_place">اختر أين تعيش مكتبتك</string>
     <string name="lib_start_place_tablet">على هذا الجهاز اللوحي</string>
     <string name="lib_start_place_phone">على هذا الهاتف</string>
+    <string name="lib_start_place_computer">على هذا الحاسوب</string>
     <string name="lib_start_import">انقل ملاحظاتك من تطبيق آخر</string>
     <plurals name="lib_start_import_meta">
         <item quantity="zero">%1$s</item>

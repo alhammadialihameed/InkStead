@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -355,10 +354,9 @@ private fun Modifier.card(lumen: Boolean, corner: androidx.compose.ui.unit.Dp): 
     return clip(RoundedCornerShape(corner)).border(1.dp, ink.outline, RoundedCornerShape(corner)).background(ink.surfaceRaised)
 }
 
-/** Where the library lives, for the first step: this tablet or phone, or the folder it was put in. */
+/** Where the library lives, for the first step: this phone, tablet or computer, or the folder it was put in. */
 @Composable
 fun libraryPlace(inFolder: Boolean): String = when {
     inFolder -> stringResource(R.string.onb_place_folder)
-    LocalConfiguration.current.smallestScreenWidthDp >= 600 -> stringResource(R.string.lib_start_place_tablet)
-    else -> stringResource(R.string.lib_start_place_phone)
+    else -> org.inkstead.app.library.onThisDevice()
 }
