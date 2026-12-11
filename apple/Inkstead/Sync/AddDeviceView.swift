@@ -204,6 +204,18 @@ struct AddDeviceView: View {
                     if left > 0 {
                         HStack(spacing: Tokens.Spacing.s3) {
                             CountdownRing(left: left, total: PairingCountdown.lifetime)
+                            if LumenSync.isOn {
+                                // Lumen: the wait on a line of its own, no " · " to break at the start of a line.
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Works once, for the next 5 minutes")
+                                    if request == nil {
+                                        Text(verbatim: LumenSyncWords.waiting(words: showsWords))
+                                    }
+                                }
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            } else {
                             Text(request != nil
                                  ? LocalizedStringKey("Works once, for the next 5 minutes")
                                  : showsWords
@@ -212,6 +224,7 @@ struct AddDeviceView: View {
                                 .font(.footnote)
                                 .foregroundStyle(colors.onSurfaceMuted)
                                 .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sync.countdown")
@@ -303,14 +316,14 @@ struct AddDeviceView: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text("Scan this code with your other tablet")
+            LumenSyncWords.scanTitle
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
             Text("Your notebooks, pens and settings come over. No account or password needed.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            PairingStep(number: 1, title: "Open Inkstead on the new tablet", detail: "iPad, Android or Huawei. A phone works too.")
+            PairingStep(number: 1, title: LumenSyncWords.openOnNewStep, detail: "iPad, Android or Huawei. A phone works too.")
             PairingStep(number: 2, title: "Tap “Join a library from another device”", detail: "In Settings › Sync and devices, or From another device on its welcome screen.")
             if showsWords {
                 PairingStep(number: 3, title: "Type these six words on it", detail: "Under Can't scan? Enter six words. Then check that both screens show the same six digits.")
@@ -353,7 +366,7 @@ struct AddDeviceView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                Text("Does the other tablet show this code?")
+                LumenSyncWords.confirmQuestion
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                 ConfirmDigits(code: request.confirmCode)

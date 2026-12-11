@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 
 // The Lumen look of Settings › Sync and devices (board gen/places/sync.js), behind `LumenFlags.sync`. Presentation only:
 // every action here is a closure the classic page passes in, or the same `store` call it makes (Sync now). Nothing in
@@ -192,5 +193,120 @@ struct LumenAddDeviceLabel: View {
         }
         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// This device's sync keys are gone (ADR 0002, `SyncInfo.secretsMissing`) in Lumen (board `keyCard`): the key on a
+/// warning tile, what happened and what stays, over the classic page's own way back, Restore with a recovery code
+/// (`RecoverLibraryView`). Only the state the app already knows; nothing here reads, makes or replaces a key.
+struct LumenSyncKeyMissingCard: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
+            Image(systemName: "key.slash")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(colors.warning)
+                .frame(width: 54, height: 54)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.warningContainer))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Label {
+                    Text(verbatim: LumenSyncStrings.tr("Key missing"))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(colors.warning)
+                Text("This device's sync keys are missing")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(colors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, Tokens.Spacing.s3)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sync.keysMissing")
+    }
+}
+
+/// The Lumen sync pages' lists on the grouped canvas (`surface-grouped`, the system's grouped grey in light) with
+/// raised rows, in every theme: light no longer shows white rows on a white page.
+struct LumenSyncCanvas: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenSync.isOn {
+            content
+                .scrollContentBackground(.hidden)
+                .background(colors.surfaceGrouped.ignoresSafeArea())
+        } else {
+            content
+        }
+    }
+}
+
+/// A row of a Lumen sync list: the raised surface, as a card on the grouped canvas.
+struct LumenSyncRow: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenSync.isOn {
+            content.listRowBackground(colors.surfaceRaised)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// The Lumen sync list's grouped canvas (no change with the flag off).
+    func lumenSyncCanvas() -> some View { modifier(LumenSyncCanvas()) }
+
+    /// The Lumen sync list row's raised surface (no change with the flag off).
+    func lumenSyncRow() -> some View { modifier(LumenSyncRow()) }
+}
+
+/// Words of Add a device that name the other device. The classic words say "tablet"; in Lumen an iPhone says
+/// "device", since the other one may be a phone, a tablet or a Mac.
+@MainActor
+enum LumenSyncWords {
+    /// "device" in Lumen on an iPhone; the classic "tablet" otherwise.
+    static func usesDevice(lumen: Bool, idiom: UIUserInterfaceIdiom) -> Bool {
+        lumen && idiom == .phone
+    }
+
+    private static func usesDevice() -> Bool {
+        usesDevice(lumen: LumenSync.isOn, idiom: UIDevice.current.userInterfaceIdiom)
+    }
+
+    static var scanTitle: Text {
+        usesDevice() ? Text(verbatim: LumenSyncStrings.tr("Scan this code with your other device"))
+            : Text("Scan this code with your other tablet")
+    }
+
+    /// Step 1 of Add a device. The translated words stand for themselves: they are no key of the main table, so
+    /// `Text` shows them as they are.
+    static var openOnNewStep: LocalizedStringKey {
+        usesDevice() ? LocalizedStringKey(LumenSyncStrings.tr("Open Inkstead on the new device"))
+            : "Open Inkstead on the new tablet"
+    }
+
+    static var confirmQuestion: Text {
+        usesDevice() ? Text(verbatim: LumenSyncStrings.tr("Does the other device show this code?"))
+            : Text("Does the other tablet show this code?")
+    }
+
+    /// The countdown's second line in Lumen, on a line of its own: in Arabic the " · " joined line broke with the dot
+    /// at the start of the second line.
+    static func waiting(words: Bool) -> String {
+        words ? LumenSyncStrings.tr("Waiting for the words…") : LumenSyncStrings.tr("Waiting for a scan…")
     }
 }
