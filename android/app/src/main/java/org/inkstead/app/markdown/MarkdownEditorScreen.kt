@@ -78,6 +78,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -1352,21 +1353,31 @@ private fun NoteEditor(
                                     )
                                 }
                             } else null,
-                            extra = {
+                            context = {
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 // M9: an image embedded at the caret drags out as the image itself.
                                 org.inkstead.app.workspace.ImageDragHandle(imageFile, imageFile?.let { org.inkstead.app.ink.NoteImages.mimeType(it.name) })
                                 natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
+                            },
+                            extra = { tiles, done ->
                                 RichFormatButtons(
                                     env = blockEnv,
                                     notePath = path,
-                                    onAction = { action -> apply(action(current())) },
-                                    onTaskDate = if (taskLine != null) ({ taskSheet = true }) else null,
+                                    onAction = { action ->
+                                        apply(action(current()))
+                                        done()
+                                    },
+                                    onTaskDate = if (taskLine != null) ({
+                                        taskSheet = true
+                                        done()
+                                    }) else null,
                                     onImage = {
                                         imagePicker.launch(
                                             androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
                                         )
+                                        done()
                                     },
+                                    tiles = tiles,
                                 )
                             },
                         )
@@ -2117,7 +2128,10 @@ private fun FormattingBar(
     italic: Boolean = false,
     onList: Boolean = false,
     insert: (@Composable () -> Unit)? = null,
-    extra: @Composable () -> Unit = {},
+    /** What the caret is on and can be used now: the drag handles and a natural date. It stays in the bar. */
+    context: @Composable () -> Unit = {},
+    /** The blocks: as tiles that call `done` after acting in the Lumen phone's More sheet, else bar buttons. */
+    extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit = { _, _ -> },
 ) {
     val ink = LocalInkColors.current
     // A Material 3 floating toolbar (`.fbar`): full corners, raised, no outline.
@@ -2125,6 +2139,61 @@ private fun FormattingBar(
     var more by remember { mutableStateOf(false) }
     var headings by remember { mutableStateOf(false) }
     val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current
+    // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
+    val headingButton: @Composable () -> Unit = {
+        Box {
+            FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
+                headings = true
+            }
+            InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
+                Text(
+                    stringResource(R.string.md_heading_level),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                )
+                (0..4).forEach { level ->
+                    DropdownMenuItem(
+                        text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
+                        trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            headings = false
+                            onAction { MarkdownEditing.setHeading(it, level) }
+                        },
+                        modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
+                    )
+                }
+                if (headingLevel > 0) {
+                    Text(
+                        stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                    )
+                }
+            }
+        }
+    }
+    if (lumen != null && !lumen.wide) {
+        LumenPhoneFormatBar(
+            modifier = modifier,
+            onAction = onAction,
+            link = link,
+            tag = tag,
+            onOpenLink = onOpenLink,
+            onTag = onTag,
+            headingButton = headingButton,
+            bold = bold,
+            italic = italic,
+            onList = onList,
+            onTask = onTask,
+            linking = linking,
+            insert = insert,
+            context = context,
+            extra = extra,
+        )
+        return
+    }
     // The same buttons in both looks; Lumen only changes where the bar sits and adds Hide keyboard at its end.
     val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
         { buttons ->
@@ -2164,39 +2233,7 @@ private fun FormattingBar(
         if (tag != null) {
             Chip(isolate("#$tag")) { onTag(tag) }
         }
-        // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
-        Box {
-            FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
-                headings = true
-            }
-            InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
-                Text(
-                    stringResource(R.string.md_heading_level),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                )
-                (0..4).forEach { level ->
-                    DropdownMenuItem(
-                        text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
-                        trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                        onClick = {
-                            headings = false
-                            onAction { MarkdownEditing.setHeading(it, level) }
-                        },
-                        modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
-                    )
-                }
-                if (headingLevel > 0) {
-                    Text(
-                        stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                    )
-                }
-            }
-        }
+        headingButton()
         FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
         FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
         if (lumen != null) {
@@ -2222,7 +2259,8 @@ private fun FormattingBar(
         RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
             onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
         }
-        extra()
+        context()
+        extra(false) {}
         Box {
             RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
             InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
@@ -2244,6 +2282,113 @@ private fun FormattingBar(
             }
         }
         insert?.invoke()
+    }
+}
+
+/**
+ * The Lumen phone's formatting bar (board `mk-fbar`, phone): the actions used most, in the board's order and without
+ * scrolling: Heading, Bold, Italic; List and Checklist; Link to a note, Insert and More; Hide keyboard at the end. Each
+ * gets an equal share of the width, so the row fits a narrow phone too. What the caret is on (a link, a tag, a date)
+ * shows in a strip above it. More opens a sheet with the rest: strikethrough, highlight, code, quote, web link,
+ * numbered list and the blocks, each named, which closes once one is used.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LumenPhoneFormatBar(
+    modifier: Modifier,
+    onAction: ((TextEdit) -> TextEdit) -> Unit,
+    link: String?,
+    tag: String?,
+    onOpenLink: (String) -> Unit,
+    onTag: (String) -> Unit,
+    headingButton: @Composable () -> Unit,
+    bold: Boolean,
+    italic: Boolean,
+    onList: Boolean,
+    onTask: Boolean,
+    linking: Boolean,
+    insert: (@Composable () -> Unit)?,
+    context: @Composable () -> Unit,
+    extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var sheet by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        // What the caret is on: nothing (no height) most of the time.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.s3)
+                .testTag("formattingContext"),
+        ) {
+            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
+            context()
+        }
+        org.inkstead.app.lumen.markdown.LumenFormatBarFrame(testTag = "formattingBar") {
+            val slot = Modifier.weight(1f)
+            Box(slot, contentAlignment = Alignment.Center) { headingButton() }
+            Box(slot, contentAlignment = Alignment.Center) {
+                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+            }
+            Box(slot, contentAlignment = Alignment.Center) {
+                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+            }
+            BarDivider()
+            Row(Modifier.weight(2f).selectableGroup()) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+                    }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                    }
+                }
+            }
+            BarDivider()
+            Box(slot, contentAlignment = Alignment.Center) {
+                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
+                    onAction(MarkdownEditing::insertWikilink)
+                }
+            }
+            if (insert != null) Box(slot, contentAlignment = Alignment.Center) { insert() }
+            Box(slot, contentAlignment = Alignment.Center) {
+                RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore", pressed = sheet) { sheet = true }
+            }
+            Box(slot, contentAlignment = Alignment.Center) { org.inkstead.app.lumen.markdown.LumenHideKeyboardButton() }
+        }
+    }
+    if (sheet) {
+        val done = { sheet = false }
+        InkBottomSheet(onDismissRequest = done, modifier = Modifier.testTag("fmtMoreSheet")) {
+            Text(
+                stringResource(R.string.format_more),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
+            )
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
+                listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
+                    Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
+                    Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
+                    Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
+                    Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
+                    Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
+                    Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
+                    val (icon, label, action) = item
+                    org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
+                        onAction(action)
+                        done()
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3).padding(bottom = Spacing.s5)) { extra(true, done) }
+        }
     }
 }
 

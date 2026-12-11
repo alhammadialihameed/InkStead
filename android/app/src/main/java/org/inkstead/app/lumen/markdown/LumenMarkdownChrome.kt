@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.LocalEink
@@ -331,6 +332,38 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
                 content = content,
             )
         }
+    }
+}
+
+/**
+ * One action of the phone's More formatting sheet: its icon on a soft circle over its name, so the actions the bar has
+ * no room for read as words. TalkBack reads the name as a button.
+ */
+@Composable
+fun LumenSheetAction(icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(84.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .testTag(tag),
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(ink.tintSoft), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+            color = ink.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
