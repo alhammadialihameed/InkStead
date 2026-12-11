@@ -104,41 +104,16 @@ struct EntryTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-            ZStack {
-                switch entry.kind {
-                case .notebook where entry.encrypted:
-                    // No cover colour from the notebook: just the lock (SYN-23).
-                    coverShape.fill(colors.accentContainer)
-                        .overlay {
-                            Image(systemName: entry.locked ? "lock.shield.fill" : "lock.fill")
-                                .font(.system(size: 30, weight: .semibold))
-                                .foregroundStyle(colors.onAccentContainer)
-                        }
-                case .notebook where entry.path == StarterContent.path:
-                    // The sample shows its first page (flow 1, Q-UI-14).
-                    SamplePageArt(entry: entry)
-                case .notebook where entry.cover != nil:
-                    NotebookCoverArt(entry: entry)
-                case .notebook:
-                    coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
-                        .overlay(alignment: .topLeading) { CoverLabel(title: entry.shownName) }
-                case .note:
-                    NoteCard(entry: entry)
-                case .folder:
-                    FolderTileArt(entry: entry, isTarget: isDropTarget)
-                case .file:
-                    FileArt(entry: entry)
+            EntryTileArt(entry: entry, isDropTarget: isDropTarget)
+                .aspectRatio(0.75, contentMode: .fit)
+                .inkOpenSource(entry.path)
+                .overlay(alignment: .topTrailing) {
+                    if entry.encrypted { EncryptedBadge(locked: entry.locked).padding(Tokens.Spacing.s2) }
                 }
-            }
-            .aspectRatio(0.75, contentMode: .fit)
-            .inkOpenSource(entry.path)
-            .overlay(alignment: .topTrailing) {
-                if entry.encrypted { EncryptedBadge(locked: entry.locked).padding(Tokens.Spacing.s2) }
-            }
-            .overlay(alignment: .topLeading) {
-                if entry.pinned { PinBadge().padding(Tokens.Spacing.s2) }
-            }
-            .padding(.bottom, Tokens.Spacing.s1)
+                .overlay(alignment: .topLeading) {
+                    if entry.pinned { PinBadge().padding(Tokens.Spacing.s2) }
+                }
+                .padding(.bottom, Tokens.Spacing.s1)
 
             Text(verbatim: entry.shownName)
                 .font(.subheadline.weight(.semibold))
@@ -150,6 +125,44 @@ struct EntryTile: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(entry.kind.title))
+    }
+}
+
+/// What a grid tile shows for an item: the notebook's cover or first page, a note's paper card, a folder or a file,
+/// filling the space it is given. Shared by the tile and the Lumen tile (LumenFlags.library).
+struct EntryTileArt: View {
+    let entry: LibraryEntry
+    var isDropTarget = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            switch entry.kind {
+            case .notebook where entry.encrypted:
+                // No cover colour from the notebook: just the lock (SYN-23).
+                coverShape.fill(colors.accentContainer)
+                    .overlay {
+                        Image(systemName: entry.locked ? "lock.shield.fill" : "lock.fill")
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(colors.onAccentContainer)
+                    }
+            case .notebook where entry.path == StarterContent.path:
+                // The sample shows its first page (flow 1, Q-UI-14).
+                SamplePageArt(entry: entry)
+            case .notebook where entry.cover != nil:
+                NotebookCoverArt(entry: entry)
+            case .notebook:
+                coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
+                    .overlay(alignment: .topLeading) { CoverLabel(title: entry.shownName) }
+            case .note:
+                NoteCard(entry: entry)
+            case .folder:
+                FolderTileArt(entry: entry, isTarget: isDropTarget)
+            case .file:
+                FileArt(entry: entry)
+            }
+        }
     }
 }
 
@@ -208,7 +221,10 @@ private struct NoteCard: View {
                 }
                 let path = entry.path
                 let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
-                lines = MarkdownPreview.lines(text, count: 3, title: entry.name)
+                // Lumen (LumenFlags.library): a template's {{tokens}} are left out of the picture of the page.
+                lines = LumenFlags.shared.library
+                    ? LumenPreview.withoutTemplateTokens(MarkdownPreview.lines(text, count: 8, title: entry.name), count: 3)
+                    : MarkdownPreview.lines(text, count: 3, title: entry.name)
                 tags = MarkdownPreview.tags(text, count: 2)
             }
     }

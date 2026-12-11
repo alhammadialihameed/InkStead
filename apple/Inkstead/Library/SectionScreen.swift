@@ -12,10 +12,11 @@ struct SectionScreen: View {
             FolderScreen(path: "")
         case .search:
             SearchScreen()
+        // Lumen (LumenFlags.library, off by default): Recent and Pinned in the Lumen design.
         case .recent:
-            RecentScreen()
+            if LumenFlags.shared.library { LumenRecentScreen() } else { RecentScreen() }
         case .pinned:
-            PinnedScreen()
+            if LumenFlags.shared.library { LumenPinnedScreen() } else { PinnedScreen() }
         case .tags:
             TagsScreen()
         case .trash:
