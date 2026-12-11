@@ -21,7 +21,7 @@ final class LumenFlagsTests: XCTestCase {
 
     func testEveryAreaHasItsOwnFlagAndAllAreOff() {
         XCTAssertEqual(LumenArea.allCases.map(\.rawValue),
-                       ["shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "sync", "share", "tasks", "study", "scan", "knowledge", "importer", "extraPlaces"])
+                       ["shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "sync", "share", "tasks", "study", "scan", "knowledge", "math", "ai", "importer", "extraPlaces"])
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
         for area in LumenArea.allCases {
             XCTAssertFalse(flags.isOn(area), area.rawValue)

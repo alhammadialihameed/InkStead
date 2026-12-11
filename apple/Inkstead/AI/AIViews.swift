@@ -15,6 +15,9 @@ struct AIEngineBadge: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The Lumen look of AI (`LumenFlags.ai`, off by default): the AI mark in front, on the AI colour's container.
+    private var lumen: Bool { LumenFlags.shared.ai }
+
     private var external: Bool { engine?.external ?? config.engine.isExternal }
     private var name: String {
         if let engine, !engine.name.isEmpty { return engine.name }
@@ -28,6 +31,7 @@ struct AIEngineBadge: View {
         let large = typeSize.isAccessibilitySize
         let shape = RoundedRectangle(cornerRadius: large ? Tokens.Radius.m : 100, style: .continuous)
         (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))) {
+            if lumen { LumenAIMark(compact: true) }
             Label {
                 Text(verbatim: name)
                     .font(.subheadline.weight(.medium))
@@ -46,8 +50,8 @@ struct AIEngineBadge: View {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.vertical, large ? Tokens.Spacing.s2 : 0)
         .frame(minHeight: 28)
-        .background(shape.fill(colors.surfaceRaised))
-        .overlay(shape.strokeBorder(colors.outline))
+        .background(shape.fill(lumen ? colors.aiContainer : colors.surfaceRaised))
+        .overlay { if !lumen { shape.strokeBorder(colors.outline) } }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ai.engine")
     }
@@ -204,9 +208,9 @@ struct AISourceCard: View {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 Text(verbatim: AIRefs.number(passage.n))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(colors.onAccentContainer)
+                    .foregroundStyle(LumenFlags.shared.ai ? colors.ai : colors.onAccentContainer)
                     .frame(minWidth: badge, minHeight: badge)
-                    .background(Circle().fill(colors.accentContainer))
+                    .background(Circle().fill(LumenFlags.shared.ai ? colors.aiContainer : colors.accentContainer))
                 VStack(alignment: .leading, spacing: 2) {
                     Label {
                         Text(verbatim: passage.displayLabel).font(.subheadline.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
@@ -223,8 +227,9 @@ struct AISourceCard: View {
                 Spacer(minLength: 0)
             }
             .padding(Tokens.Spacing.s3)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline))
+            // Lumen: the source as a card in 16 pt corners.
+            .background(RoundedRectangle(cornerRadius: LumenFlags.shared.ai ? 16 : Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: LumenFlags.shared.ai ? 16 : Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline))
             .contentShape(Rectangle())
         }
         .accessibilityHint(Text(ai: "Opens the spot in your notes"))
@@ -681,38 +686,8 @@ struct AIAskSheet: View {
     }
 
     private func entryView(_ entry: AIAskModel.Entry) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            HStack {
-                Spacer(minLength: Tokens.Spacing.s8)
-                Text(verbatim: entry.question)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .padding(.vertical, Tokens.Spacing.s3)
-                    .foregroundStyle(colors.onAccentContainer)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.accentContainer))
-            }
-            HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                Image(systemName: entry.external ? "cloud" : "iphone")
-                    .foregroundStyle(entry.external ? colors.accent : colors.onSurfaceMuted)
-                    .accessibilityLabel(Text(ai: entry.external ? "Answered by your external engine" : "Answered on this device"))
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    if let failure = entry.failure {
-                        AIBanner(tone: .danger, text: failure)
-                    } else if let outcome = entry.outcome {
-                        if outcome.notFound {
-                            Text(ai: "Not in your notes.").foregroundStyle(colors.onSurfaceMuted)
-                        } else {
-                            AIAnswerView(outcome: outcome, onOpen: onOpen)
-                        }
-                    } else if entry.running {
-                        if entry.streamed.isEmpty {
-                            ProgressView()
-                        } else {
-                            Text(verbatim: entry.streamed).foregroundStyle(colors.onSurface)
-                        }
-                    }
-                }
-            }
-        }
+        AIAskEntryView(question: entry.question, external: entry.external, failure: entry.failure,
+                       outcome: entry.outcome, running: entry.running, streamed: entry.streamed, onOpen: onOpen)
     }
 
     private var inputBar: some View {
@@ -733,6 +708,58 @@ struct AIAskSheet: View {
         }
         .padding(Tokens.Spacing.s3)
         .background(colors.surface)
+    }
+}
+
+/// One question and its answer in Ask: the question on the right, then the answer with where it was made (this
+/// device or the external engine), "Not in your notes", the failure, or the answer as it comes in.
+struct AIAskEntryView: View {
+    let question: String
+    let external: Bool
+    let failure: String?
+    let outcome: AIOutcome?
+    let running: Bool
+    let streamed: String
+    let onOpen: (AIPassage) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                Spacer(minLength: Tokens.Spacing.s8)
+                Text(verbatim: question)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.vertical, Tokens.Spacing.s3)
+                    .foregroundStyle(colors.onAccentContainer)
+                    .background(RoundedRectangle(cornerRadius: LumenFlags.shared.ai ? 20 : Tokens.Radius.l, style: .continuous)
+                        .fill(colors.accentContainer))
+            }
+            HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
+                Image(systemName: external ? "cloud" : "iphone")
+                    .foregroundStyle(external ? colors.accent : colors.onSurfaceMuted)
+                    .accessibilityLabel(Text(ai: external ? "Answered by your external engine" : "Answered on this device"))
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    // Lumen: every answer says it is made by AI.
+                    if LumenFlags.shared.ai, failure == nil { LumenAIMark() }
+                    if let failure {
+                        AIBanner(tone: .danger, text: failure)
+                    } else if let outcome {
+                        if outcome.notFound {
+                            Text(ai: "Not in your notes.").foregroundStyle(colors.onSurfaceMuted)
+                        } else {
+                            AIAnswerView(outcome: outcome, onOpen: onOpen)
+                        }
+                    } else if running {
+                        if streamed.isEmpty {
+                            ProgressView()
+                        } else {
+                            Text(verbatim: streamed).foregroundStyle(colors.onSurface)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
