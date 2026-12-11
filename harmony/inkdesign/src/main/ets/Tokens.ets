@@ -25,6 +25,7 @@ export interface ThemeColors {
   tint: string;
   tintSoft: string;
   tintRing: string;
+  accentInverse: string;
   danger: string;
   onDanger: string;
   dangerContainer: string;
@@ -66,6 +67,7 @@ export const light: ThemeColors = {
   tint: '#1F5EFF',
   tintSoft: '#1C1F5EFF',
   tintRing: '#591F5EFF',
+  accentInverse: '#B6C6FF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -107,6 +109,7 @@ export const dark: ThemeColors = {
   tint: '#5B8CFF',
   tintSoft: '#2E5B8CFF',
   tintRing: '#735B8CFF',
+  accentInverse: '#1F5EFF',
   danger: '#FF6961',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -148,6 +151,7 @@ export const paper: ThemeColors = {
   tint: '#1F5EFF',
   tintSoft: '#1C1F5EFF',
   tintRing: '#591F5EFF',
+  accentInverse: '#B6C6FF',
   danger: '#D70015',
   onDanger: '#FFFFFF',
   dangerContainer: '#FCE9E6',
@@ -189,6 +193,7 @@ export const hcLight: ThemeColors = {
   tint: '#0039B8',
   tintSoft: '#290039B8',
   tintRing: '#0039B8',
+  accentInverse: '#C9D6FF',
   danger: '#9A000D',
   onDanger: '#FFFFFF',
   dangerContainer: '#FBE6E8',
@@ -230,6 +235,7 @@ export const hcDark: ThemeColors = {
   tint: '#B6C6FF',
   tintSoft: '#38B6C6FF',
   tintRing: '#B6C6FF',
+  accentInverse: '#0039B8',
   danger: '#FFB4AB',
   onDanger: '#690005',
   dangerContainer: '#3C262A',
@@ -271,6 +277,7 @@ export const eink: ThemeColors = {
   tint: '#000000',
   tintSoft: '#E6E6E6',
   tintRing: '#000000',
+  accentInverse: '#FFFFFF',
   danger: '#000000',
   onDanger: '#FFFFFF',
   dangerContainer: '#FFFFFF',
