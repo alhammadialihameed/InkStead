@@ -92,8 +92,8 @@ fun TemplatePickerSheet(
     LaunchedEffect(repository) {
         templates = runCatching {
             repository.know { templates() }.map { item ->
-                item to runCatching { repository.io { openNote(item.path).text() } }.getOrDefault("")
-                    .lineSequence().filter { it.isNotBlank() && it.trim() != "---" }.take(3).joinToString(" · ")
+                // Without the fields ({{date:MMM D}}, {{cursor}}): the preview reads as the note would.
+                item to TemplateGallery.plainPreview(runCatching { repository.io { openNote(item.path).text() } }.getOrDefault(""))
             }
         }.getOrDefault(emptyList())
     }

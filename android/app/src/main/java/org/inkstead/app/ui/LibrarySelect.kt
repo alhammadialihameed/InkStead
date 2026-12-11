@@ -131,6 +131,41 @@ fun SelectToolbar(count: Int, folderTitle: String, compact: Boolean, onSelectAll
     }
 }
 
+/**
+ * The toolbar while selecting in Lumen (board `lb-selbar`): Done selecting as a close at the start, how many are
+ * picked, and Select all at the end. The actions are in the floating bar below.
+ */
+@Composable
+fun LumenSelectToolbar(count: Int, onSelectAll: () -> Unit, onDone: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Spacing.s1)
+            .testTag("selectToolbar"),
+    ) {
+        org.inkstead.inkdesign.InkIconButton(
+            painterResource(R.drawable.ic_close),
+            stringResource(R.string.lumen_lib_done_selecting),
+            onDone,
+            modifier = Modifier.testTag("selectDone"),
+            tint = ink.onSurface,
+        )
+        Text(
+            pluralStringResource(R.plurals.select_count, count, count),
+            style = MaterialTheme.typography.titleLarge,
+            color = ink.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() }.testTag("selectCount"),
+        )
+        QuietAction(stringResource(R.string.select_all), "selectAll", onSelectAll)
+    }
+}
+
 @Composable
 private fun QuietAction(label: String, tag: String, onClick: () -> Unit) {
     Text(
@@ -182,14 +217,21 @@ class SelectAction(@DrawableRes val icon: Int, val label: String, val tag: Strin
  * (surface raised, elevation 3, 28 dp corners), a full-width bar on a phone. Icons over labels.
  */
 @Composable
-fun SelectionBar(actions: List<SelectAction>, compact: Boolean, modifier: Modifier = Modifier) {
+fun SelectionBar(actions: List<SelectAction>, compact: Boolean, modifier: Modifier = Modifier, lumen: Boolean = false) {
     val ink = LocalInkColors.current
+    // Lumen (LumenFlags library): the bar floats on a phone too, inset from the edges; e-ink has no shadow, an edge.
+    val eink = org.inkstead.app.design.LocalEink.current
+    val floating = !compact || lumen
     Surface(
-        shape = if (compact) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp),
+        shape = if (floating) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp),
         color = ink.surfaceRaised,
-        shadowElevation = 3.dp,
-        tonalElevation = 3.dp,
-        modifier = modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier).testTag("selectionBar"),
+        shadowElevation = if (lumen && eink) 0.dp else 3.dp,
+        tonalElevation = if (lumen) 0.dp else 3.dp,
+        border = if (lumen && eink) BorderStroke(1.dp, ink.outlineStrong) else null,
+        modifier = modifier
+            .then(if (compact && lumen) Modifier.padding(horizontal = Spacing.s3) else Modifier)
+            .then(if (compact) Modifier.fillMaxWidth() else Modifier)
+            .testTag("selectionBar"),
     ) {
         Row(
             horizontalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(Spacing.s1),
