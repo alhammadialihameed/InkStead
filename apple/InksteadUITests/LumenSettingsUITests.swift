@@ -43,7 +43,7 @@ final class LumenSettingsUITests: XCTestCase {
     func testSearchFindsASettingAndOpensIt() {
         let app = launch()
         app.buttons["settings.open"].firstMatch.tap()
-        let field = app.searchFields.firstMatch
+        let field = settingsSearchField(app)
         XCTAssertTrue(app.buttons["settings.group.general"].firstMatch.waitForExistence(timeout: 5))
         for _ in 0..<4 where !(field.exists && field.isHittable) {
             app.buttons["settings.group.general"].firstMatch.swipeDown(velocity: .slow)
@@ -148,12 +148,14 @@ final class LumenSettingsShotsUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let settings = app.buttons["settings.open"].firstMatch
-        if !settings.waitForExistence(timeout: 10) {
-            // The system's Show Sidebar, also in Arabic.
+        // Portrait keeps the sidebar hidden: shown with its toggle (also in Arabic), then Settings scrolled to in it.
+        if !(settings.waitForExistence(timeout: 10) && settings.isHittable) {
             let toggle = app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label IN %@",
                                                           ["Show Sidebar", "إظهار الشريط الجانبي"])).firstMatch
             if toggle.exists { toggle.tap() }
+            _ = app.buttons["sidebar.allNotes"].firstMatch.waitForExistence(timeout: 3)
         }
+        if !(settings.exists && settings.isHittable), pad { _ = SidebarList.row(app, "settings.open") }
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         settings.tap()
         XCTAssertTrue(app.buttons["settings.group.general"].firstMatch.waitForExistence(timeout: 5))
@@ -172,7 +174,7 @@ final class LumenSettingsShotsUITests: XCTestCase {
         try capture("privacy", app)
         back(app, pad: pad)
 
-        let field = app.searchFields.firstMatch
+        let field = settingsSearchField(app)
         // The field sits above the list and scrolls away with it.
         for _ in 0..<4 where !(field.exists && field.isHittable) {
             app.buttons["settings.group.general"].firstMatch.swipeDown(velocity: .slow)
@@ -220,4 +222,12 @@ final class LumenSettingsShotsUITests: XCTestCase {
         let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
         try app.screenshot().pngRepresentation.write(to: file)
     }
+}
+
+/// Settings' search field: Lumen's own field in the iPad sidebar (`settings.search.field`), the system's search field
+/// on a phone.
+@MainActor
+func settingsSearchField(_ app: XCUIApplication) -> XCUIElement {
+    let own = app.textFields["settings.search.field"].firstMatch
+    return own.waitForExistence(timeout: 2) ? own : app.searchFields.firstMatch
 }
