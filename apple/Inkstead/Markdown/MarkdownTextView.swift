@@ -122,7 +122,7 @@ struct MarkdownTextView: UIViewRepresentable {
         coordinator.hidesMarks = hidesMarks
         coordinator.themeKey = themeKey
         if coordinator.syncFromModel() || styleChanged {
-            coordinator.restyle()
+            coordinator.restyle(forceFull: styleChanged)
         }
         coordinator.revealIfNeeded()
         coordinator.onUserScroll = onUserScroll
@@ -174,6 +174,7 @@ struct MarkdownTextView: UIViewRepresentable {
         private var cursorLine: NSRange?
         private var cursorLineAtTouch: NSRange?
         private var offsetAtTouch: Int?
+        private var installedTaskAction = false
         private var live: Bool { theme.lumen && mode == .live }
         private var previousSpans: [MarkdownSpan] = []
         private var previousBlocks: [NSRange] = []
@@ -253,7 +254,7 @@ struct MarkdownTextView: UIViewRepresentable {
             return MarkdownText.lineRange(in: view.textStorage.string as NSString, at: view.selectedRange.location)
         }
 
-        func restyle(cursorOnly: Bool = false) {
+        func restyle(cursorOnly: Bool = false, forceFull: Bool = false) {
             guard let textView, !isStyling else { return }
             if live, textView.markedTextRange != nil {
                 deferredComposition = true
@@ -269,22 +270,32 @@ struct MarkdownTextView: UIViewRepresentable {
             let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
             let storage = textView.textStorage
             let text = storage.string as NSString
-            let edit = pendingStyleEdit
+            let edit = forceFull ? nil : pendingStyleEdit
             pendingStyleEdit = nil
-            let blocks = input.blocks.map(\.range) + [input.checked?.range, frontMatterRange].compactMap { $0 }
+            var blocks = input.blocks.map(\.range)
+            if let checked = input.checked { blocks.append(checked.range) }
             var scopes: [NSRange] = []
             if live, !deferredComposition, let edit {
-                let current = input.blocks.map(\.range) + [input.checked?.range, TemplateMerge.frontMatter(storage.string)?.range].compactMap { $0 }
+                // Ordinary body edits cannot change the YAML prefix. Avoid
+                // splitting a long note into lines just to find it again.
+                if let frontMatterRange, edit.replaced.location >= NSMaxRange(frontMatterRange) {
+                    blocks.append(frontMatterRange)
+                } else if let front = TemplateMerge.frontMatter(storage.string) {
+                    blocks.append(front.range)
+                }
                 let dirty = edit.affected(in: text, previous: previousSpans, current: model.spans,
-                                          oldBlocks: previousBlocks, blocks: current)
+                                          oldBlocks: previousBlocks, blocks: blocks)
                 scopes = [dirty]
                 let old = oldLine.map(edit.shifted)
-                for line in [old, cursorLine].compactMap({ $0 }) where NSIntersectionRange(dirty, line).length == 0 && line.length > 0 {
-                    scopes.append(LumenLiveEdit.expanded(line, in: text, blocks: current))
+                if old != cursorLine {
+                    for line in [old, cursorLine].compactMap({ $0 }) where NSIntersectionRange(dirty, line).length == 0 && line.length > 0 {
+                        scopes.append(LumenLiveEdit.expanded(line, in: text, blocks: blocks))
+                    }
                 }
                 hiddenRanges = hiddenRanges.map(edit.shifted).filter { $0.length > 0 }
                 placements = placements.map { InlineMathPlacement(range: edit.shifted($0.range), formula: $0.formula) }
             } else if live, !deferredComposition, cursorOnly {
+                if let frontMatterRange { blocks.append(frontMatterRange) }
                 scopes = [oldLine, cursorLine].compactMap { $0 }.map { LumenLiveEdit.expanded($0, in: text, blocks: blocks) }
             }
             deferredComposition = false
@@ -313,11 +324,13 @@ struct MarkdownTextView: UIViewRepresentable {
             previousSpans = live ? model.spans : []
             previousBlocks = live ? input.blocks.map(\.range) + [input.checked?.range, frontMatterRange].compactMap { $0 } : []
             placements.sort { $0.range.location < $1.range.location }
-            updateTaskAction()
+            if live || installedTaskAction { updateTaskAction() }
             inlineMathHost.update(placements, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
-                               settings: input.settings, sourceOnly: sourceOnly, checked: input.checked)
+                               settings: input.settings, sourceOnly: sourceOnly, checked: input.checked,
+                               changed: full ? nil : scopes)
+            guard !live || textView.selectedRange.length == 0 else { return }
             textView.typingAttributes = [
                 .font: theme.bodyFont(mode),
                 .foregroundColor: theme.text,
@@ -724,8 +737,12 @@ struct MarkdownTextView: UIViewRepresentable {
 
         private func updateTaskAction() {
             guard let textView else { return }
-            textView.accessibilityCustomActions = nil
+            if installedTaskAction {
+                textView.accessibilityCustomActions = nil
+                installedTaskAction = false
+            }
             guard live, let line = cursorLine, let box = taskBox(on: line, in: textView) else { return }
+            installedTaskAction = true
             let title = box.checked ? KL.tr("Mark as not done") : KL.tr("Mark as done")
             textView.accessibilityCustomActions = [UIAccessibilityCustomAction(name: title) { [weak self] _ in
                 guard let self, self.cursorLine == line, let view = self.textView,
@@ -742,7 +759,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         private func toggleTask(at offset: Int, checks: Bool) {
-            guard let textView, textView.markedTextRange == nil else { return }
+            guard let textView, !live || textView.markedTextRange == nil else { return }
             let line = MarkdownText.lineNumber(in: textView.textStorage.string as NSString, at: offset)
             model.toggleTask(line: line)
             syncAfterOwnEdit()

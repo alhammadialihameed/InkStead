@@ -43,36 +43,37 @@ final class LumenLiveParagraph: NSObject {
 
         // Core syntax spans include the heading's space and, for an aliased
         // link, the destination. Never guess from literal hashes in code or tags.
-        var marker: MarkdownSpan?
+        var heading: MarkdownSpan?
+        var link: MarkdownSpan?
         var bullet: MarkdownSpan?
         var boxes: [Int: Box] = [:]
         for span in spans {
             let range = span.range
-            guard visible(range) else { continue }
+            guard span.start >= 0, span.end <= text.length else { continue }
             switch span.kind {
-            case .heading, .wikilink, .embed:
-                marker = span
+            case .heading: heading = span
+            case .wikilink, .embed: link = span
             case .syntax:
-                guard let owner = marker, span.start >= owner.start, span.end <= owner.end,
-                      !MarkdownStyler.isOnCursorLine(range, active) else { continue }
+                guard visible(range), !MarkdownStyler.isOnCursorLine(range, active) else { continue }
                 let syntax = text.substring(with: range)
-                if owner.kind == .heading {
+                if let link, span.start >= link.start, span.end <= link.end,
+                   syntax.hasPrefix("[[") || syntax.hasPrefix("![[") || syntax == "]]" {
+                    conceal(range)
+                } else if let heading, span.start >= heading.start, span.end <= heading.end {
                     let trimmed = syntax.trimmingCharacters(in: .whitespaces)
                     if trimmed.first == "#", trimmed.allSatisfy({ $0 == "#" }) { conceal(range) }
-                } else if syntax.hasPrefix("[[") || syntax.hasPrefix("![[") || syntax == "]]" {
-                    conceal(range)
                 }
             case .listMarker:
                 bullet = span
             case .taskOpen, .taskDone:
                 let line = MarkdownText.lineRange(in: text, at: span.start)
                 let box = MarkdownStyler.taskBox(range, in: text)
-                guard box.length == 3, ["[ ]", "[x]", "[X]"].contains(text.substring(with: box)),
+                guard box.length == 3, visible(box), ["[ ]", "[x]", "[X]"].contains(text.substring(with: box)),
                       NSMaxRange(box) <= NSMaxRange(line) else { continue }
                 if let bullet, bullet.start >= line.location, bullet.end <= span.start {
                     conceal(NSRange(location: bullet.start, length: span.start - bullet.start))
                 }
-                let words = MarkdownStyler.doneTaskWords(range, in: text)
+                let words = NSRange(location: NSMaxRange(box), length: NSMaxRange(line) - NSMaxRange(box))
                 let rtl = MarkdownStyler.startsRightToLeft(text.substring(with: words))
                 let side = max(24, 24 * theme.scale)
                 let checked = span.kind == .taskDone
@@ -104,7 +105,8 @@ final class LumenLiveParagraph: NSObject {
         for start in starts {
             let fill = active?.location == start ? theme.liveFill : nil
             let decoration = LumenLiveParagraph(fill: fill, box: boxes[start])
-            storage.addAttribute(.lumenLiveParagraph, value: decoration, range: NSRange(location: start, length: 1))
+            // Avoid splitting the first composed character, including surrogate pairs.
+            storage.addAttribute(.lumenLiveParagraph, value: decoration, range: text.rangeOfComposedCharacterSequence(at: start))
         }
     }
 
@@ -112,8 +114,15 @@ final class LumenLiveParagraph: NSObject {
         guard let box, let line = fragment.textLineFragments.first(where: { NSLocationInRange(box.localOffset, $0.characterRange) })
         else { return nil }
         let bounds = line.typographicBounds
-        let x = line.locationForCharacter(at: box.localOffset).x + bounds.minX
-        return CGRect(x: box.rtl ? x - box.side : x, y: bounds.midY - box.side / 2, width: box.side, height: box.side)
+        let start = line.locationForCharacter(at: box.localOffset).x
+        let after = box.localOffset + 3
+        let end = NSLocationInRange(after, line.characterRange)
+            ? line.locationForCharacter(at: after).x
+            : start + (box.rtl ? -box.side : box.side)
+        // At a bidi boundary the Latin x can form its own run. Use the
+        // actual leading visual edge rather than guessing from the UI locale.
+        let left = min(start, end)
+        return CGRect(x: bounds.minX + left, y: bounds.midY - box.side / 2, width: box.side, height: box.side)
     }
 
     func draw(in fragment: NSTextLayoutFragment) {
