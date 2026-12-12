@@ -9,4 +9,5 @@
     <string name="log_reading">Reading the log…</string>
     <string name="voice_reading">Reading voice notes…</string>
     <string name="voice_read_failed">Cannot read voice notes.</string>
+    <string name="voice_seek_to">Seek to %1$s</string>
 </resources>

@@ -9,4 +9,5 @@
     <string name="log_reading">جارٍ قراءة السجل…</string>
     <string name="voice_reading">جارٍ قراءة الملاحظات الصوتية…</string>
     <string name="voice_read_failed">تعذّرت قراءة الملاحظات الصوتية.</string>
+    <string name="voice_seek_to">انتقل إلى %1$s</string>
 </resources>

@@ -9,4 +9,5 @@
     <string name="log_reading">Logboek lezen…</string>
     <string name="voice_reading">Spraaknotities lezen…</string>
     <string name="voice_read_failed">Kan spraaknotities niet lezen.</string>
+    <string name="voice_seek_to">Ga naar %1$s</string>
 </resources>
