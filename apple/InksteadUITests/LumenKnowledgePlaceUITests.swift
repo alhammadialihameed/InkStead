@@ -18,6 +18,7 @@ final class LumenKnowledgePlaceUITests: XCTestCase {
         app.launch()
         let any = app.descendants(matching: .any)
         if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showSidebar(app)
             let row = any["sidebar.knowledge.hub"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 15), "no Knowledge in the sidebar")
             row.tap()

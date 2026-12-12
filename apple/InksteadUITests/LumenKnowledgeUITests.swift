@@ -19,12 +19,12 @@ final class LumenKnowledgeUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let tablet = PhoneLibrary.usesTabletShell(app)
-        if !tablet { PhoneLibrary.showNotes(app) }
+        if tablet { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
         let tags = app.descendants(matching: .any)[tablet ? "sidebar.tags" : "notes.tags"].firstMatch
         XCTAssertTrue(tags.waitForExistence(timeout: 10))
         tags.tap()
         XCTAssertTrue(app.staticTexts["tags.nestedHint"].firstMatch.waitForExistence(timeout: 10))
-        let shot = app.screenshot()
+        let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.lifetime = .keepAlways
         add(attachment)
