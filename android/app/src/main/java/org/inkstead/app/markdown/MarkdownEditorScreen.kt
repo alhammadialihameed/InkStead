@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -98,6 +99,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.markdown.MarkdownGlyph
+import org.inkstead.app.lumen.markdown.painter
 import org.inkstead.app.collab.authorTint
 import org.inkstead.app.collab.peerCursors
 import org.inkstead.app.design.InkBottomSheet
@@ -261,6 +264,7 @@ private fun NoteEditor(
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
+    var liveDocument by remember(session) { mutableStateOf(LiveDocument("", emptyList())) }
     var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     // #184: Simple (the default) or Advanced; Simple always shows the live view, without marks.
     var editorMode by remember(session) { mutableStateOf(settings.editorModes.openMode(path)) }
@@ -400,9 +404,15 @@ private fun NoteEditor(
     }
 
     // Spans come from the core, off the main thread; the field shows the last ones until then.
-    LaunchedEffect(value.text) {
+    val indexLive = settings.lumen.markdown && view == NoteView.Live && editorMode == EditorMode.Advanced
+    LaunchedEffect(value.text, indexLive) {
         val text = value.text
-        spans = withContext(Dispatchers.Default) { runCatching { repository.core.markdownSpans(text) }.getOrDefault(emptyList()) }
+        val (parsed, document) = withContext(Dispatchers.Default) {
+            val result = runCatching { repository.core.markdownSpans(text) }.getOrDefault(emptyList())
+            result to if (indexLive) LiveDocument(text, result) else null
+        }
+        spans = parsed
+        if (document != null) liveDocument = document
     }
     val properties = remember(value.text) {
         runCatching { repository.core.noteProperties(value.text) }.getOrDefault(emptyList())
@@ -842,7 +852,7 @@ private fun NoteEditor(
         }
     }
 
-    val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
+    val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans, settings.lumen.markdown) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
     fun jump(offset: Int) {
         outlineOpen = false
@@ -1155,11 +1165,25 @@ private fun NoteEditor(
                     } else {
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
-                        val styled = remember(value.text, spans, view, selection, colors, editorMode, lumen) {
+                        val live = indexLive
+                        val styled = if (live) {
+                            val styler = remember(session, colors, phoneBar) { LiveMarkdownStyler(colors, wide = !phoneBar) }
+                            val lines = remember(value.text, liveDocument) { liveDocument.forText(value.text) }
+                            val active = MarkdownEditing.lineStart(value.text, selection.first)..MarkdownEditing.lineEnd(value.text, selection.last)
+                            remember(styler, lines, active) { styler.style(lines, active) }
+                        } else remember(value.text, spans, view, selection, colors, editorMode, lumen) {
                             styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple, lumen = lumen)
                         }
-                        // Lumen: each paragraph follows its first strong letter, with no letter spacing (LumenMarkdownText).
-                        val bodyStyle = MarkdownBodyStyle.copy(color = ink.onSurface).let { if (lumen) org.inkstead.app.lumen.markdown.LumenMarkdownText.body(it) else it }
+                        val base = MarkdownBodyStyle.copy(color = ink.onSurface)
+                        val bodyStyle = when {
+                            live -> org.inkstead.app.lumen.markdown.LumenMarkdownText.liveBody(base, wide = !phoneBar)
+                            lumen -> org.inkstead.app.lumen.markdown.LumenMarkdownText.body(base)
+                            else -> base
+                        }
+                        val pagePadding = if (live) Modifier.padding(
+                            horizontal = if (phoneBar) 18.dp else 20.dp, vertical = if (phoneBar) 4.dp else 8.dp,
+                        ) else Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                        val liveCursor = value.selection.start.takeIf { live && value.selection.collapsed }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
                             text = value.text,
@@ -1195,6 +1219,8 @@ private fun NoteEditor(
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
                                         value = value,
+                                        liveCursor = liveCursor,
+                                        lumenLive = live,
                                         onValueChange = ::onValueChange,
                                         styled = styled,
                                         formulas = formulas,
@@ -1222,7 +1248,7 @@ private fun NoteEditor(
                                         modifier = Modifier
                                             .widthIn(max = 720.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                            .then(pagePadding)
                                             .then(toolsMenu),
                                     )
                                 }
@@ -1248,6 +1274,7 @@ private fun NoteEditor(
                                 decorationBox = { inner ->
                                     Box(
                                         Modifier
+                                            .liveCursorBlock(value.text, liveCursor, formulas, ink.outlineStrong, dark) { textLayout }
                                             .authorTint(if (collabState.showAuthors) authorSpans else emptyList(), value.text.length, mapping) { textLayout }
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {
@@ -1264,7 +1291,7 @@ private fun NoteEditor(
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
                                     .fillMaxWidth()
-                                    .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                    .then(pagePadding)
                                     .focusRequester(focus)
                                     .then(toolsMenu)
                                     .testTag("noteText"),
@@ -1355,7 +1382,7 @@ private fun NoteEditor(
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
                             // M3: on a phone Insert (+) ends the format bar.
-                            insert = if (!lumen && phoneBar && view != NoteView.Reading) {
+                            insert = if ((lumen || phoneBar) && view != NoteView.Reading) {
                                 {
                                     InsertMenuButton(
                                         env = blockEnv,
@@ -1622,7 +1649,7 @@ private fun NoteEditor(
             ) {
                 // The modal lives outside the editor's composition local.
                 CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
-                    InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
+                    InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown, sheet = true)
                     if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
                         InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
                     } else if (infoTab == InfoTab.Graph) {
@@ -1648,7 +1675,9 @@ private fun NoteEditor(
                             onAddProperty = ::setProperty,
                             onAddTag = ::addTag,
                             onTagSheet = { tagSheetTag = it },
-                            modifier = Modifier.heightIn(max = 560.dp),
+                            modifier = Modifier.heightIn(max = 560.dp).then(
+                                if (lumen && infoTab == InfoTab.Links) Modifier.background(ink.surfaceGrouped).padding(horizontal = 12.dp) else Modifier,
+                            ),
                             section = infoTab,
                         )
                     }
@@ -1779,11 +1808,21 @@ private fun rememberNoteInfo(
     properties: List<NoteProperty>,
     text: String,
     spans: List<MdSpan>,
+    lumen: Boolean,
 ): NoteInfo {
-    var refs by remember(path) { mutableStateOf<Pair<List<LinkRef>, List<LinkRef>>>(emptyList<LinkRef>() to emptyList()) }
-    LaunchedEffect(path, repository.revision) {
-        refs = runCatching { repository.io { backlinks(path) to unlinkedMentions(path) } }
-            .getOrDefault(emptyList<LinkRef>() to emptyList())
+    val encryption = if (lumen) org.inkstead.app.encryption.LocalEncryption.current?.model?.status
+        ?: org.inkstead.app.encryption.EncryptionStatus.NONE else null
+    // Drop cached excerpts immediately on lock, before the next IO result arrives.
+    var refs by remember(repository, path, encryption) { mutableStateOf(MentionSources()) }
+    LaunchedEffect(repository, path, repository.revision, encryption) {
+        refs = runCatching {
+            repository.io {
+                val linked = backlinks(path)
+                val unlinked = unlinkedMentions(path)
+                if (encryption == null) MentionSources(linked, unlinked)
+                else visibleSources(linked, unlinked, encryption) { item(it) }
+            }
+        }.getOrDefault(MentionSources())
     }
     // Tags from the core's spans and the "tags" property; the app does not parse Markdown itself.
     val tags = remember(text, spans, properties) {
@@ -1809,7 +1848,7 @@ private fun rememberNoteInfo(
     LaunchedEffect(path, text) {
         runCatching { repository.io { item(path) } }.getOrNull()?.let { created = it.createdMs; modified = it.modifiedMs }
     }
-    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created, modified)
+    return NoteInfo(properties, tags, refs.linked, refs.unlinked, path, counts[0], counts[1], counts[2], counts[3], created, modified, refs.icons)
 }
 
 @Composable
@@ -1836,7 +1875,7 @@ private fun NoteTitleBar(
     if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
         org.inkstead.app.lumen.markdown.LumenNoteTitleBar(
             compact, title, folder, view, canUndo, canRedo, outlineOpen, infoOpen,
-            onBack, onOutline, onInfo, onUndo, onRedo, onView, showsViews, onShare, insert, extra,
+            onBack, onOutline, onInfo, onUndo, onRedo, onView, showsViews, onShare, extra,
         )
         return
     }
@@ -2203,26 +2242,6 @@ private fun FormattingBar(
             }
         }
     }
-    if (lumen != null && !lumen.wide) {
-        LumenPhoneFormatBar(
-            modifier = modifier,
-            onAction = onAction,
-            link = link,
-            tag = tag,
-            onOpenLink = onOpenLink,
-            onTag = onTag,
-            headingButton = headingButton,
-            bold = bold,
-            italic = italic,
-            onList = onList,
-            onTask = onTask,
-            linking = linking,
-            context = context,
-            extra = extra,
-        )
-        return
-    }
-    // The same buttons in both looks; Lumen only changes where the bar sits and adds Hide keyboard at its end.
     val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
         { buttons ->
             // On a tablet the capsule hugs its buttons, so none is cut under Hide keyboard (LumenFormatBarFrame).
@@ -2232,7 +2251,7 @@ private fun FormattingBar(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.weight(1f, fill = !lumen.wide).horizontalScroll(rememberScrollState()).testTag("formattingBarButtons"),
                 ) { buttons() }
-                org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
+                if (lumen.wide) org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
             }
         }
     } else {
@@ -2256,13 +2275,11 @@ private fun FormattingBar(
         }
     }
     frame {
-        if (link != null) {
-            Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+        if (lumen == null) {
+            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
+            headingButton()
         }
-        if (tag != null) {
-            Chip(isolate("#$tag")) { onTag(tag) }
-        }
-        headingButton()
         FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
         FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
         if (lumen != null) {
@@ -2281,19 +2298,28 @@ private fun FormattingBar(
                 onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
             }
         }
-        BarDivider()
+        if (lumen == null) BarDivider()
         RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
             onAction(MarkdownEditing::insertWikilink)
         }
+        if (lumen != null) {
+            insert?.invoke()
+            if (!lumen.wide) org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
+            headingButton()
+        }
         RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
             onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
+        }
+        if (lumen != null) {
+            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
         }
         context()
         if (lumen == null) extra(false) {}
         Box {
             RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
             if (lumen != null) {
-                if (more) LumenFormatSheet(onAction, extra, compact = false) { more = false }
+                if (more) LumenFormatSheet(onAction, extra) { more = false }
             } else InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 listOf<Pair<Int, (TextEdit) -> TextEdit>>(
                     R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
@@ -2312,89 +2338,8 @@ private fun FormattingBar(
                 }
             }
         }
-        insert?.invoke()
+        if (lumen == null) insert?.invoke()
     }
-}
-
-/**
- * The Lumen phone's formatting bar (board `mk-fbar`, phone): the actions used most, in the board's order with 48 dp targets:
- * Heading, Bold, Italic; List and Checklist; Link to a note and More; Hide keyboard at the end. Each
- * keeps its width on narrow phones by scrolling. Insert lives in the title bar. What the caret is on (a link, a tag, a date)
- * shows in a strip above it. More opens a sheet with the rest: strikethrough, highlight, code, quote, web link,
- * numbered list and the blocks, each named, which closes once one is used.
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun LumenPhoneFormatBar(
-    modifier: Modifier,
-    onAction: ((TextEdit) -> TextEdit) -> Unit,
-    link: String?,
-    tag: String?,
-    onOpenLink: (String) -> Unit,
-    onTag: (String) -> Unit,
-    headingButton: @Composable () -> Unit,
-    bold: Boolean,
-    italic: Boolean,
-    onList: Boolean,
-    onTask: Boolean,
-    linking: Boolean,
-    context: @Composable () -> Unit,
-    extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
-) {
-    var sheet by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
-        // What the caret is on: nothing (no height) most of the time.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s3)
-                .testTag("formattingContext"),
-        ) {
-            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
-            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
-            context()
-        }
-        org.inkstead.app.lumen.markdown.LumenFormatBarFrame(testTag = "formattingBar") {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                val slot = Modifier.widthIn(min = 48.dp)
-                Box(slot, contentAlignment = Alignment.Center) { headingButton() }
-                Box(slot, contentAlignment = Alignment.Center) {
-                    FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-                }
-                Box(slot, contentAlignment = Alignment.Center) {
-                    FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-                }
-                Row(Modifier.selectableGroup()) {
-                    Box(slot, contentAlignment = Alignment.Center) {
-                        RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
-                            onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
-                        }
-                    }
-                    Box(slot, contentAlignment = Alignment.Center) {
-                        RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
-                            onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
-                        }
-                    }
-                }
-                Box(slot, contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
-                        onAction(MarkdownEditing::insertWikilink)
-                    }
-                }
-                Box(slot, contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore", pressed = sheet) { sheet = true }
-                }
-                Box(slot, contentAlignment = Alignment.Center) { org.inkstead.app.lumen.markdown.LumenHideKeyboardButton() }
-            }
-        }
-    }
-    if (sheet) LumenFormatSheet(onAction, extra, compact = true) { sheet = false }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -2402,7 +2347,6 @@ private fun LumenPhoneFormatBar(
 private fun LumenFormatSheet(
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
-    compact: Boolean,
     done: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -2422,13 +2366,9 @@ private fun LumenFormatSheet(
             )
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
                 listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
-                    Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
-                    Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
-                    Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
-                    Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
                     Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
                     Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).drop(if (compact) 0 else 4).forEach { (item, testTag) ->
+                ).zip(listOf("fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
                     val (icon, label, action) = item
                     org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
                         onAction(action)
@@ -2476,7 +2416,11 @@ private fun FormatButton(
             }
             .padding(horizontal = 6.dp),
     ) {
-        Text(
+        if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null && (symbol == "B" || symbol == "I")) {
+            val glyph = if (symbol == "B") MarkdownGlyph.Bold else MarkdownGlyph.Italic
+            Icon(glyph.painter(), contentDescription = null, modifier = Modifier.size(24.dp),
+                tint = if (pressed) ink.onAccentContainer else ink.onSurfaceMuted)
+        } else Text(
             symbol,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = family,
