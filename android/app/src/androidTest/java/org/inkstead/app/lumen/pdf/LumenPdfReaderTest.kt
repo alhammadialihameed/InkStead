@@ -128,6 +128,24 @@ class LumenPdfReaderTest {
             val tray = bounds("lumen.tray")
             val page = bounds("inkSurface")
             assertFalse("the $name tray $tray covers the page $page", tray.overlaps(page))
+            val window = compose.activity.window.decorView.width
+            val edge = 8 * compose.density.density
+            assertTrue("the $name tray $tray keeps off the screen's edges", tray.left >= edge && tray.right <= window - edge)
+            // The bar's buttons keep their size, beside a rail too.
+            val button = 40 * compose.density.density
+            for (tag in listOf("pdfPreviousPage", "pdfNextPage", "toolAnnotate")) {
+                assertTrue("$tag is squeezed beside the $name tray: ${bounds(tag)}", bounds(tag).width >= button)
+            }
+            if (!gone("pdfBookmark")) assertTrue("the bookmark is squeezed beside the $name tray", bounds("pdfBookmark").width >= button)
+            // The excerpt pen is in the tray, or behind its More tools on a phone.
+            if (gone("tool-Excerpt")) {
+                compose.onNodeWithTag("tool-More").performClick()
+                compose.waitForTag("more-Excerpt")
+                androidx.test.espresso.Espresso.pressBack()
+                compose.waitForIdle()
+            } else {
+                assertTrue("the excerpt pen in the $name tray", bounds("tool-Excerpt").let { it.width > 0f && it.height > 0f })
+            }
         }
         // Reading again puts the tray away.
         compose.onNodeWithTag("toolAnnotate").performClick()

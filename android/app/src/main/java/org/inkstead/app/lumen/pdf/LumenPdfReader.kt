@@ -4,12 +4,22 @@ package org.inkstead.app.lumen.pdf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,11 +27,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.MoreToolsButton
+import org.inkstead.app.editor.label
+import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.lumen.notebook.LumenPagePill
 import org.inkstead.app.lumen.notebook.LumenTrayDock
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
@@ -47,11 +62,14 @@ object LumenPdfLayout {
      */
     fun room(dock: LumenTrayDock, tray: Size, margin: Float, folded: Boolean): Room {
         if (folded || tray.width <= 0f || tray.height <= 0f) return Room()
+        // The depth is the tray's short side in a row and in a rail: for a frame after it turns, [tray] is still the
+        // size it had, and its long side would push the page to half its width.
+        val depth = minOf(tray.width, tray.height) + margin + GAP
         return when (dock) {
-            LumenTrayDock.Top -> Room(top = tray.height + margin + GAP)
-            LumenTrayDock.Bottom -> Room(bottom = tray.height + margin + GAP)
-            LumenTrayDock.Left -> Room(left = tray.width + margin + GAP)
-            LumenTrayDock.Right -> Room(right = tray.width + margin + GAP)
+            LumenTrayDock.Top -> Room(top = depth)
+            LumenTrayDock.Bottom -> Room(bottom = depth)
+            LumenTrayDock.Left -> Room(left = depth)
+            LumenTrayDock.Right -> Room(right = depth)
             is LumenTrayDock.Floating -> Room()
         }
     }
@@ -73,12 +91,17 @@ object LumenPdfLayout {
 
     /** The page bar's height and the space around it: what [lift] keeps clear. */
     const val BAR_BAND: Float = 48f + 8f * 2 + 18f
+
+    /** The phone's whole page bar; with less room (a rail beside it) it leaves out the contents button. */
+    const val PHONE_BAR: Float = 348f
 }
 
 /**
  * The Lumen page bar over the bottom of the PDF (board read/pdf.js `phbar`, `pdf-pill`): the previous page, the page
  * pill and the next page, then Annotate; on a phone also the contents and pages before them and the bookmark after.
- * The paging group stays left to right in Arabic as the PDF does: the previous page on the left.
+ * The paging group stays left to right in Arabic as the PDF does: the previous page on the left. Beside a side rail
+ * on a phone the contents button goes (the page pill opens the same panel), and on a still narrower screen the bar
+ * scrolls, so no button is squeezed.
  */
 @Composable
 fun LumenPdfPageBar(
@@ -99,35 +122,71 @@ fun LumenPdfPageBar(
     val ink = LocalInkColors.current
     val eink = LocalEink.current
     val shape = RoundedCornerShape(50)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = modifier
-            .shadow(if (eink) 0.dp else 8.dp, shape)
-            .clip(shape)
-            .background(TrayDockTokens.fill(ink), shape)
-            .then(if (eink) Modifier.border(1.5.dp, TrayDockTokens.edge(ink), shape) else Modifier)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .testTag("lumen.pdfBar"),
-    ) {
-        if (compact) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", onClick = onSidebar)
-        // A PDF is not mirrored in Arabic: its paging keeps the previous page on the left.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ReaderButton(R.drawable.ic_chevron_left, R.string.lumen_pdf_previous_page, enabled = page > 0, tag = "pdfPreviousPage", onClick = onPrevious)
-                LumenPagePill(index = page, count = count.coerceAtLeast(1), onClick = onPages)
-                ReaderButton(R.drawable.ic_chevron_right, R.string.lumen_pdf_next_page, enabled = page < count - 1, tag = "pdfNextPage", onClick = onNext)
+    BoxWithConstraints(modifier) {
+        val tight = maxWidth < LumenPdfLayout.PHONE_BAR.dp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .shadow(if (eink) 0.dp else 8.dp, shape)
+                .clip(shape)
+                .background(TrayDockTokens.fill(ink), shape)
+                .then(if (eink) Modifier.border(1.5.dp, TrayDockTokens.edge(ink), shape) else Modifier)
+                .testTag("lumen.pdfBar")
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            if (compact && !tight) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", onClick = onSidebar)
+            // A PDF is not mirrored in Arabic: its paging keeps the previous page on the left.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ReaderButton(R.drawable.ic_chevron_left, R.string.lumen_pdf_previous_page, enabled = page > 0, tag = "pdfPreviousPage", onClick = onPrevious)
+                    LumenPagePill(index = page, count = count.coerceAtLeast(1), onClick = onPages)
+                    ReaderButton(R.drawable.ic_chevron_right, R.string.lumen_pdf_next_page, enabled = page < count - 1, tag = "pdfNextPage", onClick = onNext)
+                }
+            }
+            BarRule()
+            ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = onAnnotate)
+            if (compact) {
+                ReaderButton(
+                    if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
+                    if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark,
+                    pressed = bookmarked,
+                    tag = "pdfBookmark",
+                    onClick = onBookmark,
+                )
             }
         }
-        BarRule()
-        ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = onAnnotate)
-        if (compact) {
-            ReaderButton(
-                if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
-                if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark,
-                pressed = bookmarked,
-                tag = "pdfBookmark",
-                onClick = onBookmark,
+    }
+}
+
+/**
+ * The end of a phone's PDF tray, as in the notebook's: the tools its row has no room for ([overflow]) and the excerpt
+ * pen behind the ⋯ button, so the tray keeps its margins and every pen its 48 dp.
+ */
+@Composable
+fun LumenPdfMoreTools(
+    current: EditorTool,
+    excerpt: Boolean,
+    overflow: List<EditorTool>,
+    onTool: (EditorTool) -> Unit,
+    onExcerpt: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        MoreToolsButton(selected = excerpt || current in overflow, vertical = false) { open = !open }
+        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            overflow.forEach { tool ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(tool.label)) },
+                    onClick = { open = false; onTool(tool) },
+                    modifier = Modifier.testTag("more-${tool.name}"),
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.doc_tool_excerpt)) },
+                onClick = { open = false; onExcerpt() },
+                modifier = Modifier.testTag("more-Excerpt"),
             )
         }
     }

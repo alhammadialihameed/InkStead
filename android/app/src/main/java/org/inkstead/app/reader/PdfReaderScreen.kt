@@ -107,6 +107,7 @@ import org.inkstead.app.lumen.notebook.LumenTrayLayer
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.lumen.notebook.LumenTrayState
 import org.inkstead.app.lumen.pdf.LumenPdfLayout
+import org.inkstead.app.lumen.pdf.LumenPdfMoreTools
 import org.inkstead.app.lumen.pdf.LumenPdfPageBar
 
 /**
@@ -670,33 +671,37 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 ),
             )
         }
+        val onReaderTool: (EditorTool) -> Unit = { tool ->
+            if (session.tool == ReaderTool.Excerpt) {
+                session.tool = ReaderTool.Ink
+                controller.selectTool(tool)
+            } else when {
+                tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
+                tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
+                else -> {
+                    controller.selectTool(tool)
+                    if (tool == EditorTool.Lasso) penBoxOpen = false
+                }
+            }
+        }
         // The annotation tray: today's at the bottom, or (Lumen) the tray inside the notebook's glass with its grip.
+        var trayOverflow by remember { mutableStateOf<List<EditorTool>>(emptyList()) }
         val readerTray: @Composable (side: ToolbarPlacement?, grip: (@Composable () -> Unit)?, shadow: androidx.compose.ui.unit.Dp?) -> Unit = { side, grip, shadow ->
+            // Lumen on a phone, as a row: the excerpt pen and the tools that do not fit are behind More tools.
+            val phoneRow = grip != null && side == null && (compact || narrow)
             ToolTray(
                 state = state,
                 compact = compact || narrow,
-                extra = { ExcerptPenButton(selected = session.tool == ReaderTool.Excerpt) { toggleExcerpt() } },
+                extra = if (phoneRow) null else ({ ExcerptPenButton(session.tool == ReaderTool.Excerpt, side, lumen = grip != null) { toggleExcerpt() } }),
                 extraSelected = session.tool == ReaderTool.Excerpt,
-                onTool = { tool ->
-                    if (session.tool == ReaderTool.Excerpt) {
-                        session.tool = ReaderTool.Ink
-                        controller.selectTool(tool)
-                        return@ToolTray
-                    }
-                    when {
-                        tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
-                        tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
-                        else -> {
-                            controller.selectTool(tool)
-                            if (tool == EditorTool.Lasso) penBoxOpen = false
-                        }
-                    }
-                },
+                onTool = onReaderTool,
                 onColor = { controller.setColor(it) },
                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                 side = side,
                 grip = grip,
                 shadow = shadow,
+                moreTools = if (phoneRow) ({ LumenPdfMoreTools(state.tool, session.tool == ReaderTool.Excerpt, trayOverflow, onReaderTool) { toggleExcerpt() } }) else null,
+                onOverflow = { if (it != trayOverflow) trayOverflow = it },
             )
         }
         Column(Modifier.fillMaxSize()) {
@@ -821,6 +826,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            // The desk goes on under a docked tray.
+                            .then(if (lumenPdf) Modifier.background(ink.surfaceSunken) else Modifier)
                             .onSizeChanged { pageArea = androidx.compose.ui.geometry.Size(it.width / areaDensity, it.height / areaDensity) },
                     ) {
                         val trayRoom = if (lumenTray != null && showsLumenTray) LumenPdfLayout.room(lumenTray.dock, lumenTray.traySize, LumenTrayLayout.margin(compact || narrow), lumenTray.folded) else LumenPdfLayout.Room()

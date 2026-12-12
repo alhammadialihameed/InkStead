@@ -23,6 +23,12 @@ class LumenPdfLayoutTest {
     }
 
     @Test
+    fun aTrayThatJustTurnedTakesItsDepthNotItsOldLength() {
+        assertEquals(LumenPdfLayout.Room(left = 88f), LumenPdfLayout.room(LumenTrayDock.Left, row, margin, folded = false))
+        assertEquals(LumenPdfLayout.Room(bottom = 88f), LumenPdfLayout.room(LumenTrayDock.Bottom, rail, margin, folded = false))
+    }
+
+    @Test
     fun aFloatingFoldedOrUnmeasuredTrayLeavesThePagesWhereTheyAre() {
         assertEquals(LumenPdfLayout.Room(), LumenPdfLayout.room(LumenTrayDock.Floating(0.5, 0.9), row, margin, folded = false))
         assertEquals(LumenPdfLayout.Room(), LumenPdfLayout.room(LumenTrayDock.Bottom, row, margin, folded = true))
