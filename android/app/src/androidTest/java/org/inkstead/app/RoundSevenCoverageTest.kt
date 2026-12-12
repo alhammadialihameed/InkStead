@@ -17,5 +17,6 @@ class RoundSevenCoverageTest {
         compose.setContent { InksteadTheme { CoverageNotices(SearchCoverage(34, 2)) } }
         compose.onNodeWithTag("searchIndexing").assertExists()
         compose.onNodeWithTag("searchLockedLibrariesNotice").assertExists()
+        holdRoundSevenShot("partial")
     }
 }

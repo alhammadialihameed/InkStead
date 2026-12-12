@@ -21,5 +21,6 @@ class RoundSevenLogTest {
         }
         compose.onNodeWithText("Sample").assertExists()
         compose.onNodeWithTag("logRetry").assertHasClickAction()
+        holdRoundSevenShot("clear")
     }
 }

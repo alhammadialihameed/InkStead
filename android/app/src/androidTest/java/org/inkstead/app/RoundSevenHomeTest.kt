@@ -16,6 +16,8 @@ class RoundSevenHomeTest {
     @Test fun allFiveLinksDispatch() {
         val opened = mutableListOf<HomeAction>()
         compose.setContent { InksteadTheme { HomeLinks(HomeAction.entries) { opened.add(it) } } }
+        compose.waitForIdle()
+        holdRoundSevenShot("home")
         HomeAction.entries.forEach { compose.onNodeWithTag("aiHome$it").performScrollTo().performClick() }
         compose.runOnIdle { assertEquals(HomeAction.entries, opened) }
     }

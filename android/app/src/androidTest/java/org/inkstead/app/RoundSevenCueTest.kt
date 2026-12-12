@@ -16,8 +16,11 @@ class RoundSevenCueTest {
 
     @Test fun seekHasTimeAndSelection() {
         var sought = false
-        compose.setContent { InksteadTheme { LumenCue("1:23", true, { sought = true }) {} } }
+        compose.setContent { InksteadTheme { LumenCue("1:23", true, { sought = true }) {
+                androidx.compose.material3.Text("Pendulum experiment")
+            } } }
         val cue = compose.onNodeWithText("1:23").assertIsSelected()
+        holdRoundSevenShot("cue")
         assertTrue(cue.fetchSemanticsNode().config[SemanticsActions.OnClick].label!!.contains("1:23"))
         cue.performClick()
         compose.runOnIdle { assertTrue(sought) }

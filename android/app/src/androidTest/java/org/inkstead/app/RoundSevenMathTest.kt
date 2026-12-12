@@ -34,5 +34,6 @@ class RoundSevenMathTest {
         }
         compose.onNodeWithText(resources.getString(R.string.math_check_formula)).assertExists()
         compose.onNodeWithText("Unexpected token", substring = true).assertDoesNotExist()
+        holdRoundSevenShot("formula")
     }
 }

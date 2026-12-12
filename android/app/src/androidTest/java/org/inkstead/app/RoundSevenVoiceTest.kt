@@ -16,6 +16,8 @@ class RoundSevenVoiceTest {
     @Test fun failedFirstReadCanRetry() {
         val read = androidx.compose.runtime.mutableStateOf(VoiceRead.Failed)
         compose.setContent { InksteadTheme { VoiceReadStatus(read.value, { read.value = VoiceRead.Loading }) } }
+        compose.onNodeWithTag("voiceRetry").assertExists()
+        holdRoundSevenShot("voice")
         compose.onNodeWithTag("voiceRetry").performClick()
         compose.onNodeWithTag("voiceLoading").assertExists()
         compose.onNodeWithTag("voiceRetry").assertDoesNotExist()

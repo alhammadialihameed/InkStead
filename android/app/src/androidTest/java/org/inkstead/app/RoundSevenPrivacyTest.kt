@@ -16,6 +16,8 @@ class RoundSevenPrivacyTest {
     @Test fun unavailableOffersRetry() {
         var retries = 0
         compose.setContent { InksteadTheme { androidx.compose.foundation.layout.Column { PrivacyRetry { retries++ } } } }
+        compose.onNodeWithTag("privacyRetry").assertExists()
+        holdRoundSevenShot("privacy")
         compose.onNodeWithTag("privacyRetry").performClick()
         compose.runOnIdle { assertEquals(1, retries) }
     }

@@ -96,6 +96,7 @@ class LumenSearchTest {
             compose.mainClock.advanceTimeBy(48)
             compose.onNodeWithTag("searchPending").assertExists()
             compose.onNodeWithTag("lumenSearchCount").assertDoesNotExist()
+            org.inkstead.app.holdRoundSevenShot("pending")
         } finally {
             compose.mainClock.autoAdvance = true
         }
