@@ -260,7 +260,7 @@ struct AIAskSelectionCard: View {
                 .disabled(model.reading)
                 .accessibilityIdentifier("ai.askCard")
                 ForEach(model.notices, id: \.self) { notice in
-                    let text = AINoticeText.text(notice, summary: false)
+                    let text = AINoticeText.text(notice, summary: false, hidePrivateCount: LumenFlags.shared.ai)
                     if !text.isEmpty { AIBanner(tone: .info, text: text) }
                 }
                 if let failure = model.failure {

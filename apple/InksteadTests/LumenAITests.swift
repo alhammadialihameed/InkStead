@@ -30,6 +30,13 @@ final class LumenAITests: XCTestCase {
         XCTAssertTrue(privacy.allows("Lab notes.ink"))
     }
 
+    func testPrivateNoticeDoesNotDiscloseHowManySourcesWereExcluded() {
+        let one = AINoticeText.text(.excluded(1), summary: false, hidePrivateCount: true)
+        let many = AINoticeText.text(.excluded(19), summary: false, hidePrivateCount: true)
+        XCTAssertFalse(one.isEmpty)
+        XCTAssertEqual(one, many)
+    }
+
     func testLogHidesTheEntirePromptWhenAnySourceIsNowPrivate() {
         let privacy = AIHomePrivacy(rules: AIExcludeRules(folders: ["Work"]), encryption: .off, tagged: [])
         var row = AILogEntry(time: "", timeMs: 0, connection: "Test", url: "", feature: "ask",
