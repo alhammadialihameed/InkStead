@@ -191,11 +191,13 @@ struct SidebarFolderList: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.lumenSidebarRows) private var lumen
     @State private var folders: [LibraryEntry] = []
     @State private var isLoaded = false
+    @State private var expandable: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: lumen ? 0 : 2) {
             if isLoaded, folders.isEmpty, depth == 0 {
                 Text("No folders yet")
                     .font(.footnote)
@@ -204,16 +206,30 @@ struct SidebarFolderList: View {
                     .padding(.vertical, Tokens.Spacing.s1)
             }
             ForEach(folders) { folder in
-                SidebarFolderRow(folder: folder, depth: depth, selection: selection, onSelect: onSelect)
+                SidebarFolderRow(folder: folder, depth: depth, selection: selection, onSelect: onSelect,
+                                 canExpand: expandable.contains(folder.path))
             }
         }
         .task(id: "\(store.revision)|\(parent)") {
             guard let backend = store.backend else { return }
             let parent = parent
-            folders = await Task.detached(priority: .utility) {
+            let entries = await Task.detached(priority: .utility) {
                 ((try? backend.listFolder(parent, sort: SortSpec())) ?? []).filter { $0.kind == .folder }
             }.value
+            guard !Task.isCancelled else { return }
+            folders = entries
             isLoaded = true
+            guard lumen else { return }
+            // childCount includes files. Show a disclosure only for actual subfolders.
+            var branches = Set<String>()
+            for folder in entries where folder.childCount > 0 {
+                guard !Task.isCancelled else { return }
+                let hasChildren = await Task.detached(priority: .utility) {
+                    (try? backend.listFolder(folder.path, sort: SortSpec()).contains { $0.kind == .folder }) == true
+                }.value
+                if hasChildren { branches.insert(folder.path) }
+            }
+            if !Task.isCancelled { expandable = branches }
         }
     }
 }
@@ -223,6 +239,8 @@ private struct SidebarFolderRow: View {
     let depth: Int
     let selection: SidebarSelection
     let onSelect: (SidebarSelection) -> Void
+
+    let canExpand: Bool
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -235,46 +253,77 @@ private struct SidebarFolderRow: View {
 
     private var isSelected: Bool { selection == .folder(folder.path) }
 
-    /// The Lumen sidebar's rows are 38 high (board shell.js `sb-row`), the app sidebar's a full hit target.
-    @ScaledMetric(relativeTo: .subheadline) private var lumenRowHeight: CGFloat = 38
-    private var rowHeight: CGFloat { lumen ? lumenRowHeight : Tokens.Size.hitTarget }
+    @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 15
+    private var rowHeight: CGFloat { Tokens.Size.hitTarget }
 
     private var labelColor: Color { isSelected ? colors.accent : colors.onSurface }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: lumen ? 0 : 2) {
             HStack(spacing: 0) {
-                InkTapArea {
-                    withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
-                } label: {
-                    Image(systemName: "chevron.forward")
-                        .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: Tokens.Size.hitTarget, height: rowHeight)
-                        .contentShape(Rectangle())
+                if lumen {
+                    if canExpand {
+                        // The glyph and its chevron share one disclosure target.
+                        // A second gutter would push every folder name to the right.
+                        InkTapArea {
+                            withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
+                        } label: {
+                            LumenFolderGlyph(entry: folder)
+                                .frame(width: max(rowHeight, glyphWidth + 22), height: max(rowHeight, glyphWidth))
+                                .overlay(alignment: .leading) {
+                                    Image(systemName: "chevron.forward")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .padding(.leading, 2)
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
+                        .accessibilityValue(Text(verbatim: folder.name))
+                    }
+                } else {
+                    InkTapArea {
+                        withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
+                    } label: {
+                        Image(systemName: "chevron.forward")
+                            .font(.caption.weight(.semibold))
+                            .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .frame(width: Tokens.Size.hitTarget, height: rowHeight)
+                            .contentShape(Rectangle())
+                    }
+                    .opacity(folder.childCount > 0 ? 1 : 0)
+                    .disabled(folder.childCount == 0)
+                    .accessibilityHidden(folder.childCount == 0)
+                    .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
                 }
-                .opacity(folder.childCount > 0 ? 1 : 0)
-                .disabled(folder.childCount == 0)
-                .accessibilityHidden(folder.childCount == 0)
-                .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
 
                 InkTapArea { onSelect(.folder(folder.path)) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        FolderGlyph(entry: folder, filled: isTargeted, fallback: labelColor)
-                            .frame(width: glyphWidth)
+                        if !lumen {
+                            FolderGlyph(entry: folder, filled: isTargeted, fallback: labelColor)
+                                .frame(width: glyphWidth)
+                        } else if !canExpand {
+                            LumenFolderGlyph(entry: folder)
+                                .frame(width: glyphWidth)
+                                .padding(.leading, Tokens.Spacing.s3)
+                        }
                         Text(verbatim: folder.name)
-                            .font(.subheadline.weight(.medium))
+                            .font(lumen ? .system(size: textSize, weight: isSelected ? .semibold : .medium) : .subheadline.weight(.medium))
                             .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
-                        if folder.childCount > 0 {
+                        if lumen {
+                            LumenSidebarCount(value: folder.childCount, selected: isSelected)
+                        } else if folder.childCount > 0 {
                             Text(folder.childCount, format: .number.locale(AppSettings.shared.locale))
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
                     .foregroundStyle(labelColor)
-                    .padding(.trailing, Tokens.Spacing.s3)
+                    .padding(.leading, lumen && canExpand ? 2 : 0)
+                    .padding(.trailing, lumen ? 14 : Tokens.Spacing.s3)
                     .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
@@ -307,7 +356,7 @@ private struct SidebarFolderRow: View {
                 return moved
             } isTargeted: { isTargeted = $0 }
 
-            if isExpanded {
+            if isExpanded && (!lumen || canExpand) {
                 SidebarFolderList(parent: folder.path, depth: depth + 1, selection: selection, onSelect: onSelect)
             }
         }
