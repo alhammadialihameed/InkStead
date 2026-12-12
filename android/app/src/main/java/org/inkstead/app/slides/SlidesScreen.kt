@@ -139,10 +139,13 @@ import org.inkstead.inkdesign.lumenToastSinkOut
 private suspend fun splitDecks(
     repository: InkRepository,
     path: String,
-    body: String,
+    text: String,
     modes: List<PresentationSplit>,
     protectNotes: Boolean,
+    // True when the app's own choice goes before the one in the note's properties.
+    chosen: Boolean,
 ): Map<PresentationSplit, SlideDeck> = repository.know {
+    val body = if (chosen) atBreaks(text) else text
     val headings = if (PresentationSplit.H1 in modes || PresentationSplit.H2 in modes) {
         MarkdownEditing.outline(body, repository.core.markdownSpans(body))
     } else emptyList()
@@ -161,10 +164,11 @@ internal suspend fun loadDeck(
     text: String?,
     split: PresentationSplit = PresentationSplit.Manual,
     protectNotes: Boolean = false,
+    chosen: Boolean = false,
 ): SlideDeck? {
     val body = text ?: runCatching { repository.io { openNote(path).text() } }.getOrNull() ?: return null
     val deck = runCatching {
-        splitDecks(repository, path, body, listOf(split), protectNotes).getValue(split)
+        splitDecks(repository, path, body, listOf(split), protectNotes, chosen).getValue(split)
     }.getOrNull() ?: return null
     val settings = KnowledgeSettings.forApp(context)
     val library = runCatching { repository.knowledge }.getOrNull()
@@ -305,27 +309,7 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     if (LocalAppSettings.current?.lumen?.slides == true) {
-        var mode by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf(PresentationSplit.Manual) }
-        var choosing by remember(path) { mutableStateOf(false) }
-        androidx.compose.runtime.key(path, mode) {
-            PresentationStage(repository, path, mode, onClose, modifier, onSplit = { choosing = true })
-        }
-        if (choosing) {
-            var counts by remember(path) { mutableStateOf<Map<PresentationSplit, Int>?>(null) }
-            LaunchedEffect(repository, path) {
-                counts = withContext(Dispatchers.IO) {
-                    try {
-                        val body = repository.io { openNote(path).text() }
-                        splitDecks(repository, path, body, PresentationSplit.entries, true).mapValues { it.value.slides.size }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        emptyMap()
-                    }
-                }
-            }
-            LumenSplitSheet(mode, counts, { mode = it; choosing = false }, { choosing = false })
-        }
+        LumenSlides(repository, path, onClose, modifier)
         return
     }
     var split by remember(path) { mutableStateOf<PresentationSplit?>(null) }
@@ -358,8 +342,77 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
             confirmButton = { InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet) },
         )
     } else {
-        PresentationStage(repository, path, selected, onClose, modifier, onSplit = { split = null })
+        PresentationStage(repository, path, selected, onClose, modifier, chosen = true, onSplit = { split = null })
     }
+}
+
+/**
+ * Lumen: the note's own choice of where slides start decides, and choosing another writes it into the note's properties.
+ * A value Inkstead does not know stays in the note; the choice then holds for this presentation.
+ */
+@Composable
+private fun LumenSlides(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var own by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf<PresentationSplit?>(null) }
+    var choice by remember(path) { mutableStateOf<SplitChoice?>(null) }
+    var choosing by remember(path) { mutableStateOf(false) }
+    var counts by remember(path) { mutableStateOf<Map<PresentationSplit, Int>?>(null) }
+    suspend fun read() = withContext(Dispatchers.IO) {
+        runCatching { SplitChoice.of(repository.io { openNote(path).text() }) }.getOrNull()
+            ?: SplitChoice(PresentationSplit.Manual, null, saves = false, stated = false)
+    }
+    LaunchedEffect(repository, path) { choice = read() }
+    val now = choice
+    if (now == null) {
+        Box(modifier.fillMaxSize().background(LocalInkColors.current.surfaceGrouped))
+        return
+    }
+    val mode = own ?: now.selected
+    androidx.compose.runtime.key(path, mode) {
+        PresentationStage(repository, path, mode, onClose, modifier, chosen = own != null, onSplit = { choosing = true })
+    }
+    if (!choosing) return
+    LaunchedEffect(now) {
+        counts = now.counts ?: runCatching {
+            val text = repository.io { openNote(path).text() }
+            splitDecks(repository, path, text, PresentationSplit.entries, protectNotes = true, chosen = true).mapValues { it.value.slides.size }
+        }.getOrNull()
+    }
+    LumenSplitSheet(
+        mode, counts,
+        note = when {
+            !now.saves -> stringResource(R.string.lumen_slides_kept)
+            now.stated -> stringResource(R.string.lumen_slides_saved, org.inkstead.app.lumen.math.isolatedFormula("slides: ${now.selected.saved.value}"))
+            else -> stringResource(R.string.lumen_slides_saves)
+        },
+        onSelect = { next ->
+            choosing = false
+            if (next == mode) return@LumenSplitSheet
+            if (!now.saves) {
+                own = next
+                return@LumenSplitSheet
+            }
+            scope.launch {
+                val saved = runCatching {
+                    repository.io {
+                        val note = openNote(path)
+                        // Read and patched in one go, against the note as it is now.
+                        val change = org.inkstead.app.knowledge.KnowledgeBridge.core.slideSplitPatch(note.text(), next.saved)
+                        if (change != null) {
+                            note.replace(change.start, change.len, change.inserted)
+                            note.save()
+                        }
+                        change != null
+                    }
+                }
+                saved.onSuccess { if (it) repository.changed() else own = next }
+                    .onFailure { Toast.makeText(context, R.string.toast_action_failed, Toast.LENGTH_SHORT).show() }
+                choice = read()
+            }
+        },
+        onClose = { choosing = false },
+    )
 }
 
 @Composable
@@ -369,6 +422,7 @@ private fun PresentationStage(
     split: PresentationSplit,
     onClose: () -> Unit,
     modifier: Modifier,
+    chosen: Boolean,
     onSplit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -408,7 +462,7 @@ private fun PresentationStage(
     val local = LocalView.current.display?.displayId == Display.DEFAULT_DISPLAY
 
     LaunchedEffect(path, split) {
-        val d = loadDeck(context, repository, path, null, split, protectNotes = lumen)
+        val d = loadDeck(context, repository, path, null, split, protectNotes = lumen, chosen = chosen)
         withContext(Dispatchers.Main.immediate) {
             if (d == null || d.slides.isEmpty()) failed = true else deck = d
         }

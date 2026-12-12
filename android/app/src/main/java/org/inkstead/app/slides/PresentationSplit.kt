@@ -2,8 +2,12 @@
 
 package org.inkstead.app.slides
 
+import org.inkstead.app.knowledge.KnowledgeBridge
+import org.inkstead.app.knowledge.KnowledgeCore
 import org.inkstead.app.knowledge.Slide
 import org.inkstead.app.knowledge.SlideDeck
+import org.inkstead.app.knowledge.SlideSplit
+import org.inkstead.app.library.TextChange
 import org.inkstead.app.library.MarkdownEditing.Heading
 
 internal enum class PresentationSplit(private val level: Int? = null) {
@@ -38,4 +42,43 @@ internal enum class PresentationSplit(private val level: Int? = null) {
             }
         })
     }
+}
+
+internal val PresentationSplit.saved: SlideSplit
+    get() = when (this) {
+        PresentationSplit.Manual -> SlideSplit.Breaks
+        PresentationSplit.H1 -> SlideSplit.HeadingOne
+        PresentationSplit.H2 -> SlideSplit.HeadingTwo
+        PresentationSplit.Scrolling -> SlideSplit.Scroll
+    }
+
+internal fun TextChange.applyTo(text: String): String = text.replaceRange(start, start + len, inserted)
+
+/** What a note says about its slides. The core reads and writes the property; this only keeps its answer. */
+internal class SplitChoice(
+    val selected: PresentationSplit,
+    val counts: Map<PresentationSplit, Int>?,
+    /** Whether a choice can go into the note's properties: not when they hold a `slides` value of another kind. */
+    val saves: Boolean,
+    /** Whether the note has the choice in its properties already, or goes by the default. */
+    val stated: Boolean,
+) {
+    companion object {
+        fun of(text: String, core: KnowledgeCore = KnowledgeBridge.core): SplitChoice {
+            val info = core.slideSplitInfo(text) ?: return SplitChoice(PresentationSplit.Manual, null, saves = false, stated = false)
+            val same = core.slideSplitPatch(text, info.selected)
+            return SplitChoice(
+                PresentationSplit.entries.first { it.saved == info.selected },
+                PresentationSplit.entries.associateWith { info.counts[it.saved] ?: 0 },
+                saves = same != null, stated = same != null && same.len == 0 && same.inserted.isEmpty(),
+            )
+        }
+    }
+}
+
+/** [text] with its slides at the breaks alone, for a split the app makes itself on top of them. */
+internal fun atBreaks(text: String, core: KnowledgeCore = KnowledgeBridge.core): String {
+    val info = core.slideSplitInfo(text) ?: return text
+    if (info.selected == SlideSplit.Breaks) return text
+    return core.slideSplitPatch(text, SlideSplit.Breaks)?.applyTo(text) ?: text
 }

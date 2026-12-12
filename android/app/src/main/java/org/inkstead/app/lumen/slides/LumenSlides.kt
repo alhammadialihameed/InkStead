@@ -25,15 +25,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -50,16 +47,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
-import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.lumen.reader.ReaderRow
+import org.inkstead.app.lumen.reader.ReaderRows
+import org.inkstead.app.lumen.reader.ReaderSheet
 import org.inkstead.app.reader.BarRule
 import org.inkstead.app.reader.ReaderButton
 import org.inkstead.app.slides.PresentationSplit
 import org.inkstead.inkdesign.CardTokens
-import org.inkstead.inkdesign.LumenSurfaces
-import org.inkstead.inkdesign.lumenCard
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 
@@ -79,55 +76,39 @@ private val PresentationSplit.label: Int get() = when (this) {
 private fun slideCount(count: Int) = if (count == 1) stringResource(R.string.lumen_slides_single)
     else stringResource(R.string.lumen_slides_count, count)
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val PresentationSplit.icon: Int get() = when (this) {
+    PresentationSplit.Manual -> R.drawable.ic_lumen_sym_horizontal_rule
+    PresentationSplit.H1 -> R.drawable.ic_lumen_sym_title
+    PresentationSplit.H2 -> R.drawable.ic_lumen_sym_format_h2
+    PresentationSplit.Scrolling -> R.drawable.ic_lumen_sym_swap_vert
+}
+
+/**
+ * Where the slides start (board slides.js, `split`): every choice with the slides it gives for this note. [note] says
+ * where the choice is kept.
+ */
 @Composable
 internal fun LumenSplitSheet(
     selected: PresentationSplit,
     counts: Map<PresentationSplit, Int>?,
+    note: String,
     onSelect: (PresentationSplit) -> Unit,
     onClose: () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    InkBottomSheet(
-        onClose, Modifier.testTag("lumen.slideSplit"), rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ink.surfaceGrouped,
-    ) {
-        Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.lumen_slides_split), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
-            Column(Modifier.selectableGroup().clip(RoundedCornerShape(20.dp)).background(ink.surfaceRaised)) {
-                PresentationSplit.entries.forEach { mode ->
-                    val active = mode == selected
-                    val color = if (active) ink.onAccentContainer else ink.onSurface
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("presentSplit${mode.name}")
-                            .background(if (active) ink.accentContainer else ink.surfaceRaised)
-                            .selectable(active, role = Role.RadioButton) { onSelect(mode) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                            val symbol = when (mode) {
-                                PresentationSplit.Manual -> "—"
-                                PresentationSplit.H1 -> "H₁"
-                                PresentationSplit.H2 -> "H₂"
-                                PresentationSplit.Scrolling -> "↕"
-                            }
-                            Text(symbol, color = color, style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.clearAndSetSemantics {})
-                        }
-                        Column {
-                            Text(stringResource(mode.label), color = color, style = MaterialTheme.typography.titleMedium)
-                            val count = counts?.get(mode)
-                            if (count != null) Text(slideCount(count), Modifier.testTag("splitCount${mode.name}"),
-                                color = color, style = MaterialTheme.typography.bodySmall)
-                            else Text(if (counts == null) "…" else "—", color = color, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
+    ReaderSheet(stringResource(R.string.lumen_slides_split), "lumen.slideSplit", onClose, margin = 12.dp) {
+        ReaderRows(Modifier.selectableGroup()) {
+            PresentationSplit.entries.forEach { mode ->
+                val count = counts?.get(mode)
+                ReaderRow(
+                    stringResource(mode.label), Modifier.testTag("presentSplit${mode.name}"),
+                    hint = if (count != null) slideCount(count) else "…",
+                    icon = painterResource(mode.icon), selected = mode == selected,
+                    action = Modifier.selectable(mode == selected, role = Role.RadioButton) { onSelect(mode) },
+                )
             }
-            Text(stringResource(R.string.lumen_slides_scope), color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
         }
+        Text(note, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("splitNote"), color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -5,13 +5,12 @@ package org.inkstead.app.lumen.slides
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
@@ -73,13 +72,13 @@ class LumenSlidesScreenTest {
         if (enabled) {
             compose.waitForTag("slidePick0")
             compose.onNodeWithTag("slidesChangeSplit").performClick()
-            compose.waitUntil(15_000) {
-                compose.onAllNodesWithTag("splitCountScrolling", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
+            compose.waitForTag("presentSplitScrolling")
             compose.onNodeWithTag("presentSplitManual").assertIsSelected()
             if (shot != ReadingShot.Arabic) {
-                compose.onNodeWithTag("splitCountManual", useUnmergedTree = true).assertTextEquals("10 slides")
-                compose.onNodeWithTag("splitCountScrolling", useUnmergedTree = true).assertTextEquals("1 slide")
+                compose.onNodeWithTag("presentSplitManual").assertTextContains("10 slides")
+                compose.onNodeWithTag("presentSplitH1").assertTextContains("4 slides")
+                compose.onNodeWithTag("presentSplitH2").assertTextContains("7 slides")
+                compose.onNodeWithTag("presentSplitScrolling").assertTextContains("1 slide")
             }
         }
         compose.waitForTag("presentSplitManual")
@@ -122,6 +121,43 @@ class LumenSlidesScreenTest {
             compose.onNodeWithTag("stageTimer").performScrollTo().assertIsDisplayed()
             assertTrue(end.assertIsDisplayed().fetchSemanticsNode().boundsInRoot == before)
         }
+    }
+
+    private fun deck(name: String, text: String): java.io.File {
+        val file = library.root.resolve("$name.md").apply { writeText(text) }
+        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, true) }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                ReadingShot.Light.Theme { SlidesScreen(library.repository, "$name.md", onClose = {}) }
+            }
+        }
+        compose.waitForTag("slidePick0")
+        compose.onNodeWithTag("slidesChangeSplit").performClick()
+        compose.waitForTag("presentSplitH1")
+        return file
+    }
+
+    @Test fun choosingWritesTheNotesPropertyAndTheDeckFollows() {
+        val body = "# One\n\nA\n\n## Two\n\nB\n\n# Three\n\nC\n"
+        val file = deck("Saved", "---\ntitle: Talk # keep\n---\n$body")
+        compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+        compose.onNodeWithTag("presentSplitH1").assertTextContains("2 slides").performClick()
+        compose.waitUntil(10_000) { file.readText() == "---\ntitle: Talk # keep\nslides: h1\n---\n$body" }
+        compose.waitForTag("slidePick1")
+        compose.onNodeWithTag("slidePick2").assertDoesNotExist()
+        compose.onNodeWithTag("slidesChangeSplit").performClick()
+        compose.waitForTag("splitNote")
+        compose.onNodeWithTag("presentSplitH1").assertIsSelected()
+        compose.onNodeWithTag("splitNote").assertTextContains("slides: h1", substring = true)
+    }
+
+    @Test fun aValueOfAnotherKindStaysInTheNote() {
+        val text = "---\nslides: future\n---\n# One\n\n# Two\n"
+        val file = deck("Future", text)
+        compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+        compose.onNodeWithTag("presentSplitH1").performClick()
+        compose.waitForTag("slidePick1")
+        org.junit.Assert.assertEquals(text, file.readText())
     }
 
     @Test fun lightEnglish() = open(true, ReadingShot.Light)

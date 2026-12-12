@@ -506,6 +506,17 @@ private fun NoteEditor(
         onDispose { repository.removeDocumentListener(listener) }
     }
 
+    // The app wrote in this note from another screen (the slides' choice beside it): the open text takes it in.
+    LaunchedEffect(repository.revision) {
+        val before = value
+        if (session.takeCoreEdit()) {
+            val change = MarkdownEditing.diff(before.text, session.text)
+            fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, session.text.length)
+            value = TextFieldValue(session.text, TextRange(move(before.selection.start), move(before.selection.end)))
+            refreshHistory()
+        }
+    }
+
     cells.text = { value.text }
     cells.apply = { change ->
         val t = value.text
