@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="privacy_unavailable">Privacyinstellingen kunnen niet worden gelezen.</string>
+    <string name="privacy_failed">Wijziging opslaan mislukt.</string>
+    <string name="privacy_draft">Niet-opgeslagen wijzigingen</string>
+    <string name="log_read_failed">Kan het logboek niet lezen.</string>
+    <string name="log_clear_failed">Logboek wissen mislukt.</string>
+    <string name="log_reading">Logboek lezen…</string>
+    <string name="voice_reading">Spraaknotities lezen…</string>
+    <string name="voice_read_failed">Kan spraaknotities niet lezen.</string>
+    <string name="voice_seek_to">Ga naar %1$s</string>
+    <string name="privacy_exclusions">Uitsluitingen</string>
+</resources>

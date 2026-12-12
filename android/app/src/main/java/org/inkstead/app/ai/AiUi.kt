@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
@@ -98,7 +99,9 @@ import org.inkstead.inkdesign.lumenMotionMode
 // system's Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
 
 /** Which AI sheet an editor shows. */
-class AiSheets(val service: AiService?, private val keys: AiKeyStore) {
+class AiSheets(val service: AiService?, private val keys: AiKeyStore, internal val library: InkLibraryHandle? = null) {
+    internal var homePath by mutableStateOf<String?>(null)
+
     var summary by mutableStateOf<SummaryState?>(null)
     var ask by mutableStateOf<AskState?>(null)
 
@@ -154,13 +157,17 @@ fun rememberAiSheets(library: InkLibraryHandle?): AiSheets {
     return remember(library) {
         val service = library?.let { lib -> runCatching { AiBridge.support?.service(lib) }.getOrNull() }
         service?.setExternalAllowed(!AiManaged.externalDisabled(context))
-        AiSheets(service, AiKeyStore(context))
+        AiSheets(service, AiKeyStore(context), library)
     }
 }
 
 /** "Summarize" and "Ask" for an editor's More menu. */
 @Composable
 fun AiMenuItems(sheets: AiSheets, path: String, askLabel: Int, close: () -> Unit) {
+    if (lumenAiOn()) {
+        HomeItem(sheets, path, close)
+        return
+    }
     if (!sheets.available || path.isEmpty()) return
     DropdownMenuItem(
         text = { Text(stringResource(R.string.ai_summarize)) },
@@ -178,6 +185,10 @@ fun AiMenuItems(sheets: AiSheets, path: String, askLabel: Int, close: () -> Unit
 /** One AI item for a note (Ali 2026-11-26, M12): "Summarize and ask", the summary sheet, where questions follow. */
 @Composable
 fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
+    if (lumenAiOn()) {
+        HomeItem(sheets, path, close)
+        return
+    }
     if (!sheets.available || path.isEmpty()) return
     DropdownMenuItem(
         text = { Text(stringResource(R.string.ai_summarize_and_ask)) },
@@ -187,9 +198,121 @@ fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
     )
 }
 
+internal enum class HomeAction(val label: Int) {
+    Ask(R.string.ai_ask), Summary(R.string.ai_summarize), Views(R.string.ai_feature_views),
+    Exclusions(R.string.privacy_exclusions), Log(R.string.ai_log),
+}
+
+internal fun homeActions(state: AiState?, engine: (AiFeature?) -> EngineKind): List<HomeAction> {
+    if (state == null || !state.enabled || state.managedOff) return emptyList()
+    return buildList {
+        if (state.shows(AiSwitch.Ask) && engine(AiFeature.Ask) != EngineKind.Off) add(HomeAction.Ask)
+        if (state.shows(AiSwitch.Summaries) && engine(AiFeature.Summarize) != EngineKind.Off) add(HomeAction.Summary)
+        if (state.shows(AiSwitch.NoteViews) && engine(null) != EngineKind.Off) add(HomeAction.Views)
+        add(HomeAction.Exclusions)
+        add(HomeAction.Log)
+    }
+}
+
+private fun AiService.actions(): List<HomeAction> {
+    AiSwitchEvents.version
+    return runCatching {
+        settings
+        excludeRules
+        homeActions(aiState) { engineConfig(it).engine }
+    }.getOrDefault(emptyList())
+}
+
+@Composable
+private fun HomeItem(sheets: AiSheets, path: String, close: () -> Unit) {
+    if (path.isBlank() || sheets.library == null || sheets.service?.actions().isNullOrEmpty()) return
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.lumen_area_ai)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_ai), contentDescription = null) },
+        onClick = { close(); sheets.homePath = path },
+        modifier = Modifier.testTag("aiHome"),
+    )
+}
+
+@Composable
+internal fun HomeLinks(actions: List<HomeAction>, open: (HomeAction) -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        LumenAiBadge()
+        actions.forEach { action ->
+            InkButton(stringResource(action.label), { open(action) }, style = InkButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth().testTag("aiHome$action"))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeSheet(sheets: AiSheets, path: String, onOpen: (Passage) -> Unit) {
+    val service = sheets.service ?: return
+    val library = sheets.library ?: return
+    val actions = service.actions()
+    var destination by remember(path, service) { mutableStateOf<HomeAction?>(null) }
+    val close = { sheets.homePath = null }
+    val copied = stringResource(R.string.ai_copied)
+    var notice by remember(service, path) { mutableStateOf<Pair<String, Pair<String, () -> Unit>?>?>(null) }
+    if (actions.isEmpty() || (destination != null && destination !in actions)) {
+        LaunchedEffect(Unit) { close() }
+        return
+    }
+    when (destination) {
+        HomeAction.Log -> AiLogDialog(service, close)
+        HomeAction.Views -> NoteViewsPanel(
+            remember(service, library, path) { NoteViewsState(service, library, path) },
+            sheet = true, onClose = close,
+            onCopied = { notice = copied to null },
+            show = { text, action -> notice = text to action },
+            onOpenSource = { ref ->
+                close()
+                val anchor = ref.pageId?.let { Anchor(AnchorKind.Page, pageId = it) } ?: Anchor(AnchorKind.Line)
+                onOpen(Passage(ref.path, ref.n, ref.path, SourceKind.Note, anchor, ref.title, "", 0, true))
+            },
+        )
+        HomeAction.Exclusions -> InkBottomSheet(onDismissRequest = close) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4)) {
+                val rules = remember(service) { VerifiedSettings { service.readPrivacy().rules } }
+                val current = rules.value
+                if (current == null) PrivacyRetry(rules::retry)
+                else {
+                    PrivacyFields(current) { next -> rules.write { service.setExcludeRules(next) } }
+                    if (rules.failed) {
+                        AiBanner(BannerTone.Danger, stringResource(R.string.privacy_failed))
+                        InkButton(stringResource(R.string.library_retry), rules::retry)
+                    }
+                }
+            }
+        }
+        else -> InkBottomSheet(onDismissRequest = close) {
+            HomeLinks(actions) { action ->
+                when (action) {
+                    HomeAction.Ask -> { close(); sheets.ask(path, AiLogic.parent(path)) }
+                    HomeAction.Summary -> { close(); sheets.summarize(path) }
+                    else -> destination = action
+                }
+            }
+        }
+    }
+    notice?.let { (text, action) ->
+        InkAlertDialog(
+            onDismissRequest = { notice = null },
+            title = { Text(text) },
+            confirmButton = { InkButton(stringResource(R.string.ai_close), { notice = null }) },
+            dismissButton = {
+                action?.let { (label, run) -> InkButton(label, { notice = null; run() }) }
+            },
+        )
+    }
+}
+
 /** Shows the open AI sheet. [insertInEditor] puts a summary into the note open in the editor. */
 @Composable
 fun AiSheetsHost(sheets: AiSheets, onOpen: (Passage) -> Unit, insertInEditor: ((String) -> Unit)? = null) {
+    if (lumenAiOn()) sheets.homePath?.let { HomeSheet(sheets, it, onOpen) }
     sheets.summary?.let { state ->
         AiSummarySheet(state, onDismiss = { state.stop(); sheets.summary = null }, insertInEditor = insertInEditor) { passage ->
             sheets.summary = null
@@ -208,6 +331,7 @@ fun AiSheetsHost(sheets: AiSheets, onOpen: (Passage) -> Unit, insertInEditor: ((
 fun aiFailureText(context: Context, e: Throwable): String {
     val f = e as? AiFailure ?: return e.message ?: e.toString()
     return when (f.kind) {
+        AiFailure.Kind.NotAvailable -> f.detail.ifBlank { context.getString(R.string.privacy_unavailable) }
         AiFailure.Kind.NoConsent -> context.getString(R.string.ai_nothing_sent)
         AiFailure.Kind.Http -> context.getString(R.string.ai_http_error, f.status, f.detail)
         AiFailure.Kind.Network -> context.getString(R.string.ai_cant_reach, f.detail)

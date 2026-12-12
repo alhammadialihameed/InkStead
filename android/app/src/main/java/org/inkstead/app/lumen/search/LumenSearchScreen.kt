@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
@@ -174,12 +177,15 @@ fun LumenSearchScreen(
         if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     }
 
-    var searched by remember(active) { mutableStateOf<String?>(null) }
-    LaunchedEffect(active, query, active.libraryScope, appLocked, repository.revision, repository.recentRevision) {
+    val request = SearchRequestKey(query, active.libraryScope, appLocked)
+    var completed by remember(repository, active, request) { mutableStateOf<SearchRequestKey?>(null) }
+    val outcome = active.scopedOutcome.takeIf { completed == request }
+    val hits = active.results?.hits.takeIf { outcome != null }
+    LaunchedEffect(repository, active, request, repository.revision, repository.recentRevision) {
         if (query.isBlank()) {
             active.results = null
             active.scopedOutcome = null
-            searched = null
+            completed = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
             libraryEmpty = recent.isEmpty() &&
                 runCatching { repository.io { listFolder("", org.inkstead.app.library.SortOrder.Default) } }.getOrDefault(emptyList()).isEmpty()
@@ -187,10 +193,11 @@ fun LumenSearchScreen(
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
-        val outcome = searchLibraries(repository, active.libraryScope, query, ownLibraryLabel, appLocked)
-        active.scopedOutcome = outcome
-        active.results = SourceResults(hits = outcome.hits.map { it.hit }, pendingPages = outcome.pendingPages)
-        searched = query
+        val result = searchLibraries(repository, request.scope, request.query, ownLibraryLabel, request.locked)
+        ensureActive()
+        active.scopedOutcome = result
+        active.results = SourceResults(hits = result.hits.map { it.hit }, pendingPages = result.pendingPages)
+        completed = request
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -223,10 +230,9 @@ fun LumenSearchScreen(
                     }
                 }
                 SearchFilters(
-                    query, { query = it }, active.results?.hits, false, active.tab, { active.tab = it },
-                    metadata.tags, active.results?.hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders,
+                    query, { query = it }, hits, false, active.tab, { active.tab = it },
+                    metadata.tags, hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders,
                 )
-                val outcome = active.scopedOutcome
                 when {
                     query.isBlank() -> Home(
                         everywhere = everywhere,
@@ -250,11 +256,15 @@ fun LumenSearchScreen(
                         },
                         onOpen = onOpen,
                     )
-                    outcome == null -> Unit
+                    outcome == null -> Text(
+                        stringResource(R.string.doc_searching),
+                        modifier = Modifier.padding(side).testTag("searchPending")
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                     else -> Results(
                         outcome = outcome,
                         query = query,
-                        searched = searched,
+                        searched = request,
                         kind = kind,
                         onKind = { kindName = it?.name },
                         state = active,
@@ -430,7 +440,7 @@ private fun Results(
     outcome: CrossLibrarySearchOutcome,
     audioPaths: Map<String, Set<String>>,
     query: String,
-    searched: String?,
+    searched: SearchRequestKey,
     kind: ItemKind?,
     onKind: (ItemKind?) -> Unit,
     state: SearchState,
@@ -499,20 +509,6 @@ private fun Results(
             side = side,
         )
     }
-    if (shown.isEmpty()) {
-        EmptyState(
-            icon = R.drawable.ic_search,
-            text = stringResource(R.string.search_nothing_found, isolate(query.trim())),
-            detail = stringResource(R.string.search_nothing_detail),
-            secondary = when {
-                SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to onClearFilters
-                state.libraryScope == SearchLibraryScope.ThisLibrary -> stringResource(R.string.search_try_all_libraries) to { state.libraryScope = SearchLibraryScope.AllLibraries }
-                else -> null
-            },
-            modifier = Modifier.testTag("lumenSearchNoResults"),
-        )
-        return
-    }
     val badge = state.libraryScope == SearchLibraryScope.AllLibraries
     // A new query starts the stagger again; a refresh of the same query (an edit elsewhere) does not.
     key(searched) {
@@ -526,7 +522,7 @@ private fun Results(
             contentPadding = PaddingValues(start = side, end = side, bottom = Spacing.s6),
             modifier = Modifier.fillMaxSize().testTag("searchResults"),
         ) {
-            item(key = "count") {
+            if (shown.isNotEmpty()) item(key = "count") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3),
@@ -536,7 +532,7 @@ private fun Results(
                             pluralStringResource(R.plurals.search_result_count, n, n),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = ink.onSurface,
-                            modifier = Modifier.semantics { heading() }.testTag("lumenSearchCount"),
+                            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }.testTag("lumenSearchCount"),
                         )
                     }
                     if (onSave != null) InkButton(
@@ -548,17 +544,20 @@ private fun Results(
                     )
                 }
             }
-            if (indexing != null) {
-                item(key = "indexing") { Notice(R.drawable.ic_search, stringResource(R.string.search_indexing, indexing)) }
-            }
-            if (outcome.skippedLockedLibraries > 0) {
-                item(key = "locked") {
-                    Notice(
-                        R.drawable.ic_lock,
-                        pluralStringResource(R.plurals.search_locked_libraries_skipped, outcome.skippedLockedLibraries, outcome.skippedLockedLibraries),
-                        Modifier.testTag("searchLockedLibrariesNotice"),
-                    )
-                }
+            val coverage = SearchCoverage(indexing, outcome.skippedLockedLibraries)
+            if (coverage.partial) item(key = "coverage") { CoverageNotices(coverage) }
+            if (shown.isEmpty()) item(key = "empty") {
+                EmptyState(
+                    icon = R.drawable.ic_search,
+                    text = stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                    detail = stringResource(R.string.search_nothing_detail),
+                    secondary = when {
+                        SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to onClearFilters
+                        state.libraryScope == SearchLibraryScope.ThisLibrary -> stringResource(R.string.search_try_all_libraries) to { state.libraryScope = SearchLibraryScope.AllLibraries }
+                        else -> null
+                    },
+                    modifier = Modifier.testTag("lumenSearchNoResults").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                )
             }
             itemsIndexed(shown, key = { _, it -> it.key }) { index, scoped ->
                 ResultCard(
@@ -568,6 +567,28 @@ private fun Results(
                     modifier = if (fresh) Modifier.lumenStagger(index) else Modifier,
                 )
             }
+        }
+    }
+}
+
+internal data class SearchRequestKey(val query: String, val scope: SearchLibraryScope, val locked: Boolean)
+
+internal data class SearchCoverage(val indexing: Int?, val locked: Int) {
+    val partial get() = indexing != null || locked > 0
+}
+
+@Composable
+internal fun CoverageNotices(coverage: SearchCoverage) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        coverage.indexing?.let {
+            Notice(R.drawable.ic_search, stringResource(R.string.search_indexing, it), Modifier.testTag("searchIndexing"))
+        }
+        if (coverage.locked > 0) {
+            Notice(
+                R.drawable.ic_lock,
+                pluralStringResource(R.plurals.search_locked_libraries_skipped, coverage.locked, coverage.locked),
+                Modifier.testTag("searchLockedLibrariesNotice"),
+            )
         }
     }
 }

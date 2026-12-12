@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -111,13 +114,21 @@ internal fun LumenVoicePlayback(
     }
 }
 
+internal fun SemanticsPropertyReceiver.cueSelection(current: Boolean) {
+    // The active cue changes at a boundary. Playback ticks must not trigger announcements.
+    selected = current
+}
+
 @Composable
 internal fun LumenCue(time: String, current: Boolean, onSeek: () -> Unit, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
+    val timestamp = voiceTime(time)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
         .background(if (current) ink.accentContainer else Color.Transparent)
-        .clickable(role = Role.Button, onClick = onSeek).padding(8.dp)) {
-        Text(voiceTime(time), style = MaterialTheme.typography.labelMedium,
+        .semantics { cueSelection(current) }
+        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.voice_seek_to, timestamp), onClick = onSeek)
+        .padding(8.dp)) {
+        Text(timestamp, style = MaterialTheme.typography.labelMedium,
             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal, color = ink.onSurface)
         content()
     }
