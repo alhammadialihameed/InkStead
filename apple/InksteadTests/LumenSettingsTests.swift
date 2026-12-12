@@ -72,6 +72,12 @@ final class LumenSettingsTests: XCTestCase {
 
     // MARK: Theme: the same key and values as the classic theme cards
 
+    func testOnlyAudioGetsADifferentGroupName() {
+        for group in SettingsGroup.allCases {
+            XCTAssertEqual(group.title != group.lumenTitle, group == .audio)
+        }
+    }
+
     func testThemeSegmentsShowEveryTheme() {
         XCTAssertEqual(LumenThemeSegment(.light), .light)
         XCTAssertEqual(LumenThemeSegment(.paper), .light)

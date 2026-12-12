@@ -60,6 +60,11 @@ final class LumenSyncTests: XCTestCase {
         host.view.layoutIfNeeded()
     }
 
+    func testOverlineExcludesThisDevice() {
+        XCTAssertTrue(LumenSyncStatusCard.overline(deviceCount: 4).hasSuffix(L10n.number(3)))
+        XCTAssertEqual(LumenSyncStatusCard.overline(deviceCount: 0), LumenSyncStatusCard.overline(deviceCount: 1))
+    }
+
     func testDevicesTakeTheirPlatformsTile() {
         XCTAssertEqual(LumenSync.tile(platform: "ipados", colors: Tokens.light), Tokens.light.accentFill)
         XCTAssertEqual(LumenSync.tile(platform: "android", colors: Tokens.light), LumenSyncArt.android)

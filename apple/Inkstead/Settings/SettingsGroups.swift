@@ -316,6 +316,7 @@ struct SettingsSidebar: View {
 /// Backup, the pen, the toolbar, About) are that screen; the others are
 /// built here from the settings each group holds.
 struct SettingsGroupPage: View {
+    @Environment(\.lumenSettings) private var lumen
     let group: SettingsGroup
     @Binding var jump: String?
     @Binding var highlight: String?
@@ -347,7 +348,7 @@ struct SettingsGroupPage: View {
         case .about: AboutView(title: group.title)
         default:
             List { GroupSections(group: group) }
-                .navigationTitle(Text(verbatim: group.title))
+                .navigationTitle(Text(verbatim: lumen ? group.lumenTitle : group.title))
                 .overlay(alignment: .bottom) { SettingsNoticeHost() }
         }
     }
@@ -618,34 +619,38 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("Theme", scope: lumen ? nil : .followsYou)
         }
-        Section {
-            let darkPages = Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })
-            // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
-            Group {
-                if typeSize.isAccessibilitySize {
-                    // The segments no longer fit beside the name: a menu picker.
-                    InkPicker(selection: darkPages) {
-                        Text("Keep light").tag(false)
-                        Text("Dark").tag(true)
-                    } label: {
-                        SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
-                    }
-                    .accessibilityIdentifier("settings.darkPages")
-                } else {
-                    HStack {
-                        SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
-                        Spacer(minLength: Tokens.Spacing.s3)
-                        InkSegmentedControl(Text("Pages in dark theme"), selection: darkPages, segments: [
-                            InkSegment(false, Text("Keep light")), InkSegment(true, Text("Dark")),
-                        ])
-                        .fixedSize()
+        if lumen {
+            Section { LumenPageSwitches() }
+        } else {
+            Section {
+                let darkPages = Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })
+                // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        // The segments no longer fit beside the name: a menu picker.
+                        InkPicker(selection: darkPages) {
+                            Text("Keep light").tag(false)
+                            Text("Dark").tag(true)
+                        } label: {
+                            SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
+                        }
                         .accessibilityIdentifier("settings.darkPages")
+                    } else {
+                        HStack {
+                            SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
+                            Spacer(minLength: Tokens.Spacing.s3)
+                            InkSegmentedControl(Text("Pages in dark theme"), selection: darkPages, segments: [
+                                InkSegment(false, Text("Keep light")), InkSegment(true, Text("Dark")),
+                            ])
+                            .fixedSize()
+                            .accessibilityIdentifier("settings.darkPages")
+                        }
                     }
                 }
+                .settingsRow("settings.darkPages")
+            } header: {
+                SettingsSectionHeader("Dark theme")
             }
-            .settingsRow("settings.darkPages")
-        } header: {
-            SettingsSectionHeader("Dark theme")
         }
         eyeComfort
         Section {
@@ -887,12 +892,14 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.speech")
             .settingsRow("settings.speech")
-            NavigationLink(value: SettingsRoute.page(.ai)) {
-                SettingLabel(Text(ai: "AI"), detail: Text("Summaries and questions about your notes"), scope: .followsYou)
+            if !lumen {
+                NavigationLink(value: SettingsRoute.page(.ai)) {
+                    SettingLabel(Text(ai: "AI"), detail: Text("Summaries and questions about your notes"), scope: .followsYou)
+                }
+                .accessibilityIdentifier("settings.ai")
             }
-            .accessibilityIdentifier("settings.ai")
         } header: {
-            SettingsSectionHeader(Text(ai: "Speech and AI"))
+            SettingsSectionHeader(lumen ? Text(speech: "Speech") : Text(ai: "Speech and AI"))
         }
         AudioStorageSection()
     }

@@ -10,6 +10,47 @@ final class LumenImportUITests: XCTestCase {
     }
 
     @MainActor
+    func testReopenEarlierImportReport() throws {
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh() + ["-lumen.importer", "-onenote.stub"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
+            LibraryTestSteps.showSidebar(app)
+        }
+        LibraryTestSteps.openImport(app)
+        let oneNote = app.buttons["import.app.onenote"].firstMatch
+        XCTAssertTrue(oneNote.waitForExistence(timeout: 5))
+        oneNote.tap()
+        let signIn = app.buttons["import.onenote.signIn"].firstMatch
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        signIn.tap()
+        let home = app.buttons["import.onenote.notebook.nb-home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        home.tap()
+        let start = app.buttons["import.start"].firstMatch
+        for _ in 0..<4 where !start.isHittable { app.swipeUp() }
+        start.tap()
+        let title = app.staticTexts["report.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        let headline = title.label
+        app.buttons["report.close"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        LibraryTestSteps.openImport(app)
+        XCTAssertTrue(oneNote.waitForExistence(timeout: 5))
+        let report = app.buttons["import.history.report"].firstMatch
+        for _ in 0..<5 where !report.isHittable { app.swipeUp() }
+        XCTAssertTrue(report.isHittable)
+        report.tap()
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", headline)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "earlier-import"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testTheSourceCardsAreTheAppsImportHas() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh() + ["-lumen.importer"]
@@ -23,7 +64,12 @@ final class LumenImportUITests: XCTestCase {
         LibraryTestSteps.openImport(app)
         // The cards are a lazy grid: the later groups are made once scrolled to.
         let onenote = app.buttons["import.app.onenote"].firstMatch
-        for id in ["goodnotes", "notability", "onenote", "obsidian", "evernote"] {
+        XCTAssertTrue(onenote.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "import-sources"
+        shot.lifetime = .keepAlways
+        add(shot)
+        for id in ["appleNotes", "onenote", "notebooks", "obsidian", "evernote"] {
             let card = app.buttons["import.app.\(id)"].firstMatch
             for _ in 0..<4 where !card.waitForExistence(timeout: 2) {
                 // In the sheet's margin beside the cards, never on a card (a drag that starts on one can open it).

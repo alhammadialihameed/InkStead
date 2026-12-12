@@ -12,6 +12,7 @@ struct LumenSettingsSidebar: View {
     let query: String
     /// The open group; nil on a phone, where a group opens on top of the list.
     let selection: Binding<SettingsGroup?>?
+    let aiSelected: Bool
     let open: (SettingsEntry) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -23,7 +24,20 @@ struct LumenSettingsSidebar: View {
                     Section {
                         // The cards are the raised surface on the grouped canvas (board `.list`), also in the
                         // sidebar column, whose own row fill is the system's gray.
-                        ForEach(groups) { row($0).listRowBackground(colors.surfaceRaised) }
+                        ForEach(groups) { group in
+                            row(group).listRowBackground(colors.surfaceRaised)
+                            if group == .audio {
+                                InkTapArea(inList: true) {
+                                    open(SettingsEntry(title: AIL10n.tr("AI"), group: .audio, synonyms: "", target: .page(.ai)))
+                                } label: {
+                                    LumenSettingsRowLabel(title: Text(ai: "AI"), symbol: "sparkles", hue: .purple,
+                                                          isSelected: aiSelected, inset: selection != nil)
+                                }
+                                .accessibilityAddTraits(aiSelected ? .isSelected : [])
+                                .accessibilityIdentifier("settings.group.ai")
+                                .listRowBackground(colors.surfaceRaised)
+                            }
+                        }
                     }
                 }
                 #if DEBUG
@@ -40,7 +54,7 @@ struct LumenSettingsSidebar: View {
 
     @ViewBuilder private func row(_ group: SettingsGroup) -> some View {
         if let selection {
-            let isSelected = selection.wrappedValue == group
+            let isSelected = selection.wrappedValue == group && !aiSelected
             InkTapArea(inList: true) {
                 selection.wrappedValue = group
             } label: {
@@ -113,6 +127,17 @@ struct SettingsSidebarSearch: ViewModifier {
     }
 }
 
+extension SettingsGroup {
+    var lumenTitle: String {
+        guard self == .audio else { return title }
+        switch AppSettings.shared.languageCode {
+        case "nl": return "Audio en spraak"
+        case "ar": return "الصوت والكلام"
+        default: return "Audio and speech"
+        }
+    }
+}
+
 /// A group's row on the Lumen list: its tile and name.
 private struct LumenSettingsGroupLabel: View {
     let group: SettingsGroup
@@ -120,7 +145,7 @@ private struct LumenSettingsGroupLabel: View {
     let inset: Bool
 
     var body: some View {
-        LumenSettingsRowLabel(title: Text(verbatim: group.title), symbol: group.lumenTile.symbol, hue: group.lumenTile.hue,
+        LumenSettingsRowLabel(title: Text(verbatim: group.lumenTitle), symbol: group.lumenTile.symbol, hue: group.lumenTile.hue,
                               isSelected: isSelected, inset: inset)
     }
 }
@@ -233,6 +258,28 @@ struct LumenThemeCard: View {
             }
         }
         .padding(.vertical, Tokens.Spacing.s2)
+    }
+}
+
+struct LumenPageSwitches: View {
+    private var settings: AppSettings { AppSettings.shared }
+
+    private var keepLightTitle: String {
+        switch settings.languageCode {
+        case "nl": "Pagina’s licht houden"
+        case "ar": "إبقاء الصفحات فاتحة"
+        default: "Keep pages light"
+        }
+    }
+
+    var body: some View {
+        let theme = settings.theme
+        let segment = LumenThemeSegment(theme)
+        InkToggle(isOn: Binding(get: { !settings.darkPages }, set: { settings.setDarkPages(!$0) })) {
+            SettingLabel(Text(verbatim: keepLightTitle), detail: Text("Ink colors never change in your files"), scope: .followsYou)
+        }
+        .accessibilityIdentifier("settings.darkPages")
+        .settingsRow("settings.darkPages")
         InkToggle(isOn: Binding(get: { theme == .paper }, set: { on in
             InkMotion.themeSwitch { settings.setTheme(LumenThemeSegment.theme(from: theme, paper: on)) }
         })) {

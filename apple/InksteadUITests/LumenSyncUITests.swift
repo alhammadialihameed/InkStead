@@ -78,12 +78,14 @@ final class LumenSyncShotsUITests: XCTestCase {
 
     @MainActor
     func testCaptureSync() throws {
-        let app = LumenSyncSteps.launch(language: language, extra: ["-ui.theme", theme])
+        let app = LumenSyncSteps.launch(language: language, extra: ["-lumen.settings", "-ui.theme", theme])
         XCTAssertTrue(app.descendants(matching: .any)["sync.off"].firstMatch.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         try capture("1-off", app)
         LumenSyncSteps.turnOnSameWiFi(app)
         Thread.sleep(forTimeInterval: 1.5)
+        let healthy = app.buttons["sync.status.addDevice"].firstMatch
+        XCTAssertTrue(healthy.waitForExistence(timeout: 10), "the healthy status card did not appear")
         try capture("2-on", app)
         LumenSyncSteps.openAddDevice(app)
         XCTAssertTrue(app.descendants(matching: .any)["sync.countdown"].firstMatch.waitForExistence(timeout: 15))
