@@ -187,8 +187,10 @@ struct LumenAIViewFixture: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Tokens.Spacing.s1) {
-                    InkViewTab(Text(verbatim: "Key points"), isSelected: true, position: Text(verbatim: "1 / 2")) {}
-                    InkViewTab(Text(verbatim: "Action items"), isSelected: false, position: Text(verbatim: "2 / 2")) {}
+                    InkViewTab(Text(verbatim: NoteViewText.title(view: "key-points", name: "Key points")), isSelected: true,
+                               position: Text(verbatim: AIL10n.format("%lld of %lld", 1, 2))) {}
+                    InkViewTab(Text(verbatim: NoteViewText.title(view: "action-items", name: "Action items")), isSelected: false,
+                               position: Text(verbatim: AIL10n.format("%lld of %lld", 2, 2))) {}
                 }
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .padding(.vertical, Tokens.Spacing.s1)
