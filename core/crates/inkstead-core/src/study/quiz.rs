@@ -468,23 +468,46 @@ pub fn parse_quiz_file(text: &str) -> (Vec<QuizQuestion>, bool, u32) {
         .and_then(|q| q.get("timeLimit"))
         .and_then(Value::as_u64)
         .unwrap_or(0) as u32;
+    (parse_questions(text, |_| {}), shuffle, limit)
+}
+
+/// Only tagged notes appear in the quiz picker. An ordinary checklist
+/// under a heading can otherwise look exactly like a choice question.
+pub(crate) fn choice_lines(text: &str) -> HashSet<usize> {
+    let mut lines = HashSet::new();
+    if text.contains("## ")
+        && crate::markdown::note_tags(text)
+            .iter()
+            .any(|tag| tag == "quiz" || tag.starts_with("quiz/"))
+    {
+        parse_questions(text, |options| lines.extend(options));
+    }
+    lines
+}
+
+fn parse_questions(text: &str, mut choices: impl FnMut(&[usize])) -> Vec<QuizQuestion> {
     let body_start = crate::markdown::props::front_matter(text).map_or(0, |(_, b)| b.end);
     let mut out: Vec<QuizQuestion> = Vec::new();
     let mut current: Option<QuizQuestion> = None;
     let mut in_fence = false;
-    let finish = |q: Option<QuizQuestion>, out: &mut Vec<QuizQuestion>| {
-        if let Some(mut q) = q {
-            q.prompt = q.prompt.trim().to_owned();
-            if !q.options.is_empty() && !q.correct.is_empty() {
-                q.kind = CHOICE.into();
-                out.push(q);
-            } else if !q.accepted.is_empty() {
-                q.kind = TYPE.into();
-                out.push(q);
+    let first_line = text[..body_start].bytes().filter(|&b| b == b'\n').count();
+    let mut options = Vec::new();
+    let mut finish =
+        |q: Option<QuizQuestion>, out: &mut Vec<QuizQuestion>, options: &mut Vec<usize>| {
+            if let Some(mut q) = q {
+                q.prompt = q.prompt.trim().to_owned();
+                if !q.options.is_empty() && !q.correct.is_empty() {
+                    choices(options);
+                    q.kind = CHOICE.into();
+                    out.push(q);
+                } else if !q.accepted.is_empty() {
+                    q.kind = TYPE.into();
+                    out.push(q);
+                }
             }
-        }
-    };
-    for line in text[body_start..].lines() {
+            options.clear();
+        };
+    for (i, line) in text[body_start..].lines().enumerate() {
         let t = line.trim();
         if t.starts_with("```") || t.starts_with("~~~") {
             in_fence = !in_fence;
@@ -497,7 +520,7 @@ pub fn parse_quiz_file(text: &str) -> (Vec<QuizQuestion>, bool, u32) {
             continue;
         }
         if let Some(h) = t.strip_prefix("## ") {
-            finish(current.take(), &mut out);
+            finish(current.take(), &mut out, &mut options);
             current = Some(QuizQuestion {
                 id: format!("q{}", out.len() + 1),
                 prompt: h.trim().to_owned(),
@@ -514,6 +537,7 @@ pub fn parse_quiz_file(text: &str) -> (Vec<QuizQuestion>, bool, u32) {
             if mark.trim().eq_ignore_ascii_case("x") {
                 q.correct.push(q.options.len() as u32);
             }
+            options.push(first_line + i);
             q.options.push(option.trim().to_owned());
         } else if let Some(a) = t.strip_prefix('>').map(str::trim).and_then(|r| {
             r.strip_prefix("Answer:")
@@ -530,11 +554,11 @@ pub fn parse_quiz_file(text: &str) -> (Vec<QuizQuestion>, bool, u32) {
             q.prompt.push_str(line);
         }
     }
-    finish(current.take(), &mut out);
+    finish(current.take(), &mut out, &mut options);
     for (n, q) in out.iter_mut().enumerate() {
         q.id = format!("q{}", n + 1);
     }
-    (out, shuffle, limit)
+    out
 }
 
 /// The instructions for generated questions, in the quiz file syntax.

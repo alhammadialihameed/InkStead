@@ -581,6 +581,7 @@ enum LumenFlagKey {
     static let whiteboard = "lumen.whiteboard"
     static let importer = "lumen.import"
     static let slides = "lumen.slides"
+    static let epub = "lumen.epub"
     static let extraPlaces = "lumen.extraPlaces"
 }
 
