@@ -340,6 +340,8 @@ fun LumenTopBar(
     deckSettings: (() -> Unit)? = null,
     todayActions: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
+    /** The place's own buttons after search and quick open: More is last. */
+    trailing: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val searchEntry = if (library && !titleShown) onSearch else null
@@ -387,6 +389,7 @@ fun LumenTopBar(
                 if (todayActions != null) todayActions() else {
                     InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
                 }
+                trailing()
                 if (onSettings != null) {
                     InkIconButton(painterResource(R.drawable.ic_lumen_nav_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
                 }

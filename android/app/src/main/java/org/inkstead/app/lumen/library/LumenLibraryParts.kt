@@ -34,10 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -362,17 +364,47 @@ private fun ShelfSubtitle(label: String) {
         color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
+/** The tablet frame owns the top bar, while LibraryScreen owns Select and More (Import, Recent actions). */
+internal class LibraryBar {
+    // Two folders are on screen while one replaces the other. If the first comes back before the second is gone, its
+    // own entry is still here, so the buttons do not disappear.
+    private val entries = mutableStateListOf<@Composable () -> Unit>()
+
+    val actions: (@Composable () -> Unit)? get() = entries.lastOrNull()
+
+    fun show(entry: @Composable () -> Unit) {
+        entries += entry
+    }
+
+    fun hide(entry: @Composable () -> Unit) {
+        entries -= entry
+    }
+}
+
+internal val LocalLibraryBar = staticCompositionLocalOf<LibraryBar?> { null }
+
 /**
  * Recent (board `lb-hs`): the last opened items as small covers side by side, with Show all and Clear at the
- * section's end. The shelf flings and settles on a cover (design/motion.md).
+ * section's end on phones (and inside the top bar's More menu on tablets). The shelf flings and settles on a
+ * cover (design/motion.md).
  */
 @Composable
-fun LumenRecentShelf(repository: org.inkstead.app.editor.InkRepository, items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+fun LumenRecentShelf(
+    repository: org.inkstead.app.editor.InkRepository,
+    items: List<LibraryItem>,
+    onOpen: (LibraryItem) -> Unit,
+    onShowAll: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+    showHeaderActions: Boolean = true,
+) {
     val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     Column(modifier.testTag("recentStrip")) {
         LumenSectionTitle(stringResource(R.string.recent)) {
-            InkButton(stringResource(R.string.recent_show_all), onShowAll, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("recentShowAll"))
-            ClearRecentButton(onClear)
+            if (showHeaderActions) {
+                InkButton(stringResource(R.string.recent_show_all), onShowAll, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("recentShowAll"))
+                ClearRecentButton(onClear)
+            }
         }
         val shelf = rememberLazyListState()
         LazyRow(

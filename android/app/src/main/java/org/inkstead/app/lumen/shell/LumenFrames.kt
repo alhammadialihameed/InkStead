@@ -3,6 +3,8 @@
 package org.inkstead.app.lumen.shell
 
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import org.inkstead.app.lumen.library.LibraryBar
+import org.inkstead.app.lumen.library.LocalLibraryBar
 import org.inkstead.app.lumen.study.LocalStudyBar
 import org.inkstead.app.lumen.study.StudyBar
 import androidx.compose.animation.AnimatedContent
@@ -382,6 +384,7 @@ fun LumenTabletFrame(
 ) {
     val ink = LocalInkColors.current
     val titles = rememberLumenTitleCollapses()
+    val libraryBar = remember { LibraryBar() }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     val expanded = nav == LumenNav.Drawer && !collapsed
     val openStudy: (() -> Unit)? = if (extraPlaces) ({ onPlace(Place.Study) }) else null
@@ -396,6 +399,7 @@ fun LumenTabletFrame(
                     onQuickOpen = onQuickOpen,
                     onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
                     actions = actions,
+                    trailing = { if (place is Place.Folder) libraryBar.actions?.invoke() },
                 )
             },
             // Scaffold measures this row, including scaled text and system insets, before
@@ -420,7 +424,7 @@ fun LumenTabletFrame(
             modifier = modifier,
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy) {
+                CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy, LocalLibraryBar provides libraryBar) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
                         LumenPredictiveBackPane(
