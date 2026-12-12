@@ -50,6 +50,11 @@ final class LumenExistingLibraryUITests: XCTestCase {
             _ = element("editor.canvas")
         }
         XCTAssertEqual(element("editor.title").label, title)
+        element("editor.more").tap()
+        XCTAssertTrue(element("editor.newTab").isHittable)
+        element("editor.library").tap()
+        element("workspace.pill").tap()
+        XCTAssertEqual(element("editor.title").label, title)
     }
 
     func testCrashPromptKeepsTheOpenDraftAvailable() throws {
