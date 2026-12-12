@@ -136,6 +136,33 @@ final class LumenMathShotsUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureLiveAnswerAndCard() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-lumen.math", "-lumen.notebook", "-demo.liveMath", "-ui.theme", theme]
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneTabs.tab(app, "Notes").tap()
+            let all = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 5))
+            all.tap()
+        }
+        let notebook = app.buttons.matching(identifier: "library.notebook")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Live math")).firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20))
+        notebook.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.mathMode"].firstMatch.waitForExistence(timeout: 20))
+        let answer = app.descendants(matching: .any).matching(identifier: "livemath.answer")
+            .matching(NSPredicate(format: "label ENDSWITH '11' OR label ENDSWITH '١١'")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 60), "Handwriting recognition did not solve the demo line")
+        try capture("live", app)
+        answer.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["livemath.card"].firstMatch.waitForExistence(timeout: 5))
+        try capture("live-card", app)
+    }
+
+    @MainActor
     func testCaptureMath() throws {
         let app = try LumenMath.openFormula(language: language, extra: ["-ui.theme", theme])
         let field = LumenMath.field(app)

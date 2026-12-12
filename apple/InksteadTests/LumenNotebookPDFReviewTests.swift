@@ -9,6 +9,19 @@ import InkDesign
 /// at its edge (the screen's, in Arabic too), where the tray starts, and the tray's glyphs on its dark glass.
 @MainActor
 final class LumenNotebookPDFReviewTests: XCTestCase {
+    func testCounterKeepsClearOfBothEndsOfTheTray() {
+        XCTAssertTrue(LumenTrayLayout.counterFits(width: 800, tray: 600, counter: 76))
+        XCTAssertFalse(LumenTrayLayout.counterFits(width: 720, tray: 600, counter: 76))
+        XCTAssertFalse(LumenTrayLayout.counterFits(width: 800, tray: 0, counter: 76))
+    }
+
+    func testZoomStepsStayWithinTheCanvasLimits() {
+        let limits: ClosedRange<CGFloat> = 0.25...4
+        XCTAssertEqual(LumenWhiteboardZoom.scale(0.10, limits: limits), 0.25)
+        XCTAssertEqual(LumenWhiteboardZoom.scale(1.25, limits: limits), 1.25)
+        XCTAssertEqual(LumenWhiteboardZoom.scale(5, limits: limits), 4)
+    }
+
     // MARK: Pen names (must-fix 4)
 
     func testABuiltInPenShowsItsNameInTheAppsLanguage() {

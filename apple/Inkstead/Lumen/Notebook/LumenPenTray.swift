@@ -152,6 +152,8 @@ struct LumenPenTray: View {
 
     @Environment(\.inkEInk) private var eink
 
+    @Environment(\.inkColors) private var colors
+
     private var vertical: Bool { tray.dock.isVertical }
 
     var body: some View {
@@ -163,6 +165,8 @@ struct LumenPenTray: View {
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)
+        // Paper stays light in dark mode. Keep the idle tools on their own surface.
+        .background(colors.surfaceRaised, in: shape)
         .lumenGlass(in: shape, interactive: false)
         .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
                 y: tray.isDragging ? 16 : 10)
