@@ -49,6 +49,12 @@ struct LumenToolRow: View {
     private var current: String { InkColor.opaque(model.styles[pen]?.color ?? "#1B2547") }
     private var highlighter: Bool { pen == .highlighter }
 
+    // The tablet row has 17 targets, including the grip and fold button.
+    // 17 × 44 plus two 7 pt separators fills the 762 pt board exactly.
+    static func endPadding(compact: Bool, vertical: Bool) -> CGFloat {
+        vertical ? (compact ? 10 : 12) : (compact ? 3 : 0)
+    }
+
     static func defaults(compact: Bool) -> [String] {
         compact ? ["fountain", "ballpoint", "highlighter", "eraser", "lasso"]
                 : ["fountain", "ballpoint", "pencil", "highlighter", "eraser", "lasso", "ruler"]
@@ -86,9 +92,10 @@ struct LumenToolRow: View {
     }
 
     var body: some View {
+        let _ = EditorBodies.ran(.toolRow)
         let thickness: CGFloat = compact ? 62 : 68
         let length: CGFloat = compact ? (vertical ? 388 : 376) : (vertical ? 668 : 762)
-        let inset: CGFloat = vertical ? (compact ? 20 : 24) : (compact ? 8 : 16)
+        let inset = Self.endPadding(compact: compact, vertical: vertical) * 2
         ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
             let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
             layout {
@@ -172,7 +179,7 @@ struct LumenToolRow: View {
     private var separator: some View {
         Rectangle().fill(colors.outlineStrong)
             .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
-            .padding(vertical ? .vertical : .horizontal, compact ? 4 : 6)
+            .padding(vertical ? .vertical : .horizontal, compact ? 4 : (vertical ? 6 : 3))
             .accessibilityHidden(true)
     }
 

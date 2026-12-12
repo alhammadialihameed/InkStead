@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// The fan is drawn above the scroll view so neither its clip nor the glass
+/// The fan is drawn above the scroll view so neither its clip nor the tray
 /// crops a tool. All positions are in the same physical space as the grip.
 struct LumenFanLayout {
     let area: CGSize

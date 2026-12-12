@@ -139,7 +139,7 @@ struct NotebookEditorView: View {
     /// own flag too (LumenFlags.whiteboard, A16), so the board's tray is the notebook's, at the same place.
     private var lumen: Bool { LumenFlags.shared.notebook || lumenWhiteboard }
 
-    /// The whiteboard page's Lumen chrome (LumenFlags.whiteboard): the glass minimap, the zoom pill, the empty board.
+    /// The whiteboard page's Lumen chrome (LumenFlags.whiteboard): the minimap, the zoom pill, the empty board.
     private var lumenWhiteboard: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
 
     /// The page area's width, for the whiteboard's zoom.
@@ -1036,7 +1036,7 @@ private struct EditorTitleBar: View {
     let onFind: () -> Void
     let onNotebookSettings: () -> Void
     /// Lumen (LumenFlags.notebook): the bar 52 pt on an iPad and 48 on an iPhone, the title in its pill and the
-    /// buttons in a glass group, and the Inspector button. Off, the bar is as it was.
+    /// buttons in an action group, and the Inspector button. Off, the bar is as it was.
     var lumen = false
     var pagePillVisible = false
     var inspectorOpen = false
@@ -1699,28 +1699,25 @@ private struct EditorTitleBar: View {
     }
 }
 
-/// A 44 pt title bar button with an optional pressed state.
-/// Lumen's bar group (kit `titlePill`, `glassGroup`): the controls of one group on a glass capsule, 44 pt high
-/// inside the bar. Controls only; the solid token where glass gives way. Off: the group as it was.
+/// Keep the floating groups above the canvas without sampling the page behind them.
 private struct LumenBarGroup: ViewModifier {
     let isOn: Bool
     var compact = false
 
     func body(content: Content) -> some View {
         if isOn {
-            LumenGlassGroup {
-                content
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .padding(.horizontal, compact ? 2 : 4)
-                    .frame(minHeight: compact ? 48 : 52)
-                    .lumenGlass(in: Capsule(), interactive: false)
-            }
+            content
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, compact ? 2 : 4)
+                .frame(minHeight: compact ? 48 : 52)
+                .modifier(LumenWritingSurface(shape: Capsule()))
         } else {
             content
         }
     }
 }
 
+/// A 44 pt title bar button with an optional pressed state.
 private struct BarButton<Label: View>: View {
     let label: Text
     let id: String

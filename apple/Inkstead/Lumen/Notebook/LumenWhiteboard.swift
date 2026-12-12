@@ -3,7 +3,7 @@
 import SwiftUI
 
 // The whiteboard page in Lumen (LumenFlags.whiteboard, A16; board ink/whiteboard.js): the notebook's Lumen chrome
-// around it (title pill, glass groups, the draggable pen tray at the core's place), and on the board itself the glass
+// around it (title pill, action groups, the draggable pen tray at the core's place), and on the board itself the
 // minimap, the zoom pill and the empty board. Only the chrome is new: the canvas, its touch arbiter and the strokes
 // are the notebook's own, and only what the app already does is offered (the minimap, Fit, pinch to zoom).
 
@@ -150,10 +150,7 @@ struct LumenWhiteboardZoomPill: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 4)
         .frame(minHeight: height)
-        // The raised surface under the glass: the dark theme keeps the board's page light, and the glass alone took
-        // that white, so the label in the dark theme's light text was lost on it.
-        .background(colors.surfaceRaised, in: Capsule())
-        .lumenGlass(in: Capsule(), interactive: false)
+        .modifier(LumenWritingSurface(shape: Capsule()))
     }
 }
 

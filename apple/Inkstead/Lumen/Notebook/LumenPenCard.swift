@@ -11,6 +11,12 @@ struct LumenPenCard: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var type
     @State private var pressure = PenPressure.choice
+    @State private var previewPath = Path()
+
+    private struct PreviewKey: Equatable {
+        let style: InkStyle
+        let pressure: PressureCurveChoice?
+    }
 
     private var pen: InkTool { model.tool.pen ?? model.lastPen }
     private var style: InkStyle { model.styles[pen] ?? model.activeStyleValue }
@@ -19,6 +25,7 @@ struct LumenPenCard: View {
     private var widths: [Double] { broad ? Array(pen.quickWidthsMM.prefix(4)) : [0.3, 0.5, 0.7, 1] }
 
     var body: some View {
+        let _ = EditorBodies.ran(.penCard)
         Group {
             if tray.fullPenBox {
                 PenBoxView(model: model, asPanel: !compact, lumen: true)
@@ -30,6 +37,7 @@ struct LumenPenCard: View {
                                 Text("Pens and tools").font(.headline)
                                 Spacer()
                                 InkButton(CanvasL10n.tr("Done"), variant: .quiet) { model.showsPenBox = false }
+                                    .accessibilityIdentifier("penBox.done")
                             }
                         }
                         header
@@ -72,6 +80,21 @@ struct LumenPenCard: View {
     }
 
     private var preview: some View {
+        previewPath
+            .fill(InkColor(hex: style.color)?.color ?? colors.onSurface)
+            .frame(width: 320 * 54 / 68, height: 54)
+            .frame(maxWidth: .infinity)
+            .background(colors.page, in: RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .accessibilityHidden(true)
+            .onChange(of: PreviewKey(style: style, pressure: pressure), initial: true) { _, key in
+                previewPath = sample(for: key.style)
+            }
+    }
+
+    /// Recompute only when the pen changes, never during layout or a canvas update.
+    private func sample(for style: InkStyle) -> Path {
+        EditorBodies.ran(.penPreview)
         let points = (0...40).map { i -> InkSample in
             let phase = Float(i) / 40
             return InkSample(x: 14 + Float(i) * 7.2, y: 34 + sin(phase * .pi * 2.2) * 15,
@@ -81,12 +104,6 @@ struct LumenPenCard: View {
         let outline = model.canvasOutline(style: style, points: points)
         return Path(InkGeometry.path(outline: outline))
             .applying(CGAffineTransform(scaleX: 54 / 68, y: 54 / 68))
-            .fill(InkColor(hex: style.color)?.color ?? colors.onSurface)
-            .frame(width: 320 * 54 / 68, height: 54)
-            .frame(maxWidth: .infinity)
-            .background(colors.page, in: RoundedRectangle(cornerRadius: 14))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .accessibilityHidden(true)
     }
 
     private var widthControls: some View {

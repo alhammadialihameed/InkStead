@@ -32,6 +32,7 @@ struct PenBoxView: View {
 
     var body: some View {
         if inInspector {
+            let _ = EditorBodies.ran(.penPanel)
             content
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("penBox")

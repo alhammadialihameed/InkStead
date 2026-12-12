@@ -111,7 +111,7 @@ struct LumenPageNavigation: View {
         }
         .foregroundStyle(colors.onSurface)
         .padding(4)
-        .lumenGlass(in: Capsule(), interactive: false)
+        .modifier(LumenWritingSurface(shape: Capsule()))
     }
 
     private func step(_ index: Int, symbol: String, label: Text) -> some View {

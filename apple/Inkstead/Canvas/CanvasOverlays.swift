@@ -12,7 +12,7 @@ import SwiftUI
 /// a right-to-left layout.
 struct MinimapView: View {
     let model: NotebookEditorModel
-    /// Lumen (LumenFlags.whiteboard): the map on glass with its own padding and the view's box filled in the tint;
+    /// Lumen (LumenFlags.whiteboard): the map with its own padding and the view's box filled in the tint;
     /// Fit moves to the zoom pill.
     var lumen = false
 
@@ -53,7 +53,7 @@ struct MinimapView: View {
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the minimap's frame, a picture
-            // Lumen: on its own glass card, 8 from its edge (board `wb-map`).
+            // Lumen: on its own card, 8 from its edge (board `wb-map`).
             .padding(lumen ? 8 : 0)
             .modifier(LumenMinimapCard(isOn: lumen))
             .contentShape(Rectangle())
@@ -131,13 +131,13 @@ struct MinimapView: View {
     }
 }
 
-/// The Lumen minimap's glass card; without the flag nothing changes.
+/// The Lumen minimap uses a stationary surface over the moving board.
 private struct LumenMinimapCard: ViewModifier {
     let isOn: Bool
 
     func body(content: Content) -> some View {
         if isOn {
-            content.lumenGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
+            content.modifier(LumenWritingSurface(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         } else {
             content
         }

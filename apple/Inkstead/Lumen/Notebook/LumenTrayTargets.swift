@@ -57,3 +57,19 @@ struct LumenInkDot: View {
             .contentShape(Rectangle())
     }
 }
+
+/// A moving page must not be sampled as a backdrop on every frame. Keep the
+/// raised surface and its shadow on the fixed shape, separate from the tools.
+struct LumenWritingSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        content.background {
+            shape.fill(TrayDockTokens.fill(colors))
+                .lumenCardShadow(in: shape)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}

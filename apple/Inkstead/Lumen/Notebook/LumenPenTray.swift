@@ -29,7 +29,6 @@ struct LumenTrayLayer: View {
     }
 
     @Environment(\.layoutDirection) private var appDirection
-    @Environment(\.inkColors) private var colors
     @State private var cardSize: CGSize = .zero
 
     private var margin: CGFloat { LumenTrayLayout.margin(compact: isCompact) }
@@ -132,8 +131,7 @@ struct LumenTrayLayer: View {
     }
 }
 
-/// The tray itself (board pen.js `tray`): the grip, then the tools and colors, on Liquid Glass (the solid token with
-/// its edge on iOS 18, with Reduce Transparency, Increase Contrast and in e-ink mode), with a shadow except in e-ink.
+/// The grip, tools and colors share one stationary surface above the paper.
 struct LumenPenTray: View {
     @Bindable var model: NotebookEditorModel
     let tray: LumenTrayState
@@ -141,10 +139,6 @@ struct LumenPenTray: View {
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
-
-    @Environment(\.inkEInk) private var eink
-
-    @Environment(\.inkColors) private var colors
 
     private var vertical: Bool { tray.dock.isVertical }
 
@@ -155,11 +149,9 @@ struct LumenPenTray: View {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
             content
         }
-        .padding(vertical ? .vertical : .horizontal, vertical ? (isCompact ? 10 : 12) : (isCompact ? 4 : 8))
+        .padding(vertical ? .vertical : .horizontal, LumenToolRow.endPadding(compact: isCompact, vertical: vertical))
         .clipShape(shape)
-        .lumenGlass(in: shape, interactive: false)
-        .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
-                y: tray.isDragging ? 16 : 10)
+        .modifier(LumenWritingSurface(shape: shape))
         .scaleEffect(tray.isDragging ? 1.03 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Pen tray")))
@@ -258,7 +250,6 @@ struct LumenTrayGrip: View {
         guard InkMotion.lumenMode == .full else { return nil }
         let target = LumenTrayLayout.centre(
             of: LumenTraySnap.landing(centre: finger, area: area, tray: tray.traySize), area: area, tray: tray.traySize, margin: margin)
-        let distance = hypot(target.x - from.x, target.y - from.y)
         let spring = Tokens.Motion.springStandard
         let stiffness = pow(2 * .pi / spring.response, 2)
         let damping = 4 * .pi * spring.dampingFraction / spring.response
@@ -277,7 +268,7 @@ struct LumenTrayGrip: View {
     }
 }
 
-/// The folded tray (board pen.js `trayMini`): the active tool alone on glass, at the same dock. A tap brings the tray
+/// The folded tray (board pen.js `trayMini`): the active tool alone, at the same dock. A tap brings the tray
 /// back.
 struct LumenTrayMini: View {
     let model: NotebookEditorModel
@@ -285,7 +276,6 @@ struct LumenTrayMini: View {
     let compact: Bool
     let action: () -> Void
 
-    @Environment(\.inkEInk) private var eink
     var body: some View {
         let length: CGFloat = compact ? 58 : 64
         let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
@@ -302,8 +292,7 @@ struct LumenTrayMini: View {
             .contentShape(shape)
         }
         .clipShape(shape)
-        .lumenGlass(in: shape)
-        .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
+        .modifier(LumenWritingSurface(shape: shape))
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")
     }

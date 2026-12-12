@@ -22,7 +22,6 @@ struct LumenPDFTrayLayer: View {
     }
 
     @Environment(\.layoutDirection) private var appDirection
-    @Environment(\.inkColors) private var colors
 
     private var margin: CGFloat { LumenTrayLayout.margin(compact: isCompact) }
 
@@ -73,10 +72,9 @@ struct LumenPDFTrayLayer: View {
         return LumenTrayLayout.clearing(covered, centre: docked, tray: tray.traySize, area: area, margin: margin)
     }
 
-
 }
 
-/// The PDF's tray on glass with the grip, as the notebook's (LumenPenTray): a row at the top, the bottom or
+/// The PDF's tray with the grip, as the notebook's (LumenPenTray): a row at the top, the bottom or
 /// floating, a rail on a side.
 struct LumenPDFTray: View {
     @Bindable var model: PDFReaderModel
@@ -85,8 +83,6 @@ struct LumenPDFTray: View {
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
-
-    @Environment(\.inkEInk) private var eink
 
     private var vertical: Bool { tray.dock.isVertical }
 
@@ -99,9 +95,7 @@ struct LumenPDFTray: View {
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)
-        .lumenGlass(in: shape, interactive: false)
-        .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
-                y: tray.isDragging ? 16 : 10)
+        .modifier(LumenWritingSurface(shape: shape))
         .scaleEffect(tray.isDragging ? 1.03 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Pen tray")))
@@ -110,7 +104,7 @@ struct LumenPDFTray: View {
     }
 }
 
-/// The folded PDF tray: the pen on glass at the same dock; a tap brings the tray back.
+/// The folded PDF tray: the pen at the same dock; a tap brings the tray back.
 struct LumenPDFTrayMini: View {
     let model: PDFReaderModel
     let dock: LumenTrayDock
@@ -127,7 +121,6 @@ struct LumenPDFTrayMini: View {
 
     let action: () -> Void
 
-    @Environment(\.inkEInk) private var eink
     var body: some View {
         let length: CGFloat = compact ? 58 : 64
         let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
@@ -139,8 +132,7 @@ struct LumenPDFTrayMini: View {
                 .contentShape(shape)
         }
         .clipShape(shape)
-        .lumenGlass(in: shape)
-        .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
+        .modifier(LumenWritingSurface(shape: shape))
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")
     }
