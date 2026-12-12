@@ -8,6 +8,13 @@ import XCTest
 /// reading type only with the flag, the struck words of a checked task, the strike's time, and its own strings.
 @MainActor
 final class LumenMarkdownTests: XCTestCase {
+    func testPanelHeaderReservesASeparateCloseRowAtAccessibilitySizes() {
+        XCTAssertFalse(NoteInfoPanel.stacksPanelHeader(lumen: false, size: .accessibility5))
+        XCTAssertFalse(NoteInfoPanel.stacksPanelHeader(lumen: true, size: .xxxLarge))
+        XCTAssertTrue(NoteInfoPanel.stacksPanelHeader(lumen: true, size: .accessibility1))
+        XCTAssertTrue(NoteInfoPanel.stacksPanelHeader(lumen: true, size: .accessibility5))
+    }
+
     private let suiteName = "LumenMarkdownTests"
 
     override func tearDown() {

@@ -9,6 +9,13 @@ import XCTest
 /// action they show is a closure of the classic page or the same `store` call it makes.
 @MainActor
 final class LumenSyncTests: XCTestCase {
+    func testHealthyGradientFollowsGlowVisibility() {
+        for mask in 0..<16 {
+            XCTAssertEqual(LumenSyncRow.showsGradient(healthy: mask & 1 != 0, increasedContrast: mask & 2 != 0,
+                                                       differentiate: mask & 4 != 0, eink: mask & 8 != 0), mask == 1)
+        }
+    }
+
     private let suiteName = "LumenSyncTests"
 
     override func tearDown() {

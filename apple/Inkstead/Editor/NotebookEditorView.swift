@@ -179,6 +179,16 @@ struct NotebookEditorView: View {
             model.reloadRecordings()
             model.refreshAudioMarks()
             model.playPendingLink()
+            if LumenVoice.isOn, let store, let target = store.lumenRecording,
+               target.owner == model.notebookPath, target.access == LumenAccess(store) {
+                store.lumenRecording = nil
+                if let recording = model.audio.recordings.first(where: { $0.id == target.id }) {
+                    model.select(recording)
+                    model.openAudioPanel()
+                } else {
+                    store.errorMessage = AudioL10n.tr("This recording is no longer in the notebook.")
+                }
+            }
             model.sayScanReading()
         }
         // A scan saved into this notebook was read for search (flow 10).

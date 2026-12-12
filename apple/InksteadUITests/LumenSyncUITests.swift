@@ -7,6 +7,19 @@ import XCTest
 /// routes this build has (Same Wi-Fi first, no hosted service while it isn't running), and the ways to join, with the
 /// same identifiers as before.
 final class LumenSyncUITests: XCTestCase {
+    @MainActor
+    func testHighContrastKeepsTheSyncStatus() throws {
+        let app = LumenSyncSteps.launch(extra: ["-a11y.contrast", "on"])
+        LumenSyncSteps.turnOnSameWiFi(app)
+        defer { LumenSyncSteps.turnOff(app) }
+        let status = app.staticTexts["sync.status.headline"].firstMatch
+        XCTAssertFalse(status.label.isEmpty)
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir)
+                .appendingPathComponent("sync-high-contrast.png"))
+        }
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }

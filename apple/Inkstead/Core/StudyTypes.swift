@@ -129,6 +129,7 @@ struct StudyStatsInfo: Hashable {
     var months: [String] = []
     var retention: [Float?] = []
     var retentionPeriod: Float?
+    var reviewsPeriod = 0
     var targetRetention: Float = 90
     var forecast: [Int] = []
     var stability: [Int] = []

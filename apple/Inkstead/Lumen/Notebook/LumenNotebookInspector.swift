@@ -17,6 +17,12 @@ enum LumenInspectorTab: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+enum InspectorPageAction: String {
+    case paper, addPage, overview
+
+    func enabled(readOnly: Bool) -> Bool { self == .overview || !readOnly }
+}
+
 /// The notebook inspector (board pen.js `inspector`), behind `LumenFlags.notebook`: Pen, Page and Info in one place.
 /// On an iPad a 340 pt panel at the right of the page, 28 pt corners; on an iPhone a large sheet with Done. It shows
 /// what the pen box, the page panel and Notebook info already show, through the same calls.
@@ -61,11 +67,10 @@ struct LumenNotebookInspector: View {
                 .accessibilityIdentifier("inspector.bookmark")
             }
             VStack(spacing: Tokens.Spacing.s2) {
-                action(LumenNotebookStrings.tr("Change paper…"), symbol: "doc.richtext", id: "inspector.paper", run: onChangePaper)
-                action(LumenNotebookStrings.tr("Add page"), symbol: "plus.square", id: "inspector.addPage", run: onAddPage)
-                action(LumenNotebookStrings.tr("Page overview"), symbol: "square.grid.2x2", id: "inspector.overview", run: onOverview)
+                action(LumenNotebookStrings.tr("Change paper…"), symbol: "doc.richtext", id: .paper, run: onChangePaper)
+                action(LumenNotebookStrings.tr("Add page"), symbol: "plus.square", id: .addPage, run: onAddPage)
+                action(LumenNotebookStrings.tr("Page overview"), symbol: "square.grid.2x2", id: .overview, run: onOverview)
             }
-            .disabled(model.isReadOnly)
         }
         .padding(Tokens.Spacing.s4)
     }
@@ -80,12 +85,13 @@ struct LumenNotebookInspector: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func action(_ title: String, symbol: String, id: String, run: @escaping () -> Void) -> some View {
+    private func action(_ title: String, symbol: String, id: InspectorPageAction, run: @escaping () -> Void) -> some View {
         InkButton(variant: .secondary, action: run) {
             Label(title, systemImage: symbol)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         }
-        .accessibilityIdentifier(id)
+        .disabled(!id.enabled(readOnly: model.isReadOnly))
+        .accessibilityIdentifier("inspector.\(id.rawValue)")
     }
 }
 

@@ -436,12 +436,14 @@ private struct PageGrid: View {
 
     private var chapter: DocOutlineItem? { model.chapter(forPage: model.currentPage) }
 
-    private func pages(_ annotated: Set<Int>) -> [Int] {
+    private func pages(_ annotated: LumenPageMarks) -> [ReaderPageEntry] {
         switch filter {
-        case .all: Array(0..<model.pageCount)
-        case .annotated: LumenFlags.shared.pdf ? annotated.sorted() : (0..<model.pageCount).filter(hasNotes)
-        case .bookmarked: model.bookmarkedPages.sorted()
-        case .chapter: chapter.map { Array(model.pages(of: $0)) } ?? Array(0..<model.pageCount)
+        case .all: return model.pageEntries
+        case .annotated:
+            if LumenFlags.shared.pdf { return LumenPageFilter.annotated.entries(in: model, annotated: annotated) }
+            return (0..<model.pageCount).filter(hasNotes).map(ReaderPageEntry.pdf)
+        case .bookmarked: return model.bookmarkedPages.sorted().map(ReaderPageEntry.pdf)
+        case .chapter: return (chapter.map { Array(model.pages(of: $0)) } ?? Array(0..<model.pageCount)).map(ReaderPageEntry.pdf)
         }
     }
 
@@ -476,13 +478,13 @@ private struct PageGrid: View {
         }
     }
 
-    private func pageGrid(_ pages: [Int]) -> some View {
+    private func pageGrid(_ pages: [ReaderPageEntry]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
                     if filter == .all {
                         // In reading order, with the pages inserted after a page (Nav A2), under their chapter.
-                        let groups = ReaderPanels.chapterGroups(model.pageEntries) { page in
+                        let groups = ReaderPanels.chapterGroups(pages) { page in
                             model.chapter(forPage: page).map { PDFReaderModel.chapterHeading($0.title) }
                         }
                         ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
@@ -501,8 +503,11 @@ private struct PageGrid: View {
                             }
                         }
                     } else {
-                        ForEach(pages, id: \.self) { index in
-                            thumbnail(index)
+                        ForEach(pages) { entry in
+                            switch entry {
+                            case .pdf(let index): thumbnail(index)
+                            case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
+                            }
                         }
                     }
                 }

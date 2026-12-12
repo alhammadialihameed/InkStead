@@ -79,6 +79,7 @@ import kotlin.math.hypot
 class InkSurfaceView(
     context: Context,
     private val settings: InputSettings,
+    fullBleed: Boolean = false,
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
     /** Device settings the view needs; kept by the editor screen. */
@@ -140,6 +141,9 @@ class InkSurfaceView(
     private var controller: EditorController? = null
     private var colors: CanvasColors = CanvasColors(0xFFE9EEEE.toInt(), -1, 0x14000000, 0xFFDCE6E8.toInt(), 0xFF00687A.toInt(), 0xFF00687A.toInt(), -1)
     private val density = resources.displayMetrics.density
+    // Fit, zoom and pan must all use the same viewport. Keep the bottom writing space.
+    private val sideMarginPx = if (fullBleed) 0f else SIDE_MARGIN_DP * density
+    private val topMarginPx = if (fullBleed) 0f else TOP_MARGIN_DP * density
 
     /** The live page's turn (PAG-28): every transform of the live page carries it. */
     private var liveTurn: org.inkstead.app.ink.PageTurn? = null
@@ -419,7 +423,7 @@ class InkSurfaceView(
     fun fitToWidth() {
         val page = controller?.scene?.summary ?: return
         if (width == 0) return
-        transform = ViewTransform.fitWidth(width.toFloat(), page.turn.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+        transform = ViewTransform.fitWidth(width.toFloat(), page.turn.width, sideMarginPx, topMarginPx)
         fitScale = transform.scale
         rebuildDry(force = true)
     }
@@ -975,7 +979,7 @@ class InkSurfaceView(
             fittedFor = fitKey
             val kept = keepTransformFor == page.id
             keepTransformFor = null
-            val widthFit = ViewTransform.fitWidth(width.toFloat(), page.turn.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+            val widthFit = ViewTransform.fitWidth(width.toFloat(), page.turn.width, sideMarginPx, topMarginPx)
             transform = when {
                 // Made live by the page flow: the page stays where it is on screen.
                 kept -> transform
@@ -2176,9 +2180,9 @@ class InkSurfaceView(
     private fun rowFit(page: PageSummary): ViewTransform {
         val w = flowPages.maxOfOrNull { it.turn.width } ?: page.turn.width
         val h = flowPages.maxOfOrNull { it.turn.height } ?: page.turn.height
-        val top = TOP_MARGIN_DP * density
+        val top = topMarginPx
         val bottom = BOTTOM_MARGIN_DP * density
-        val scale = ViewTransform.fitPage(width.toFloat(), height.toFloat(), w, h, SIDE_MARGIN_DP * density, top, bottom).scale
+        val scale = ViewTransform.fitPage(width.toFloat(), height.toFloat(), w, h, sideMarginPx, top, bottom).scale
         return ViewTransform(scale, (width - page.turn.width * scale) / 2, top + (height - top - bottom - page.turn.height * scale) / 2)
     }
 
@@ -2186,8 +2190,8 @@ class InkSurfaceView(
     private fun clampFlow(t: ViewTransform, f: NotebookPageFlow): ViewTransform {
         val s = t.scale
         val v = flowView(t)
-        val side = SIDE_MARGIN_DP * density
-        val top = TOP_MARGIN_DP * density
+        val side = sideMarginPx
+        val top = topMarginPx
         val bottom = BOTTOM_MARGIN_DP * density
         val c = if (f.isRow) {
             val narrowest = f.slots.minOfOrNull { it.width } ?: 0f
@@ -2488,7 +2492,7 @@ class InkSurfaceView(
             val quickSwipe = gestureMoved && gestureMaxFingers == 1 &&
                 SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS
             val pageSummary = controller?.scene?.summary
-            val topMargin = TOP_MARGIN_DP * density
+            val topMargin = topMarginPx
             val bottomMargin = BOTTOM_MARGIN_DP * density
             val pageH = (pageSummary?.turn?.height ?: 0f) * transform.scale
             val fitsVertically = pageH <= height - topMargin - bottomMargin + 2f
@@ -2686,7 +2690,7 @@ class InkSurfaceView(
             f != null -> clampFlow(t, f)
             else -> t.clamp(
                 width.toFloat(), height.toFloat(), page.turn.width, page.turn.height,
-                side = SIDE_MARGIN_DP * density, top = TOP_MARGIN_DP * density, bottom = BOTTOM_MARGIN_DP * density,
+                side = sideMarginPx, top = topMarginPx, bottom = BOTTOM_MARGIN_DP * density,
             )
         }
         moveDry()

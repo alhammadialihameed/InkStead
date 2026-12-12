@@ -16,6 +16,10 @@ enum LumenImportStrings {
 }
 
 enum LumenImport {
+    static func usesColumns(width: CGFloat, pad: Bool, accessibilitySize: Bool) -> Bool {
+        pad && width >= 680 && !accessibilitySize
+    }
+
     /// Whether Import draws its Lumen look (`LumenFlags.importer`, off by default).
     @MainActor static var isOn: Bool { LumenFlags.shared.importer }
 
@@ -131,6 +135,7 @@ struct LumenImportSourceCard: View {
     let app: ImportApp
     let standing: Bool
     var source: LumenImportSource?
+    var selected = false
 
     private var title: String {
         switch source {
@@ -191,8 +196,8 @@ struct LumenImportSourceCard: View {
         }
         .padding(standing ? 16 : 14)
         .frame(maxWidth: .infinity, minHeight: standing ? 132 : 68, alignment: .topLeading)
-        .background(colors.surfaceRaised, in: shape)
-        .overlay(shape.strokeBorder(colors.outline, lineWidth: 1))
+        .inkSelected(selected, in: shape, unselectedFill: colors.surfaceRaised)
+        .overlay { if !selected { shape.strokeBorder(colors.outline, lineWidth: 1) } }
         .contentShape(shape)
     }
 }

@@ -424,7 +424,7 @@ extension TrashItem {
     init(_ entry: TrashEntry) {
         self.init(
             id: entry.id, name: entry.name, kind: EntryKind(entry.kind), originalParent: entry.originalParent,
-            trashedMs: entry.trashedMs, daysLeft: Int(entry.daysLeft)
+            trashedMs: entry.trashedMs, daysLeft: Int(entry.daysLeft), locked: entry.locked
         )
     }
 }

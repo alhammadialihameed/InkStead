@@ -668,6 +668,52 @@
           }
         }
       }
+    },
+    "No reviews in the last 7 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مراجعات في آخر ٧ أيام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reviews in the last 7 days"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen herhalingen in de afgelopen 7 dagen"
+          }
+        }
+      }
+    },
+    "7 days · Retention %@ · Reviews %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "٧ أيام · التذكّر %@ · المراجعات %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days · Retention %@ · Reviews %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 dagen · Onthouden %@ · Herhalingen %lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -48,7 +48,7 @@ object TaskViews {
         update(last)
     }
 
-    private var last: List<TaskItem> = emptyList()
+    private var last: List<TaskItem>? = null
 
     fun view(name: String?): TaskGroups.SavedView? = name?.let { n -> saved.firstOrNull { it.name == n } }
 
@@ -58,8 +58,13 @@ object TaskViews {
         update(open)
     }
 
-    fun update(all: List<TaskItem>) {
+    fun update(all: List<TaskItem>?) {
         last = all
+        if (all == null) {
+            openCount = null
+            counts = emptyMap()
+            return
+        }
         val open = all.filter { !it.done }
         openCount = open.size
         counts = saved.associate { v -> v.name to open.count { TaskFilters.matches(it, v.filter.copy(includeDone = false), v.sources) } }

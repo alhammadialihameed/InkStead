@@ -127,25 +127,31 @@ impl Assistant {
         self.append_log(&e)
     }
 
-    fn read_log(&self) -> Vec<LogEntry> {
-        let Ok(text) = fs::read_to_string(self.log_path()) else {
-            return Vec::new();
+    fn read_log(&self) -> Result<Vec<LogEntry>, AiError> {
+        let text = match fs::read_to_string(self.log_path()) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(AiError::Library(e.to_string())),
         };
-        text.lines()
+        Ok(text
+            .lines()
             .filter_map(|l| serde_json::from_str::<LogEntry>(l).ok())
-            .collect()
+            .collect())
     }
 
-    /// The entries of the last `log_days` days, newest first.
+    /// The entries of the last `log_days` days, newest first, or none on read error.
     pub fn log_entries(&self) -> Vec<LogEntry> {
+        self.try_log_entries().unwrap_or_default()
+    }
+
+    /// Returns recent entries newest first. A missing log is empty. Malformed
+    /// JSON lines are skipped, but read errors (including invalid UTF-8) propagate.
+    pub fn try_log_entries(&self) -> Result<Vec<LogEntry>, AiError> {
         let cutoff = self.log_cutoff();
-        let mut entries: Vec<LogEntry> = self
-            .read_log()
-            .into_iter()
-            .filter(|e| e.time_ms().is_none_or(|t| t >= cutoff))
-            .collect();
+        let mut entries = self.read_log()?;
+        entries.retain(|e| e.time_ms().is_none_or(|t| t >= cutoff));
         entries.reverse();
-        entries
+        Ok(entries)
     }
 
     /// "Clear log".
@@ -165,7 +171,9 @@ impl Assistant {
     /// Drops entries older than "Keep log for".
     fn prune_log(&self) {
         let cutoff = self.log_cutoff();
-        let entries = self.read_log();
+        let Ok(entries) = self.read_log() else {
+            return;
+        };
         if entries
             .first()
             .and_then(LogEntry::time_ms)

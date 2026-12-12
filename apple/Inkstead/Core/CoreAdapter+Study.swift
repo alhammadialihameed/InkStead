@@ -264,7 +264,7 @@ extension CoreLibraryBackend: StudyBackend {
         return StudyStatsInfo(
             heatmap: ints(x.heatmap), heatmapStart: x.heatmapStart, rightPerDay: ints(x.rightPerDay),
             againPerDay: ints(x.againPerDay), months: x.months, retention: x.retention,
-            retentionPeriod: x.retentionPeriod, targetRetention: x.targetRetention, forecast: ints(x.forecast),
+            retentionPeriod: x.retentionPeriod, reviewsPeriod: Int(x.reviewsPeriod), targetRetention: x.targetRetention, forecast: ints(x.forecast),
             stability: ints(x.stability), difficulty: ints(x.difficulty), ratingsPeriod: Int(x.ratingsPeriod),
             ratingsPerDay: x.ratingsPerDay, msPerCard: Int(x.msPerCard), minutesPerDay: x.minutesPerDay,
             streak: Int(x.streak), bestStreak: Int(x.bestStreak), totalCards: Int(x.totalCards),

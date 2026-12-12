@@ -326,23 +326,35 @@ internal fun TaskShortcuts(
     counts: Map<String, Int>,
     todo: String,
     calendar: String,
+    tasks: List<TaskItem>,
+    today: LocalDate,
+    active: TaskShortcut?,
+    onSelect: (TaskShortcut) -> Unit,
     viewIcon: (String) -> Int,
     onView: (String) -> Unit,
     onTodo: () -> Unit,
     onCalendar: () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val numbers = java.text.NumberFormat.getIntegerInstance(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
     @Composable
-    fun Shortcut(label: String, icon: Int, tag: String, count: Int? = null, action: () -> Unit) {
+    fun Shortcut(
+        label: String, icon: Int, tag: String, count: Int? = null,
+        chosen: Boolean? = null, action: () -> Unit,
+    ) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = action)
+            Modifier.fillMaxWidth()
+                .then(if (chosen == true) Modifier.background(ink.accentContainer).border(1.dp, ink.accent) else Modifier)
+                .then(if (chosen != null) Modifier.semantics { selected = chosen } else Modifier)
+                .clickable(role = Role.Button, onClick = action)
                 .heightIn(min = InkTokens.Size.hitTarget).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink.onSurface)
             Text(label, Modifier.weight(1f), color = ink.onSurface)
-            if (count != null) Text(count.toString(), color = ink.onSurfaceMuted)
+            if (count != null) Text(numbers.format(count), color = ink.onSurfaceMuted)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(20.dp), tint = ink.onSurfaceMuted)
         }
     }
     if (views.isNotEmpty()) {
@@ -357,12 +369,17 @@ internal fun TaskShortcuts(
             }
         }
     }
-    org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.lumen_task_files))
+    org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.lumen_tasks_shortcuts))
     LumenCard(Modifier.fillMaxWidth()) {
         Column {
             Shortcut(isolate(todo), R.drawable.ic_kb_checklist, "taskShortcutTodo", action = onTodo)
             HorizontalDivider(color = ink.outline)
             Shortcut(isolate(calendar), R.drawable.ic_kb_calendar, "taskShortcutCalendar", action = onCalendar)
+            HorizontalDivider(color = ink.outline)
+            val reminders = TaskShortcut.Reminders
+            Shortcut(stringResource(R.string.lumen_tasks_reminders), R.drawable.ic_kb_bell, "taskShortcutReminders",
+                tasks.count(reminders::includes), active == reminders) { onSelect(reminders) }
         }
     }
+    TaskWeek(today, tasks, active, onSelect)
 }

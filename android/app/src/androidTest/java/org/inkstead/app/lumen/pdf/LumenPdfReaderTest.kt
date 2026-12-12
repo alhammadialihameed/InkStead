@@ -214,6 +214,7 @@ class LumenPdfReaderTest {
             R.string.lumen_nb_dock_right to "right",
         ).forEach { (action, name) ->
             dockBy(action)
+            if (name == "bottom") pdfShot("light-en-tray")
             val tray = bounds("lumen.tray")
             val page = bounds("inkSurface")
             assertFalse("the $name tray $tray covers the page $page", tray.overlaps(page))

@@ -216,7 +216,7 @@ enum LumenSlidesSteps {
     @MainActor
     static func launch(language: String = "en", extra: [String] = [], lumen: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh(language: language)
+        app.launchArguments += ["-lumen.fresh", "-demo.seed"] + UITestLaunch.fresh(language: language)
             + ["-markdown.editorMode", "advanced"] + (lumen ? ["-lumen.slides"] : []) + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
@@ -230,7 +230,14 @@ enum LumenSlidesSteps {
         let tile = app.buttons.matching(NSPredicate(format: "identifier == 'library.note' AND label BEGINSWITH %@", note)).firstMatch
         let grid = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
         for _ in 0..<10 where !(tile.waitForExistence(timeout: 2) && tile.isHittable) {
-            if grid.exists { grid.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // The restored editor can cover All notes after the first sidebar tap.
+            // A swipe on that canvas draws a stroke instead of scrolling the grid.
+            let library = app.buttons["workspace.library"].firstMatch
+            if library.exists, library.isHittable {
+                library.tap()
+            } else if grid.exists, grid.isHittable {
+                grid.swipeUp(velocity: .slow)
+            }
         }
         XCTAssertTrue(tile.exists, "\(note) is not in All notes")
         tile.tap()

@@ -314,9 +314,9 @@ struct KnowledgeFileScreen: View {
                             store.open(path: note)
                         }
                     } else if name == "calendar.txt" || path == KnowledgeSettings.shared.calendarPath {
-                        CalendarTxtScreen(library: backend, path: path)
+                        CalendarTxtScreen(library: backend, path: path, initialLine: store.presentedPath == path ? store.requestedTextLine : nil)
                     } else {
-                        TodoTxtScreen(library: backend, path: path)
+                        TodoTxtScreen(library: backend, path: path, initialLine: store.presentedPath == path ? store.requestedTextLine : nil)
                     }
                 }
             }

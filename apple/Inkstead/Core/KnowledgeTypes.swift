@@ -173,6 +173,8 @@ struct TaskEntry: Hashable, Identifiable {
     var contexts: [String]
     /// For notebook tasks, the checkbox object on the page (M4).
     var objectID: String? = nil
+    var stepsDone = 0
+    var stepsTotal = 0
 }
 
 struct TaskQuery: Hashable, Codable {

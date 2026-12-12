@@ -6,6 +6,44 @@ import XCTest
 /// same identifiers, in the title pill and the glass groups; the formatting bar; Note info beside the text or as a
 /// sheet; a checked task says "Task done" with Undo, and Undo takes the check back.
 final class LumenMarkdownUITests: XCTestCase {
+    @MainActor
+    func testLargestPanelTitlesKeepCloseAvailable() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-lumen.markdown", "-UIPreferredContentSizeCategoryName",
+                                                       "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let new = element(app, "library.new")
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        app.buttons["new.note"].firstMatch.tap()
+        let info = app.buttons["markdown.info"].firstMatch
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        info.tap()
+        let close = app.buttons["info.done"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        for title in ["Note info", "Graph"] {
+            if title == "Graph" { app.buttons[title].firstMatch.tap() }
+            let heading = app.staticTexts[title].firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 5))
+            XCTAssertLessThanOrEqual(heading.frame.maxY, close.frame.minY)
+            XCTAssertTrue(close.isHittable)
+            if title == "Graph" {
+                let centre = element(app, "graph.center")
+                let empty = element(app, "graph.empty")
+                XCTAssertTrue(empty.waitForExistence(timeout: 5))
+                XCTAssertTrue(centre.exists)
+                XCTAssertLessThanOrEqual(centre.frame.maxY, empty.frame.minY)
+            }
+            if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+                try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir)
+                    .appendingPathComponent("ipad-ax5-\(title).png"))
+            }
+        }
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+    }
+
     override func setUp() {
         continueAfterFailure = false
     }

@@ -3,4 +3,13 @@
 <resources>
     <string name="lumen_area_ai">AI</string>
     <string name="lumen_ai_made">Made with AI</string>
+    <string name="lumen_ai_assistant">Assistant</string>
+    <string name="lumen_ai_privacy">Privacy</string>
+    <string name="lumen_ai_exclusions">Excluded tags and folders: %1$d</string>
+    <string name="lumen_ai_requests">Review previous requests</string>
+    <string name="lumen_ai_engine">Engine</string>
+    <string name="lumen_ai_here">On this device</string>
+    <string name="lumen_ai_ask">Answers from your notes, with sources</string>
+    <string name="lumen_ai_summary">Get the main points of this note</string>
+    <string name="lumen_ai_views">Explore this note in other formats</string>
 </resources>

@@ -268,12 +268,22 @@ struct LumenSyncCanvas: ViewModifier {
 /// A row of a Lumen sync list: the raised surface, as a card on the grouped canvas.
 struct LumenSyncRow: ViewModifier {
     var healthy = false
+    @Environment(\.inkEInk) private var eink
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
+    static func showsGradient(healthy: Bool, increasedContrast: Bool, differentiate: Bool, eink: Bool) -> Bool {
+        healthy && LumenGlow.isShown(increasedContrast: increasedContrast, differentiateWithoutColor: differentiate, eink: eink)
+    }
+
     @Environment(\.inkColors) private var colors
 
     func body(content: Content) -> some View {
         if LumenSync.isOn {
             content.listRowBackground(colors.surfaceRaised.overlay {
-                if healthy {
+                if Self.showsGradient(healthy: healthy,
+                                      increasedContrast: contrast == .increased || DisplaySettings.shared.increaseContrast,
+                                      differentiate: differentiate, eink: eink) {
                     RadialGradient(colors: [colors.tintSoft, colors.surfaceRaised],
                                    center: .topTrailing, startRadius: 0, endRadius: 300)
                 }

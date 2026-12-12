@@ -86,10 +86,30 @@ final class LumenSettingsUITests: XCTestCase {
     }
 
     @MainActor
+    func testNewsFromAbout() {
+        let app = launch()
+        openGroup(app, "settings.about")
+        let link = app.buttons["about.news"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.staticTexts["about.news.graph"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testHelpFromAbout() {
+        let app = launch()
+        openGroup(app, "settings.about")
+        let link = app.buttons["about.help"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.staticTexts["about.help.mentions"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launch() -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh() + ["-lumen.settings"]
+        app.launchArguments += UITestLaunch.fresh() + ["-lumen.fresh", "-lumen.settings"]
         UITestLaunch.silenceLogs(app)
         app.launch()
         // Settings is in the sidebar in the tablet shell, which can be hidden.
@@ -114,8 +134,9 @@ final class LumenSettingsUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
         for _ in 0..<8 where !(element.exists && element.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // A short swipe starting on General can activate that row instead.
+            let list = app.collectionViews["lumen.settings.list"].firstMatch
+            if list.exists { list.swipeUp() } else { app.swipeUp() }
             _ = element.waitForExistence(timeout: 1)
         }
     }
@@ -152,7 +173,7 @@ final class LumenSettingsShotsUITests: XCTestCase {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh(language: language) + ["-lumen.settings", "-ui.theme", theme]
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-lumen.fresh", "-lumen.settings", "-ui.theme", theme]
         UITestLaunch.silenceLogs(app)
         app.launch()
         let settings = app.buttons["settings.open"].firstMatch
@@ -212,6 +233,30 @@ final class LumenSettingsShotsUITests: XCTestCase {
         sleep(1)
         try capture("search", app)
 
+        app.terminate()
+        app.launch()
+        if !(settings.waitForExistence(timeout: 5) && settings.isHittable) { LibraryTestSteps.showSidebar(app) }
+        if pad { _ = SidebarList.row(app, "settings.open") }
+        settings.tap()
+        open(app, "settings.about")
+        let news = app.buttons["about.news"].firstMatch
+        XCTAssertTrue(news.waitForExistence(timeout: 5))
+        news.tap()
+        XCTAssertTrue(app.staticTexts["about.news.graph"].firstMatch.waitForExistence(timeout: 5))
+        try capture("news", app)
+
+        app.terminate()
+        app.launch()
+        if !(settings.waitForExistence(timeout: 5) && settings.isHittable) { LibraryTestSteps.showSidebar(app) }
+        if pad { _ = SidebarList.row(app, "settings.open") }
+        settings.tap()
+        open(app, "settings.about")
+        let help = app.buttons["about.help"].firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
+        XCTAssertTrue(app.staticTexts["about.help.mentions"].firstMatch.waitForExistence(timeout: 5))
+        try capture("help", app)
+
         // The lock cover: launched with the app lock on, before the automatic prompt.
         app.terminate()
         app.launchArguments += ["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":true}""#,
@@ -226,8 +271,9 @@ final class LumenSettingsShotsUITests: XCTestCase {
     private func open(_ app: XCUIApplication, _ id: String) {
         let group = app.buttons[id].firstMatch
         for _ in 0..<8 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // A short swipe starting on General can activate that row instead.
+            let list = app.collectionViews["lumen.settings.list"].firstMatch
+            if list.exists { list.swipeUp() } else { app.swipeUp() }
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()
@@ -253,6 +299,9 @@ final class LumenSettingsShotsUITests: XCTestCase {
 /// on a phone.
 @MainActor
 func settingsSearchField(_ app: XCUIApplication) -> XCUIElement {
-    let own = app.textFields["settings.search.field"].firstMatch
-    return own.waitForExistence(timeout: 2) ? own : app.searchFields.firstMatch
+    let own = app.descendants(matching: .any)["settings.search.field"].firstMatch
+    if UIDevice.current.userInterfaceIdiom == .pad { return own }
+    return own.waitForExistence(timeout: 2) ? own : app.searchFields.matching(
+        NSPredicate(format: "identifier != 'library.search'")
+    ).firstMatch
 }

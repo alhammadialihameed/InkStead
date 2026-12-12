@@ -83,6 +83,7 @@ struct HighlightedTextEditor: UIViewRepresentable {
     let model: TextFileModel
     let spans: (String) -> [TextLineSpan]
     let colors: Tokens.Color
+    var initialLine: Int? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
@@ -101,6 +102,10 @@ struct HighlightedTextEditor: UIViewRepresentable {
         // The file formats are left to right, whatever the app language (UI-08).
         view.semanticContentAttribute = .forceLeftToRight
         context.coordinator.style(view, spans: spans, colors: colors)
+        if let initialLine, let range = MarkdownText.rangeOfLine(initialLine, in: model.text as NSString) {
+            view.selectedRange = range
+            DispatchQueue.main.async { view.scrollRangeToVisible(range) }
+        }
         return view
     }
 
@@ -271,6 +276,7 @@ enum TodoFile {
 struct TodoTxtScreen: View {
     let library: LibraryBackend
     let path: String
+    var initialLine: Int? = nil
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -302,7 +308,7 @@ struct TodoTxtScreen: View {
             Divider()
             if let model, model.path == activePath {
                 if asText {
-                    HighlightedTextEditor(model: model, spans: { KnowledgeCore.todoSpans($0, today: DayString.today) }, colors: colors)
+                    HighlightedTextEditor(model: model, spans: { KnowledgeCore.todoSpans($0, today: DayString.today) }, colors: colors, initialLine: activePath == path ? initialLine : nil)
                         .id(activePath)
                 } else {
                     list(model)
@@ -321,7 +327,10 @@ struct TodoTxtScreen: View {
             }
         }
         .background(colors.surface)
-        .task(id: activePath) { loadFile() }
+        .task(id: activePath) {
+            if initialLine != nil && activePath == path { asText = true }
+            loadFile()
+        }
         .onDisappear { model?.save() }
         .sheet(isPresented: $choosingFolder) {
             TodoFolderPicker(library: library) { folder in
@@ -506,6 +515,7 @@ private struct TodoFolderPicker: View {
 struct CalendarTxtScreen: View {
     let library: LibraryBackend
     let path: String
+    var initialLine: Int? = nil
 
     enum Mode: String, CaseIterable, Identifiable {
         case list, week, month, text
@@ -566,7 +576,7 @@ struct CalendarTxtScreen: View {
             if let model {
                 switch mode {
                 case .text:
-                    HighlightedTextEditor(model: model, spans: { KnowledgeCore.calendarSpans($0, today: DayString.today) }, colors: colors)
+                    HighlightedTextEditor(model: model, spans: { KnowledgeCore.calendarSpans($0, today: DayString.today) }, colors: colors, initialLine: initialLine)
                 case .list:
                     dayList(days.filter { $0.date >= DayString.today && !$0.items.isEmpty })
                 case .week:
@@ -578,7 +588,10 @@ struct CalendarTxtScreen: View {
         }
         .background(colors.surface)
         .task {
-            if model == nil { model = TextFileModel(library: library, path: path) }
+            if model == nil {
+                if initialLine != nil { mode = .text }
+                model = TextFileModel(library: library, path: path)
+            }
             load()
         }
         .onChange(of: mode) { _, _ in load() }

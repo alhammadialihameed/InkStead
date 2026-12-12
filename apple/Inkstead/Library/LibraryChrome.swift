@@ -9,6 +9,7 @@ import SwiftUI
 /// shell and editor, above their bottom bars.
 private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
+    let importInDetail: Bool
 
     @Environment(\.scenePhase) private var scenePhase
     /// M9: the window this is; each window keeps its own tabs.
@@ -348,7 +349,15 @@ private struct LibraryChrome: ViewModifier {
                     .environment(store)
                     .inkThemed()
             }
-            .importSheet(store)
+            .importSheet(store, inDetail: importInDetail)
+            .sheet(isPresented: $store.showsAIHome) {
+                if let library = store.backend, let service = libraryAI(library),
+                   LumenShellPlaces.showsAIHome(lumen: LumenFlags.shared.ai, state: service.aiState) {
+                    AIHome(service: service, library: library)
+                        .environment(store)
+                        .inkThemed()
+                }
+            }
             // DOC-16 / Flow 13 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
             .sheet(item: $sharedPage, onDismiss: {
                 if let entry = savedShared {
@@ -460,8 +469,8 @@ private struct LibraryChrome: ViewModifier {
 }
 
 extension View {
-    func libraryChrome(_ store: LibraryStore) -> some View {
-        modifier(LibraryChrome(store: store))
+    func libraryChrome(_ store: LibraryStore, importInDetail: Bool = false) -> some View {
+        modifier(LibraryChrome(store: store, importInDetail: importInDetail))
     }
 }
 
