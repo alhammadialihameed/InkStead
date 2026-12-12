@@ -361,6 +361,7 @@ struct ExportSheet: View {
     @State private var options: NotebookExportOptions
     @State private var chosenLayers: Set<String> = []
     @State private var results: [URL]?
+    @State private var makingPDF = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
@@ -594,6 +595,8 @@ struct ExportSheet: View {
                 }
             }
         }
+        .disabled(makingPDF)
+        .interactiveDismissDisabled(makingPDF)
         .lumenExportPresentation(lumen)
         .onAppear {
             syncChosenLayers()
@@ -637,14 +640,30 @@ struct ExportSheet: View {
     @ViewBuilder
     private var lumenActionBar: some View {
         LumenExportBar {
-            if let results, !results.isEmpty {
+            if makingPDF {
+                Text(verbatim: LumenNotebookStrings.tr("Making PDF…"))
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
+                    .accessibilityIdentifier("export.makingPDF")
+                    .task {
+                        // The model flushes edits and finishes the PDF synchronously on the main actor.
+                        // Let the status reach the display before starting that work.
+                        defer { makingPDF = false }
+                        try? await Task.sleep(for: .milliseconds(34))
+                        guard !Task.isCancelled else { return }
+                        export()
+                    }
+            } else if let results, !results.isEmpty {
                 LumenExportResult(urls: results) {
                     ShareLink(items: results) { LumenShareButtonLabel() }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("export.share")
                 }
             } else {
-                InkButton(variant: .primary, action: export) {
+                InkButton(variant: .primary, action: {
+                    if options.format == .pdf { makingPDF = true } else { export() }
+                }) {
                     Text(verbatim: options.format.buttonTitle)
                         .frame(maxWidth: .infinity)
                 }

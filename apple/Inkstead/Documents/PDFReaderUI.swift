@@ -32,6 +32,7 @@ struct PDFReaderView: View {
     /// the note that the file stays a PDF.
     @State private var lumenMode: LumenPDFMode = .read
     @State private var showsInspector = false
+    @State private var paper = ReaderPages.paper
     @State private var inspectorFrame: CGRect?
     @State private var showsWriteNote = false
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
@@ -102,6 +103,7 @@ struct PDFReaderView: View {
 
     private var showsStrip: Bool {
         pageStrip.isEnabled(default: pageStripDefault) && !sidebarVisible && splitNote == nil && !barsHidden
+            && !(lumen && showsInspector && !isNarrow && width < 1100)
     }
 
     private func toggleStrip() {
@@ -127,8 +129,8 @@ struct PDFReaderView: View {
                 .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
-            PDFPageStrip(model: model)
-                .frame(width: 96)
+            PDFPageStrip(model: model, lumen: lumen, paper: paper)
+                .frame(width: lumen ? (width >= 780 ? 306 : 246) : 96)
         }
     }
 
@@ -316,7 +318,7 @@ struct PDFReaderView: View {
         VStack(spacing: 0) {
             DocumentOCRBar(ocr: ocr)
             if isNarrow, showsStrip {
-                PDFPageStrip(model: model, horizontal: true)
+                PDFPageStrip(model: model, horizontal: true, lumen: lumen, paper: paper)
             }
             HStack(spacing: 0) {
                 if !isNarrow, !panelTrails, sidebarVisible || showsStrip {
@@ -1181,7 +1183,7 @@ struct PDFReaderView: View {
     /// While writing: a page of your own after this one (Insert page after).
     private var addPageButton: some View {
         DocBarButton(text: Text(verbatim: LumenPDFStrings.tr("Add a page after this one")), id: "pdf.addPage") {
-            model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage)
+            model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage, paper: paper)
         } content: {
             Image(systemName: "plus.rectangle.portrait")
         }
@@ -1223,7 +1225,7 @@ struct PDFReaderView: View {
     }
 
     private func inspector(isSheet: Bool) -> some View {
-        LumenPDFInspector(model: model, isSheet: isSheet, isWriting: writing,
+        LumenPDFInspector(model: model, paper: $paper, isSheet: isSheet, isWriting: writing,
                           onClose: { withInkAnimation(Tokens.Motion.panel) { showsInspector = false } },
                           onWrite: { setMode(.write) })
     }

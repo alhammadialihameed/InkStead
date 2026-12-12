@@ -228,6 +228,17 @@ final class LumenPDFShotsUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         Thread.sleep(forTimeInterval: 1.5)
         try capture("reading", app)
+        if !LumenPDF.isPhone(app) {
+            let filters = app.descendants(matching: .any)["pdf.pageFilter"].firstMatch
+            XCTAssertTrue(filters.waitForExistence(timeout: 5))
+            let choices = filters.buttons
+            XCTAssertEqual(choices.count, 3)
+            choices.element(boundBy: 1).tap()
+            try capture("annotated", app)
+            choices.element(boundBy: 2).tap()
+            try capture("bookmarked", app)
+            choices.element(boundBy: 0).tap()
+        }
         LumenPDF.annotate(app)
         Thread.sleep(forTimeInterval: 1)
         try capture("annotate-bottom", app)
