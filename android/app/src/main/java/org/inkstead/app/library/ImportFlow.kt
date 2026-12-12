@@ -153,6 +153,8 @@ data class ImportOutcome(
     val skippedPasswordArchives: List<String> = emptyList(),
     /** True when the user stopped the import early. */
     val stopped: Boolean = false,
+    /** Recovered PDF ink stays on a PDF, even for handwriting app exports. */
+    val includesPdf: Boolean = false,
 ) {
     private val notes get() = exchange.sumOf { it.notes }
     private val exchangeNotebooks get() = exchange.sumOf { it.notebooks }
@@ -164,6 +166,7 @@ data class ImportOutcome(
                 notes > 0 && exchangeNotebooks == 0 -> ImportUnit.Notes
                 else -> ImportUnit.Items
             }
+            includesPdf -> ImportUnit.Items
             app.bringsNotebooks || (notebooks.isNotEmpty() && files == 0) -> ImportUnit.Notebooks
             else -> ImportUnit.Items
         }

@@ -102,6 +102,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.importer.ImportAvailability
+import org.inkstead.app.lumen.importer.ImportDestination
+import org.inkstead.app.lumen.importer.ImportService
+import org.inkstead.app.notify.PostNotification
 import org.inkstead.app.lumen.importer.LumenChooseExport
 import org.inkstead.app.lumen.importer.LumenImportHeader
 import org.inkstead.app.lumen.importer.LumenImportProgress
@@ -187,7 +191,7 @@ import org.inkstead.inkdesign.InkSwitch
 enum class ImportStep { Pick, Source, Importing, Report }
 
 /** The file, files or folder picked in step 2. */
-data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String)
+data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String, val partial: Boolean = false)
 
 /** Password prompt shown while importing an encrypted `.zip.age` archive. */
 data class ArchivePasswordPrompt(val fileName: String, val error: String? = null)
@@ -256,8 +260,35 @@ class ImportFlow internal constructor(
     var outcome by mutableStateOf<ImportOutcome?>(null)
         private set
 
-    /** Where Import was pressed; plain files go there. */
-    internal var folder = ""
+    /** The launch folder until the person chooses another destination. */
+    internal var folder by mutableStateOf("")
+    internal suspend fun folders(path: String) = withContext(Dispatchers.IO) {
+        repository.library.listFolder(path, SortOrder.Default).filter { it.kind == ItemKind.Folder }
+    }
+
+    private var lumenRun = false
+    private var selectionJob: Job? = null
+    var pdfChoice by mutableStateOf<String?>(null)
+        private set
+    private var pdfDecision: CompletableDeferred<Boolean?>? = null
+
+    private suspend fun askPdf(name: String): Boolean? = withContext(Dispatchers.Main.immediate) {
+        if (stopping) return@withContext null
+        val answer = CompletableDeferred<Boolean?>()
+        pdfDecision = answer
+        pdfChoice = name
+        syncBanner()
+        answer.await()
+    }
+
+    fun decidePdf(recoverInk: Boolean?) {
+        val answer = pdfDecision
+        pdfChoice = null
+        pdfDecision = null
+        syncBanner()
+        answer?.complete(recoverInk)
+    }
+
     internal var pickDocuments: (Array<String>) -> Unit = {}
     internal var pickFolder: () -> Unit = {}
     internal var onShowFolder: (String) -> Unit = {}
@@ -296,9 +327,10 @@ class ImportFlow internal constructor(
 
     /** True while the import is paused mid-way waiting for a duplicate or password decision. */
     val needsDecision: Boolean
-        get() = duplicatePrompt != null || archivePasswordPrompt != null || officeChoicePrompt != null || duplicatePdfPrompt != null
+        get() = pdfChoice != null || duplicatePrompt != null || archivePasswordPrompt != null || officeChoicePrompt != null || duplicatePdfPrompt != null
 
     suspend fun askOfficeFormat(fileName: String): OfficeImportFormat? = withContext(Dispatchers.Main.immediate) {
+        if (stopping) return@withContext null
         val deferred = CompletableDeferred<OfficeImportFormat?>()
         officeChoiceDeferred = deferred
         officeChoicePrompt = fileName
@@ -315,6 +347,7 @@ class ImportFlow internal constructor(
     }
 
     suspend fun askDuplicatePdf(fileName: String, matchedByContent: Boolean): DuplicatePdfAction? = withContext(Dispatchers.Main.immediate) {
+        if (stopping) return@withContext null
         val deferred = CompletableDeferred<DuplicatePdfAction?>()
         duplicatePdfDeferred = deferred
         duplicatePdfPrompt = fileName to matchedByContent
@@ -341,6 +374,7 @@ class ImportFlow internal constructor(
     }
 
     internal suspend fun requestArchivePassword(fileName: String, error: String? = null): ArchivePasswordDecision {
+        if (stopping) return ArchivePasswordDecision.Cancel
         val deferred = CompletableDeferred<ArchivePasswordDecision>()
         archivePasswordDeferred = deferred
         archivePasswordPrompt = ArchivePasswordPrompt(fileName, error)
@@ -379,6 +413,7 @@ class ImportFlow internal constructor(
     }
 
     internal suspend fun requestDuplicateDecision(name: String, remainingDuplicates: Int): Pair<ImportDuplicateChoice, Boolean> {
+        if (stopping) return ImportDuplicateChoice.Skip to false
         val deferred = CompletableDeferred<Pair<ImportDuplicateChoice, Boolean>>()
         duplicateDeferred = deferred
         duplicatePrompt = ImportDuplicatePrompt(name, remainingDuplicates)
@@ -404,6 +439,8 @@ class ImportFlow internal constructor(
     fun stopImport() {
         if (!running) return
         stopping = true
+        if (readsAccount && lumenRun) oneNote?.cancel()
+        decidePdf(null)
         archivePasswordDeferred?.complete(ArchivePasswordDecision.Cancel)
         archivePasswordDeferred = null
         archivePasswordPrompt = null
@@ -537,6 +574,7 @@ class ImportFlow internal constructor(
             showProgress()
             return
         }
+        selectionJob?.cancel()
         this.folder = folder
         query = ""
         app = null
@@ -548,7 +586,20 @@ class ImportFlow internal constructor(
         syncBanner()
     }
 
+    fun importMore() {
+        if (step != ImportStep.Report) return
+        choices = ImportChoices()
+        arrived.clear()
+        progress = ImportProgress(0, 0)
+        pages = 0
+        readsAccount = false
+        oneNoteFile = false
+        chosenBooks.clear()
+        start(folder)
+    }
+
     fun choose(app: ImportApp) {
+        selectionJob?.cancel()
         this.app = app
         picked = null
         choices = ImportChoices()
@@ -557,6 +608,7 @@ class ImportFlow internal constructor(
     }
 
     fun back() {
+        selectionJob?.cancel()
         picked = null
         step = ImportStep.Pick
     }
@@ -575,12 +627,20 @@ class ImportFlow internal constructor(
         }
     }
 
-    internal fun onPicked(uris: List<Uri>, tree: Boolean) {
+    internal fun onPicked(uris: List<Uri>, tree: Boolean, inspectProvider: Boolean = false) {
         if (uris.isEmpty()) return
         val single = app?.pick == ImportPick.Archive
         val chosen = if (single) uris.take(1) else uris
-        scope.launch {
-            picked = withContext(Dispatchers.IO) { describe(context, chosen, tree) }
+        selectionJob?.cancel()
+        picked = null
+        selectionJob = scope.launch {
+            try {
+                picked = withContext(Dispatchers.IO) { describe(context, chosen, tree, inspectProvider) }
+            } catch (_: java.io.IOException) {
+                snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
+            } catch (_: SecurityException) {
+                snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
+            }
         }
     }
 
@@ -613,7 +673,7 @@ class ImportFlow internal constructor(
         val look = done.lookCount.takeIf { it > 0 }?.let { " " + res.getQuantityString(R.plurals.imp_toast_look, it, it) } ?: ""
         scope.launch {
             val result = snackbar.showSnackbar(head + look, actionLabel = context.getString(R.string.imp_view_report), withDismissAction = true, duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed && !open) {
+            if (result == SnackbarResult.ActionPerformed && !open && outcome === done) {
                 outcome = done
                 step = ImportStep.Report
                 open = true
@@ -621,9 +681,10 @@ class ImportFlow internal constructor(
         }
     }
 
-    fun run() {
+    fun run(lumen: Boolean = false) {
         val app = app ?: return
-        if (step == ImportStep.Importing) return
+        if (step != ImportStep.Source) return
+        lumenRun = lumen
         val session = oneNote
         if (usesAccount(app) && session != null) {
             runOneNote(app, session, oneNoteBooks.map { it.id }.filter { it in chosenBooks })
@@ -638,6 +699,7 @@ class ImportFlow internal constructor(
         progress = ImportProgress(0, 0)
         RunningImport.progress = progress
         syncBanner()
+        if (lumenRun) ImportService.start(context)
         val parent = folder
         val choices = choices
         val options = ImportOptionsBridge.support
@@ -710,6 +772,8 @@ class ImportFlow internal constructor(
         pages = 0
         progress = ImportProgress(0, 0)
         RunningImport.progress = progress
+        syncBanner()
+        if (lumenRun) ImportService.start(context)
         val parent = folder
         val choices = choices
         scope.launch {
@@ -727,6 +791,8 @@ class ImportFlow internal constructor(
             watcher.cancel()
             val last = session.progress()
             if (last.pages > 0) progress = ImportProgress(last.pages, last.pages)
+            val wasStopped = stopping
+            stopping = false
             session.signOut()
             oneNote = null
             repository.changed()
@@ -735,9 +801,14 @@ class ImportFlow internal constructor(
                 .onSuccess { report ->
                     pages = report.notes + report.notebooks
                     withContext(Dispatchers.IO) { runCatching { repository.library.item(report.folder) }.getOrNull() }?.let { arrived += it }
-                    finished(ImportOutcome(app, report.folder, exchange = listOf(report), items = arrived.toList()))
+                    finished(ImportOutcome(app, report.folder, exchange = listOf(report), items = arrived.toList(), stopped = wasStopped))
                 }
                 .onFailure {
+                    if (wasStopped) {
+                        // OneNote stages the entire account export before a single commit.
+                        finished(ImportOutcome(app, parent, stopped = true))
+                        return@onFailure
+                    }
                     android.util.Log.w("Inkstead", "OneNote import failed", it)
                     open = false
                     step = ImportStep.Pick
@@ -759,7 +830,7 @@ class ImportFlow internal constructor(
         }
         val existingSet = ImportDuplicateMatcher.existingSet(existingNames)
         val incomingNames = withContext(Dispatchers.IO) {
-            uris.map { uri -> displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported" }
+            uris.map { uri -> runCatching { displayName(context, uri) }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported" }
         }
         val duplicateState = ImportDuplicateBatchState()
         progress = ImportProgress(0, uris.size)
@@ -791,6 +862,7 @@ class ImportFlow internal constructor(
                         dir.deleteRecursively()
                     }
                 }
+                if (stopping) break
                 if (encryptedZip) {
                     var promptError: String? = null
                     var skipArchive = false
@@ -845,10 +917,10 @@ class ImportFlow internal constructor(
                 }
             }
             var report: NotebookImportReport? = null
-            val rawName = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-            val officeExt = rawName.substringAfterLast('.', "").lowercase()
-            val officeFormat = if (DocFiles.convertsToPdf(rawName) || officeExt == "odt" || officeExt == "rtf") {
-                askOfficeFormat(rawName) ?: continue
+            if (stopping) break
+            val officeExt = incomingName.substringAfterLast('.', "").lowercase()
+            val officeFormat = if (DocFiles.convertsToPdf(incomingName) || officeExt == "odt" || officeExt == "rtf") {
+                askOfficeFormat(incomingName) ?: continue
             } else {
                 OfficeImportFormat.Pdf
             }
@@ -858,8 +930,13 @@ class ImportFlow internal constructor(
                         context, repository, uri, parent, { report = it }, { office += it },
                         choices = choices, pdfExport = app == ImportApp.Noteful || app == ImportApp.StarNote,
                         officeFormat = officeFormat,
+                        onPdfChoice = if (lumenRun) ::askPdf else null,
                         onDuplicatePdf = { fileName, matchedByContent ->
-                            kotlinx.coroutines.runBlocking { askDuplicatePdf(fileName, matchedByContent) }
+                            val answer = askDuplicatePdf(fileName, matchedByContent)
+                            if (lumenRun && (answer == null || answer == DuplicatePdfAction.OpenExisting)) {
+                                throw SkippedImport()
+                            }
+                            answer
                         },
                     )
                 }
@@ -872,7 +949,11 @@ class ImportFlow internal constructor(
                         pages += r.pages
                     } ?: run { files++ }
                 }
-                .onFailure { failed += incomingName }
+                .onFailure {
+                    if (it is SkippedImport) {
+                        if (!stopping) skippedDuplicates += incomingName
+                    } else failed += incomingName
+                }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
         }
@@ -881,6 +962,7 @@ class ImportFlow internal constructor(
             app = app,
             folder = parent,
             notebooks = notebooks,
+            includesPdf = lumenRun && arrived.any { it.kind == ItemKind.File && BackupFiles.isPdf(it.name) },
             items = arrived.toList(),
             files = files,
             failed = failed,
@@ -914,12 +996,12 @@ class ImportFlow internal constructor(
                 }
             }
             one.onSuccess { reports += it }
-                .onFailure { failed += withContext(Dispatchers.IO) { if (uris.size == 1) null else displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
+                .onFailure { failed += withContext(Dispatchers.IO) { if (uris.size == 1) null else runCatching { displayName(context, uri) }.getOrNull() } ?: uri.lastPathSegment.orEmpty() }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
         }
         // Nothing came in at all: the import did not work.
-        if (reports.isEmpty()) throw IllegalStateException("No export could be read")
+        if (reports.isEmpty() && !stopping) throw IllegalStateException("No export could be read")
         val into = reports.singleOrNull()?.folder ?: parent
         return ImportOutcome(app, into, exchange = reports, failed = failed)
     }
@@ -950,6 +1032,7 @@ class ImportFlow internal constructor(
                 val copied = withContext(Dispatchers.IO) { copyDocument(context, uri, dir) }
                 var needsPassword = EncryptedArchiveRules.isEncryptedArchiveName(copied.name) ||
                     withContext(Dispatchers.IO) { ZipEncryptionDetector.isPasswordProtectedZip(copied) }
+                if (stopping) break
                 if (!needsPassword) {
                     val plain = withContext(Dispatchers.IO) {
                         runCatching { support.importArchive(repository.library, copied.absolutePath, parent) }
@@ -1017,8 +1100,8 @@ class ImportFlow internal constructor(
             RunningImport.progress = progress
             if (cancelled || stopping) break
         }
-        if ((cancelled || stopping) && reports.isEmpty() && failed.isEmpty() && skippedPasswordArchives.isEmpty()) return null
-        if (reports.isEmpty() && skippedPasswordArchives.isEmpty()) throw IllegalStateException("No export could be read")
+        if (cancelled && !stopping && reports.isEmpty() && failed.isEmpty() && skippedPasswordArchives.isEmpty()) return null
+        if (!stopping && reports.isEmpty() && skippedPasswordArchives.isEmpty()) throw IllegalStateException("No export could be read")
         val into = reports.singleOrNull()?.folder ?: parent
         return ImportOutcome(
             app = app,
@@ -1042,7 +1125,10 @@ fun rememberImportFlow(
     val context = LocalContext.current
     val flow = remember(repository) { ImportFlows.of(repository, context.applicationContext, snackbar) }
     flow.snackbar = snackbar
-    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> flow.onPicked(uris, tree = false) }
+    val lumen = LocalAppSettings.current?.lumen?.importer == true
+    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        flow.onPicked(uris, tree = false, inspectProvider = lumen)
+    }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) flow.onPicked(listOf(uri), tree = true) }
     flow.pickDocuments = { types -> documents.launch(types) }
     flow.pickFolder = { tree.launch(null) }
@@ -1066,7 +1152,7 @@ private object ImportFlows {
 }
 
 /** The picked files' name (or how many there are) and their size; a folder's name. */
-private fun describe(context: Context, uris: List<Uri>, tree: Boolean): PickedExport {
+private fun describe(context: Context, uris: List<Uri>, tree: Boolean, inspectProvider: Boolean): PickedExport {
     if (tree) {
         val uri = uris.first()
         val doc = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
@@ -1074,7 +1160,16 @@ private fun describe(context: Context, uris: List<Uri>, tree: Boolean): PickedEx
         return PickedExport(uris, true, name, context.getString(R.string.kind_folder))
     }
     var size = 0L
+    var partial = false
     val names = uris.map { uri ->
+        if (inspectProvider && !partial && DocumentsContract.isDocumentUri(context, uri)) {
+            val flags = DocumentsContract.Document.COLUMN_FLAGS
+            partial = runCatching {
+                context.contentResolver.query(uri, arrayOf(flags), null, null, null)?.use {
+                    it.moveToFirst() && (it.getInt(it.getColumnIndexOrThrow(flags)) and DocumentsContract.Document.FLAG_PARTIAL) != 0
+                } == true
+            }.getOrDefault(false)
+        }
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
             if (c.moveToFirst()) {
                 if (!c.isNull(1)) size += c.getLong(1)
@@ -1085,8 +1180,10 @@ private fun describe(context: Context, uris: List<Uri>, tree: Boolean): PickedEx
         } ?: uri.lastPathSegment.orEmpty()
     }
     val label = names.singleOrNull() ?: context.resources.getQuantityString(R.plurals.imp_picked_files, names.size, names.size)
-    return PickedExport(uris, false, label, if (size > 0) formatSize(context, size) else "")
+    return PickedExport(uris, false, label, if (size > 0) formatSize(context, size) else "", partial)
 }
+
+private class SkippedImport : Exception()
 
 /**
  * Copies a picked document to a private temporary file under its own name, then lets the core
@@ -1095,7 +1192,7 @@ private fun describe(context: Context, uris: List<Uri>, tree: Boolean): PickedEx
  * Office files become PDFs with the original next to them (DOC-11); what came of each goes to
  * [onOffice].
  */
-internal fun importUri(
+internal suspend fun importUri(
     context: Context,
     repository: InkRepository,
     uri: Uri,
@@ -1105,7 +1202,8 @@ internal fun importUri(
     choices: ImportChoices? = null,
     pdfExport: Boolean = false,
     officeFormat: OfficeImportFormat = OfficeImportFormat.Pdf,
-    onDuplicatePdf: ((fileName: String, matchedByContent: Boolean) -> DuplicatePdfAction?)? = null,
+    onPdfChoice: (suspend (String) -> Boolean?)? = null,
+    onDuplicatePdf: (suspend (fileName: String, matchedByContent: Boolean) -> DuplicatePdfAction?)? = null,
 ): LibraryItem {
     val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
     val safe = LibraryPaths.cleanName(name) ?: "Imported"
@@ -1123,7 +1221,32 @@ internal fun importUri(
                 onNotebook(report)
                 return report.items.first()
             }
-            if (pdfExport && BackupFiles.isPdf(safe)) {
+            if (onPdfChoice != null && BackupFiles.isPdf(safe)) {
+                val pdfOptions = requireNotNull(choices)
+                // There is no read-only ink probe. Ask the same core about the exact staged bytes,
+                // using a private scratch library with no sync or app data, never the destination.
+                val scratch = File(dir, ".probe")
+                val recoverable = if (!pdfOptions.keepInk) false else try {
+                    val probe = repository.core.openLibrary(scratch.path, null)
+                    options.importPdfExport(probe, temp.absolutePath, "", pdfOptions)
+                        .strokes > 0
+                } catch (_: Exception) {
+                    false
+                } finally {
+                    scratch.deleteRecursively()
+                }
+                if (recoverable) {
+                    when (onPdfChoice(safe)) {
+                        true -> {
+                            val report = options.importPdfExport(repository.library, temp.absolutePath, folder, pdfOptions)
+                            onNotebook(report)
+                            return report.items.first()
+                        }
+                        false -> Unit // Follow the regular PDF duplicate check below.
+                        null -> throw SkippedImport()
+                    }
+                }
+            } else if (pdfExport && BackupFiles.isPdf(safe)) {
                 val report = options.importPdfExport(repository.library, temp.absolutePath, folder, choices!!)
                 onNotebook(report)
                 return report.items.first()
@@ -1285,6 +1408,21 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
             prompt = prompt,
             lumen = lumen,
             onDecide = { choice, applyToRest -> flow.decideDuplicate(choice, applyToRest) },
+        )
+    }
+    flow.pdfChoice?.let { name ->
+        InkAlertDialog(
+            onDismissRequest = flow::stopImport,
+            title = { Text(isolate(name)) },
+            text = { Text(stringResource(R.string.lumen_import_pdf_hint)) },
+            confirmButton = {
+                InkButton(stringResource(R.string.lumen_import_recover), { flow.decidePdf(true) },
+                    modifier = Modifier.testTag("importPdfRecover"))
+            },
+            dismissButton = {
+                InkButton(stringResource(R.string.lumen_import_read), { flow.decidePdf(false) },
+                    style = InkButtonStyle.Secondary, modifier = Modifier.testTag("importPdfRead"))
+            },
         )
     }
     flow.officeChoicePrompt?.let { fileName ->
@@ -1468,6 +1606,7 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
         if (lumen) {
+            ImportAvailability()
             Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         } else Banner()
         SearchBox(flow.query, onChange = { flow.query = it }, lumen = lumen)
@@ -1686,8 +1825,9 @@ private fun SourceStep(flow: ImportFlow, lumen: Boolean) {
                 }
             }
         }
+        val online = if (lumen) ImportAvailability(picked?.partial == true) else true
         if (flow.usesAccount(app)) {
-            AccountStep(flow, lumen)
+            AccountStep(flow, lumen, online)
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GroupTitle(stringResource(R.string.imp_choose_export))
             if (picked == null) {
@@ -1731,8 +1871,10 @@ private fun SourceStep(flow: ImportFlow, lumen: Boolean) {
                 modifier = Modifier.testTag("importOnlyPdfs"),
             )
         }
+        if (lumen) ImportDestination(flow)
         if (app.options.isNotEmpty()) OptionsStep(flow, app, lumen)
-        InkButton(stringResource(R.string.imp_start), { flow.run() }, enabled = flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
+        val ready = !lumen || if (flow.usesAccount(app)) online else picked?.partial != true
+        InkButton(stringResource(R.string.imp_start), { flow.run(lumen) }, enabled = ready && flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
     }
 }
 
@@ -1784,7 +1926,7 @@ private val ImportOption.meta: Int
 
 /** OneNote's step 2: sign in with Microsoft, then tick the notebooks. */
 @Composable
-private fun AccountStep(flow: ImportFlow, lumen: Boolean) {
+private fun AccountStep(flow: ImportFlow, lumen: Boolean, online: Boolean) {
     val ink = LocalInkColors.current
     Column(Modifier.importSection(lumen), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GroupTitle(stringResource(R.string.import_connect_title))
@@ -1795,7 +1937,7 @@ private fun AccountStep(flow: ImportFlow, lumen: Boolean) {
             val configured = flow.oneNoteConfigured
             org.inkstead.inkdesign.InkButton(
                 onClick = { flow.signInToMicrosoft() },
-                enabled = configured && !flow.signingIn,
+                enabled = online && configured && !flow.signingIn,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importOneNoteSignIn"),
             ) {
                 if (flow.signingIn) {
@@ -1975,6 +2117,18 @@ private fun ImportingStep(flow: ImportFlow, lumen: Boolean) {
                     tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
                     if (!lumen) repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+        }
+        if (lumen && android.os.Build.VERSION.SDK_INT >= 33) {
+            val context = LocalContext.current
+            var allowed by remember { mutableStateOf(PostNotification.allowed(context)) }
+            val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+            if (!allowed) {
+                InkButton(
+                    stringResource(R.string.lumen_import_notify),
+                    { permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+                    style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("importNotify"),
+                )
             }
         }
         // The sheet may close while the import goes on; the banner and toast keep the person in control.
@@ -2350,6 +2504,10 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean)
                         }
                     }
                 }
+            }
+            if (lumen) {
+                InkButton(stringResource(R.string.lumen_import_more), flow::importMore, style = InkButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reportMore"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 InkButton(stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"))

@@ -84,6 +84,7 @@ class LumenMathSheetTest {
     @Test
     fun classicSheet() {
         show(false)
+        compose.onNodeWithTag("mathSymbol-2").assertDoesNotExist()
         compose.onNodeWithText("= 5").assertExists()
         compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
     }
@@ -94,5 +95,9 @@ class LumenMathSheetTest {
         compose.onNodeWithTag("lumenMathResult").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("\u2066= 5\u2069").assertExists()
         if (review != null) SystemClock.sleep(15_000)
+        compose.onNodeWithTag("mathSymbol-2").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
+        compose.onNodeWithTag("mathEvaluate").performScrollTo().performClick()
+        compose.onNodeWithText("\u2066= 11\u2069").assertExists()
     }
 }

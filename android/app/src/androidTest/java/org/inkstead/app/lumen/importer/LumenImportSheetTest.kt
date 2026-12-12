@@ -15,7 +15,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,6 +53,7 @@ class LumenImportSheetTest {
     private val review = InstrumentationRegistry.getArguments().getString("importReview")
     private val dir = File(context.cacheDir, "export/import-${System.nanoTime()}").apply { mkdirs() }
     private val scope = MainScope()
+    private lateinit var repository: InkRepository
     private lateinit var flow: ImportFlow
 
     @After
@@ -67,7 +70,7 @@ class LumenImportSheetTest {
         }
         val localized = context.createConfigurationContext(config)
         val handler = Handler(Looper.getMainLooper())
-        val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
         flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
@@ -97,6 +100,7 @@ class LumenImportSheetTest {
         node("importSearch").performTextReplacement("Noteful")
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertExists()
+        node("importDestination").assertDoesNotExist()
         node("importStart").assertIsNotEnabled()
     }
 
@@ -131,5 +135,94 @@ class LumenImportSheetTest {
         node("reportSave").assertExists()
         node("reportShow").assertExists()
         holdForReview()
+        node("reportMore").performScrollTo().performClick()
+        node("importSearch").assertExists()
+        compose.runOnIdle {
+            assertEquals(null, flow.picked)
+            assertEquals(null, flow.outcome)
+            assertEquals(0, flow.arrived.size)
+            assertEquals(0, flow.progress.total)
+        }
+    }
+
+    private fun pick(vararg names: String) {
+        val uris = names.map { FileProvider.getUriForFile(context, context.packageName + ".files", File(dir, it)) }
+        compose.runOnIdle { flow.onPicked(uris, tree = false) }
+        compose.waitUntil(10_000) { flow.picked != null }
+    }
+
+    @Test
+    fun destinationAndStopWhileAwayKeepOnlyWrittenFiles() {
+        show(true)
+        val folder = repository.library.createFolder("", "Course")
+        val existing = File(dir, "Existing.md").apply { writeText("# Existing") }
+        repository.library.importFile(existing.path, folder.path)
+        File(dir, "First.md").writeText("# First")
+        File(dir, "Last.md").writeText("# Last")
+        node("importApp-Other").performScrollTo().performClick()
+        node("importDestination").performScrollTo().performClick()
+        val tag = "importFolder-${folder.path}"
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        node(tag).performClick()
+        compose.waitUntil(10_000) {
+            SemanticsProperties.Disabled !in node("importHere").fetchSemanticsNode().config
+        }
+        node("importHere").performClick()
+        pick("First.md", "Existing.md", "Last.md")
+        compose.runOnIdle {
+            flow.run(lumen = true)
+            flow.close()
+        }
+        compose.waitUntil(15_000) { RunningImport.needsDecision }
+        compose.runOnIdle {
+            assertEquals(false, RunningImport.sheetOpen)
+            assertEquals(1, RunningImport.progress?.done)
+            RunningImport.onStopImport?.invoke()
+            flow.showProgress()
+        }
+        compose.waitUntil(15_000) { flow.outcome != null }
+        assertEquals(true, flow.outcome?.stopped)
+        assertEquals(1, flow.outcome?.count)
+        assertEquals(folder.path, flow.outcome?.folder)
+        assertEquals(2, repository.library.listFolder(folder.path, org.inkstead.app.library.SortOrder.Default).size)
+        node("lumenImportResult").assertIsDisplayed()
+        holdForReview()
+    }
+
+    @Test
+    fun plainPdfDoesNotOfferNotebookConversion() {
+        show(true)
+        node("importApp-Other").performScrollTo().performClick()
+        android.graphics.pdf.PdfDocument().use { pdf ->
+            val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 400, 1).create())
+            pdf.finishPage(page)
+            File(dir, "Plain.pdf").outputStream().use { pdf.writeTo(it) }
+        }
+        pick("Plain.pdf")
+        node("importStart").performScrollTo().performClick()
+        compose.waitUntil(15_000) { flow.outcome != null || flow.pdfChoice != null }
+        node("importPdfRecover").assertDoesNotExist()
+        assertEquals(1, flow.outcome?.files)
+        assertEquals("Plain.pdf", flow.outcome?.items?.single()?.name)
+    }
+
+    @Test
+    fun recoverInkOnlyAfterChoosingIt() {
+        show(true)
+        node("importApp-Other").performScrollTo().performClick()
+        InstrumentationRegistry.getInstrumentation().context.assets.open("import/Ink.pdf").use { input ->
+            File(dir, "Ink.pdf").outputStream().use { input.copyTo(it) }
+        }
+        pick("Ink.pdf")
+        node("importStart").performScrollTo().performClick()
+        compose.waitUntil(15_000) { flow.pdfChoice != null || flow.outcome != null }
+        node("importPdfRead").assertExists()
+        assertEquals(0, repository.library.listFolder("", org.inkstead.app.library.SortOrder.Default).size)
+        holdForReview()
+        node("importPdfRecover").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null }
+        assertEquals(1, flow.outcome?.notebooks?.single()?.strokes)
+        assertEquals(1, flow.outcome?.count)
+        assertEquals("Ink.pdf", flow.outcome?.items?.single()?.name)
     }
 }
