@@ -8,6 +8,53 @@ import XCTest
 /// Lumen file reaches no scan, camera, VisionKit, OCR or Keychain API.
 @MainActor
 final class LumenScanTests: XCTestCase {
+    func testUnfinishedScanSurvivesReopeningAndSuccessfulSaveRemovesAllDraftFiles() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = StubLibraryBackend()
+        let origin = ScanOrigin.library(folder: "")
+        let ids: [UUID]
+        do {
+            let session = ScanSession(origin: origin, library: library, lumen: true, draftRoot: root)
+            let photo = ScanSamples.photo(title: "Reading", lines: ["Page"], tilt: 0)
+            await session.add([photo, photo], findEdges: false)
+            session.setFilter(.greyscale)
+            session.rotate()
+            session.move(from: 0, to: 1)
+            await session.flushDraft()
+            ids = session.pages.map(\.id)
+            XCTAssertNil(session.draftWarning)
+            XCTAssertEqual(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+            for url in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, .complete)
+            }
+        }
+        let reopened = ScanSession(origin: origin, library: library, lumen: true, draftRoot: root)
+        await reopened.begin()
+        XCTAssertEqual(reopened.screen, .resume)
+        reopened.continueDraft()
+        XCTAssertEqual(reopened.pages.map(\.id), ids)
+        XCTAssertEqual(reopened.pages.last?.turns, 3)
+        XCTAssertEqual(reopened.pages.last?.filter, .greyscale)
+        reopened.recognize = false
+        let saved = await reopened.save()
+        XCTAssertNotNil(saved)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+    }
+
+    func testDiscardWaitsForOutstandingEditsAndRemovesTheDraft() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = ScanSession(origin: .library(folder: ""), library: StubLibraryBackend(), lumen: true, draftRoot: root)
+        await session.add([ScanSamples.photo(title: "Test", lines: [], tilt: 0)], findEdges: false)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
+        session.rotate()
+        let removed = await session.discardDraft()
+        XCTAssertTrue(removed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+    }
+
     func testEveryRotationReturnsTheDisplayedCropToTheSamePhotoCorners() {
         let quad = ScanQuad.whole.moving(0, to: CGPoint(x: 0.125, y: 0.25))
         XCTAssertEqual(quad.turned(1).points[1], CGPoint(x: 0.75, y: 0.125))

@@ -24,6 +24,29 @@
         }
       }
     },
+    "Another window is scanning in this library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُجرى عملية مسح في نافذة أخرى لهذه المكتبة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another window is scanning in this library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een ander venster scant al in deze bibliotheek."
+          }
+        }
+      }
+    },
     "B&W" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43,6 +66,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z/W"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga verder"
+          }
+        }
+      }
+    },
+    "Continue your scan?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد متابعة المسح؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue your scan?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verdergaan met je scan?"
           }
         }
       }
@@ -323,6 +392,98 @@
         }
       }
     },
+    "The scan could not be backed up on this device. Save it before closing the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ مسودة المسح على هذا الجهاز. احفظ المسح قبل إغلاق التطبيق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scan could not be backed up on this device. Save it before closing the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het concept kon niet worden bewaard op dit apparaat. Bewaar de scan voordat je de app sluit."
+          }
+        }
+      }
+    },
+    "The unfinished scan could not be opened. Try again after unlocking this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر فتح المسح غير المكتمل. حاول مجددًا بعد فتح قفل الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The unfinished scan could not be opened. Try again after unlocking this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De onvoltooide scan kon niet worden geopend. Probeer het opnieuw nadat je dit apparaat hebt ontgrendeld."
+          }
+        }
+      }
+    },
+    "The unfinished scan could not be removed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حذف المسح غير المكتمل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The unfinished scan could not be removed."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De onvoltooide scan kon niet worden verwijderd."
+          }
+        }
+      }
+    },
+    "These pages will be removed from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستُحذف هذه الصفحات من هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These pages will be removed from this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina’s worden van dit apparaat verwijderd."
+          }
+        }
+      }
+    },
     "Use for all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -342,6 +503,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas toe op alle"
+          }
+        }
+      }
+    },
+    "Your pages are saved on this device. Continue reviewing them or discard this scan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحاتك محفوظة على هذا الجهاز. تابع مراجعتها أو تجاهل هذا المسح."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your pages are saved on this device. Continue reviewing them or discard this scan."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je pagina’s staan op dit apparaat. Ga verder met nakijken of verwijder deze scan."
           }
         }
       }

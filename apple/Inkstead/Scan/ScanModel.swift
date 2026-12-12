@@ -189,6 +189,16 @@ struct ScanPage: Identifiable, Equatable {
     var turns = 0
     var filter = ScanFilter.original
 
+    init(id: UUID, source: ScanSource, found: ScanQuad?, quad: ScanQuad, crop: ScanCropKind, turns: Int, filter: ScanFilter) {
+        self.id = id
+        self.source = source
+        self.found = found
+        self.quad = quad
+        self.crop = crop
+        self.turns = turns
+        self.filter = filter
+    }
+
     init(photo: UIImage, found: ScanQuad?, filter: ScanFilter = .original, compact: Bool = false) {
         id = UUID()
         if compact, let bytes = photo.jpegData(compressionQuality: 0.96) {

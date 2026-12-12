@@ -21,6 +21,23 @@ struct ScanFlowView: View {
             switch session.screen {
             case .starting:
                 colors.surfaceSunken.ignoresSafeArea()
+            case .resume:
+                VStack(spacing: 16) {
+                    Image(systemName: "doc.viewfinder").font(.largeTitle).accessibilityHidden(true)
+                    Text(verbatim: LumenScanStrings.tr("Continue your scan?")).font(.title2.bold())
+                    Text(verbatim: LumenScanStrings.tr("Your pages are saved on this device. Continue reviewing them or discard this scan."))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    InkButton(LumenScanStrings.tr("Continue"), action: session.continueDraft)
+                        .accessibilityIdentifier("scan.resume")
+                    InkButton(Text(scan: "Discard"), variant: .quietDanger) { session.confirmsDiscard = true }
+                    InkButton(Text(scan: "Cancel"), variant: .quiet) { onFinish(nil) }
+                }
+                .multilineTextAlignment(.center).padding(24).frame(maxWidth: 480)
+            case .recoveryError(let message):
+                VStack(spacing: 16) {
+                    Text(verbatim: message)
+                    InkButton(Text(scan: "Cancel")) { onFinish(nil) }
+                }.padding(24)
             case .processing:
                 ProgressView()
             case .camera:
@@ -75,11 +92,20 @@ struct ScanFlowView: View {
             }
             .inkThemed()
         }
-        .modifier(ScanDiscardQuestion(session: session) { onFinish(nil) })
+        .safeAreaInset(edge: .bottom) {
+            if let warning = session.draftWarning {
+                Text(verbatim: warning).font(.footnote).foregroundStyle(colors.danger).padding()
+            }
+        }
+        .modifier(ScanDiscardQuestion(session: session) { discard() })
+    }
+
+    private func discard() {
+        Task { if await session.discardDraft() { onFinish(nil) } }
     }
 
     private func close() {
-        if session.pages.isEmpty { onFinish(nil) } else { session.confirmsDiscard = true }
+        if session.pages.isEmpty { discard() } else { session.confirmsDiscard = true }
     }
 }
 
@@ -845,13 +871,15 @@ private struct ScanDiscardQuestion: ViewModifier {
             content.confirmationDialog(title, isPresented: $session.confirmsDiscard, titleVisibility: .visible) {
                 choices
             } message: {
-                Text(scan: "They are not saved anywhere yet.")
+                if session.lumen { Text(verbatim: LumenScanStrings.tr("These pages will be removed from this device.")) }
+                else { Text(scan: "They are not saved anywhere yet.") }
             }
         } else {
             content.alert(title, isPresented: $session.confirmsDiscard) {
                 choices
             } message: {
-                Text(scan: "They are not saved anywhere yet.")
+                if session.lumen { Text(verbatim: LumenScanStrings.tr("These pages will be removed from this device.")) }
+                else { Text(scan: "They are not saved anywhere yet.") }
             }
         }
     }
