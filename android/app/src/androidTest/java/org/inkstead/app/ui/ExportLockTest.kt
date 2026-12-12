@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.runBlocking
@@ -534,11 +535,21 @@ class ExportLockTest {
         shareIt()
     }
 
+    /**
+     * The export ends the moment Home reaches the window: its first pause lets it go on. The key command returns before
+     * that, while the window is still in use, and an export that ends then rightly opens.
+     */
     @Test
     fun thePersonPressedHomeWhenTheExportEnds() {
         startLibraryExport()
-        shell("input keyevent KEYCODE_HOME")
-        goOn.countDown()
+        val endsAtThePause = ActivityLifecycleCallback { _, stage -> if (stage == Stage.PAUSED) goOn.countDown() }
+        onMain { ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(endsAtThePause) }
+        try {
+            shell("input keyevent KEYCODE_HOME")
+            compose.waitOrSay("Home to pause the window") { goOn.count == 0L }
+        } finally {
+            onMain { ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(endsAtThePause) }
+        }
         letTimePass(3_000)
         assertTrue("the launcher must be in front", scenario.state != Lifecycle.State.RESUMED)
         assertEquals("nothing may be shared", 0, shared.size)
