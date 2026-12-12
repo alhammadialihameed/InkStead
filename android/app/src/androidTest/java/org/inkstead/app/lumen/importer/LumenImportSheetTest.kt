@@ -113,6 +113,10 @@ class LumenImportSheetTest {
         check(node("importHistory").fetchSemanticsNode().positionInRoot.y >
             node("importApp-Other").fetchSemanticsNode().positionInRoot.y)
         holdForReview()
+        node("importSearch").assertDoesNotExist()
+        node("importApp-Noteful").assertDoesNotExist()
+        node("importAll").performScrollTo().performClick()
+        node("importSearch").performTextReplacement("Noteful")
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertIsDisplayed()
         node("importStart").assertIsNotEnabled()
@@ -121,6 +125,7 @@ class LumenImportSheetTest {
         node("importStart").performScrollTo()
         holdForReview()
         node("importBack").performClick()
+        node("importAllBack").performClick()
         node("importApp-Other").performScrollTo().performClick()
 
         File(dir, "Lecture.md").writeText("# Lecture")
@@ -150,7 +155,7 @@ class LumenImportSheetTest {
         node("reportShow").assertExists()
         holdForReview()
         node("reportMore").performScrollTo().performClick()
-        node("importSearch").assertExists()
+        node("importAll").assertExists()
         compose.runOnIdle {
             assertEquals(null, flow.picked)
             assertEquals(null, flow.outcome)

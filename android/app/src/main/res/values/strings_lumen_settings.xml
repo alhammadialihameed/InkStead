@@ -21,4 +21,11 @@
     <string name="lumen_area_pdf">PDF</string>
     <string name="lumen_area_extra_places">Extra places</string>
     <string name="lumen_area_extra_places_detail">Study, Tasks, Voice notes, Tags and the other places outside the first release.</string>
+    <string name="lumen_settings_colour">Colour</string>
+    <string name="lumen_settings_blue">Lumen blue</string>
+    <string name="lumen_settings_paper">Warm paper</string>
+    <string name="lumen_settings_tools">Tools · %1$d</string>
+    <string name="lumen_settings_reminder">Reminder · %1$s</string>
+    <string name="lumen_settings_lock_on">App lock on</string>
+    <string name="lumen_settings_lock_off">App lock off</string>
 </resources>

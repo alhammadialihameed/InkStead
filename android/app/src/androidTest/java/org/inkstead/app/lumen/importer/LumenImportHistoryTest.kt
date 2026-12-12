@@ -82,6 +82,7 @@ class LumenImportHistoryTest {
                 LocalAppSettings provides settings,
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
+                androidx.compose.ui.platform.LocalDensity provides org.inkstead.app.lumen.share.reviewDensity(),
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -241,5 +242,10 @@ class LumenImportHistoryTest {
         await("importRecent")
         node("importApp-Goodnotes").assertIsDisplayed()
         compose.reviewShot("Import")
+        click("recentImport-0")
+        await("historyReport")
+        compose.reviewShot("ImportReport")
+        compose.runOnIdle { flow.history.back() }
+        await("importAll")
     }
 }

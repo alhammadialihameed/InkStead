@@ -18,6 +18,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import org.inkstead.app.lumen.extras.TonalAction
+import org.inkstead.app.lumen.library.lumenSegment
+import org.inkstead.inkdesign.LumenSettingsTile
+import org.inkstead.inkdesign.LumenTileHue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Modifier
@@ -39,7 +47,6 @@ import org.inkstead.app.library.ImportApp
 import org.inkstead.app.library.NotebookFiles
 import org.inkstead.app.library.NotebookImportIssue
 import org.inkstead.inkdesign.InkButton
-import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.lumenCard
 
 internal fun historyState(state: String) = when (state) {
@@ -80,29 +87,42 @@ private fun timestamp(ms: Long): String {
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).format(Date(ms))
 }
 
+internal fun HistoryRun.contents(): List<Pair<Int, Long>> = listOf(
+    R.string.imp_stat_notes to notes,
+    R.string.imp_stat_notebooks to notebooks,
+    R.string.imp_stat_files to files,
+).filter { it.second > 0 }
+
+@Composable
+private fun summary(run: HistoryRun): String {
+    val labels = run.contents().map { (label, count) ->
+        stringResource(R.string.lumen_import_count, stringResource(label), count)
+    }
+    val issues = if (run.issues > 0) {
+        pluralStringResource(R.plurals.imp_report_look, run.issues.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), run.issues)
+    } else null
+    return importCounts((labels + listOfNotNull(issues)).joinToString(" · "))
+}
+
 @Composable
 internal fun EarlierImports(history: ImportHistory) {
     val recent = produceState(emptyList<HistoryRun>(), history) { value = history.recent() }
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = history::open).testTag("importHistory")) {
-        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.ih_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = history::open)
+                .heightIn(min = 48.dp).testTag("importHistory"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.lumen_import_earlier), Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge)
             Icon(painterResource(R.drawable.ic_chevron_right), null, tint = ink.onSurfaceMuted)
         }
         if (recent.value.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().lumenCard().testTag("importRecent")) {
-                recent.value.forEach { run ->
-                    Row(
-                        Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_import), null, tint = ink.accent)
-                        Column {
-                            Text(sourceName(run.source), style = MaterialTheme.typography.titleMedium)
-                            Text(timestamp(run.startedMs) + " · " + stringResource(historyState(run.state)),
-                                style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                        }
+            Column(Modifier.fillMaxWidth().testTag("importRecent"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                recent.value.forEachIndexed { index, run ->
+                    HistoryRow(run, Modifier.lumenSegment(index, recent.value.size).testTag("recentImport-$index")) {
+                        history.openRecent(run)
                     }
                 }
             }
@@ -111,44 +131,64 @@ internal fun EarlierImports(history: ImportHistory) {
 }
 
 @Composable
-private fun RunCard(run: HistoryRun, modifier: Modifier = Modifier, select: (() -> Unit)? = null) {
+private fun HistoryRow(run: HistoryRun, modifier: Modifier, select: () -> Unit) {
     val ink = LocalInkColors.current
-    val action = if (select == null) Modifier else Modifier.clickable(
-        role = Role.Button, onClickLabel = stringResource(R.string.ih_report), onClick = select,
-    )
+    val (icon, hue) = when (run.source.lowercase()) {
+        "folder", "obsidian" -> R.drawable.ic_folder to LumenTileHue.Purple
+        "pdf", "pdf_export", "pdf-notebook", "noteful", "starnote" -> R.drawable.ic_pdf to LumenTileHue.Red
+        "archive", "backup", "encrypted_archive" -> R.drawable.ic_import to LumenTileHue.Teal
+        "notebook", "goodnotes" -> R.drawable.ic_notebook to LumenTileHue.Cobalt
+        else -> R.drawable.ic_file to LumenTileHue.Blue
+    }
+    val date = DateFormat.getDateInstance(DateFormat.MEDIUM, LocalResources.current.configuration.locales[0])
+    Row(
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.ih_report), onClick = select)
+            .heightIn(min = 60.dp).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
+        LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(sourceName(run.source), style = MaterialTheme.typography.titleMedium)
+            val state = if (run.state == "complete") null else stringResource(historyState(run.state))
+            Text(listOfNotNull(date.format(Date(run.startedMs)), summary(run).ifBlank { null }, state).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = ink.onSurfaceMuted)
+    }
+}
+
+@Composable
+private fun RunCard(run: HistoryRun, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
     Column(
-        modifier.fillMaxWidth().lumenCard().then(action).heightIn(min = 48.dp).padding(Spacing.s4),
+        modifier.fillMaxWidth().lumenCard().padding(Spacing.s4),
         verticalArrangement = Arrangement.spacedBy(Spacing.s1),
     ) {
-        Text(sourceName(run.source), style = MaterialTheme.typography.titleMedium)
+        Text(sourceName(run.source), style = MaterialTheme.typography.titleLarge)
         Text(timestamp(run.startedMs), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-        if (select == null && run.endedMs != null) {
-            Text(stringResource(R.string.ih_end, timestamp(run.endedMs)), style = MaterialTheme.typography.bodyMedium)
-        }
+        if (run.endedMs != null) Text(stringResource(R.string.ih_end, timestamp(run.endedMs)), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(historyState(run.state)), style = MaterialTheme.typography.labelLarge, color = ink.accent)
-        Text(
-            importCounts(stringResource(R.string.ih_summary, run.notes, run.notebooks, run.files, run.issues)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        summary(run).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
 @Composable
 private fun HistoryAction(label: Int, tag: String, onClick: () -> Unit, primary: Boolean = false) {
-    InkButton(
-        stringResource(label), onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
-        style = if (primary) InkButtonStyle.Primary else InkButtonStyle.Secondary,
-    )
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)
+    if (primary) InkButton(stringResource(label), onClick, modifier)
+    else TonalAction(stringResource(label), onClick, modifier)
 }
 
 @Composable
 private fun CountLine(label: Int, value: Long) {
-    Text(importCounts(stringResource(label, value)), style = MaterialTheme.typography.bodyLarge)
+    if (value > 0) Text(importCounts(stringResource(label, value)), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
 private fun Outcomes(counts: UndoCounts, preview: Boolean = false) {
-    Column(Modifier.importSection(true), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+    if (counts.copy(otherDevices = false) != UndoCounts()) Column(
+        Modifier.importSection(true), verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
         CountLine(if (preview) R.string.ih_eligible else R.string.ih_moved, counts.moved)
         if (counts.changedInTrash > 0) CountLine(R.string.ih_late, counts.changedInTrash)
         CountLine(R.string.ih_changed, counts.changed)
@@ -186,10 +226,17 @@ private fun Issue(code: String, count: Int) {
 private fun Report(report: HistoryReport, history: ImportHistory) {
     RunCard(report.run, Modifier.testTag("historyReport"))
     val details = report.details.filterValues { it > 0 }
-    if (details.isNotEmpty() || report.issues.isNotEmpty()) {
+    val issues = report.issues.filterValues { it > 0 }
+    if (details.isNotEmpty()) {
+        Text(stringResource(R.string.lumen_import_contents), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Column(Modifier.importSection(true), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             details.forEach { (label, value) -> CountLine(label, value) }
-            report.issues.toSortedMap().forEach { (code, count) -> Issue(code, count) }
+        }
+    }
+    if (issues.isNotEmpty()) {
+        Text(stringResource(R.string.lumen_import_issues), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.importSection(true), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            issues.toSortedMap().forEach { (code, count) -> Issue(code, count) }
         }
     }
     if (report.run.state == "undone" || report.outcomes != UndoCounts()) {
@@ -244,7 +291,7 @@ internal fun LumenImportHistory(history: ImportHistory, page: HistoryPage, close
                             HistoryAction(R.string.ih_retry, "historyRetry", history::retryList)
                         }
                         history.rows.forEachIndexed { index, run ->
-                            RunCard(run, Modifier.testTag("historyRun-$index")) { history.select(run.id) }
+                            HistoryRow(run, Modifier.lumenCard().testTag("historyRun-$index")) { history.select(run.id) }
                         }
                         if (status == null && history.more) {
                             HistoryAction(R.string.ih_more, "historyMore", history::load)

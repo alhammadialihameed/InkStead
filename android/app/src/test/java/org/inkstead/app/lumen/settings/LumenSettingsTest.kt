@@ -30,17 +30,20 @@ class LumenSettingsTest {
     }
 
     @Test
-    fun theListHasEveryGroupOnceInTheClassicOrder() {
+    fun theListHasEveryGroupOnceInBoardOrder() {
         val listed = LumenSettingsRoot.sections.flatten()
-        assertEquals(SettingsGroup.entries.toList(), listed)
+        assertEquals(SettingsGroup.entries.toSet(), listed.toSet())
+        assertEquals(SettingsGroup.entries.size, listed.size)
+        assertEquals(listOf(SettingsGroup.General, SettingsGroup.Appearance, SettingsGroup.Pen,
+            SettingsGroup.Study, SettingsGroup.Audio, SettingsGroup.Sync, SettingsGroup.Privacy), listed.take(7))
         assertEquals(6, LumenSettingsRoot.sections.size)
         assertTrue(LumenSettingsRoot.sections.none { it.isEmpty() })
     }
 
     @Test
-    fun eachGroupHasTheTileHueOfAppleLumen() {
-        // One colour per group on every device: Privacy navy, Appearance blue, Pen orange (board settings.js).
-        assertEquals(org.inkstead.inkdesign.LumenTileHue.Navy, SettingsGroup.Privacy.lumenHue)
+    fun eachGroupHasTheAndroidTileHue() {
+        // One colour per group on every device: Privacy teal, Appearance blue, Pen orange (board settings.js).
+        assertEquals(org.inkstead.inkdesign.LumenTileHue.Teal, SettingsGroup.Privacy.lumenHue)
         assertEquals(org.inkstead.inkdesign.LumenTileHue.Blue, SettingsGroup.Appearance.lumenHue)
         assertEquals(org.inkstead.inkdesign.LumenTileHue.Orange, SettingsGroup.Pen.lumenHue)
         for (group in SettingsGroup.entries) group.lumenHue

@@ -31,6 +31,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.ink.StubSync
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
@@ -67,6 +68,7 @@ class LumenSyncScreenTest {
     /** Calls of Sync now that reached the library. */
     @Volatile
     private var synced = 0
+    private var fourDevices = false
 
     @After
     fun tearDown() {
@@ -82,6 +84,17 @@ class LumenSyncScreenTest {
                 val library = stub.openLibrary(path, deviceId)
                 return object : InkLibraryHandle by library {
                     override fun syncStatus(): SyncStatus = status ?: library.syncStatus()
+
+                    override fun devices(): List<DeviceInfo> {
+                        if (!fourDevices) return library.devices()
+                        val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
+                        return listOf(
+                            DeviceInfo("local", if (tablet) "Pixel Tablet" else "Pixel 9", "android", now, true),
+                            DeviceInfo("mobile", if (tablet) "iPhone" else "iPad", if (tablet) "ios" else "ipados", now - 120_000L, false),
+                            DeviceInfo("reader", "BOOX Go", "E-Ink", now - 3_600_000L, false),
+                            DeviceInfo("computer", "MacBook Air", "macOS", now - 86_400_000L, false),
+                        )
+                    }
 
                     override fun syncNow() {
                         synced++
@@ -215,7 +228,9 @@ class LumenSyncScreenTest {
     }
 
     @Test fun bothDeviceActionsAreInsideTheStatusCard() {
+        fourDevices = true
         show(lumen = true)
+        for (id in listOf("local", "mobile", "reader", "computer")) waitForTag("device-$id")
         waitForTag("lumenSyncNow")
         for (action in listOf("lumenSyncNow", "lumenSyncAddDevice")) {
             compose.onNode(hasTestTag(action) and hasAnyAncestor(hasTestTag("syncHero"))).assertExists()

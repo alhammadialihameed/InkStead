@@ -10,4 +10,9 @@
     <string name="lumen_share_result">%1$s · %2$s</string>
     <string name="lumen_share_by_me">Shared by me</string>
     <string name="lumen_share_with_me">Shared with me</string>
+    <string name="lumen_share_folder">Share a folder</string>
+    <string name="lumen_share_setup">Set up sync</string>
+    <string name="lumen_share_only_me">Only you</string>
+    <string name="lumen_share_copy_pick">Choose a note or notebook</string>
+    <string name="lumen_share_participants">%1$s · %2$d people</string>
 </resources>

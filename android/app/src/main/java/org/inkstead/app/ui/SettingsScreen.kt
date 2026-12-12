@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.lumen.extras.LumenPage
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -134,26 +135,11 @@ fun SettingsScreen(
         }
         val links = SettingsLinks(onOpenSync, onOpenBackup, onOpenEncryption, onOpenAppLock, onOpenLocation, onShowWelcome, ::select, onAddDevice)
         if (split) {
-            Row(Modifier.fillMaxSize().systemBarsPadding()) {
-                Column(
-                    Modifier
-                        .width(if (lumen) 320.dp else 280.dp)
-                        .fillMaxHeight()
-                        .background(if (lumen) canvas else ink.surfaceSunken)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s3, bottom = 14.dp),
-                ) {
-                    // Z1 (Ali 2026-11-27): full-screen list-detail; Close at the start of the list pane's bar (M3 full-screen dialog).
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.testTag("settingsClose"), tint = ink.onSurface)
-                        Text(
-                            stringResource(R.string.settings),
-                            style = (if (lumen) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.Bold),
-                            color = ink.onSurface,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    }
-                    if (lumen) {
+            Row(Modifier.fillMaxSize().then(if (lumen) Modifier else Modifier.systemBarsPadding())) {
+                if (lumen) {
+                    LumenPage(
+                        stringResource(R.string.settings), onBack, "settingsClose", Modifier.width(320.dp),
+                    ) {
                         org.inkstead.app.lumen.settings.LumenSettingsGroupList(
                             split = true,
                             selected = group.takeUnless { developerOpen },
@@ -163,14 +149,32 @@ fun SettingsScreen(
                             onSelect = ::select,
                             onPick = ::pick,
                             onDeveloper = if (showsDeveloper) ({ developer = true }) else null,
-                            modifier = Modifier.padding(bottom = Spacing.s6),
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp).padding(bottom = Spacing.s6),
                         )
-                    } else {
-                        SettingsGroupList(group, query, { query = it }, ::select, ::pick)
                     }
+                } else Column(
+                    Modifier
+                        .width(280.dp)
+                        .fillMaxHeight()
+                        .background(ink.surfaceSunken)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s3, bottom = 14.dp),
+                ) {
+                    // Z1 (Ali 2026-11-27): full-screen list-detail; Close at the start of the list pane's bar (M3 full-screen dialog).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.testTag("settingsClose"), tint = ink.onSurface)
+                        Text(
+                            stringResource(R.string.settings),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = ink.onSurface,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                    SettingsGroupList(group, query, { query = it }, ::select, ::pick)
                 }
                 VerticalDivider(color = ink.outline)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.weight(1f).fillMaxHeight().then(if (lumen) Modifier.systemBarsPadding() else Modifier)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s2),
@@ -191,68 +195,65 @@ fun SettingsScreen(
             }
         } else {
             val shown = open
-            Scaffold(
+            val title = if (shown == null && developerOpen) org.inkstead.app.lumen.settings.lumenDeveloperTitle()
+                else stringResource(shown?.title ?: R.string.settings)
+            fun back() {
+                when {
+                    shown != null -> open = null
+                    developerOpen -> developer = false
+                    else -> onBack()
+                }
+            }
+            val body: @Composable () -> Unit = {
+                if (shown == null && developerOpen) {
+                    DeveloperPage(settings)
+                } else if (shown == null && lumen) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    ) {
+                        org.inkstead.app.lumen.settings.LumenSettingsGroupList(
+                            split = false,
+                            selected = null,
+                            developerOpen = false,
+                            query = query,
+                            onQuery = { query = it },
+                            onSelect = ::select,
+                            onPick = ::pick,
+                            onDeveloper = if (showsDeveloper) ({ developer = true }) else null,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s6),
+                        )
+                    }
+                } else if (shown == null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    ) {
+                        SettingsGroupList(
+                            null, query, { query = it }, ::select, ::pick,
+                            Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.s4).padding(bottom = Spacing.s6),
+                        )
+                    }
+                } else {
+                    key(shown) { GroupPage(shown, settings, coreVersion, links, jump) { jump = null } }
+                }
+            }
+            if (lumen) {
+                key(shown, developerOpen) {
+                    LumenPage(title, ::back, "settingsBack", content = body)
+                }
+            } else Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = {
-                            Text(
-                                if (shown == null && developerOpen) org.inkstead.app.lumen.settings.lumenDeveloperTitle() else stringResource(shown?.title ?: R.string.settings),
-                                style = if (lumen) MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleLarge,
-                            )
-                        },
-                        navigationIcon = {
-                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), {
-                                when {
-                                    shown != null -> open = null
-                                    developerOpen -> developer = false
-                                    else -> onBack()
-                                }
-                            })
-                        },
+                        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                        navigationIcon = { InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back) },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = canvas,
-                            titleContentColor = ink.onSurface,
-                            navigationIconContentColor = ink.onSurface,
+                            containerColor = canvas, titleContentColor = ink.onSurface, navigationIconContentColor = ink.onSurface,
                         ),
                     )
                 },
                 containerColor = canvas,
-            ) { padding ->
-                Box(Modifier.padding(padding)) {
-                    if (shown == null && developerOpen) {
-                        DeveloperPage(settings)
-                    } else if (shown == null && lumen) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        ) {
-                            org.inkstead.app.lumen.settings.LumenSettingsGroupList(
-                                split = false,
-                                selected = null,
-                                developerOpen = false,
-                                query = query,
-                                onQuery = { query = it },
-                                onSelect = ::select,
-                                onPick = ::pick,
-                                onDeveloper = if (showsDeveloper) ({ developer = true }) else null,
-                                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.s4).padding(bottom = Spacing.s6),
-                            )
-                        }
-                    } else if (shown == null) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        ) {
-                            SettingsGroupList(
-                                null, query, { query = it }, ::select, ::pick,
-                                Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.s4).padding(bottom = Spacing.s6),
-                            )
-                        }
-                    } else {
-                        key(shown) { GroupPage(shown, settings, coreVersion, links, jump) { jump = null } }
-                    }
-                }
-            }
+            ) { padding -> Box(Modifier.padding(padding)) { body() } }
         }
     }
     }
@@ -508,7 +509,14 @@ private fun GroupContent(
         SettingsGroup.Appearance -> {
             val themeSwitch = LocalInkOpen.current
             val window = remember(context) { context.findActivity()?.window }
-            SettingsSectionHeader(stringResource(R.string.settings_theme), SettingScope.FollowsYou)
+            val lumen = org.inkstead.app.lumen.settings.LocalLumenSettings.current
+            if (lumen) {
+                Row(Modifier.fillMaxWidth().padding(top = Spacing.s4, bottom = Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.settings_theme), Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium, color = ink.accent)
+                    ScopeLabel(SettingScope.FollowsYou)
+                }
+            } else SettingsSectionHeader(stringResource(R.string.settings_theme), SettingScope.FollowsYou)
             Card(mark(SettingsTarget.Theme)) {
                 val pick: (ThemeChoice) -> Unit = { choice ->
                     if (settings.theme != choice) {

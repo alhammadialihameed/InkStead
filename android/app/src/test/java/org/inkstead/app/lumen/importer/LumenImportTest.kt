@@ -20,6 +20,14 @@ class LumenImportTest {
         assertEquals(ImportApp.entries.toSet(), orderedSources(ImportApp.entries).toSet())
     }
 
+    @Test fun featuredSourcesOnlyShowSupportedReadersAndKeepTheRestSearchable() {
+        val front = featuredSources(ImportApp.entries)
+        assertEquals(listOf(ImportApp.OneNote, ImportApp.Goodnotes, ImportApp.Notability, ImportApp.Obsidian,
+            ImportApp.Other, ImportApp.Inkstead), front)
+        assertEquals(listOf(ImportApp.Other), featuredSources(listOf(ImportApp.Other, ImportApp.Noteful)))
+        assertEquals(listOf(ImportApp.Noteful), orderedSources(listOf(ImportApp.Noteful)))
+    }
+
     @Test fun gridLeavesRoomForReadableSourceNames() {
         assertEquals(2, importColumns(328f, 1f))
         assertEquals(3, importColumns(736f, 1f))
