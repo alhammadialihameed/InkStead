@@ -177,7 +177,9 @@ final class LumenKnowledgeData {
     func openDay(_ day: String, in store: LibraryStore) {
         do {
             guard let entry = try store.backend?.knowledge?.dailyNote(date: day) else { return }
-            store.open(entry)
+            // As inkstead://daily does: the library learns of a note just made before it opens.
+            store.changed()
+            store.open(entry, from: LumenKnowledgeStrings.tr("Knowledge"))
             daysWithNotes.insert(day)
         } catch {
             store.show(error.userMessage)
