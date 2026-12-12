@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.SurfaceTouches
@@ -115,6 +119,31 @@ class LumenPdfReaderTest {
         compose.waitForTag("inkSurface", 20_000)
         compose.waitForIdle()
     }
+
+    private fun annotatedShot(variant: String, language: String = "en", dark: Boolean = false) {
+        val doc = DocumentBridge.documents.openDocument(library.repository.library, "Waves.pdf")
+        val page = doc.openInkPage(1)
+        page.addStroke(PenDefaults.defaultStyle(PenTool.Ballpoint),
+            (0..20).map { InkPoint(50f + it * 5f, 90f, 0.5f, 1.2f, 0f, it * 8) })
+        page.save()
+        doc.save()
+        open(true, language = language, dark = dark)
+        compose.onNodeWithTag("lumen.pagePill").performClick()
+        compose.waitForTag("tab-Pages")
+        compose.onNodeWithTag("tab-Pages").performClick()
+        compose.waitForTag("pdf.filter.Annotated")
+        compose.onNodeWithTag("pdf.filter.Annotated").performClick()
+        compose.waitForTag("pdf.grid.1")
+        compose.onNodeWithTag("pdf.grid.0").assertDoesNotExist()
+        compose.onNodeWithTag("pdf.grid.2").assertDoesNotExist()
+        pdfShot("$variant-annotated")
+        compose.onNodeWithTag("pdf.filter.All").performClick()
+        compose.waitForTag("pdf.grid.0")
+    }
+
+    @Test fun annotatedLight() = annotatedShot("light-en")
+    @Test fun annotatedDark() = annotatedShot("dark-en", dark = true)
+    @Test fun annotatedArabic() = annotatedShot("light-ar", language = "ar")
 
     private fun inspectorShot(variant: String, language: String = "en", dark: Boolean = false) {
         open(true, language = language, dark = dark)

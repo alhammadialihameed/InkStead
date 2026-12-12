@@ -10,6 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenPdfLayoutTest {
+    @Test
+    fun annotatedPagesKeepOriginalZeroBasedNumbersAndExcludeInvalidIndices() {
+        assertEquals(setOf(0, 3), org.inkstead.app.reader.annotatedIndices(listOf(-1, 0, 3, 3, 4), 4))
+        assertTrue(org.inkstead.app.reader.annotatedIndices(emptyList(), 3).isEmpty())
+    }
+
     private val row = Size(520f, 68f)
     private val rail = Size(68f, 420f)
     private val margin = LumenTrayLayout.margin(compact = false)

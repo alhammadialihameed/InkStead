@@ -90,6 +90,7 @@ object NativeDocuments : DocumentSupport {
 }
 
 internal class NativeDocument(override val path: String, internal val doc: InkDocument) : DocumentHandle {
+    override fun annotatedPages(): List<Int> = doc.annotatedPages().map { it.toInt() }
     override fun kind(): DocKind = when (doc.kind()) {
         FfiDocKind.PDF -> DocKind.Pdf
         FfiDocKind.EPUB -> DocKind.Epub
