@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -28,8 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import org.inkstead.app.design.LocalEink
+import org.inkstead.inkdesign.lumenCard
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import org.inkstead.app.R
-import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.tasks.TaskGroups
@@ -73,7 +75,7 @@ internal fun TaskTiles(tasks: List<TaskItem>, today: LocalDate, active: TaskSumm
             for (pair in TaskSummary.entries.chunked(2)) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (tile in pair) {
-                        PhoneTile(tile, tasks.count { tile.includes(it, today) }, active == tile,
+                        SmartTile(tile, tasks.count { tile.includes(it, today) }, active == tile,
                             Modifier.weight(1f).fillMaxHeight()) { select(tile) }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -82,37 +84,30 @@ internal fun TaskTiles(tasks: List<TaskItem>, today: LocalDate, active: TaskSumm
         }
         return
     }
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(InkTokens.Radius.m)
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).selectableGroup().padding(top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TaskSummary.entries.forEach { tile ->
-            val selected = active == tile
-            val color = if (selected) ink.onAccentContainer else ink.onSurface
-            Column(
-                Modifier.widthIn(min = 104.dp).clip(shape)
-                    .background(if (selected) ink.accentContainer else ink.surfaceRaised)
-                    .then(if (selected) Modifier.border(1.dp, ink.accent, shape) else Modifier)
-                    .selectable(selected, role = Role.RadioButton) { select(tile) }
-                    .testTag("taskTile${tile.name}").padding(12.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(painterResource(tile.icon), null, tint = color)
-                    Text(tasks.count { tile.includes(it, today) }.toString(), color = color, style = MaterialTheme.typography.titleLarge)
-                }
-                Text(stringResource(tile.label), color = color, style = MaterialTheme.typography.labelLarge)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        val width = maxOf(90.dp, 86.dp * LocalDensity.current.fontScale)
+        val fits = maxWidth >= width * 5 + 40.dp
+        Row(
+            (if (fits) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()))
+                .height(IntrinsicSize.Min).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TaskSummary.entries.forEach { tile ->
+                val cell = if (fits) Modifier.weight(1f) else Modifier.widthIn(min = width)
+                SmartTile(tile, tasks.count { tile.includes(it, today) }, active == tile,
+                    cell.fillMaxHeight(), compact = true) { select(tile) }
             }
         }
     }
 }
 
 @Composable
-private fun PhoneTile(tile: TaskSummary, count: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SmartTile(tile: TaskSummary, count: Int, selected: Boolean, modifier: Modifier,
+    compact: Boolean = false, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(InkTokens.Radius.m)
-    val color = if (selected) ink.onAccentContainer else ink.onSurface
+    val shape = RoundedCornerShape(org.inkstead.inkdesign.LumenSurfaces.cardRadius)
+    val monochrome = selected && LocalEink.current
+    val color = if (monochrome) ink.surface else ink.onSurface
     val (fill, tint) = when (tile) {
         TaskSummary.Today -> ink.accent to ink.onAccent
         TaskSummary.Upcoming -> ink.warningContainer to ink.warning
@@ -121,21 +116,21 @@ private fun PhoneTile(tile: TaskSummary, count: Int, selected: Boolean, modifier
         TaskSummary.Done -> ink.surfaceSunken to ink.onSurfaceMuted
     }
     Column(
-        modifier.clip(shape).background(if (selected) ink.accentContainer else ink.surfaceRaised)
-            .then(if (selected) Modifier.border(1.dp, ink.accent, shape) else Modifier)
+        modifier.lumenCard().then(if (monochrome) Modifier.background(ink.onSurface) else Modifier)
+            .then(if (selected) Modifier.border(2.dp, ink.accent, shape) else Modifier)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .testTag("taskTile${tile.name}").padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .testTag("taskTile${tile.name}").padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(32.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(if (compact) 28.dp else 32.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(tile.icon), null, Modifier.size(20.dp), tint = tint)
             }
             Text(count.toString(), Modifier.weight(1f), color = color, textAlign = TextAlign.End,
-                fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
+                fontSize = if (compact) 22.sp else 28.sp, lineHeight = if (compact) 26.sp else 32.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(stringResource(tile.label), color = if (selected) color else ink.onSurfaceMuted,
-            fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+            fontSize = if (compact) 13.sp else 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
     }
 }
 

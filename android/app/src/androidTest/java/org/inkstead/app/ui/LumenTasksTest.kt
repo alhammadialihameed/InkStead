@@ -104,6 +104,7 @@ class LumenTasksTest {
         show(true)
         compose.waitForTag("taskTileToday")
         val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("taskFilters").performScrollTo().performClick()
         for (tag in listOf("filterSource", "filterFolder", "filterTag", "filterPriority", "showDone", "taskSort")) {
             val chip = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
             val left = chip.positionInRoot.x
@@ -115,7 +116,10 @@ class LumenTasksTest {
     fun quickAddAndCompletionUseTheSameLibrary() {
         show(true)
         compose.waitForTag("taskTileToday")
-        compose.onNodeWithTag("quickTaskAdd").assertIsNotEnabled()
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo().assertIsNotEnabled()
+        val add = compose.onNodeWithTag("quickTaskAdd").fetchSemanticsNode().boundsInRoot
+        val new = compose.onNodeWithTag("newButton").fetchSemanticsNode().boundsInRoot
+        assertTrue(add.bottom <= new.top)
         val title = "Collect lab notes"
         compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
@@ -336,6 +340,7 @@ class LumenTasksTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForTag("taskInspectorText")
         compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        compose.onNodeWithTag("taskInspectorSource").assertExists()
         compose.onNodeWithTag("taskInspectorDone").assertIsDisplayed()
         if (language == "ar") {
             compose.onNodeWithTag("taskInspectorDate").assertTextContains("غدًا", substring = true)

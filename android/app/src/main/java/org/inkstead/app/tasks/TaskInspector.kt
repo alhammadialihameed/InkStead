@@ -82,7 +82,7 @@ internal fun TaskInspector(
     if (wide) {
         Surface(
             color = ink.surfaceRaised,
-            shadowElevation = 8.dp,
+            shadowElevation = if (org.inkstead.app.design.LocalEink.current) 0.dp else 8.dp,
             modifier = modifier.width(360.dp).fillMaxHeight().testTag("taskInspector"),
         ) {
             Column(Modifier.fillMaxHeight()) {
@@ -131,6 +131,7 @@ private fun ColumnScope.InspectorBody(
     steps: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.tasks == true
     val notebook = task.source == "notebook"
     val todo = task.source == "todotxt"
     val text = TaskDisplay.text(task)
@@ -162,7 +163,12 @@ private fun ColumnScope.InspectorBody(
                 Text(stringResource(R.string.kb_read_as, text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 InkButton(stringResource(R.string.kb_correct_title), onCorrect, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("taskInspectorCorrect"))
             } else {
-                Text(text, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.testTag("taskInspectorText"))
+                Text(text, style = if (lumen) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+                    color = ink.onSurface, modifier = Modifier.testTag("taskInspectorText"))
+            }
+            if (lumen) {
+                Text(whereLabel(task, crop, true), style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted, modifier = Modifier.testTag("taskInspectorSource"))
             }
         }
         HorizontalDivider(color = ink.outline)
@@ -183,7 +189,7 @@ private fun ColumnScope.InspectorBody(
             onDate,
         )
         InkSettingsValueRow(stringResource(R.string.kb_priority), priorityName(task.priority) ?: none, onDate)
-        steps()
+        if (!lumen) steps()
         val tags = task.tags.map { "#$it" } + TaskDisplay.extras(task)
         if (tags.isNotEmpty()) {
             Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
@@ -210,6 +216,7 @@ private fun ColumnScope.InspectorBody(
             else -> null
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4)) }
+        if (lumen) steps()
     }
     HorizontalDivider(color = ink.outline)
     Row(
