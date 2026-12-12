@@ -5,4 +5,12 @@
     <string name="lumen_graph_file">ملف</string>
     <string name="lumen_graph_book">دفتر</string>
     <string name="lumen_graph_missing">غير موجود</string>
+    <string name="lk_explore">استكشاف</string>
+    <string name="lk_subtitle">روابط ووسوم وأيام وطرق عرض قواعد البيانات</string>
+    <string name="lk_around">حول %1$s</string>
+    <string name="lk_all_mentions">الإشارات المرتبطة وغير المرتبطة</string>
+    <string name="lk_counts">%1$d مرتبطة · %2$d غير مرتبطة</string>
+    <string name="lk_today_missing">لا توجد ملاحظة لليوم بعد.</string>
+    <string name="lk_create_today">إنشاء ملاحظة اليوم</string>
+    <string name="lk_centre">مركز الرسم البياني</string>
 </resources>

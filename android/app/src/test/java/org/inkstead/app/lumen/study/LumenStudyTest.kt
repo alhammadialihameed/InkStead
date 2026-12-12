@@ -18,6 +18,17 @@ import java.time.LocalDate
 import java.util.Locale
 
 class LumenStudyTest {
+    @Test fun shortcutsRespectTextScaleAndAvailableWidth() {
+        assertEquals(4, shortcutColumns(500f, 1f, 4))
+        assertEquals(2, shortcutColumns(350f, 1f, 4))
+        assertEquals(1, shortcutColumns(350f, 1.5f, 4))
+    }
+
+    @Test fun emptyDaysStayEmptyAndActivityUsesFourLevels() {
+        assertEquals(0, activityLevel(0, 0))
+        assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 1, 5, 9, 16).map { activityLevel(it, 16) })
+    }
+
     @Test
     fun retentionCountsReviewsOnly() {
         val stats = org.inkstead.app.study.StudyStatsInfo(retentionPeriod = 83.6f, ratingsPeriod = 20)
@@ -58,6 +69,12 @@ class LumenStudyTest {
     @Test
     fun emptyEdgesAndAllFourStudyLevelsStandOutOnTheCard() {
         for (ink in listOf(InkTokens.light, InkTokens.dark)) {
+            val colors = activityColors(ink)
+            assertEquals(ink.surfaceSunken, colors.first())
+            colors.drop(1).forEach { fill ->
+                assertTrue(contrastRatio(fill, ink.surfaceRaised) >= 3f)
+                assertTrue(contrastRatio(fill, ink.surfaceSunken) >= 3f)
+            }
             assertTrue(contrastRatio(ink.outlineStrong, ink.surfaceRaised) >= 3f)
             for (level in 1..4) {
                 val fill = heatColor(level, ink, outlined = true)

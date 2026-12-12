@@ -48,7 +48,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LumenKnowledgeScreenTest {
+class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.filesDir, "knowledge-${System.nanoTime()}").apply { mkdirs() }
@@ -78,10 +78,10 @@ class LumenKnowledgeScreenTest {
         note("Book", "#reading")
         library.markOpened("Waves.md")
         val frequency = places.library.createNote("", "Frequency")
-        places.library.openNote(frequency.path).apply { setText("[[Waves]]"); save() }
+        places.library.openNote(frequency.path).apply { setText("The frequency of [[Waves]] is measured in hertz."); save() }
         places.library.markOpened(frequency.path)
         places.library.openNote(places.library.createNote("", "Waves").path).apply {
-            setText("[[Frequency]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
+            setText("[[Frequency]] [[Amplitude]] [[Phase]] [[Period]] [[Oscillations]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
             save()
         }
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
@@ -187,7 +187,9 @@ class LumenKnowledgeScreenTest {
         show(true)
         compose.runOnIdle { destination.value = "knowledge" }
         awaitTag("knowledgeHome")
-        if (compose.onAllNodesWithTag("knowledgeSplit").fetchSemanticsNodes().isNotEmpty()) {
+        if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
+            awaitTag("knowledgeFocus")
+            compose.onNodeWithTag("knowledgeOpenFocus").assertExists()
             awaitTag("knowledgeReference")
             compose.onNodeWithTag("knowledgeReference").assertTextContains("Frequency", substring = true)
             awaitTag("graphNode-Frequency")
@@ -196,6 +198,11 @@ class LumenKnowledgeScreenTest {
             compose.onNodeWithTag("knowledgeReference").assertTextContains("Waves", substring = true)
             compose.onNodeWithTag("knowledgeCentre").assertTextContains("Frequency.md", substring = true)
         } else {
+            awaitTag("knowledgeCreateToday")
+            compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCalendar").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCreateToday").performClick()
+            awaitTag("knowledgeOpenToday")
             compose.onNodeWithTag("knowledgeGraph").performScrollTo().performClick()
             awaitTag("graphCenter")
             compose.onNodeWithTag("knowledgeMentionsList").assertDoesNotExist()
@@ -240,6 +247,9 @@ class LumenKnowledgeScreenTest {
             compose.runOnIdle { destination.value = view }
             compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(tag).assertIsDisplayed()
+            if (view == "knowledge" && compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isEmpty()) {
+                awaitTag("knowledgeCreateToday")
+            }
             if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
             }
