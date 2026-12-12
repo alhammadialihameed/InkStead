@@ -282,16 +282,27 @@ struct LumenPresenterChip<Label: View>: View {
 /// The speaker notes on the dark stage (board `notesCard`): a raised card with its caption.
 struct LumenPresenterNotesCard: View {
     let notes: String
+    @State private var size = 1
+    private let styles: [Font.TextStyle] = [.body, .title3, .title2, .title, .largeTitle]
 
     var body: some View {
         let colors = LumenPresenterLook.colors
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text(k: "Speaker notes")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
+            HStack(spacing: 0) {
+                Text(k: "Speaker notes")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Spacer()
+                InkIconButton(Text("Smaller text"), systemImage: "textformat.size.smaller") { size -= 1 }
+                    .disabled(size == 0)
+                    .accessibilityIdentifier("slides.notes.smaller")
+                InkIconButton(Text("Larger text"), systemImage: "textformat.size.larger") { size += 1 }
+                    .disabled(size == styles.count - 1)
+                    .accessibilityIdentifier("slides.notes.larger")
+            }
             ScrollView {
                 Text(verbatim: notes)
-                    .font(.reading(.title3))
+                    .font(.reading(styles[size]))
                     .foregroundStyle(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -299,7 +310,7 @@ struct LumenPresenterNotesCard: View {
         .padding(Tokens.Spacing.s4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous).fill(colors.surfaceRaised))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("slides.presenter.notes")
     }
 }
@@ -310,6 +321,7 @@ struct LumenPresenterNotesCard: View {
 struct LumenSlidesEmptyState: View {
     let message: String
     let onEditNote: () -> Void
+    let onSplit: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -337,6 +349,10 @@ struct LumenSlidesEmptyState: View {
             }
             .padding(.top, Tokens.Spacing.s3)
             .accessibilityIdentifier("slides.empty.edit")
+            InkButton(variant: .secondary, action: onSplit) {
+                Text(verbatim: LumenSlidesStrings.tr("Split by headings"))
+            }
+            .accessibilityIdentifier("slides.empty.split")
         }
         .padding(Tokens.Spacing.s8)
         .frame(maxWidth: 460)
