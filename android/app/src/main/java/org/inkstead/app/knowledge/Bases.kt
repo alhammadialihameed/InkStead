@@ -156,8 +156,8 @@ private class BaseState(val source: String) {
  * the whole query for any page anyway.
  */
 @Composable
-private fun rememberBaseState(repository: InkRepository, source: String, revision: Int): BaseState {
-    val state = remember(source) { BaseState(source) }
+private fun rememberBaseState(repository: InkRepository, source: String, revision: Int, initialView: String = ""): BaseState {
+    val state = remember(source, initialView) { BaseState(source).apply { view = initialView } }
     LaunchedEffect(source, state.view, revision, repository.revision) {
         state.loading = true
         val r = runCatching { repository.know { baseQuery(source, state.view, 0, 0) } }.getOrNull()
@@ -315,6 +315,7 @@ fun BaseScreen(
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    initialView: String = "",
     // On a phone New is a FAB (P3 A, #312; design `base-phone`).
     newAsFab: Boolean = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
 ) {
@@ -322,7 +323,7 @@ fun BaseScreen(
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     var revision by remember { mutableIntStateOf(0) }
-    val state = rememberBaseState(repository, path, revision)
+    val state = rememberBaseState(repository, path, revision, initialView)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var searching by remember { mutableStateOf(false) }

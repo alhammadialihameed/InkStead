@@ -7,10 +7,19 @@ import org.inkstead.app.knowledge.BaseCsv
 import org.inkstead.app.knowledge.BaseLook
 import org.inkstead.app.knowledge.BaseRow
 import org.inkstead.app.library.TagChanges
+import org.inkstead.app.library.DatabaseList
+import org.inkstead.app.library.DatabaseSource
 import org.junit.Assert.*
 import org.junit.Test
 
 class KnowledgeActionsTest {
+    @Test fun unsupportedSourcesKeepTheirFilePath() {
+        assertEquals("a#b.md", DatabaseSource("a#b.md#1", emptyList()).path)
+        assertEquals("a#b.base", DatabaseSource("a#b.base", emptyList()).path)
+        assertTrue(DatabaseList(emptyList(), 0, 1).hasSkipped)
+        assertFalse(DatabaseList(emptyList(), 0, 0).hasSkipped)
+    }
+
     @Test fun csvIncludesOnlyShownRowsAndColumns() {
         val columns = listOf("file.name", "note.hidden", "note.text")
         val rows = listOf(

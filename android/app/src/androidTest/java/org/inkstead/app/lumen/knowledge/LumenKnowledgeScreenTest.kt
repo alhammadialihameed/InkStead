@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.LayoutDirection
@@ -72,7 +74,10 @@ class LumenKnowledgeScreenTest {
         note("Lecture 9", "[[Waves]] #reading")
         note("Book", "#reading")
         library.markOpened("Waves.md")
-        places.library.createNote("", "Waves")
+        places.library.openNote(places.library.createNote("", "Waves").path).apply {
+            setText("```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
+            save()
+        }
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
             places.library.openNote(places.library.createNote("", name).path).apply { setText("#$tag"); save() }
         }
@@ -145,6 +150,21 @@ class LumenKnowledgeScreenTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagActions-reading").fetchSemanticsNodes().isEmpty() }
     }
 
+    @Test fun unsupportedBlockOpensAsText() {
+        show(true)
+        compose.runOnIdle { destination.value = "knowledge" }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("knowledgeHome").fetchSemanticsNodes().isNotEmpty() }
+        if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
+        val text = "databaseText-Waves.md#1"
+        compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
+        compose.onNodeWithTag(text).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("views: [").assertIsDisplayed()
+    }
+
     @Test fun lightEnglish() = review("en", false)
     @Test fun darkEnglish() = review("en", true)
     @Test fun lightArabic() = review("ar", false)
@@ -176,6 +196,16 @@ class LumenKnowledgeScreenTest {
             }
             capture("$view-", language, dark)
             if (view == "knowledge") {
+                val tablet = compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()
+                if (tablet) compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+                val view = "database-Waves.md#0-Books"
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(view))
+                compose.onNodeWithTag(view).performScrollTo().assertIsDisplayed()
+                capture("databases-", language, dark)
+                compose.onNodeWithTag(view).performClick()
+                compose.onNodeWithTag("baseScreen").assertIsDisplayed()
+                compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
                 compose.onNodeWithText(localizedString(language, org.inkstead.app.R.string.kb_action_failed)).assertDoesNotExist()

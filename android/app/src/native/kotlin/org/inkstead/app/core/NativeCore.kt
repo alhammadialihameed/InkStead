@@ -356,6 +356,14 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
             org.inkstead.app.library.TagChanges(it.matched.toInt(), it.changed, it.locked, it.failed)
         }
 
+    override fun baseSources(): org.inkstead.app.library.DatabaseList =
+        lib.baseSources().let { result ->
+            org.inkstead.app.library.DatabaseList(
+                result.sources.map { base -> org.inkstead.app.library.DatabaseSource(base.source, base.views.map { it.name }) },
+                result.skippedLocked.toInt(), result.skippedUnreadable.toInt(),
+            )
+        }
+
     override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
         lib.renameTag(oldTag, newTag).toApp()
 
