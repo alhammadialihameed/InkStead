@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="icon_picker_title">أيقونة التطبيق</string>
+    <string name="icon_lumen_arch">قوس لومن</string>
+    <string name="icon_paper_arch">قوس ورقي</string>
+    <string name="icon_light_on">النور مضاء</string>
+    <string name="icon_nib_arch">قوس سنّ القلم</string>
+    <string name="icon_one_stroke">خط واحد</string>
+    <string name="icon_picker_notice">عند تغيير الأيقونة في الخلفية، قد يغلق Android تطبيق Inkstead وينقل أيقونته أو اختصاراته المثبّتة على الشاشة الرئيسية.</string>
+    <string name="icon_picker_older">يتطلب تغيير أيقونة التطبيق نظام Android 13 أو أحدث.</string>
+</resources>

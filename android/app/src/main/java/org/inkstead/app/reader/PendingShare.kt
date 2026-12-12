@@ -89,6 +89,8 @@ class ShareQueue(
 
 /** The app's share queue, with the link whose turn it is as Compose state. Main thread. */
 object PendingShare {
+    internal val openTypes = setOf("text/markdown", "text/plain", "application/epub+zip", "application/pdf")
+
     private const val PREFS = "inkstead-pending-share"
     private const val KEY = "links"
     private var queue: ShareQueue? = null
@@ -134,9 +136,13 @@ object PendingShare {
         url = queue?.head
     }
 
-    /** Takes an ACTION_SEND or ACTION_SEND_MULTIPLE share intent; false when empty. */
+    /** Takes a share or a file opened from a content provider. */
     fun take(context: Context, intent: Intent?): Boolean {
-        val parsed = parseIntent(intent) ?: return false
+        // Android may have matched a provider MIME type without setting Intent.type.
+        val inferred = if (intent?.action == Intent.ACTION_VIEW && intent.type == null && intent.data?.scheme == "content") {
+            runCatching { intent.resolveType(context) }.getOrNull()
+        } else null
+        val parsed = parseIntent(intent, inferred) ?: return false
         if (parsed.isEmpty) return false
         // Preserve existing URL queue persistence for pure web links too.
         if (parsed.url != null && parsed.uris.isEmpty()) {
@@ -147,9 +153,16 @@ object PendingShare {
     }
 
     @Suppress("DEPRECATION")
-    fun parseIntent(intent: Intent?): SharedPayload? {
+    fun parseIntent(intent: Intent?, inferred: String? = null): SharedPayload? {
         if (intent == null) return null
         val action = intent.action
+        if (action == Intent.ACTION_VIEW) {
+            // Accept only file-provider attachments. Web, OAuth and inkstead:// links have their own handlers.
+            val uri = intent.data ?: return null
+            val type = intent.type ?: inferred ?: return null
+            if (uri.scheme != "content" || uri.authority.isNullOrEmpty() || type !in openTypes) return null
+            return SharedPayload(uris = listOf(uri), mimeType = type)
+        }
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()?.takeIf { it.isNotEmpty() }

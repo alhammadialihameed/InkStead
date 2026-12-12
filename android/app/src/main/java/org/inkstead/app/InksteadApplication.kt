@@ -18,6 +18,7 @@ import org.inkstead.app.sync.AppSync
 class InksteadApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(org.inkstead.app.launcher.LauncherIcons(this))
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 PendingPhotos.settleAfterRestart(this@InksteadApplication)
