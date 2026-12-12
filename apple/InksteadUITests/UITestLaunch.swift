@@ -18,7 +18,7 @@ enum UITestLaunch {
         // the timing of what a test does in its first seconds.
         // `-library.aiCard NO`: no "Turn on AI features" card on the library home (flow 14) above what a test taps.
         // Both phone shells remember their last tab. A restored Search can put the keyboard over the tab bar.
-        var arguments = ["-ui.quietLogs", "-perf.noWarmEditor", "-library.reset", "-library.readyCard", "NO", "-library.aiCard", "NO", "-phone.lastTab", "notes", "-lumen.phone.lastTab", "notes", "-ui.tips", tips ? "YES" : "NO",
+        var arguments = ["-lumen.fresh", "-ui.quietLogs", "-perf.noWarmEditor", "-library.reset", "-library.readyCard", "NO", "-library.aiCard", "NO", "-phone.lastTab", "notes", "-lumen.phone.lastTab", "notes", "-ui.tips", tips ? "YES" : "NO",
                          "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
         if !keepCrashes {
             arguments.append("-crash.reset")

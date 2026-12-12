@@ -19,6 +19,9 @@ final class LumenTasksUITests: XCTestCase {
     func testAddAndCheckMarkdownStep() {
         let app = LumenTasks.open()
         LumenTasks.addStep(app, text: "Check units")
+        let edit = app.descendants(matching: .any)["tasks.step.edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(edit.label, "Edit step Check units")
         let step = app.buttons["tasks.step.toggle"].firstMatch
         step.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'tasks.step.toggle' AND value == 'Done'"))
