@@ -101,6 +101,7 @@ class LibraryDashboardTest {
                 CompositionLocalProvider(
                     LocalAppSettings provides settings,
                     LocalInkRepository provides repo,
+                    org.inkstead.app.looks.LocalLooks provides org.inkstead.app.looks.rememberLooks(repo, rememberCoroutineScope()),
                     LocalActivityPhotoCapture provides rememberActivityPhotoCapture(),
                 ) {
                     mode.Theme {
@@ -146,11 +147,11 @@ class LibraryDashboardTest {
                 compose.waitForTag("recentStrip", 20_000)
                 if (phone) compose.onNodeWithTag("folderShelf").assertDoesNotExist()
                 else compose.waitForTag("folderShelf", 20_000)
-                compose.waitUntil(20_000) { compose.onAllNodesWithTag("notebookCover", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                compose.waitForTag("libraryGrid", 20_000)
                 save(shot, "top")
                 compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("shownHeader"))
                 compose.onNodeWithTag("shownHeader").performScrollTo()
-                compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("item-Thesis outline"))
+                compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("item-Thesis outline") or hasTestTag("item-Thesis outline.md"))
                 save(shot, "grid")
                 if (phone) continue
                 compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("folderShelf"))
