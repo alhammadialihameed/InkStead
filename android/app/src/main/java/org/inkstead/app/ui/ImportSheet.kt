@@ -1444,10 +1444,10 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 Text(stringResource(if (prompt.recoverable) R.string.lumen_import_pdf_hint else R.string.lumen_import_pdf_loss))
             },
             confirmButton = {
-                PdfImportButton(prompt.primary, InkButtonStyle.Primary) { flow.decidePdf(prompt.primary) }
-            },
-            dismissButton = {
-                PdfImportButton(prompt.secondary, InkButtonStyle.Secondary) { flow.decidePdf(prompt.secondary) }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    PdfImportButton(prompt.primary, InkButtonStyle.Primary) { flow.decidePdf(prompt.primary) }
+                    PdfImportButton(prompt.secondary, InkButtonStyle.Secondary) { flow.decidePdf(prompt.secondary) }
+                }
             },
         )
     }

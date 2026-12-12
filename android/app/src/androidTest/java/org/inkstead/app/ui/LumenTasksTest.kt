@@ -167,6 +167,8 @@ class LumenTasksTest {
         fun capture(name: String) {
             if (InstrumentationRegistry.getArguments().getString("lumenShots") != "true") return
             compose.waitForIdle()
+            // The phone inspector is presented in a separate window.
+            android.os.SystemClock.sleep(450)
             val device = InstrumentationRegistry.getInstrumentation()
             val folder = File(device.targetContext.filesDir, "lumen-review/tasks").apply { mkdirs() }
             val mode = if (dark) "dark" else "light"

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -132,7 +133,7 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                         HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", Modifier.fillMaxWidth()) { choice = tab }
                     }
                     item { TagsLink(Modifier.fillMaxWidth()) }
-                    item { KbSectionHeader(stringResource(R.string.lk_bases)) }
+                    item { DatabaseHeading(stringResource(R.string.lk_bases)) }
                     databaseRows(bases) { source, view -> selectedBase = source to view }
                 }
                 return@Column
@@ -211,6 +212,16 @@ private fun TagsLink(modifier: Modifier = Modifier) {
     HomeLink(R.drawable.ic_tag, stringResource(R.string.tags), "knowledgeTags", modifier) { KnowledgeNav.go(Place.Tags) }
 }
 
+@Composable
+private fun DatabaseHeading(label: String) {
+    Text(
+        label,
+        Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalInkColors.current.onSurface,
+    )
+}
+
 private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
     result: Result<DatabaseList>?,
     select: (DatabaseSource, String?) -> Unit,
@@ -225,16 +236,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
     }
     if (bases.hasSkipped) item { KbNotice(stringResource(R.string.lk_skipped, bases.locked, bases.unreadable)) }
     if (bases.sources.isEmpty()) item { KbNotice(stringResource(R.string.lk_no_bases)) }
-    bases.sources.forEach { base ->
-        item { KbSectionHeader(isolate(base.source)) }
-        if (base.views.isEmpty()) item {
-            HomeLink(R.drawable.ic_note, stringResource(R.string.lk_text), "databaseText-${base.source}", Modifier.fillMaxWidth()) {
-                select(base, null)
+    bases.sources.groupBy { it.path }.forEach { (path, sources) ->
+        item { DatabaseHeading(isolate(LibraryPaths.stem(path))) }
+        for (base in sources) {
+            items(base.views) { view ->
+                HomeLink(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", Modifier.fillMaxWidth()) {
+                    select(base, view)
+                }
             }
         }
-        items(base.views) { view ->
-            HomeLink(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", Modifier.fillMaxWidth()) {
-                select(base, view)
+        // Unsupported blocks in the same note share one text destination.
+        sources.firstOrNull { it.views.isEmpty() }?.let { base ->
+            item {
+                HomeLink(R.drawable.ic_note, stringResource(R.string.lk_text), "databaseText-${base.source}", Modifier.fillMaxWidth()) {
+                    select(base, null)
+                }
             }
         }
     }

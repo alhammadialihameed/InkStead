@@ -154,6 +154,9 @@ class LumenImportHistoryTest {
         click("importStart")
         await("importPdfNotebook")
         node("importPdfRead").assertIsDisplayed()
+        val read = node("importPdfRead").fetchSemanticsNode().boundsInRoot
+        val notebook = node("importPdfNotebook").fetchSemanticsNode().boundsInRoot
+        assertTrue(read.bottom < notebook.top)
         shot(variant, "pdf-choice")
         node("importPdfNotebook").performClick()
         click("reportMore")

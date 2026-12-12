@@ -18,7 +18,7 @@
     <string name="lk_tip_trash">Open de prullenbak en kies Herstellen naast het onderdeel dat je terug wilt zetten.</string>
     <string name="lk_new_help">Lees zonder internetverbinding tips over koppelingen, tags en zoeken.</string>
     <string name="lk_new_trash">De prullenbak toont nu per onderdeel de oorspronkelijke map en hoeveel tijd je nog hebt om het te herstellen.</string>
-    <string name="lk_new_home">Open Kennis voor dagnotities, vermeldingen en recente databaseweergaven.</string>
+    <string name="lk_new_home">Open Kennis voor dagnotities, vermeldingen en alle databaseweergaven.</string>
     <string name="lk_new_graph">Tik op een gekoppelde notitie om die centraal te zetten in de grafiek. Houd de notitie ingedrukt voor het menu.</string>
     <string name="lk_new_csv">Sla de gefilterde rijen van een databaseweergave op als CSV-bestand.</string>
     <string name="lk_has_note">Dagnotitie beschikbaar</string>

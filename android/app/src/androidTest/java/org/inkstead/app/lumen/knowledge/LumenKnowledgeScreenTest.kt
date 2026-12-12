@@ -176,6 +176,8 @@ class LumenKnowledgeScreenTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
         compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
+        compose.onNodeWithText("Waves", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Waves.md#", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(text).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("views: [").assertIsDisplayed()
