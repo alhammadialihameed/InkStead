@@ -134,7 +134,8 @@ fun ToolTray(
         if (side != null) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                // With one more object the rail still fits beside the PDF on a tablet in landscape.
+                verticalArrangement = Arrangement.spacedBy(if (extra != null) 2.dp else 6.dp),
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = if (grip != null) 4.dp else 16.dp),
@@ -144,10 +145,11 @@ fun ToolTray(
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                     // The tool lies on its side; the whole 86 × 48 dp slot takes the tap (M3 touch target).
                     ToolButton(
-                        tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                        tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
                         side = side, lumen = lumen,
                     )
                 }
+                extra?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -305,49 +307,57 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
  * its tip, raised while it is in hand.
  */
 @Composable
-fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
+fun ExcerptPenButton(selected: Boolean, side: ToolbarPlacement? = null, lumen: Boolean = false, onClick: () -> Unit) {
     val rise by animateDpAsState(
-        targetValue = if (selected) 2.dp else 16.dp,
+        targetValue = if (selected) 2.dp else if (lumen) LumenTrayPens.lowered else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "excerptRise",
     )
     val label = stringResource(R.string.doc_tool_excerpt)
     val teal = LocalInkColors.current.accent
     val look = trayLook(LocalInkColors.current)
+    val touch = Modifier
+        .clickable(onClick = onClick)
+        .semantics {
+            contentDescription = label
+            role = Role.Button
+            this.selected = selected
+        }
+        .testTag("tool-Excerpt")
+    if (lumen) {
+        LumenPenSlot(side, rise, touch, Modifier) { drawExcerptGlyph(look, teal) }
+        return
+    }
     Box(
         modifier = Modifier
             .width(34.dp)
             .height(78.dp)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-                this.selected = selected
-            }
-            .testTag("tool-Excerpt"),
+            .then(touch),
     ) {
         Canvas(
             Modifier
                 .offset(y = rise)
                 .size(width = 34.dp, height = 100.dp),
         ) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) {
-                nib(look, Path().apply { moveTo(8f, 30f); lineTo(9.5f, 14f); lineTo(24.5f, 14f); lineTo(26f, 30f); close() }, teal)
-                barrel(look, 28f)
-                drawRect(
-                    teal,
-                    Offset(11f, 2f),
-                    Size(12f, 9f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.4f,
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
-                    ),
-                )
-                band(teal, 28f)
-            }
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawExcerptGlyph(look, teal) }
         }
     }
+}
+
+private fun DrawScope.drawExcerptGlyph(look: TrayLook, color: Color) {
+    nib(look, Path().apply { moveTo(8f, 30f); lineTo(9.5f, 14f); lineTo(24.5f, 14f); lineTo(26f, 30f); close() }, color)
+    barrel(look, 28f)
+    drawRect(
+        color,
+        Offset(11f, 2f),
+        Size(12f, 9f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.4f,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
+        ),
+    )
+    band(color, 28f)
 }
 
 @Composable

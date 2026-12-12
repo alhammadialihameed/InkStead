@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_pdf_previous_page">Vorige pagina</string>
+    <string name="lumen_pdf_next_page">Volgende pagina</string>
+</resources>
