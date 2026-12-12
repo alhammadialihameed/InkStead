@@ -101,7 +101,7 @@ struct LumenKnowledgePlaceView: View {
             }
         }
         .background(colors.surfaceGrouped)
-        .task(id: store.revision) { data.load(store) }
+        .task(id: LumenReadKey(store)) { await data.load(store) }
         // A container, so the tabs, the hero and the calendar keep their own identifiers.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("knowledge.place")
@@ -126,7 +126,7 @@ struct LumenKnowledgePlaceView: View {
                 ScrollView {
                     HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
                         VStack(spacing: Tokens.Spacing.s4) {
-                            LumenTodayNoteHero(data: data)
+                            LumenTodayNoteHero()
                             LumenDotCalendar(data: data)
                         }
                         .frame(maxWidth: 420)
@@ -150,37 +150,30 @@ struct LumenKnowledgePlaceView: View {
 @MainActor
 @Observable
 final class LumenKnowledgeData {
+    private var currentAccess: LumenAccess?
     var centres: [LibraryEntry] = []
     var centre: String?
     var month = LumenMonth.key(of: DayString.today)
-    var daysWithNotes: Set<String> = []
-    var error: String?
 
-    func load(_ store: LibraryStore) {
-        guard let backend = store.backend else { return }
-        let recent = (try? backend.recent(limit: 60)) ?? []
-        centres = Array(recent.filter { $0.kind == .note }.prefix(8))
-        // The centre stays what was chosen while it is in the library; at first it is the note opened last.
-        if centre.map({ (try? backend.item($0)) == nil }) ?? true { centre = centres.first?.path }
-        loadMonth(store)
-    }
-
-    func loadMonth(_ store: LibraryStore) {
-        daysWithNotes = Set((try? store.backend?.knowledge?.dailyNoteDates(month: month)) ?? [])
-    }
-
-    var hasTodaysNote: Bool { daysWithNotes.contains(DayString.today) }
-
-    /// Opens the daily note of `day`, made from the Daily template when there is none yet (the core decides).
-    func openDay(_ day: String, in store: LibraryStore) {
+    func load(_ store: LibraryStore) async {
+        let access = LumenAccess(store)
+        if currentAccess != access {
+            currentAccess = access
+            centres = []
+            centre = nil
+        }
+        guard !access.locked, let backend = store.backend else { return }
+        let previous = centre
         do {
-            guard let entry = try store.backend?.knowledge?.dailyNote(date: day) else { return }
-            // As inkstead://daily does: the library learns of a note just made before it opens.
-            store.changed()
-            store.open(entry, from: LumenKnowledgeStrings.tr("Knowledge"))
-            daysWithNotes.insert(day)
+            let (items, exists) = try await Task.detached {
+                let items = try backend.recent(limit: 60).filter { $0.kind == .note }
+                return (Array(items.prefix(8)), previous.flatMap { try? backend.item($0) } != nil)
+            }.value
+            guard !Task.isCancelled, access == LumenAccess(store) else { return }
+            centres = items
+            if !exists && centre == previous { centre = centres.first?.path }
         } catch {
-            store.show(error.userMessage)
+            if !Task.isCancelled { store.show(error.userMessage) }
         }
     }
 }
@@ -248,9 +241,6 @@ struct LumenKnowledgeGraphTab: View {
 /// The Today's note hero (board `kh-hero`): the one card with the glow on this place. Open today's note, or make it
 /// from the Daily template.
 struct LumenTodayNoteHero: View {
-    let data: LumenKnowledgeData
-
-    @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -267,23 +257,12 @@ struct LumenTodayNoteHero: View {
                 .font(.title2.weight(.bold))
                 .foregroundStyle(GlowTokens.title(colors))
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: data.hasTodaysNote
-                 ? LumenKnowledgeStrings.tr("Your note for today is ready.")
-                 : LumenKnowledgeStrings.tr("No note for today yet. It is made from your Daily template."))
-                .font(.subheadline)
-                .foregroundStyle(GlowTokens.text(colors))
-                .fixedSize(horizontal: false, vertical: true)
-            InkButton(variant: .primary) { data.openDay(DayString.today, in: store) } label: {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: data.hasTodaysNote ? "doc.text" : "plus").accessibilityHidden(true)
-                    Text(verbatim: data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
-                         : LumenKnowledgeStrings.tr("Create today’s note"))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            let date = DayString.today
+            LumenLibraryRead(load: { try LumenDay.read($0, date: date) }) { day in
+                LumenDaySummary(day: day, showsAgenda: false)
+                LumenDailyAction(date: date, note: day.note, primary: true, identifier: "knowledge.today")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, Tokens.Spacing.s1)
-            .accessibilityIdentifier("knowledge.today")
+            .id(date)
         }
         .padding(Tokens.Spacing.s5)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,8 +287,9 @@ struct LumenTodayNoteHero: View {
 struct LumenDotCalendar: View {
     @Bindable var data: LumenKnowledgeData
 
-    @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+
+    @State private var selected: String?
 
     private var calendar: Calendar {
         var calendar = Calendar.current
@@ -322,23 +302,42 @@ struct LumenDotCalendar: View {
         VStack(spacing: Tokens.Spacing.s3) {
             if let month = LumenMonth(key: data.month, calendar: calendar) {
                 header(month, calendar: calendar)
-                let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-                LazyVGrid(columns: columns, spacing: 4) {
-                    ForEach(Array(LumenMonth.weekdays(calendar: calendar).enumerated()), id: \.offset) { _, name in
-                        Text(verbatim: name)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .accessibilityHidden(true)
+                if let selected {
+                    Text(verbatim: TodayNoteBarText.longDay(selected)).font(.headline)
+                    LumenLibraryRead(load: { try LumenDay.read($0, date: selected) }) { day in
+                        LumenDaySummary(day: day)
+                        LumenDailyAction(date: selected, note: day.note, primary: false, identifier: "knowledge.openDay")
                     }
-                    ForEach(0..<month.leadingBlanks, id: \.self) { _ in Color.clear.frame(height: 44) }
-                    ForEach(1...month.days, id: \.self) { number in dayCell(month.day(number), number: number) }
+                    .id(selected)
                 }
+                let key = data.month
+                LumenLibraryRead(load: { backend -> Set<String> in
+                    guard let knowledge = backend.knowledge else { throw LumenReadError.unavailable }
+                    return Set(try knowledge.dailyNoteDates(month: key))
+                }) { dates in
+                    grid(month, dates: dates)
+                }
+                .id(key)
             }
         }
         .padding(Tokens.Spacing.s4)
         .lumenCard(radius: 22, padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("knowledge.calendar")
+    }
+
+    private func grid(_ month: LumenMonth, dates: Set<String>) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return LazyVGrid(columns: columns, spacing: 4) {
+            ForEach(Array(LumenMonth.weekdays(calendar: calendar).enumerated()), id: \.offset) { _, name in
+                Text(verbatim: name)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+            }
+            ForEach(0..<month.leadingBlanks, id: \.self) { _ in Color.clear.frame(height: 44) }
+            ForEach(1...month.days, id: \.self) { number in dayCell(month.day(number), number: number, dates: dates) }
+        }
     }
 
     private func header(_ month: LumenMonth, calendar: Calendar) -> some View {
@@ -357,7 +356,7 @@ struct LumenDotCalendar: View {
     private func stepButton(_ step: Int, symbol: String, label: String, calendar: Calendar, month: LumenMonth) -> some View {
         InkTapArea {
             data.month = month.adding(months: step, calendar: calendar)
-            data.loadMonth(store)
+            selected = nil
         } label: {
             Image(systemName: symbol)
                 .flipsForRightToLeftLayoutDirection(true)
@@ -369,25 +368,25 @@ struct LumenDotCalendar: View {
         .accessibilityLabel(Text(verbatim: label))
     }
 
-    private func dayCell(_ day: String, number: Int) -> some View {
-        let has = data.daysWithNotes.contains(day)
-        let isToday = day == DayString.today
-        return InkTapArea { data.openDay(day, in: store) } label: {
+    private func dayCell(_ day: String, number: Int, dates: Set<String>) -> some View {
+        let has = dates.contains(day)
+        let isSelected = day == (selected ?? DayString.today)
+        return InkTapArea { selected = day } label: {
             VStack(spacing: 3) {
                 Text(verbatim: L10n.number(number))
-                    .font(.subheadline.weight(isToday ? .bold : .medium))
-                    .foregroundStyle(isToday ? colors.accent : colors.onSurface)
+                    .font(.subheadline.weight(isSelected ? .bold : .medium))
+                    .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 Circle()
                     .fill(has ? colors.accent : Color.clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .inkSelected(isToday, in: RoundedRectangle(cornerRadius: 12, style: .continuous), unselectedFill: Color.clear)
+            .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: 12, style: .continuous), unselectedFill: Color.clear)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(verbatim: TodayNoteBarText.longDay(day)))
         .accessibilityValue(Text(verbatim: has ? LumenKnowledgeStrings.tr("Has a daily note") : ""))
-        .accessibilityAddTraits(isToday ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(has ? "knowledge.day.note" : "knowledge.day")
     }
 
@@ -415,7 +414,7 @@ struct LumenKnowledgeHub: View {
     var body: some View {
         List {
             Section {
-                LumenTodayNoteHero(data: data)
+                LumenTodayNoteHero()
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }

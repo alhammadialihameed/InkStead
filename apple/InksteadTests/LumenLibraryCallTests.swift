@@ -50,5 +50,28 @@ final class LumenLibraryCallTests: XCTestCase {
         XCTAssertTrue(LumenDatabaseList(sources: [], locked: 0, unreadable: 1).hasSkipped)
         XCTAssertEqual(LumenDatabaseList.Source(id: "A#1.base", views: []).path, "A#1.base")
     }
+
+    func testMissingDayKeepsAgendaUntilCreation() throws {
+        let backend = try library()
+        let knowledge = try XCTUnwrap(backend.knowledge)
+        let date = "2026-03-01"
+        try knowledge.calendarAdd("calendar.txt", date: date, text: "09:00 Seminar")
+        let empty = try LumenDay.read(backend, date: date)
+        XCTAssertEqual(empty.note, .missing)
+        XCTAssertEqual(empty.events, 1)
+        XCTAssertEqual(empty.agenda.map(\.title), ["Seminar"])
+        XCTAssertTrue(try knowledge.dailyNoteDates(month: "2026-03").isEmpty)
+        let entry = try knowledge.dailyNote(date: date)
+        let note = try backend.openNote(entry.path)
+        try note.setText(String(repeating: "a", count: 170))
+        try note.save()
+        let filled = try LumenDay.read(backend, date: date)
+        XCTAssertEqual(filled.note, .available(entry.path, String(repeating: "a", count: 160)))
+    }
+
+    func testLockTakesPrecedenceOverMissingOrCachedText() {
+        XCTAssertEqual(LumenDay.Note(locked: true, path: nil, excerpt: ""), .locked)
+        XCTAssertEqual(LumenDay.Note(locked: true, path: "day.md", excerpt: "old"), .locked)
+    }
 }
 #endif

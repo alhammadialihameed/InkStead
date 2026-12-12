@@ -67,4 +67,23 @@ final class LumenLibraryCallUITests: XCTestCase {
         board.tap()
         _ = element("base.back")
     }
+
+    func testDayPreviewShot() throws {
+        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge")
+        if PhoneLibrary.usesTabletShell(app) {
+            _ = element("knowledge.tabs")
+            let title = ["nl": "Dagnotities", "ar": "الملاحظات اليومية"][language] ?? "Daily notes"
+            app.buttons[title].firstMatch.tap()
+        } else {
+            element("knowledge.go.daily").tap()
+        }
+        let day = element("knowledge.day")
+        if !day.isHittable { app.swipeUp() }
+        day.tap()
+        let create = element("knowledge.openDay")
+        XCTAssertTrue(element("knowledge.calendar").descendants(matching: .any)["knowledge.counts"].exists)
+        try capture("day-preview")
+        create.tap()
+        _ = element("markdown.title")
+    }
 }

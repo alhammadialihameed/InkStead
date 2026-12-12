@@ -59,3 +59,17 @@ enum LumenReadError: LocalizedError {
     case unavailable
     var errorDescription: String? { LumenKnowledgeStrings.tr("Library unavailable") }
 }
+
+struct LumenReadKey: Equatable {
+    let access: LumenAccess
+    let revision: Int
+    let day: String
+    let activity: Int
+
+    @MainActor init(_ store: LibraryStore, day: String = "", activity: Int = 0) {
+        access = LumenAccess(store)
+        revision = store.revision
+        self.day = day
+        self.activity = activity
+    }
+}
