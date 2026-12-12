@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="round7_reading">Bezig met lezen…</string>
+    <string name="round7_copy">Stuur een kopie</string>
+    <string name="round7_no_copies">Geen notities of notitieboeken om te versturen.</string>
+    <string name="round7_none">Geen openstaande verzoeken</string>
+    <string name="round7_requests">Verzoeken bekijken (%1$d)</string>
+    <string name="round7_managers">Alleen eigenaren en beheerders kunnen verzoeken beoordelen.</string>
+    <string name="round7_sync">Delen met anderen vereist synchronisatie via een server of het lokale netwerk.</string>
 </resources>

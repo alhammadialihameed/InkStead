@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="round7_reading">جارٍ القراءة…</string>
+    <string name="round7_copy">إرسال نسخة</string>
+    <string name="round7_no_copies">لا توجد ملاحظات أو دفاتر لإرسالها.</string>
+    <string name="round7_none">لا توجد طلبات معلقة</string>
+    <string name="round7_requests">مراجعة الطلبات (%1$d)</string>
+    <string name="round7_managers">يمكن للمالكين والمشرفين فقط مراجعة الطلبات.</string>
+    <string name="round7_sync">تتطلب المشاركة مع الآخرين المزامنة عبر خادم أو شبكة محلية.</string>
 </resources>

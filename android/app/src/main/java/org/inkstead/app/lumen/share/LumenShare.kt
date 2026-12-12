@@ -3,6 +3,25 @@
 package org.inkstead.app.lumen.share
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.exchange.ExportFormat
+import org.inkstead.app.library.AllNotes
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.lumen.library.overview
+import org.inkstead.app.ui.Exchange
+import org.inkstead.app.ui.ExchangeDialogs
+import org.inkstead.app.ui.ExportMenuItems
+import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButtonStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -204,5 +223,48 @@ internal fun LumenSharePreview(text: String, files: Boolean) {
         LumenSettingsTile(painterResource(if (files) R.drawable.ic_file else R.drawable.ic_note), LumenTileHue.Blue)
         Text(text, style = MaterialTheme.typography.bodyLarge, color = LocalInkColors.current.onSurface,
             maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+internal fun canSendCopy(item: LibraryItem): Boolean =
+    !item.encrypted && ExportFormat.formats(item.kind).isNotEmpty()
+
+@Composable
+internal fun SendCopy(repository: InkRepository, exchange: Exchange) {
+    var choosing by remember(repository.librarySwitches, repository.encryptionRevision) { mutableStateOf(false) }
+    InkButton(stringResource(if (choosing) R.string.cancel else R.string.round7_copy),
+        { choosing = !choosing }, modifier = Modifier.testTag("sendCopy"))
+    ExchangeDialogs(exchange)
+    if (!choosing) return
+    var retry by remember { mutableStateOf(0) }
+    val read = repository.overview(retry) {
+        AllNotes.collect(SortOrder.Default) { path ->
+            listFolder(path, SortOrder.Default).filterNot { it.encrypted }
+        }.items.filter(::canSendCopy)
+    }
+    when {
+        read == null -> org.inkstead.inkdesign.InkProgress(stringResource(R.string.library_loading), null)
+        read.isFailure -> {
+            Text(stringResource(R.string.library_error))
+            InkButton(stringResource(R.string.library_retry), { retry++ })
+        }
+        read.getOrThrow().isEmpty() -> Text(stringResource(R.string.round7_no_copies))
+        else -> LumenCard(Modifier.fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                items(read.getOrThrow(), key = { it.path }) { item ->
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        InkButton(isolate(item.path), { expanded = true }, style = InkButtonStyle.Quiet,
+                            modifier = Modifier.testTag("sendCopy-${item.path}"))
+                        InkDropdownMenu(expanded, { expanded = false }) {
+                            ExportMenuItems(item.kind) { format ->
+                                expanded = false
+                                exchange.export(item.path, format)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

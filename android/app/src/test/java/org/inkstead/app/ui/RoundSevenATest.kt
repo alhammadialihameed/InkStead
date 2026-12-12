@@ -83,4 +83,22 @@ class RoundSevenATest {
         assertFalse(showLibraryProgress(true, null, true))
         assertFalse(showLibraryProgress(false, null, false))
     }
+
+    @Test fun shareOffersOnlyUnlockedItemsWithExportFormats() {
+        val library = StubCore().openLibrary("share", null)
+        val note = library.createNote("", "Lab")
+        assertTrue(org.inkstead.app.lumen.share.canSendCopy(note))
+        assertFalse(org.inkstead.app.lumen.share.canSendCopy(note.copy(encrypted = true)))
+    }
+
+    @Test fun sharingRequiresWorkingKeysAndSupportedTransport() {
+        val local = org.inkstead.app.library.SyncStatus.Off.copy(
+            state = org.inkstead.app.library.SyncState.Online,
+            transports = listOf(org.inkstead.app.library.Transport.Lan),
+        )
+        assertTrue(org.inkstead.app.collab.canReviewSharing(local))
+        assertFalse(org.inkstead.app.collab.canReviewSharing(local.copy(secretsMissing = true)))
+        assertFalse(org.inkstead.app.collab.canReviewSharing(local.copy(transports = emptyList())))
+        assertFalse(org.inkstead.app.collab.canReviewSharing(org.inkstead.app.library.SyncStatus.Off))
+    }
 }

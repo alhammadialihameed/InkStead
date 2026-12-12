@@ -1137,7 +1137,7 @@ private fun AppFrameBody(
             },
             onShareLibrary = collab?.let { c ->
                 {
-                    c.shareSheetOpen = true
+                    if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true
                     onDone()
                 }
             },
@@ -1156,7 +1156,7 @@ private fun AppFrameBody(
                         railNew(kind)
                         onDone()
                     },
-                    onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
+                    onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
                 )
             },
         )
@@ -1379,7 +1379,7 @@ private fun AppFrameBody(
                 startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
                 openAddDevice = shown.code == "add",
                 startPick = org.inkstead.app.library.SyncChoice.decode(shown.code),
-                onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
+                onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
             )
             AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(
                 repository = repository,
