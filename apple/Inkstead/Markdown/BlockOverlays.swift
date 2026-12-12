@@ -89,7 +89,8 @@ final class BlockOverlayHost {
 
     /// Brings the overlays in step with the blocks after a restyle.
     func update(blocks: [MarkdownBlock], keys: [String], activeIndex: Int?, mode: MarkdownMode, text: NSString,
-                context: BlockOverlayContext, settings: RichBlockSettings, sourceOnly: Set<String>, checked: CheckedGroup?) {
+                context: BlockOverlayContext, settings: RichBlockSettings, sourceOnly: Set<String>, checked: CheckedGroup?,
+                changed: [NSRange]? = nil) {
         guard let textView else { return }
         var used = Set<String>()
         var newPlacements: [(String, Int)] = []
@@ -104,11 +105,19 @@ final class BlockOverlayHost {
                 }
                 guard index != activeIndex, RichBlockStyler.usesOverlay(block, settings: settings), !sourceOnly.contains(key) else { continue }
                 let view = overlay(for: key, kind: block.kind)
+                // A preceding edit shifts the anchor, but must not re-render an
+                // unchanged diagram or re-read an ink file. Column editors also
+                // retain absolute ranges, so refresh those when their offsets move.
+                let refresh = changed == nil || view.block == nil || view.blockIndex != index ||
+                    (block.kind == .columns && view.block?.columns != block.columns) ||
+                    changed?.contains(where: { NSIntersectionRange($0, block.range).length > 0 }) == true
                 view.block = block
                 view.blockIndex = index
-                let content = NSIntersectionRange(block.contentRange, NSRange(location: 0, length: text.length))
-                view.configure(block: block, source: text.substring(with: content), context: context)
-                reserved[key] = view.desiredHeight(width: width)
+                if refresh {
+                    let content = NSIntersectionRange(block.contentRange, NSRange(location: 0, length: text.length))
+                    view.configure(block: block, source: text.substring(with: content), context: context)
+                    reserved[key] = view.desiredHeight(width: width)
+                }
                 used.insert(key)
                 newPlacements.append((key, block.start))
             }

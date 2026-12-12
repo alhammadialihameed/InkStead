@@ -31,6 +31,8 @@ struct MarkdownTheme {
     var text: UIColor
     var muted: UIColor
     var faded: UIColor
+    var onAccent: UIColor
+    var liveFill: UIColor
     var accent: UIColor
     var accentContainer: UIColor
     var sunken: UIColor
@@ -54,6 +56,8 @@ struct MarkdownTheme {
         text = UIColor(colors.onSurface)
         muted = UIColor(colors.onSurfaceMuted)
         faded = UIColor(colors.onSurfaceMuted).withAlphaComponent(0.22)
+        onAccent = UIColor(colors.onAccent)
+        liveFill = UIColor(colors.onSurfaceMuted).withAlphaComponent(dark ? 0.24 : 0.15)
         accent = UIColor(colors.accent)
         accentContainer = UIColor(colors.accentContainer)
         sunken = UIColor(colors.surfaceSunken)
@@ -171,10 +175,10 @@ enum MarkdownStyler {
     /// returned as placements for `InlineMathHost`.
     static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?,
                       theme: MarkdownTheme, blocks: RichBlockInput?,
-                      inlineMath: InlineMathInput?) -> (hidden: [NSRange], inlineMath: [InlineMathPlacement]) {
+                      inlineMath: InlineMathInput?, scope: NSRange? = nil) -> (hidden: [NSRange], inlineMath: [InlineMathPlacement]) {
         let text = storage.string as NSString
-        let whole = NSRange(location: 0, length: text.length)
-        guard whole.length > 0 else { return ([], []) }
+        let whole = scope ?? NSRange(location: 0, length: text.length)
+        guard whole.length > 0, NSMaxRange(whole) <= text.length else { return ([], []) }
 
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -186,8 +190,8 @@ enum MarkdownStyler {
 
         // Paragraph styles per line: natural direction from the first strong
         // character (MD-01), and a taller line for Arabic (UI-08).
-        var location = 0
-        while location < text.length {
+        var location = whole.location
+        while location < NSMaxRange(whole) {
             var start = 0, end = 0, contentsEnd = 0
             text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: location, length: 0))
             let line = NSRange(location: start, length: end - start)
@@ -197,18 +201,19 @@ enum MarkdownStyler {
             location = end
         }
 
-        for span in spans {
+        let local = scope == nil ? spans : spans.filter { $0.start < NSMaxRange(whole) && $0.end > whole.location }
+        for span in local {
             let range = clamp(span.range, to: whole)
             guard range.length > 0 else { continue }
             apply(span, range: range, storage: storage, mode: mode, theme: theme)
         }
         var hidden: [NSRange] = []
         if let blocks {
-            hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme)
+            hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme, scope: scope)
         }
         var placements: [InlineMathPlacement] = []
         if mode == .live, let inlineMath, inlineMath.enabled {
-            for span in spans where span.kind == .math {
+            for span in local where span.kind == .math {
                 let range = clamp(span.range, to: whole)
                 guard range.length > 2, !isOnCursorLine(range, cursorLine),
                       !hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }),
@@ -226,7 +231,10 @@ enum MarkdownStyler {
                 placements.append(InlineMathPlacement(range: range, formula: formula))
             }
         }
-        fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
+        fadeSyntax(storage, spans: local, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
+        if theme.lumen, mode == .live {
+            LumenLiveParagraph.apply(storage, spans: local, active: cursorLine, theme: theme, hidden: hidden, scope: whole)
+        }
         return (hidden, placements)
     }
 

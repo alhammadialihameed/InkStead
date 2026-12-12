@@ -116,6 +116,166 @@ final class LumenMarkdownTests: XCTestCase {
         }
     }
 
+    func testLiveConcealsOnlyCoreHeadingAndWikiSyntaxOutsideFocus() throws {
+        let source = "# Heading\n## See [[Target|alias]]\n#tag and `[[literal]]`" as NSString
+        let first = source.range(of: "# Heading")
+        let second = source.range(of: "## See [[Target|alias]]")
+        let wiki = source.range(of: "[[Target|alias]]")
+        let spans = [
+            MarkdownSpan(start: 0, end: NSMaxRange(first), kind: .heading, level: 1),
+            MarkdownSpan(start: 0, end: 2, kind: .syntax, level: 0),
+            MarkdownSpan(start: second.location, end: NSMaxRange(second), kind: .heading, level: 2),
+            MarkdownSpan(start: second.location, end: second.location + 3, kind: .syntax, level: 0),
+            MarkdownSpan(start: wiki.location, end: NSMaxRange(wiki), kind: .wikilink, level: 0),
+            MarkdownSpan(start: wiki.location, end: wiki.location + 9, kind: .syntax, level: 0),
+            MarkdownSpan(start: NSMaxRange(wiki) - 2, end: NSMaxRange(wiki), kind: .syntax, level: 0),
+        ]
+        let storage = NSTextStorage(string: source as String)
+        var theme = MarkdownTheme(colors: Tokens.light)
+        theme.lumen = true
+        func clear(_ index: Int) -> Bool {
+            (storage.attribute(.foregroundColor, at: index, effectiveRange: nil) as? UIColor)?.cgColor.alpha == 0
+        }
+        MarkdownStyler.style(storage, spans: spans, mode: .live, cursorLine: first, theme: theme)
+        XCTAssertFalse(clear(0))
+        XCTAssertTrue(clear(second.location))
+        XCTAssertTrue(clear(wiki.location))
+        XCTAssertTrue(clear(NSMaxRange(wiki) - 1))
+        XCTAssertFalse(clear(source.range(of: "alias").location))
+        XCTAssertFalse(clear(source.range(of: "#tag").location))
+        XCTAssertFalse(clear(source.range(of: "[[literal]]").location))
+        let decoration = try XCTUnwrap(storage.attribute(.lumenLiveParagraph, at: 0, effectiveRange: nil) as? LumenLiveParagraph)
+        XCTAssertNotNil(decoration.fill)
+        XCTAssertNil(storage.attribute(.lumenLiveParagraph, at: second.location, effectiveRange: nil))
+        MarkdownStyler.style(storage, spans: spans, mode: .live, cursorLine: second, theme: theme)
+        XCTAssertTrue(clear(0))
+        XCTAssertFalse(clear(second.location))
+        XCTAssertFalse(clear(wiki.location))
+        XCTAssertFalse(clear(NSMaxRange(wiki) - 1))
+        XCTAssertEqual(storage.attributedSubstring(from: wiki).string, "[[Target|alias]]")
+        XCTAssertEqual(storage.string, source as String)
+        XCTAssertEqual(storage.length, source.length)
+    }
+
+    func testLiveTaskBoxesRetainUTF16SourceDirectionAndStrike() throws {
+        for (marker, words, rtl) in [("[ ]", "Keep 𐐷", false), ("[x]", "راجع النص", true), ("[X]", "Done", false)] {
+            let source = "- " + marker + " " + words
+            let storage = NSTextStorage(string: source)
+            let done = marker != "[ ]"
+            let spans = [MarkdownSpan(start: 0, end: 1, kind: .listMarker, level: 1),
+                         MarkdownSpan(start: 2, end: source.utf16.count, kind: done ? .taskDone : .taskOpen, level: 1)]
+            var theme = MarkdownTheme(colors: Tokens.dark, dark: true)
+            theme.lumen = true
+            MarkdownStyler.style(storage, spans: spans, mode: .live, cursorLine: nil, theme: theme)
+            let paragraph = try XCTUnwrap(storage.attribute(.lumenLiveParagraph, at: 0, effectiveRange: nil) as? LumenLiveParagraph)
+            let box = try XCTUnwrap(paragraph.box)
+            XCTAssertEqual(box.localOffset, 2)
+            XCTAssertEqual(box.checked, done)
+            XCTAssertEqual(box.rtl, rtl)
+            XCTAssertEqual(box.side, 24)
+            XCTAssertEqual((storage.attribute(.foregroundColor, at: 2, effectiveRange: nil) as? UIColor)?.cgColor.alpha, 0)
+            XCTAssertEqual(storage.attribute(.strikethroughStyle, at: 6, effectiveRange: nil) != nil, done)
+            XCTAssertEqual(storage.attributedSubstring(from: NSRange(location: 2, length: 3)).string, marker)
+            XCTAssertEqual(storage.string, source)
+        }
+    }
+
+    func testSourceAndFlagOffNeverDrawLiveDecorations() {
+        let source = "## Heading"
+        let spans = [MarkdownSpan(start: 0, end: 10, kind: .heading, level: 2),
+                     MarkdownSpan(start: 0, end: 3, kind: .syntax, level: 0)]
+        for (lumen, mode) in [(true, MarkdownMode.source), (false, .live), (true, .reading)] {
+            let storage = NSTextStorage(string: source)
+            var theme = MarkdownTheme(colors: Tokens.light)
+            theme.lumen = lumen
+            MarkdownStyler.style(storage, spans: spans, mode: mode, cursorLine: nil, theme: theme)
+            XCTAssertNil(storage.attribute(.lumenLiveParagraph, at: 0, effectiveRange: nil))
+            XCTAssertGreaterThan((storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor)?.cgColor.alpha ?? 0, 0)
+        }
+    }
+
+    func testTypingShiftsUnchangedSpansWithoutRestylingThem() throws {
+        let storage = NSTextStorage(string: "One\nTwo\n## Three")
+        let old = [MarkdownSpan(start: 8, end: 16, kind: .heading, level: 2)]
+        let current = [MarkdownSpan(start: 10, end: 18, kind: .heading, level: 2)]
+        let untouched = NSAttributedString.Key("test.untouched")
+        storage.addAttribute(untouched, value: true, range: NSRange(location: 0, length: storage.length))
+        let edit = LumenLiveEdit(replaced: NSRange(location: 5, length: 0), inserted: 2)
+        storage.replaceCharacters(in: edit.replaced, with: "𐐷")
+        let dirty = edit.affected(in: storage.string as NSString, previous: old, current: current, oldBlocks: [], blocks: [])
+        XCTAssertEqual(dirty, NSRange(location: 4, length: 6))
+        var theme = MarkdownTheme(colors: Tokens.light)
+        theme.lumen = true
+        _ = MarkdownStyler.style(storage, spans: current, mode: .live, cursorLine: nil, theme: theme,
+                                 blocks: nil, inlineMath: nil, scope: dirty)
+        XCTAssertNotNil(storage.attribute(untouched, at: 0, effectiveRange: nil))
+        XCTAssertNil(storage.attribute(untouched, at: 4, effectiveRange: nil))
+        XCTAssertNotNil(storage.attribute(untouched, at: 10, effectiveRange: nil))
+        XCTAssertEqual(storage.string, "One\nT𐐷wo\n## Three")
+    }
+
+    func testIncrementalStyleIncludesLostSpansAndWholeRenderedBlocks() {
+        let text = "one\ntwo\nend\nmore" as NSString
+        let edit = LumenLiveEdit(replaced: NSRange(location: 6, length: 1), inserted: 1)
+        let before = [MarkdownSpan(start: 0, end: 7, kind: .italic, level: 0)]
+        XCTAssertEqual(edit.affected(in: text, previous: before, current: [], oldBlocks: [], blocks: []),
+                       NSRange(location: 0, length: 8))
+        let block = NSRange(location: 4, length: 7)
+        XCTAssertEqual(edit.affected(in: text, previous: [], current: [], oldBlocks: [block], blocks: [block]),
+                       NSRange(location: 4, length: 8))
+    }
+
+    func testLiveSelectionAndUndoKeepTheOriginalSource() throws {
+        let library = StubLibraryBackend()
+        let entry = try library.createNote(in: "", title: "Live")
+        let note = try library.openNote(entry.path)
+        let original = "# عنوان\nSee [[Plan]] 𐐷\n- [ ] Keep"
+        try note.setText(original)
+        try note.save()
+        let model = try MarkdownEditorModel(library: library, path: entry.path)
+        let coordinator = MarkdownTextView.Coordinator(model: model)
+        let view = MarkdownUITextView(usingTextLayoutManager: true)
+        view.text = original
+        view.textLayoutManager?.delegate = coordinator.layoutDelegate
+        coordinator.textView = view
+        var theme = MarkdownTheme(colors: Tokens.light)
+        theme.lumen = true
+        coordinator.configure(mode: .live, theme: theme, onOpenLink: { _ in })
+        let link = (original as NSString).range(of: "[[Plan]]")
+        view.selectedRange = link
+        coordinator.restyle()
+        XCTAssertEqual(view.selectedRange, link)
+        XCTAssertEqual(view.text(in: try XCTUnwrap(view.selectedTextRange)), "[[Plan]]")
+        XCTAssertEqual(view.textStorage.string, original)
+        XCTAssertEqual(try library.openNote(entry.path).text(), original)
+
+        let at = NSMaxRange(link) - 2
+        let insertion = NSRange(location: at, length: 0)
+        XCTAssertTrue(coordinator.textView(view, shouldChangeTextIn: insertion, replacementText: "s"))
+        view.textStorage.replaceCharacters(in: insertion, with: "s")
+        view.selectedRange = NSRange(location: at + 1, length: 0)
+        coordinator.textViewDidChange(view)
+        XCTAssertEqual(model.selection, view.selectedRange)
+        XCTAssertEqual(model.text, original.replacingOccurrences(of: "Plan", with: "Plans"))
+        coordinator.runCommand(.undo)
+        XCTAssertEqual(view.textStorage.string, original)
+        XCTAssertEqual(view.selectedRange, insertion)
+        coordinator.runCommand(.redo)
+        XCTAssertEqual(view.selectedRange, NSRange(location: at + 1, length: 0))
+        model.saveNow()
+        XCTAssertEqual(try library.openNote(entry.path).text(), view.textStorage.string)
+    }
+
+    func testLiveNewlineAndCRLFDeletionRestyleBothSidesOfTheBreak() {
+        let split = LumenLiveEdit(replaced: NSRange(location: 3, length: 0), inserted: 1)
+        XCTAssertEqual(split.affected(in: "one\ntwo\nthree", previous: [], current: [], oldBlocks: [], blocks: []),
+                       NSRange(location: 0, length: 8))
+        let join = LumenLiveEdit(replaced: NSRange(location: 3, length: 2), inserted: 0)
+        XCTAssertEqual(join.affected(in: "onetwo\r\nthree", previous: [], current: [], oldBlocks: [], blocks: []),
+                       NSRange(location: 0, length: 8))
+        XCTAssertEqual(join.shifted(NSRange(location: 5, length: 3)), NSRange(location: 3, length: 3))
+    }
+
     func testItsStringsAreInEnglishDutchAndArabic() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
