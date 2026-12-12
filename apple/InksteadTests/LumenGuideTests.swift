@@ -10,4 +10,9 @@ final class LumenGuideTests: XCTestCase {
         XCTAssertEqual(topics.map(\.id), ["graph", "daily", "trash"])
         XCTAssertTrue(topics.allSatisfy { !$0.text.isEmpty })
     }
+    func testHelpTopics() {
+        let topics = LumenGuide.help.topics
+        XCTAssertEqual(topics.map(\.id), ["mentions", "tags", "search", "trash"])
+        XCTAssertTrue(topics.allSatisfy { !$0.text.isEmpty })
+    }
 }

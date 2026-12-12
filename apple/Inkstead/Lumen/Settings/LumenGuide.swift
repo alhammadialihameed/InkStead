@@ -3,10 +3,11 @@
 import SwiftUI
 
 enum LumenGuide: String, CaseIterable {
-    case news
+    case news, help
 
     var title: String {
         switch self {
+        case .help: LumenSettingsStrings.tr("Help and tips")
         case .news: LumenSettingsStrings.tr("What’s new")
         }
     }
@@ -18,6 +19,13 @@ enum LumenGuide: String, CaseIterable {
 
     var topics: [Topic] {
         switch self {
+        case .help:
+            return [
+                Topic(id: "mentions", text: LumenSettingsStrings.tr("Type [[Waves]] in a Markdown note. Open Waves to see which notes link to it.")),
+                Topic(id: "tags", text: LumenSettingsStrings.tr("Add #reading to a Markdown note. Use #reading/books for a nested tag.")),
+                Topic(id: "search", text: LumenSettingsStrings.tr("Search for tag:#reading to find notes with that tag or its subtags.")),
+                Topic(id: "trash", text: LumenSettingsStrings.tr("Open Trash and tap Restore beside the item you want back.")),
+            ]
         case .news:
             return [
                 Topic(id: "graph", text: LumenSettingsStrings.tr("Tap a linked note in the graph to put it in the centre.")),

@@ -1,6 +1,121 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Open Trash and tap Restore beside the item you want back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح سلة المهملات واضغط على استعادة بجانب العنصر المطلوب."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Trash and tap Restore beside the item you want back."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open de prullenmand en tik naast het onderdeel op Zet terug."
+          }
+        }
+      }
+    },
+    "Search for tag:#reading to find notes with that tag or its subtags." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن ⁦tag:#reading⁩ للعثور على ملاحظات بهذا الوسم أو وسومه الفرعية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for tag:#reading to find notes with that tag or its subtags."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek naar tag:#lezen om notities met die tag of de onderliggende tags te vinden."
+          }
+        }
+      }
+    },
+    "Add #reading to a Markdown note. Use #reading/books for a nested tag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف ⁦#reading⁩ إلى ملاحظة Markdown. استخدم ⁦#reading/books⁩ لوسم فرعي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add #reading to a Markdown note. Use #reading/books for a nested tag."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet #lezen in een Markdown-notitie. Gebruik #lezen/boeken voor een onderliggende tag."
+          }
+        }
+      }
+    },
+    "Type [[Waves]] in a Markdown note. Open Waves to see which notes link to it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب ⁦[[أمواج]]⁩ في ملاحظة Markdown. افتح أمواج لرؤية الملاحظات التي ترتبط بها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type [[Waves]] in a Markdown note. Open Waves to see which notes link to it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ [[Golven]] in een Markdown-notitie. Open Golven om te zien welke notities ernaar verwijzen."
+          }
+        }
+      }
+    },
+    "Help and tips" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المساعدة والنصائح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help and tips"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hulp en tips"
+          }
+        }
+      }
+    },
     "Trash shows the original folder and how many days you have left to restore each item." : {
       "extractionState" : "manual",
       "localizations" : {

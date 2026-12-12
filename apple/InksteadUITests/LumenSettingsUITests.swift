@@ -96,6 +96,16 @@ final class LumenSettingsUITests: XCTestCase {
     }
 
     @MainActor
+    func testHelpFromAbout() {
+        let app = launch()
+        openGroup(app, "settings.about")
+        let link = app.buttons["about.help"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.staticTexts["about.help.mentions"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launch() -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
@@ -233,6 +243,18 @@ final class LumenSettingsShotsUITests: XCTestCase {
         news.tap()
         XCTAssertTrue(app.staticTexts["about.news.graph"].firstMatch.waitForExistence(timeout: 5))
         try capture("news", app)
+
+        app.terminate()
+        app.launch()
+        if !(settings.waitForExistence(timeout: 5) && settings.isHittable) { LibraryTestSteps.showSidebar(app) }
+        if pad { _ = SidebarList.row(app, "settings.open") }
+        settings.tap()
+        open(app, "settings.about")
+        let help = app.buttons["about.help"].firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
+        XCTAssertTrue(app.staticTexts["about.help.mentions"].firstMatch.waitForExistence(timeout: 5))
+        try capture("help", app)
 
         // The lock cover: launched with the app lock on, before the automatic prompt.
         app.terminate()
