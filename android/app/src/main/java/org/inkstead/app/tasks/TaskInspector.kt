@@ -20,6 +20,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import org.inkstead.app.ui.LocalAppSettings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -97,7 +99,13 @@ internal fun TaskInspector(
             }
         }
     } else {
-        InkBottomSheet(onDismissRequest = onClose, modifier = Modifier.testTag("taskInspector")) {
+        // The half-height anchor can leave the task actions below the phone viewport.
+        val lumen = LocalAppSettings.current?.lumen?.tasks == true
+        InkBottomSheet(
+            onDismissRequest = onClose,
+            modifier = Modifier.testTag("taskInspector"),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = lumen),
+        ) {
             Text(
                 stringResource(R.string.kb_task),
                 style = MaterialTheme.typography.titleMedium,
@@ -121,7 +129,6 @@ private fun ColumnScope.InspectorBody(
     onOpenPath: (String, Int?) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    val context = LocalContext.current
     val notebook = task.source == "notebook"
     val todo = task.source == "todotxt"
     val text = TaskDisplay.text(task)
@@ -159,7 +166,7 @@ private fun ColumnScope.InspectorBody(
         HorizontalDivider(color = ink.outline)
         InkSettingsValueRow(
             stringResource(R.string.kb_date),
-            due?.let { TaskDisplay.due(context, it, today) } ?: none,
+            due?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: none,
             onDate,
             modifier = Modifier.testTag("taskInspectorDate"),
         )

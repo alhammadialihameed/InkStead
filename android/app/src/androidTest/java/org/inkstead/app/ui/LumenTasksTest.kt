@@ -2,7 +2,21 @@
 
 package org.inkstead.app.ui
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.Locale
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,7 +24,14 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performClick
@@ -34,16 +55,26 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LumenTasksTest {
     @get:Rule val compose = createComposeRule()
+    private val restoration by lazy { StateRestorationTester(compose) }
     private val library = FlowLibrary("lumen-tasks")
 
     @After
     fun cleanUp() = library.delete()
 
-    private fun show(lumen: Boolean) {
+    private fun show(lumen: Boolean, language: String? = null, dark: Boolean = false, scale: Float? = null) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(context.resources.configuration)
+        if (language != null) config.setLocale(Locale.forLanguageTag(language))
+        val resources = context.createConfigurationContext(config).resources
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Tasks, lumen) }
-        compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings, LocalNewAsFab provides true) {
-                InksteadTheme { TasksScreen(library.repository, onOpenPath = { _, _ -> }) }
+        restoration.setContent {
+            CompositionLocalProvider(
+                LocalAppSettings provides settings, LocalNewAsFab provides true,
+                LocalDensity provides Density(LocalDensity.current.density, scale ?: LocalDensity.current.fontScale),
+                LocalConfiguration provides config, LocalResources provides resources,
+                LocalLayoutDirection provides if (config.layoutDirection == 1) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                InksteadTheme(darkTheme = dark) { TasksScreen(library.repository, onOpenPath = { _, _ -> }, modifier = Modifier.systemBarsPadding()) }
             }
         }
         compose.waitForTag("tasksScreen")
@@ -62,7 +93,7 @@ class LumenTasksTest {
     @Test
     fun filtersFitWithoutHorizontalScrolling() {
         show(true)
-        compose.waitForTag("lumenTasksEmpty")
+        compose.waitForTag("taskTileToday")
         val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
         for (tag in listOf("filterSource", "filterFolder", "filterTag", "filterPriority", "showDone", "taskSort")) {
             val chip = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
@@ -74,17 +105,22 @@ class LumenTasksTest {
     @Test
     fun quickAddAndCompletionUseTheSameLibrary() {
         show(true)
-        compose.waitForTag("lumenTasksEmpty")
+        compose.waitForTag("taskTileToday")
         compose.onNodeWithTag("quickTaskAdd").assertIsNotEnabled()
         val title = "Collect lab notes"
-        compose.onNodeWithTag("quickTaskText").performTextInput(title)
+        compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
-        compose.waitForText(title)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("taskTileAll") and hasText("1")).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("showDone").performScrollTo().performClick()
         val checkbox = hasContentDescription(title)
+        compose.onNodeWithTag("taskList").performScrollToNode(checkbox)
         compose.onNode(checkbox and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.kb_task_open)))
             .assertIsOff().performClick()
         compose.waitForText(text(R.string.kb_checked_off))
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskList").performScrollToNode(checkbox)
         compose.onNode(checkbox and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.kb_task_done)))
             .assertIsOn()
     }
@@ -94,8 +130,79 @@ class LumenTasksTest {
         val day = LocalDate.now().minusDays(1)
         runBlocking { library.repository.know { todoAdd("todo.txt", "Return library books due:$day") } }
         show(true)
-        compose.waitForTag("editTask")
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskList").performScrollToNode(hasTestTag("editTask"))
         compose.onNodeWithTag("editTask").assertTextContains(text(R.string.kb_overdue), substring = true).performScrollTo().performClick()
         compose.waitForTag("taskPicker")
+    }
+
+    @Test fun largeArabicTilesMirrorWithinThePhonePane() {
+        show(true, "ar", scale = 2f)
+        compose.waitForTag("taskTileToday")
+        if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isEmpty()) return
+        val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+        val tiles = listOf("Today", "Upcoming", "Flagged", "All", "Done").map { name ->
+            val tile = compose.onNodeWithTag("taskTile$name").fetchSemanticsNode()
+            val origin = tile.positionInRoot
+            assertTrue(name, origin.x >= pane.left && origin.x + tile.size.width <= pane.right)
+            origin
+        }
+        assertTrue(tiles[0].x > tiles[1].x && tiles[0].y == tiles[1].y)
+        assertTrue(tiles[2].x == tiles[0].x && tiles[3].x == tiles[1].x && tiles[2].y == tiles[3].y)
+        assertTrue(tiles[4].x == tiles[0].x && tiles[4].y > tiles[2].y && tiles[2].y > tiles[0].y)
+    }
+
+    @Test fun lightEnglish() = review("en", false)
+    @Test fun darkEnglish() = review("en", true)
+    @Test fun lightArabic() = review("ar", false)
+
+    private fun review(language: String, dark: Boolean) {
+        val today = LocalDate.now()
+        runBlocking {
+            library.repository.know {
+                todoAdd("todo.txt", "(A) Review notes due:$today")
+                todoAdd("todo.txt", "Read chapter due:${today.plusDays(1)}")
+            }
+        }
+        show(true, language, dark)
+        compose.waitForTag("taskTileToday")
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("lumenShots") != "true") return
+            compose.waitForIdle()
+            // The phone inspector is presented in a separate window.
+            android.os.SystemClock.sleep(450)
+            val device = InstrumentationRegistry.getInstrumentation()
+            val folder = File(device.targetContext.filesDir, "lumen-review/tasks").apply { mkdirs() }
+            val mode = if (dark) "dark" else "light"
+            File(folder, "$name-$mode-$language.png").outputStream().use {
+                assertTrue(requireNotNull(device.uiAutomation.takeScreenshot()).compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.onNodeWithTag("taskTileAll").assertTextContains("2")
+        capture("summary")
+        compose.onNodeWithTag("taskTileUpcoming").assertTextContains("1").performScrollTo().performClick()
+        compose.onNodeWithTag("taskList").performScrollToIndex(0)
+        compose.onNodeWithTag("taskTileUpcoming").assertIsSelected()
+        compose.onNodeWithTag("taskList").performScrollToNode(hasText("Read chapter", substring = true))
+        compose.onNodeWithText("Read chapter", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Review notes", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Read chapter", substring = true).performClick()
+        compose.waitForTag("taskInspector")
+        compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForTag("taskInspectorText")
+        compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        compose.onNodeWithTag("taskInspectorDone").assertIsDisplayed()
+        if (language == "ar") {
+            compose.onNodeWithTag("taskInspectorDate").assertTextContains("غدًا", substring = true)
+        }
+        capture("inspector")
+        if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+            val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+            val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
+            assertTrue(list.right <= inspector.left || inspector.right <= list.left)
+            compose.onNodeWithTag("taskTileToday").performScrollTo().performClick()
+            compose.waitForNoTag("taskInspector")
+        }
     }
 }

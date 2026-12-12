@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -46,13 +47,12 @@ import org.inkstead.app.library.DatabaseList
 import org.inkstead.app.library.DatabaseSource
 import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.library.LibraryPaths
-import org.inkstead.app.library.LinkRef
 import org.inkstead.app.tasks.TaskDates
 import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.LumenSurfaces
 import org.inkstead.app.ui.Place
 import org.inkstead.app.ui.currentWidthClass
-import org.inkstead.app.ui.rememberRecent
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
 
@@ -65,16 +65,26 @@ private enum class Section(val title: Int, val icon: Int) {
 
 @Composable
 internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Unit) {
+    if (org.inkstead.app.design.LocalAppLocked.current) return
     key(repository, repository.librarySwitches, repository.encryptionRevision) {
-        KnowledgeContent(repository, open)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            KnowledgeContent(repository, open, WidthClass.of(maxWidth).hasSidePanels)
+        }
     }
 }
 
+internal enum class LinkLayout { Graph, Mentions, Both }
+
+internal fun linkLayout(wide: Boolean, mentions: Boolean) = when {
+    wide -> LinkLayout.Both
+    mentions -> LinkLayout.Mentions
+    else -> LinkLayout.Graph
+}
+
 @Composable
-private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> Unit) {
-    val recent = rememberRecent(repository, 100) ?: return
-    val notes = recent.filter { it.kind == ItemKind.Note }
+private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> Unit, wide: Boolean) {
     var choice by rememberSaveable { mutableStateOf<Section?>(null) }
+    var focus by remember { mutableStateOf<String?>(null) }
     var selectedBase by remember(repository, repository.librarySwitches, repository.encryptionRevision) {
         mutableStateOf<Pair<DatabaseSource, String?>?>(null)
     }
@@ -86,9 +96,16 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
         return
     }
     val phone = currentWidthClass().isCompact
-    val section = choice ?: if (phone) null else Section.Graph
+    val section = if (wide && choice == Section.Mentions) Section.Graph else choice ?: if (phone) null else Section.Graph
     val bases = if (section == null || section == Section.Bases) repository.overview { baseSources() } else null
-    var focus by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
+    val notes = if (section == Section.Graph || section == Section.Mentions) {
+        val recent = repository.overview(repository.recentRevision) { recent(100) } ?: return
+        if (recent.isFailure) {
+            KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+            return
+        }
+        recent.getOrThrow().filter { it.kind == ItemKind.Note && !it.titleHidden }
+    } else emptyList()
     val path = focus ?: notes.firstOrNull()?.path
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
@@ -116,7 +133,7 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                         HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", Modifier.fillMaxWidth()) { choice = tab }
                     }
                     item { TagsLink(Modifier.fillMaxWidth()) }
-                    item { KbSectionHeader(stringResource(R.string.lk_bases)) }
+                    item { DatabaseHeading(stringResource(R.string.lk_bases)) }
                     databaseRows(bases) { source, view -> selectedBase = source to view }
                 }
                 return@Column
@@ -127,7 +144,7 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                     KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.back)) { choice = null }
                     Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium, color = LocalInkColors.current.onSurface)
                 } else {
-                    Section.entries.forEach { tab ->
+                    Section.entries.filterNot { wide && it == Section.Mentions }.forEach { tab ->
                         HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", active = tab == section) { choice = tab }
                     }
                     TagsLink()
@@ -157,19 +174,33 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                                 }
                             }
                         }
-                    } else if (section == Section.Graph) {
-                        GraphPanel(repository, path, modifier = Modifier.weight(1f), onCentre = { focus = it }, onOpen = { node ->
-                            if (node.kind == GraphNodeKind.Missing) {
-                                openItem {
-                                    repository.io {
-                                        resolveLink(node.path, path) ?: createNote(
-                                            LibraryPaths.parentOf(path), requireNotNull(LibraryPaths.cleanName(node.path)),
-                                        ).path
+                    } else key(path, repository.revision) {
+                        @Composable
+                        fun Graph(modifier: Modifier) {
+                            GraphPanel(repository, path, modifier = modifier, onCentre = { focus = it }, onOpen = { node ->
+                                if (node.kind == GraphNodeKind.Missing) {
+                                    openItem {
+                                        repository.io {
+                                            resolveLink(node.path, path) ?: createNote(
+                                                LibraryPaths.parentOf(path), requireNotNull(LibraryPaths.cleanName(node.path)),
+                                            ).path
+                                        }
                                     }
+                                } else open(node.path, null)
+                            })
+                        }
+                        when (linkLayout(wide, section == Section.Mentions)) {
+                            LinkLayout.Graph -> Graph(Modifier.weight(1f))
+                            LinkLayout.Mentions -> Mentions(repository, path, open)
+                            LinkLayout.Both -> Row(Modifier.fillMaxWidth().weight(1f).testTag("knowledgeSplit")) {
+                                Graph(Modifier.weight(3f).fillMaxHeight())
+                                Column(Modifier.weight(2f).fillMaxHeight()) {
+                                    KbSectionHeader(stringResource(R.string.lk_mentions))
+                                    Mentions(repository, path, open)
                                 }
-                            } else open(node.path, null)
-                        })
-                    } else Mentions(repository, path, open)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -179,6 +210,16 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
 @Composable
 private fun TagsLink(modifier: Modifier = Modifier) {
     HomeLink(R.drawable.ic_tag, stringResource(R.string.tags), "knowledgeTags", modifier) { KnowledgeNav.go(Place.Tags) }
+}
+
+@Composable
+private fun DatabaseHeading(label: String) {
+    Text(
+        label,
+        Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalInkColors.current.onSurface,
+    )
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
@@ -195,16 +236,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
     }
     if (bases.hasSkipped) item { KbNotice(stringResource(R.string.lk_skipped, bases.locked, bases.unreadable)) }
     if (bases.sources.isEmpty()) item { KbNotice(stringResource(R.string.lk_no_bases)) }
-    bases.sources.forEach { base ->
-        item { KbSectionHeader(isolate(base.source)) }
-        if (base.views.isEmpty()) item {
-            HomeLink(R.drawable.ic_note, stringResource(R.string.lk_text), "databaseText-${base.source}", Modifier.fillMaxWidth()) {
-                select(base, null)
+    bases.sources.groupBy { it.path }.forEach { (path, sources) ->
+        item { DatabaseHeading(isolate(LibraryPaths.stem(path))) }
+        for (base in sources) {
+            items(base.views) { view ->
+                HomeLink(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", Modifier.fillMaxWidth()) {
+                    select(base, view)
+                }
             }
         }
-        items(base.views) { view ->
-            HomeLink(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", Modifier.fillMaxWidth()) {
-                select(base, view)
+        // Unsupported blocks in the same note share one text destination.
+        sources.firstOrNull { it.views.isEmpty() }?.let { base ->
+            item {
+                HomeLink(R.drawable.ic_note, stringResource(R.string.lk_text), "databaseText-${base.source}", Modifier.fillMaxWidth()) {
+                    select(base, null)
+                }
             }
         }
     }
@@ -325,14 +371,10 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
 
 @Composable
 private fun Mentions(repository: InkRepository, path: String, open: (String, Int?) -> Unit) {
-    var groups by remember(path, repository.revision) { mutableStateOf<List<Pair<Int, List<LinkRef>>>?>(null) }
-    LaunchedEffect(path, repository.revision) {
-        groups = runCatching {
-            repository.io { listOf(R.string.backlinks to backlinks(path), R.string.unlinked_mentions to unlinkedMentions(path)) }
-        }.getOrDefault(emptyList())
-    }
-    val loaded = groups ?: return
-    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val loaded = repository.overview(path) {
+        listOf(R.string.backlinks to backlinks(path), R.string.unlinked_mentions to unlinkedMentions(path))
+    }?.getOrDefault(emptyList()) ?: return
+    LazyColumn(Modifier.testTag("knowledgeMentionsList"), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (loaded.isEmpty()) item { KbNotice(stringResource(R.string.kb_action_failed), warning = true) }
         loaded.forEach { (title, refs) ->
             item { KbSectionHeader(stringResource(title), refs.size) }

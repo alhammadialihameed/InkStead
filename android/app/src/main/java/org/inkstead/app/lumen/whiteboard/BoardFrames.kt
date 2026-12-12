@@ -120,7 +120,7 @@ internal fun BoardExportSheet(
     var paper by remember { mutableStateOf(true) }
     val choice = BoardExport(areas[area], paper, png)
     InkSheet(title = stringResource(R.string.lumen_board_export), cancelLabel = stringResource(R.string.cancel),
-        onCancel = onClose) {
+        onCancel = onClose, modifier = Modifier.navigationBarsPadding(), skipPartiallyExpanded = true) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s3),
             verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             InkSegmented(
@@ -155,7 +155,7 @@ internal fun BoardExportSheet(
                 InkButton(stringResource(R.string.nb_share), { onExport(choice, false) },
                     Modifier.weight(1f).testTag("whiteboard.share"), enabled = !busy, style = InkButtonStyle.Secondary)
             }
-            InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.fillMaxWidth(),
+            InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.fillMaxWidth().testTag("whiteboard.notebook"),
                 enabled = !busy, style = InkButtonStyle.Quiet)
         }
     }

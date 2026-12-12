@@ -18,7 +18,7 @@
     <string name="lk_tip_trash">Open Trash and choose Restore beside the item you want back.</string>
     <string name="lk_new_help">Read tips on links, tags and search without an internet connection.</string>
     <string name="lk_new_trash">Trash now groups items in a list with their original folder and time left to restore them.</string>
-    <string name="lk_new_home">Open Knowledge to browse daily notes, mentions and recent database views.</string>
+    <string name="lk_new_home">Open Knowledge to browse daily notes, mentions and all database views.</string>
     <string name="lk_new_graph">Tap a linked note to centre the graph on it. Touch and hold it to open the menu.</string>
     <string name="lk_new_csv">Save the filtered rows of a database view as a CSV file.</string>
     <string name="lk_has_note">Daily note available</string>

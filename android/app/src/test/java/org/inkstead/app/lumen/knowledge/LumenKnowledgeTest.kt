@@ -3,6 +3,8 @@
 package org.inkstead.app.lumen.knowledge
 
 import java.io.File
+import org.inkstead.app.knowledge.LinkLayout
+import org.inkstead.app.knowledge.linkLayout
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.junit.Assert.assertEquals
@@ -21,6 +23,13 @@ class LumenKnowledgeTest {
         assertTrue(flags.knowledge)
         assertTrue(LumenArea.Knowledge in LumenFlags.ALL_FOR_THIS_RUN)
         assertEquals(setOf(LumenArea.Knowledge), LumenFlags.areasIn("lumen.knowledge"))
+    }
+
+    @Test fun eitherPhoneSectionExpandsToTheSamePair() {
+        assertEquals(LinkLayout.Graph, linkLayout(false, false))
+        assertEquals(LinkLayout.Mentions, linkLayout(false, true))
+        assertEquals(LinkLayout.Both, linkLayout(true, false))
+        assertEquals(LinkLayout.Both, linkLayout(true, true))
     }
 
     @Test

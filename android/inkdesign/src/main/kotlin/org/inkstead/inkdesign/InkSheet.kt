@@ -59,6 +59,7 @@ fun InkSheet(
     doneEnabled: Boolean = true,
     changed: Boolean = false,
     shape: InkSheetShape? = null,
+    skipPartiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -96,7 +97,10 @@ fun InkSheet(
     }
     when (shape ?: if (wide) InkSheetShape.Form else InkSheetShape.Bottom) {
         InkSheetShape.Bottom -> {
-            val state = rememberModalBottomSheetState(confirmValueChange = { !changed || it != androidx.compose.material3.SheetValue.Hidden })
+            val state = rememberModalBottomSheetState(
+                skipPartiallyExpanded = skipPartiallyExpanded,
+                confirmValueChange = { !changed || it != androidx.compose.material3.SheetValue.Hidden },
+            )
             ModalBottomSheet(
                 onDismissRequest = onCancel,
                 sheetState = state,

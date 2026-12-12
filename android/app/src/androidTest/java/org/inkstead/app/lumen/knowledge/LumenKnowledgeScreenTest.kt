@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -76,7 +77,9 @@ class LumenKnowledgeScreenTest {
         note("Lecture 9", "[[Waves]] #reading")
         note("Book", "#reading")
         library.markOpened("Waves.md")
-        places.library.createNote("", "Frequency")
+        val frequency = places.library.createNote("", "Frequency")
+        places.library.openNote(frequency.path).apply { setText("[[Waves]]"); save() }
+        places.library.markOpened(frequency.path)
         places.library.openNote(places.library.createNote("", "Waves").path).apply {
             setText("[[Frequency]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
             save()
@@ -173,9 +176,34 @@ class LumenKnowledgeScreenTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
         compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
+        compose.onNodeWithText("Waves", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Waves.md#", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(text).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("views: [").assertIsDisplayed()
+    }
+
+    @Test fun mentionsFollowTheGraphCentre() {
+        show(true)
+        compose.runOnIdle { destination.value = "knowledge" }
+        awaitTag("knowledgeHome")
+        if (compose.onAllNodesWithTag("knowledgeSplit").fetchSemanticsNodes().isNotEmpty()) {
+            awaitTag("knowledgeReference")
+            compose.onNodeWithTag("knowledgeReference").assertTextContains("Frequency", substring = true)
+            awaitTag("graphNode-Frequency")
+            compose.onNodeWithTag("graphNode-Frequency").performClick()
+            awaitTag("knowledgeReference")
+            compose.onNodeWithTag("knowledgeReference").assertTextContains("Waves", substring = true)
+            compose.onNodeWithTag("knowledgeCentre").assertTextContains("Frequency.md", substring = true)
+        } else {
+            compose.onNodeWithTag("knowledgeGraph").performScrollTo().performClick()
+            awaitTag("graphCenter")
+            compose.onNodeWithTag("knowledgeMentionsList").assertDoesNotExist()
+        }
+    }
+
+    private fun awaitTag(tag: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun lightEnglish() = review("en", false)
@@ -215,10 +243,23 @@ class LumenKnowledgeScreenTest {
             if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
             }
+            if (view == "knowledge" && compose.onAllNodesWithTag("knowledgeSplit").fetchSemanticsNodes().isNotEmpty()) {
+                awaitTag("knowledgeReference")
+                capture("graph-mentions-", language, dark)
+            }
             capture("$view-", language, dark)
             if (view == "knowledge") {
                 val tablet = compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()
                 if (tablet) compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+                else {
+                    for ((tab, loaded) in listOf("Graph" to "graphCenter", "Mentions" to "knowledgeReference")) {
+                        compose.onNodeWithTag("knowledge$tab").performScrollTo().performClick()
+                        awaitTag(loaded)
+                        capture("$tab-", language, dark)
+                        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                        awaitTag("knowledgeGraph")
+                    }
+                }
                 val view = "database-Waves.md#0-Books"
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(view))

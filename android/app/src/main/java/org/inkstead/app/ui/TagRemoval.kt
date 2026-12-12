@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -55,7 +56,7 @@ internal fun TagRemoval(repository: InkRepository, tag: String, close: () -> Uni
         onDismissRequest = { if (!running) close() },
         title = { Text(stringResource(R.string.lk_remove)) },
         text = {
-            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!running && result == null && !failed) {
                     item { KbChip(stringResource(R.string.lk_exact), !subtree, tag = "tagScopeExact") { subtree = false } }
                     item { KbChip(stringResource(R.string.lk_subtree), subtree, tag = "tagScopeTree") { subtree = true } }

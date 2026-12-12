@@ -6,6 +6,8 @@ import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
@@ -67,6 +69,19 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.empty").assertDoesNotExist()
     }
 
+    @Test fun exportActionsRemainReachableWithLargeText() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                InksteadTheme {
+                    BoardExportSheet(List(12) { null }, false, false, { _, _ -> }, {}, {})
+                }
+            }
+        }
+        for (action in listOf("save", "share", "notebook", "whole")) {
+            compose.onNodeWithTag("whiteboard.$action").performScrollTo().assertIsDisplayed()
+        }
+    }
+
     private fun shot(variant: String, language: String = "en", dark: Boolean = false) {
         open(true, language = language, dark = dark)
         compose.onNodeWithTag("whiteboard.fit").performClick()
@@ -85,6 +100,7 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.frames").performClick()
         compose.onNodeWithTag("whiteboard.export").performClick()
         compose.onNodeWithTag("whiteboard.whole").assertIsDisplayed()
+        compose.onNodeWithTag("whiteboard.notebook").assertIsDisplayed()
         boardShot("$variant-export")
         compose.onNodeWithTag("whiteboard.png").performClick()
         compose.onNodeWithTag("whiteboard.view").performClick().assertIsSelected()
