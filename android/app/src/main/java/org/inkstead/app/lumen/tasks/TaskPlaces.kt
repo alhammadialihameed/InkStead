@@ -103,7 +103,8 @@ internal fun TaskListChips(tasks: List<TaskItem>, today: LocalDate, scope: TaskS
         val layout = scroll.layoutInfo
         val chip = layout.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
         if (chip == null || chip.offset < 0 || chip.offset + chip.size > layout.viewportEndOffset) {
-            scroll.scrollToItem(selectedIndex)
+            // The parent list may still be measuring this row during subcomposition.
+            scroll.requestScrollToItem(selectedIndex)
         }
     }
     LazyRow(Modifier.fillMaxWidth().testTag("taskScopes"), state = scroll,

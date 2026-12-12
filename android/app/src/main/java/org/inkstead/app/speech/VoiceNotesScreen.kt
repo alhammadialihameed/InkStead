@@ -153,7 +153,9 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
     val revision by SpeechQueue.revision.collectAsState()
     val notice by SpeechQueue.notice.collectAsState()
     LaunchedEffect(lib) { SpeechQueue.attach(context, lib) }
-    LaunchedEffect(state, revision, state.current, state.retryCount) { state.load(lumen) }
+    // A library change can add a recording to the open conversation without a speech job.
+    val libraryRevision = if (lumen) repository.revision else null
+    LaunchedEffect(state, revision, libraryRevision, state.current, state.retryCount) { state.load(lumen) }
     LaunchedEffect(notice) {
         notice?.let {
             SpeechQueue.consumeNotice()
@@ -307,8 +309,9 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     LaunchedEffect(rows, state.current, thread) {
         if (target == null && rows > 0 && searchQuery.isBlank()) listState.scrollToItem(rows - 1)
     }
-    LaunchedEffect(target, state.current, state.loadedOwner, state.messages) {
+    LaunchedEffect(target, state.current, state.loadedOwner, state.messages, state.firstRead) {
         val wanted = target ?: return@LaunchedEffect
+        if (state.firstRead == VoiceRead.Loading) return@LaunchedEffect
         if (state.loadedOwner == state.current) {
             val index = if (wanted.owner == state.current) recordingIndex(days, wanted.id) else null
             if (index == null) show(failed) else listState.scrollToItem(index)
@@ -402,6 +405,9 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
                         searchQuery = ""
                         thread = true
                         state.current = row.owner
+                        // The overview can finish before the conversation query. Wait for
+                        // fresh messages before deciding that the target disappeared.
+                        if (state.loadedOwner == row.owner && state.messages.none { it.id == row.id }) state.retry()
                         target = row
                     } else if (openRecording != null) {
                         openRecording(org.inkstead.app.audio.TimeLink(row.owner, row.id, row.path.substringAfterLast('.'), 0L, row.path))
