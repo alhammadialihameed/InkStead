@@ -4,19 +4,14 @@ import SwiftUI
 
 /// The Lumen Today (board places/Today, gen/places/today.js), behind `LumenFlags.today`, on iPhone and iPad.
 ///
-/// The large title "Today" with the date as its over-line, so the page itself carries no second date (on iOS 18,
-/// where the bar has no over-line, the date heads the page instead). Then the one hero card with the Lumen glow:
-/// continue the item opened or edited last today, or start today's note when there is none. Then today's note and
-/// quick capture, the agenda, the open tasks due today with their count, and what was opened or edited today. A
-/// ticked task strikes through from the reading start, leaves after a moment and can be undone from the toast.
-///
-/// Only what the app already has: the same data as the old Today (LumenTodayModel). The places on a grouped canvas
-/// with raised cards; on a regular width the agenda sits in a column beside the note and tasks, as on the board.
 struct LumenTodayView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model = LumenTodayModel()
+    @State private var currentDay = DayString.today
+    @State private var session: StudySessionRequest?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var activityRevision = 0
     @State private var showsCamera = false
     /// Becomes true once the first load is done, so the lists arrive with their stagger.
@@ -47,25 +42,24 @@ struct LumenTodayView: View {
                     // No over-line in the bar before iOS 26: the date heads the page, once.
                     overlineText
                 }
-                hero
+                LumenTodayWeek(model: model)
                     .background(alignment: .topLeading) {
                         if sizeClass != .regular { spokenOverline }
                     }
-                if sizeClass == .regular {
+                if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
+                if sizeClass == .regular && !typeSize.isAccessibilitySize {
                     HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                            if model.hero != nil { noteCard }
+                            dailyAndStudy
                             tasksSection
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        if !model.agenda.isEmpty {
-                            agendaSection.frame(width: 330)
-                        }
+                        LumenTodayAgenda(model: model).frame(maxWidth: 330)
                     }
                 } else {
-                    if model.hero != nil { noteCard }
-                    if !model.agenda.isEmpty { agendaSection }
+                    dailyAndStudy
                     tasksSection
+                    LumenTodayAgenda(model: model)
                 }
                 openedSection
                 if model.isEmpty {
@@ -82,7 +76,19 @@ struct LumenTodayView: View {
             .frame(maxWidth: .infinity)
         }
         .lumenCanvas(.grouped)
-        .modifier(LumenTodayTitle(inPage: sizeClass == .regular))
+        .modifier(LumenTodayTitle(inPage: sizeClass == .regular, date: model.selected))
+        .fullScreenCover(item: $session, onDismiss: { activityRevision += 1 }) { request in
+            if let backend = store.backend {
+                ReviewSessionView(library: backend, request: request, onOpen: { path, line in
+                    session = nil
+                    store.open(path: path, line: line)
+                }, onOpenPage: { path, page in
+                    session = nil
+                    store.open(path: path, pageID: page)
+                })
+                .inkThemed()
+            }
+        }
         .fullScreenCover(isPresented: $showsCamera) {
             CameraPicker { data, ext in capturePhoto(data, ext: ext) }
                 .ignoresSafeArea()
@@ -90,16 +96,30 @@ struct LumenTodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
             activityRevision += 1
         }
-        .task(id: "\(store.revision)|\(activityRevision)") {
-            await model.load(store.backend)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            if model.day == currentDay { model.selected = .now }
+            currentDay = DayString.today
+            activityRevision += 1
+        }
+        .onChange(of: store.handoff) { activityRevision += 1 }
+        .onChange(of: store.studyRevision) { activityRevision += 1 }
+        .onChange(of: KnowledgeSettings.shared.revision) { activityRevision += 1 }
+        .task(id: "\(store.revision)|\(activityRevision)|\(model.day)") {
+            await model.load(store.backend, handoff: store.handoff)
             shown = true
         }
+    }
+
+    @ViewBuilder
+    private var dailyAndStudy: some View {
+        if !model.isToday || model.hero != nil || model.snapshot.modified != nil { noteCard }
+        studyCard
     }
 
     // MARK: Title
 
     private var overlineText: some View {
-        Text(verbatim: Self.overline())
+        Text(verbatim: Self.overline(model.selected))
             .font(.footnote.weight(.semibold))
             .textCase(.uppercase)
             .foregroundStyle(colors.onSurfaceMuted)
@@ -112,7 +132,7 @@ struct LumenTodayView: View {
         Color.clear
             .frame(width: 1, height: 1)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: Self.overline()))
+            .accessibilityLabel(Text(verbatim: Self.overline(model.selected)))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("lumen.overline")
             .accessibilitySortPriority(1)
@@ -122,7 +142,7 @@ struct LumenTodayView: View {
     private var pageHeader: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             overlineText
-            Text(verbatim: LumenTodayStrings.tr("Today"))
+            Text(verbatim: TaskDates.display(model.day))
                 .font(.largeTitle.weight(.bold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
@@ -151,6 +171,15 @@ struct LumenTodayView: View {
                     Text(verbatim: entry.shownName)
                         .font(.title2.weight(.bold))
                         .lineLimit(wrappingAtLargeSizes: 2)
+                    if let handoff = store.handoff, model.snapshot.remote?.path == handoff.path {
+                        if !handoff.deviceName.isEmpty {
+                            Label(PlacesBidi.name(handoff.deviceName), systemImage: "arrow.triangle.2.circlepath")
+                                .font(.subheadline)
+                        }
+                        if let page = model.snapshot.page {
+                            Text(verbatim: DayWords.tr("Page \(page)")).font(.subheadline)
+                        }
+                    }
                     HStack(spacing: Tokens.Spacing.s1) {
                         Text(entry.kind.title)
                         Text(verbatim: "·")
@@ -159,7 +188,11 @@ struct LumenTodayView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                     InkButton(variant: .primary) {
-                        store.open(entry, from: LumenTodayStrings.tr("Today"))
+                        if let handoff = store.handoff, handoff.path == model.snapshot.remote?.path {
+                            store.continueHandoff()
+                        } else {
+                            store.open(entry, from: LumenTodayStrings.tr("Today"))
+                        }
                     } label: {
                         Label(LumenTodayStrings.tr("Continue"), systemImage: "arrow.forward")
                     }
@@ -169,17 +202,21 @@ struct LumenTodayView: View {
             }
             .accessibilityIdentifier("lumen.today.hero")
         } else {
-            LumenGlowCard(isLive: isLive) {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    Text(verbatim: LumenTodayStrings.tr("Today's note"))
-                        .font(.title2.weight(.bold))
-                    Text(verbatim: LumenTodayStrings.tr("Write or type the first lines of today."))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    captureButtons(primaryDaily: true)
-                        .padding(.top, Tokens.Spacing.s2)
-                }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(verbatim: LumenTodayStrings.tr("Today's note"))
+                    .font(.title2.weight(.bold))
+                Text(verbatim: LumenTodayStrings.tr("Write or type the first lines of today."))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                captureButtons(primaryDaily: true)
+                    .padding(.top, Tokens.Spacing.s2)
             }
+            .padding(Tokens.Spacing.s5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { LumenGlow(isLive: isLive) }
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous))
+            .lumenCard(radius: Tokens.Radius.xl, padding: 0)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("lumen.today.hero")
         }
     }
@@ -188,78 +225,120 @@ struct LumenTodayView: View {
 
     private var noteCard: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text(verbatim: LumenTodayStrings.tr("Today's note"))
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: model.isToday ? LumenTodayStrings.tr("Today's note") : DayWords.tr("Daily note"))
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let date = model.snapshot.modified {
+                    Text(verbatim: date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppSettings.shared.locale)))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityLabel(Text(verbatim: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppSettings.shared.locale))))
+                }
+            }
+            if let preview = model.snapshot.preview, !preview.isEmpty {
+                Text(verbatim: preview)
+                    .lineLimit(wrappingAtLargeSizes: 3)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
             captureButtons(primaryDaily: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lumenCard()
     }
 
-    /// Today's note and quick capture, the same requests as the old Today (KnowledgeActions).
     private func captureButtons(primaryDaily: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s2) { captureRow(primaryDaily: primaryDaily) }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { captureRow(primaryDaily: primaryDaily) }
+            HStack(spacing: Tokens.Spacing.s2) {
+                captures
+                Spacer(minLength: 0)
+                openDaily(primaryDaily)
+            }
+            VStack(alignment: .leading) {
+                ViewThatFits(in: .horizontal) {
+                    HStack { captures }
+                    VStack(alignment: .leading) { captures }
+                }
+                openDaily(primaryDaily)
+            }
         }
+    }
+
+    private func openDaily(_ primary: Bool) -> some View {
+        InkButton(LumenTodayStrings.tr("Open"), variant: primary ? .primary : .quiet) {
+            if model.isToday {
+                KnowledgeActions.shared.request = .daily
+            } else if let knowledge = store.backend?.knowledge, !AppLockController.shared.isLockedNow {
+                do {
+                    let entry = try knowledge.dailyNote(date: model.day)
+                    store.changed()
+                    store.open(entry, from: TaskDates.display(model.day))
+                } catch { store.errorMessage = error.userMessage }
+            }
+        }
+        .accessibilityLabel(Text(verbatim: model.isToday ? LumenTodayStrings.tr("Open today's note") : DayWords.tr("Open daily note")))
+        .accessibilityIdentifier("lumen.today.daily")
     }
 
     @ViewBuilder
-    private func captureRow(primaryDaily: Bool) -> some View {
-        InkButton(variant: primaryDaily ? .primary : .secondary) { KnowledgeActions.shared.request = .daily } label: {
-            Label(LumenTodayStrings.tr("Open today's note"), systemImage: "calendar.day.timeline.leading")
-        }
-        .accessibilityIdentifier("lumen.today.daily")
-        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
-            Label(LumenTodayStrings.tr("Write"), systemImage: "pencil.tip")
-        }
-        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
-            Label(LumenTodayStrings.tr("Type"), systemImage: "keyboard")
-        }
-        if CameraPicker.isAvailable {
-            InkButton(variant: .secondary) { showsCamera = true } label: {
-                Label(LumenTodayStrings.tr("Photo"), systemImage: "camera")
+    private var captures: some View {
+        if model.isToday {
+            capture("pencil.tip", LumenTodayStrings.tr("Write")) {
+                KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app")
+            }
+            capture("keyboard", LumenTodayStrings.tr("Type")) {
+                KnowledgeActions.shared.request = .capture(kind: "note", via: "app")
+            }
+            if CameraPicker.isAvailable {
+                capture("camera", LumenTodayStrings.tr("Photo")) { showsCamera = true }
             }
         }
     }
 
-    // MARK: Agenda
-
-    private var agendaSection: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            sectionHeader(LumenTodayStrings.tr("Agenda"))
-            VStack(spacing: 0) {
-                ForEach(Array(model.agenda.enumerated()), id: \.offset) { index, item in
-                    HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-                        // A dated task has no time: no empty time column then.
-                        if let start = item.start {
-                            Text(verbatim: start)
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(colors.accent)
-                                .frame(width: 52, alignment: .leading)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.title)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(colors.onSurface)
-                            if let end = item.end {
-                                Text(verbatim: end)
-                                    .font(.footnote.monospacedDigit())
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, Tokens.Spacing.s3)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .lumenStagger(index, shown: shown)
-                    if index < model.agenda.count - 1 { Divider().padding(.leading, Tokens.Spacing.s4) }
-                }
+    private func capture(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
+            VStack(spacing: Tokens.Spacing.s1) {
+                Image(systemName: symbol)
+                Text(verbatim: title).font(.caption.weight(.semibold))
             }
-            .lumenCard(padding: 0)
+            .foregroundStyle(colors.accent)
+            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel(Text(verbatim: title))
+    }
+
+    @ViewBuilder
+    private var studyCard: some View {
+        if let study = model.snapshot.study, model.isToday {
+            ViewThatFits(in: .horizontal) {
+                HStack { workload(study); Spacer(); startStudy }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { workload(study); startStudy }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .lumenCard()
+        }
+    }
+
+    private func workload(_ study: StudyOverviewInfo) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            Text(SL.tr("\(study.waiting) cards are waiting, about \(model.snapshot.minutes) minutes."))
+                .font(.headline)
+            if AppSettings.shared.showStreak {
+                Label(LumenStudyStrings.tr("\(study.streak) days"), systemImage: "flame")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+    }
+
+    private var startStudy: some View {
+        InkButton(DayWords.tr("Start")) {
+            session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
+        }
+        .accessibilityLabel(Text(s: "Start studying"))
+        .accessibilityIdentifier("today.study.start")
     }
 
     // MARK: Tasks
@@ -267,7 +346,7 @@ struct LumenTodayView: View {
     private var tasksSection: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(alignment: .firstTextBaseline) {
-                sectionHeader(LumenTodayStrings.tr("Tasks for today"))
+                sectionHeader(model.isToday ? LumenTodayStrings.tr("Tasks for today") : DayWords.tr("Tasks"))
                 Spacer(minLength: 0)
                 // Count roll: the number of open tasks rolls as they are ticked off.
                 Text(model.openCount, format: .number.locale(AppSettings.shared.locale))
@@ -278,7 +357,7 @@ struct LumenTodayView: View {
             }
             VStack(spacing: 0) {
                 if model.tasks.isEmpty {
-                    Text(verbatim: LumenTodayStrings.tr("Nothing due today."))
+                    Text(verbatim: model.isToday ? LumenTodayStrings.tr("Nothing due today.") : DayWords.tr("Nothing due."))
                         .font(.body)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -307,7 +386,7 @@ struct LumenTodayView: View {
             guard model.struck.contains(task.id), let library = store.backend else { return }
             _ = try? NotebookTasks.setDone(task, true, library: library)
             model.markWritten(task)
-            await model.load(store.backend)
+            await model.load(store.backend, handoff: store.handoff)
         }
     }
 
@@ -317,7 +396,7 @@ struct LumenTodayView: View {
         model.unstrike(task)
         guard write, let library = store.backend else { return }
         _ = try? NotebookTasks.setDone(task, false, library: library)
-        Task { await model.load(store.backend) }
+        Task { await model.load(store.backend, handoff: store.handoff) }
     }
 
     // MARK: Opened today
@@ -417,17 +496,18 @@ struct LumenTodayTaskRow: View {
 /// the name for the system (VoiceOver, the app switcher) without drawing it twice.
 private struct LumenTodayTitle: ViewModifier {
     let inPage: Bool
+    let date: Date
 
     func body(content: Content) -> some View {
         if inPage {
             content
-                .navigationTitle(Text(verbatim: LumenTodayStrings.tr("Today")))
+                .navigationTitle(Text(verbatim: TaskDates.display(DayString.make(date))))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
                 }
         } else {
-            content.lumenLargeTitle(LumenTodayStrings.tr("Today"), overline: LumenTodayView.overline())
+            content.lumenLargeTitle(TaskDates.display(DayString.make(date)), overline: LumenTodayView.overline(date))
         }
     }
 }
