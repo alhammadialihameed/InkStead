@@ -66,7 +66,9 @@ object AppSync {
         scope.launch {
             // Debug builds: the notebook the background queue of search is checked with.
             if (org.inkstead.app.search.HandwritingDemo.requested) {
-                runCatching { repository.io { org.inkstead.app.search.HandwritingDemo.seed(this) } }
+                val seeded = context != null && runCatching { repository.io { org.inkstead.app.search.StoreSeed.seed(context, this) } }
+                    .onFailure { android.util.Log.w("StoreSeed", "seed failed", it) }.getOrDefault(false)
+                if (!seeded) runCatching { repository.io { org.inkstead.app.search.HandwritingDemo.seed(this) } }
             }
             // Debug builds: the performance notebook (docs/perf/measuring.md).
             if (org.inkstead.app.perf.PerfDemo.requested) {
