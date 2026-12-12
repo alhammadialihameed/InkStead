@@ -187,6 +187,7 @@ data class LiveTranscript(
 
 /** The speech calls of a library. Blocking; call them off the main thread. */
 interface SpeechLibrary {
+    fun recordingsOverview(offset: Long, limit: Int): RecordingPage
     // Voice notes (AUD-07).
     fun voiceInbox(): String
     fun voiceConversations(): List<VoiceConversation>
@@ -280,3 +281,22 @@ interface SpeechSupport {
     fun library(handle: InkLibraryHandle): SpeechLibrary?
     fun page(handle: InkPageHandle): SpeechPage?
 }
+
+data class RecordingPage(
+    val rows: List<RecordingSummary>,
+    val total: Long,
+    val locked: Int,
+    val unreadable: Int,
+)
+
+data class RecordingSummary(
+    val path: String,
+    val owner: String,
+    val id: String,
+    val title: String,
+    val startedMs: Long,
+    val durationMs: Long,
+    val local: Boolean,
+    val hasTranscript: Boolean,
+    val waveform: List<Float>?,
+)

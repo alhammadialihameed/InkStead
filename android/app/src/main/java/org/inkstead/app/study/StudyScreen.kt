@@ -160,7 +160,7 @@ fun StudyScreen(
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.toast_action_failed)
     val lumen = LocalAppSettings.current?.lumen?.study == true
-    val protection = if (lumen) repository.encryptionRevision else null
+    val protection = if (lumen) repository.librarySwitches to repository.encryptionRevision else null
     var home by remember(repository, lumen, protection) { mutableStateOf<StudyHome?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     // The statistics' range and deck, set in the header row beside the tabs.

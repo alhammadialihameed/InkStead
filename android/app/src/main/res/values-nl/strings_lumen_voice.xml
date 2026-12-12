@@ -2,4 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_voice_conversations">Gesprekken</string>
+    <string name="recording_skips">Overgeslagen bronnen · Vergrendeld: %1$d · Onleesbaar: %2$d</string>
+    <string name="recording_empty">Geen opnamen</string>
+    <string name="recording_loading">Opnamen laden…</string>
+    <string name="recording_retry">Opnamen laden mislukt. Probeer opnieuw</string>
+    <string name="recording_more">Meer opnamen laden</string>
 </resources>
