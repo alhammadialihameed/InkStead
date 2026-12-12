@@ -10,10 +10,11 @@ final class LumenEpubUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ demo: String, language: String = "en") -> XCUIApplication {
+    private func launch(_ demo: String, language: String = "en", theme: String? = nil) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += [demo, "-lumen.all"] + UITestLaunch.fresh(language: language)
+        if let theme { app.launchArguments += ["-ui.theme", theme] }
         UITestLaunch.silenceLogs(app)
         app.launch()
         return app
@@ -92,5 +93,50 @@ final class LumenEpubUITests: XCTestCase {
         book.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         let back = expectation(for: NSPredicate { _, _ in (self.page(app) ?? 0) < (after ?? 0) }, evaluatedWith: nil)
         wait(for: [back], timeout: 10)
+    }
+}
+
+extension LumenEpubUITests {
+    @MainActor
+    func testCaptureReaderAndDisplaySettings() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let directory = env["SCREENSHOT_DIR"], !directory.isEmpty else {
+            throw XCTSkip("Set SCREENSHOT_DIR for review pictures")
+        }
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let folder = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let app = launch("-demo.epubArabic", language: language, theme: theme)
+        try open(app, book: "Letters from the sea")
+        XCTAssertNotNil(page(app))
+        func capture(_ name: String) throws {
+            let file = "\(pad ? "ipad" : "iphone")-\(language)-\(theme)-\(name).png"
+            try app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(file))
+        }
+        let display = app.buttons["epub.typography"].firstMatch
+        if pad {
+            // The longer lighthouse chapter at large print flows across the spread.
+            display.tap()
+            let larger = app.buttons["epub.size.larger"].firstMatch
+            XCTAssertTrue(larger.waitForExistence(timeout: 5))
+            for _ in 0..<8 { larger.tap() }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+            app.buttons["epub.more"].firstMatch.tap()
+            app.buttons["epub.more.inkNotes"].firstMatch.tap()
+            let canvas = app.descendants(matching: .any)["epub.inkMargin.canvas"].firstMatch
+            XCTAssertTrue(canvas.waitForExistence(timeout: 8))
+            let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.25))
+            let middle = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.29))
+            let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.18))
+            start.press(forDuration: 0.1, thenDragTo: middle)
+            middle.press(forDuration: 0.1, thenDragTo: end)
+            XCTAssertTrue(app.buttons["epub.inkMargin.undo"].firstMatch.isEnabled)
+        }
+        try capture("2-reader")
+        display.tap()
+        XCTAssertTrue(app.buttons["epub.font.serif"].firstMatch.waitForExistence(timeout: 5))
+        try capture("3-settings")
     }
 }
