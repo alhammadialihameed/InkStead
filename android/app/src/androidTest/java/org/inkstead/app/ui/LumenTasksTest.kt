@@ -30,7 +30,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -71,6 +71,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
+    // The v2 rule resumes coroutines on the main thread, as the app does. The first rule resumes them on the
+    // background thread, where a fast read can finish while its part of the screen is still being composed.
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private lateinit var focus: FocusManager
     private val restoration by lazy { StateRestorationTester(compose) }
