@@ -1266,9 +1266,10 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     val isWhiteboard: Boolean get() = editor.state.currentPage.isWhiteboard
 
-    fun addWhiteboardPage() {
+    fun addWhiteboardPage(lumenWhiteboard: Boolean = false) {
         val nb = notebook ?: return
         val added = nb.addWhiteboardPage(editor.state.currentIndex + 1)
+        initializeWhiteboard(lumenWhiteboard, added.id) { editor.notebookHandle }
         editor.reloadPages(added.id)
     }
 
