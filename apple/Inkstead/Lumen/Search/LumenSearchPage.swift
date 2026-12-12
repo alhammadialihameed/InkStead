@@ -89,14 +89,14 @@ struct LumenSearchPage<Filters: View>: View {
 
                 chipRow { filters() }
                     .padding(.top, Tokens.Spacing.s3)
+                if state.hasActiveSearch {
+                    sourceTabs.padding(.top, 14)
+                }
                 chipRow { kindChips }
                     .padding(.top, Tokens.Spacing.s2)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text(verbatim: LumenSearchStrings.tr("Show only")))
 
-                if state.hasActiveSearch {
-                    sourceTabs.padding(.top, 14)
-                }
                 banners
                 content
             }
@@ -135,11 +135,11 @@ struct LumenSearchPage<Filters: View>: View {
 
     /// All, then the kinds the library has (notes, notebooks, files), one of them on, the pill sliding between them.
     private var kindChips: some View {
-        ForEach(SearchKindFilter.allCases) { item in
+        ForEach(SearchKindFilter.lumenKinds) { item in
             InkTapArea {
                 withAnimation(InkMotion.lumen(LumenMotion.selection)) { kind = item }
             } label: {
-                Text(item.title)
+                Text(verbatim: item.summaryTitle)
                     .font(.subheadline)
                     .padding(.horizontal, 14)
                     .frame(minHeight: Tokens.Size.hitTarget)
@@ -149,6 +149,7 @@ struct LumenSearchPage<Filters: View>: View {
                         if kind != item { Capsule().fill(colors.surfaceRaised) }
                     }
             }
+            .accessibilityAddTraits(kind == item ? .isSelected : [])
             .accessibilityIdentifier("search.kind.\(item.rawValue)")
         }
     }

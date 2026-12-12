@@ -226,6 +226,13 @@ extension TagsScreen {
             }
             .lumenCard(radius: 24, padding: nil)
             .padding(Tokens.Spacing.s4)
+            Text(verbatim: LumenKnowledgeStrings.tr("Nested tags like #physics/thermo count toward #physics. Search finds them with tag:physics."))
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Spacing.s6)
+                .padding(.bottom, Tokens.Spacing.s4)
+                .accessibilityIdentifier("tags.nestedHint")
         }
         .accessibilityIdentifier("tags.list")
     }

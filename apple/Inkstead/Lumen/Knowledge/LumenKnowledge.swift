@@ -203,14 +203,12 @@ struct LumenTagRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: line.depth == 0 ? "number" : "arrow.turn.down.right")
-                // The arrow points into the name: mirrored right to left.
-                .flipsForRightToLeftLayoutDirection(true)
+            Image(systemName: "number")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(colors.accent)
+                .foregroundStyle(line.depth == 0 ? colors.accent : colors.onSurfaceMuted)
                 .frame(width: 18)
                 .accessibilityHidden(true)
-            Text(verbatim: line.depth == 0 ? "#" + line.node.name : line.node.name)
+            Text(verbatim: line.node.name)
                 .font(.body.weight(line.depth == 0 ? .semibold : .medium))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(wrappingAtLargeSizes: 1)

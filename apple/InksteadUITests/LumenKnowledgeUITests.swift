@@ -10,6 +10,33 @@ final class LumenKnowledgeUITests: XCTestCase {
     }
 
     @MainActor
+    func testTagsShot() throws {
+        let app = XCUIApplication()
+        let env = ProcessInfo.processInfo.environment
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.knowledge", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        if !tablet { PhoneLibrary.showNotes(app) }
+        let tags = app.descendants(matching: .any)[tablet ? "sidebar.tags" : "notes.tags"].firstMatch
+        XCTAssertTrue(tags.waitForExistence(timeout: 10))
+        tags.tap()
+        XCTAssertTrue(app.staticTexts["tags.nestedHint"].firstMatch.waitForExistence(timeout: 10))
+        let shot = app.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let output = URL(fileURLWithPath: dir, isDirectory: true)
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            let device = tablet ? "ipad" : "iphone"
+            try shot.pngRepresentation.write(to: output.appendingPathComponent("\(device)-\(theme)-\(language)-tags.png"))
+        }
+    }
+
+    @MainActor
     func testTheGraphOpensInTheLumenLook() {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh() + ["-lumen.all"]
