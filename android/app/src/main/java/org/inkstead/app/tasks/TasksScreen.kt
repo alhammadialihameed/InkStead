@@ -284,19 +284,20 @@ private fun TasksContent(
     }
 
     fun setDone(task: TaskItem, done: Boolean) {
+        val write = TaskWrite(repository.library, task) { Reminders.reschedule(context) }
         scope.launch {
-            val ok = runCatching { repository.setTaskDone(task, done) }.isSuccess
+            val ok = runCatching { write.save(done) }.isSuccess
             repository.changed()
             revision++
             if (!ok) {
                 snackbar.showSnackbar(failed)
                 return@launch
             }
-            Reminders.reschedule(context)
             if (done && snackbar.showSnackbar(checkedOff, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                runCatching { repository.setTaskDone(task.copy(done = true), false) }
-                repository.changed()
-                revision++
+                write.undo(reload = {
+                    repository.changed()
+                    revision++
+                }) { snackbar.showSnackbar(failed) }
             }
         }
     }
@@ -332,10 +333,13 @@ private fun TasksContent(
 
     @Composable
     fun Header() {
+        val counts = taskHeaderCounts(shown)
         TasksHead(
             lumen = lumen,
-            open = shown.orEmpty().count { !it.done },
-            sourceCount = open.map { it.path }.distinct().size,
+            open = counts?.open ?: 0,
+            sourceCount = if (lumen) counts?.sources ?: 0 else open.map { it.path }.distinct().size,
+            reading = lumen && counts == null,
+            failed = lumen && loadFailed,
             filtered = filtered,
             view = view,
             sidebarViews = sidebarViews,
@@ -587,6 +591,8 @@ private fun TasksHead(
     lumen: Boolean,
     open: Int,
     sourceCount: Int,
+    reading: Boolean,
+    failed: Boolean,
     filtered: Boolean,
     view: TaskGroups.SavedView?,
     sidebarViews: Boolean,
@@ -599,6 +605,9 @@ private fun TasksHead(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val subtitle = when {
+        failed -> stringResource(R.string.kb_action_failed)
+        reading -> stringResource(R.string.round7_reading)
+        lumen -> stringResource(R.string.kb_open_from_sources, open, sourceCount)
         view != null -> stringResource(R.string.kb_saved_view_open, open)
         filtered -> stringResource(R.string.kb_open_filtered, open)
         else -> stringResource(R.string.kb_open_from_sources, open, sourceCount)
@@ -1386,4 +1395,11 @@ object TaskNewRequests {
     fun request() {
         count++
     }
+}
+
+internal data class TaskHeaderCounts(val open: Int, val sources: Int)
+
+internal fun taskHeaderCounts(shown: List<TaskItem>?): TaskHeaderCounts? {
+    val open = shown?.filterNot { it.done } ?: return null
+    return TaskHeaderCounts(open.size, open.distinctBy { it.path }.size)
 }

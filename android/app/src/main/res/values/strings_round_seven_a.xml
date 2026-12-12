@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="round7_reading">Reading…</string>
+    <string name="round7_copy">Send a copy</string>
+    <string name="round7_no_copies">No notes or notebooks to send.</string>
+    <string name="round7_none">No pending requests</string>
+    <string name="round7_requests">Review requests (%1$d)</string>
+    <string name="round7_managers">Only owners and admins can review requests.</string>
+    <string name="round7_sync">Sharing with people needs sync over a server or a local network.</string>
+</resources>
