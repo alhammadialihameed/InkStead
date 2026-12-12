@@ -230,11 +230,11 @@ private struct PastImportReport: View {
                           warning: Bool = false, previous: Bool = false) -> some View {
         card(previewing ? "Undo this import?" : previous ? "Previous undo" : "Undo result") {
             count(previewing ? "Eligible for Trash" : "Moved to Trash", values["moved"], includeZero: true)
-            count("Kept because edited", values["changed"])
-            count("Kept because in use", values["used"])
-            count("Kept because they could not be verified", values["uncertain"])
+            count("Changed since import", values["changed"])
+            count("In use", values["used"])
+            count("Could not be verified", values["uncertain"])
             count("No longer found", values["missing"])
-            count("Edited during undo. Check Trash for these items.", values["changed_in_trash"])
+            count("Changed during undo. Check Trash for these items.", values["changed_in_trash"])
             if warning {
                 Label(Words.tr("Other devices may have offline links to these items that have not synced yet."),
                       systemImage: "exclamationmark.triangle")

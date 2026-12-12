@@ -66,6 +66,27 @@ final class LumenImportTests: XCTestCase {
         XCTAssertEqual(report.outcomes["moved"], 1)
     }
 
+    nonisolated func testUndoReportsTheActualResultAfterARename() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Journal.md")
+        try "# Journal".write(to: source, atomically: true, encoding: .utf8)
+        let imported = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+        let id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        XCTAssertEqual(try backend.library.previewImportUndo(id: id).moved, 1)
+        let renamed = try backend.rename(imported.path, to: "Diary.md")
+        let result = try backend.library.undoImport(id: id)
+        XCTAssertEqual(result.moved, 0)
+        XCTAssertEqual(result.changed, 1)
+        XCTAssertEqual(try backend.library.importRunReport(id: id).outcomes, ["changed": 1])
+        XCTAssertTrue(try backend.listTrash().isEmpty)
+        XCTAssertEqual(try backend.item(renamed.path).path, renamed.path)
+    }
+
     func testHistoryPagesKeepOrderWithoutRepeatingTheLookahead() {
         let rows = (0...12).map { index in
             InksteadCore.ImportRun(id: String(index), source: "folder", startedMs: Int64(100 - index),

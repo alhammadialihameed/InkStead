@@ -1542,71 +1542,71 @@
         }
       }
     },
-    "Kept because edited" : {
+    "Changed since import" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أُبقي عليها لأنها عُدّلت"
+            "value" : "تغيّرت منذ الاستيراد"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept because edited"
+            "value" : "Changed since import"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewaard wegens wijzigingen"
+            "value" : "Gewijzigd sinds de import"
           }
         }
       }
     },
-    "Kept because in use" : {
+    "In use" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أُبقي عليها لأنها مستخدمة"
+            "value" : "قيد الاستخدام"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept because in use"
+            "value" : "In use"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewaard omdat ze in gebruik zijn"
+            "value" : "In gebruik"
           }
         }
       }
     },
-    "Kept because they could not be verified" : {
+    "Could not be verified" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أُبقي عليها لتعذر التحقق منها"
+            "value" : "تعذّر التحقق منها"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept because they could not be verified"
+            "value" : "Could not be verified"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewaard omdat controle niet mogelijk was"
+            "value" : "Controle niet mogelijk"
           }
         }
       }
@@ -1634,19 +1634,19 @@
         }
       }
     },
-    "Edited during undo. Check Trash for these items." : {
+    "Changed during undo. Check Trash for these items." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عُدّلت أثناء التراجع. تحقق من هذه العناصر في سلة المهملات."
+            "value" : "تغيّرت أثناء التراجع. تحقق من هذه العناصر في سلة المهملات."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edited during undo. Check Trash for these items."
+            "value" : "Changed during undo. Check Trash for these items."
           }
         },
         "nl" : {
