@@ -245,11 +245,11 @@ extension CoreLibraryBackend: KnowledgeBackend {
     }
 
     func setTaskDone(_ id: String, done: Bool) throws -> TaskEntry? {
-        try library.setTaskDone(id: id, done: done).map(TaskEntry.init)
+        try Perf.measure("set task done") { try library.setTaskDone(id: id, done: done) }.map(TaskEntry.init)
     }
 
     func setTaskFields(_ id: String, fields: TaskFieldValues) throws {
-        try library.setTaskFields(id: id, fields: fields.core)
+        try Perf.measure("set task fields") { try library.setTaskFields(id: id, fields: fields.core) }
     }
 
     func snoozeTask(_ id: String, untilMs: Int64) throws {

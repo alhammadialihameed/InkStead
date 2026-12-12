@@ -322,6 +322,12 @@ final class LibraryStore {
                         path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
                     )
                 }
+                #if DEBUG
+                if TestSwitches.has("-demo.perfLibrary"), TestSwitches.has("-library.reset"),
+                   !sharedOpen, LibraryPlace.folder == nil, let backend {
+                    try DemoContent.seedPerfLibrary(backend)
+                }
+                #endif
             }
             guard let backend else { return }
             // ORG-20: the actions for Siri and Shortcuts use this library.
@@ -932,6 +938,17 @@ final class LibraryStore {
 /// Sample content for screenshots and UI tests (`-demo.seed`). Only fills an
 /// empty library.
 enum DemoContent {
+    #if DEBUG
+    /// Seed once, then relaunch without the reset and seed arguments to measure the populated library.
+    static func seedPerfLibrary(_ backend: LibraryBackend) throws {
+        for number in 1...120 {
+            let title = "Field notes \(number)"
+            let task = number == 120 ? "- [ ] Compare measurements" : ""
+            try write(backend, in: "", title: title, text: "# \(title)\n\nObservations from the lake.\n\n\(task)\n")
+        }
+    }
+    #endif
+
     /// The performance notebook: 50 pages of handwriting, made by the core.
     static func seedPerfNotebook(_ backend: LibraryBackend) {
         #if canImport(InksteadCore)

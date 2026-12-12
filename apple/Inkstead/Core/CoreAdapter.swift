@@ -578,7 +578,7 @@ extension CoreLibraryBackend {
     }
 
     func markOpened(_ path: String) throws {
-        try library.markOpened(path: path)
+        try Perf.measure("mark opened") { try library.markOpened(path: path) }
     }
 
     func recent(limit: Int) throws -> [LibraryEntry] {
