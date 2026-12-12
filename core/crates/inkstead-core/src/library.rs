@@ -238,6 +238,7 @@ impl LogHooks for Hub {
             return;
         };
         let _ = self.cache.set_file(&rel, &record);
+        crate::document::annotated::remember_marks(&self.cache, path, bytes);
         if crate::vault::is_encrypted_path(&rel) && rel.ends_with(".md.age") {
             // An encrypted note keeps no plain merge base; the file as
             // written (still encrypted) serves as one.

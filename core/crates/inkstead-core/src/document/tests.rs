@@ -1700,6 +1700,13 @@ fn annotated_pages_ignore_empty_companions() {
     assert_eq!(doc.annotated_pages().unwrap(), [2]);
     lock(&editor).save().unwrap();
     drop(editor);
+    assert!(
+        lib.cache
+            .get_str(&format!("pdf.marks:{id}"))
+            .is_some_and(|s| s.ends_with(":true"))
+    );
+    assert_eq!(doc.annotated_pages().unwrap(), [2]);
+    lib.cache.remove(&format!("pdf.marks:{id}")).unwrap();
     doc.add_highlight(
         AnnKind::Highlight,
         Some(0),

@@ -12,7 +12,7 @@
 //! The companions follow the file when it is renamed or moved, and are not
 //! listed as items of their own.
 
-mod annotated;
+pub(crate) mod annotated;
 pub mod office;
 mod versions;
 pub mod web;
