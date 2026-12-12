@@ -65,6 +65,8 @@ const ANSWER_WAIT: Duration = Duration::from_secs(15);
 /// Nothing at all from the server for this long (it answers every ping):
 /// the connection is dead.
 const SILENCE: Duration = Duration::from_secs(60);
+static LATE_JOIN: std::sync::Barrier = std::sync::Barrier::new(2);
+
 /// Messages sent and not yet acknowledged, at most.
 const WINDOW: usize = 512;
 /// Bytes of envelopes in one `PushBundle`, at most.
@@ -289,10 +291,17 @@ impl Engine {
 
     /// Waits until the first catch-up after starting is done.
     pub(crate) async fn wait_live(&self, timeout: Duration) -> bool {
+        let start = std::time::Instant::now();
+        if timeout == Duration::from_secs(60) && std::env::var_os("FORCE_LATE").is_some() {
+            LATE_JOIN.wait();
+        }
         let mut rx = self.live.subscribe();
-        tokio::time::timeout(timeout, rx.wait_for(|v| *v))
+        eprintln!("SUB {} {}ms initial={}",self.config().device_name,timeout.as_millis(), *rx.borrow());
+        let result = tokio::time::timeout(timeout, rx.wait_for(|v| *v))
             .await
-            .is_ok_and(|r| r.is_ok())
+            .is_ok_and(|r| r.is_ok());
+        eprintln!("WAIT {} {}ms result={result}",self.config().device_name,start.elapsed().as_millis());
+        result
     }
 
     // Status.
@@ -1096,6 +1105,10 @@ impl Engine {
                     self.set_state(SyncState::Online, None);
                     self.synced();
                     let _ = self.live.send(true);
+                    eprintln!("PUBLISH {} retained={}",cfg.device_name,*self.live.borrow());
+                    if cfg.device_name.starts_with("Sara") && std::env::var_os("FORCE_LATE").is_some() {
+                        LATE_JOIN.wait();
+                    }
                     if let Err(e) = self.refresh_devices().await {
                         self.set_state(SyncState::Online, Some(short(&e.to_string())));
                     }
@@ -1639,7 +1652,7 @@ mod tests {
 
     const TIMEOUT: Duration = Duration::from_secs(3);
 
-    fn blob_engine() -> (tempfile::TempDir, Arc<Library>, Arc<Engine>) {
+    fn test_engine() -> (tempfile::TempDir, Arc<Library>, Arc<Engine>) {
         let dir = tempfile::tempdir().unwrap();
         let lib = Library::open_shared(
             dir.path().join("library"),
@@ -1679,8 +1692,16 @@ mod tests {
     }
 
     #[test]
+    fn first_catch_up_is_visible_to_late_waiters() {
+        let (_dir, _lib, engine) = test_engine();
+        // Engine::start can finish catch-up before the joiner subscribes.
+        engine.mark_live();
+        assert!(crate::sync::runtime().block_on(engine.wait_live(Duration::ZERO)));
+    }
+
+    #[test]
     fn a_blob_pass_requested_as_the_worker_goes_idle_runs_promptly() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
 
         let (reached, idle_window) = oneshot::channel();
@@ -1707,7 +1728,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_can_run_after_a_worker_panics() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
         engine.panic_on_blob_pass.store(true, Ordering::SeqCst);
 
@@ -1730,7 +1751,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_can_run_after_a_worker_is_cancelled() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
         let (reached, idle_window) = oneshot::channel();
         let (_release, resume) = oneshot::channel();
@@ -1762,7 +1783,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_requested_before_install_does_not_block_the_first_pass() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         let (reached, lookup_done) = std::sync::mpsc::channel();
         let (release, resume) = std::sync::mpsc::channel();
         *engine.after_blob_engine_lookup.lock().unwrap() = Some(Box::new(move || {
@@ -1790,7 +1811,7 @@ mod tests {
 
     #[test]
     fn a_replaced_engine_cannot_start_the_installed_engines_blob_worker() {
-        let (dir, lib, engine) = blob_engine();
+        let (dir, lib, engine) = test_engine();
         let old_dir = dir.path().join("old");
         std::fs::create_dir(&old_dir).unwrap();
         let old = Arc::new(Engine::new(&lib, old_dir, engine.config()).unwrap());
