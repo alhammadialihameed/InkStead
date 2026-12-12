@@ -15,6 +15,29 @@ final class LumenVoiceTests: XCTestCase {
         super.tearDown()
     }
 
+    #if canImport(InksteadCore)
+    func testBrowserFindsEarlierMessagesOutsideTheSelectedConversation() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try CoreLibraryBackend(path: root.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: root.appending(path: "private").path(percentEncoded: false),
+                                             deviceID: "d-voice-browser")
+        let inbox = try library.voiceInbox()
+        let course = try library.createVoiceConversation(title: "Physics")
+        _ = try library.addVoiceText(conversation: course.path, text: "Calibration")
+        _ = try library.addVoiceText(conversation: course.path, text: "Thermodynamics")
+        let model = try XCTUnwrap(VoiceNotesModel(backend: library))
+        await model.load(browse: true)
+        XCTAssertEqual(model.current, inbox)
+        XCTAssertEqual(model.browserRows.last?.message?.text, "Thermodynamics")
+        model.searchQuery = "calibration"
+        XCTAssertEqual(model.browserRows.map(\.id), [course.path])
+        XCTAssertEqual(model.browserRows.first?.message?.text, "Calibration")
+        model.searchQuery = "Unknown"
+        XCTAssertTrue(model.browserRows.isEmpty)
+    }
+    #endif
+
     func testTheFlagIsOffByDefaultAndItsOwn() throws {
         let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
