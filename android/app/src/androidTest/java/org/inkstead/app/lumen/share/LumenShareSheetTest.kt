@@ -4,6 +4,7 @@ package org.inkstead.app.lumen.share
 
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
@@ -40,6 +41,7 @@ import org.inkstead.app.ui.ExportMenuItems
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.WaitingExportHost
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,6 +107,15 @@ class LumenShareSheetTest {
         } finally {
             exports.remove(id)
         }
+    }
+
+    @Test
+    fun theResultSaysTheRealSizeAndNeverGuessesOne() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val size = Formatter.formatFileSize(context, 2_500_000)
+        val text = resultText(context, "Exported", 2_500_000)
+        assertTrue(text, text.contains("Exported") && text.contains(size) && !text.contains("~"))
+        assertEquals("Exported", resultText(context, "Exported", 0))
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag)

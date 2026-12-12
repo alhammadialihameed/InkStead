@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lumen Sync and devices (boards Phone-Sync, Tablet-Sync). Other words are the classic page's own (strings.xml, strings_sync7.xml). -->
+<resources>
+    <string name="lumen_area_sync">Sync and devices</string>
+    <string name="lumen_sync_now">Sync now</string>
+    <string name="lumen_sync_key_missing">Key missing</string>
+    <string name="lumen_sync_keys_title_phone">This phone\'s sync keys are missing</string>
+    <string name="lumen_sync_keys_title_tablet">This tablet\'s sync keys are missing</string>
+    <string name="lumen_sync_keys_title_computer">This computer\'s sync keys are missing</string>
+    <string name="lumen_sync_this_phone">This phone</string>
+    <string name="lumen_sync_this_tablet">This tablet</string>
+    <string name="lumen_sync_this_computer">This computer</string>
+    <string name="lumen_join_eyebrow_phone">Set up this phone</string>
+    <string name="lumen_join_eyebrow_tablet">Set up this tablet</string>
+    <string name="lumen_join_eyebrow_computer">Set up this computer</string>
+    <string name="lumen_pair_scan">Scan this code with your other device</string>
+    <string name="lumen_pair_scan_with_new">Scan with your new device</string>
+    <string name="lumen_pair_step1">Open Inkstead on the new device</string>
+    <string name="lumen_pair_words_note">For a device without a camera: type these words on it. They work once, for 5 minutes.</string>
+    <string name="lumen_pair_request_detail">Does the other device show this code?</string>
+    <string name="lumen_pair_request_note">Nothing is shared until you tap Add. If someone photographs the code, you will see their device here and can refuse it.</string>
+    <string name="lumen_pair_works_once">Works once, for the next 5 minutes.\nWaiting for a scan…</string>
+    <string name="lumen_pair_works_once_words">Works once, for the next 5 minutes.\nWaiting for the words…</string>
+    <string name="lumen_join_title">Pair with your other device</string>
+    <string name="lumen_join_step1">On your other device, open Settings › Sync and devices</string>
+    <string name="lumen_join_step2_detail">Hold the devices about 30 cm apart.</string>
+    <string name="lumen_join_step2_words">Type the six words from your other device</string>
+    <string name="lumen_join_step3_detail">Both screens show the same code. Tap Add on the other device.</string>
+    <string name="lumen_join_point_at">Point at the code on your other device</string>
+    <string name="lumen_join_words_hint">On your other device, tap Use six words under the code. Type them here in the same order.</string>
+    <string name="lumen_join_words_none">No device shows these words. Check the first two words, or show a new code on your other device.</string>
+    <string name="lumen_join_words_wrong">These words do not match. Check them on your other device and try again.</string>
+</resources>
