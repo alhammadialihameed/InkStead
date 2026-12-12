@@ -1717,3 +1717,26 @@ fn annotated_pages_ignore_empty_companions() {
     .unwrap();
     assert_eq!(doc.annotated_pages().unwrap(), [0, 2]);
 }
+
+#[test]
+fn recent_reading_positions() {
+    let (_dir, lib) = library_with(&["book.epub", "text.pdf"]);
+    let epub = lib.open_document("book.epub").unwrap();
+    epub.set_epub_position(&EpubLocation {
+        href: "ch1".into(),
+        cfi: String::new(),
+        progression: 0.25,
+    })
+    .unwrap();
+    assert_eq!(
+        lib.reading_position("book.epub").unwrap().unwrap().fraction,
+        Some(0.25)
+    );
+    if engine() {
+        let pdf = lib.open_document("text.pdf").unwrap();
+        pdf.set_reading_page(1).unwrap();
+        let pos = lib.reading_position("text.pdf").unwrap().unwrap();
+        assert_eq!(pos.page, Some(1));
+        assert!((pos.fraction.unwrap() - 2. / 3.).abs() < 0.001);
+    }
+}

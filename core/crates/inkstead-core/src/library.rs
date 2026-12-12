@@ -1248,3 +1248,5 @@ fn read_or_create_device(local: &Path) -> Result<DeviceId> {
         Err(e) => Err(e).at(&path),
     }
 }
+mod reading;
+pub use reading::ReadingPosition;

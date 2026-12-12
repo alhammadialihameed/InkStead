@@ -12,3 +12,5 @@ mod annotated;
 mod board;
 mod pdf_pages;
 pub use pdf_pages::*;
+mod reading;
+pub use reading::*;
