@@ -79,16 +79,24 @@ import org.inkstead.inkdesign.InkTextField
  *   strip and the page grid list the pages in reading order.
  */
 
-/** The lined paper of an inserted page, at the size of the PDF page before it. */
 @Composable
-internal fun InsertedPaper(size: DocSize, modifier: Modifier = Modifier) {
+private fun insertedTemplate(session: PdfSession, id: String): String {
+    if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf != true) return ReaderPages.PAPER
+    return remember(session, id) {
+        runCatching { session.doc.openInsertedPage(id).summary().template }.getOrDefault(ReaderPages.PAPER)
+    }
+}
+
+/** The paper of an inserted page, at the size of the PDF page before it. */
+@Composable
+internal fun InsertedPaper(size: DocSize, modifier: Modifier = Modifier, paper: String = ReaderPages.PAPER) {
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val w = size.width.coerceAtLeast(1f)
     val h = size.height.coerceAtLeast(1f)
     Canvas(modifier.aspectRatio((w / h).coerceIn(0.3f, 3f)).background(Color.White)) { // ink-content: the page on white paper, as the file draws it
         val scale = this.size.width / w
-        val pattern = Templates.pattern(ReaderPages.PAPER, w, h, rtl)
+        val pattern = Templates.pattern(paper, w, h, rtl)
         for (l in pattern.lines) {
             drawLine(
                 ink.templateLine,
@@ -143,12 +151,13 @@ internal fun InsertedPageView(
         val size = session.notebook.sizeOrGuess(after)
         // An editor of the inserted page alone, with the reader's tools as they are now and as
         // they change.
-        val controller = remember(id) {
+        val paper = insertedTemplate(session, id)
+        val controller = remember(id, paper) {
             runCatching {
                 org.inkstead.app.ink.EditorController(
                     repository.core,
                     repository.library,
-                    org.inkstead.app.document.InsertedPageNotebook(session.doc, id, size),
+                    org.inkstead.app.document.InsertedPageNotebook(session.doc, id, size, paper),
                     org.inkstead.app.ink.ExecutorSaveScheduler(),
                     context.mainExecutor,
                 ).also { it.followTools(session.controller.state) }
@@ -184,7 +193,7 @@ internal fun InsertedPageView(
                 BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val ratio = (size.width / size.height.coerceAtLeast(1f)).coerceIn(0.3f, 3f)
                     // As large as fits, at the PDF page's shape.
-                    InsertedPaper(size, Modifier.width(minOf(maxWidth, maxHeight * ratio)).shadow(4.dp, RoundedCornerShape(2.dp)))
+                    InsertedPaper(size, Modifier.width(minOf(maxWidth, maxHeight * ratio)).shadow(4.dp, RoundedCornerShape(2.dp)), paper)
                 }
             }
         }
@@ -243,6 +252,7 @@ internal fun InsertedPageTile(session: PdfSession, entry: ReaderPages.Entry, onM
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(4.dp))
                     .border(BorderStroke(if (on) 2.5.dp else 1.dp, if (on) ink.accent else ink.outline), RoundedCornerShape(4.dp)),
+                paper = insertedTemplate(session, id),
             )
             Text(
                 entry.label,

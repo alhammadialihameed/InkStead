@@ -3,6 +3,9 @@
 package org.inkstead.app.lumen.whiteboard
 
 import java.io.File
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.StubCanvasObjects
+import org.inkstead.app.ink.ViewTransform
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.junit.Assert.assertEquals
@@ -39,5 +42,23 @@ class LumenWhiteboardTest {
         assertEquals(67, boardZoom(2f, 3f))
         assertEquals(null, boardZoom(0f, 3f))
         assertEquals(null, boardZoom(Float.NaN, 2f))
+    }
+
+    @Test
+    fun zoomStepsKeepTheSameBoardPointAtTheCentre() {
+        val start = ViewTransform(2f, 90f, -72f)
+        val closer = stepZoom(start, 800f, 400f, 2f, true)
+        assertEquals(2.5f, closer.scale)
+        assertEquals(start.toPage(400f, 200f), closer.toPage(400f, 200f))
+        assertEquals(start, stepZoom(closer, 800f, 400f, 2f, false))
+    }
+
+    @Test
+    fun framesKeepNegativeCoordinatesAndPresentInStableOrder() {
+        val frame = StubCanvasObjects.fromJson(frameJson(InkRect(-300f, -200f, 400f, 200f), "One"))
+        assertEquals(InkRect(-280f, -180f, 360f, 160f), frame.bounds)
+        val first = StubCanvasObjects.withId(frame, "a")
+        val second = StubCanvasObjects.withId(frame, "b")
+        assertEquals(listOf(first, second), orderedFrames(listOf(second, first)))
     }
 }

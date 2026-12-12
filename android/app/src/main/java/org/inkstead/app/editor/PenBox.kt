@@ -140,6 +140,7 @@ fun PenBox(
     showPresets: Boolean = true,
     /** Inside the Lumen inspector's Pen tab (LumenArea.Notebook): no card of its own around it. */
     inPanel: Boolean = false,
+    localizeDefaults: Boolean = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
 ) {
     val ink = LocalInkColors.current
     val title = stringResource(R.string.pen_box)
@@ -190,15 +191,16 @@ fun PenBox(
                             modifier = Modifier.testTag("renamePreset"),
                         )
                         if (renaming && chosen != null) {
+                            val initial = org.inkstead.app.lumen.notebook.shownPenName(chosen, localizeDefaults)
                             org.inkstead.app.ui.NameDialog(
                                 title = stringResource(R.string.rename_preset),
-                                initial = org.inkstead.app.lumen.notebook.shownPenName(chosen),
+                                initial = initial,
                                 confirmLabel = stringResource(R.string.action_rename),
                                 onDismiss = { renaming = false },
                                 placeholder = stringResource(R.string.pen_name),
                             ) { name ->
                                 renaming = false
-                                actions.onRenamePreset(chosen.id, name.take(24))
+                                if (name != initial) actions.onRenamePreset(chosen.id, name.take(24))
                             }
                         }
                         org.inkstead.inkdesign.InkToolbarButton(
@@ -212,7 +214,7 @@ fun PenBox(
                     // No Close: the pen again, Back, or picking a tool puts the box away (A9).
                 }
                 if (showPresets) {
-                    PresetRow(state, actions)
+                    PresetRow(state, actions, localizeDefaults)
                     HorizontalDivider(color = ink.outline)
                 }
                 if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens, narrow)
@@ -225,7 +227,7 @@ fun PenBox(
 internal val PEN_BOX_NARROW = 420.dp
 
 @Composable
-private fun PresetRow(state: EditorState, actions: PenBoxActions) {
+private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaults: Boolean) {
     val ink = LocalInkColors.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Hold a pen, then drag it along the row: it lands in the slot it is dropped over.
@@ -295,7 +297,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                         // Two lines, so "Black fountain pen" reads whole; every tile keeps two, so the row stays even.
                         // A name longer still ends in an ellipsis, never loses its middle.
                         Text(
-                            org.inkstead.app.lumen.notebook.shownPenName(preset),
+                            org.inkstead.app.lumen.notebook.shownPenName(preset, localizeDefaults),
                             style = MaterialTheme.typography.labelMedium,
                             color = ink.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

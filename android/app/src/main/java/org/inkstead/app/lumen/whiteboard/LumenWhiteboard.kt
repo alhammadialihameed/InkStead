@@ -3,6 +3,13 @@
 package org.inkstead.app.lumen.whiteboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.semantics
+import org.inkstead.app.canvas.WhiteboardMath
+import org.inkstead.app.ink.ViewTransform
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +44,11 @@ import org.inkstead.inkdesign.LumenSurfaces
 internal fun boardZoom(scale: Float, density: Float): Int? =
     (100f * scale / density).takeIf { it.isFinite() && it > 0f }?.roundToInt()
 
+internal fun stepZoom(view: ViewTransform, width: Float, height: Float, density: Float, zoomIn: Boolean): ViewTransform {
+    val limits = WhiteboardMath.scaleLimits(density)
+    return view.zoom(if (zoomIn) 1.25f else 0.8f, width / 2, height / 2, limits.start, limits.endInclusive)
+}
+
 @Composable
 internal fun EmptyBoard(modifier: Modifier) {
     // Paper can stay light in dark mode. Keep the text on its own surface without intercepting pen input.
@@ -53,18 +65,26 @@ internal fun BoardControls(
     scale: Float,
     compact: Boolean,
     onFit: () -> Unit,
+    onZoom: (Boolean) -> Unit,
+    frames: @Composable () -> Unit,
     modifier: Modifier,
     minimap: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         if (!compact) minimap()
+        Surface(shape = RoundedCornerShape(50), color = ink.surfaceRaised) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { frames() }
+        }
         Surface(
             shape = RoundedCornerShape(50),
             color = ink.surfaceRaised,
             shadowElevation = LumenSurfaces.cardShadow(ink, LocalEink.current),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                val out = stringResource(R.string.canvas_zoom_out)
+                InkButton("−", { onZoom(false) }, style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag("whiteboard.zoomOut").semantics { contentDescription = out })
                 boardZoom(scale, LocalDensity.current.density)?.let { percent ->
                     val value = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(percent / 100.0)
                     val spoken = stringResource(R.string.lumen_board_zoom, value)
@@ -72,10 +92,12 @@ internal fun BoardControls(
                         "\u2066$value\u2069",
                         style = MaterialTheme.typography.labelLarge,
                         color = ink.onSurface,
-                        modifier = Modifier.padding(start = Spacing.s4).testTag("whiteboard.zoom")
+                        modifier = Modifier.testTag("whiteboard.zoom")
                             .clearAndSetSemantics { contentDescription = spoken },
                     )
                 }
+                InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.canvas_zoom_in), { onZoom(true) },
+                    modifier = Modifier.testTag("whiteboard.zoomIn"), tint = ink.onSurface)
                 InkIconButton(
                     painterResource(R.drawable.ic_cv_fit), stringResource(R.string.cv_fit_content), onFit,
                     modifier = Modifier.testTag("whiteboard.fit"), tint = ink.onSurface,

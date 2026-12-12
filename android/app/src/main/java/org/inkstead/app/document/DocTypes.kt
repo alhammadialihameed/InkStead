@@ -129,6 +129,7 @@ interface DocumentHandle {
     fun kind(): DocKind
     fun title(): String
     fun pageCount(): Int
+    fun pageLabel(page: Int): String = (page + 1).toString()
     fun pageSize(page: Int): DocSize
     fun outline(): List<OutlineEntry>
 

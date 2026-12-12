@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="canvas_read">قراءة</string>
+    <string name="canvas_write">كتابة</string>
+    <string name="canvas_writing">الكتابة على ملف PDF</string>
+    <string name="canvas_page_info">الصفحة %1$s · عدد الصفحات %2$d</string>
+    <string name="canvas_page_size">%1$.0f × %2$.0f نقطة</string>
+    <string name="canvas_zoom_in">تكبير</string>
+    <string name="canvas_zoom_out">تصغير</string>
+    <string name="canvas_frames">إطارات اللوحة</string>
+    <string name="canvas_frame_name">الإطار %1$d</string>
+    <string name="canvas_add_frame">إضافة إطار هنا</string>
+    <string name="canvas_present">عرض الإطارات</string>
+    <string name="canvas_whole">اللوحة بأكملها · PDF</string>
+    <string name="canvas_board_background">يتضمن ملف PDF كل الطبقات المرئية من دون خلفية اللوحة.</string>
+    <string name="canvas_notebook_export">خيارات تصدير دفتر الملاحظات</string>
+</resources>
