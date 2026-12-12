@@ -21,7 +21,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
-import org.inkstead.app.lumen.shell.*
 import org.inkstead.app.lumen.today.TodayPlace
 import org.inkstead.app.study.StudyScreen
 import org.inkstead.app.ui.*
@@ -104,8 +103,7 @@ class LibraryDashboardTest {
                     LocalActivityPhotoCapture provides rememberActivityPhotoCapture(),
                 ) {
                     mode.Theme {
-                        if (today) Dashboard(phone)
-                        else AppFrame(if (phone) AppLayout.BottomBar else AppLayout.Sidebar) {
+                        AppFrame(if (phone) AppLayout.BottomBar else AppLayout.Sidebar) {
                             CoreBridge.Version("9.9.9", isNative = true)
                         }
                     }
@@ -114,7 +112,15 @@ class LibraryDashboardTest {
         }
         for (shot in ReadingShot.entries) {
             compose.runOnIdle { mode = shot }
-            if (!today && phone) {
+            if (today) {
+                val destination = when {
+                    phone -> "tab-Today"
+                    TestWindow.widthDp < 840 -> "rail-Today"
+                    else -> "sidebar-today"
+                }
+                compose.waitForTag(destination, 20_000)
+                compose.onNodeWithTag(destination).performScrollTo().performClick()
+            } else if (phone) {
                 compose.waitForTag("home-allNotes", 20_000)
                 compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()
             }
@@ -122,7 +128,7 @@ class LibraryDashboardTest {
                 compose.waitForTag(if (today) "todayLumenEmpty" else "emptyLibraryTitle", 20_000)
                 save(shot, "top")
             } else if (today) {
-                listOf("todayLumenContinue", "todayStudyStart", "todayNow", "todayRecording").forEach {
+                listOf("todayLumenContinue", "todayStudy", "todayNow", "todayRecording").forEach {
                     compose.waitForTag(it, 20_000)
                 }
                 save(shot, "top")
@@ -131,8 +137,10 @@ class LibraryDashboardTest {
                 save(shot, "agenda")
                 compose.onNodeWithTag("todayType").performScrollTo().performClick()
                 compose.waitForTag("dailyLine")
-                compose.onNodeWithTag("todayStudyStart").performScrollTo().performClick()
-                compose.waitForTag("studyStart", 20_000)
+                if (compose.onAllNodesWithTag("todayStudyStart").fetchSemanticsNodes().isNotEmpty()) {
+                    compose.onNodeWithTag("todayStudyStart").performScrollTo().performClick()
+                    compose.waitForTag("studyStart", 20_000)
+                }
             } else {
                 compose.waitForTag("recentStrip", 20_000)
                 if (phone) compose.onNodeWithTag("folderShelf").assertDoesNotExist()
@@ -153,29 +161,19 @@ class LibraryDashboardTest {
         }
     }
 
-    @Composable
-    private fun Dashboard(phone: Boolean) {
-        val snackbar = remember { SnackbarHostState() }
-        var studying by remember { mutableStateOf(false) }
-        val screen: @Composable () -> Unit = {
-            if (studying) StudyScreen(repo, snackbar, {}, { _, _ -> })
-            else TodayPlace(repo, onOpenPath = { _, _ -> }, onOpenStudy = { studying = true })
-        }
-        val place = LumenShell.TODAY
-        CompositionLocalProvider(LocalLumenShell provides true) {
-            if (phone) {
-                LumenPhoneFrame(place, Place.Home, true, { placeTitle(it) }, { true }, { screen() }, {}, { screen() },
-                    { screen() }, snackbar, false, {}, {}, {}, settings, repo)
-            } else {
-                LumenTabletFrame(
-                    nav = LumenNav.of(currentWidthClass()), place = place, root = Place.AllNotes, extraPlaces = true,
-                    title = placeTitle(place), ownsTitle = true,
-                    sidebar = { Sidebar(repo, place, {}, {}, header = { RailHeader(repo, "", null, {}, showNew = false) }) },
-                    placeContent = { screen() }, overlays = {}, snackbar = snackbar, backEnabled = false,
-                    onPlace = {}, onQuickOpen = {}, onOpenSettings = {},
-                    newButton = { RailNewButton("", {}, compact = true) }, actions = {},
-                )
+    @Test fun startFromTodayOpensStudy() {
+        fixture.populateShelf()
+        var studying by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
+                ReadingShot.Light.Theme {
+                    if (studying) StudyScreen(repo, remember { SnackbarHostState() }, {}, { _, _ -> })
+                    else TodayPlace(repo, onOpenPath = { _, _ -> }, onOpenStudy = { studying = true })
+                }
             }
         }
+        compose.waitForTag("todayStudyStart", 20_000)
+        compose.onNodeWithTag("todayStudyStart").performScrollTo().performClick()
+        compose.waitForTag("studyStart", 20_000)
     }
 }
