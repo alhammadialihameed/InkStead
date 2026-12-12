@@ -106,6 +106,8 @@ object LumenDeveloper {
         LumenArea.Extras -> R.string.lumen_area_extras
         LumenArea.Math -> R.string.lumen_area_math
         LumenArea.Ai -> R.string.lumen_area_ai
+        LumenArea.Slides -> R.string.lumen_area_slides
+        LumenArea.Epub -> R.string.lumen_area_epub
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }

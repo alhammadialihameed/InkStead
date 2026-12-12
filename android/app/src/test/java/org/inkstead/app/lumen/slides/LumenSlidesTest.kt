@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.slides
+
+import java.io.File
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.LumenFlags
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LumenSlidesTest {
+    @Test
+    fun onlyItsOwnSwitchEnablesTheArea() {
+        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = false)
+        flags.set(LumenArea.Pdf, true)
+        assertFalse(flags.slides)
+        flags.set(LumenArea.Slides, true)
+        assertTrue(flags.slides)
+        assertTrue(LumenArea.Slides in LumenFlags.ALL_FOR_THIS_RUN)
+    }
+
+    @Test
+    fun formatsElapsedTimeInAnLtrIsolate() {
+        assertEquals("\u20660:09\u2069", slideTime(9_999))
+        assertEquals("\u206661:00\u2069", slideTime(3_660_000))
+        assertEquals("\u20660:00\u2069", slideTime(-100))
+    }
+
+    @Test
+    fun chromeDoesNotAccessStorageOrEngines() {
+        val files = File("src/main/java/org/inkstead/app/lumen/slides").walkTopDown().filter { it.extension == "kt" }.toList()
+        assertTrue(files.isNotEmpty())
+        val forbidden = listOf(
+            "java.io", "java.net", "okhttp", "SharedPreferences", "KeyStore", "SecretStore", "InkRepository",
+            "CoreBridge", "org.inkstead.core", "SlidesPdf", "SlidesPrinter", "SlideHtml", "org.readium", "DocumentBridge",
+            "EpubInkMarginController", "WebView", "android.hardware.display",
+        )
+        for (file in files) {
+            val code = file.readText()
+            for (api in forbidden) assertFalse("$file uses $api", api in code)
+        }
+    }
+}

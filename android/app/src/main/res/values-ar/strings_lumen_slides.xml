@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_slides">الشرائح</string>
+    <string name="lumen_slides_end">إنهاء</string>
+    <string name="lumen_slides_split">تقسيم الشرائح حسب</string>
+    <string name="lumen_slides_back">العودة إلى الملاحظة</string>
+</resources>

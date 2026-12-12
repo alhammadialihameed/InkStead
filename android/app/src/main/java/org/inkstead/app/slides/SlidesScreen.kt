@@ -88,6 +88,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.LocalEink
+import org.inkstead.app.lumen.library.LumenEmptyBlock
+import org.inkstead.app.lumen.slides.LumenPresenter
+import org.inkstead.app.lumen.slides.LumenSlideBar
+import org.inkstead.app.lumen.slides.LumenSplitSheet
+import org.inkstead.app.reader.ReaderButton
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.canvas.LaserTrail
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkAlertDialog
@@ -112,6 +119,10 @@ import kotlin.math.abs
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.PresenterBarTokens
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.lumenMotionMode
+import org.inkstead.inkdesign.lumenToastRiseIn
+import org.inkstead.inkdesign.lumenToastSinkOut
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(
@@ -177,7 +188,7 @@ internal fun WebView.showSlide(deck: SlideDeck, index: Int, scrolling: Boolean =
 }
 
 @Composable
-private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
+internal fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
     AndroidView(
         factory = { slideWebView(it) },
         update = { it.showSlide(deck, index, scrolling) },
@@ -226,6 +237,10 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     var split by remember(path) { mutableStateOf<PresentationSplit?>(null) }
     val selected = split
     if (selected == null) {
+        if (LocalAppSettings.current?.lumen?.slides == true) {
+            LumenSplitSheet({ split = it }, onClose)
+            return
+        }
         InkAlertDialog(
             onDismissRequest = onClose,
             title = { Text(stringResource(R.string.md_present_split)) },
@@ -268,6 +283,8 @@ private fun PresentationStage(
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.slides == true
+    val stage = if (lumen && LocalEink.current) ink else SlidesDark
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     var deck by remember(path) { mutableStateOf<SlideDeck?>(null) }
@@ -387,7 +404,7 @@ private fun PresentationStage(
     Box(
         modifier
             .fillMaxSize()
-            .background(SlidesDark.surfaceSunken)
+            .background(stage.surfaceSunken)
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { e ->
@@ -407,12 +424,32 @@ private fun PresentationStage(
             .testTag("slides"),
     ) {
         when {
+            failed && lumen -> LumenEmptyBlock(
+                stringResource(R.string.kb_no_slides),
+                modifier = Modifier.background(ink.surface).safeDrawingPadding(),
+                icon = R.drawable.ic_kb_present,
+                body = stringResource(R.string.kb_no_slides_body),
+                primary = stringResource(R.string.lumen_slides_back) to onClose,
+                primaryIcon = null,
+            )
             failed -> Column(Modifier.align(Alignment.Center).padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.kb_no_slides), color = SlidesDark.onSurface, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.kb_no_slides_body), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
                 KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
             }
             d == null -> Unit
+            presentation.value != null && lumen -> CompositionLocalProvider(LocalInkColors provides stage) {
+                LumenPresenter(
+                    index, count, deckRtl, now - started,
+                    notes = when {
+                        recorded -> stringResource(R.string.kb_notes_hidden_recording)
+                        !showNotes -> ""
+                        else -> d.slides[index].notes.ifBlank { stringResource(R.string.kb_no_notes) }
+                    },
+                    onStep = ::go,
+                    onClose = onClose,
+                ) { at, size -> SlideBox(d, at, size, scrolling) }
+            }
             presentation.value != null -> PresenterView(
                 deck = d,
                 index = index,
@@ -518,9 +555,29 @@ private fun PresentationStage(
                         }
                     }
                 }
-                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter), enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
-                    // The presenter bar (presenter-bar.json) over the dark stage, in the dark set.
-                    CompositionLocalProvider(LocalInkColors provides SlidesDark) {
+                val reduced = lumen && lumenMotionMode() != LumenMotionMode.Full
+                AnimatedVisibility(
+                    chrome, modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = if (reduced) lumenToastRiseIn() else inkSlideIn(InkEdge.Bottom),
+                    exit = if (reduced) lumenToastSinkOut() else inkSlideOut(InkEdge.Bottom),
+                ) {
+                    if (lumen) {
+                        CompositionLocalProvider(LocalInkColors provides stage) {
+                            LumenSlideBar(index, count, deckRtl, ::go, onClose) {
+                                ReaderButton(R.drawable.ic_laser, R.string.cv_tool_laser, pressed = laserOn, tag = "slidesLaser") {
+                                    laserOn = !laserOn
+                                    if (laserOn) penOn = false
+                                }
+                                ReaderButton(R.drawable.ic_kb_pen, R.string.kb_slides_pen, pressed = penOn, tag = "slidesPen") {
+                                    penOn = !penOn
+                                    if (penOn) laserOn = false
+                                }
+                                ReaderButton(R.drawable.ic_kb_export, R.string.kb_export_slides) {
+                                    scope.launch { SlidesPdf.share(context, path, d, scrolling) }
+                                }
+                            }
+                        }
+                    } else CompositionLocalProvider(LocalInkColors provides SlidesDark) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),

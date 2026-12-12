@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.lumen.epub.bookTray
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkColor
@@ -322,6 +324,7 @@ internal fun EpubInkMarginPanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.epub == true
     val livePoints = remember { mutableStateListOf<Offset>() }
     val swatches = EpubInkMarginController.PEN_SWATCHES
     val selectedSwatch = swatches.indexOfFirst { it.hex.equals(controller.activeColorHex, ignoreCase = true) }.coerceAtLeast(0)
@@ -365,14 +368,15 @@ internal fun EpubInkMarginPanel(
                 modifier = Modifier.testTag("epubInkMarginClose"),
             )
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumen) HorizontalDivider(color = ink.outline)
         // Toolbar: Pen, Highlighter, Eraser, Undo, Redo, Clear
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
+            modifier = if (lumen) {
+                Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Spacing.s2)
+                    .bookTray().padding(horizontal = Spacing.s1, vertical = Spacing.s1)
+            } else Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
             ReaderButton(
                 icon = R.drawable.ic_kb_pen,
@@ -392,7 +396,7 @@ internal fun EpubInkMarginPanel(
                 pressed = controller.activeTool == EpubInkMarginTool.Eraser,
                 tag = "epubInkMarginEraser",
             ) { controller.activeTool = EpubInkMarginTool.Eraser }
-            Spacer(Modifier.weight(1f))
+            if (!lumen) Spacer(Modifier.weight(1f))
             InkIconButton(
                 painter = painterResource(R.drawable.ic_undo),
                 label = stringResource(R.string.undo),
