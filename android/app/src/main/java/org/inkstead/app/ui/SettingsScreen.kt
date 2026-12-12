@@ -327,7 +327,7 @@ private fun GroupPage(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .then(if (org.inkstead.app.lumen.settings.LocalLumenSettings.current) Modifier.fillMaxWidth() else Modifier.widthIn(max = 640.dp))
                 .padding(horizontal = Spacing.s4)
                 .padding(bottom = Spacing.s8)
                 .testTag("settingsPage-${group.name}"),

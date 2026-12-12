@@ -165,7 +165,10 @@ fun LumenFirstRun(
                             FirstRunStep.Welcome -> Welcome(
                                 tablet,
                                 onStart = { step = FirstRunStep.Library },
-                                onPair = { place = Place.Pair; step = FirstRunStep.Library },
+                                onPair = {
+                                    place = Place.Pair
+                                    step = FirstRunStep.Library
+                                },
                             )
                             FirstRunStep.Library -> PlaceStep(place, folderOffered, { place = it }) { step = FirstRunStep.Hand }
                             FirstRunStep.Hand -> HandStep(onContinue = ::afterHand)

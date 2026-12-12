@@ -2,13 +2,7 @@
 
 package org.inkstead.app.lumen.importer
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Color
-import org.inkstead.app.design.LocalEink
-import org.inkstead.inkdesign.LumenSettingsTileLook
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -84,19 +79,17 @@ private fun SourceTile(app: ImportApp) {
         ImportApp.Other -> R.drawable.ic_file to LumenTileHue.Blue
         ImportApp.Inkstead -> R.drawable.ic_import to LumenTileHue.Teal
     }
-    if (LumenSettingsTileLook.isPlain(LocalInkColors.current, LocalEink.current)) {
-        LumenSettingsTile(painterResource(icon), hue, Modifier.size(44.dp))
-    } else {
-        val fill = when (app) {
-            ImportApp.OneNote -> Color(0xFF7719AA)
-            ImportApp.Obsidian -> Color(0xFF6A4BD8)
-            else -> hue.fill
-        }
-        Box(Modifier.size(44.dp).background(fill, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Color.White)
-        }
-    }
+    LumenSettingsTile(painterResource(icon), hue, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)))
 }
+
+private val sourceOrder = listOf(
+    ImportApp.OneNote, ImportApp.Goodnotes, ImportApp.Notability,
+    ImportApp.Obsidian, ImportApp.Other, ImportApp.Inkstead,
+    ImportApp.Noteful, ImportApp.StarNote, ImportApp.Evernote, ImportApp.Niman,
+)
+
+internal fun orderedSources(apps: List<ImportApp>): List<ImportApp> =
+    apps.sortedBy { app -> sourceOrder.indexOf(app).takeIf { it >= 0 } ?: Int.MAX_VALUE }
 
 internal fun importColumns(widthDp: Float, fontScale: Float): Int =
     ((widthDp + 12) / (144 * fontScale.coerceAtLeast(1f) + 12)).toInt().coerceIn(1, if (widthDp >= 520) 3 else 2)
@@ -106,7 +99,7 @@ internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = importColumns(maxWidth.value, LocalDensity.current.fontScale)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            apps.chunked(columns).forEach { row ->
+            orderedSources(apps).chunked(columns).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                     row.forEach { app ->
                         Column(

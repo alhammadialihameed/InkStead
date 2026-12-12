@@ -79,7 +79,7 @@ fun LumenSyncStatusCard(
     val count = maxOf(status.deviceCount, devices.size)
     val synced = line == SyncText.Line.UpToDate
     val headline = if (synced) {
-        stringResource(R.string.home_synced) + " · " + pluralStringResource(R.plurals.lumen_sync_devices, count, count)
+        stringResource(R.string.home_synced) + " · " + pluralStringResource(R.plurals.shell_devices, count, count)
     } else syncDetail(status, now)
     val words: @Composable ColumnScope.() -> Unit = {
         Text(

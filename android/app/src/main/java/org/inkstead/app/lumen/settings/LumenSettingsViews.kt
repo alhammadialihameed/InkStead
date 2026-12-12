@@ -158,7 +158,7 @@ private fun groupDetail(group: SettingsGroup): String? {
         SettingsGroup.Documents -> stringResource(R.string.doc_set_page_turn)
         SettingsGroup.Audio -> stringResource(R.string.privacy_leaves_speech_title)
         SettingsGroup.Study -> stringResource(R.string.timer_study_timer)
-        SettingsGroup.Backup -> stringResource(R.string.backup_title)
+        SettingsGroup.Backup -> stringResource(R.string.ex_export_library)
         SettingsGroup.Privacy -> stringResource(R.string.lumen_settings_app_lock)
         SettingsGroup.Accessibility -> stringResource(R.string.a11y_talkback) + " · " + stringResource(R.string.a11y_text_size)
         SettingsGroup.About -> stringResource(R.string.about_licenses)

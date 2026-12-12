@@ -42,6 +42,10 @@ import org.junit.Rule
 import org.junit.Test
 
 class LumenExtrasScreenTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.filesDir, "extras-${System.nanoTime()}").apply { mkdirs() }

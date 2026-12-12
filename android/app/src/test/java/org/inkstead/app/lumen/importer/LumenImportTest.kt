@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.importer
 
 import java.io.File
+import org.inkstead.app.library.ImportApp
 import org.inkstead.app.R
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
@@ -13,6 +14,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenImportTest {
+    @Test fun boardOrderPreservesSearchAndBuildAvailability() {
+        val matches = listOf(ImportApp.Evernote, ImportApp.Inkstead, ImportApp.OneNote)
+        assertEquals(listOf(ImportApp.OneNote, ImportApp.Inkstead, ImportApp.Evernote), orderedSources(matches))
+        assertEquals(ImportApp.entries.toSet(), orderedSources(ImportApp.entries).toSet())
+    }
+
     @Test fun gridLeavesRoomForReadableSourceNames() {
         assertEquals(2, importColumns(328f, 1f))
         assertEquals(3, importColumns(736f, 1f))

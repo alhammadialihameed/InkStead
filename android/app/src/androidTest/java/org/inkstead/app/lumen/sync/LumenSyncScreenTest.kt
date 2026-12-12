@@ -53,6 +53,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenSyncScreenTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 

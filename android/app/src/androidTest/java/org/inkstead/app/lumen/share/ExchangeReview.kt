@@ -46,11 +46,35 @@ internal fun ComposeTestRule.reviewShot(area: String) {
     // Allow the compositor to present the settled frame, including dialog windows.
     android.os.SystemClock.sleep(900)
     val image = checkNotNull(runner.uiAutomation.takeScreenshot())
+    val density = runner.targetContext.resources.displayMetrics.density
+    File(directory, "$area-$variant.size").writeText("${image.width} ${image.height} $density")
     try {
         File(directory, "$area-$variant.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     } finally {
         image.recycle()
+    }
+}
+
+/** Rotate the landscape review tablet before its first activity, including dialog hosts. */
+class ExchangeOrientation : org.junit.rules.ExternalResource() {
+    private val portrait get() = InstrumentationRegistry.getArguments().getString("lumenPortrait") == "true"
+
+    override fun before() {
+        if (!portrait) return
+        val runner = InstrumentationRegistry.getInstrumentation()
+        check(runner.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90))
+        runner.waitForIdleSync()
+    }
+
+    override fun after() {
+        if (!portrait) return
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        try {
+            automation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
+        } finally {
+            automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
+        }
     }
 }

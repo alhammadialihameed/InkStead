@@ -39,6 +39,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenSettingsScreenTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
@@ -140,6 +144,10 @@ class LumenSettingsScreenTest {
                     androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settingsCategories")),
                 useUnmergedTree = true,
             ).assertExists()
+        }
+        if (exists("settingsPage-General")) {
+            compose.onNodeWithTag("settingsGroup-Appearance").performClick()
+            waitForTag("lumenTheme-Light")
         }
         compose.reviewShot("Settings")
     }
