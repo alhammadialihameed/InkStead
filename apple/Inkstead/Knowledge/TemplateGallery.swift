@@ -474,6 +474,8 @@ struct TemplateGallerySheet: View {
     private static let clipboardMarker = "\u{1}clipboard\u{1}"
     private var templatesFolder: String { KnowledgeSettings.shared.templatesFolder }
     private var builtIns: [BuiltInTemplate] { TemplateGallery.availableBuiltIns(excluding: templates) }
+    /// Lumen (LumenFlags.extras, board `templates`): the grouped canvas, cards with the card shadow, pill chips.
+    private var lumen: Bool { LumenExtras.isOn }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -499,7 +501,7 @@ struct TemplateGallerySheet: View {
             Divider()
             footer
         }
-        .background(colors.surfaceRaised)
+        .background(lumen ? colors.surfaceGrouped : colors.surfaceRaised)
         .presentationSizing(TemplateGallerySizing())
         .inkAlert(
             Text(k: "This template can't be used"),
@@ -526,7 +528,7 @@ struct TemplateGallerySheet: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
             Text(k: "New note")
-                .font(.reading(.title3, weight: .semibold))
+                .font(lumen ? .title3.weight(.bold) : .reading(.title3, weight: .semibold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: folderLine)
@@ -658,11 +660,11 @@ struct TemplateGallerySheet: View {
             Text(verbatim: title)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
-                .padding(.horizontal, 9)
-                .frame(minHeight: 28)
-                .inkSelected(on, in: RoundedRectangle(cornerRadius: 7, style: .continuous), unselectedFill: colors.surfaceRaised)
+                .padding(.horizontal, lumen ? 12 : 9)
+                .frame(minHeight: lumen ? 32 : 28)
+                .inkSelected(on, in: RoundedRectangle(cornerRadius: lumen ? 16 : 7, style: .continuous), unselectedFill: colors.surfaceRaised)
                 .overlay {
-                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
+                    if !on { RoundedRectangle(cornerRadius: lumen ? 16 : 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
                 }
         }
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -678,7 +680,7 @@ struct TemplateGallerySheet: View {
         } label: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised)
+                    RoundedRectangle(cornerRadius: lumen ? 12 : 14, style: .continuous).fill(colors.surfaceRaised)
                     if path.isEmpty {
                         Image(systemName: "plus").font(.title2.weight(.light)).foregroundStyle(colors.onSurfaceMuted)
                     } else {
@@ -688,10 +690,7 @@ struct TemplateGallerySheet: View {
                     }
                 }
                 .frame(height: 144)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? colors.accent : colors.outlineStrong, lineWidth: on ? 2.5 : 1)
-                }
+                .modifier(LumenTemplateCardEdge(lumen: lumen, selected: on))
                 .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 8, y: 6)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name)
@@ -984,5 +983,27 @@ private struct TemplateSketch: View {
 struct TemplateGallerySizing: PresentationSizing {
     func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
         ProposedViewSize(width: 1040, height: 724)
+    }
+}
+
+/// A template card's edge: classic, the outline (the accent when chosen); Lumen, the card shadow on the grouped canvas
+/// and the accent ring when chosen (board `templates`).
+private struct LumenTemplateCardEdge: ViewModifier {
+    let lumen: Bool
+    let selected: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: lumen ? 12 : 14, style: .continuous)
+        if lumen {
+            content
+                .lumenCardShadow(in: shape)
+                .overlay { if selected { shape.strokeBorder(colors.accent, lineWidth: 2.5) } }
+        } else {
+            content.overlay {
+                shape.strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2.5 : 1)
+            }
+        }
     }
 }

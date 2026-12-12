@@ -40,10 +40,40 @@ enum NoteViewText {
         return engine
     }
 
+    /// A view's name as the tab, the menu and the messages show it: a built-in view in the app's language (the core
+    /// names its files in English and leaves the tab names to the apps), a person's own view as they named it.
+    static func title(view: String, name: String) -> String {
+        switch view {
+        case "overview": AIL10n.tr("Overview")
+        case "key-points": AIL10n.tr("Key points")
+        case "action-items": AIL10n.tr("Action items")
+        case "cornell": AIL10n.tr("Cornell sheet")
+        case "outline": AIL10n.tr("Outline")
+        case "timeline": AIL10n.tr("Timeline")
+        case "glossary": AIL10n.tr("Glossary")
+        case "questions": AIL10n.tr("Questions to review")
+        case "mind-map": AIL10n.tr("Mind map")
+        case "compare": AIL10n.tr("Compare")
+        case "pros-cons": AIL10n.tr("Pros and cons")
+        case "study-guide": AIL10n.tr("Study guide")
+        default: name
+        }
+    }
+
     /// "Made on this device · Local model · 2026-11-27".
     static func meta(_ view: AISavedView) -> String {
         AIL10n.format("Made on this device · %@ · %@", engineName(view.engine), view.made)
     }
+}
+
+extension AISavedView {
+    /// The name the tab shows (`NoteViewText.title`).
+    var shownName: String { NoteViewText.title(view: view, name: name) }
+}
+
+extension AIViewSpec {
+    /// The name the Add view menu and "Making … on this device" show (`NoteViewText.title`).
+    var shownName: String { NoteViewText.title(view: view, name: name) }
 }
 
 /// The views of one note, and making them.
@@ -171,7 +201,7 @@ final class NoteViewsModel {
                 // A Markdown note: appended at its end.
                 onNoteCopied()
                 let undo = onUndoNoteCopy
-                let shown = EditorToast(message: AIL10n.format("%@ copied to the note.", view.name),
+                let shown = EditorToast(message: AIL10n.format("%@ copied to the note.", view.shownName),
                                         actionTitle: AIL10n.tr("Undo")) { undo() }
                 copyToastID = shown.id
                 toast = shown
@@ -180,7 +210,7 @@ final class NoteViewsModel {
             onCopied(copy)
             let number = pageNumber(copy.pageId) ?? 1
             let undo = onUndoCopy
-            let shown = EditorToast(message: AIL10n.format("%@ copied to page %lld.", view.name, number),
+            let shown = EditorToast(message: AIL10n.format("%@ copied to page %lld.", view.shownName, number),
                                     actionTitle: AIL10n.tr("Undo")) { undo(copy) }
             copyToastID = shown.id
             toast = shown
@@ -194,7 +224,7 @@ final class NoteViewsModel {
     @MainActor
     func make(_ spec: AIViewSpec) async {
         guard making == nil else { return }
-        making = spec.name
+        making = spec.shownName
         errorMessage = nil
         let service = service, path = path
         let token = service.newCancel()
@@ -291,7 +321,7 @@ struct NoteViewsPanel: View {
                         guard let view = model.current, model.making == nil else { return }
                         listen = ListenModel(service: model.service, library: model.library, path: model.path,
                                              title: model.noteTitle, notebookID: model.notebookID,
-                                             markdown: model.body, viewName: view.name)
+                                             markdown: model.body, viewName: view.shownName)
                     } label: {
                         Image(systemName: "speaker.wave.2")
                     }
@@ -341,7 +371,7 @@ struct NoteViewsPanel: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(Array(model.views.enumerated()), id: \.element.id) { index, view in
-                    InkViewTab(Text(verbatim: view.name), isSelected: view.path == model.current?.path,
+                    InkViewTab(Text(verbatim: view.shownName), isSelected: view.path == model.current?.path,
                                position: Text(verbatim: AIL10n.format("%lld of %lld", index + 1, model.views.count))) {
                         model.select(view)
                     }
@@ -505,9 +535,9 @@ struct NoteViewsPanel: View {
                     Task { await model.make(spec) }
                 } label: {
                     if model.has(spec) {
-                        Label { Text(verbatim: spec.name) } icon: { Image(systemName: "checkmark") }
+                        Label { Text(verbatim: spec.shownName) } icon: { Image(systemName: "checkmark") }
                     } else {
-                        Text(verbatim: spec.name)
+                        Text(verbatim: spec.shownName)
                     }
                 }
                 .disabled(model.making != nil)

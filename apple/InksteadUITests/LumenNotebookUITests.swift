@@ -32,16 +32,21 @@ final class LumenNotebookUITests: XCTestCase {
         // Far from the tray, near the top of the page.
         LumenNotebook.at(app, area, 0.15, 0.12).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.4, 0.15))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 1), "a stroke away from the floating tray was lost")
-        // Just above the floating tray, along its whole length.
+        // The phone tray extends beyond the paper. Start and end on the page,
+        // keeping the stroke along the full part of the tray over the paper.
+        let paper = LumenNotebook.area(app, canvas).insetBy(dx: 8, dy: 0)
+        let left = max(floating.minX, paper.minX)
+        let right = min(floating.maxX, paper.maxX)
+        XCTAssertGreaterThan(right, left)
         let above = floating.minY - 24
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: floating.minX, dy: above))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: above)))
+        origin.withOffset(CGVector(dx: left, dy: above))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: right, dy: above)))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 2), "a stroke beside the floating tray was lost")
         // Just below it, too.
         let below = floating.maxY + 24
-        origin.withOffset(CGVector(dx: floating.minX, dy: below))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: below)))
+        origin.withOffset(CGVector(dx: left, dy: below))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: right, dy: below)))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 3), "a stroke under the floating tray was lost")
         // The tray didn't move with them: only its grip drags it.
         XCTAssertEqual(tray.frame, floating)
@@ -79,7 +84,12 @@ final class LumenNotebookUITests: XCTestCase {
         let tray = app.otherElements["lumen.tray"].firstMatch
         LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
         XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
+        // The dock value changes before the first measurement of the upright tray.
+        let right = app.windows.firstMatch.frame.maxX - 16
+        let deadline = Date().addingTimeInterval(4)
+        while abs(tray.frame.maxX - right) > 1, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
         let docked = tray.frame
+        XCTAssertEqual(docked.maxX, right, accuracy: 1)
         app.buttons["editor.inspector"].firstMatch.tap()
         let panel = app.descendants(matching: .any)["inspector"].firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "no inspector")
@@ -155,7 +165,13 @@ enum LumenNotebook {
     /// The part of the page on screen: the canvas element is the whole page, taller than the window.
     @MainActor
     static func area(_ app: XCUIApplication, _ canvas: XCUIElement) -> CGRect {
-        canvas.frame.intersection(app.windows.firstMatch.frame)
+        let window = app.windows.firstMatch.frame
+        let visible = canvas.frame.intersection(window)
+        guard !visible.isEmpty else {
+            XCTFail("Canvas \(canvas.frame) is outside the window \(window)")
+            return window
+        }
+        return visible
     }
 
     /// A point 8 pt inside the screen's edge, `toward` (0...1 each way; 0.5 the middle of the visible page): a tray
@@ -249,12 +265,20 @@ final class LumenNotebookShotsUITests: XCTestCase {
         // the left), drawn beside the panel.
         if pad {
             if language == "ar" { LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 0, dy: 0.5))) }
+            let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
+            XCTAssertTrue(counter.waitForExistence(timeout: 5))
+            let page = counter.label
+            let frame = canvas.frame
             app.buttons["editor.inspector"].firstMatch.tap()
             _ = app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5)
             Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(counter.label, page)
+            XCTAssertEqual(canvas.frame, frame, "The portrait inspector must float above the page")
             try capture("inspector", app)
             app.buttons["inspector.close"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertEqual(counter.label, page)
+            XCTAssertEqual(canvas.frame, frame)
         }
         LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.6))
         try capture("floating", app)

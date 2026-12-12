@@ -34,6 +34,10 @@ struct LumenAIFixtureHost: ViewModifier {
 }
 
 #if DEBUG
+private func sampleText(_ english: String, _ arabic: String) -> String {
+    AppSettings.shared.languageCode == "ar" ? arabic : english
+}
+
 /// The Ask sheet's parts (the engine's badge, a question, the answer with its source numbers and cards) with
 /// invented text.
 struct LumenAIFixtureView: View {
@@ -41,23 +45,16 @@ struct LumenAIFixtureView: View {
 
     @Environment(\.inkColors) private var colors
 
-    static let engine = AIEngineInfo(engine: "local", name: "On-device model", baseURL: "", model: "",
+    static let engine = AIEngineInfo(engine: "local", name: sampleText("On-device model", "نموذج على الجهاز"), baseURL: "", model: "",
                                             external: false, contextTokens: 8192)
 
-    private static let sources = [
-        AIPassage(id: "f1", n: 1, path: "Fixtures/Lab plan.md", kind: .note,
-                  anchor: AIAnchor(kind: .line, line: 3, link: "Lab plan"), label: "Lab plan",
-                  text: "The report is due on Friday at 9:00.", tokens: 12, included: true),
-        AIPassage(id: "f2", n: 2, path: "Fixtures/Pendulum.md", kind: .note,
-                  anchor: AIAnchor(kind: .line, line: 7, link: "Pendulum"), label: "Pendulum",
-                  text: "Measure each length three times and keep the table.", tokens: 14, included: true),
-    ]
+    private static let sources = LumenAIFixturePlan().passages.filter(\.included)
 
     static let outcome = AIOutcome(
-        text: "The lab report is due on Friday at 9:00 [1]. Bring the table of measured lengths [2].",
+        text: sampleText("The lab report is due on Friday at 9:00 [1]. Bring the table of measured lengths [2].", "موعد تسليم تقرير المختبر يوم الجمعة الساعة ٩ صباحًا [1]. أحضر جدول الأطوال المقاسة [2]."),
         parts: [
-            AIPart(text: "The lab report is due on Friday at 9:00.", style: .paragraph, refs: [1]),
-            AIPart(text: "Bring the table of measured lengths.", style: .bullet, refs: [2]),
+            AIPart(text: sampleText("The lab report is due on Friday at 9:00.", "موعد تسليم تقرير المختبر يوم الجمعة الساعة ٩ صباحًا."), style: .paragraph, refs: [1]),
+            AIPart(text: sampleText("Bring the table of measured lengths.", "أحضر جدول الأطوال المقاسة."), style: .bullet, refs: [2]),
         ],
         sources: sources, engine: engine
     )
@@ -66,10 +63,10 @@ struct LumenAIFixtureView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                    AIEngineBadge(engine: Self.engine, config: AIEngineConfig(engine: .local, name: "On-device model"))
-                    AIAskEntryView(question: "When is the lab report due?", external: false, failure: nil,
+                    AIEngineBadge(engine: Self.engine, config: AIEngineConfig(engine: .local, name: LumenAIFixtureView.engine.name))
+                    AIAskEntryView(question: sampleText("When is the lab report due?", "متى يجب تسليم تقرير المختبر؟"), external: false, failure: nil,
                                    outcome: Self.outcome, running: false, streamed: "", onOpen: { _ in })
-                    AIAskEntryView(question: "What did the guest lecturer say about chaos?", external: false, failure: nil,
+                    AIAskEntryView(question: sampleText("What did the guest lecturer say about chaos?", "ماذا قال المحاضر الضيف عن الفوضى؟"), external: false, failure: nil,
                                    outcome: AIOutcome(text: "", parts: [], sources: [], notFound: true, engine: Self.engine),
                                    running: false, streamed: "", onOpen: { _ in })
                 }
@@ -100,7 +97,7 @@ struct LumenAISummaryFixture: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                    AIEngineBadge(engine: LumenAIFixtureView.engine, config: AIEngineConfig(engine: .local, name: "On-device model"))
+                    AIEngineBadge(engine: LumenAIFixtureView.engine, config: AIEngineConfig(engine: .local, name: LumenAIFixtureView.engine.name))
                     InkSegmentedControl(Text(ai: "Format"), selection: $format,
                         segments: AISummaryFormat.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                     LumenAIMadeCard { AIAnswerView(outcome: LumenAIFixtureView.outcome, onOpen: { _ in }) }
@@ -146,19 +143,19 @@ struct LumenAISendFixture: View {
 
 /// An invented plan for the fixture: nothing is gathered and nothing is sent.
 final class LumenAIFixturePlan: AIPlanBackend {
-    let engine = AIEngineInfo(engine: "openai", name: "Your server", baseURL: "studio.example/v1", model: "",
+    let engine = AIEngineInfo(engine: "openai", name: sampleText("Your server", "خادمك"), baseURL: "studio.example/v1", model: "",
                               external: true, contextTokens: 8192)
     var needsConsent: Bool { true }
     private(set) var passages = [
         AIPassage(id: "f1", n: 1, path: "Fixtures/Lab plan.md", kind: .note,
-                  anchor: AIAnchor(kind: .line, line: 3, link: "Lab plan"), label: "Lab plan",
-                  text: "The report is due on Friday at 9:00.", tokens: 12, included: true),
+                  anchor: AIAnchor(kind: .line, line: 3, link: sampleText("Lab plan", "خطة المختبر")), label: sampleText("Lab plan", "خطة المختبر"),
+                  text: sampleText("The report is due on Friday at 9:00.", "موعد تسليم التقرير يوم الجمعة الساعة ٩ صباحًا."), tokens: 12, included: true),
         AIPassage(id: "f2", n: 2, path: "Fixtures/Pendulum.md", kind: .note,
-                  anchor: AIAnchor(kind: .line, line: 7, link: "Pendulum"), label: "Pendulum",
-                  text: "Measure each length three times and keep the table.", tokens: 14, included: true),
+                  anchor: AIAnchor(kind: .line, line: 7, link: sampleText("Pendulum", "البندول")), label: sampleText("Pendulum", "البندول"),
+                  text: sampleText("Measure each length three times and keep the table.", "قس كل طول ثلاث مرات واحتفظ بالجدول."), tokens: 14, included: true),
         AIPassage(id: "f3", n: 3, path: "Fixtures/Reading list.md", kind: .note,
-                  anchor: AIAnchor(kind: .line, line: 1, link: "Reading list"), label: "Reading list",
-                  text: "Chapter 3 before the next lab.", tokens: 9, included: false),
+                  anchor: AIAnchor(kind: .line, line: 1, link: sampleText("Reading list", "قائمة القراءة")), label: sampleText("Reading list", "قائمة القراءة"),
+                  text: sampleText("Chapter 3 before the next lab.", "الفصل الثالث قبل حصة المختبر القادمة."), tokens: 9, included: false),
     ]
     var notices: [AINotice] { [] }
     var excluded: [AIExcludedItem] { [AIExcludedItem(path: "Fixtures/Diary.md", tag: "private", folder: nil)] }
@@ -178,17 +175,19 @@ struct LumenAIViewFixture: View {
     @Environment(\.inkColors) private var colors
 
     private static let lines: [(String, [Int])] = [
-        ("The period depends on the length, not the mass.", [1]),
-        ("Measure each length three times and keep the table.", [1, 2]),
-        ("The report is due on Friday at 9:00.", [2]),
+        (sampleText("The period depends on the length, not the mass.", "يعتمد الزمن الدوري على الطول لا على الكتلة."), [1]),
+        (sampleText("Measure each length three times and keep the table.", "قس كل طول ثلاث مرات واحتفظ بالجدول."), [1, 2]),
+        (sampleText("The report is due on Friday at 9:00.", "موعد تسليم التقرير يوم الجمعة الساعة ٩ صباحًا."), [2]),
     ]
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Tokens.Spacing.s1) {
-                    InkViewTab(Text(verbatim: "Key points"), isSelected: true, position: Text(verbatim: "1 / 2")) {}
-                    InkViewTab(Text(verbatim: "Action items"), isSelected: false, position: Text(verbatim: "2 / 2")) {}
+                    InkViewTab(Text(verbatim: NoteViewText.title(view: "key-points", name: "Key points")), isSelected: true,
+                               position: Text(verbatim: AIL10n.format("%lld of %lld", 1, 2))) {}
+                    InkViewTab(Text(verbatim: NoteViewText.title(view: "action-items", name: "Action items")), isSelected: false,
+                               position: Text(verbatim: AIL10n.format("%lld of %lld", 2, 2))) {}
                 }
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .padding(.vertical, Tokens.Spacing.s1)

@@ -70,6 +70,78 @@
         }
       }
     },
+    "Black ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أسود"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwarte balpen"
+          }
+        }
+      }
+    },
+    "Black fountain pen" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر أسود"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black fountain pen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwarte vulpen"
+          }
+        }
+      }
+    },
+    "Blue ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أزرق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blauwe balpen"
+          }
+        }
+      }
+    },
     "Bookmark this page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -300,6 +372,30 @@
         }
       }
     },
+    "Gray pencil" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم رصاص رمادي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gray pencil"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grijs potlood"
+          }
+        }
+      }
+    },
     "Info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -365,6 +461,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Soort"
+          }
+        }
+      }
+    },
+    "Making PDF…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إنشاء ملف PDF…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making PDF…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pdf maken…"
           }
         }
       }
@@ -668,6 +787,30 @@
         }
       }
     },
+    "Red ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أحمر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rode balpen"
+          }
+        }
+      }
+    },
     "Show the pen tray" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -737,6 +880,30 @@
         }
       }
     },
+    "Yellow highlighter" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم تمييز أصفر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow highlighter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gele markeerstift"
+          }
+        }
+      }
+    },
     "Zoom" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -756,6 +923,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoom"
+          }
+        }
+      }
+    },
+    "Zoom in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكبير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom in"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inzoomen"
+          }
+        }
+      }
+    },
+    "Zoom out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصغير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom out"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitzoomen"
           }
         }
       }

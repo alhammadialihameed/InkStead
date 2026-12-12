@@ -33,6 +33,7 @@ enum LumenPDFMode: String, CaseIterable, Identifiable, Hashable {
 /// It shows what the pen tray, the page sidebar, Extra margin and Document info already do, through the same calls.
 struct LumenPDFInspector: View {
     @Bindable var model: PDFReaderModel
+    @Binding var paper: String
     let isSheet: Bool
     let isWriting: Bool
     let onClose: () -> Void
@@ -44,7 +45,7 @@ struct LumenPDFInspector: View {
         LumenInspectorShell(isSheet: isSheet, tab: $tab, onClose: onClose) { tab in
             switch tab {
             case .pen: LumenPDFPenTab(model: model)
-            case .page: LumenPDFPageTab(model: model, isSheet: isSheet, isWriting: isWriting, onWrite: onWrite)
+            case .page: LumenPDFPageTab(model: model, paper: $paper, isSheet: isSheet, isWriting: isWriting, onWrite: onWrite)
             case .info: LumenPDFInfoTab(model: model)
             }
         }
@@ -158,15 +159,18 @@ struct LumenPDFPenTab: View {
 
 // MARK: - Page
 
-/// The Page tab: what this page is, the pages you add (Insert page after), Extra margin on an iPad, and that the
+/// The Page tab: what this page is, the pages you add (Insert page after), Extra margin, and that the
 /// file stays a PDF, with the way into Write.
 struct LumenPDFPageTab: View {
     @Bindable var model: PDFReaderModel
+    @Binding var paper: String
     let isSheet: Bool
     let isWriting: Bool
     let onWrite: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The iPhone's inspector is a sheet: Extra margin opens over it.
+    @State private var showsMargin = false
 
     /// "PDF page 12 · your ink is bound to it", or the page of your own that is open.
     var boundLabel: String {
@@ -185,16 +189,25 @@ struct LumenPDFPageTab: View {
                     .accessibilityIdentifier("inspector.pageBound")
             }
             LumenInspectorSection(title: LumenPDFStrings.tr("Pages you add")) {
-                LumenInspectorFact(title: LumenPDFStrings.tr("Paper"), value: LumenPDFStrings.tr("Lined"))
+                InkPicker(selection: $paper, kind: .menu) {
+                    ForEach(PaperTemplate.fallbackNames, id: \.self) { name in
+                        Text(verbatim: PaperTemplate.title(name)).tag(name)
+                    }
+                } label: { Text(verbatim: LumenPDFStrings.tr("Paper")) }
+                .accessibilityIdentifier("inspector.paper")
                 action(LumenPDFStrings.tr("Add a page after this one"), symbol: "plus.rectangle.portrait", id: "inspector.addPage") {
-                    model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage)
+                    model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage, paper: paper)
                 }
             }
-            if !isSheet {
-                // Extra margin is on iPad (More › Extra margin…), as before.
-                action(LumenPDFStrings.tr("Extra margin for ink"), symbol: "rectangle.righthalf.inset.filled", id: "inspector.margin") {
-                    model.showsMarginSheet = true
-                }
+            // Extra margin on iPhone too (review 2, PDF must-fix 5): beside the page on an iPad, over the inspector's
+            // sheet on an iPhone.
+            action(LumenPDFStrings.tr("Extra margin for ink"), symbol: "rectangle.righthalf.inset.filled", id: "inspector.margin") {
+                if isSheet { showsMargin = true } else { model.showsMarginSheet = true }
+            }
+            .sheet(isPresented: $showsMargin) {
+                MarginSheet(model: model)
+                    .inkThemed()
+                    .presentationDetents([.medium, .large])
             }
             LumenInspectorSection(title: LumenPDFStrings.tr("It stays a PDF")) {
                 Text(verbatim: LumenPDFStrings.tr("The text stays selectable and searchable. Your writing and the pages you add are kept beside the file, so the PDF itself never changes."))
@@ -290,5 +303,22 @@ struct LumenInspectorFact: View {
         }
         .font(.body)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension PDFReaderModel {
+    /// The original page remains untouched. Core stores the template on the inserted ink page.
+    func insertPage(after page: Int, paper: String) {
+        guard paper != ReaderPages.paper else { insertPage(after: page); return }
+        do {
+            let id = try backend.insertPageAfter(page, paper: paper)
+            readingOrder = backend.readingOrder()
+            textSelection = nil
+            display?.clearTextSelection()
+            insertedPageShown = id
+            toast = CG.tr("Page inserted after \(pageLabel(page)). The PDF file stays the same.")
+        } catch {
+            errorMessage = error.userMessage
+        }
     }
 }

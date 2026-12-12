@@ -24,6 +24,29 @@
         }
       }
     },
+    "PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏PDF و ePub والصور و Markdown، وملفات مُصدَّرة من ملاحظات Apple و Keep و Bear و Notion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pdf, ePub, afbeeldingen, Markdown, exports van Apple Notities, Keep, Bear of Notion"
+          }
+        }
+      }
+    },
     "Text and Markdown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43,6 +66,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekst en Markdown"
+          }
+        }
+      }
+    },
+    "Earlier imports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمليات الاستيراد السابقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier imports"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eerdere imports"
+          }
+        }
+      }
+    },
+    "Goodnotes and Notability" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏Goodnotes و Notability"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnotes and Notability"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnotes en Notability"
+          }
+        }
+      }
+    },
+    "PDF, Markdown or HTML" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفات PDF أو Markdown أو HTML"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, Markdown or HTML"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pdf, Markdown of HTML"
+          }
+        }
+      }
+    },
+    "Export your notes from Apple Notes and save them in Files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر ملاحظاتك من تطبيق ملاحظات Apple واحفظها في تطبيق الملفات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export your notes from Apple Notes and save them in Files."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer je notities uit Apple Notities en bewaar ze in Bestanden."
+          }
+        }
+      }
+    },
+    "Choose the exported files or folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر الملفات أو المجلد الذي صدّرته."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the exported files or folder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de geëxporteerde bestanden of map."
+          }
+        }
+      }
+    },
+    "Apple Notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظات Apple"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notities"
           }
         }
       }

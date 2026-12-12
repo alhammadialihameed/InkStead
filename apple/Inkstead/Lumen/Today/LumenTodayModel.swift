@@ -13,15 +13,9 @@ enum LumenTodayStrings {
     }
 }
 
-/// What the Lumen Today shows, from the same sources as the old Today screen: the items opened or edited today
-/// (`TodayItems`), the open tasks due today or earlier and today's agenda (the knowledge index, as
-/// `TodayKnowledgeView` loads them). No new data: what the app has, laid out the Lumen way.
 @MainActor
 @Observable
 final class LumenTodayModel {
-    private(set) var items: [LibraryEntry] = []
-    private(set) var tasks: [TaskEntry] = []
-    private(set) var agenda: [AgendaEntry] = []
     private(set) var isLoaded = false
     /// Tasks ticked a moment ago: their line is struck through while the tick settles, then they leave the list.
     private(set) var struck: Set<String> = []
@@ -32,28 +26,113 @@ final class LumenTodayModel {
     var openCount: Int { tasks.filter { !struck.contains($0.id) }.count }
 
     /// The item the hero card offers to continue: the one opened or edited last today.
-    var hero: LibraryEntry? { items.first }
+    var hero: LibraryEntry? { snapshot.remote ?? items.first }
 
     /// Nothing at all for today: no item, task or agenda entry. Today then shows its empty state under the note card.
-    var isEmpty: Bool { isLoaded && items.isEmpty && tasks.isEmpty && agenda.isEmpty }
+    var isEmpty: Bool { isLoaded && isToday && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil && snapshot.modified == nil }
 
     /// How long a ticked task stays struck through before it leaves, so the strike can be seen and undone.
     static let settle: Duration = .milliseconds(900)
 
-    func load(_ backend: LibraryBackend?) async {
+    struct Snapshot {
+        var items: [LibraryEntry] = []
+        var tasks: [TaskEntry] = []
+        var agenda: [AgendaEntry] = []
+        var days: [CalendarDayEntry] = []
+        var preview: String?
+        var modified: Date?
+        var study: StudyOverviewInfo?
+        var minutes = 0
+        var remote: LibraryEntry?
+        var page: Int?
+    }
+
+    private(set) var snapshot = Snapshot()
+    var items: [LibraryEntry] { snapshot.items }
+    var tasks: [TaskEntry] { snapshot.tasks }
+    var agenda: [AgendaEntry] { snapshot.agenda }
+    var selected = Date.now {
+        didSet {
+            if DayString.make(oldValue) != day {
+                snapshot = Snapshot()
+                isLoaded = false
+            }
+        }
+    }
+    var day: String { DayString.make(selected) }
+    var isToday: Bool { day == DayString.today }
+    private var generation = 0
+
+    nonisolated static func week(containing date: Date, calendar: Calendar = .current) -> [Date] {
+        let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    nonisolated static func marker(in agenda: [AgendaEntry], time: String) -> Int {
+        agenda.firstIndex { ($0.start ?? "24:00") > time } ?? agenda.count
+    }
+
+    nonisolated static func matches(_ task: TaskEntry, day: String, today: String) -> Bool {
+        guard !task.done else { return false }
+        if day == today { return isDue(task, today: today) }
+        return (task.due ?? task.scheduled ?? task.start) == day
+    }
+
+    func load(_ backend: LibraryBackend?, handoff: HandoffInfo? = nil) async {
+        generation += 1
+        let request = generation
         guard let backend else { return }
         let box = UncheckedSendable(backend)
+        let date = selected
+        let day = self.day
         let today = DayString.today
-        let found = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [TaskEntry], [AgendaEntry]) in
-            let items = TodayItems.select(TodayItems.candidates(box.value))
-            guard let knowledge = box.value.knowledge else { return (items, [], []) }
-            let tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { !$0.done && Self.isDue($0, today: today) }
-            return (items, tasks, (try? knowledge.agenda(from: today, to: today)) ?? [])
+        let path = KnowledgeSettings.shared.calendarPath
+        let week = Self.week(containing: date).map { DayString.make($0) }
+        let found = await Task.detached(priority: .userInitiated) {
+            var result = Snapshot()
+            let library = box.value
+            if day == today {
+                result.items = TodayItems.select(TodayItems.candidates(library))
+                if let handoff, let entry = try? library.item(handoff.path), !entry.titleHidden, !entry.locked, !entry.encrypted {
+                    result.remote = entry
+                    if let id = entry.notebookID, let page = handoff.pageID,
+                       let pages = try? library.openNotebook(id: id).pages(),
+                       let index = pages.firstIndex(where: { $0.id == page }) {
+                        result.page = index + 1
+                    }
+                }
+                let now = Date.now.studyMs
+                if let study = library.study, let overview = try? study.studyOverview(nowMs: now), overview.waiting > 0 {
+                    result.study = overview
+                    let stats = try? study.studyStats(deck: "", days: 7, nowMs: now)
+                    result.minutes = StudyModel.minutes(waiting: overview.waiting, msPerCard: Double(stats?.msPerCard ?? 0))
+                }
+            }
+            guard let knowledge = library.knowledge else { return result }
+            result.tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { Self.matches($0, day: day, today: today) }
+            result.days = (try? knowledge.calendarDays(path, from: week.first ?? day, to: week.last ?? day)) ?? []
+            result.agenda = (try? knowledge.agenda(from: day, to: day)) ?? []
+            // Agenda scans calendar.txt files. A custom file name can be outside that scan.
+            if !result.agenda.contains(where: { $0.path == path && $0.source == "calendar" }),
+               let selected = result.days.first(where: { $0.date == day }) {
+                result.agenda += selected.items.map {
+                    AgendaEntry(date: day, start: $0.start, end: $0.end, title: $0.text, source: "calendar", path: path, line: selected.line)
+                }
+                result.agenda.sort { ($0.start ?? "24:00") < ($1.start ?? "24:00") }
+            }
+            // dailyNote creates a missing file. Ask the core for the next existing note after yesterday instead.
+            let previous = DayString.adding(days: -1, to: day)
+            if let dates = try? knowledge.dailyNoteDates(month: String(day.prefix(7))), dates.contains(day),
+               let entry = try? knowledge.adjacentDaily(previous + ".md", step: 1),
+               !entry.locked, !entry.encrypted, !entry.titleHidden {
+                result.preview = library.preview(of: entry.path)
+                if entry.modifiedMs > 0 { result.modified = entry.modified }
+            }
+            return result
         }.value
-        items = found.0
-        tasks = found.1
-        agenda = found.2
-        struck = struck.intersection(Set(tasks.map(\.id)))
+        guard !Task.isCancelled, generation == request, self.day == day else { return }
+        struck.subtract(written)
+        snapshot = found
         isLoaded = true
     }
 

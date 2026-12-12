@@ -676,15 +676,21 @@ struct RecordingsList: View {
                 model.playFromList(recording)
                 onDone()
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: LumenVoice.isOn ? 12 : 10) {
+                    // Lumen: the symbol on a 40 tile with 12 corners (board `vrow .av`).
                     Image(systemName: recording.isImport ? "square.and.arrow.down" : "waveform")
-                        .font(.footnote)
-                        .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
-                        .frame(width: 22)
+                        .font(LumenVoice.isOn ? .body.weight(.medium) : .footnote)
+                        .foregroundStyle(current ? colors.accent : (LumenVoice.isOn ? colors.onSurface : colors.onSurfaceMuted))
+                        .frame(width: LumenVoice.isOn ? 40 : 22, height: LumenVoice.isOn ? 40 : nil)
+                        .background {
+                            if LumenVoice.isOn {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceSunken)
+                            }
+                        }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: recording.title)
-                            .font(.subheadline.weight(current ? .semibold : .regular))
+                            .font(LumenVoice.isOn ? .callout.weight(.semibold) : .subheadline.weight(current ? .semibold : .regular))
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(wrappingAtLargeSizes: 1)
                         Text(verbatim: RecordingRowMeta.text(
@@ -747,7 +753,10 @@ struct RecordingsList: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 2)
-        .inkSelected(current, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.vertical, LumenVoice.isOn ? 4 : 0)
+        // Lumen: the playing recording on tint-soft with 16 corners (board `vrow.on`).
+        .inkSelected(current, in: RoundedRectangle(cornerRadius: LumenVoice.isOn ? 16 : 10, style: .continuous),
+                     selectedFill: LumenVoice.isOn ? colors.tintSoft : nil)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.recording")
     }

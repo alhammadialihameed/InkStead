@@ -80,7 +80,7 @@ final class LumenTasksUITests: XCTestCase {
 
 enum LumenTasks {
     @MainActor
-    static func open(language: String = "en", extra: [String] = [], landscape: Bool = true) -> XCUIApplication {
+    static func open(language: String = "en", extra: [String] = [], landscape: Bool = true, landing: Bool = false) -> XCUIApplication {
         // The iPad in landscape, its sidebar beside the content (as TasksUITests); the iPhone has the Tasks tab.
         if landscape, UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
@@ -91,6 +91,9 @@ enum LumenTasks {
         let tasks = PhoneLibrary.usesTabletShell(app) ? SidebarList.row(app, "sidebar.tasks") : PhoneTabs.tab(app, "Tasks")
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")
         tasks.tap()
+        let all = app.descendants(matching: .any)["tasks.list.all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        if !landing { all.tap() }
         return app
     }
 
@@ -126,7 +129,7 @@ final class LumenTasksShotsUITests: XCTestCase {
 
     @MainActor
     func testCaptureTasks() throws {
-        let app = LumenTasks.open(language: language, extra: ["-ui.theme", theme])
+        let app = LumenTasks.open(language: language, extra: ["-ui.theme", theme], landing: true)
         // Portrait after the launch too: the device can still be turned from the test before, while XCUIDevice
         // believes it is upright, so it turns once and back (as LumenPDFShotsUITests ends up doing).
         for turn in [UIDeviceOrientation.landscapeRight, .landscapeLeft, .portrait] {
@@ -134,6 +137,8 @@ final class LumenTasksShotsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.6)
         }
         Thread.sleep(forTimeInterval: 1.5)
+        try capture("lists", app)
+        app.descendants(matching: .any)["tasks.list.all"].firstMatch.tap()
         let field = app.textFields["tasks.quickAdd.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         // A task for today with its chip, beside the sample's undated ones.
@@ -148,6 +153,11 @@ final class LumenTasksShotsUITests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 1)
         try capture("list", app)
+        field.tap()
+        field.typeText(language == "ar" ? "مراجعة غداً الساعة 5 +thesis" :
+                       language == "nl" ? "Lezen morgen om 17:00 +thesis" : "Read tomorrow at 5pm +thesis")
+        XCTAssertTrue(app.staticTexts["tasks.quickAdd.preview"].firstMatch.waitForExistence(timeout: 5))
+        try capture("preview", app)
     }
 
     @MainActor

@@ -715,3 +715,18 @@ The app lock (UI-26) and locked notebooks (PAG-25); see [app-lock.md](../docs/fo
 Tests: the locked notebook tests in `src/vault/tests.rs` (asking each time, the auto-lock, saving on close, removing, folders, another device, search and the quick switcher), `a_locked_notebook_shows_its_name_only_until_it_opens` in `tests/graph.rs`, and the rules in `src/applock.rs`.
 
 HarmonyOS: the same calls in camelCase; `notebookAccess` returns `'open'`, `'authenticate'` or `'unlock'`, and locking and removing a lock return Promises.
+
+## Library previews and exports
+
+The Swift and Kotlin bindings use lower camel case. Paths refer to library items unless a call takes a source file. Run library scans, conversion and export off the UI thread.
+
+| Call | Result |
+| --- | --- |
+| `InkLibrary.removeTagEverywhere(tag, includeSubtags, preview)` | A preview returns the match count and matching paths in `pending`. Apply scans again and returns changed paths. Both report locked and failed paths separately. Use `noteVersions` and `restoreVersion` to undo each change. |
+| `InkNotebook.exportWhiteboard(page, area, background, format)` | Returns bytes for `pdf` or `png`. Supply a rectangle in points, including negative origins, or omit it to fit content with a 36 pt border. Background paints the board color. Otherwise the export leaves the paper unpainted. PNG uses one pixel per point up to 8192 pixels on the longer edge. |
+| `InkDocument.annotatedPages()` | Sorted zero-based PDF indices with Inkstead annotations, strokes or objects. Empty pages, bookmarks and inserted pages do not count. A private cache records presence on save. Older or externally edited files need an array check without decoding stroke points or opening editors. |
+| `pdfHasRecoverableInk(source)` | Checks a source file with the same recognizer as `importPdfExport` with ink enabled. Requires no library. |
+| `InkLibrary.importPdfNotebook(source, parent)` | Records an undoable notebook import and leaves the source file in place. PDFium renders each page to a locked background image at up to 144 dpi and 4096 pixels per edge. The combined PNG budget is 128 MiB. Check the returned import issues for missing images. The copy loses text selection, links, interactive forms, vector detail and independently editable PDF annotations. Companion ink is separate. |
+| `InkLibrary.readingPosition(path)` | Optional. PDF supplies a zero-based page and saved fraction, EPUB a fraction from 0 to 1. A notebook supplies page and total while a device still references a live page through `setPosition`. |
+| `InkLibrary.baseSources()` | The `sources` list includes standalone databases and fenced blocks. `skippedLocked` and `skippedUnreadable` count files that could not be inspected. Pass the source and view name to `baseQuery`. Unsupported sources have an empty view list. |
+| `InkLibrary.dayPreview(date)` | For YYYY-MM-DD, returns an optional daily note path, up to 160 characters, counts of dated tasks and calendar events, and up to five entries from the existing agenda. A missing note leaves the path empty. A locked note also sets `locked` and withholds the excerpt. Both keep the agenda. |

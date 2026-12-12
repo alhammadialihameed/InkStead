@@ -229,6 +229,7 @@ public struct InkToolTray<Content: View>: View {
         InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
     }
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     public init(_ label: Text, @ViewBuilder content: () -> Content) {
         self.label = label
@@ -264,7 +265,7 @@ public struct InkToolTray<Content: View>: View {
     @ViewBuilder
     private func glass(_ row: some View, _ shape: some Shape) -> some View {
         if #available(iOS 26, macOS 26, *) {
-            row.glassEffect(.regular, in: shape)
+            row.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: ToolTrayTokens.fill(colors)), in: shape)
         } else {
             row.background(shape.fill(ToolTrayTokens.fill(colors)))
         }

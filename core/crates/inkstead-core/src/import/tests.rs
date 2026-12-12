@@ -499,7 +499,14 @@ fn goodnotes_pages_on_a_pdf_become_that_pdf_with_ink() {
     assert_eq!(pages[0].1["pdf-page"], 1);
     let s = strokes(&pages[0].0);
     assert_eq!(s.len(), 1);
-    assert!(near(s[0].3[0].0, 60.0) && near(s[0].3[0].1, 60.0));
+    // Goodnotes declares Letter. PDFium can see that text.pdf is A4,
+    // so the importer scales each axis to fit the actual page.
+    let (x, y) = if crate::pdf::pdf_engine_available() {
+        (60.0 * 595.28 / 612.0, 60.0 * 841.89 / 792.0)
+    } else {
+        (60.0, 60.0)
+    };
+    assert!(near(s[0].3[0].0, x) && near(s[0].3[0].1, y));
 }
 
 #[test]

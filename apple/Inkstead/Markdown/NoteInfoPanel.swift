@@ -17,6 +17,7 @@ struct NoteInfoPanel: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var backlinks: [Mention] = []
@@ -128,25 +129,52 @@ struct NoteInfoPanel: View {
 
     /// "Note info" and the close button, as flow 3 draws the panel; the
     /// local graph (M9) is the second tab beside it.
+    private var sheetHeader: Bool { LumenMarkdown.isOn && sizeClass == .compact }
+
+    private var sheetTitle: some View {
+        Text("Note info").font(.headline).foregroundStyle(colors.onSurface).accessibilityAddTraits(.isHeader)
+    }
+
+    private var done: some View {
+        InkTapArea(action: onClose) {
+            Text("Done").font(.body.weight(.semibold)).foregroundStyle(colors.accent)
+                .frame(minHeight: Tokens.Size.hitTarget)
+        }
+        .accessibilityIdentifier("info.done")
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                (tab == .graph ? Text("Graph") : Text("Note info"))
-                    // Lumen: the panel's head, bold 18 and tight (board `pn-head`).
-                    .font(LumenMarkdown.isOn ? .system(size: 18, weight: .bold) : .headline)
-                    .tracking(LumenMarkdown.isOn ? -0.3 : 0)
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                InkTapArea(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
+            if sheetHeader {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text("Done").font(.body.weight(.semibold)).hidden().accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                        sheetTitle
+                        Spacer(minLength: 0)
+                        done
+                    }
+                    VStack { sheetTitle; done }.frame(maxWidth: .infinity)
                 }
-                .accessibilityLabel(Text("Close"))
-                .accessibilityIdentifier("info.done")
+            } else {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    (tab == .graph ? Text("Graph") : Text("Note info"))
+                        // Lumen: the panel's head, bold 18 and tight (board `pn-head`).
+                        .font(LumenMarkdown.isOn ? .system(size: 18, weight: .bold) : .headline)
+                        .tracking(LumenMarkdown.isOn ? -0.3 : 0)
+                        .foregroundStyle(colors.onSurface)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    InkTapArea(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(colors.onSurface)
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text("Close"))
+                    .accessibilityIdentifier("info.done")
+                }
             }
             HStack(spacing: 2) {
                 tabButton(.info, Text("Info"))
@@ -158,7 +186,7 @@ struct NoteInfoPanel: View {
             .accessibilityIdentifier("info.tab")
         }
         .padding(.leading, Tokens.Spacing.s4)
-        .padding(.trailing, Tokens.Spacing.s2)
+        .padding(.trailing, sheetHeader ? Tokens.Spacing.s4 : Tokens.Spacing.s2)
         .padding(.top, Tokens.Spacing.s2)
         .padding(.bottom, Tokens.Spacing.s3)
     }
@@ -172,7 +200,7 @@ struct NoteInfoPanel: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(selected ? colors.accent : colors.onSurface)
                 .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(minHeight: 30)
+                .frame(maxWidth: sheetHeader ? .infinity : nil, minHeight: sheetHeader ? Tokens.Size.hitTarget : 30)
                 .background {
                     if selected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
