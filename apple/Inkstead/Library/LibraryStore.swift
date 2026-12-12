@@ -357,6 +357,10 @@ final class LibraryStore {
             }
             if TestSwitches.has("-demo.seed") {
                 DemoContent.seed(backend)
+                #if DEBUG
+                // Tasks dated today for the Lumen Today's screenshots, only with `-demo.today` as well.
+                LumenTodayDemo.seed(backend)
+                #endif
             } else if let sample,
                       let entry = (try? backend.listFolder("", sort: SortSpec()))?.first(where: { $0.fileName == sample }) {
                 // Left behind when this iPad joins another library, unless it was written in.
