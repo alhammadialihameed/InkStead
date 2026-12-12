@@ -599,6 +599,8 @@ struct EpubReaderView: View {
     let backTitle: Text
     let onClose: () -> Void
 
+    @Environment(\.workspacePane) private var workspacePane
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var showsContents = false
     @State private var showsTypography = false
     @State private var showsSearch = false
@@ -649,9 +651,9 @@ struct EpubReaderView: View {
             readerBody
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationBarBackButtonHidden(true)
-                .toolbar { titleBarItems }
-                .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
-                .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
+                .toolbar { if !lumen { classicTitleBarItems } }
+                .toolbar(lumen || barsHidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(lumen || barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
                 // The bars take the page's light or dark, so a sepia or black page has a bar to match (ePub A1).
                 .toolbarColorScheme(pageIsDark ? .dark : .light, for: .navigationBar, .bottomBar)
                 .modifier(EpubBarFill(color: chrome))
@@ -750,6 +752,7 @@ struct EpubReaderView: View {
 
     private var readerBody: some View {
         VStack(spacing: 0) {
+            if lumen, !barsHidden { lumenHeader }
             if barsHidden {
                 runningHead
                     .transition(.inkFade)
@@ -774,6 +777,7 @@ struct EpubReaderView: View {
                 }
             }
             progressBar
+            if lumen, isNarrow, !barsHidden { lumenPhoneTools }
         }
         .background(chrome)
     }
@@ -875,66 +879,39 @@ struct EpubReaderView: View {
 
     // MARK: Title bar (the toolbar element: native, Liquid Glass on iOS 26)
 
-    @ToolbarContentBuilder
-    private var titleBarItems: some ToolbarContent {
-        if lumen {
-            lumenTitleBarItems
-        } else {
-            classicTitleBarItems
-        }
-    }
-
-    // Keep both lines together in one custom item. Separate glass buttons compress the chapter.
-    @ToolbarContentBuilder
-    private var lumenTitleBarItems: some ToolbarContent {
-        let leadingTitle = !isNarrow && foldOffset == nil && !typeSize.isAccessibilitySize && width >= 760
-        ToolbarItem(placement: .topBarLeading) {
-            HStack(spacing: Tokens.Spacing.s1) {
-                backButton
-                if leadingTitle {
-                    // A flexible toolbar item can receive zero width between the two buttons.
-                    lumenTitle(centred: false)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: min(260, width * 0.25), alignment: .leading)
-                } else if foldOffset != nil {
-                    lumenTitle(centred: false).beforeFold()
-                }
-                if !isNarrow { contentsButton }
-            }
-        }
-        if foldOffset == nil && !leadingTitle {
-            ToolbarItem(placement: .principal) {
-                lumenTitle(centred: true)
-            }
-        }
-        if !isNarrow {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                searchButton
-                typographyButton
+    private var lumenHeader: some View {
+        LumenReaderHeader {
+            backButton
+            if !isNarrow { contentsButton }
+            LumenEpubTitle(title: model.title,
+                           subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: isNarrow ? nil : model.author),
+                           centred: isNarrow, colors: barColors)
+                .accessibilityIdentifier("epub.title")
+                .beforeFold()
+        } actions: {
+            searchButton
+            typographyButton
+            if !isNarrow {
                 bookmarkButton
                 highlightsButton
-                moreMenu
             }
-        } else {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                searchButton
-                typographyButton
-                moreMenu
-            }
-            ToolbarItemGroup(placement: .bottomBar) {
-                Spacer()
-                contentsButton
-                bookmarkButton
-                highlightsButton
-                Spacer()
-            }
+            moreMenu
         }
+        .environment(\.inkColors, barColors)
+        .environment(\.colorScheme, pageIsDark ? .dark : .light)
     }
 
-    private func lumenTitle(centred: Bool) -> some View {
-        LumenEpubTitle(title: model.title, subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: model.author),
-                       centred: centred, colors: barColors)
-            .accessibilityIdentifier("epub.title")
+    private var lumenPhoneTools: some View {
+        HStack(spacing: 0) {
+            contentsButton
+            bookmarkButton
+            highlightsButton
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 52)
+        .lumenGlass(in: Capsule())
+        .environment(\.inkColors, barColors)
+        .environment(\.colorScheme, pageIsDark ? .dark : .light)
     }
 
     /// Highlights and notes, in the bar under the Lumen look (the same panel as More's first line).
@@ -997,7 +974,9 @@ struct EpubReaderView: View {
 
     /// Back names where it goes: the folder, or Library from the root (A4-4).
     private var backButton: some View {
-        DocBarButton(text: backTitle, id: "epub.back", action: onClose) {
+        let library = lumen && LumenFlags.shared.shell ? workspacePane?.onLibrary : nil
+        return DocBarButton(text: library == nil ? backTitle : Text(verbatim: WSL.tr("Library")), id: "epub.back",
+                            action: library ?? onClose) {
             Image(systemName: "chevron.backward").font(.body.weight(.semibold))
         }
         .environment(\.inkColors, barColors)
@@ -1101,6 +1080,7 @@ struct EpubReaderView: View {
     /// annotations. On iPhone the same system menu (A4-2) with the iPad-only line under it.
     private var moreMenu: some View {
         InkMenuButton {
+            if lumen { LumenReaderTabActions(close: onClose) }
             InkMenuItemButton { openContents(.highlights) } label: {
                 Label("Highlights and notes", systemImage: "highlighter")
             }
@@ -1212,50 +1192,45 @@ struct EpubReaderView: View {
     /// and the line under it in medium 12.5. Tapping the bar still goes there; it fills from the book's first side.
     private var lumenProgressBar: some View {
         let progression = model.position?.progression ?? 0
-        return VStack(spacing: Tokens.Spacing.s2) {
+        let strong = contrast == .increased
+        return VStack(spacing: 8) {
             LumenEpubProgressBar(progression: progression, rightToLeft: model.isRightToLeft,
-                                 track: ink.opacity(0.14), fill: ink.opacity(0.55))
-                .frame(maxWidth: LumenEpub.progressWidth(isNarrow: isNarrow))
-                .frame(height: 20)
-                .contentShape(Rectangle())
-                .overlay {
-                    GeometryReader { proxy in
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onEnded { value in
-                                        let x = min(max(0, value.location.x / max(1, proxy.size.width)), 1)
-                                        model.navigator?.go(toProgression: model.isRightToLeft ? 1 - x : x)
-                                    }
-                            )
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                }
-                .accessibilityElement()
-                .accessibilityLabel(Text("Reading progress"))
-                .accessibilityValue(Text(verbatim: progressLine(progression)))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: model.navigator?.goForward()
-                    case .decrement: model.navigator?.goBackward()
-                    @unknown default: break
-                    }
-                }
-                .accessibilityIdentifier("epub.progress")
+                                 track: ink.opacity(strong ? 0.26 : 0.14), fill: ink.opacity(strong ? 1 : 0.65))
+                .frame(height: 4)
             Text(verbatim: progressLine(progression))
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(muted)
+                .foregroundStyle(ink.opacity(strong ? 1 : 0.78))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
+                .environment(\.layoutDirection, model.isRightToLeft ? .rightToLeft : .leftToRight)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: LumenEpub.progressWidth(isNarrow: isNarrow), minHeight: 44)
+        .overlay {
+            GeometryReader { proxy in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                        let x = min(max(0, value.location.x / max(1, proxy.size.width)), 1)
+                        model.navigator?.go(toProgression: model.isRightToLeft ? 1 - x : x)
+                    })
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Reading progress"))
+        .accessibilityValue(Text(verbatim: progressLine(progression)))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: model.navigator?.goForward()
+            case .decrement: model.navigator?.goBackward()
+            @unknown default: break
+            }
+        }
+        .accessibilityIdentifier("epub.progress")
         .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.top, Tokens.Spacing.s2)
-        .padding(.bottom, Tokens.Spacing.s3)
+        .padding(.bottom, isNarrow ? 4 : 12)
         .background(chrome)
-        .environment(\.layoutDirection, model.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
     private var classicProgressBar: some View {
