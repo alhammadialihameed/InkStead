@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.importer
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.ImportApp
+import org.inkstead.app.library.ImportPick
+import org.inkstead.app.library.ImportProgress
+import org.inkstead.app.ui.name
+import org.inkstead.app.ui.what
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.LumenCard
+import org.inkstead.inkdesign.LumenSettingsTile
+import org.inkstead.inkdesign.LumenTileHue
+import org.inkstead.inkdesign.lumenCard
+
+internal fun importLtr(value: String) = "\u2066$value\u2069"
+
+private val count = Regex("""[+]?\p{Nd}+(?:[,.٬]\p{Nd}+)*[%٪]?""")
+
+/** Preserve the local digits and plural forms, including forms that omit the count. */
+internal fun importCounts(text: String) = count.replace(text) { importLtr(it.value) }
+
+@Composable
+internal fun LumenImportHeader(title: String, onClose: () -> Unit, onBack: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(Spacing.s3).testTag("lumenImport"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, Modifier.testTag("importBack"))
+        }
+        Text(title, Modifier.weight(1f).padding(horizontal = Spacing.s1).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, Modifier.testTag("importClose"))
+    }
+}
+
+@Composable
+private fun SourceTile(app: ImportApp) {
+    val (icon, hue) = when (app) {
+        ImportApp.Goodnotes -> R.drawable.ic_note to LumenTileHue.Cobalt
+        ImportApp.Notability -> R.drawable.ic_notebook to LumenTileHue.Orange
+        ImportApp.OneNote -> R.drawable.ic_notebook to LumenTileHue.Purple
+        ImportApp.Noteful, ImportApp.StarNote -> R.drawable.ic_pdf to LumenTileHue.Red
+        ImportApp.Obsidian -> R.drawable.ic_folder to LumenTileHue.Purple
+        ImportApp.Evernote -> R.drawable.ic_note to LumenTileHue.Green
+        ImportApp.Niman -> R.drawable.ic_folder to LumenTileHue.Slate
+        ImportApp.Other -> R.drawable.ic_file to LumenTileHue.Blue
+        ImportApp.Inkstead -> R.drawable.ic_import to LumenTileHue.Teal
+    }
+    LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp))
+}
+
+@Composable
+internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val columns = (maxWidth / (144.dp * scale)).toInt().coerceIn(1, 3)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            apps.chunked(columns).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                    row.forEach { app ->
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().lumenCard()
+                                .clickable(role = Role.Button) { onChoose(app) }
+                                .testTag("importApp-${app.name}").padding(Spacing.s3),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        ) {
+                            SourceTile(app)
+                            Text(app.name(), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(app.what), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LumenChooseExport(app: ImportApp, accepts: String, onChoose: () -> Unit) {
+    InkButton(
+        stringResource(R.string.imp_choose_in_files), onChoose,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("importChoose"),
+        icon = painterResource(if (app.pick == ImportPick.Folder) R.drawable.ic_folder else R.drawable.ic_import),
+    )
+    Text(accepts, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+}
+
+@Composable
+internal fun Modifier.importSection(lumen: Boolean): Modifier =
+    if (lumen) fillMaxWidth().lumenCard().padding(Spacing.s4) else this
+
+@Composable
+internal fun LumenImportProgress(title: String, line: String, progress: ImportProgress) {
+    val ink = LocalInkColors.current
+    LumenCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(Spacing.s4),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        ) {
+            if (progress.counted) {
+                Text(importLtr("${progress.percent}%"), style = MaterialTheme.typography.displaySmall, color = ink.accent)
+            }
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(importCounts(line), Modifier.testTag("importProgressText"), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+@Composable
+internal fun LumenImportResult(title: String, subtitle: String, needsReview: Boolean, onClose: () -> Unit) {
+    Row(
+        Modifier.padding(Spacing.s4).fillMaxWidth().lumenCard().padding(Spacing.s3).testTag("lumenImportResult"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
+        if (needsReview) {
+            LumenSettingsTile(painterResource(R.drawable.ic_alert), LumenTileHue.Orange)
+        } else {
+            LumenSettingsTile(painterResource(R.drawable.ic_check), LumenTileHue.Green)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+            Text(importCounts(title), Modifier.semantics { heading() }.testTag("reportTitle"), style = MaterialTheme.typography.titleLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+        }
+        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, Modifier.testTag("reportClose"))
+    }
+}

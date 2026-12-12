@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.study
+
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.contrastRatio
+import org.inkstead.app.study.heatColor
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.LumenFlags
+import org.inkstead.app.study.DeckInfo
+import org.inkstead.app.ui.AppSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.LocalDate
+import java.util.Locale
+
+class LumenStudyTest {
+    @Test
+    fun studyHasItsOwnSwitch() {
+        val flags = AppSettings.inMemory().lumen
+        assertFalse(flags.study)
+        assertEquals(setOf(LumenArea.Study), LumenFlags.areasIn("lumen.study"))
+        assertTrue(LumenArea.Study in LumenFlags.ALL_FOR_THIS_RUN)
+        flags.set(LumenArea.Study, true)
+        assertTrue(flags.study)
+        assertFalse(flags.shell)
+    }
+
+    @Test
+    fun titleAndSplitCountEachCardOnce() {
+        val parent = DeckInfo("bio", "Bio", 0, 3, 2, 1, 30, "")
+        val child = DeckInfo("bio/cell", "Cell", 1, 1, 1, 1, 8, "")
+        val other = DeckInfo("chem", "Chem", 0, 0, 3, 0, 10, "")
+        assertEquals(StudySummary(2, 40, 3, 5, 1), studySummary(listOf(parent, child, other)))
+        assertEquals(StudySummary(0, 0, 0, 0, 0), studySummary(emptyList()))
+    }
+
+    @Test
+    fun forecastStartsTodayAndNeverInventsDays() {
+        val today = LocalDate.of(2026, 12, 31)
+        val week = forecastDays((1..30).toList(), today, Locale.US)
+        assertEquals(listOf("Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"), week.map { it.first })
+        assertEquals((1..7).toList(), week.map { it.second })
+        assertEquals(listOf("Thu" to 0), forecastDays(listOf(0), today, Locale.US))
+        assertTrue(forecastDays(emptyList(), today, Locale.US).isEmpty())
+    }
+
+    @Test
+    fun emptyEdgesAndAllFourStudyLevelsStandOutOnTheCard() {
+        for (ink in listOf(InkTokens.light, InkTokens.dark)) {
+            assertTrue(contrastRatio(ink.outlineStrong, ink.surfaceRaised) >= 3f)
+            for (level in 1..4) {
+                val fill = heatColor(level, ink, outlined = true)
+                val ratio = contrastRatio(fill, ink.surfaceRaised)
+                assertTrue("level $level contrast $ratio", ratio >= 3f)
+                assertTrue(contrastRatio(fill, ink.surfaceSunken) >= 3f)
+            }
+        }
+    }
+
+    @Test
+    fun overviewOnlyRendersLoadedData() {
+        val source = File("src/main/java/org/inkstead/app/lumen/study/LumenStudy.kt").readText()
+        for (api in listOf("InkRepository", "StudyLibrary", "StudyBridge", "StudyHome.load", ".studying", ".queue(",
+            ".rate(", ".stats(", "CoreBridge", "uniffi", "java.io", "java.net", "okhttp", "KeyStore", "SecretStore")) {
+            assertFalse(api, api in source)
+        }
+    }
+}

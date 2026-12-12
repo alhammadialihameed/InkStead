@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_import">Import</string>
+    <string name="lumen_import_hint">Choose where your notes are now. Inkstead copies them and leaves the originals in place.</string>
+    <string name="lumen_import_stopped">Import stopped.</string>
+</resources>
