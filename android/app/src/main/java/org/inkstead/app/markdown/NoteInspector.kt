@@ -221,7 +221,13 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
         val third = if (lumen) InfoTab.Versions to R.string.shell_versions else InfoTab.Graph to R.string.graph
         val tabs = listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Links to R.string.md_links_tab, third)
         Box(Modifier.padding(top = Spacing.s2).fillMaxWidth().testTag("infoTabs")) {
-            org.inkstead.inkdesign.InkSegmented(
+            if (lumen) org.inkstead.inkdesign.InkTabs(
+                tabs = tabs.map { stringResource(it.second) },
+                selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
+                onSelect = { onTab(tabs[it].first) },
+                modifier = Modifier.fillMaxWidth().background(ink.surface),
+                tags = tabs.map { "infoTab-${it.first.name}" },
+            ) else org.inkstead.inkdesign.InkSegmented(
                 options = tabs.map { (_, label) -> stringResource(label) },
                 selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
                 onSelect = { onTab(tabs[it].first) },

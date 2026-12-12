@@ -56,7 +56,6 @@ import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.BaseLook
-import org.inkstead.app.knowledge.StatusChip
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.markdown.propertyLabel
@@ -123,7 +122,7 @@ fun LumenNoteTitleBar(
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -131,7 +130,7 @@ fun LumenNoteTitleBar(
             )
             Text(
                 stringResource(R.string.lumen_md_where, isolate(place), stringResource(viewLabel(view))),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -141,8 +140,8 @@ fun LumenNoteTitleBar(
         if (!compact) {
             LumenBarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, tag = "toggleOutline", onClick = onOutline)
         }
-        LumenBarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, tag = "noteUndo", onClick = onUndo)
-        if (!compact || canRedo) {
+        if (!compact && canUndo) LumenBarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, tag = "noteUndo", onClick = onUndo)
+        if (!compact && canRedo) {
             LumenBarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, tag = "noteRedo", onClick = onRedo)
         }
         if (!compact && showsViews) {
@@ -176,7 +175,7 @@ fun LumenNoteTitleBar(
                 }
             }
         }
-        if (!compact) insert()
+        insert()
         LumenBarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, tag = "toggleInfo", onClick = onInfo)
         if (!compact && onShare != null) LumenBarButton(R.drawable.ic_share, R.string.nb_share, tag = "noteShare", onClick = onShare)
         extra()
@@ -224,7 +223,7 @@ fun LumenPropertiesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .then(if (tags) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = editLabel, onClick = onEdit))
                     .semantics(mergeDescendants = !tags) {}
                     .padding(vertical = 4.dp),
@@ -232,11 +231,11 @@ fun LumenPropertiesCard(
                 Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                 Text(
                     p.key,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     color = ink.onSurfaceMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp).width(if (wide) 132.dp else 96.dp),
+                    modifier = Modifier.padding(start = 8.dp).width(if (wide) 108.dp else 92.dp),
                 )
                 when {
                     tags -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
@@ -244,25 +243,23 @@ fun LumenPropertiesCard(
                             Text(
                                 isolate("#$tag"),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = ink.accent,
+                                color = ink.onAccentContainer,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(ink.tintSoft)
                                     .clickable(role = Role.Button) { onTag?.invoke(tag) ?: onEdit() }
-                                    .heightIn(min = 32.dp)
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .padding(vertical = 10.dp)
+                                    .background(ink.accentContainer, RoundedCornerShape(50))
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
                                     .testTag("propertyTag-$tag"),
                             )
                         }
                     }
-                    status -> Box(Modifier.weight(1f)) { StatusChip(p.value.trim(), Modifier.testTag("statusChip")) }
                     else -> Text(
                         values.joinToString(", ") { propertyLabel(it) },
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = ink.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).then(if (status) Modifier.testTag("statusChip") else Modifier),
                     )
                 }
             }
@@ -275,7 +272,7 @@ fun LumenPropertiesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onAdd)
                     .padding(end = 8.dp)
                     .testTag("lumenAddProperty"),
@@ -314,7 +311,7 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
                     .then(if (hug) Modifier else Modifier.widthIn(max = 760.dp).fillMaxWidth())
                     .then(lifted)
                     .clip(shape)
-                    .background(ink.surfaceRaised, shape)
+                    .background(ink.surfaceSunken, shape)
                     .then(if (eink) Modifier.border(2.dp, ink.onSurface, shape) else Modifier)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag(testTag)
@@ -329,7 +326,7 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (eink) ink.surfaceRaised else ink.surfaceGrouped)
+                    .background(if (eink) ink.surfaceRaised else ink.surfaceSunken)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag(testTag)
                     .then(described),

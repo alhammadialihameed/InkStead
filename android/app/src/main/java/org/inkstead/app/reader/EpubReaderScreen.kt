@@ -498,6 +498,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
     ) {
         val compact = WidthClass.of(maxWidth).isCompact
         val phoneTools = lumen && compact
+        val showMarginTool = lumen && !compact
         Column(Modifier.fillMaxSize()) {
             // ePub A1: Library, the chapter over the book's title, then Contents, Search, Text and
             // display, Bookmark and More. ePub A2: the running head in its place while hidden.
@@ -515,7 +516,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
             ) {
                 ReaderButton(R.drawable.ic_back, R.string.ws_library, tag = "epubBack", onClick = onBack)
                 if (lumen) LumenBookTitle(
-                    book.publication.metadata.title ?: book.item.name, chapterTitle, book.author,
+                    book.publication.metadata.title ?: book.item.name, toc.getOrNull(chapterIndex)?.first?.title, book.author,
                     Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 ) else ReaderTitleBlock(
                     context = chapterTitle,
@@ -537,6 +538,9 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     pressed = bookmarkHere != null,
                     tag = "epubBookmark",
                 ) { toggleBookmark() }
+                if (showMarginTool) ReaderButton(
+                    R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, pressed = inkMarginOpen, tag = "epubInkMargin",
+                ) { inkMarginOpen = !inkMarginOpen }
                 Box {
                     ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore") { overflow = true }
                     ReaderOverflowMenu(
@@ -547,7 +551,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                                 R.drawable.ic_play, R.string.listen_title, enabled = loc != null,
                                 checked = listening, tag = "epubListen",
                             ) { listening = !listening } else null,
-                            OverflowItem(R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, checked = inkMarginOpen, tag = "epubInkMargin") {
+                            if (showMarginTool) null else OverflowItem(R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, checked = inkMarginOpen, tag = "epubInkMargin") {
                                 inkMarginOpen = !inkMarginOpen
                             },
                             OverflowItem(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {

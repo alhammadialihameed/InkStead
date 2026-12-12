@@ -72,7 +72,7 @@ fun SimpleBar(
     val ink = LocalInkColors.current
     val formatting = stringResource(R.string.md_simple_formatting)
     val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current
-    // Lumen places the bar as the board does (LumenFormatBarFrame) and ends it with Hide keyboard; the buttons stay.
+    // Keep Hide keyboard outside the scrolling actions on small screens.
     val outer = if (lumen != null) Modifier else Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2)
     BoxWithConstraints(modifier.fillMaxWidth().then(outer), contentAlignment = Alignment.Center) {
         val insertsInMore = maxWidth < 520.dp
@@ -101,9 +101,15 @@ fun SimpleBar(
             ) {
                 TextStyleMenu(text, cursor, onAction)
                 InkButton(stringResource(R.string.md_simple_bold), { onAction(SimpleBarEdits::bold) }, Modifier.testTag("simpleBold"), InkButtonStyle.Quiet)
-                InkButton(stringResource(R.string.md_simple_list), { onAction(SimpleBarEdits::list) }, Modifier.testTag("simpleList"), InkButtonStyle.Quiet)
-                InkButton(stringResource(R.string.md_simple_checklist), { onAction(SimpleBarEdits::checklist) }, Modifier.testTag("simpleChecklist"), InkButtonStyle.Quiet)
-                InkButton(stringResource(R.string.md_simple_link), { onAction(SimpleBarEdits::link) }, Modifier.testTag("simpleLink"), InkButtonStyle.Quiet)
+                if (lumen != null && !lumen.wide) {
+                    RichButton(R.drawable.ic_list, stringResource(R.string.md_simple_list), "simpleList") { onAction(SimpleBarEdits::list) }
+                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.md_simple_checklist), "simpleChecklist") { onAction(SimpleBarEdits::checklist) }
+                    RichButton(R.drawable.ic_link, stringResource(R.string.md_simple_link), "simpleLink") { onAction(SimpleBarEdits::link) }
+                } else {
+                    InkButton(stringResource(R.string.md_simple_list), { onAction(SimpleBarEdits::list) }, Modifier.testTag("simpleList"), InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.md_simple_checklist), { onAction(SimpleBarEdits::checklist) }, Modifier.testTag("simpleChecklist"), InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.md_simple_link), { onAction(SimpleBarEdits::link) }, Modifier.testTag("simpleLink"), InkButtonStyle.Quiet)
+                }
                 if (insertsInMore) {
                     var more by remember { mutableStateOf(false) }
                     Box {

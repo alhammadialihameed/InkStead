@@ -86,6 +86,8 @@ class LumenMarkdownEditorTest {
         waitForTag("simpleBar")
         compose.onNodeWithTag("simpleBold").assertIsDisplayed()
         compose.onNodeWithTag("fmtHideKeyboard").performClick()
+        compose.onNodeWithTag("simpleBar").assertIsDisplayed()
+        compose.onNodeWithTag("simpleLink").assertIsDisplayed()
     }
 
     @Test
@@ -121,6 +123,11 @@ class LumenMarkdownEditorTest {
                 compose.onNodeWithTag(it).assertIsDisplayed()
             }
             compose.onNodeWithTag("fmtCode").performClick()
+            compose.onNodeWithTag("fmtMore").performClick()
+            waitForTag("fmtMoreSheet")
+            compose.onNodeWithTag("insertTable").assertExists()
+            compose.onNodeWithTag("fmtNumbers").performClick()
+            compose.waitUntil(5_000) { gone("fmtMoreSheet") }
             compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
         }
         compose.onNodeWithTag("toggleOutline").performClick()

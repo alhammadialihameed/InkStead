@@ -11,6 +11,12 @@ import org.junit.Test
 
 class LumenPdfLayoutTest {
     @Test
+    fun subtitleKeepsOnlyTheContainingFolderAndIsolatesItsDirection() {
+        assertEquals("Page 2 of 8", pdfSubtitle("Page 2 of 8", ""))
+        assertEquals("صفحة ٢ · \u2068Physics 201\u2069", pdfSubtitle("صفحة ٢", "Work/Physics 201"))
+    }
+
+    @Test
     fun annotatedPagesKeepOriginalZeroBasedNumbersAndExcludeInvalidIndices() {
         assertEquals(setOf(0, 3), org.inkstead.app.reader.annotatedIndices(listOf(-1, 0, 3, 3, 4), 4))
         assertTrue(org.inkstead.app.reader.annotatedIndices(emptyList(), 3).isEmpty())

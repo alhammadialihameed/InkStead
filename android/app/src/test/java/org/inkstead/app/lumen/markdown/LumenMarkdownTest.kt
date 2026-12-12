@@ -45,6 +45,18 @@ class LumenMarkdownTest {
     private fun lineHeightAt(s: AnnotatedString, start: Int) = s.paragraphStyles.filter { it.start == start }.map { it.item.lineHeight }
 
     @Test
+    fun liveNoteLinksUseTheTagPaletteWithoutChangingSourceOffsets() {
+        val link = "[[Thesis]]"
+        fun styled(lumen: Boolean, live: Boolean) = styleMarkdown(
+            link, listOf(MdSpan(0, link.length, MdSpanKind.Wikilink)), colors, live, 0..0, lumen = lumen,
+        )
+        val preview = styled(true, true)
+        assertEquals(link, preview.text)
+        assertEquals(colors.tagBackground, preview.spanStyles.single().item.background)
+        assertEquals(styled(false, false), styled(true, false))
+    }
+
+    @Test
     fun theFlagIsOffByDefault() {
         assertFalse(AppSettings.inMemory().lumen.markdown)
         val settings = AppSettings.inMemory()
