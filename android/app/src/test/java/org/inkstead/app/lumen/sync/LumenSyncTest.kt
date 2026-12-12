@@ -77,6 +77,8 @@ class LumenSyncTest {
         fun device(platform: String, here: Boolean) = DeviceInfo("1", "x", platform, 0, here)
         assertEquals(R.drawable.ic_phone, LumenSync.deviceIcon(device("android", true), AddDeviceWay.Form.Phone))
         assertEquals(R.drawable.ic_tablet, LumenSync.deviceIcon(device("android", true), AddDeviceWay.Form.Tablet))
+        assertEquals(R.drawable.ic_ereader, LumenSync.deviceIcon(device("BOOX", false), AddDeviceWay.Form.Phone))
+        assertEquals(R.drawable.ic_laptop, LumenSync.deviceIcon(device("macOS", false), AddDeviceWay.Form.Tablet))
         assertEquals(R.drawable.ic_device, LumenSync.deviceIcon(device("android", false), AddDeviceWay.Form.Phone))
         assertEquals(R.drawable.ic_tablet, LumenSync.deviceIcon(device("ipados", false), AddDeviceWay.Form.Phone))
     }

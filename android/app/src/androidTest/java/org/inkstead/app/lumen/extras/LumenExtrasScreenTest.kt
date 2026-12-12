@@ -4,6 +4,9 @@ package org.inkstead.app.lumen.extras
 
 import org.inkstead.app.lumen.share.reviewShot
 import org.inkstead.app.lumen.share.exchangeReview
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.unit.dp
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -62,15 +65,17 @@ class LumenExtrasScreenTest {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
         val library = repository.library
-        library.trashItem(library.createNotebookIn("", "Lecture 9").path)
+        val physics = library.createFolder("", "Physics 201").path
+        library.trashItem(library.createNotebookIn(physics, "Lecture 9").path)
         library.trashItem(library.createNote("", "Grocery list").path)
-        library.trashItem(library.createNote("", "Old syllabus").path)
+        library.trashItem(library.createNote(physics, "Old syllabus").path)
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Extras, enabled) }
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val localized = context.createConfigurationContext(config)
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                androidx.compose.ui.platform.LocalDensity provides org.inkstead.app.lumen.share.reviewDensity(),
                 LocalConfiguration provides config,
                 LocalResources provides localized.resources,
                 LocalContext provides localized,
@@ -87,7 +92,8 @@ class LumenExtrasScreenTest {
 
     @Test fun restoreAllShowsPlanAndRestores() {
         show(true)
-        compose.onNodeWithTag("lumenTrash").performScrollToNode(hasTestTag("restoreAll"))
+        compose.onNodeWithTag("restoreAll").assertDoesNotExist()
+        compose.onNodeWithTag("trashMenu").performClick()
         compose.onNodeWithTag("restoreAll").performClick()
         compose.waitForDrawnText(compose.onNodeWithTag("confirm"))
         org.inkstead.app.lumen.ReadingShot.Light.save("extras", "restore-all")
@@ -127,6 +133,7 @@ class LumenExtrasScreenTest {
     @Test
     fun emptyingStillRequiresConfirmation() {
         show(true)
+        compose.onNodeWithTag("lumenTrash").performScrollToNode(hasTestTag("emptyTrash"))
         compose.onNodeWithTag("emptyTrash").performClick()
         compose.onNodeWithTag("confirm").assertIsDisplayed()
     }
@@ -152,6 +159,8 @@ class LumenExtrasScreenTest {
         val hint = compose.onNodeWithTag("trashRetention").assertIsDisplayed().fetchSemanticsNode()
         val restore = compose.onAllNodesWithTag("restore")[0].fetchSemanticsNode()
         assertTrue(hint.boundsInRoot.bottom <= restore.boundsInRoot.top)
+        compose.onAllNodesWithTag("restore")[0].assertHeightIsAtLeast(48.dp).assertHasClickAction()
+        compose.onAllNodesWithTag("deletePermanently")[0].assertHeightIsAtLeast(48.dp).assertHasClickAction()
         compose.reviewShot("Extras")
     }
 }

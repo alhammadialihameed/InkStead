@@ -20,4 +20,13 @@
     <string name="lumen_import_pdf_notebook">Make a notebook</string>
     <string name="lumen_import_pdf_restricted">%1$s does not allow copying. Open it as a PDF instead.</string>
     <string name="lumen_import_pdf_large">%1$s is too large to convert to a notebook. Open it as a PDF instead.</string>
+    <string name="lumen_import_more_apps">More apps</string>
+    <string name="lumen_import_earlier">Earlier imports</string>
+    <string name="lumen_import_files">PDFs and other files</string>
+    <string name="lumen_import_files_hint">PDF, ePub, Markdown, images</string>
+    <string name="lumen_import_vault">Obsidian or Markdown</string>
+    <string name="lumen_import_archive">Inkstead archive</string>
+    <string name="lumen_import_contents">Imported items</string>
+    <string name="lumen_import_issues">Needs review</string>
+    <string name="lumen_import_count">%1$s · %2$d</string>
 </resources>

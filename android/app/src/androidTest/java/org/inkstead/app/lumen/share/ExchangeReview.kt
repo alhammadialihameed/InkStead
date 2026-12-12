@@ -31,6 +31,7 @@ internal fun ReviewTheme(content: @Composable () -> Unit) {
     }
     val context = LocalContext.current.createConfigurationContext(config)
     CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides reviewDensity(),
         LocalContext provides context,
         LocalConfiguration provides config,
         LocalResources provides context.resources,
@@ -77,4 +78,10 @@ class ExchangeOrientation : org.junit.rules.ExternalResource() {
             automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
         }
     }
+}
+
+@Composable
+internal fun reviewDensity(): androidx.compose.ui.unit.Density {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return if (exchangeReview == "large") androidx.compose.ui.unit.Density(density.density, 2f) else density
 }

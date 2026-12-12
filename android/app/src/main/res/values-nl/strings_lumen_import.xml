@@ -20,4 +20,13 @@
     <string name="lumen_import_pdf_notebook">Notitieboek maken</string>
     <string name="lumen_import_pdf_restricted">Kopiëren is niet toegestaan voor %1$s. Open het bestand als PDF.</string>
     <string name="lumen_import_pdf_large">%1$s is te groot om naar een notitieboek te converteren. Open het bestand als PDF.</string>
+    <string name="lumen_import_more_apps">Meer apps</string>
+    <string name="lumen_import_earlier">Eerdere imports</string>
+    <string name="lumen_import_files">Pdf’s en andere bestanden</string>
+    <string name="lumen_import_files_hint">Pdf, ePub, Markdown, afbeeldingen</string>
+    <string name="lumen_import_vault">Obsidian of Markdown</string>
+    <string name="lumen_import_archive">Inkstead-archief</string>
+    <string name="lumen_import_contents">Geïmporteerde items</string>
+    <string name="lumen_import_issues">Te controleren</string>
+    <string name="lumen_import_count">%1$s · %2$d</string>
 </resources>

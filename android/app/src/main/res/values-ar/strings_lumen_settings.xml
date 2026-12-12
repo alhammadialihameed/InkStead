@@ -20,4 +20,11 @@
     <string name="lumen_area_pdf">PDF</string>
     <string name="lumen_area_extra_places">أماكن إضافية</string>
     <string name="lumen_area_extra_places_detail">الدراسة والمهام والملاحظات الصوتية والوسوم وبقية الأماكن خارج الإصدار الأول.</string>
+    <string name="lumen_settings_colour">اللون</string>
+    <string name="lumen_settings_blue">أزرق Lumen</string>
+    <string name="lumen_settings_paper">ورق دافئ</string>
+    <string name="lumen_settings_tools">الأدوات · %1$d</string>
+    <string name="lumen_settings_reminder">التذكير · %1$s</string>
+    <string name="lumen_settings_lock_on">قفل التطبيق مفعّل</string>
+    <string name="lumen_settings_lock_off">قفل التطبيق متوقف</string>
 </resources>

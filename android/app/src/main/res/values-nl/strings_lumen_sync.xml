@@ -31,4 +31,7 @@
     <string name="lumen_join_words_hint">Tik op je andere apparaat op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde.</string>
     <string name="lumen_join_words_none">Geen apparaat toont deze woorden. Controleer de eerste twee woorden, of toon een nieuwe code op je andere apparaat.</string>
     <string name="lumen_join_words_wrong">Deze woorden kloppen niet. Controleer ze op je andere apparaat en probeer het opnieuw.</string>
+    <string name="lumen_sync_how">Hoe de synchronisatie werkt</string>
+    <string name="lumen_sync_battery">Android kan controles op de achtergrond uitstellen om de batterij te sparen.</string>
+    <string name="lumen_sync_battery_settings">Batterij-instellingen</string>
 </resources>
