@@ -176,9 +176,11 @@ struct LumenTodayView: View {
                             Label(PlacesBidi.name(handoff.deviceName), systemImage: "arrow.triangle.2.circlepath")
                                 .font(.subheadline)
                         }
-                        if let page = model.snapshot.page {
-                            Text(verbatim: DayWords.tr("Page \(page)")).font(.subheadline)
-                        }
+                    }
+                    if let page = model.snapshot.page, model.snapshot.remote?.path == entry.path {
+                        Text(verbatim: DayWords.tr("Page \(page)")).font(.subheadline)
+                    } else {
+                        LumenReadingLabel(entry: entry)
                     }
                     HStack(spacing: Tokens.Spacing.s1) {
                         Text(entry.kind.title)

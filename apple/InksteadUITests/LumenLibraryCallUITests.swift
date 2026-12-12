@@ -81,9 +81,32 @@ final class LumenLibraryCallUITests: XCTestCase {
         if !day.isHittable { app.swipeUp() }
         day.tap()
         let create = element("knowledge.openDay")
+        if !create.isHittable { app.swipeUp() }
         XCTAssertTrue(element("knowledge.calendar").descendants(matching: .any)["knowledge.counts"].exists)
         try capture("day-preview")
         create.tap()
         _ = element("markdown.title")
+    }
+
+    func testReadingPositionShot() throws {
+        continueAfterFailure = false
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let wide = PhoneLibrary.usesTabletShell(app)
+        if !wide {
+            PhoneLibrary.showNotes(app)
+            element("notes.allNotes").tap()
+        }
+        element("library.notebook").tap()
+        _ = element("editor.canvas")
+        element("editor.back").tap()
+        if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
+        element(wide ? "sidebar.recent" : "notes.recent").tap()
+        let row = element("recent.item")
+        let page = ["nl": "Pagina", "ar": "الصفحة"][language] ?? "Page"
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", page), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed)
+        try capture("reading-position")
     }
 }

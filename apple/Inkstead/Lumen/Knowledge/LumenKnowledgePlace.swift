@@ -123,16 +123,7 @@ struct LumenKnowledgePlaceView: View {
             switch tab {
             case .graph: LumenKnowledgeGraphTab(data: data)
             case .daily:
-                ScrollView {
-                    HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                        VStack(spacing: Tokens.Spacing.s4) {
-                            LumenTodayNoteHero()
-                            LumenDotCalendar(data: data)
-                        }
-                        .frame(maxWidth: 420)
-                        Spacer(minLength: 0)
-                    }
-                }
+                ScrollView { LumenDotCalendar(data: data, showsHero: true) }
             case .bases:
                 ScrollView { LumenBaseList().lumenCard().frame(maxWidth: 640, alignment: .leading) }
             }
@@ -153,7 +144,8 @@ final class LumenKnowledgeData {
     private var currentAccess: LumenAccess?
     var centres: [LibraryEntry] = []
     var centre: String?
-    var month = LumenMonth.key(of: DayString.today)
+    var selected = DayString.today
+    var month: String { LumenMonth.key(of: selected) }
 
     func load(_ store: LibraryStore) async {
         let access = LumenAccess(store)
@@ -283,13 +275,15 @@ struct LumenTodayNoteHero: View {
 
 // MARK: - Calendar
 
-/// The month with a dot under each day that has a daily note (board `kd-cal`). A day opens its note, or makes it.
+/// The month and its selected day (board `kd-cal`). Selecting a day never creates a note.
 struct LumenDotCalendar: View {
     @Bindable var data: LumenKnowledgeData
 
     @Environment(\.inkColors) private var colors
 
-    @State private var selected: String?
+    var showsHero = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var selected: String { data.selected }
 
     private var calendar: Calendar {
         var calendar = Calendar.current
@@ -298,18 +292,51 @@ struct LumenDotCalendar: View {
     }
 
     var body: some View {
-        let calendar = calendar
+        let sideBySide = showsHero && !typeSize.isAccessibilitySize
+        let layout = sideBySide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
+            : AnyLayout(VStackLayout(spacing: Tokens.Spacing.s4))
+        layout {
+            VStack(spacing: Tokens.Spacing.s4) {
+                if showsHero { LumenTodayNoteHero() }
+                monthCard
+            }
+            .frame(maxWidth: sideBySide ? 420 : .infinity)
+            preview
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("knowledge.calendar")
+    }
+
+    private var preview: some View {
         VStack(spacing: Tokens.Spacing.s3) {
+            HStack {
+                InkIconButton(KL.tr("Previous day"), systemImage: "chevron.backward") { step(-1) }
+                Text(verbatim: TodayNoteBarText.longDay(selected))
+                    .font(.headline).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+                InkIconButton(KL.tr("Next day"), systemImage: "chevron.forward") { step(1) }
+            }
+            let date = selected
+            LumenLibraryRead(load: { try LumenDay.read($0, date: date) }) { day in
+                LumenDaySummary(day: day)
+                LumenDailyAction(date: date, note: day.note, primary: false, identifier: "knowledge.openDay")
+            }
+            .id(date)
+        }
+        .lumenCard(radius: 22)
+    }
+
+    private func step(_ delta: Int) {
+        data.selected = DayString.adding(days: delta, to: selected)
+    }
+
+    private var monthCard: some View {
+        let calendar = calendar
+        return VStack(spacing: Tokens.Spacing.s3) {
             if let month = LumenMonth(key: data.month, calendar: calendar) {
                 header(month, calendar: calendar)
-                if let selected {
-                    Text(verbatim: TodayNoteBarText.longDay(selected)).font(.headline)
-                    LumenLibraryRead(load: { try LumenDay.read($0, date: selected) }) { day in
-                        LumenDaySummary(day: day)
-                        LumenDailyAction(date: selected, note: day.note, primary: false, identifier: "knowledge.openDay")
-                    }
-                    .id(selected)
-                }
                 let key = data.month
                 LumenLibraryRead(load: { backend -> Set<String> in
                     guard let knowledge = backend.knowledge else { throw LumenReadError.unavailable }
@@ -322,8 +349,6 @@ struct LumenDotCalendar: View {
         }
         .padding(Tokens.Spacing.s4)
         .lumenCard(radius: 22, padding: 0)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("knowledge.calendar")
     }
 
     private func grid(_ month: LumenMonth, dates: Set<String>) -> some View {
@@ -355,8 +380,7 @@ struct LumenDotCalendar: View {
 
     private func stepButton(_ step: Int, symbol: String, label: String, calendar: Calendar, month: LumenMonth) -> some View {
         InkTapArea {
-            data.month = month.adding(months: step, calendar: calendar)
-            selected = nil
+            data.selected = month.adding(months: step, calendar: calendar) + "-01"
         } label: {
             Image(systemName: symbol)
                 .flipsForRightToLeftLayoutDirection(true)
@@ -370,8 +394,8 @@ struct LumenDotCalendar: View {
 
     private func dayCell(_ day: String, number: Int, dates: Set<String>) -> some View {
         let has = dates.contains(day)
-        let isSelected = day == (selected ?? DayString.today)
-        return InkTapArea { selected = day } label: {
+        let isSelected = day == selected
+        return InkTapArea { data.selected = day } label: {
             VStack(spacing: 3) {
                 Text(verbatim: L10n.number(number))
                     .font(.subheadline.weight(isSelected ? .bold : .medium))

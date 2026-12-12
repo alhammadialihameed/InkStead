@@ -141,7 +141,7 @@ struct LumenTodayAgenda: View {
 
     private func row(_ item: AgendaEntry) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-            if let start = item.start {
+            if let start = LumenDay.separateTime(item) {
                 VStack(alignment: .leading) {
                     Text(verbatim: start).font(.subheadline.bold()).foregroundStyle(colors.accent)
                     if let end = item.end { Text(verbatim: end).font(.footnote).foregroundStyle(colors.onSurfaceMuted) }

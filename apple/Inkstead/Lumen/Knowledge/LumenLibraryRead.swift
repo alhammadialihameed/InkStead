@@ -19,13 +19,14 @@ struct LumenAccess: Hashable {
 
 struct LumenLibraryRead<Value, Content: View>: View {
     let load: (LibraryBackend) throws -> Value
+    var showsLoading = true
     @ViewBuilder let content: (Value) -> Content
     @Environment(LibraryStore.self) private var store
 
     var body: some View {
         let access = LumenAccess(store)
         if !access.locked {
-            ReadResult(load: load, content: content)
+            ReadResult(load: load, content: content, showsLoading: showsLoading)
                 .id(store.revision)
                 .id(access)
         }
@@ -34,6 +35,7 @@ struct LumenLibraryRead<Value, Content: View>: View {
     private struct ReadResult: View {
         let load: (LibraryBackend) throws -> Value
         let content: (Value) -> Content
+        let showsLoading: Bool
         @Environment(LibraryStore.self) private var store
         @State private var result: Result<Value, Error>?
 
@@ -42,15 +44,21 @@ struct LumenLibraryRead<Value, Content: View>: View {
                 switch result {
                 case .success(let value): content(value)
                 case .failure(let error): Text(verbatim: error.userMessage).font(.footnote)
-                case nil: ProgressView()
+                case nil: if showsLoading { ProgressView() }
                 }
             }
             .task {
-                guard let backend = store.backend else { return }
+                guard let backend = store.backend else {
+                    result = .failure(LumenReadError.unavailable)
+                    return
+                }
+                let key = LumenReadKey(store)
                 let read = load
                 let value = await Task.detached(priority: .userInitiated) { Result { try read(backend) } }.value
-                if !Task.isCancelled { result = value }
+                guard !Task.isCancelled, key == LumenReadKey(store) else { return }
+                result = value
             }
+            .onDisappear { result = nil }
         }
     }
 }

@@ -17,6 +17,12 @@ struct LumenDay {
     let tasks, events: Int
     let agenda: [AgendaEntry]
 
+    /// Calendar text can already include the time that the agenda returns separately.
+    static func separateTime(_ entry: AgendaEntry) -> String? {
+        guard let start = entry.start, !entry.title.hasPrefix(start) else { return nil }
+        return start
+    }
+
     static func read(_ backend: LibraryBackend, date: String) throws -> Self {
         #if canImport(InksteadCore)
         if let core = backend as? CoreLibraryBackend {
@@ -52,7 +58,7 @@ struct LumenDaySummary: View {
             if showsAgenda {
                 ForEach(Array(day.agenda.enumerated()), id: \.offset) { _, entry in
                     HStack(alignment: .firstTextBaseline) {
-                        if let start = entry.start { Text(verbatim: start).monospacedDigit() }
+                        if let start = LumenDay.separateTime(entry) { Text(verbatim: start).monospacedDigit() }
                         Text(verbatim: entry.title)
                     }
                     .accessibilityElement(children: .combine)
