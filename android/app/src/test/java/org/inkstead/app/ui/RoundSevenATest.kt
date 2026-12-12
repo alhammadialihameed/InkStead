@@ -87,8 +87,8 @@ class RoundSevenATest {
     @Test fun shareOffersOnlyUnlockedItemsWithExportFormats() {
         val library = StubCore().openLibrary("share", null)
         val note = library.createNote("", "Lab")
-        assertTrue(org.inkstead.app.lumen.share.canSendCopy(note))
-        assertFalse(org.inkstead.app.lumen.share.canSendCopy(note.copy(encrypted = true)))
+        assertTrue(org.inkstead.app.collab.canSendCopy(note))
+        assertFalse(org.inkstead.app.collab.canSendCopy(note.copy(encrypted = true)))
     }
 
     @Test fun sharingRequiresWorkingKeysAndSupportedTransport() {

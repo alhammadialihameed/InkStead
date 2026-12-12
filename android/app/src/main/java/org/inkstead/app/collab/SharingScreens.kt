@@ -85,7 +85,6 @@ import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TransportText
 import org.inkstead.app.lumen.library.overview
-import org.inkstead.app.lumen.share.SendCopy
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncErrors
