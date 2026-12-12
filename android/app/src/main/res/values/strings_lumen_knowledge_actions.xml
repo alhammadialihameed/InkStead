@@ -22,4 +22,9 @@
     <string name="lk_new_graph">Tap a linked note to centre the graph on it. Touch and hold it to open the menu.</string>
     <string name="lk_new_csv">Save the filtered rows of a database view as a CSV file.</string>
     <string name="lk_has_note">Daily note available</string>
+    <string name="lk_exact">Only this tag</string>
+    <string name="lk_subtree">Include subtags</string>
+    <string name="lk_changed">Changed · %1$s</string>
+    <string name="lk_locked">Locked · %1$s</string>
+    <string name="lk_failed">Failed · %1$s</string>
 </resources>

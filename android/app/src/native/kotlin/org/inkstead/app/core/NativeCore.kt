@@ -351,6 +351,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
 
     override fun itemsWithTag(tag: String): List<LibraryItem> = lib.itemsWithTag(tag).map { it.toApp() }
 
+    override fun removeTagEverywhere(tag: String, subtree: Boolean, preview: Boolean): org.inkstead.app.library.TagChanges =
+        lib.removeTagEverywhere(tag, subtree, preview).let {
+            org.inkstead.app.library.TagChanges(it.matched.toInt(), it.changed, it.locked, it.failed)
+        }
+
     override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
         lib.renameTag(oldTag, newTag).toApp()
 

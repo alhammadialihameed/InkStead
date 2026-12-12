@@ -22,4 +22,9 @@
     <string name="lk_new_graph">Tik op een gekoppelde notitie om die centraal te zetten in de grafiek. Houd de notitie ingedrukt voor het menu.</string>
     <string name="lk_new_csv">Sla de gefilterde rijen van een databaseweergave op als CSV-bestand.</string>
     <string name="lk_has_note">Dagnotitie beschikbaar</string>
+    <string name="lk_exact">Alleen deze tag</string>
+    <string name="lk_subtree">Inclusief subtags</string>
+    <string name="lk_changed">Gewijzigd · %1$s</string>
+    <string name="lk_locked">Vergrendeld · %1$s</string>
+    <string name="lk_failed">Mislukt · %1$s</string>
 </resources>

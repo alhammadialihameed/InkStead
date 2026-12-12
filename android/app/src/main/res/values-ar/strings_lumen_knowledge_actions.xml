@@ -22,4 +22,9 @@
     <string name="lk_new_graph">اضغط على ملاحظة مرتبطة لتوسيط الرسم حولها. اضغط مطوّلًا لفتح القائمة.</string>
     <string name="lk_new_csv">احفظ الصفوف المصفّاة من عرض قاعدة البيانات في ملف CSV.</string>
     <string name="lk_has_note">توجد ملاحظة يومية</string>
+    <string name="lk_exact">هذا الوسم فقط</string>
+    <string name="lk_subtree">تضمين الوسوم الفرعية</string>
+    <string name="lk_changed">عُدّلت · %1$s</string>
+    <string name="lk_locked">مقفلة · %1$s</string>
+    <string name="lk_failed">تعذّر التعديل · %1$s</string>
 </resources>
