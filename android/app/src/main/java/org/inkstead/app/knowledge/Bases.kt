@@ -521,6 +521,23 @@ private fun BaseBody(
         }
     }
 
+    val export: @Composable () -> Unit = {
+        if (knowledgeOn && result != null && result.unsupported == null) {
+            CsvAction(!state.loading && !notSaved) {
+                val visible = columns.indices.filter { it !in choices.hidden }
+                val group = choices.group?.takeIf { it in columns.indices }
+                val ordered = when {
+                    current?.kind == "kanban" -> BaseLook.orderGroups(
+                        result.groups.ifEmpty { shown.map { it.group }.distinct() }, current.groupBy,
+                    ).flatMap { name -> shown.filter { BaseLook.inGroup(it.group, name) } }
+                    current?.kind == "table" && group != null ->
+                        BaseLook.group(shown, group, kinds.getOrElse(group) { ColumnKind.Text }).flatMap { it.second }
+                    else -> shown
+                }
+                BaseCsv(result.titles, visible, ordered)
+            }
+        }
+    }
     Box(modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             if (isFile && notSaved) {
@@ -547,6 +564,7 @@ private fun BaseBody(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = Spacing.s3, vertical = Spacing.s2),
                 ) {
+                    export()
                     result?.views.orEmpty().forEach { v ->
                         KbChip(v.name, selected = v == current, icon = viewIcon(v.kind), tag = "baseView-${v.name}") { state.view = v.name }
                     }
@@ -567,6 +585,7 @@ private fun BaseBody(
                     choices = choices,
                     writable = writable,
                     showNew = !newAsFab,
+                    export = export,
                     onView = { state.view = it },
                     onNew = { newIn = "" },
                 )
@@ -709,6 +728,7 @@ private fun BaseToolbar(
     choices: ViewChoices,
     writable: Boolean,
     showNew: Boolean,
+    export: @Composable () -> Unit,
     onView: (String) -> Unit,
     onNew: () -> Unit,
 ) {
@@ -728,6 +748,7 @@ private fun BaseToolbar(
                     .horizontalScroll(rememberScrollState())
                     .testTag("baseViews"),
             ) {
+                export()
                 result.views.forEach { v ->
                     val selected = v == current
                     val shape = RoundedCornerShape(if (knowledgeOn) 24.dp else 8.dp)

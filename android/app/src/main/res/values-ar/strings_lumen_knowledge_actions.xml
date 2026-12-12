@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lk_news">ما الجديد؟</string>
+    <string name="lk_help">المساعدة والنصائح</string>
+    <string name="lk_mentions">الإشارات</string>
+    <string name="lk_bases">طرق عرض قواعد البيانات الأخيرة</string>
+    <string name="lk_no_notes">افتح ملاحظة Markdown أولًا لاستكشاف روابطها.</string>
+    <string name="lk_no_bases">افتح ملف ‎.base في مكتبتك ليظهر هنا.</string>
+    <string name="lk_csv">تصدير بصيغة CSV</string>
+    <string name="lk_csv_error">تعذّر حفظ ملف CSV.</string>
+    <string name="lk_remove">إزالة الوسم من كل الملاحظات</string>
+    <string name="lk_working">جارٍ التنفيذ…</string>
+    <string name="lk_confirm">هل تريد إزالة %1$s من كل الملاحظات المطابقة؟ عدد الملاحظات التي ستُفحص: %2$d. ستبقى الملاحظات في مكتبتك.</string>
+    <string name="lk_report">عدد الملاحظات المعدّلة: %1$d. تعذّر تحديث: %2$d.</string>
+    <string name="lk_tip_link">اكتب [[الموجات]] في ملاحظة Markdown للربط بملاحظة اسمها الموجات. افتح الموجات لترى الملاحظات التي تشير إليها.</string>
+    <string name="lk_tip_tag">أضف #قراءة إلى ملاحظة Markdown. استخدم #قراءة/كتب لإنشاء وسم فرعي.</string>
+    <string name="lk_tip_search">ابحث عن ⁦tag:#قراءة⁩ للعثور على ملاحظات بهذا الوسم أو بوسومه الفرعية.</string>
+    <string name="lk_tip_trash">افتح سلة المهملات واختر استعادة بجانب العنصر الذي تريده.</string>
+    <string name="lk_new_help">اقرأ نصائح عن الروابط والوسوم والبحث دون اتصال بالإنترنت.</string>
+    <string name="lk_new_trash">تعرض سلة المهملات الآن المجلد الأصلي لكل عنصر والوقت المتبقي لاستعادته.</string>
+    <string name="lk_new_home">افتح المعرفة لتصفّح الملاحظات اليومية والإشارات وطرق عرض قواعد البيانات الأخيرة.</string>
+    <string name="lk_new_graph">اضغط على ملاحظة مرتبطة لتوسيط الرسم حولها. اضغط مطوّلًا لفتح القائمة.</string>
+    <string name="lk_new_csv">احفظ الصفوف المصفّاة من عرض قاعدة البيانات في ملف CSV.</string>
+    <string name="lk_has_note">توجد ملاحظة يومية</string>
+</resources>
