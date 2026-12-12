@@ -2,6 +2,12 @@
 
 package org.inkstead.app.lumen.study
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -62,9 +68,9 @@ import org.inkstead.inkdesign.LumenGlowLight
 import org.inkstead.inkdesign.LumenOrganise
 import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.LumenTonalAction
-import androidx.compose.ui.graphics.Brush
+import org.inkstead.app.lumen.shell.lumenHeroLight
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawWithCache
+import org.inkstead.app.lumen.shell.lumenOverline
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.shape.CircleShape
 import org.inkstead.inkdesign.LumenTileHue
@@ -87,6 +93,19 @@ internal fun LumenStudy(
     onFromNote: (() -> Unit)?,
 ) {
     val overview = home.overview
+    val bar = LocalStudyBar.current
+    if (bar != null) {
+        val statistics by rememberUpdatedState(onStatistics)
+        val settings by rememberUpdatedState(onSettings)
+        DisposableEffect(bar, overview.decks.isEmpty()) {
+            bar.statistics = { statistics() }
+            bar.deckSettings = if (overview.decks.isEmpty()) null else ({ settings(null) })
+            onDispose {
+                bar.statistics = null
+                bar.deckSettings = null
+            }
+        }
+    }
     val summary = studySummary(overview.decks)
     val decks = pluralStringResource(R.plurals.lumen_study_decks, summary.decks, summary.decks)
     val cards = pluralStringResource(R.plurals.study_card_count, summary.cards, summary.cards)
@@ -95,16 +114,17 @@ internal fun LumenStudy(
         BoxWithConstraints(Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize()) {
             val wide = maxWidth >= 660.dp && LocalDensity.current.fontScale < 1.5f
             val margin = LumenLibraryLook.margin()
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margin), verticalArrangement = gap) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = margin, end = margin, bottom = margin, top = if (wide) margin else 0.dp), verticalArrangement = gap) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         val locale = StudyFormat.locale(LocalContext.current)
                         val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
                         Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale)).uppercase(locale),
-                            color = LocalInkColors.current.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
+                            color = LocalInkColors.current.onSurfaceMuted, style = lumenOverline())
                         LumenLargeTitle(stringResource(R.string.study), if (wide) "$decks · $cards" else null)
                     }
-                    if (overview.decks.isNotEmpty()) {
+                    if (bar == null && overview.decks.isNotEmpty()) {
                         InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.study_deck_settings),
                             { onSettings(null) }, Modifier.testTag("studyDeckSettings"))
                     }
@@ -152,20 +172,15 @@ private fun TodayCard(home: StudyHome, summary: StudySummary, wide: Boolean, onS
     val ink = LocalInkColors.current
     val o = home.overview
     val waiting = o.waiting
-    val light = if (LocalEink.current || !LumenGlowLight.shows(ink)) Modifier else Modifier.drawWithCache {
-        val x = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
-        val glow = Brush.radialGradient(listOf(ink.glow, Color.Transparent), Offset(x, 0f), size.width * 0.72f)
-        onDrawBehind { drawRect(glow) }
-    }
-    Column(Modifier.fillMaxWidth().lumenCard().then(light).padding(horizontal = 22.dp, vertical = 20.dp),
+    Column(Modifier.fillMaxWidth().lumenCard().lumenHeroLight().padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val nextDeck = home.upNext.firstOrNull()?.deck?.takeIf { waiting > 0 && it.isNotBlank() }
-                val today = stringResource(R.string.study_today)
+                val today = stringResource(R.string.study_today).uppercase(StudyFormat.locale(LocalContext.current))
                 Text(
                     if (nextDeck == null) today else "$today · \u2068${StudyFormat.deckTitle(nextDeck)}\u2069",
-                    style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted,
+                    style = lumenOverline(), color = ink.onSurfaceMuted,
                 )
                 Text(
                     if (waiting > 0) stringResource(
@@ -465,3 +480,10 @@ private fun deckLine(deck: DeckInfo): String {
     parts += pluralStringResource(R.plurals.study_card_count, deck.total, deck.total)
     return parts.joinToString(" · ")
 }
+
+internal class StudyBar {
+    var statistics by mutableStateOf<(() -> Unit)?>(null)
+    var deckSettings by mutableStateOf<(() -> Unit)?>(null)
+}
+
+internal val LocalStudyBar = staticCompositionLocalOf<StudyBar?> { null }

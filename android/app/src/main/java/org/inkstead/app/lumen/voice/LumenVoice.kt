@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.voice
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
@@ -84,7 +85,7 @@ internal fun LumenVoice(
 ) {
     val ink = LocalInkColors.current
     val listState = rememberLazyListState()
-    var filter by remember { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("") }
     val inbox = stringResource(R.string.voice_inbox)
     val terms = filter.trim()
     fun titleMatches(c: VoiceConversation) = (if (c.isInbox) inbox else c.title).contains(terms, ignoreCase = true)
@@ -99,7 +100,11 @@ internal fun LumenVoice(
     val matches = recordings.rows.filter {
         it.title.contains(terms, true) || it.owner.substringAfterLast('/').contains(terms, true)
     }
-    LaunchedEffect(terms) { listState.scrollToItem(0) }
+    var previousTerms by rememberSaveable { mutableStateOf(terms) }
+    LaunchedEffect(terms) {
+        if (previousTerms != terms) listState.scrollToItem(0)
+        previousTerms = terms
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(ink.surfaceGrouped).testTag("lumenVoice")) {
         val split = maxWidth >= 700.dp
         val listWidth = if (maxWidth >= 900.dp) 360.dp else 336.dp
@@ -110,7 +115,7 @@ internal fun LumenVoice(
                 val width = if (split) Modifier.width(listWidth) else Modifier.fillMaxWidth()
                 LazyColumn(
                     width.fillMaxHeight().testTag("voiceBrowser"), state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (split) 12.dp else 0.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     item {

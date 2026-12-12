@@ -26,6 +26,7 @@ val LocalLumenShell = staticCompositionLocalOf { false }
 val LocalOpenStudy = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Quick open shares the branded search bar with the library chooser on Notes home. */
+internal val LocalHomeSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalHomeQuickOpen = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The library switcher shares its row with the frame's collapse or dismiss button. */
@@ -88,6 +89,10 @@ object LumenShell {
         if (place == Place.Search && LumenTab.Search !in tabs) LumenTab.Search
         else chosen.takeIf { it in tabs } ?: START
 
+    // A temporary Search page has no destination of its own in the five-tab bar.
+    fun barSelection(chosen: LumenTab, page: LumenTab, tabs: List<LumenTab>): LumenTab =
+        page.takeIf { it in tabs } ?: chosen.takeIf { it in tabs } ?: START
+
     /** The rail's places: Today, Notes and Search, then the extra places when they show. */
     fun railTabs(extraPlaces: Boolean): List<LumenTab> =
         LumenTab.entries.filter { extraPlaces || !it.extra }
@@ -104,6 +109,8 @@ object LumenShell {
         place == TODAY -> on(LumenArea.Today)
         place == Place.Search -> on(LumenArea.Search)
         place == Place.Study -> on(LumenArea.Study)
+        place == Place.VoiceNotes -> on(LumenArea.Voice)
+        place == Place.Trash -> on(LumenArea.Extras)
         else -> false
     }
 

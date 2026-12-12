@@ -15,6 +15,16 @@ import org.junit.Test
 
 /** The Lumen shell's rules: the navigation of each width, the places it lists, and where Back goes. */
 class LumenShellTest {
+    @Test fun searchKeepsEachOriginSelectedOnlyWhenItIsNotATab() {
+        val five = LumenShell.phoneTabs(true)
+        for (origin in five) {
+            val page = LumenShell.phoneSelection(origin, Place.Search, five)
+            assertEquals(LumenTab.Search, page)
+            assertEquals(origin, LumenShell.barSelection(origin, page, five))
+        }
+        assertEquals(LumenTab.Search, LumenShell.barSelection(LumenTab.Notes, LumenTab.Search, LumenShell.phoneTabs(false)))
+    }
+
     private val folder = Place.Folder("Physics/Lectures")
 
     @Test
@@ -133,7 +143,7 @@ class LumenShellTest {
         val all: (LumenArea) -> Boolean = { true }
         // The Notes home always draws "Notes" large.
         assertTrue(LumenShell.ownsTitle(Place.Home, none))
-        for (place in listOf(Place.AllNotes, Place.Folder("a"), LumenShell.TODAY, Place.Search, Place.Study)) {
+        for (place in listOf(Place.AllNotes, Place.Folder("a"), LumenShell.TODAY, Place.Search, Place.Study, Place.VoiceNotes, Place.Trash)) {
             assertFalse(place.toString(), LumenShell.ownsTitle(place, none))
             assertTrue(place.toString(), LumenShell.ownsTitle(place, all))
         }
@@ -141,7 +151,7 @@ class LumenShellTest {
         assertTrue(LumenShell.ownsTitle(LumenShell.TODAY) { it == LumenArea.Today })
         assertFalse(LumenShell.ownsTitle(Place.AllNotes) { it == LumenArea.Today })
         // Places with no large title of their own keep it in the bar.
-        for (place in listOf(Place.Recent, Place.Pinned, Place.Trash, Place.Tags, Place.Tag("x"), Place.Tasks)) {
+        for (place in listOf(Place.Recent, Place.Pinned, Place.Tags, Place.Tag("x"), Place.Tasks)) {
             assertFalse(place.toString(), LumenShell.ownsTitle(place, all))
         }
     }
