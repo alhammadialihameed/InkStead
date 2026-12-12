@@ -17,6 +17,8 @@ struct PDFPageStrip: View {
     var lumen = false
     var paper = ReaderPages.paper
     var expanded = false
+    @State private var chapterOnly = false
+    @State private var shared: SharedFile?
     @State private var filter = LumenPageFilter.all
 
     private var grid: Bool { lumen && !horizontal }
@@ -32,15 +34,42 @@ struct PDFPageStrip: View {
                 })
                 .accessibilityIdentifier(expanded ? "pdf.pages.filter" : "pdf.pageFilter")
                 .padding(.horizontal, 12)
+                if expanded, let chapter = model.chapter(forPage: model.currentPage) {
+                    InkTapArea { chapterOnly.toggle() } label: {
+                        Text(verbatim: PDFReaderModel.chapterName(chapter.title))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .inkSelected(chapterOnly, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(chapterOnly ? .isSelected : [])
+                    .accessibilityIdentifier("pdf.pages.chapter")
+                    .padding(.horizontal, 12)
+                }
             }
             LumenAnnotatedPages(model: model, active: grid && filter == .annotated) { annotated in
-                strip(grid ? filter.entries(in: model, annotated: annotated) : model.pageEntries)
+                let entries = grid ? filter.entries(in: model, annotated: annotated) : model.pageEntries
+                if grid, expanded, chapterOnly, let chapter = model.chapter(forPage: model.currentPage) {
+                    let range = model.pages(of: chapter)
+                    strip(entries.filter { entry in
+                        switch entry {
+                        case .pdf(let page), .inserted(_, let page, _): range.contains(page)
+                        }
+                    })
+                } else {
+                    strip(entries)
+                }
             }
         }
         .background(grid ? colors.surfaceRaised : colors.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Pages"))
         .accessibilityIdentifier("pdf.strip")
+        .sheet(item: AppLockController.shared.protectedPresentation($shared, blocked: nil)) { file in
+            ShareSheet(items: [file.url]).ignoresSafeArea()
+        }
     }
 
     private func strip(_ entries: [ReaderPageEntry]) -> some View {
@@ -147,6 +176,20 @@ struct PDFPageStrip: View {
         .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
+            if grid {
+                InkMenuItemButton { model.toggleBookmark(page: index) } label: {
+                    Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
+                          systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
+                }
+                InkMenuItemButton { model.copyPageImage(index) } label: {
+                    Label("Copy page as image", systemImage: "photo.on.rectangle")
+                }
+                InkMenuItemButton {
+                    if let url = model.exportPage(index) { shared = SharedFile(url: url) }
+                } label: {
+                    Label("Export page…", systemImage: "square.and.arrow.up")
+                }
+            }
             InkMenuItemButton { model.insertPage(after: index, paper: paper) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }

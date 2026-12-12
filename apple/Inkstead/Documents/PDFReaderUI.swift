@@ -86,8 +86,7 @@ struct PDFReaderView: View {
     private var hasRoomForAll: Bool { !isNarrow && (width == 0 || width >= 780) }
 
     private var annotating: Bool { model.tool != .select }
-    /// The Lumen PDF reader (LumenFlags.pdf, off by default): the annotation tray docks or floats like the notebook's,
-    /// the page pill rolls, the selection menu sits on glass. Off, the reader is as it was.
+    /// Use the grouped header, page well and floating tray only in the Lumen reader.
     private var lumen: Bool { LumenFlags.shared.pdf }
     /// Lumen, Write: the pens stay out, like a notebook's. Only what the reader shows changes.
     private var writing: Bool { lumen && lumenMode == .write }
@@ -99,7 +98,7 @@ struct PDFReaderView: View {
 
     private var pageStripDefault: Bool {
         // Make room for writing before the inspector opens. An explicit strip choice still wins.
-        if lumen, penOut, !isNarrow, width < 1100, storedPageStrip == nil { return false }
+        if lumen, (penOut || showsInspector), !isNarrow, storedPageStrip == nil { return false }
         return DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
     }
 
@@ -482,7 +481,6 @@ struct PDFReaderView: View {
                 LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
                     .transition(.inkSlide(.trailing, Tokens.Motion.panel))
             } else if !lumen, !isNarrow, !barsHidden, model.pageCount > 1 {
-                // Lumen: the scrubber gives way to the tray while annotating.
                 PageScrubber(model: model)
             }
         }
@@ -572,7 +570,7 @@ struct PDFReaderView: View {
                     FormBar(model: model, count: formCount) { endFormEditing() }
                         .transition(.inkSlide(.bottom))
                 }
-                if lumen, !isNarrow, model.pageCount > 0 {
+                if lumen, !isNarrow, !penOut, model.pageCount > 0 {
                     LumenPDFPager(model: model, goToPage: {
                         pageEntry = ""
                         askingPage = true
@@ -847,7 +845,7 @@ struct PDFReaderView: View {
         LumenReaderHeader {
             backButton
             if !isNarrow { sidebarButton }
-            if isNarrow || penOut {
+            if isNarrow || penOut || model.textSelection != nil || model.marginPull != nil {
                 VStack(spacing: 0) {
                     InkTapArea {
                         pageEntry = ""
@@ -903,7 +901,7 @@ struct PDFReaderView: View {
                     annotateButton
                 }
                 if hasRoomForAll { inspectorButton }
-                if penOut, hasRoomForAll {
+                if hasRoomForAll, penOut || width >= 980 {
                     undoButton
                     redoButton
                 }
@@ -957,10 +955,20 @@ struct PDFReaderView: View {
     }
 
     private var sidebarButton: some View {
-        DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
+        let visible = sidebarVisible || (lumen && !isNarrow && showsStrip)
+        return DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: visible) {
             withInkAnimation(Tokens.Motion.panel) {
-                if lumen, !sidebarVisible, !isNarrow { sidebarTab = .contents }
-                showsSidebar = !sidebarVisible
+                if lumen, !isNarrow {
+                    if visible {
+                        showsSidebar = false
+                        pageStrip.setEnabled(false)
+                    } else {
+                        sidebarTab = .pages
+                        showsSidebar = true
+                    }
+                } else {
+                    showsSidebar = !sidebarVisible
+                }
             }
         } content: {
             InkIconView(icon: .sidebar, size: 20)
@@ -1090,7 +1098,7 @@ struct PDFReaderView: View {
     /// Filled while the page is bookmarked (Read A1).
     private var bookmarkButton: some View {
         let on = model.isBookmarked(model.currentPage)
-        return DocBarButton(text: on ? Text("Remove bookmark") : Text("Bookmark this page"), id: "pdf.bookmark") {
+        return DocBarButton(text: on ? Text("Remove bookmark") : Text("Bookmark this page"), id: "pdf.bookmark", isOn: lumen && on) {
             model.toggleBookmark(page: model.currentPage)
         } content: {
             Image(systemName: on ? "bookmark.fill" : "bookmark")
