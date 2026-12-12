@@ -50,7 +50,24 @@ class LumenWhiteboardScreenTest {
 
     @org.junit.After fun close() {
         compose.runOnIdle { editor?.close() }
-        notes.delete()
+        val args = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+        if (args.getString("boardReview") != "fresh-install") {
+            notes.delete()
+            return
+        }
+        // Only on a disposable install for recording real MainActivity launches.
+        // Leave the fixture in app-private storage until that install is removed.
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val settings = AppSettings.forApp(context)
+        check(!settings.onboardingCompleted)
+        val repo = org.inkstead.app.editor.InkRepository.shared(context)
+        val library = notes.repository.library
+        library.markOpened(library.listNotebooks().single().let { library.notebookItem(it.id).path })
+        kotlinx.coroutines.runBlocking { repo.adopt(notes.root, library) }
+        org.inkstead.app.lumen.LumenFlags.ALL_FOR_THIS_RUN.forEach { settings.lumen.set(it, true) }
+        settings.tips.turnOff()
+        settings.updateReadyCard(false)
+        settings.updateOnboardingCompleted(true)
     }
 
     private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
