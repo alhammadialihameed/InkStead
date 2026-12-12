@@ -119,6 +119,10 @@ import kotlin.math.abs
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.PresenterBarTokens
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.lumenMotionMode
+import org.inkstead.inkdesign.lumenToastRiseIn
+import org.inkstead.inkdesign.lumenToastSinkOut
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(
@@ -184,7 +188,7 @@ internal fun WebView.showSlide(deck: SlideDeck, index: Int, scrolling: Boolean =
 }
 
 @Composable
-private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
+internal fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
     AndroidView(
         factory = { slideWebView(it) },
         update = { it.showSlide(deck, index, scrolling) },
@@ -551,7 +555,12 @@ private fun PresentationStage(
                         }
                     }
                 }
-                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter), enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
+                val reduced = lumen && lumenMotionMode() != LumenMotionMode.Full
+                AnimatedVisibility(
+                    chrome, modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = if (reduced) lumenToastRiseIn() else inkSlideIn(InkEdge.Bottom),
+                    exit = if (reduced) lumenToastSinkOut() else inkSlideOut(InkEdge.Bottom),
+                ) {
                     if (lumen) {
                         CompositionLocalProvider(LocalInkColors provides stage) {
                             LumenSlideBar(index, count, deckRtl, ::go, onClose) {
@@ -568,9 +577,7 @@ private fun PresentationStage(
                                 }
                             }
                         }
-                    } else
-                    // The presenter bar (presenter-bar.json) over the dark stage, in the dark set.
-                    CompositionLocalProvider(LocalInkColors provides SlidesDark) {
+                    } else CompositionLocalProvider(LocalInkColors provides SlidesDark) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),

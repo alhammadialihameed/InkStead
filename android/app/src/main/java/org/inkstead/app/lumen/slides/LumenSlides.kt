@@ -82,19 +82,24 @@ internal fun LumenSlideBar(
     Row(
         Modifier.safeDrawingPadding().padding(8.dp).background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape).testTag("lumen.slideBar")
-            .horizontalScroll(rememberScrollState()).padding(4.dp),
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The arrows follow the deck even when the interface reads the other way.
-        CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ReaderButton(R.drawable.ic_chevron_left, R.string.kb_previous, enabled = index > 0) { onStep(-1) }
-                Text("\u2066${index + 1} / $count\u2069", Modifier.testTag("slideCounter"), color = ink.onSurface, style = MaterialTheme.typography.labelLarge)
-                ReaderButton(R.drawable.ic_chevron_right, R.string.kb_next, enabled = index + 1 < count) { onStep(1) }
+        Row(
+            Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The arrows follow the deck even when the interface reads the other way.
+            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ReaderButton(R.drawable.ic_chevron_left, R.string.kb_previous, enabled = index > 0) { onStep(-1) }
+                    Text("\u2066${index + 1} / $count\u2069", Modifier.testTag("slideCounter"), color = ink.onSurface, style = MaterialTheme.typography.labelLarge)
+                    ReaderButton(R.drawable.ic_chevron_right, R.string.kb_next, enabled = index + 1 < count) { onStep(1) }
+                }
             }
+            BarRule()
+            tools()
         }
-        BarRule()
-        tools()
         InkButton(stringResource(R.string.lumen_slides_end), onClose, Modifier.testTag("slidesClose"), style = InkButtonStyle.Danger)
     }
 }
@@ -112,8 +117,9 @@ internal fun LumenPresenter(
     slide: @Composable (Int, Modifier) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("presenterView"), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(ink.surfaceSunken).safeDrawingPadding().testTag("presenterView"), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+            val previewHeight = maxHeight * 0.55f
             val wide = maxWidth > maxHeight && maxWidth >= 600.dp
             val side: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +145,7 @@ internal fun LumenPresenter(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    slide(index, Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.55f).clip(RoundedCornerShape(14.dp)))
+                    slide(index, Modifier.fillMaxWidth().heightIn(max = previewHeight).clip(RoundedCornerShape(14.dp)))
                     side(Modifier.weight(1f).fillMaxWidth())
                 }
             }

@@ -8,7 +8,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.knowledge.Slide
+import org.inkstead.app.knowledge.SlideDeck
 import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.slides.SlideBox
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.slides.SlidesScreen
 import org.inkstead.app.ui.AppSettings
@@ -54,6 +59,31 @@ class LumenSlidesScreenTest {
     @Test fun lightEnglish() = open(true, ReadingShot.Light)
     @Test fun darkEnglish() = open(true, ReadingShot.Dark)
     @Test fun lightArabic() = open(true, ReadingShot.Arabic)
+
+    // Exercise the local presenter without attaching an audience display to the emulator.
+    private fun presenter(shot: ReadingShot) {
+        val deck = SlideDeck("16:9", "default", false, listOf(
+            Slide(0, 0, "<h1>Waves</h1><p>Energy in motion</p>", "Ask where the energy goes when the water settles."),
+            Slide(0, 0, "<h1>Frequency</h1><p>Cycles per second</p>", ""),
+        ))
+        compose.setContent {
+            shot.Theme {
+                CompositionLocalProvider(LocalInkColors provides InkTokens.Theme.DARK.colors) {
+                    LumenPresenter(0, deck.slides.size, deck.rtl, 83_000, deck.slides.first().notes, {}, {}) { at, size ->
+                        SlideBox(deck, at, size)
+                    }
+                }
+            }
+        }
+        compose.waitForTag("speakerNotes")
+        compose.onNodeWithTag("presenterTimer").assertExists()
+        android.os.SystemClock.sleep(1200)
+        shot.save("slides", "presenter")
+    }
+
+    @Test fun presenterLightEnglish() = presenter(ReadingShot.Light)
+    @Test fun presenterDarkEnglish() = presenter(ReadingShot.Dark)
+    @Test fun presenterLightArabic() = presenter(ReadingShot.Arabic)
 
     @Test fun classicBarStaysByDefault() {
         open(false)
