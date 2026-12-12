@@ -32,6 +32,19 @@ enum LumenWhiteboardZoom {
     }
 }
 
+/// Leave room for the four 44 pt zoom targets and both card insets. At a narrow
+/// side dock the map stacks above the controls instead of covering the pens.
+struct LumenBoardCorner {
+    let width: CGFloat
+    let compact: Bool
+    let large: Bool
+
+    var inset: CGFloat { compact ? 12 : 24 }
+    private var space: CGFloat { width - inset * 2 - (large ? 240 : 200) - 16 - 8 }
+    var horizontal: Bool { space >= 88 }
+    var mapWidth: CGFloat { horizontal ? min(space, 180) : min(108, max(68, width - inset * 2 - 16)) }
+}
+
 /// Keep the map opposite the zoom controls where the page has room for both.
 struct LumenWhiteboardOverlay: View {
     let model: NotebookEditorModel
@@ -40,6 +53,8 @@ struct LumenWhiteboardOverlay: View {
     let showsMinimap: Bool
     @Environment(LumenTrayState.self) private var tray: LumenTrayState?
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let empty = model.strokeCount == 0 && model.boardMarkers.isEmpty
@@ -52,24 +67,25 @@ struct LumenWhiteboardOverlay: View {
             }
             Spacer(minLength: 0)
             let size = tray?.traySize ?? .zero
-            let rail = tray?.dock.isVertical == true && tray?.folded == false ? min(size.width, size.height) + Tokens.Spacing.s4 : 0
-            let compact = areaWidth < 600
-            let wide = areaWidth - rail >= 460
+            let compact = sizeClass == .compact || areaWidth < 600
+            let side = tray?.dock.isVertical == true && tray?.folded == false
+            let rail: CGFloat = side ? (compact ? 86 - 12 : 96 - 24) : 0
+            let corner = LumenBoardCorner(width: areaWidth - rail, compact: compact, large: typeSize.isAccessibilitySize)
             let bottom = tray?.dock == .bottom && tray?.folded == false
-            let inset: CGFloat = compact ? 12 : 24
-            let beside = areaWidth >= max(718, size.width) + 2 * (196 + inset + 4)
-            let lift: CGFloat = bottom && !beside ? (compact ? 86 : 96) : 0
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .bottom)) : AnyLayout(VStackLayout(alignment: .trailing))
+            let beside = areaWidth >= max(718, size.width) + 2 * ((typeSize.isAccessibilitySize ? 240 : 196) + corner.inset + 4)
+            let edge: CGFloat = compact ? (bottom ? 118 : 26) : (bottom && !beside ? 120 : 24)
+            let layout = corner.horizontal ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
+                                           : AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
             layout {
                 if showsMinimap, !empty {
-                    MinimapView(model: model, lumen: true, small: !wide)
+                    MinimapView(model: model, lumen: true, mapWidth: corner.mapWidth)
                 }
-                if wide { Spacer(minLength: Tokens.Spacing.s2) }
+                if corner.horizontal { Spacer(minLength: Tokens.Spacing.s2) }
                 LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth - rail)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, inset)
-            .padding(.bottom, lift + inset)
+            .padding(.horizontal, corner.inset)
+            .padding(.bottom, edge)
             .padding((tray?.dock == .left) == (direction == .leftToRight) ? .leading : .trailing, rail)
         }
     }

@@ -161,6 +161,17 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertEqual(LumenFlags.argument(for: .whiteboard), "-lumen.whiteboard")
     }
 
+    func testMapAndZoomFitTogetherOnPhonesAndStackBesideANarrowDock() {
+        for width: CGFloat in [375, 390, 402, 430, 820, 1180] {
+            let corner = LumenBoardCorner(width: width, compact: width < 600, large: false)
+            XCTAssertTrue(corner.horizontal)
+            XCTAssertLessThanOrEqual(corner.mapWidth + 16 + 8 + 200 + 2 * corner.inset, width)
+        }
+        let narrow = LumenBoardCorner(width: 246, compact: true, large: true)
+        XCTAssertFalse(narrow.horizontal)
+        XCTAssertGreaterThanOrEqual(narrow.mapWidth * 117 / 180, 44)
+    }
+
     func testTheZoomIsTheAreaOverThePageInView() {
         XCTAssertEqual(LumenWhiteboardZoom.percent(areaWidth: 800, viewport: CGRect(x: 0, y: 0, width: 800, height: 600)), 100)
         XCTAssertEqual(LumenWhiteboardZoom.percent(areaWidth: 800, viewport: CGRect(x: -200, y: 0, width: 1600, height: 1200)), 50)

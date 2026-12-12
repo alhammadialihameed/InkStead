@@ -1283,7 +1283,8 @@ extension NotebookEditorModel {
 
     func fitContent() {
         guard let board, let box = try? board.contentBounds(), !box.isNull, !box.isEmpty else { return }
-        canvas?.show(pageRect: box, animated: true)
+        let animate = !LumenFlags.shared.whiteboard || (!InkMotion.isOff && !InkMotion.isReduced)
+        canvas?.show(pageRect: box, animated: animate)
     }
 
     func centerWhiteboard(on point: CGPoint, animated: Bool = true) {

@@ -15,7 +15,7 @@ struct MinimapView: View {
     /// Lumen (LumenFlags.whiteboard): a padded map with a tinted viewport edge when content is offscreen;
     /// Fit moves to the zoom pill.
     var lumen = false
-    var small = false
+    var mapWidth: CGFloat = 180
 
     @State private var image: UIImage?
     @State private var box: CGRect = .zero
@@ -24,7 +24,7 @@ struct MinimapView: View {
     @Environment(\.inkColors) private var colors
 
     private var size: CGSize {
-        small ? CGSize(width: 108, height: 70) : CGSize(width: 180, height: lumen ? 117 : 120)
+        lumen ? CGSize(width: mapWidth, height: mapWidth * 117 / 180) : CGSize(width: 180, height: 120)
     }
 
     var body: some View {
@@ -73,6 +73,7 @@ struct MinimapView: View {
             .accessibilityElement()
             .accessibilityLabel(CanvasL10n.tr("Minimap"))
             .accessibilityIdentifier("canvas.minimap")
+            .modifier(LumenMapAccess(isOn: lumen, fit: model.fitContent))
 
             if !lumen {
                 InkTapArea {
@@ -89,6 +90,7 @@ struct MinimapView: View {
             }
         }
         .task(id: model.strokeCount) { refresh() }
+        .onChange(of: size) { if lumen { refresh() } }
         .onChange(of: lumen ? model.boardMarkers : []) { refresh() }
         .onChange(of: lumen ? model.layers : []) { refresh() }
         .onChange(of: lumen ? model.currentPage?.id : nil) { refresh() }
@@ -119,8 +121,9 @@ struct MinimapView: View {
         let w = world
         let s = scale
         let inset = CGPoint(x: (size.width - w.width * s) / 2, y: (size.height - w.height * s) / 2)
-        let page = CGPoint(x: w.minX + (point.x - inset.x) / s, y: w.minY + (point.y - inset.y) / s)
-        model.centerWhiteboard(on: page, animated: animated)
+        let padding: CGFloat = lumen ? 8 : 0
+        let page = CGPoint(x: w.minX + (point.x - padding - inset.x) / s, y: w.minY + (point.y - padding - inset.y) / s)
+        model.centerWhiteboard(on: page, animated: animated && (!lumen || (!InkMotion.isOff && !InkMotion.isReduced)))
     }
 
     private func refresh() {
@@ -151,6 +154,21 @@ struct MinimapView: View {
                 context.cgContext.fill(rect)
             }
             base.draw(in: CGRect(origin: .zero, size: target))
+        }
+    }
+}
+
+private struct LumenMapAccess: ViewModifier {
+    let isOn: Bool
+    let fit: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(verbatim: LumenNotebookStrings.tr("Fit the board")))
+                .accessibilityAction { fit() }
+        } else {
+            content
         }
     }
 }
