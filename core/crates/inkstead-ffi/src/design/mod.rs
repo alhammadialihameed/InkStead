@@ -8,3 +8,4 @@ fn library() -> (tempfile::TempDir, std::sync::Arc<crate::InkLibrary>) {
     let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
     (dir, lib)
 }
+mod board;

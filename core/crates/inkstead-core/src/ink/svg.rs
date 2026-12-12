@@ -296,7 +296,7 @@ fn write_rich(
     out.push_str("</text>");
 }
 
-fn write_object(out: &mut String, o: &CanvasObject) {
+pub(crate) fn write_object(out: &mut String, o: &CanvasObject) {
     use crate::objects::ObjectKind;
     let Ok(serde_json::Value::Object(m)) = serde_json::from_str::<serde_json::Value>(&o.json)
     else {
