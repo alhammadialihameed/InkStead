@@ -352,11 +352,13 @@ private struct VoiceConversationView: View {
 
     private var emptyState: some View {
         VStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "mic")
-                .font(.largeTitle)
-                .foregroundStyle(colors.accent)
+            if LumenVoice.isOn {
+                LumenEmptyMicrophone()
+            } else {
+                Image(systemName: "mic").font(.largeTitle).foregroundStyle(colors.accent)
+            }
             Text(speech: "Say it, and it is written down")
-                .font(.reading(.title3, weight: .semibold))
+                .font(LumenVoice.isOn ? .title3.bold() : .reading(.title3, weight: .semibold))
                 .foregroundStyle(colors.onSurface)
             Text(speech: "Hold the microphone to record a voice note. It is transcribed on this device; nothing leaves it.")
                 .font(.subheadline)

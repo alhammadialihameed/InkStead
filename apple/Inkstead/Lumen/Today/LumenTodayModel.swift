@@ -31,6 +31,11 @@ final class LumenTodayModel {
     /// Nothing at all for today: no item, task or agenda entry. Today then shows its empty state under the note card.
     var isEmpty: Bool { isLoaded && isToday && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil && snapshot.modified == nil }
 
+    var showsEmptyDay: Bool {
+        isLoaded && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil
+            && snapshot.daily?.note == .missing && snapshot.dailyError == nil
+    }
+
     /// How long a ticked task stays struck through before it leaves, so the strike can be seen and undone.
     static let settle: Duration = .milliseconds(900)
 

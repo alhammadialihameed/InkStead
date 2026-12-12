@@ -54,28 +54,39 @@ struct LumenTodayView: View {
                                 if #available(iOS 26, *) { spokenOverline }
                             }
                     }
-                    if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
-                    if sizeClass == .regular && !typeSize.isAccessibilitySize {
-                        HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                dailyAndStudy
-                                tasksSection
+                    if model.showsEmptyDay {
+                        VStack(spacing: 12) {
+                            LumenEmptyPage()
+                            Text(verbatim: DayWords.tr("Nothing planned.")).font(.title2.bold())
+                            Text(verbatim: DayWords.tr("No tasks or calendar entries for this day."))
+                                .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                            ViewThatFits(in: .horizontal) {
+                                HStack { LumenTodayAgenda(model: model, actionOnly: true); openDaily(false) }
+                                VStack { LumenTodayAgenda(model: model, actionOnly: true); openDaily(false) }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            LumenTodayAgenda(model: model).frame(maxWidth: 330)
                         }
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 40)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("lumen.today.empty")
                     } else {
-                        dailyAndStudy
-                        tasksSection
-                        LumenTodayAgenda(model: model)
-                    }
-                    openedSection
-                    if model.isEmpty {
-                        InkEmptyState(systemImage: "sun.max",
-                                      title: Text(verbatim: LumenTodayStrings.tr("Nothing for today yet")),
-                                      message: Text(verbatim: LumenTodayStrings.tr("Notes, notebooks and files you open or edit today show up here.")))
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("lumen.today.empty")
+                        if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
+                        if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                            HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    dailyAndStudy
+                                    tasksSection
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                            }
+                        } else {
+                            dailyAndStudy
+                            tasksSection
+                            LumenTodayAgenda(model: model)
+                        }
+                        openedSection
                     }
                 }
             }
@@ -243,20 +254,20 @@ struct LumenTodayView: View {
     }
 
     private var dailyHero: some View {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                Text(verbatim: LumenTodayStrings.tr("Today's note"))
-                    .font(.title2.weight(.bold))
-                dailySummary
-                captureButtons(primaryDaily: true)
-                    .padding(.top, Tokens.Spacing.s2)
-            }
-            .padding(Tokens.Spacing.s5)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { LumenGlow(isLive: isLive) }
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous))
-            .lumenCard(radius: Tokens.Radius.xl, padding: 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("lumen.today.hero")
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text(verbatim: LumenTodayStrings.tr("Today's note"))
+                .font(.title2.weight(.bold))
+            dailySummary
+            captureButtons(primaryDaily: true)
+                .padding(.top, Tokens.Spacing.s2)
+        }
+        .padding(Tokens.Spacing.s5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { LumenGlow(isLive: isLive) }
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous))
+        .lumenCard(radius: Tokens.Radius.xl, padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lumen.today.hero")
     }
 
     // MARK: Today's note

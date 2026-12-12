@@ -64,6 +64,7 @@ final class VoiceNotesModel {
         return recordings.filter { needle.isEmpty || $0.title.localizedStandardContains(needle) || $0.notebook.localizedStandardContains(needle) }
     }
 
+    @MainActor
     func load(browse requested: Bool? = nil) async {
         let browse = requested ?? LumenVoice.isOn
         generation += 1
@@ -102,6 +103,7 @@ final class VoiceNotesModel {
         }
     }
 
+    @MainActor
     func loadRecordings() async {
         let backend = backend
         let rows = await Task.detached(priority: .utility) {
@@ -111,12 +113,14 @@ final class VoiceNotesModel {
     }
 
     /// The inbox conversation, where a recording from the library goes.
+    @MainActor
     func selectInbox() async {
         let library = library
         let inbox = await Task.detached { (try? library.voiceInbox()) ?? "Voice notes/Inbox.md" }.value
         await select(inbox)
     }
 
+    @MainActor
     func select(_ path: String) async {
         guard path != current else { return }
         VoicePlayer.shared.stop()
@@ -143,6 +147,7 @@ final class VoiceNotesModel {
 
     // MARK: Messages
 
+    @MainActor
     func createConversation(_ title: String) async {
         do {
             let made = try library.createVoiceConversation(title: title)

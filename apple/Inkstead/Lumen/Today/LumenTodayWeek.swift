@@ -83,12 +83,44 @@ struct LumenTodayWeek: View {
 
 struct LumenTodayAgenda: View {
     let model: LumenTodayModel
+    var actionOnly = false
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var adding = false
     @State private var text = ""
 
     var body: some View {
+        Group {
+            if actionOnly { addButton.fixedSize(horizontal: true, vertical: false) }
+            else { card }
+        }
+        .inkAlert(Text(k: "New entry"), isPresented: $adding, message: Text(verbatim: TaskDates.date(model.day)),
+                  actions: [
+                    InkAlertAction(Text(k: "Cancel"), role: .cancel) { text = "" },
+                    InkAlertAction(Text(k: "Add"), isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                        guard let knowledge = store.backend?.knowledge else { return }
+                        do {
+                            try knowledge.calendarAdd(KnowledgeSettings.shared.calendarPath, date: model.day,
+                                                      text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            text = ""
+                            store.changed()
+                        } catch { store.errorMessage = error.userMessage }
+                    }
+                  ], field: AnyView(InkTextField(Text(k: "New entry"), text: $text, prompt: Text(k: "10:00-11:00 Dentist @clinic"))))
+    }
+
+    private var addButton: some View {
+        InkTapArea { adding = true } label: {
+            Label(DayWords.tr("Add to calendar.txt"), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("today.calendar.add")
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             Text(verbatim: LumenTodayStrings.tr("Agenda"))
                 .font(.title3.bold())
@@ -116,30 +148,10 @@ struct LumenTodayAgenda: View {
                         }
                     }
                 }
-                InkTapArea { adding = true } label: {
-                    Label(DayWords.tr("Add to calendar.txt"), systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("today.calendar.add")
+                addButton
             }
             .lumenCard()
         }
-        .inkAlert(Text(k: "New entry"), isPresented: $adding, message: Text(verbatim: TaskDates.date(model.day)),
-                  actions: [
-                    InkAlertAction(Text(k: "Cancel"), role: .cancel) { text = "" },
-                    InkAlertAction(Text(k: "Add"), isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                        guard let knowledge = store.backend?.knowledge else { return }
-                        do {
-                            try knowledge.calendarAdd(KnowledgeSettings.shared.calendarPath, date: model.day,
-                                                      text: text.trimmingCharacters(in: .whitespacesAndNewlines))
-                            text = ""
-                            store.changed()
-                        } catch { store.errorMessage = error.userMessage }
-                    }
-                  ], field: AnyView(InkTextField(Text(k: "New entry"), text: $text, prompt: Text(k: "10:00-11:00 Dentist @clinic"))))
     }
 
     private func row(_ item: AgendaEntry) -> some View {

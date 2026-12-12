@@ -68,6 +68,14 @@ struct LumenFolderTile: View {
                     .fill(tint).brightness(0.055)
                     .frame(width: 112 * unit, height: 62 * unit)
                     .padding(4 * unit)
+                if let symbol = entry.folderSymbol {
+                    Image(systemName: symbol.systemImage)
+                        .font(.headline)
+                        .foregroundStyle(Tokens.Ink.inkWhite)
+                        .frame(width: width, height: 36)
+                        .padding(.bottom, 26 * unit)
+                        .accessibilityHidden(true)
+                }
                 if showsCount && !typeSize.isAccessibilitySize {
                     Text("\(entry.childCount) items")
                         .font(.caption2.weight(.semibold))
@@ -108,5 +116,26 @@ struct LumenFolderTile: View {
             .padding(.leading, width * 0.13)
             .padding(.bottom, width * 0.2)
             .accessibilityHidden(true)
+    }
+}
+
+/// Shared by the empty folder and the unplanned day in the Apple boards.
+struct LumenEmptyPage: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(colors.surfaceRaised)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(colors.outlineStrong))
+                .frame(width: 84, height: 80)
+            LumenInkStroke(points: [CGPoint(x: 34, y: 52), CGPoint(x: 52, y: 46),
+                                    CGPoint(x: 70, y: 54), CGPoint(x: 88, y: 44)], scale: 1)
+                .stroke(colors.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            LumenInkStroke(points: [CGPoint(x: 34, y: 70), CGPoint(x: 60, y: 66), CGPoint(x: 80, y: 70)], scale: 1)
+                .stroke(colors.onSurfaceMuted, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        }
+        .frame(width: 120, height: 120)
+        .accessibilityHidden(true)
     }
 }

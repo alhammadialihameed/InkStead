@@ -89,6 +89,7 @@ struct FolderScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var items: [LibraryEntry] = []
+    @State private var lockedBooks: [LibraryEntry] = []
     @State private var rootFolders: [LibraryEntry] = []
     @State private var loadedAccess: LumenAccess?
     private var privacy: LumenLibraryPrivacy { LumenLibraryPrivacy(store.encryption) }
@@ -406,7 +407,9 @@ struct FolderScreen: View {
                     }
                     grid(shown(path.isEmpty ? items : notes))
                 }
-                .padding(Tokens.Spacing.s6)
+                .padding(.horizontal, isLumen && sizeClass == .compact ? 16 : Tokens.Spacing.s6)
+                .padding(.vertical, isLumen ? 12 : Tokens.Spacing.s6)
+                .padding(.bottom, floatingNew ? 60 : 0)
             }
         }
     }
@@ -445,23 +448,22 @@ struct FolderScreen: View {
                 InkButton("New folder", variant: .quiet) { newFolder() }
                     .accessibilityIdentifier("library.newFolderTile")
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
-                    ForEach(folders) { entry in
-                        InkTapArea { activate(entry) } label: {
-                            LumenFolderTile(entry: entry, showsCount: privacy.showsCount(in: entry.path),
-                                            target: dropTarget == entry.path)
-                        }
-                        .contextMenu { menu(for: entry) }
-                        .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                        .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
-                        .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
-                        .accessibilityIdentifier("library.folder")
+            let width = LumenTileMetrics.width(isCompact: sizeClass == .compact) * (typeSize.isAccessibilitySize ? 1.6 : 1)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 12, alignment: .top)],
+                      alignment: .leading, spacing: 20) {
+                ForEach(folders) { entry in
+                    InkTapArea { activate(entry) } label: {
+                        LumenFolderTile(entry: entry, showsCount: privacy.showsCount(in: entry.path),
+                                        target: dropTarget == entry.path)
                     }
+                    .contextMenu { menu(for: entry) }
+                    .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                    .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                    .accessibilityIdentifier("library.folder")
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("library.folderShelf")
         }
     }
@@ -550,6 +552,12 @@ struct FolderScreen: View {
                 let folders = path.isEmpty ? rootFolders : subfolders
                 if !folders.isEmpty && (path.isEmpty || options.layout == .grid) { folderShelf(folders) }
                 if path.isEmpty && store.encryption.isSetUp && !store.encryption.isUnlocked { unlock }
+                ForEach(lockedBooks) { book in
+                    InkTapArea { store.open(book, from: title) } label: {
+                        Label(EL.tr("Locked notebook"), systemImage: "lock.shield.fill")
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                }
             }
             if !mounts.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -564,7 +572,7 @@ struct FolderScreen: View {
                     }
                 }
             }
-            if isLoaded, items.isEmpty, mounts.isEmpty, rootFolders.isEmpty, !isLumen || !store.encryption.isSetUp || store.encryption.isUnlocked {
+            if isLoaded, items.isEmpty, mounts.isEmpty, rootFolders.isEmpty, lockedBooks.isEmpty, !isLumen || !store.encryption.isSetUp || store.encryption.isUnlocked {
                 if path.isEmpty, hasFolders {
                     // Decision 4: All notes lists notes only; the folders are in the sidebar / on the Notes home.
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
@@ -596,11 +604,19 @@ struct FolderScreen: View {
                     )
                 } else {
                     VStack(spacing: Tokens.Spacing.s4) {
-                        InkEmptyState(
-                            systemImage: "folder",
-                            title: Text("This folder is empty."),
-                            message: Text("Add a notebook, bring files in, or move things here from your library.")
-                        )
+                        if isLumen {
+                            LumenEmptyPage()
+                            Text("This folder is empty.").font(.title2.bold())
+                            Text("Add a notebook, bring files in, or move things here from your library.")
+                                .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                                .multilineTextAlignment(.center).frame(maxWidth: 340)
+                        } else {
+                            InkEmptyState(
+                                systemImage: "folder",
+                                title: Text("This folder is empty."),
+                                message: Text("Add a notebook, bring files in, or move things here from your library.")
+                            )
+                        }
                         let layout = sizeClass == .compact || typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s3))
                             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
@@ -1090,7 +1106,7 @@ struct FolderScreen: View {
         let access = LumenAccess(store)
         let lumen = isLumen
         guard !lumen || (!access.locked && !protectedFolder) else { return }
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], Bool, [LibraryEntry]) in
+        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], Bool, [LibraryEntry], [LibraryEntry]) in
             // Decision 4: All notes is every note across the folders; a folder is its own items. Pinned first in
             // both (decision 5: no separate Pinned section, the badge says it).
             let all: (notes: [LibraryEntry], hasFolders: Bool)? = isRoot ? AllNotes.list(backend, sort: sort) : nil
@@ -1098,16 +1114,18 @@ struct FolderScreen: View {
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? (try? backend.recent(limit: 50)) ?? [] : []
-            guard lumen else { return (items, recents, all?.hasFolders ?? false, []) }
+            guard lumen else { return (items, recents, all?.hasFolders ?? false, [], []) }
             let privacy = LumenLibraryPrivacy(backend.encryptionInfo())
             let folders = isRoot ? ((try? backend.listFolder("", sort: sort)) ?? []).filter {
                 $0.kind == .folder && privacy.allows($0)
             } : []
-            return (items.filter(privacy.allows), recents.filter(privacy.allows), !folders.isEmpty, folders)
+            let lockedBooks = items.filter { $0.kind == .notebook && $0.locked && !privacy.hides($0.parent) }
+            return (items.filter(privacy.allows), recents.filter(privacy.allows), !folders.isEmpty, folders, lockedBooks)
         }.value
         guard !Task.isCancelled, access == LumenAccess(store) else { return }
         loadedAccess = access
         rootFolders = result.3
+        lockedBooks = result.4
         items = result.0
         recents = Array(RecentActivity.visible(result.1).prefix(8))
         hasFolders = result.2

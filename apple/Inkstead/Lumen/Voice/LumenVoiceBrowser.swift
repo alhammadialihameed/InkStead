@@ -159,3 +159,22 @@ struct LumenVoiceBrowser: View {
         .accessibilityIdentifier("voice.recording")
     }
 }
+
+struct LumenEmptyMicrophone: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            LumenInkStroke(points: [CGPoint(x: 60, y: 24), CGPoint(x: 60, y: 64)], scale: 0.9)
+                .stroke(style: StrokeStyle(lineWidth: 11, lineCap: .round))
+            LumenInkStroke(points: [CGPoint(x: 38, y: 56), CGPoint(x: 44, y: 80), CGPoint(x: 60, y: 86),
+                                    CGPoint(x: 76, y: 80), CGPoint(x: 82, y: 56)], scale: 0.9)
+                .stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            LumenInkStroke(points: [CGPoint(x: 60, y: 88), CGPoint(x: 60, y: 100)], scale: 0.9)
+                .stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        }
+        .frame(width: 108, height: 108)
+        .foregroundStyle(colors.accent)
+        .accessibilityHidden(true)
+    }
+}
