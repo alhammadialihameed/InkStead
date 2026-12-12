@@ -251,6 +251,10 @@ struct NoteViewsPanel: View {
     @State private var newName = ""
     @State private var newInstruction = ""
 
+    /// The Lumen look (`LumenFlags.ai`): the grouped background and the view on its card with the AI mark and where
+    /// it was made. What a view is made from and where stays as it is.
+    private var lumen: Bool { LumenFlags.shared.ai }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
@@ -263,18 +267,14 @@ struct NoteViewsPanel: View {
                     .padding(Tokens.Spacing.s4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let view = model.current, model.making == nil {
+                if let view = model.current, model.making == nil, !lumen || !model.sources.legend.isEmpty {
                     Divider().overlay(colors.outline)
                     if !model.sources.legend.isEmpty { legend }
-                    Text(verbatim: NoteViewText.meta(view))
-                        .font(.footnote)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .padding(.horizontal, Tokens.Spacing.s4)
-                        .padding(.vertical, Tokens.Spacing.s3)
-                        .accessibilityIdentifier("views.meta")
+                    // Lumen: where it was made is on the view's card, beside the AI mark.
+                    if !lumen { meta(view) }
                 }
             }
-            .background(colors.surface)
+            .background(lumen ? colors.surfaceGrouped : colors.surface)
             .overlay(alignment: .bottom) { toastHost }
             .navigationTitle(Text(ai: "Views"))
             .navigationBarTitleDisplayMode(.inline)
@@ -328,6 +328,15 @@ struct NoteViewsPanel: View {
         }
     }
 
+    private func meta(_ view: AISavedView) -> some View {
+        Text(verbatim: NoteViewText.meta(view))
+            .font(.footnote)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s3)
+            .accessibilityIdentifier("views.meta")
+    }
+
     private var tabs: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s1) {
@@ -366,7 +375,11 @@ struct NoteViewsPanel: View {
                 }
                 .accessibilityIdentifier("views.stale")
             }
-            if view.view == "action-items" {
+            if lumen {
+                LumenAIMadeCard(caption: NoteViewText.meta(view)) {
+                    if view.view == "action-items" { actionItems } else { viewLines }
+                }
+            } else if view.view == "action-items" {
                 actionItems
             } else {
                 viewLines

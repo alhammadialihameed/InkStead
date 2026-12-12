@@ -65,6 +65,10 @@ final class LumenTasksUITests: XCTestCase {
         let sort = app.buttons["tasks.sort"].firstMatch
         XCTAssertTrue(sort.waitForExistence(timeout: 5), "no sort menu")
         XCTAssertEqual(sort.value as? String, "Sorted by date")
+        // The third filter is whole beside the sort menu (it was cut to half its icon).
+        let tag = app.buttons["tasks.filter.tag"].firstMatch
+        XCTAssertTrue(tag.exists, "no Tag filter")
+        XCTAssertLessThanOrEqual(tag.frame.maxX, sort.frame.minX, "the Tag filter \(tag.frame) runs under the sort menu \(sort.frame)")
         sort.tap()
         let priority = app.buttons["tasks.sort.priority"].firstMatch
         XCTAssertTrue(priority.waitForExistence(timeout: 5), "the menu did not open")

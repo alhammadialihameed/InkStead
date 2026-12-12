@@ -253,6 +253,10 @@ struct AIConsentSheet: View {
     @State private var tokens: UInt32 = 0
     @Environment(\.inkColors) private var colors
 
+    /// The Lumen look (`LumenFlags.ai`): the look only. The words, their order, the choices and their order, what is
+    /// on by default and what is sent stay as they are; Cancel is as wide as Send.
+    private var lumen: Bool { LumenFlags.shared.ai }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -273,16 +277,24 @@ struct AIConsentSheet: View {
                         AIBanner(tone: .info, text: AIL10n.format("%@ stays on this device.", LibraryPath.stem(item.path)))
                     }
                     if plan.passages.count > 1 {
-                        Text(ai: "Passages")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(colors.onSurfaceMuted)
-                        VStack(spacing: 0) {
+                        if lumen {
+                            LumenAISectionTitle(text: Text(ai: "Passages"))
+                        } else {
+                            Text(ai: "Passages")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        let rows = VStack(spacing: 0) {
                             ForEach(plan.passages) { passage in
                                 passageRow(passage)
                                 if passage.id != plan.passages.last?.id { Divider().padding(.leading, 48) }
                             }
                         }
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                        if lumen {
+                            rows.lumenCard(radius: 22, padding: 0)
+                        } else {
+                            rows.background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                        }
                     }
                     DisclosureGroup(isExpanded: $showsText) {
                         Text(verbatim: plan.preview)
@@ -303,7 +315,7 @@ struct AIConsentSheet: View {
                 }
                 .padding(Tokens.Spacing.s6)
             }
-            .background(colors.surface)
+            .background(lumen ? colors.surfaceGrouped : colors.surface)
             .navigationTitle(Text(ai: "Send to your engine?"))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) { actions }
@@ -317,9 +329,13 @@ struct AIConsentSheet: View {
 
     private var connection: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: "cloud")
-                .font(.title3)
-                .foregroundStyle(colors.accent)
+            if lumen {
+                LumenSettingsTile("cloud", hue: .blue)
+            } else {
+                Image(systemName: "cloud")
+                    .font(.title3)
+                    .foregroundStyle(colors.accent)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: plan.engine.name).font(.body.weight(.semibold))
                 Text(verbatim: plan.engine.baseURL)
@@ -331,7 +347,7 @@ struct AIConsentSheet: View {
         }
         .padding(Tokens.Spacing.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        .modifier(LumenAIConsentCard(lumen: lumen))
         .accessibilityElement(children: .combine)
     }
 
@@ -364,24 +380,41 @@ struct AIConsentSheet: View {
 
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            InkButton(variant: .secondary, role: .cancel, action: onCancel) { Text(ai: "Cancel") }
+            // Lumen: Cancel as wide as Send, so saying no is as easy to find as saying yes. The same choices in the
+            // same order.
+            InkButton(variant: .secondary, role: .cancel, action: onCancel) { Text(ai: "Cancel").frame(maxWidth: lumen ? .infinity : nil) }
                 .accessibilityIdentifier("ai.consent.cancel")
-            Spacer()
+            if !lumen { Spacer() }
             // R12 (2026-11-26): hidden until the core can run one request on this device in place of the chosen
             // engine; until then this button only cancelled.
             if LocalOverride.isSupported {
-                InkButton(variant: .secondary, action: onLocal) { Text(ai: "Do it locally") }
+                InkButton(variant: .secondary, action: onLocal) { Text(ai: "Do it locally").frame(maxWidth: lumen ? .infinity : nil) }
                     .disabled(!localAvailable)
                     .accessibilityIdentifier("ai.consent.local")
             }
-            InkButton(variant: .primary, action: onSend) { Text(ai: "Send") }
+            InkButton(variant: .primary, action: onSend) { Text(ai: "Send").frame(maxWidth: lumen ? .infinity : nil) }
                 .disabled(included.values.allSatisfy { !$0 } && !included.isEmpty)
                 .accessibilityIdentifier("ai.consent.send")
         }
         .controlSize(.large)
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
-        .background(colors.surface)
+        .background(lumen ? colors.surfaceGrouped : colors.surface)
+    }
+}
+
+/// The consent sheet's engine card: Lumen's card, or the raised fill as before.
+private struct LumenAIConsentCard: ViewModifier {
+    let lumen: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content.lumenCard(radius: 22, padding: 0)
+        } else {
+            content.background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        }
     }
 }
 
@@ -400,6 +433,9 @@ struct AISummarySheet: View {
     @Environment(\.inkColors) private var colors
     @State private var toast: String?
     @State private var openSettings = false
+
+    /// The Lumen look (`LumenFlags.ai`): the grouped background, the summary on its card with the AI mark.
+    private var lumen: Bool { LumenFlags.shared.ai }
 
     var body: some View {
         NavigationStack {
@@ -421,7 +457,7 @@ struct AISummarySheet: View {
                 }
                 .padding(Tokens.Spacing.s6)
             }
-            .background(colors.surface)
+            .background(lumen ? colors.surfaceGrouped : colors.surface)
             .navigationTitle(Text(ai: "Summary"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -485,11 +521,16 @@ struct AISummarySheet: View {
                     }
                 }
                 if !model.streamed.isEmpty {
-                    Text(verbatim: model.streamed)
+                    let streamed = Text(verbatim: model.streamed)
                         .font(.body)
                         .foregroundStyle(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: model.streamed.isMostlyRightToLeft ? .trailing : .leading)
                         .multilineTextAlignment(model.streamed.isMostlyRightToLeft ? .trailing : .leading)
+                    if lumen {
+                        LumenAIMadeCard { streamed }
+                    } else {
+                        streamed
+                    }
                 }
             }
         case .done:
@@ -497,6 +538,9 @@ struct AISummarySheet: View {
                 if outcome.notFound || outcome.parts.isEmpty {
                     Text(ai: model.format == .actionItems ? "No action items found." : "No summary came back.")
                         .foregroundStyle(colors.onSurfaceMuted)
+                } else if lumen {
+                    // Lumen: the summary on its card, marked as made by AI.
+                    LumenAIMadeCard { AIAnswerView(outcome: outcome, onOpen: onOpen) }
                 } else {
                     AIAnswerView(outcome: outcome, onOpen: onOpen)
                 }
@@ -555,7 +599,7 @@ struct AISummarySheet: View {
         .controlSize(.large)
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
-        .background(colors.surface)
+        .background(lumen ? colors.surfaceGrouped : colors.surface)
     }
 
     private func insert() {

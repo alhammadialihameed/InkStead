@@ -548,6 +548,11 @@ private struct FilterBar: View {
 
     enum Menu: String { case sources, folder, tag, priority }
     @State private var open: Menu?
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// The chips without carets and "Sources" for "All sources": beside the panel, and in Lumen on a compact width,
+    /// where the third filter was cut to half its icon (review 3).
+    private var narrow: Bool { compact || (lumen && sizeClass == .compact) }
 
     var body: some View {
         // The order goes under the chips at the accessibility sizes, so the
@@ -683,11 +688,25 @@ private struct FilterBar: View {
             }
             .padding(.vertical, Tokens.Spacing.s1)
         }
+        // Lumen, compact width: the row fades out at its end, so a chip at the edge reads as more to scroll to.
+        .mask {
+            if lumen, sizeClass == .compact {
+                HStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear],
+                                   startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
+                                   endPoint: layoutDirection == .rightToLeft ? .leading : .trailing)
+                        .frame(width: 24)
+                }
+            } else {
+                Rectangle()
+            }
+        }
     }
 
     private var sourcesLabel: String {
         let sources = model.filters.sources
-        if sources.isEmpty { return compact ? KL.tr("Sources") : KL.tr("All sources") }
+        if sources.isEmpty { return narrow ? KL.tr("Sources") : KL.tr("All sources") }
         if sources.count == 1, let one = sources.first { return KL.tr("From \(TaskFilters.sourceTitle(one))") }
         return KL.tr("\(sources.count) sources")
     }
@@ -715,7 +734,7 @@ private struct FilterBar: View {
                 HStack(spacing: 6) {
                     Image(systemName: icon).font(.footnote)
                     Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
-                    if !active && !compact {
+                    if !active && !narrow {
                         Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
                     }
                 }

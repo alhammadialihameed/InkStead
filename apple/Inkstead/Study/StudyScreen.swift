@@ -965,10 +965,26 @@ struct HeatmapCard: View {
                 Spacer()
                 HeatLegend(edged: lumen)
             }
+            // Lumen: the days grow with the card, so the heatmap fills its width (on an iPhone it used the left part).
             Heatmap(counts: counts, rows: 7, edged: lumen)
-                .frame(height: CGFloat(7) * 14)
+                .modifier(HeatmapSize(lumen: lumen, columns: columns))
         }
         .studyCard()
+    }
+}
+
+/// The heatmap's size: 14 pt a row as before, or in Lumen the card's width with square days.
+private struct HeatmapSize: ViewModifier {
+    let lumen: Bool
+    let columns: Int
+
+    func body(content: Content) -> some View {
+        if lumen {
+            // Days of 20 with gaps of 3: the width over the height of the grid, so the days fill the width.
+            content.aspectRatio(CGFloat(columns * 20 + (columns - 1) * 3) / CGFloat(7 * 20 + 6 * 3), contentMode: .fit)
+        } else {
+            content.frame(height: CGFloat(7) * 14)
+        }
     }
 }
 
