@@ -13,4 +13,8 @@
     <string name="lk_today_missing">Er is nog geen notitie voor vandaag.</string>
     <string name="lk_create_today">Maak de notitie van vandaag</string>
     <string name="lk_centre">Middelpunt van de grafiek</string>
+    <string name="lk_daily_kind">Dagnotitie</string>
+    <string name="lk_filters_depth">Filters · diepte %1$d</string>
+    <string name="lk_views">Databaseweergaven</string>
+    <string name="lk_day_key">Dagen met een dagnotitie</string>
 </resources>

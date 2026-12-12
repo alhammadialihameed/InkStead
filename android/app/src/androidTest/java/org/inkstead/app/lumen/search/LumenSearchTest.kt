@@ -12,7 +12,11 @@ import androidx.compose.ui.test.performImeAction
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.editor.LocalInkRepository
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
@@ -37,7 +41,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var dir: File? = null
 
@@ -55,6 +59,9 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(root, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Search, lumen) }
+        compose.activityRule.scenario.onActivity {
+            it.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { shot == ReadingShot.Dark })
+        }
         compose.setContent {
             shot.Theme {
                 CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repository) {
@@ -121,6 +128,10 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         compose.onNodeWithTag("searchField").performImeAction()
         waitFor(hasTestTag("lumenSearchCount"))
         waitFor(hasTestTag("media-Pdf"))
+        compose.onNodeWithTag("searchBack").assertExists()
+        for (chip in listOf("media-Pdf", "searchScopeAllLibraries")) {
+            compose.onNode(hasTestTag(chip) and hasAnyAncestor(hasTestTag("searchFilters"))).assertExists()
+        }
         compose.onNodeWithTag("lumenSearchKind-All").assertDoesNotExist()
         if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
             compose.waitForIdle()
