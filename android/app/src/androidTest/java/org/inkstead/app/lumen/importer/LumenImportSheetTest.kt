@@ -35,6 +35,7 @@ import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ImportFlow
 import org.inkstead.app.ui.ImportSheet
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.RunningImport
 import org.junit.After
 import org.junit.Assert.assertEquals
