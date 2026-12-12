@@ -17,6 +17,9 @@ struct TrashScreen: View {
         Group {
             if isLoaded, items.isEmpty {
                 InkEmptyState(systemImage: "trash", title: "The trash is empty.", message: "Deleted notes stay here for 30 days.")
+            } else if LumenExtras.isOn {
+                // Lumen (LumenFlags.extras): the same items and actions, drawn as the board's card of rows.
+                LumenTrashList(items: items, restore: restore, delete: { deleting = $0 })
             } else {
                 List {
                     Section {
@@ -61,7 +64,7 @@ struct TrashScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colors.surface)
+        .background(LumenExtras.isOn && !items.isEmpty ? colors.surfaceGrouped : colors.surface)
         .navigationTitle(Text("Trash"))
         .toolbar {
             // An empty trash has nothing to empty: the button leaves the bar (trash-empty).

@@ -1703,16 +1703,18 @@ struct ToastView: View {
         HStack(spacing: Tokens.Spacing.s3) {
             Text(toast.message)
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: LumenExtras.isOn)
             if let action = toast.actionTitle {
                 InkTapArea(action: onAction) { Text(action) }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.accentContainer)
+                    .foregroundStyle(LumenToastLook.action(colors, classic: colors.accentContainer))
                     .accessibilityIdentifier(actionID)
             }
         }
         .foregroundStyle(colors.surface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s3)
+        .lumenToastFrame()
         .background(Capsule().fill(colors.onSurface))
         // The message and its action (Undo) stay apart, so the action is a button of its own.
         .accessibilityElement(children: .contain)
