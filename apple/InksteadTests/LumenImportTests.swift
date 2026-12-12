@@ -11,6 +11,13 @@ import InksteadCore
 /// has, each with its own tile; the Lumen files run no importer and reach no backend.
 @MainActor
 final class LumenImportTests: XCTestCase {
+    func testColumnsRequireAWidePadWithRoomForText() {
+        XCTAssertTrue(LumenImport.usesColumns(width: 680, pad: true, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 679, pad: true, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 900, pad: false, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 900, pad: true, accessibilitySize: true))
+    }
+
     private let suiteName = "LumenImportTests"
 
     override func tearDown() {

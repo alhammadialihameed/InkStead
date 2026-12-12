@@ -18,6 +18,28 @@ final class LumenExtrasUITests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreAllRequiresConfirmationAndReportsTheNote() {
+        let app = LumenExtras.launch(extra: ["-demo.seed"])
+        let name = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let all = app.buttons["trash.restoreAll"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        all.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(all.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        all.tap()
+        let confirm = app.buttons["Restore"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        let result = app.descendants(matching: .any)["trash.restored"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertTrue(result.label.contains(name))
+        XCTAssertFalse(all.exists)
+    }
+
+    @MainActor
     func testTrashRowsRestoreWithTheirToast() {
         let app = LumenExtras.launch(extra: ["-demo.seed"])
         let name = LumenExtras.trashANote(app)
@@ -198,6 +220,20 @@ final class LumenExtrasShotsUITests: XCTestCase {
         app.buttons["trash.restore"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["library.toast"].firstMatch.waitForExistence(timeout: 5))
         try capture("2-toast", app)
+
+        app.terminate()
+        app = LumenExtras.launch(language: language, theme: theme, extra: ["-demo.seed"])
+        _ = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let all = app.buttons["trash.restoreAll"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        all.tap()
+        let confirm = app.buttons[language == "ar" ? "استعادة" : language == "nl" ? "Zet terug" : "Restore"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        try capture("restore-all", app)
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["trash.restored"].firstMatch.waitForExistence(timeout: 5))
+        try capture("restore-results", app)
 
         app.terminate()
         app = LumenExtras.launch(language: language, theme: theme)

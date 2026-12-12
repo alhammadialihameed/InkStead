@@ -19,6 +19,14 @@ struct ImportSheet: View {
     @State private var query = ""
     @State private var showSearch = false
     @State private var appleNotes = false
+    @State private var sheetWidth: CGFloat = 0
+    @State private var selectionGeneration = 0
+    @State private var pickerGeneration = 0
+    private var wide: Bool {
+        LumenImport.isOn && LumenImport.usesColumns(width: sheetWidth, pad: UIDevice.current.userInterfaceIdiom == .pad,
+                                                   accessibilitySize: typeSize.isAccessibilitySize)
+    }
+
     @State private var gridWidth: CGFloat = 0
     @State private var picking = false
     @State private var fileChoice = ImportFileChoice.export
@@ -57,8 +65,8 @@ struct ImportSheet: View {
                     }
                 }
             } else {
-                NavigationStack(path: $path) {
-                    pickStep
+                NavigationStack(path: wide ? .constant([]) : $path) {
+                    sourceLayout
                         .background(colors.surfaceRaised)
                         .importTitle(Text("Import notes"))
                         .toolbar {
@@ -94,7 +102,9 @@ struct ImportSheet: View {
             }
         }
         .background(colors.surfaceRaised)
-        .frame(minWidth: 0, idealWidth: 640, maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
+        .frame(minWidth: 0, idealWidth: LumenImport.isOn && UIDevice.current.userInterfaceIdiom == .pad ? 900 : 640,
+               maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sheetWidth = $0 }
         .modifier(ImportPresentation())
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
@@ -102,6 +112,10 @@ struct ImportSheet: View {
             allowedContentTypes: fileChoice.contentTypes(for: currentApp),
             allowsMultipleSelection: fileChoice.allowsMultiple(for: currentApp)
         ) { result in
+            guard pickerGeneration == selectionGeneration else { return }
+            if case .failure(let error) = result, wide, (error as? CocoaError)?.code != .userCancelled {
+                store.errorMessage = error.userMessage
+            }
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             if let app = fileChoice.directImporter {
                 oneNote?.signOut()
@@ -116,7 +130,7 @@ struct ImportSheet: View {
         .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
         .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
-            leavePDFImport()
+            leavePDFImport(dismissing: true)
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
             if let run = store.importRun, run.isFinished { store.importRun = nil }
@@ -161,7 +175,13 @@ struct ImportSheet: View {
         .storeErrorAlert(store)
     }
 
-    private func leavePDFImport() {
+    private func leavePDFImport(dismissing: Bool = false) {
+        if selectionGeneration > 0, run == nil {
+            selectionGeneration += 1
+            picking = false
+            picked = []
+            if !dismissing { dismiss() }
+        }
         guard let run, run.requiresForeground, !run.isFinished else { return }
         run.leavePDFImport()
         store.importRun = nil
@@ -181,6 +201,36 @@ struct ImportSheet: View {
     }
 
     // MARK: Step 1, choose the app
+
+    @ViewBuilder private var sourceLayout: some View {
+        if wide {
+            HStack(spacing: 0) {
+                pickStep
+                    .frame(width: min(360, sheetWidth * 0.41))
+                    .disabled(signingIn || picking)
+                    .accessibilityIdentifier("import.sources")
+                Divider()
+                if let app = currentApp {
+                    sourceStep(app)
+                        .id(app)
+                        .id(selectedSource)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("import.detail")
+                }
+            }
+            .onAppear {
+                if path.isEmpty { choose(.other, apple: true) }
+            }
+        } else {
+            pickStep
+        }
+    }
+
+    private var selectedSource: LumenImportSource? {
+        guard let app = currentApp else { return nil }
+        if appleNotes { return .appleNotes }
+        return app == .goodnotes || app == .notability ? .notebooks : .app(app)
+    }
 
     private var pickStep: some View {
         let groups = ImportApp.groups(matching: query)
@@ -234,6 +284,13 @@ struct ImportSheet: View {
     }
 
     private func choose(_ app: ImportApp, apple: Bool = false) {
+        if wide {
+            guard currentApp != app || appleNotes != apple else { return }
+            selectionGeneration += 1
+            oneNoteFile = false
+            signInError = nil
+            pickedMeta = ""
+        }
         appleNotes = apple
         picked = []
         choices = ImportChoices()
@@ -241,10 +298,11 @@ struct ImportSheet: View {
     }
 
     private var lumenSources: some View {
-        let standing = gridWidth >= 520 && !typeSize.isAccessibilitySize
+        let standing = !wide && gridWidth >= 520 && !typeSize.isAccessibilitySize
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: standing ? 3 : 1)
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(LumenImportSource.matching(query), id: \.self) { source in
+                let selected = wide && selectedSource == source
                 if source == .notebooks {
                     InkMenuButton {
                         ForEach(source.routes) { app in
@@ -252,13 +310,15 @@ struct ImportSheet: View {
                                 .accessibilityIdentifier("import.app.\(app.id)")
                         }
                     } label: {
-                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source)
+                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source, selected: selected)
                     }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("import.app.notebooks")
                 } else if let app = source.routes.first {
                     InkTapArea { choose(app, apple: source == .appleNotes) } label: {
-                        LumenImportSourceCard(app: app, standing: standing, source: source)
+                        LumenImportSourceCard(app: app, standing: standing, source: source, selected: selected)
                     }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier(source == .appleNotes ? "import.app.appleNotes" : "import.app.\(app.id)")
                 }
             }
@@ -513,6 +573,7 @@ struct ImportSheet: View {
             return
         }
         #endif
+        pickerGeneration = selectionGeneration
         fileChoice = choice
         picking = true
     }
@@ -702,6 +763,7 @@ struct ImportSheet: View {
     /// Opens Microsoft's sign-in in a system browser sheet, then lists the
     /// notebooks. Every notebook starts chosen.
     private func signInToMicrosoft() async {
+        let generation = selectionGeneration
         signingIn = true
         signInError = nil
         defer { signingIn = false }
@@ -724,6 +786,10 @@ struct ImportSheet: View {
             let books = try await Task.detached(priority: .userInitiated) {
                 try sessionBox.value.notebooks()
             }.value
+            guard generation == selectionGeneration else {
+                session.signOut()
+                return
+            }
             withInkAnimation(Tokens.Motion.crossfade) {
                 oneNote = session
                 oneNoteBooks = books
@@ -732,6 +798,7 @@ struct ImportSheet: View {
         } catch CloudSignInError.cancelled {
             // Closed by the person: nothing to say.
         } catch {
+            guard generation == selectionGeneration else { return }
             signInError = error.localizedDescription
         }
     }
