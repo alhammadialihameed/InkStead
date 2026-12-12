@@ -286,7 +286,7 @@ private struct HereBadge: View {
 
 // MARK: - Contents (Nav A1)
 
-private struct OutlineList: View {
+struct OutlineList: View {
     @Bindable var model: PDFReaderModel
 
     /// Top-level entries that are folded open; the current chapter starts open.
@@ -693,7 +693,7 @@ struct UncheckedPage: @unchecked Sendable {
 
 // MARK: - Bookmarks (Nav A1)
 
-private struct BookmarkList: View {
+struct BookmarkList: View {
     @Bindable var model: PDFReaderModel
 
     @Environment(\.inkColors) private var colors
@@ -773,7 +773,7 @@ private struct BookmarkList: View {
 
 // MARK: - Notes (Nav A4)
 
-private struct AnnotationList: View {
+struct AnnotationList: View {
     @Bindable var model: PDFReaderModel
     var onOpenNotesFile: (() -> Void)?
 

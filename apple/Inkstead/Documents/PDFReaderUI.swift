@@ -124,14 +124,29 @@ struct PDFReaderView: View {
 
     @ViewBuilder
     private var sidePanel: some View {
-        if sidebarVisible {
+        if lumen {
+            let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+            LumenPDFSidebar(model: model, tab: Binding(
+                get: { sidebarVisible ? sidebarTab : .pages },
+                set: { sidebarTab = $0; showsSidebar = true }
+            ), paper: paper, expanded: sidebarVisible, onOpenNotesFile: openNotesFile) {
+                showsSidebar = false
+                pageStrip.setEnabled(false)
+            }
+            .frame(width: min(width * 0.43, typeSize.isAccessibilitySize ? 400 : 300))
+            .background(colors.surfaceRaised)
+            .clipShape(shape)
+            .lumenCardShadow(in: shape)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .padding(.top, 4)
+        } else if sidebarVisible {
             DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
                 .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
-            PDFPageStrip(model: model, lumen: lumen, paper: paper)
-                .frame(width: lumen ? (width >= 780 ? 306 : 246) : 96)
+            PDFPageStrip(model: model, paper: paper)
+                .frame(width: 96)
         }
     }
 
@@ -140,9 +155,9 @@ struct PDFReaderView: View {
             readerBody
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationBarBackButtonHidden(true)
-                .toolbar { titleBarItems }
-                .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
-                .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
+                .toolbar { if !lumen { titleBarItems } }
+                .toolbar(lumen || barsHidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(lumen || barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
                 .modifier(ReaderBarFill(color: colors.surface))
                 .statusBarHidden(barsHidden)
                 .noteSidePanel($notePanel, isCompact: isNarrow)
@@ -317,31 +332,43 @@ struct PDFReaderView: View {
 
     private var readerBody: some View {
         VStack(spacing: 0) {
+            if lumen, !barsHidden { lumenHeader }
             DocumentOCRBar(ocr: ocr)
             if isNarrow, showsStrip {
                 PDFPageStrip(model: model, horizontal: true, lumen: lumen, paper: paper)
             }
             HStack(spacing: 0) {
-                if !isNarrow, !panelTrails, sidebarVisible || showsStrip {
+                if !isNarrow, !panelTrails, !lumen || !barsHidden, sidebarVisible || showsStrip {
                     sidePanel
-                    Rectangle().fill(colors.outline).frame(width: 1)
+                    if !lumen { Rectangle().fill(colors.outline).frame(width: 1) }
                 }
                 if let splitNote, noteLeading, !isNarrow {
                     notePane(splitNote)
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 pages
+                    .padding(.horizontal, lumen && !barsHidden ? (isNarrow ? 10 : 16) : 0)
+                    .padding(.top, lumen && !barsHidden ? 4 : 0)
                 if let splitNote, !noteLeading, !isNarrow {
                     Rectangle().fill(colors.outline).frame(width: 1)
                     notePane(splitNote)
                 }
-                if !isNarrow, panelTrails, sidebarVisible || showsStrip {
-                    Rectangle().fill(colors.outline).frame(width: 1)
+                if !isNarrow, panelTrails, !lumen || !barsHidden, sidebarVisible || showsStrip {
+                    if !lumen { Rectangle().fill(colors.outline).frame(width: 1) }
                     sidePanel
                 }
             }
         }
-        .background(colors.surfaceSunken)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if lumen, isNarrow, !barsHidden { lumenPhoneTools }
+        }
+        .background {
+            if lumen {
+                colors.surfaceSunken.overlay { Color.black.opacity(0.08) }.ignoresSafeArea()
+            } else {
+                colors.surfaceSunken
+            }
+        }
     }
 
     static func splitKey(_ path: String) -> String { "pdf.splitNote.\(path)" }
@@ -454,7 +481,7 @@ struct PDFReaderView: View {
                 // Lumen: the inspector as a panel at the page's trailing side (iPad), the left in Arabic (HIG).
                 LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
                     .transition(.inkSlide(.trailing, Tokens.Motion.panel))
-            } else if !isNarrow, !barsHidden, model.pageCount > 1, !(lumen && penOut) {
+            } else if !lumen, !isNarrow, !barsHidden, model.pageCount > 1 {
                 // Lumen: the scrubber gives way to the tray while annotating.
                 PageScrubber(model: model)
             }
@@ -545,13 +572,16 @@ struct PDFReaderView: View {
                     FormBar(model: model, count: formCount) { endFormEditing() }
                         .transition(.inkSlide(.bottom))
                 }
-                if lumen, model.pageCount > 0 {
-                    // Lumen: the page pill on iPad too, its number rolling with the paging.
-                    LumenPDFPagePill(model: model) {
-                        sidebarTab = .contents
-                        showsSidebar = true
+                if lumen, !isNarrow, model.pageCount > 0 {
+                    LumenPDFPager(model: model, goToPage: {
+                        pageEntry = ""
+                        askingPage = true
+                    }) {
+                        previousPageButton
+                    } next: {
+                        nextPageButton
                     }
-                } else if isNarrow, model.pageCount > 0 {
+                } else if !lumen, isNarrow, model.pageCount > 0 {
                     InkPagePill(
                         page: model.currentPage + 1, of: model.pageCount,
                         label: Text("Page \(model.currentPage + 1) of \(model.pageCount)")
@@ -784,21 +814,6 @@ struct PDFReaderView: View {
             if isNarrow {
                 searchButton
                 moreMenu
-            } else if lumen {
-                // Lumen (board read/pdf.js): Read or Write; Annotate (Add page while writing), the inspector, Undo
-                // and Redo; then Search, Share, Bookmark and More. The page pill over the pages says where you are.
-                modeSwitch
-                if writing { addPageButton } else { annotateButton }
-                inspectorButton
-                if penOut {
-                    undoButton
-                    redoButton
-                }
-                searchButton
-                if hasRoomForAll { shareButton }
-                bookmarkButton
-                if splitNote != nil { splitButton }
-                moreMenu
             } else {
                 if hasRoomForAll { pageField }
                 // P2: Undo and Redo only while Annotate is on; they join its group.
@@ -817,27 +832,126 @@ struct PDFReaderView: View {
         if isNarrow {
             // The iPhone's "Reader tools" bar.
             ToolbarItemGroup(placement: .bottomBar) {
-                sidebarButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
+                sidebarButton
                 Spacer()
-                annotateButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
-                if lumen {
-                    // Lumen (board read/pdf.js `phbar`): the previous and next page in the bar.
-                    Spacer()
-                    previousPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
-                    Spacer()
-                    nextPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
-                }
+                annotateButton
                 Spacer()
-                bookmarkButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
+                bookmarkButton
                 Spacer()
-                shareButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
+                shareButton
             }
         }
     }
 
+    private var lumenHeader: some View {
+        LumenReaderHeader {
+            backButton
+            if !isNarrow { sidebarButton }
+            if isNarrow || penOut {
+                VStack(spacing: 0) {
+                    InkTapArea {
+                        pageEntry = ""
+                        askingPage = true
+                    } label: {
+                        VStack(spacing: 1) {
+                            lumenFileName
+                            Text(verbatim: "\u{2066}" + model.pageLabel(model.currentPage) + " / " + L10n.number(model.pageCount) + "\u{2069}")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityValue(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
+                    .accessibilityHint(Text("Go to page"))
+                    .accessibilityIdentifier("pdf.pagePill")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("pdf.title")
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    lumenFileName
+                    if let chapter = model.chapter(forPage: model.currentPage) {
+                        Text(verbatim: PDFReaderModel.chapterName(chapter.title))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("pdf.title")
+                .beforeFold()
+            }
+        } actions: {
+            if !isNarrow {
+                modeSwitch.padding(.trailing, 6)
+                if writing {
+                    addPageButton
+                } else if width >= 980 {
+                    InkTapArea { model.tool = annotating ? .select : .pen(model.lastPen) } label: {
+                        Label("Annotate", systemImage: "pencil")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .inkSelected(annotating, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("pdf.annotate")
+                    .accessibilityAddTraits(annotating ? .isSelected : [])
+                } else {
+                    annotateButton
+                }
+                if hasRoomForAll { inspectorButton }
+                if penOut, hasRoomForAll {
+                    undoButton
+                    redoButton
+                }
+                Divider().frame(height: 24).padding(.horizontal, 4)
+            }
+            searchButton
+            if hasRoomForAll {
+                shareButton
+                bookmarkButton
+                if splitNote != nil { splitButton }
+            }
+            moreMenu
+        }
+    }
+
+    private var lumenFileName: some View {
+        Text(verbatim: LibraryPath.lastComponent(model.path))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    private var lumenPhoneTools: some View {
+        HStack(spacing: 0) {
+            sidebarButton
+            Spacer(minLength: 0)
+            annotateButton
+            Spacer(minLength: 0)
+            previousPageButton
+            Spacer(minLength: 0)
+            nextPageButton
+            Spacer(minLength: 0)
+            bookmarkButton
+            Spacer(minLength: 0)
+            shareButton
+        }
+        .padding(.horizontal, 6)
+        .frame(minHeight: 60)
+        .lumenGlass(in: Capsule())
+        .padding(.horizontal, 16)
+    }
+
     /// Back names where it goes: the folder, or Library from the root (A4-4).
     private var backButton: some View {
-        DocBarButton(text: backTitle, id: "pdf.back", action: close) {
+        let library = lumen && LumenFlags.shared.shell ? workspacePane?.onLibrary : nil
+        return DocBarButton(text: library == nil ? backTitle : Text(verbatim: WSL.tr("Library")), id: "pdf.back",
+                            action: library ?? close) {
             Image(systemName: "chevron.backward").font(.body.weight(.semibold))
         }
     }
@@ -845,6 +959,7 @@ struct PDFReaderView: View {
     private var sidebarButton: some View {
         DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
             withInkAnimation(Tokens.Motion.panel) {
+                if lumen, !sidebarVisible, !isNarrow { sidebarTab = .contents }
                 showsSidebar = !sidebarVisible
             }
         } content: {
@@ -1030,7 +1145,14 @@ struct PDFReaderView: View {
     /// system menu (A4-2) without the iPad-only rows, and while annotating Undo and Redo come first (P2).
     private var moreMenu: some View {
         InkMenuButton {
-            if isNarrow, penOut {
+            if lumen {
+                LumenReaderTabActions(close: close)
+                InkMenuItemButton("Bookmarks", systemImage: "bookmark") {
+                    sidebarTab = .bookmarks
+                    showsSidebar = true
+                }
+            }
+            if (isNarrow || (lumen && !hasRoomForAll)), penOut {
                 Section {
                     InkMenuItemButton(action: model.undo) { Label("Undo", systemImage: "arrow.uturn.backward") }
                         .disabled(!model.canUndo)
@@ -1095,6 +1217,11 @@ struct PDFReaderView: View {
                 .accessibilityIdentifier("pdf.more.recognize")
             }
             // Below 780 pt Share folds into More (the page field is Go to page… above).
+            if lumen, !isNarrow, !hasRoomForAll {
+                InkMenuItemButton(action: { model.toggleBookmark(page: model.currentPage) }) {
+                    Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page", systemImage: "bookmark")
+                }
+            }
             if !isNarrow, !hasRoomForAll {
                 ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
                     Label("Share", systemImage: "square.and.arrow.up")
