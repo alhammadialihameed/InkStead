@@ -586,7 +586,7 @@ private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
     Column(Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")
-        .lumenCard().lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
+        .lumenCard(radius = 28.dp).lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {

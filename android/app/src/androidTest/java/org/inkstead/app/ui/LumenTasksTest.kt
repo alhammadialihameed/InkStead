@@ -473,7 +473,9 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         compose.onNodeWithTag("taskList").performScrollToNode(hasText("Read chapter", substring = true))
         compose.onNodeWithText("Read chapter", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Review notes", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Read chapter", substring = true).performClick()
+        // The middle of the merged row can fall on its separate date action.
+        compose.onNodeWithText("Read chapter", substring = true, useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed().performClick()
         compose.waitForTag("taskInspector")
         compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
         restoration.emulateSavedInstanceStateRestore()

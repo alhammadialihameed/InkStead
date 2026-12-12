@@ -52,9 +52,9 @@ fun LumenCanvas(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
 /** The fill, shape and shadow of a Lumen card, for a card that lays out its own content. */
 @Composable
 @ReadOnlyComposable
-fun Modifier.lumenCard(): Modifier {
+fun Modifier.lumenCard(radius: Dp = LumenSurfaces.cardRadius): Modifier {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(LumenSurfaces.cardRadius)
+    val shape = RoundedCornerShape(radius)
     val eink = LocalEink.current
     val shadow = LumenSurfaces.cardShadow(ink, eink)
     val lifted = if (shadow > 0.dp) {
