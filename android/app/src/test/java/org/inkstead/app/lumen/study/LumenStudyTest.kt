@@ -69,6 +69,12 @@ class LumenStudyTest {
     @Test
     fun emptyEdgesAndAllFourStudyLevelsStandOutOnTheCard() {
         for (ink in listOf(InkTokens.light, InkTokens.dark)) {
+            val colors = activityColors(ink)
+            assertEquals(ink.surfaceSunken, colors.first())
+            colors.drop(1).forEach { fill ->
+                assertTrue(contrastRatio(fill, ink.surfaceRaised) >= 3f)
+                assertTrue(contrastRatio(fill, ink.surfaceSunken) >= 3f)
+            }
             assertTrue(contrastRatio(ink.outlineStrong, ink.surfaceRaised) >= 3f)
             for (level in 1..4) {
                 val fill = heatColor(level, ink, outlined = true)

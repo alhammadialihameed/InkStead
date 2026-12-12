@@ -518,8 +518,14 @@ private fun Mentions(
                 Text(isolate(LibraryPaths.stem(path)), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, color = ink.onSurface)
                 Text(isolate(path), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                InkButton(stringResource(R.string.kb_open_note), { open(path, null) },
-                    Modifier.padding(top = 8.dp).testTag("knowledgeOpenFocus"), InkButtonStyle.Secondary)
+                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InkButton(stringResource(R.string.kb_open_note), { open(path, null) },
+                        Modifier.testTag("knowledgeOpenFocus"), InkButtonStyle.Secondary)
+                    InkButton(stringResource(R.string.search), {
+                        org.inkstead.app.ui.SearchRequest.query = LibraryPaths.stem(path)
+                        KnowledgeNav.go(Place.Search)
+                    }, Modifier.testTag("knowledgeSearchFocus"), InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_search))
+                }
             }
         }
         if (loaded.isEmpty()) item { KbNotice(stringResource(R.string.kb_action_failed), warning = true) }

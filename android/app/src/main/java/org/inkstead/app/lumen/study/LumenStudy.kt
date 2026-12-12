@@ -27,6 +27,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.contrastRatio
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -143,7 +147,12 @@ private fun TodayCard(home: StudyHome, summary: StudySummary, onStart: () -> Uni
     val waiting = o.waiting
     LumenGlow(live = false, modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.study_today), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+            val nextDeck = home.upNext.firstOrNull()?.deck?.takeIf { waiting > 0 && it.isNotBlank() }
+            val today = stringResource(R.string.study_today)
+            Text(
+                if (nextDeck == null) today else "$today · \u2068${StudyFormat.deckTitle(nextDeck)}\u2069",
+                style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted,
+            )
             Text(
                 if (waiting > 0) stringResource(
                     R.string.study_waiting_line, pluralStringResource(R.plurals.study_cards_waiting, waiting, waiting),
@@ -207,10 +216,10 @@ private fun StudyFacts(home: StudyHome, showStreak: Boolean) {
 
 @Composable
 private fun Fact(modifier: Modifier, value: String, caption: String, symbol: @Composable () -> Unit) {
-    Column(modifier.fillMaxHeight().lumenCard().semantics(mergeDescendants = true) {}.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxHeight().lumenCard().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
         symbol()
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp), fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
         Detail(caption)
     }
 }
@@ -272,6 +281,20 @@ private fun ActivityCard(counts: List<Int>, onStatistics: () -> Unit) {
     }
 }
 
+// Keep the low end blue without making a day of study disappear against either neighbouring surface.
+internal fun activityColors(ink: InkTokens.Colors) = (0..4).map { level ->
+    val candidate = when (level) {
+        0 -> ink.surfaceSunken
+        1 -> lerp(ink.accent, ink.surfaceSunken, 0.24f)
+        2 -> lerp(ink.accent, ink.surfaceSunken, 0.12f)
+        3 -> ink.accent
+        else -> lerp(ink.accent, ink.onSurface, 0.24f)
+    }
+    if (level == 0 || (contrastRatio(candidate, ink.surfaceRaised) >= 3f && contrastRatio(candidate, ink.surfaceSunken) >= 3f)) {
+        candidate
+    } else heatColor(level, ink, outlined = true)
+}
+
 @Composable
 private fun ActivityGrid(counts: List<Int>) {
     val ink = LocalInkColors.current
@@ -279,6 +302,7 @@ private fun ActivityGrid(counts: List<Int>) {
     val label = stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size)
     val weeks = (counts.size + 6) / 7
     val peak = counts.maxOrNull() ?: 0
+    val colors = if (outlined) (0..4).map { heatColor(it, ink, outlined = true) } else activityColors(ink)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 5.dp
         val side = minOf(18.dp, (maxWidth - gap * (weeks - 1)) / weeks).coerceAtLeast(1.dp)
@@ -291,7 +315,7 @@ private fun ActivityGrid(counts: List<Int>) {
                 val x = (index / 7) * step
                 val left = if (layoutDirection == LayoutDirection.Rtl) size.width - x - cell.width else x
                 val origin = Offset(left, (index % 7) * step)
-                drawRoundRect(heatColor(level, ink, outlined = true), origin, cell, radius)
+                drawRoundRect(colors[level], origin, cell, radius)
                 if (outlined && level == 0) drawRoundRect(ink.outlineStrong, origin, cell, radius, style = Stroke(1.dp.toPx()))
             }
         }
