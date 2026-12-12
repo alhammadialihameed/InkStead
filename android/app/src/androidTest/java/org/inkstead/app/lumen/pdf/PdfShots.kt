@@ -15,7 +15,7 @@ internal fun pdfShot(variant: String) {
     val dir = File(context.filesDir, "lumen-review/pdf").apply { mkdirs() }
     instrumentation.waitForIdleSync()
     // The ink surface and page thumbnails finish drawing outside the Compose frame.
-    if (variant.endsWith("-annotated")) android.os.SystemClock.sleep(900)
+    android.os.SystemClock.sleep(900)
     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
     try {
         File(dir, "$device-$variant.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
