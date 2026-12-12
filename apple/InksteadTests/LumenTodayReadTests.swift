@@ -5,6 +5,14 @@ import XCTest
 
 @MainActor
 final class LumenTodayReadTests: XCTestCase {
+    func testAddNamesTheSelectedCalendarFile() {
+        for name in ["calendar.txt", "Team 2.txt", "المواعيد.txt"] {
+            let label = DayWords.addLabel(path: "Work/" + name)
+            XCTAssertTrue(label.contains(name))
+            XCTAssertFalse(label.contains("Work/"))
+        }
+    }
+
     func testSlowReadDoesNotShowEmptyUntilItFinishes() async {
         let model = LumenTodayModel()
         let started = expectation(description: "Reading tasks")

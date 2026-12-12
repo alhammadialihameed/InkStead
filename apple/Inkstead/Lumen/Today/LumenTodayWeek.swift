@@ -3,6 +3,11 @@
 import SwiftUI
 
 enum DayWords {
+    static func addLabel(path: String) -> String {
+        let name = LibraryPath.lastComponent(path)
+        return tr("Add to \(name)")
+    }
+
     static func tr(_ key: String.LocalizationValue) -> String {
         let settings = AppSettings.shared
         return String(localized: key, table: "LumenTodayWeek", bundle: settings.stringsBundle, locale: settings.locale)
@@ -132,13 +137,15 @@ struct LumenTodayAgenda: View {
                         }
                     }
                 }
+                let addLabel = DayWords.addLabel(path: KnowledgeSettings.shared.calendarPath)
                 InkTapArea { adding = true } label: {
-                    Label(DayWords.tr("Add to calendar.txt"), systemImage: "plus")
+                    Label(addLabel, systemImage: "plus")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: addLabel))
                 .accessibilityIdentifier("today.calendar.add")
             }
             .lumenCard()

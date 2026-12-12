@@ -70,29 +70,6 @@
         }
       }
     },
-    "Add to calendar.txt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to calendar.txt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toevoegen aan calendar.txt"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إضافة إلى ⁦calendar.txt⁩"
-          }
-        }
-      }
-    },
     "Page %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -296,6 +273,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ تحميل جدول الأعمال"
+          }
+        }
+      }
+    },
+    "Add to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toevoegen aan %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة إلى %@"
           }
         }
       }
