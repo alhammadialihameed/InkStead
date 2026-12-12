@@ -17,6 +17,8 @@ enum DayWords {
 struct LumenTodayWeek: View {
     @Bindable var model: LumenTodayModel
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsCalendar = false
     private var locale: Locale { AppSettings.shared.locale }
 
@@ -24,10 +26,18 @@ struct LumenTodayWeek: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             HStack(spacing: 0) {
                 ViewThatFits(in: .horizontal) {
-                    strip
-                    ScrollView(.horizontal) { strip }
+                    strip.fixedSize(horizontal: true, vertical: false)
+                    ScrollViewReader { reader in
+                        ScrollView(.horizontal) {
+                            strip.fixedSize(horizontal: true, vertical: false)
+                        }
+                        .onChange(of: model.day, initial: true) { _, day in
+                            reader.scrollTo(day, anchor: .center)
+                        }
+                    }
                 }
                 InkIconButton(DayWords.tr("Calendar"), systemImage: "calendar") { showsCalendar = true }
+                    .fixedSize()
                     .accessibilityIdentifier("today.calendar")
             }
             if let date = model.snapshot.days.first(where: { $0.date == model.day })?.hijri {
@@ -55,29 +65,35 @@ struct LumenTodayWeek: View {
     }
 
     private var strip: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             ForEach(LumenTodayModel.week(containing: model.selected), id: \.self) { date in
                 let key = DayString.make(date)
                 let selected = key == model.day
                 let marked = model.snapshot.days.contains { $0.date == key && !$0.items.isEmpty }
                 InkTapArea { model.selected = date } label: {
-                    VStack(spacing: Tokens.Spacing.s1) {
+                    VStack(spacing: 2) {
                         Text(verbatim: date.formatted(.dateTime.weekday(.abbreviated).locale(locale)))
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(selected ? colors.surface : colors.onSurfaceMuted)
                         Text(verbatim: date.formatted(.dateTime.day().locale(locale)))
                             .font(.headline.monospacedDigit())
+                            .foregroundStyle(selected ? colors.surface : (key == DayString.today ? colors.accent : colors.onSurface))
                         Circle().frame(width: 4, height: 4).opacity(marked ? 1 : 0)
                     }
-                    .foregroundStyle(selected ? colors.onAccent : colors.onSurface)
+                    .foregroundStyle(selected ? colors.surface : colors.onSurfaceMuted)
+                    // Reserve the measured width of the longest localized weekday before laying out its neighbour.
+                    .fixedSize()
+                    .padding(.horizontal, typeSize.isAccessibilitySize ? 10 : 2)
                     .padding(.vertical, Tokens.Spacing.s2)
-                    .frame(minWidth: Tokens.Size.hitTarget, maxWidth: .infinity)
-                    .background { if selected { Capsule().fill(colors.accent) } }
+                    .frame(minWidth: sizeClass == .regular ? 46 : 44, minHeight: 58)
+                    .background { if selected { RoundedRectangle(cornerRadius: 16).fill(colors.onSurface) } }
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(verbatim: LumenTodayView.overline(date)))
                 .accessibilityValue(Text(verbatim: marked ? DayWords.tr("Has events") : ""))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("today.day." + key)
+                .id(key)
             }
         }
     }
@@ -98,12 +114,44 @@ struct TodayReadFailure: View {
 struct LumenTodayAgenda: View {
     let model: LumenTodayModel
     let retry: () -> Void
+    var actionOnly = false
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var adding = false
     @State private var text = ""
 
     var body: some View {
+        Group {
+            if actionOnly { addButton.fixedSize(horizontal: true, vertical: false) }
+            else { card }
+        }
+        .inkAlert(Text(k: "New entry"), isPresented: $adding, message: Text(verbatim: TaskDates.date(model.day)),
+                  actions: [
+                    InkAlertAction(Text(k: "Cancel"), role: .cancel) { text = "" },
+                    InkAlertAction(Text(k: "Add"), isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                        guard let knowledge = store.backend?.knowledge else { return }
+                        do {
+                            try knowledge.calendarAdd(KnowledgeSettings.shared.calendarPath, date: model.day,
+                                                      text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            text = ""
+                            store.changed()
+                        } catch { store.errorMessage = error.userMessage }
+                    }
+                  ], field: AnyView(InkTextField(Text(k: "New entry"), text: $text, prompt: Text(k: "10:00-11:00 Dentist @clinic"))))
+    }
+
+    private var addButton: some View {
+        InkTapArea { adding = true } label: {
+            Label(DayWords.addLabel(path: KnowledgeSettings.shared.calendarPath), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("today.calendar.add")
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             Text(verbatim: LumenTodayStrings.tr("Agenda"))
                 .font(.title3.bold())
@@ -156,45 +204,48 @@ struct LumenTodayAgenda: View {
                     }
                     .accessibilityIdentifier("today.agenda.planner")
                 }
-                let addLabel = DayWords.addLabel(path: KnowledgeSettings.shared.calendarPath)
-                InkTapArea { adding = true } label: {
-                    Label(addLabel, systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(verbatim: addLabel))
-                .accessibilityIdentifier("today.calendar.add")
+                addButton
             }
             .lumenCard()
         }
-        .inkAlert(Text(k: "New entry"), isPresented: $adding, message: Text(verbatim: TaskDates.date(model.day)),
-                  actions: [
-                    InkAlertAction(Text(k: "Cancel"), role: .cancel) { text = "" },
-                    InkAlertAction(Text(k: "Add"), isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                        guard let knowledge = store.backend?.knowledge else { return }
-                        do {
-                            try knowledge.calendarAdd(KnowledgeSettings.shared.calendarPath, date: model.day,
-                                                      text: text.trimmingCharacters(in: .whitespacesAndNewlines))
-                            text = ""
-                            store.changed()
-                        } catch { store.errorMessage = error.userMessage }
-                    }
-                  ], field: AnyView(InkTextField(Text(k: "New entry"), text: $text, prompt: Text(k: "10:00-11:00 Dentist @clinic"))))
     }
 
     private func row(_ item: AgendaEntry) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-            if let start = LumenDay.separateTime(item) {
+        HStack(alignment: .top, spacing: 10) {
+            if let start = item.start {
                 VStack(alignment: .leading) {
-                    Text(verbatim: start).font(.subheadline.bold()).foregroundStyle(colors.accent)
+                    Text(verbatim: start).font(.footnote.bold()).foregroundStyle(colors.onSurface)
                     if let end = item.end { Text(verbatim: end).font(.footnote).foregroundStyle(colors.onSurfaceMuted) }
                 }
+                .frame(minWidth: 48, alignment: .leading)
                 .monospacedDigit()
                 .fixedSize(horizontal: true, vertical: false)
             }
-            Text(verbatim: item.title).font(.body.weight(.semibold)).foregroundStyle(colors.onSurface)
+            Capsule().fill(item.source == "calendar" ? colors.accent : Tokens.Ink.inkOrange)
+                .frame(width: 4, height: 36).accessibilityHidden(true)
+            let title = Self.eventTitle(item)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).font(.subheadline.weight(.semibold)).foregroundStyle(colors.onSurface)
+                if !item.path.isEmpty {
+                    Text(verbatim: LibraryPath.lastComponent(item.path))
+                        .font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                }
+            }
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    static func eventTitle(_ item: AgendaEntry) -> String {
+        guard let start = item.start, item.title.hasPrefix(start) else { return item.title }
+        var rest = item.title.dropFirst(start.count)
+        if let end = item.end {
+            for dash in ["-", "–", " — "] where rest.hasPrefix(dash + end) {
+                rest = rest.dropFirst(dash.count + end.count)
+                break
+            }
+        }
+        let title = rest.trimmingCharacters(in: .whitespaces)
+        return title.isEmpty ? item.title : title
     }
 }

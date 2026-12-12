@@ -24,6 +24,18 @@ final class LumenTodayTests: XCTestCase {
 
     // MARK: Data: the old Today's rule
 
+    func testWorkloadOpensStudyWithoutStartingAReview() {
+        let store = LibraryStore()
+        LumenTodayView.openStudy(in: store)
+        XCTAssertEqual(store.sectionRequest, .study)
+    }
+
+    func testAgendaMovesTheTimeIntoTheRailOnlyOnce() {
+        let event = AgendaEntry(date: "2026-12-11", start: "09:00", end: "10:00",
+                                title: "09:00-10:00 Lecture", source: "calendar", path: "calendar.txt", line: 1)
+        XCTAssertEqual(LumenTodayAgenda.eventTitle(event), "Lecture")
+    }
+
     func testTodayListsTasksDueTodayOrEarlier() {
         let today = "2026-12-11"
         XCTAssertTrue(LumenTodayModel.isDue(task("a", due: today), today: today))
