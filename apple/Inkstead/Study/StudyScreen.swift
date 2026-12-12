@@ -63,8 +63,12 @@ final class StudyModel {
 
     /// About how long today's cards take, from the time per card so far.
     var minutes: Int {
-        let perCard = stats.msPerCard > 0 ? Double(stats.msPerCard) : 9_000
-        return max(1, Int((Double(overview.waiting) * perCard / 60_000).rounded()))
+        Self.minutes(waiting: overview.waiting, msPerCard: Double(stats.msPerCard))
+    }
+
+    nonisolated static func minutes(waiting: Int, msPerCard: Double) -> Int {
+        let perCard = msPerCard > 0 ? msPerCard : 9_000
+        return max(1, Int((Double(waiting) * perCard / 60_000).rounded()))
     }
 
     /// The New flashcard sheet's model (#185): the shelf decks' files first, each under its deck's name, then the
@@ -167,6 +171,7 @@ struct StudyScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if lumen, let model { moreMenu(model) }
                 // The timer sits in the title bar while it runs (F1); a tap opens its panel.
                 StudyTimerBarItem { showsTimer = true }
                 InkBarButton(Text(s: "New flashcard"), systemImage: "plus") { openNewCard() }
@@ -309,14 +314,16 @@ struct StudyScreen: View {
         let narrow = sizeClass == .compact || dynamicTypeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             if lumen { lumenTitle(model) }
-            HStack(spacing: Tokens.Spacing.s3) {
-                StudyTabs(tab: $tab)
-                Spacer()
-                if tab == .statistics, !narrow, let statsModel {
-                    StudyStatsFilters(model: statsModel)
-                        .transition(.inkFade)
+            if !lumen || tab == .statistics {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    StudyTabs(tab: $tab)
+                    Spacer()
+                    if tab == .statistics, !narrow, let statsModel {
+                        StudyStatsFilters(model: statsModel)
+                            .transition(.inkFade)
+                    }
+                    if !lumen { moreMenu(model) }
                 }
-                moreMenu(model)
             }
             // On a phone the deck and the range go on their own line.
             if tab == .statistics, narrow, let statsModel {
@@ -330,6 +337,9 @@ struct StudyScreen: View {
 
     private func moreMenu(_ model: StudyModel) -> some View {
         InkMenuButton {
+            if lumen, tab == .decks {
+                InkMenuItemButton { tab = .statistics } label: { SLabel("Statistics", systemImage: "chart.bar") }
+            }
             InkMenuItemButton { naming = true } label: { SLabel("New deck", systemImage: "plus") }
                 .accessibilityIdentifier("study.newDeck")
             InkMenuItemButton { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
@@ -590,34 +600,13 @@ struct StudyScreen: View {
                 }
                 .disabled(model.overview.waiting == 0)
                 .accessibilityIdentifier("study.start")
-                if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
+                if top.contains(where: { $0.total > 0 }) {
                     InkButton(variant: .secondary) {
                         session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
                     } label: {
                         SLabel("Practice", systemImage: "arrow.clockwise")
                     }
-                }
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 200 : 150), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
-                if let service = cardsService {
-                    LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
-                                   detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
-                        openCardsFromNote(service, model)
-                    }
-                }
-                LumenStudyTool(systemImage: "lasso", hue: .orange, title: Text(s: "From handwriting"),
-                               detail: Text(verbatim: LumenStudyStrings.tr("Lasso a question and its answer")), id: "study.makeCards") {
-                    makeCards()
-                }
-                if !model.overview.decks.isEmpty {
-                    LumenStudyTool(systemImage: "questionmark.square", hue: .blue, title: Text(s: "Quiz"),
-                                   detail: Text(verbatim: LumenStudyStrings.tr("Choice, true or false, typed, match")), id: "study.quiz") {
-                        settingUpQuiz = true
-                    }
-                }
-                LumenStudyTool(systemImage: "timer", hue: .green, title: Text(s: "Study timer"),
-                               detail: Text(verbatim: LumenStudyStrings.tr("Focus, then a break")), id: "study.timer") {
-                    showsTimer = true
+                    .accessibilityIdentifier("study.practice")
                 }
             }
             let stats = Group {
@@ -640,6 +629,28 @@ struct StudyScreen: View {
                 HStack(alignment: .top, spacing: Tokens.Spacing.s4) { stats }
             } else {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) { stats }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 200 : 150), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
+                if let service = cardsService {
+                    LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
+                                   detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
+                        openCardsFromNote(service, model)
+                    }
+                }
+                LumenStudyTool(systemImage: "lasso", hue: .orange, title: Text(s: "From handwriting"),
+                               detail: Text(verbatim: LumenStudyStrings.tr("Lasso a question and its answer")), id: "study.makeCards") {
+                    makeCards()
+                }
+                if !model.overview.decks.isEmpty {
+                    LumenStudyTool(systemImage: "questionmark.square", hue: .blue, title: Text(s: "Quiz"),
+                                   detail: Text(verbatim: LumenStudyStrings.tr("Choice, true or false, typed, match")), id: "study.quiz") {
+                        settingUpQuiz = true
+                    }
+                }
+                LumenStudyTool(systemImage: "timer", hue: .green, title: Text(s: "Study timer"),
+                               detail: Text(verbatim: LumenStudyStrings.tr("Focus, then a break")), id: "study.timer") {
+                    showsTimer = true
+                }
             }
             lumenDecks(model)
         }

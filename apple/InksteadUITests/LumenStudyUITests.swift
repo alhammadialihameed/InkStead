@@ -35,15 +35,31 @@ final class LumenStudyUITests: XCTestCase {
     }
 
     @MainActor
+    func testPracticeWhileCardsAreDue() {
+        let app = LumenStudy.open()
+        let practice = app.buttons["study.practice"].firstMatch
+        XCTAssertTrue(practice.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["study.start"].firstMatch.isEnabled)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Study overview"
+        shot.lifetime = .keepAlways
+        add(shot)
+        practice.tap()
+        XCTAssertTrue(app.buttons["study.flip"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testTheToolsAndStatistics() throws {
         let app = LumenStudy.open()
         let timer = app.descendants(matching: .any)["study.timer"].firstMatch
         XCTAssertTrue(timer.waitForExistence(timeout: 10), "no Study timer tool")
+        LumenStudy.scroll(app, to: timer)
         timer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["timer.panel"].firstMatch.waitForExistence(timeout: 5), "the timer panel did not open")
         let done = app.buttons["timer.panel.done"].firstMatch
         if done.waitForExistence(timeout: 2) { done.tap() } else { app.swipeDown(velocity: .fast) }
         let statistics = app.descendants(matching: .any)["study.statistics"].firstMatch
+        if !statistics.isHittable { app.swipeDown(velocity: .fast) }
         LumenStudy.scroll(app, to: statistics)
         statistics.tap()
         XCTAssertTrue(app.buttons["study.tab.statistics"].firstMatch.waitForExistence(timeout: 5))
