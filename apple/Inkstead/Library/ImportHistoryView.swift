@@ -144,6 +144,7 @@ private struct PastImportReport: View {
                         InkButton(variant: .danger, role: .destructive) { Task { await perform(.confirm) } } label: {
                             Text(verbatim: Words.tr("Move to Trash"))
                         }
+                        .disabled(preview.moved == 0)
                         .accessibilityIdentifier("import.history.confirm")
                         InkButton(Words.tr("Cancel"), variant: .secondary) { self.preview = nil }
                     } else {
@@ -269,6 +270,7 @@ private struct PastImportReport: View {
         if action != .read {
             guard let report, ImportHistoryPage.allowsUndo(report.run.state), result == nil,
                   (action == .confirm) == (preview != nil) else { return }
+            if action == .confirm, preview?.moved == 0 { return }
         }
         busy = true
         failure = nil

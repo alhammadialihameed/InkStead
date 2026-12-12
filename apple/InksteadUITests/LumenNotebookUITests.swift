@@ -102,6 +102,29 @@ final class LumenNotebookUITests: XCTestCase {
         XCTAssertEqual(tray.frame, docked, "the tray didn't go back to the right edge")
     }
 
+    @MainActor
+    func testPortraitInspectorKeepsTheRailOutsideThePage() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only iPad floats the inspector above the page")
+        let (app, canvas) = LumenNotebook.open()
+        XCUIDevice.shared.orientation = .portrait
+        Thread.sleep(forTimeInterval: 1.5)
+        LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        let saved = tray.frame
+        let page = canvas.frame
+        XCTAssertGreaterThan(saved.midX, page.midX)
+        app.buttons["editor.inspector"].firstMatch.tap()
+        let close = app.buttons["inspector.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThanOrEqual(tray.frame.maxX, canvas.frame.minX + 1)
+        XCTAssertEqual(canvas.frame.size, page.size)
+        close.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(tray.frame, saved)
+        XCTAssertEqual(canvas.frame, page)
+    }
+
     /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
     @MainActor
     func testPenCardAndInspectorOpen() {
@@ -262,7 +285,7 @@ final class LumenNotebookShotsUITests: XCTestCase {
             try capture(name, app)
         }
         // iPad: the inspector open with the tray docked on its side (the right; in Arabic the trailing panel is on
-        // the left), drawn beside the panel.
+        // the left). The rail temporarily uses the free edge without shrinking the page.
         if pad {
             if language == "ar" { LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 0, dy: 0.5))) }
             let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
@@ -273,7 +296,13 @@ final class LumenNotebookShotsUITests: XCTestCase {
             _ = app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5)
             Thread.sleep(forTimeInterval: 1)
             XCTAssertEqual(counter.label, page)
-            XCTAssertEqual(canvas.frame, frame, "The portrait inspector must float above the page")
+            XCTAssertEqual(canvas.frame.size, frame.size, "The portrait inspector must float above the page")
+            let rail = app.otherElements["lumen.tray"].firstMatch.frame
+            if language == "ar" {
+                XCTAssertGreaterThanOrEqual(rail.minX, canvas.frame.maxX - 1)
+            } else {
+                XCTAssertLessThanOrEqual(rail.maxX, canvas.frame.minX + 1)
+            }
             try capture("inspector", app)
             app.buttons["inspector.close"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 0.8)
