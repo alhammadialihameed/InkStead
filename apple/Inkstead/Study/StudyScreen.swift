@@ -18,6 +18,7 @@ final class StudyModel {
     private(set) var phases: [String: String] = [:]
     private(set) var stats = StudyStatsInfo()
     private(set) var loaded = false
+    private(set) var canPractice = false
     var errorMessage: String?
 
     init(library: LibraryBackend) {
@@ -27,7 +28,7 @@ final class StudyModel {
     func load() async {
         guard let study = library.study else { return }
         let now = Date().studyMs
-        let result = await Task.detached { () -> (StudyOverviewInfo, StudyQueueInfo, StudyStatsInfo, [String: FlashcardEntry], [String: String])? in
+        let result = await Task.detached { () -> (StudyOverviewInfo, StudyQueueInfo, StudyStatsInfo, [String: FlashcardEntry], [String: String], Bool)? in
             guard let overview = try? study.studyOverview(nowMs: now) else { return nil }
             let queue = (try? study.studyQueue(deck: "", extraNew: 0, nowMs: now)) ?? StudyQueueInfo()
             let stats = (try? study.studyStats(deck: "", days: 7, nowMs: now)) ?? StudyStatsInfo()
@@ -43,9 +44,12 @@ final class StudyModel {
             for card in queue.cards.prefix(5) {
                 phases[card.id] = (try? study.studyCardState(card: card.id, nowMs: now))?.phase
             }
-            return (overview, queue, stats, samples, phases)
+            // The core can have due cards but no practice cards yet, for example in a new deck.
+            let canPractice = (try? study.studyPractice(deck: "", count: 1, nowMs: now))?.isEmpty == false
+            return (overview, queue, stats, samples, phases, canPractice)
         }.value
-        if let (overview, queue, stats, samples, phases) = result {
+        if let (overview, queue, stats, samples, phases, canPractice) = result {
+            self.canPractice = canPractice
             self.phases = phases
             self.overview = overview
             self.upNext = Array(queue.cards.prefix(5))
@@ -606,6 +610,7 @@ struct StudyScreen: View {
                     } label: {
                         SLabel("Practice", systemImage: "arrow.clockwise")
                     }
+                    .disabled(!model.canPractice)
                     .accessibilityIdentifier("study.practice")
                 }
             }

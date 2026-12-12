@@ -39,7 +39,22 @@ final class LumenStudyUITests: XCTestCase {
         let app = LumenStudy.open()
         let practice = app.buttons["study.practice"].firstMatch
         XCTAssertTrue(practice.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["study.start"].firstMatch.isEnabled)
+        let start = app.buttons["study.start"].firstMatch
+        XCTAssertTrue(start.isEnabled)
+        // The sample library starts with new cards only. Review one so the core
+        // has a practice card, leaving the other cards due.
+        XCTAssertFalse(practice.isEnabled)
+        start.tap()
+        let flip = app.buttons["study.flip"].firstMatch
+        XCTAssertTrue(flip.waitForExistence(timeout: 10))
+        flip.tap()
+        let good = app.buttons["study.rate.3"].firstMatch
+        XCTAssertTrue(good.waitForExistence(timeout: 5))
+        good.tap()
+        XCTAssertTrue(flip.waitForExistence(timeout: 10))
+        LumenStudy.closeSession(app)
+        XCTAssertTrue(practice.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertTrue(start.isEnabled)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Study overview"
         shot.lifetime = .keepAlways
@@ -52,8 +67,9 @@ final class LumenStudyUITests: XCTestCase {
     func testTheToolsAndStatistics() throws {
         let app = LumenStudy.open()
         let timer = app.descendants(matching: .any)["study.timer"].firstMatch
-        XCTAssertTrue(timer.waitForExistence(timeout: 10), "no Study timer tool")
+        // The lazy grid creates the timer only after it scrolls into view on a phone.
         LumenStudy.scroll(app, to: timer)
+        XCTAssertTrue(timer.waitForExistence(timeout: 10), "no Study timer tool")
         timer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["timer.panel"].firstMatch.waitForExistence(timeout: 5), "the timer panel did not open")
         let done = app.buttons["timer.panel.done"].firstMatch
