@@ -13,17 +13,18 @@ struct LumenAnnotatedPages<Content: View>: View {
     private struct Request: Equatable {
         let reader: ObjectIdentifier
         let revision: Int
+        let unlocked: Bool?
     }
 
     private var request: Request? {
         guard active, AppLockController.shared.allowsSensitiveUI,
               store == nil || store?.backend === model.library else { return nil }
-        return Request(reader: ObjectIdentifier(model), revision: model.annotationRevision)
+        return Request(reader: ObjectIdentifier(model), revision: model.annotationRevision, unlocked: store?.encryption.isUnlocked)
     }
 
     var body: some View {
         let key = request
-        Group {
+        ZStack {
             if !active {
                 content([])
             } else if let key, let result, result.0 == key {

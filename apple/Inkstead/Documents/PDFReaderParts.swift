@@ -21,8 +21,6 @@ struct PDFPageStrip: View {
     private var grid: Bool { lumen && !horizontal }
     private var tileWidth: CGFloat { horizontal ? 44 : grid ? 94 : 64 }
 
-
-
     @Environment(\.inkColors) private var colors
 
     var body: some View {

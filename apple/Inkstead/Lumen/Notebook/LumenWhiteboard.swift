@@ -255,11 +255,13 @@ struct LumenBoardExport: View {
         .onChange(of: options) { file = nil; failure = nil }
         .onChange(of: available) { if !available { dismiss() } }
         .onChange(of: model.currentPage?.id) { dismiss() }
+        .onChange(of: store?.encryption.isUnlocked) { dismiss() }
     }
 
     private func export() async {
         defer { making = false }
         guard available, let page = model.currentPage?.id else { return }
+        let unlocked = store?.encryption.isUnlocked
         let book = UncheckedSendable(model.notebook)
         let viewport = model.viewport
         let name = model.title.replacingOccurrences(of: "/", with: "-")
@@ -277,10 +279,10 @@ struct LumenBoardExport: View {
                 throw CocoaError(.featureUnsupported)
                 #endif
             }.value
-            guard !Task.isCancelled, available, model.currentPage?.id == page else { return }
+            guard !Task.isCancelled, available, model.currentPage?.id == page, unlocked == store?.encryption.isUnlocked else { return }
             file = url
         } catch {
-            guard !Task.isCancelled, available, model.currentPage?.id == page else { return }
+            guard !Task.isCancelled, available, model.currentPage?.id == page, unlocked == store?.encryption.isUnlocked else { return }
             failure = error.userMessage
         }
     }
