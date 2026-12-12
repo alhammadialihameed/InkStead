@@ -367,6 +367,7 @@ private fun TasksContent(
             val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
             TaskShortcuts(
                 TaskViews.saved, TaskViews.counts, todo, calendar,
+                viewIcon = TaskViews::iconRes,
                 onView = { TaskViews.current = it },
                 onTodo = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, todo)) },
                 onCalendar = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.CALENDAR, calendar)) },

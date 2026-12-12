@@ -326,6 +326,7 @@ internal fun TaskShortcuts(
     counts: Map<String, Int>,
     todo: String,
     calendar: String,
+    viewIcon: (String) -> Int,
     onView: (String) -> Unit,
     onTodo: () -> Unit,
     onCalendar: () -> Unit,
@@ -349,7 +350,7 @@ internal fun TaskShortcuts(
         LumenCard(Modifier.fillMaxWidth()) {
             Column {
                 views.take(3).forEach { view ->
-                    Shortcut(view.name, org.inkstead.app.tasks.TaskViews.iconRes(view.icon), "taskShortcutView", counts[view.name]) {
+                    Shortcut(view.name, viewIcon(view.icon), "taskShortcutView", counts[view.name]) {
                         onView(view.name)
                     }
                 }
