@@ -43,7 +43,7 @@ final class LumenTodayUITests: XCTestCase {
             XCTAssertLessThanOrEqual(day.maxX, next.minX, "weekday targets overlap")
             XCTAssertGreaterThanOrEqual(day.width, 44)
         }
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = (UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone") + "-light-en-Today-large"
         shot.lifetime = .keepAlways
         add(shot)
@@ -57,7 +57,7 @@ final class LumenTodayUITests: XCTestCase {
         let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch
         XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 20))
         func capture(_ name: String) {
-            let shot = XCTAttachment(screenshot: app.screenshot())
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name
             shot.lifetime = .keepAlways
             add(shot)
