@@ -488,7 +488,7 @@ private fun LumenRailFrame(
                     InkIconButton(
                         painterResource(R.drawable.ic_menu),
                         stringResource(R.string.lumen_shell_open_drawer),
-                        expand ?: { scope.launch { drawer.open() } },
+                        { if (expand != null) expand() else scope.launch { drawer.open() } },
                         modifier = Modifier.testTag("openDrawer"),
                         tint = ink.onSurface,
                     )
