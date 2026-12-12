@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// Lumen Today (`-lumen.today` with the Lumen shell, Debug builds), on an iPad (landscape) and an iPhone: the date as
+/// over-line once, the hero card, and a task ticked off with the count rolling down and Undo bringing it back. The
+/// sample tasks dated today come from `-demo.today`.
+final class LumenTodayUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    func testTodayShowsTheDateOnceAndTheHeroCard() {
+        let app = launchToday()
+        // The over-line: on iPad in the page (its identifier), on iPhone in the bar's large title, where the bar keeps
+        // only the text; found there by the weekday it starts with.
+        let weekday = Date.now.formatted(.dateTime.weekday(.wide))
+        let overline = app.descendants(matching: .any)["lumen.overline"].firstMatch
+        let inBar = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", weekday)).firstMatch
+        XCTAssertTrue(overline.waitForExistence(timeout: 5) || inBar.waitForExistence(timeout: 5), "no over-line with the date")
+        // The old Today's own date line ("Friday, December 11") is gone: the over-line replaces it.
+        let classicDate = Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        XCTAssertFalse(app.staticTexts[classicDate].exists, "the date shows twice")
+        XCTAssertTrue(app.descendants(matching: .any)["lumen.today.hero"].firstMatch.waitForExistence(timeout: 5),
+                      "no hero card")
+    }
+
+    @MainActor
+    func testTickingATaskOffCountsDownAndUndoBringsItBack() {
+        let app = launchToday()
+        let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 10), "no task count")
+        // The sample note is indexed after launch; Today reloads when the library changes.
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 20), "the two sample tasks for today: \(count.label)")
+        let check = app.descendants(matching: .any)["lumen.today.check"].firstMatch
+        scrollTo(check, in: app)
+        check.tap()
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "1", timeout: 5), "the count did not roll down: \(count.label)")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo in the toast")
+        undo.tap()
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 10), "Undo did not bring the task back: \(count.label)")
+    }
+
+    @MainActor
+    private func launchToday() -> XCUIApplication {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        if pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh() + ["-demo.seed", "-demo.today", "-lumen.shell", "-lumen.today"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if pad {
+            let row = app.buttons["sidebar.today"].firstMatch
+            if !row.waitForExistence(timeout: 10) { LibraryTestSteps.showSidebar(app) }
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "no Today in the sidebar")
+            row.tap()
+        } else {
+            let tab = app.tabBars.buttons.element(boundBy: 0)
+            XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab bar")
+            tab.tap()
+        }
+        // The hero card is the Lumen Today's own (a container's identifier would hide those of the rows inside it).
+        XCTAssertTrue(app.descendants(matching: .any)["lumen.today.hero"].firstMatch.waitForExistence(timeout: 10),
+                      "the Lumen Today did not show")
+        return app
+    }
+
+    @MainActor
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        _ = element.waitForExistence(timeout: 5)
+        for _ in 0..<6 where !(element.exists && element.isHittable) {
+            app.swipeUp(velocity: .slow)
+            _ = element.waitForExistence(timeout: 1)
+        }
+    }
+}
