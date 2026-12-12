@@ -24,25 +24,25 @@
         }
       }
     },
-    "Every Lumen area is on for this start (-lumen.all)." : {
+    "Every design area is on for this start (-lumen.all). Extra places follows its own switch." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل أقسام Lumen مفعّلة في هذا التشغيل (‎-lumen.all)."
+            "value" : "كل أقسام التصميم مفعّلة في هذا التشغيل (‎-lumen.all). الأماكن الإضافية تتبع مفتاحها الخاص."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every Lumen area is on for this start (-lumen.all)."
+            "value" : "Every design area is on for this start (-lumen.all). Extra places follows its own switch."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elk Lumen-onderdeel staat aan voor deze start (-lumen.all)."
+            "value" : "Elk ontwerponderdeel staat aan voor deze start (-lumen.all). Extra plekken volgen hun eigen schakelaar."
           }
         }
       }

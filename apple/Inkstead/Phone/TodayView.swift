@@ -7,6 +7,18 @@ import SwiftUI
 /// once Study and Tasks exist). "Nothing for today yet" only shows when
 /// nothing was touched today.
 struct TodayView: View {
+    var body: some View {
+        // The Lumen Today behind its flag (Lumen/Today); the screen below otherwise, unchanged.
+        if LumenFlags.shared.today {
+            LumenTodayView()
+        } else {
+            ClassicTodayView()
+        }
+    }
+}
+
+/// Today before the Lumen design.
+struct ClassicTodayView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var items: [LibraryEntry] = []

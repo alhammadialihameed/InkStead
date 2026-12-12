@@ -233,8 +233,9 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
     var dragX by remember { mutableStateOf(0f) }
     // A pen's name has room at every text size: the pens grow with the font (M3 accessibility), all alike, so a
     // dragged pen still moves one width per slot.
-    // Wide enough for "fountain pen", the longest line of the default names.
-    val presetWidth = 88.dp * density.fontScale.coerceIn(1f, 2f)
+    // Wide enough for "fountain pen", the longest line of the default names; narrow enough that on a phone the
+    // fourth pen shows its start, so the row reads as one that scrolls.
+    val presetWidth = 80.dp * density.fontScale.coerceIn(1f, 2f)
     val stepPx = with(density) { (presetWidth + 8.dp).toPx() }
     val earlier = stringResource(R.string.move_earlier)
     val later = stringResource(R.string.move_later)
@@ -301,7 +302,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                             minLines = 2,
                             maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 4.dp).testTag("presetName-$index"),
+                            modifier = Modifier.padding(horizontal = 2.dp).testTag("presetName-$index"),
                         )
                     }
                 }

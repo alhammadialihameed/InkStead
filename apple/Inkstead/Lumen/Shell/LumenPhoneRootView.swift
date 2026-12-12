@@ -119,9 +119,9 @@ struct LumenPhoneRootView: View {
         switch item {
         case .today:
             LumenPlaceStack(navigator: todayNavigator) {
+                // The Lumen Today sets its own title and over-line; the old Today gets them here.
                 TodayView()
-                    .lumenLargeTitle(item.title, overline: Date.now.formatted(
-                        .dateTime.weekday(.wide).day().month(.wide).locale(AppSettings.shared.locale)))
+                    .modifier(ShellTodayTitle(title: item.title))
                     .toolbar { settingsItem }
             }
         case .notes:
@@ -142,6 +142,19 @@ struct LumenPhoneRootView: View {
             NavigationStack { KnowledgePlaceScreen(place: KnowledgePlace.tasks).toolbar { settingsItem } }
         case .voice:
             NavigationStack { VoiceNotesScreen().toolbar { settingsItem } }
+        }
+    }
+}
+
+/// The shell's large title with the date over-line for the old Today; nothing for the Lumen Today, which has its own.
+private struct ShellTodayTitle: ViewModifier {
+    let title: String
+
+    func body(content: Content) -> some View {
+        if LumenFlags.shared.today {
+            content
+        } else {
+            content.lumenLargeTitle(title, overline: LumenTodayView.overline())
         }
     }
 }

@@ -42,8 +42,10 @@ import org.inkstead.app.library.TextEdit
 
 /**
  * The block group of the formatting bar (flow 3): callout, code block, math and table, then the
- * handwriting block, and the task's date and reminder while the cursor is on a task.
+ * handwriting block, and the task's date and reminder while the cursor is on a task. With [tiles]
+ * (the Lumen phone's More sheet) each is a named tile in a wrapping row, without the rules.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RichFormatButtons(
     env: BlockEnv?,
@@ -51,35 +53,45 @@ fun RichFormatButtons(
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTaskDate: (() -> Unit)?,
     onImage: (() -> Unit)? = null,
+    tiles: Boolean = false,
 ) {
     var callouts by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BarDivider()
+    val button: @Composable (Int, String, String, () -> Unit) -> Unit = { icon, label, tag, onClick ->
+        if (tiles) org.inkstead.app.lumen.markdown.LumenSheetAction(icon, label, tag, onClick) else RichButton(icon, label, tag, onClick = onClick)
+    }
+    val rule: @Composable () -> Unit = { if (!tiles) BarDivider() }
+    val buttons: @Composable () -> Unit = {
+        rule()
         Box {
-            RichButton(R.drawable.ic_info, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
+            button(R.drawable.ic_info, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
             CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type, folded ->
                 onAction { BlockInsert.callout(it, type, folded) }
             }
         }
-        RichButton(R.drawable.ic_code, stringResource(R.string.kb_insert_code), "insertCode") { onAction { BlockInsert.code(it, "") } }
-        RichButton(R.drawable.ic_kb_math, stringResource(R.string.format_math), "insertMath") { onAction(BlockInsert::math) }
-        RichButton(R.drawable.ic_kb_table, stringResource(R.string.cv_insert_table), "insertTable") { onAction(BlockInsert::table) }
+        button(R.drawable.ic_code, stringResource(R.string.kb_insert_code), "insertCode") { onAction { BlockInsert.code(it, "") } }
+        button(R.drawable.ic_kb_math, stringResource(R.string.format_math), "insertMath") { onAction(BlockInsert::math) }
+        button(R.drawable.ic_kb_table, stringResource(R.string.cv_insert_table), "insertTable") { onAction(BlockInsert::table) }
         InkBlockHost.create?.let { create ->
-            BarDivider()
-            RichButton(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_label), "insertInk") {
+            rule()
+            button(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_label), "insertInk") {
                 val embed = runCatching { create(notePath) }.getOrNull()
                 if (embed != null) onAction { BlockInsert.inkBlock(it, embed) }
             }
         }
         // Flow 3: an image from the photo picker, copied next to the note and embedded.
         if (onImage != null) {
-            if (InkBlockHost.create == null) BarDivider()
-            RichButton(R.drawable.ic_image, stringResource(R.string.f3_insert_image), "insertImage", onClick = onImage)
+            if (InkBlockHost.create == null) rule()
+            button(R.drawable.ic_image, stringResource(R.string.f3_insert_image), "insertImage", onImage)
         }
         if (onTaskDate != null) {
-            BarDivider()
-            RichButton(R.drawable.ic_kb_clock, stringResource(R.string.kb_task_date), "taskDate", onClick = onTaskDate)
+            rule()
+            button(R.drawable.ic_kb_clock, stringResource(R.string.kb_task_date), "taskDate", onTaskDate)
         }
+    }
+    if (tiles) {
+        androidx.compose.foundation.layout.FlowRow { buttons() }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) { buttons() }
     }
 }
 
