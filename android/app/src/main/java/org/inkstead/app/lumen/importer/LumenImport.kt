@@ -2,6 +2,13 @@
 
 package org.inkstead.app.lumen.importer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import org.inkstead.app.design.LocalEink
+import org.inkstead.inkdesign.LumenSettingsTileLook
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,7 +76,7 @@ private fun SourceTile(app: ImportApp) {
     val (icon, hue) = when (app) {
         ImportApp.Goodnotes -> R.drawable.ic_note to LumenTileHue.Cobalt
         ImportApp.Notability -> R.drawable.ic_notebook to LumenTileHue.Orange
-        ImportApp.OneNote -> R.drawable.ic_notebook to LumenTileHue.Purple
+        ImportApp.OneNote -> R.drawable.ic_book to LumenTileHue.Purple
         ImportApp.Noteful, ImportApp.StarNote -> R.drawable.ic_pdf to LumenTileHue.Red
         ImportApp.Obsidian -> R.drawable.ic_folder to LumenTileHue.Purple
         ImportApp.Evernote -> R.drawable.ic_note to LumenTileHue.Green
@@ -77,14 +84,27 @@ private fun SourceTile(app: ImportApp) {
         ImportApp.Other -> R.drawable.ic_file to LumenTileHue.Blue
         ImportApp.Inkstead -> R.drawable.ic_import to LumenTileHue.Teal
     }
-    LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp))
+    if (LumenSettingsTileLook.isPlain(LocalInkColors.current, LocalEink.current)) {
+        LumenSettingsTile(painterResource(icon), hue, Modifier.size(44.dp))
+    } else {
+        val fill = when (app) {
+            ImportApp.OneNote -> Color(0xFF7719AA)
+            ImportApp.Obsidian -> Color(0xFF6A4BD8)
+            else -> hue.fill
+        }
+        Box(Modifier.size(44.dp).background(fill, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Color.White)
+        }
+    }
 }
+
+internal fun importColumns(widthDp: Float, fontScale: Float): Int =
+    ((widthDp + 12) / (144 * fontScale.coerceAtLeast(1f) + 12)).toInt().coerceIn(1, if (widthDp >= 520) 3 else 2)
 
 @Composable
 internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val columns = (maxWidth / (144.dp * scale)).toInt().coerceIn(1, 3)
+        val columns = importColumns(maxWidth.value, LocalDensity.current.fontScale)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             apps.chunked(columns).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -92,12 +112,18 @@ internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> 
                         Column(
                             Modifier.weight(1f).fillMaxHeight().lumenCard()
                                 .clickable(role = Role.Button) { onChoose(app) }
-                                .testTag("importApp-${app.name}").padding(Spacing.s3),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                                .testTag("importApp-${app.name}").padding(Spacing.s4),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             SourceTile(app)
                             Text(app.name(), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(app.what), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+                            val description = when (app) {
+                                ImportApp.OneNote -> R.string.imp_accepts_onenote
+                                ImportApp.Goodnotes -> R.string.imp_accepts_goodnotes
+                                ImportApp.Inkstead -> R.string.imp_accepts_inkstead
+                                else -> app.what
+                            }
+                            Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

@@ -13,6 +13,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenImportTest {
+    @Test fun gridLeavesRoomForReadableSourceNames() {
+        assertEquals(2, importColumns(328f, 1f))
+        assertEquals(3, importColumns(736f, 1f))
+        assertEquals(1, importColumns(328f, 2f))
+        assertEquals(2, importColumns(736f, 2f))
+    }
+
     @Test fun pdfConversionReportsTheSpecificLimitWithoutExposingNativeErrors() {
         assertEquals(R.string.lumen_import_pdf_restricted, pdfImportMessage("detail=invalid argument: PDF does not allow copying"))
         assertEquals(R.string.lumen_import_pdf_large, pdfImportMessage("detail=invalid argument: PDF backgrounds exceed 128 MiB"))

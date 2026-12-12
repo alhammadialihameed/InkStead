@@ -15,6 +15,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -73,6 +78,36 @@ private fun sourceName(source: String): String {
 private fun timestamp(ms: Long): String {
     val locale = LocalResources.current.configuration.locales[0]
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).format(Date(ms))
+}
+
+@Composable
+internal fun EarlierImports(history: ImportHistory) {
+    val recent = produceState(emptyList<HistoryRun>(), history) { value = history.recent() }
+    val ink = LocalInkColors.current
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = history::open).testTag("importHistory")) {
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ih_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = ink.onSurfaceMuted)
+        }
+        if (recent.value.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().lumenCard()) {
+                recent.value.forEach { run ->
+                    Row(
+                        Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_import), null, tint = ink.accent)
+                        Column {
+                            Text(sourceName(run.source), style = MaterialTheme.typography.titleMedium)
+                            Text(timestamp(run.startedMs) + " · " + stringResource(historyState(run.state)),
+                                style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

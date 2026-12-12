@@ -108,6 +108,9 @@ class LumenImportSheetTest {
     fun sourcesOptionsAndPartialResult() {
         show(true)
         node("lumenImport").assertIsDisplayed()
+        node("importApp-Goodnotes").assertIsDisplayed()
+        check(node("importHistory").fetchSemanticsNode().positionInRoot.y >
+            node("importApp-Other").fetchSemanticsNode().positionInRoot.y)
         holdForReview()
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertIsDisplayed()
