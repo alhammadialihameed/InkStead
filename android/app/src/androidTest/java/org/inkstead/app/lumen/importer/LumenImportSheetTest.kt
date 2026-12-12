@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -129,9 +130,18 @@ class LumenImportSheetTest {
         compose.runOnIdle { flow.onPicked(files, tree = false) }
         compose.waitUntil(10_000) { flow.picked != null }
         node("importPicked").assertExists()
-        node("importStart").performScrollTo().performClick()
-        compose.waitUntil(15_000) { flow.outcome != null }
+        node("importStart").performScrollTo()
+        node("importStart").assertIsEnabled().assertIsDisplayed()
+        val start = android.os.SystemClock.elapsedRealtime()
+        node("importStart").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null || !flow.open }
+        checkNotNull(flow.outcome) { "Import closed without a result at ${flow.step}" }
+        val imported = android.os.SystemClock.elapsedRealtime()
         node("lumenImportResult").assertIsDisplayed()
+        val visible = android.os.SystemClock.elapsedRealtime()
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("importMs", "partial ${imported - start} ${visible - imported}")
+        })
         assertEquals(1, flow.outcome?.count)
         assertEquals(listOf("Missing.md"), flow.outcome?.failed)
         compose.onNodeWithText("Missing.md").assertExists()

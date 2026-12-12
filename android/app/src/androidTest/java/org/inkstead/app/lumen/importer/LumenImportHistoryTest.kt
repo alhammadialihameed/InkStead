@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -164,7 +165,17 @@ class LumenImportHistoryTest {
         val notebook = node("importPdfNotebook").fetchSemanticsNode().boundsInRoot
         assertTrue(read.bottom < notebook.top)
         shot(variant, "pdf-choice")
+        node("importPdfNotebook").assertIsEnabled().assertIsDisplayed()
+        val start = android.os.SystemClock.elapsedRealtime()
         node("importPdfNotebook").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null || !flow.open }
+        checkNotNull(flow.outcome) { "Import closed without a result at ${flow.step}" }
+        val imported = android.os.SystemClock.elapsedRealtime()
+        node("lumenImportResult").assertIsDisplayed()
+        val visible = android.os.SystemClock.elapsedRealtime()
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("importMs", "pdf ${imported - start} ${visible - imported}")
+        })
         click("reportMore")
         assertEquals(1, repository.library.listFolder("", SortOrder.Default).size)
         click("importHistory")

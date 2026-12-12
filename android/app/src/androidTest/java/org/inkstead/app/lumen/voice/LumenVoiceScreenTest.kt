@@ -82,6 +82,33 @@ class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         }
     }
 
+    private fun addRecording(speech: SpeechLibrary, inbox: String) {
+        // The same ADTS fixture as the core speech tests. No microphone or model required.
+        val start = speech.startVoiceNote(inbox)
+        instrumentation.context.assets.open("voice/tone.aac").use { input ->
+            File(start.chunkPath).outputStream().use { input.copyTo(it) }
+        }
+        checkNotNull(speech.finishVoiceNote())
+    }
+
+    @Test fun anOpenBrowserPicksUpANewRecording() {
+        val repo = library.repository
+        val speech = checkNotNull(SpeechBridge.support?.library(repo.library))
+        val inbox = speech.voiceInbox()
+        show { VoiceNotesScreen(repo) {} }
+        val empty = instrumentation.targetContext.getString(org.inkstead.app.R.string.recording_empty)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(empty).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(empty).assertIsDisplayed()
+        // Finish a real recording after the initial empty query. Only the normal core
+        // notifications can refresh this still-mounted screen.
+        addRecording(speech, inbox)
+        compose.waitForTag("voiceRecording", 15_000)
+        compose.onNodeWithTag("voiceRecording").assertIsDisplayed()
+        compose.onNodeWithText(empty).assertDoesNotExist()
+        compose.onNodeWithTag("voiceRecording").performClick()
+        compose.waitForTag("voicePlay")
+    }
+
     private fun notes(enabled: Boolean) {
         val repository = library.repository
         val speech = requireNotNull(SpeechBridge.support?.library(repository.library))
@@ -90,12 +117,7 @@ class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         speech.addVoiceText(meeting.path, if (arabic) "أحضر دفتر المختبر." else "Bring the lab notebook.")
         speech.createVoiceConversation(if (arabic) "مشروع التخرج" else "Thesis")
         speech.addVoiceText(inbox, if (arabic) "مراجعة نتائج التجربة يوم الخميس." else "Review the results on Thursday.")
-        // The same ADTS fixture as the core speech tests. No microphone or model required.
-        val start = speech.startVoiceNote(inbox)
-        instrumentation.context.assets.open("voice/tone.aac").use { input ->
-            File(start.chunkPath).outputStream().use { input.copyTo(it) }
-        }
-        checkNotNull(speech.finishVoiceNote())
+        addRecording(speech, inbox)
         show(enabled) { VoiceNotesScreen(repository) {} }
         if (enabled) {
             compose.waitForTag("voiceBrowser")
