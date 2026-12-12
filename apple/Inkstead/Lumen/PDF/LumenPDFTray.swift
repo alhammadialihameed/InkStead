@@ -15,6 +15,11 @@ struct LumenPDFTrayLayer: View {
     let isCompact: Bool
     /// The open inspector panel on the screen (iPad), which the tray is drawn clear of; nil when it is closed.
     var inspector: CGRect?
+    var floatingInspector = false
+
+    private var visibleDock: LumenTrayDock {
+        LumenTrayLayout.visibleDock(tray.dock, floatingInspector: floatingInspector, direction: appDirection)
+    }
 
     @Environment(\.layoutDirection) private var appDirection
     @Environment(\.inkColors) private var colors
@@ -54,6 +59,11 @@ struct LumenPDFTrayLayer: View {
     /// How far the tray is drawn sideways to stay clear of the open inspector: from its dock's place, so a drag
     /// doesn't change it.
     private func clearing(_ frame: CGRect, area: CGSize) -> CGFloat {
+        if visibleDock != tray.dock {
+            let from = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)
+            let to = LumenTrayLayout.centre(of: visibleDock, area: area, tray: tray.traySize, margin: margin)
+            return to.x - from.x
+        }
         guard let inspector, !isCompact else { return 0 }
         let covered = inspector.offsetBy(dx: -frame.minX, dy: -frame.minY)
         let docked = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)

@@ -19,7 +19,6 @@ struct ImportSheet: View {
     @State private var query = ""
     @State private var showSearch = false
     @State private var appleNotes = false
-    @State private var pastReport: ImportHistory.Report?
     @State private var gridWidth: CGFloat = 0
     @State private var picking = false
     @State private var fileChoice = ImportFileChoice.export
@@ -91,24 +90,6 @@ struct ImportSheet: View {
         .background(colors.surfaceRaised)
         .frame(minWidth: 0, idealWidth: 640, maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
         .modifier(ImportPresentation())
-        .sheet(item: $pastReport) { report in
-            NavigationStack {
-                ScrollView {
-                    Text(verbatim: report.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .textSelection(.enabled)
-                }
-                .navigationTitle(Text("Import report"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        InkBarButton("Done") { pastReport = nil }
-                    }
-                }
-            }
-            .inkThemed()
-        }
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
             isPresented: $picking,
@@ -270,27 +251,12 @@ struct ImportSheet: View {
     }
 
     @ViewBuilder private var earlierImports: some View {
-        if query.isEmpty, let backend = store.backend {
-            let reports = ImportHistory.session(for: backend).reports
-            if !reports.isEmpty {
-                Text(verbatim: LumenImportStrings.tr("Earlier imports"))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(reports) { report in
-                    InkTapArea { pastReport = report } label: {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: report.title).font(.body.weight(.medium))
-                            Text(verbatim: report.date.formatted(.dateTime.day().month().year().hour().minute()
-                                .locale(AppSettings.shared.locale)))
-                                .font(.footnote)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                    }
-                    .accessibilityIdentifier("import.history.report")
-                }
-            }
+        #if canImport(InksteadCore)
+        if query.isEmpty, let backend = store.backend as? CoreLibraryBackend {
+            ImportHistoryView(library: backend.library)
+                .id(ObjectIdentifier(backend))
         }
+        #endif
     }
 
     /// The tiles and the mark beside the words where there is room (iPad),
@@ -510,6 +476,18 @@ struct ImportSheet: View {
     }
 
     private func pickFiles(_ choice: ImportFileChoice = .export) {
+        #if DEBUG
+        // Supply a local document in place of the system picker. The regular importer handles it.
+        if LumenImport.isOn, TestSwitches.has("-import.localDocument") {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Field journal.md")
+            do {
+                try "# Field journal".write(to: url, atomically: true, encoding: .utf8)
+                picked = [url]
+                pickedMeta = Self.meta(for: picked)
+            } catch { assertionFailure("Could not prepare the import document") }
+            return
+        }
+        #endif
         fileChoice = choice
         picking = true
     }
@@ -976,9 +954,9 @@ private struct ImportProgressView: View {
         let columns = typeSize.isAccessibilitySize ? 1 : 3
         if run.app.importer != .folder {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                CountTile(value: run.done, label: unit)
+                ImportCountTile(value: run.done, label: unit)
                 if run.app.importer == .notebooks {
-                    CountTile(value: run.pages, label: L10n.tr("pages as ink"))
+                    ImportCountTile(value: run.pages, label: L10n.tr("pages as ink"))
                 }
             }
         }
@@ -986,7 +964,7 @@ private struct ImportProgressView: View {
 }
 
 /// A number over its label, on the sunken surface.
-private struct CountTile: View {
+struct ImportCountTile: View {
     let value: Int
     let label: String
     var large = false
@@ -1065,7 +1043,7 @@ struct ImportReportView: View {
                             let columns = typeSize.isAccessibilitySize ? 1 : 3
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                 ForEach(summary.tiles) { tile in
-                                    CountTile(value: tile.value, label: tile.label, large: true)
+                                    ImportCountTile(value: tile.value, label: tile.label, large: true)
                                 }
                             }
                             issues

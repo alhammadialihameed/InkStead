@@ -11,43 +11,62 @@ final class LumenImportUITests: XCTestCase {
 
     @MainActor
     func testReopenEarlierImportReport() throws {
-        let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh() + ["-lumen.importer", "-onenote.stub"]
-        UITestLaunch.silenceLogs(app)
-        app.launch()
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-lumen.importer", "-import.localDocument"])
+        func capture(_ name: String) throws {
+            guard let dir = env["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
+        func reveal(_ id: String) -> XCUIElement {
+            let button = app.buttons[id].firstMatch
+            for _ in 0..<7 where !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.isHittable, id)
+            return button
+        }
         if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
             LibraryTestSteps.showSidebar(app)
         }
         LibraryTestSteps.openImport(app)
-        let oneNote = app.buttons["import.app.onenote"].firstMatch
-        XCTAssertTrue(oneNote.waitForExistence(timeout: 5))
-        oneNote.tap()
-        let signIn = app.buttons["import.onenote.signIn"].firstMatch
-        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
-        signIn.tap()
-        let home = app.buttons["import.onenote.notebook.nb-home"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 10))
-        home.tap()
-        let start = app.buttons["import.start"].firstMatch
-        for _ in 0..<4 where !start.isHittable { app.swipeUp() }
-        start.tap()
+        let source = app.buttons["import.app.appleNotes"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        source.tap()
+        reveal("import.choose").tap()
+        reveal("import.start").tap()
         let title = app.staticTexts["report.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20))
-        let headline = title.label
         app.buttons["report.close"].firstMatch.tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
         LibraryTestSteps.openImport(app)
-        XCTAssertTrue(oneNote.waitForExistence(timeout: 5))
-        let report = app.buttons["import.history.report"].firstMatch
-        for _ in 0..<5 where !report.isHittable { app.swipeUp() }
-        XCTAssertTrue(report.isHittable)
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let report = reveal("import.history.report")
+        try capture("history")
         report.tap()
-        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", headline)).firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 5))
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "earlier-import"
-        shot.lifetime = .keepAlways
-        add(shot)
+        XCTAssertTrue(app.buttons["import.history.preview"].firstMatch.waitForExistence(timeout: 10))
+        try capture("earlier-import")
+        reveal("import.history.preview").tap()
+        XCTAssertTrue(app.buttons["import.history.confirm"].firstMatch.waitForExistence(timeout: 10))
+        try capture("undo-preview")
+        reveal("import.history.confirm").tap()
+        XCTAssertTrue(app.buttons["import.history.confirm"].firstMatch.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["import.history.result"].firstMatch.waitForExistence(timeout: 10))
+        try capture("undo-result")
+        app.buttons["import.history.done"].firstMatch.tap()
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["import.history.heading"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["import.history.preview"].firstMatch.exists)
+        try capture("earlier-undo")
+        app.buttons["import.history.done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["import.close"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["import.close"].firstMatch.tap()
+        LumenExtras.openTrash(app)
+        let journal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Field journal")).firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["trash.item"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(journal.waitForExistence(timeout: 5))
     }
 
     @MainActor

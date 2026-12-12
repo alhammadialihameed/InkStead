@@ -118,9 +118,8 @@ final class FirstRunUITests: XCTestCase {
         notNow.tap()
 
         // Settings › Pen and handwriting shows the left hand.
-        let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
+        app.buttons["settings.open"].firstMatch.tap()
         let pen = app.buttons["settings.group.pen"].firstMatch
         // The groups list makes only the rows on screen; on a short window (the open Duo) Pen and handwriting can
         // be below the fold (run 5c), so the list itself is dragged up until it shows.

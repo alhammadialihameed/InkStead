@@ -237,6 +237,26 @@ extension LumenTrayLayout {
                           bottom: room.bottom, trailing: rightToLeft ? room.left : room.right)
     }
 
+    /// When the inspector floats over the trailing edge, reserve the opposite
+    /// margin for the rail. The stored dock still controls dragging and closing.
+    static func visibleInsets(_ insets: EdgeInsets, floatingInspector: Bool) -> EdgeInsets {
+        guard floatingInspector, insets.trailing > 0 else { return insets }
+        return EdgeInsets(top: insets.top, leading: insets.trailing, bottom: insets.bottom, trailing: 0)
+    }
+
+    static func visibleDock(_ dock: LumenTrayDock, floatingInspector: Bool, direction: LayoutDirection) -> LumenTrayDock {
+        guard floatingInspector, dock.isVertical else { return dock }
+        return direction == .rightToLeft ? .right : .left
+    }
+
+    /// A long row cannot clear the panel by moving sideways alone. Let its tools
+    /// scroll in the space beside the panel, leaving the grip outside the scroll view.
+    static func rowLimit(desk: CGRect, inspector: CGRect?, margin: CGFloat) -> CGFloat? {
+        guard let inspector, desk.intersects(inspector) else { return nil }
+        let room = max(inspector.minX - desk.minX, desk.maxX - inspector.maxX)
+        return max(0, room - 2 * margin)
+    }
+
     /// How far the tray moves sideways to stay clear of the inspector at `covered` (page area points, the screen's
     /// way round), so it stays whole beside the panel (board pen.js `penRect`). Only how it is drawn: the kept
     /// position doesn't change. A tray that doesn't reach under the panel stays; one too wide for the room left keeps

@@ -81,7 +81,8 @@ struct RootView: View {
         .background(EyeComfortHost().allowsHitTesting(false))
         // M9: last run's crash, asked about once, in the main window (PLT-14).
         .sheet(isPresented: Binding(
-            get: { window?.id == WorkspaceState.mainWindow && CrashCenter.shared.promptDue },
+            // Leave the report pending until the welcome has released the presenter.
+            get: { window?.id == WorkspaceState.mainWindow && CrashCenter.shared.promptDue && !StartupRules.waitingForWelcome },
             set: { if !$0 { CrashCenter.shared.closePrompt() } }
         )) {
             CrashPromptView()

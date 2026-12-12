@@ -285,9 +285,8 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
 
     @MainActor
     private func checkImport(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) throws {
-        let open = app.buttons["library.import"].firstMatch
-        guard open.waitForExistence(timeout: 10) else { throw XCTSkip("\(name): no Import button in this layout") }
-        open.tap()
+        // On iPhone the route goes through New in All notes.
+        LibraryTestSteps.openImport(app)
         let title = assertInside(app, "import.title", name)
         // Close is the sheet's cancellation item, at the start of its bar: left of the title in English, right of it
         // in Arabic (batch 11 had it that way in both). A bar item of the system's, sized by the bar, which can't grow
