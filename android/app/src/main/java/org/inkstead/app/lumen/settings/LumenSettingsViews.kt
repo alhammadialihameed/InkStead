@@ -347,7 +347,7 @@ private fun ThemeSample(segment: LumenThemeSegment) {
 /**
  * Settings › Developer (debug builds only): one switch per Lumen area of this device, Extra places last with what it
  * brings back. With the `lumen.all` launch extra on, a line says so: those areas are on for this start whatever their
- * switch says, all but Extra places.
+ * switch says.
  */
 @Composable
 fun LumenDeveloperPage(flags: LumenFlags, modifier: Modifier = Modifier) {

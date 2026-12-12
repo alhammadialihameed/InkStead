@@ -35,16 +35,13 @@ enum class LumenArea(val key: String) {
     Slides("lumen.slides"),
     Epub("lumen.epub"),
 
-    /**
-     * The places outside the first Lumen release (study, voice, graph and the rest). With the Lumen shell on they are
-     * hidden from testers; a debug build can show them again from Settings › Developer.
-     */
+    /** Show Study, Tasks, Voice and Tags in Lumen navigation. */
     ExtraPlaces("lumen.extraPlaces"),
 }
 
 /**
  * The Lumen flags of this device (AppSettings.lumen): local and never synced, all off by default. A debug build started
- * with the `lumen.all` launch extra turns every one but the extra places on for that run without storing it, and
+ * with the `lumen.all` launch extra turns every area on for that run without storing it, and
  * `lumen.on` (such as `shell,today`) only the areas it names; a release build reads no launch extra (DebugExtras).
  */
 @Stable
@@ -55,11 +52,7 @@ class LumenFlags(
 ) {
     private val stored = LumenArea.entries.associateWith { mutableStateOf(read(it.key) == "true") }
 
-    /**
-     * Whether [area] shows its Lumen design. `lumen.all` turns on every area but [LumenArea.ExtraPlaces]: checking
-     * the Lumen work as a whole means checking it as testers get it, without the places outside the first release.
-     * Those come back only by their own switch (Settings › Developer) or by name in `lumen.on`.
-     */
+    /** Launch overrides apply only to debug builds. Saved switches work in every build. */
     fun isOn(area: LumenArea): Boolean =
         (debugBuild && ((allForThisRun && area in ALL_FOR_THIS_RUN) || area in onForThisRun)) || stored.getValue(area).value
 
@@ -96,15 +89,12 @@ class LumenFlags(
     val slides: Boolean get() = isOn(LumenArea.Slides)
     val epub: Boolean get() = isOn(LumenArea.Epub)
 
-    /**
-     * Whether the places outside the first Lumen release show: always without the Lumen shell, as today; with it,
-     * only in a debug build that has [LumenArea.ExtraPlaces] on.
-     */
-    val showsExtraPlaces: Boolean get() = !shell || (debugBuild && isOn(LumenArea.ExtraPlaces))
+    /** Classic navigation always includes all destinations. */
+    val showsExtraPlaces: Boolean get() = !shell || isOn(LumenArea.ExtraPlaces)
 
     companion object {
-        /** The areas `lumen.all` turns on: all but the extra places. */
-        val ALL_FOR_THIS_RUN: Set<LumenArea> = LumenArea.entries.toSet() - LumenArea.ExtraPlaces
+        /** The areas `lumen.all` turns on. */
+        val ALL_FOR_THIS_RUN: Set<LumenArea> = LumenArea.entries.toSet()
 
         /**
          * Set by MainActivity from the `lumen.all` launch extra of a debug build (DebugExtras answers false in a

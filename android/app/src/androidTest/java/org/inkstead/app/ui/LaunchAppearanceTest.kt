@@ -45,7 +45,6 @@ class LaunchAppearanceTest {
                 val intent = Intent(runner.targetContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("lumen.all", enabled)
-                    .apply { if (enabled) putExtra("lumen.on", "extraPlaces") }
                 val start = SystemClock.elapsedRealtime()
                 ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                     scenario.onActivity { check(LumenFlags.allForThisRun == enabled) }
@@ -93,7 +92,6 @@ class LaunchAppearanceTest {
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("lumen.all", true)
-                .putExtra("lumen.on", "extraPlaces")
             if (document != null) {
                 val dark = document.endsWith("-dark")
                 val pdf = document.startsWith("pdf-")

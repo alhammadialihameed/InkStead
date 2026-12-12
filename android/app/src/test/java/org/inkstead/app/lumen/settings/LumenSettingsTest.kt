@@ -83,14 +83,17 @@ class LumenSettingsTest {
     }
 
     @Test
-    fun extraPlacesComeBackOnlyByTheirOwnSwitch() {
+    fun allIncludesPlacesWithoutChangingTheStoredSwitch() {
         val store = mutableMapOf<String, String>()
         val flags = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debugBuild = true)
         LumenFlags.allForThisRun = true
         assertTrue(flags.shell)
         assertTrue(flags.settings)
+        assertTrue(flags.showsExtraPlaces)
+        assertTrue(store.isEmpty())
+        LumenFlags.allForThisRun = false
+        flags.set(LumenArea.Shell, true)
         assertFalse(flags.showsExtraPlaces)
-        // The Developer switch.
         flags.set(LumenArea.ExtraPlaces, true)
         assertTrue(flags.showsExtraPlaces)
         assertEquals("true", store["lumen.extraPlaces"])

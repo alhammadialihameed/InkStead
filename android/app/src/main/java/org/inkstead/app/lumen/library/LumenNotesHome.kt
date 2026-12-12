@@ -65,7 +65,7 @@ class LumenHomeCounts(
 /**
  * The phone's Notes home in Lumen (board Phone-Library, view "home"): the large "Notes", the sync line, then the places
  * (Search, Recent, Pinned, All notes) and the folders as groups of rows on the grouped canvas, as on the iPhone. Tags
- * shows only where the places outside the first Lumen release show ([showTags]). The libraries and Trash stay last, in
+ * follows the navigation setting ([showTags]). The libraries and Trash stay last, in
  * a group of their own. The FAB is the caller's.
  */
 @Composable

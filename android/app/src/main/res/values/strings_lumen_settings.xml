@@ -8,8 +8,8 @@
     <string name="lumen_settings_warm_paper_detail">Cream interface and pages in Light.</string>
     <string name="lumen_settings_quick_note">Quick note</string>
     <string name="lumen_settings_developer">Developer</string>
-    <string name="lumen_settings_developer_footer">Turns on the new design one area at a time, on this device only. Extra places stay hidden under the Lumen shell until you turn them on.</string>
-    <string name="lumen_settings_all_on">Every Lumen area is on for this start (lumen.all). Extra places keeps its own switch.</string>
+    <string name="lumen_settings_developer_footer">Turns on the new design one area at a time, on this device only.</string>
+    <string name="lumen_settings_all_on">Every Lumen area is on for this start (lumen.all).</string>
     <string name="lumen_area_shell">Lumen shell</string>
     <string name="lumen_area_first_run">First run</string>
     <string name="lumen_area_library">Library</string>
@@ -20,7 +20,7 @@
     <string name="lumen_area_notebook">Notebook</string>
     <string name="lumen_area_pdf">PDF</string>
     <string name="lumen_area_extra_places">Extra places</string>
-    <string name="lumen_area_extra_places_detail">Study, Tasks, Voice notes, Tags and the other places outside the first release.</string>
+    <string name="lumen_area_extra_places_detail">Show Study, Tasks, Voice notes and Tags in navigation.</string>
     <string name="lumen_settings_colour">Colour</string>
     <string name="lumen_settings_blue">Lumen blue</string>
     <string name="lumen_settings_paper">Warm paper</string>

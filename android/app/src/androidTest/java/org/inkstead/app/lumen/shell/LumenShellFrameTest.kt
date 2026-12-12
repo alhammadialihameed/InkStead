@@ -71,7 +71,7 @@ class LumenShellFrameTest {
         waitForTag("notesHome")
         listOf("tab-Today", "tab-Notes", "tab-Search").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
         compose.onNodeWithTag("tab-Notes").assertIsSelected()
-        // The places outside the first Lumen release are hidden.
+        // This test enables only the shell.
         listOf("tab-Study", "tab-Tasks", "tab-Voice").forEach(::none)
     }
 
