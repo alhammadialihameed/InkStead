@@ -2,51 +2,64 @@
 
 package org.inkstead.app.speech
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import kotlinx.coroutines.ensureActive
-import org.inkstead.app.audio.AudioBridge
+import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.encryption.EncryptionText
 import org.inkstead.app.encryption.LocalEncryption
-import org.inkstead.app.lumen.library.rememberAudioUsage
-import org.inkstead.app.lumen.voice.VoiceRecording
+
+internal data class RecordingList(
+    val rows: List<RecordingSummary> = emptyList(),
+    val offset: Long = 0,
+    val total: Long = 0,
+    val locked: Int = 0,
+    val unreadable: Int = 0,
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+    val jobs: Map<String, SpeechJobState> = emptyMap(),
+) {
+    fun append(page: RecordingPage) = copy(
+        rows = (rows + page.rows).distinctBy { it.owner to it.id },
+        offset = offset + page.rows.size,
+        total = page.total,
+        locked = page.locked,
+        unreadable = page.unreadable,
+        loading = false,
+        failed = page.rows.isEmpty() && offset < page.total,
+    )
+}
 
 @Composable
-internal fun rememberRecordings(repo: InkRepository, speech: SpeechLibrary, revision: Int): List<VoiceRecording> {
-    val audio = AudioBridge.support ?: return emptyList()
-    val usage = rememberAudioUsage(repo)
-    val status = LocalEncryption.current?.model?.status
-    return key(repo, repo.libraryRoot, status, usage) {
-        // Queue progress changes more often than notebook contents. Read jobs once, newest per path,
-        // without reopening any books on a transcription update.
-        val jobs by produceState<Map<String, SpeechJobState>>(emptyMap(), revision) {
-            value = runCatching {
-                repo.io { speech.speechJobs().associate { it.audioPath to it.state } }
-            }.getOrDefault(emptyMap())
-        }
-        val rows by produceState<List<VoiceRecording>>(emptyList(), repo.revision) {
-            value = repo.io {
-                usage.flatMap { entry ->
-                    coroutineContext.ensureActive()
-                    runCatching {
-                        val item = item(entry.path)
-                        if (item.titleHidden || item.encrypted || item.notebookId != entry.notebookId ||
-                            status != null && EncryptionText.keepsTextOnDevice(status, item)
-                        ) return@runCatching emptyList()
-                        val book = audio.notebook(openNotebook(entry.notebookId)) ?: return@runCatching emptyList()
-                        book.recordingSizes().filter { it.local }.map { size ->
-                            VoiceRecording(entry.path, item.name, size.recording, null)
-                        }
-                    }.getOrDefault(emptyList())
-                }.sortedByDescending { it.recording.started }
+internal fun rememberRecordings(repo: InkRepository, speech: SpeechLibrary, revision: Int): Pair<RecordingList, () -> Unit> =
+    key(repo, speech, repo.librarySwitches, repo.encryptionRevision, LocalEncryption.current?.model?.status, repo.revision, revision) {
+        var list by remember { mutableStateOf(RecordingList()) }
+        var request by remember { mutableIntStateOf(0) }
+        LaunchedEffect(request) {
+            val previous = list
+            list = previous.copy(loading = true, failed = false)
+            list = try {
+                repo.io {
+                    val page = speech.recordingsOverview(previous.offset, 16)
+                    val jobs = if (previous.offset == 0L) runCatching {
+                        speech.speechJobs().associate { it.audioPath to it.state }
+                    }.getOrDefault(emptyMap()) else previous.jobs
+                    previous.append(page).copy(jobs = jobs)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                previous.copy(loading = false, failed = true)
             }
         }
-        remember(rows, jobs) {
-            rows.map { it.copy(job = jobs[audioLibraryPath(it.path, it.recording)]) }
-        }
+        list to { request += 1 }
     }
+
+internal fun recordingIndex(days: List<Pair<java.time.LocalDate, List<VoiceMessage>>>, id: String): Int? {
+    var index = 0
+    for ((_, group) in days) {
+        index++ // Day separator
+        val position = group.indexOfFirst { it.id == id }
+        if (position >= 0) return index + position
+        index += group.size
+    }
+    return null
 }

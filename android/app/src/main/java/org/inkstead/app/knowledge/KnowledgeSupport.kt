@@ -98,6 +98,8 @@ interface KnowledgeLibrary {
     // Tasks and reminders (LRN-01, LRN-02)
 
     fun tasks(filter: TaskFilter): List<TaskItem>
+    fun taskSteps(path: String, taskId: String): TaskSteps = error("Task steps unavailable")
+    fun editTaskStep(path: String, taskId: String, revision: String, edit: StepEdit): Unit = error("Task steps unavailable")
 
     fun setTaskDone(id: String, done: Boolean): TaskItem?
 

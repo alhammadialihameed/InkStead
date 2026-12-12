@@ -22,6 +22,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -72,6 +74,26 @@ class LumenExtrasScreenTest {
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("trash").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun restoreAllShowsPlanAndRestores() {
+        show(true)
+        compose.onNodeWithTag("lumenTrash").performScrollToNode(hasTestTag("restoreAll"))
+        compose.onNodeWithTag("restoreAll").performClick()
+        compose.onNodeWithTag("confirm").assertIsDisplayed()
+        org.inkstead.app.lumen.ReadingShot.Light.save("extras", "restore-all")
+        compose.onNodeWithTag("confirm").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("lumenEmpty").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun mixedFolderShowsLockWithoutRestoreAction() {
+        val folder = org.inkstead.app.library.TrashEntry("b", "Archive", org.inkstead.app.library.ItemKind.Folder, "", 0, 3, true)
+        compose.setContent {
+            InksteadTheme { LumenTrash(listOf(folder), Modifier, {}, {}, {}, {}) }
+        }
+        compose.onNodeWithTag("trashLocked").assertIsDisplayed()
+        compose.onNodeWithTag("restore").assertDoesNotExist()
+        org.inkstead.app.lumen.ReadingShot.Light.save("extras", "locked-folder")
     }
 
     @Test

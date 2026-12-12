@@ -81,6 +81,11 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.Transport
+import org.inkstead.app.library.TransportText
+import org.inkstead.app.lumen.library.overview
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncErrors
 import org.inkstead.app.ui.ConfirmDialog
@@ -214,17 +219,27 @@ private fun SectionTitle(text: String) {
  */
 @Composable
 fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: () -> Unit, onLibraryChanged: () -> Unit) {
+    val lumen = LocalAppSettings.current?.lumen?.share == true
+    if (lumen && org.inkstead.app.design.LocalAppLocked.current) return
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var shared by remember { mutableStateOf<List<SharedLibrary>?>(null) }
+    var shared by remember(repository.librarySwitches) { mutableStateOf<List<SharedLibrary>?>(null) }
+    var readFailed by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
     var opening by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
-    LaunchedEffect(repository.librarySwitches, repository.revision) {
-        val dir = repository.sharedLibrariesDir ?: return@LaunchedEffect
-        shared = runCatching { withContext(Dispatchers.IO) { actions.support.librariesIn(dir.absolutePath) } }.getOrDefault(emptyList())
+    LaunchedEffect(repository.librarySwitches, repository.revision, retry) {
+        val dir = repository.sharedLibrariesDir
+        if (dir == null) {
+            if (lumen) shared = emptyList()
+            return@LaunchedEffect
+        }
+        readFailed = false
+        shared = runCatching { withContext(Dispatchers.IO) { actions.support.librariesIn(dir.absolutePath) } }
+            .onFailure { readFailed = lumen }.getOrDefault(emptyList())
     }
     val current = File(repository.libraryRoot).absolutePath
 
@@ -241,7 +256,13 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
         }
     }
 
-    CollabScaffold(stringResource(R.string.collab_libraries), onBack, snackbar, tag = "libraries") {
+    val mountService = if (lumen) rememberCollabService(repository) else null
+    val title = if (lumen) R.string.collab_share_link else R.string.collab_libraries
+    CollabScaffold(stringResource(title), onBack, snackbar, tag = "libraries") {
+        if (lumen) {
+            ShareHome(repository, actions, mountService)
+            SectionTitle(stringResource(R.string.collab_libraries))
+        }
         Card {
             LibraryRow(
                 name = stringResource(R.string.collab_my_library),
@@ -256,6 +277,11 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
         Card {
             val list = shared
             when {
+                readFailed -> {
+                    Text(stringResource(R.string.kb_action_failed), modifier = Modifier.padding(Spacing.s4))
+                    InkButton(stringResource(R.string.kb_try_again), { retry++ })
+                }
+                list == null && lumen -> org.inkstead.inkdesign.InkProgress(stringResource(R.string.round7_reading), null)
                 list == null -> Spacer(Modifier.height(Size.hitTarget))
                 list.isEmpty() -> Text(
                     stringResource(R.string.collab_no_shared),
@@ -274,12 +300,16 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
                         tag = "library-${lib.name}",
                     )
                     // A mount of it in My library, while that is the open one.
-                    if (File(repository.ownLibraryPath).absolutePath == current) {
+                    if (File(repository.ownLibraryPath).absolutePath == current && (!lumen || mountService != null)) {
                         androidx.compose.material3.TextButton(
                             onClick = {
-                                val service = runCatching { actions.support.service(repository.library) }.getOrNull()
+                                val service = mountService ?: runCatching { actions.support.service(repository.library) }.getOrNull()
                                 scope.launch {
-                                    val done = runCatching { withContext(Dispatchers.IO) { service?.addLibraryMount("", lib.id, lib.name) } }
+                                    val done = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            service?.addLibraryMount("", lib.id, lib.name)
+                                        }
+                                    }
                                     repository.changed()
                                     snackbar.showSnackbar(
                                         done.fold({ uiResources.getString(R.string.collab_mount_added, lib.name) }, { collabError(context, it) }),
@@ -293,9 +323,60 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
             }
         }
         Spacer(Modifier.height(Spacing.s6))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        if (lumen) {
+            if (repository.sharedLibrariesDir != null) {
+                InkButton(stringResource(R.string.collab_join_with_link), { actions.joinLink = "" }, modifier = Modifier.testTag("joinWithLink"))
+            }
+            org.inkstead.app.ui.rememberExchange(repository)?.let { exchange ->
+                Spacer(Modifier.height(Spacing.s4))
+                SendCopy(repository, exchange)
+            }
+        } else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             InkButton(stringResource(R.string.collab_share_library), { actions.shareSheetOpen = true }, modifier = Modifier.testTag("shareLibrary"))
             InkButton(stringResource(R.string.collab_join_with_link), { actions.joinLink = "" }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("joinWithLink"))
+        }
+    }
+}
+
+internal fun canReviewSharing(status: SyncStatus): Boolean =
+    status.isOn && !status.secretsMissing && !status.secretsUnavailable &&
+        (TransportText.serverOf(status) != null || Transport.Lan in status.transports)
+
+@Composable
+private fun ShareHome(repository: InkRepository, actions: CollabActions, service: CollabService?) {
+    val ink = LocalInkColors.current
+    Column(Modifier.fillMaxWidth().testTag("shareHome"), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        if (service != null && canReviewSharing(repository.syncStatus)) {
+            var retry by remember { mutableStateOf(0) }
+            // Refresh independently of member notifications, which the refresh itself may emit.
+            var refreshed by remember(service, retry) { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(service, retry) {
+                refreshed = runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (service.myRole()?.canManage == true) service.checkJoinRequests()
+                    }
+                }.isSuccess
+            }
+            val requests = repository.overview(service, repository.membersRevision, actions.shareSheetOpen, retry, refreshed) {
+                if (service.myRole()?.canManage == true) service.joinRequests().size else null
+            }
+            val count = requests?.getOrNull()
+            SectionTitle(stringResource(R.string.collab_requests))
+            when {
+                requests == null || (refreshed == null && count == 0) -> org.inkstead.inkdesign.InkProgress(stringResource(R.string.round7_reading), null)
+                requests.isFailure || (refreshed == false && count == 0) -> {
+                    Text(stringResource(R.string.kb_action_failed), color = ink.onSurface)
+                    InkButton(stringResource(R.string.kb_try_again), { retry++ })
+                }
+                count == null -> Text(stringResource(R.string.round7_managers), color = ink.onSurfaceMuted)
+                count == 0 -> Text(stringResource(R.string.round7_none), color = ink.onSurfaceMuted)
+                else -> InkButton(stringResource(R.string.round7_requests, count),
+                    { actions.shareSheetOpen = true }, modifier = Modifier.testTag("shareRequests"))
+            }
+            InkButton(stringResource(R.string.collab_share_title), { actions.shareSheetOpen = true },
+                style = InkButtonStyle.Secondary, modifier = Modifier.testTag("shareLibrary"))
+        } else {
+            Text(stringResource(R.string.round7_sync), color = ink.onSurfaceMuted)
         }
     }
 }
@@ -303,17 +384,22 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
 @Composable
 private fun LibraryRow(name: String, icon: Int, current: Boolean, busy: Boolean, onClick: () -> Unit, tag: String) {
     val ink = LocalInkColors.current
+    val enabled = LocalAppSettings.current?.lumen?.share != true || (!current && !busy)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        if (LocalAppSettings.current?.lumen?.share == true) {
+            org.inkstead.inkdesign.LumenSettingsTile(painterResource(icon), org.inkstead.inkdesign.LumenTileHue.Blue)
+        } else {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        }
         Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (current) Text(stringResource(R.string.collab_open_now), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

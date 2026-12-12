@@ -268,6 +268,10 @@ private fun TaskChips(task: TaskItem, today: LocalDate, notificationsOn: Boolean
             },
             onDate, Modifier.testTag("editTask"),
         )
+        if (task.source == "markdown" && task.stepsTotal > 0) {
+            Chip(R.drawable.ic_kb_checklist, stringResource(R.string.task_steps_count, task.stepsDone, task.stepsTotal),
+                ink.surfaceSunken, ink.onSurface, null, Modifier.testTag("taskStepCount"))
+        }
         task.reminder?.let { reminder ->
             val time = reminderText(TaskDates.reminderLabel(reminder, date, TaskDisplay::weekday) ?: reminder)
             val spoken = stringResource(if (notificationsOn) R.string.lumen_tasks_reminder else R.string.lumen_tasks_muted, time)
@@ -314,3 +318,51 @@ internal fun reminderText(label: String): String = clockOrRange.replace(label) {
 
 internal fun taskSource(fileAndLocation: String, folder: String): String =
     if (folder.isEmpty()) fileAndLocation else fileAndLocation + " · " + isolate(folder)
+
+/** Phone shortcuts use the same saved filters and text files as the Views menu. */
+@Composable
+internal fun TaskShortcuts(
+    views: List<TaskGroups.SavedView>,
+    counts: Map<String, Int>,
+    todo: String,
+    calendar: String,
+    viewIcon: (String) -> Int,
+    onView: (String) -> Unit,
+    onTodo: () -> Unit,
+    onCalendar: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    @Composable
+    fun Shortcut(label: String, icon: Int, tag: String, count: Int? = null, action: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = action)
+                .heightIn(min = InkTokens.Size.hitTarget).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink.onSurface)
+            Text(label, Modifier.weight(1f), color = ink.onSurface)
+            if (count != null) Text(count.toString(), color = ink.onSurfaceMuted)
+        }
+    }
+    if (views.isNotEmpty()) {
+        org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.kb_saved_views))
+        LumenCard(Modifier.fillMaxWidth()) {
+            Column {
+                views.take(3).forEach { view ->
+                    Shortcut(view.name, viewIcon(view.icon), "taskShortcutView", counts[view.name]) {
+                        onView(view.name)
+                    }
+                }
+            }
+        }
+    }
+    org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.lumen_task_files))
+    LumenCard(Modifier.fillMaxWidth()) {
+        Column {
+            Shortcut(isolate(todo), R.drawable.ic_kb_checklist, "taskShortcutTodo", action = onTodo)
+            HorizontalDivider(color = ink.outline)
+            Shortcut(isolate(calendar), R.drawable.ic_kb_calendar, "taskShortcutCalendar", action = onCalendar)
+        }
+    }
+}

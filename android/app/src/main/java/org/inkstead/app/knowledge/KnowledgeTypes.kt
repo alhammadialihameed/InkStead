@@ -104,6 +104,8 @@ data class TaskItem(
     val contexts: List<String> = emptyList(),
     /** For notebook checkboxes: the checkbox object on page [pageId]. */
     val objectId: String? = null,
+    val stepsDone: Int = 0,
+    val stepsTotal: Int = 0,
 )
 
 data class TaskFilter(
@@ -182,3 +184,13 @@ data class SlideDeck(val aspect: String, val theme: String, val rtl: Boolean, va
 
 /** An embed that is a handwriting block (MD-18): the SVG has an `.inkj` next to it. */
 data class InkBlockRef(val start: Int, val end: Int, val svgPath: String, val inkjPath: String, val editable: Boolean)
+
+data class TaskStep(val id: String, val text: String, val done: Boolean)
+data class TaskSteps(val revision: String, val steps: List<TaskStep>)
+
+sealed interface StepEdit {
+    data class Add(val text: String) : StepEdit
+    data class Rename(val id: String, val text: String) : StepEdit
+    data class SetDone(val id: String, val done: Boolean) : StepEdit
+    data class Remove(val id: String) : StepEdit
+}

@@ -727,6 +727,7 @@ private fun FfiTrashEntry.toApp() = TrashEntry(
     originalParent = originalParent,
     trashedMs = trashedMs,
     daysLeft = daysLeft.toInt(),
+    locked = locked,
 )
 
 private fun FfiIndexStatus.toApp() = IndexStatus(indexed = indexed.toInt(), total = total.toInt(), ready = ready)

@@ -109,6 +109,9 @@ class LumenScanScreenTest {
     fun onEditsTheSelectedPageAndAppliesItsFilter() {
         open(true)
         compose.onNodeWithTag("lumen.scan.actions").assertIsDisplayed()
+        val control = compose.onNodeWithTag("scanStripPage-1").fetchSemanticsNode().config
+        org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Tab, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
+        org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
         compose.onNodeWithTag("scanStripPage-1").performClick().assertIsSelected()
         compose.onNodeWithTag("scanRotate").performClick()
         compose.onNodeWithTag("scanFilter-Colour").performScrollTo().performClick().assertIsSelected()

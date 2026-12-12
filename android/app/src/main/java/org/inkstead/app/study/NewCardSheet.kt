@@ -118,8 +118,8 @@ fun NewFlashcardAction() {
 @Composable
 fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var model by remember { mutableStateOf<NewCardModel?>(null) }
-    LaunchedEffect(repository) {
+    var model by remember(repository, initialDeck) { mutableStateOf<NewCardModel?>(null) }
+    LaunchedEffect(repository, initialDeck) {
         val folder = runCatching { repository.io { listFolder(DECK_FOLDER, SortOrder.Default) } }
             .getOrDefault(emptyList())
             .map { it.path }
@@ -148,6 +148,8 @@ fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismi
             }
         }
     }
+    // Observe the load here. A sheet attaching its window can miss the first update to a null model.
+    val current = model
     // A swipe-away or a tap outside keeps what was typed; Done, Cancel and Close let it go (F11).
     val keep = {
         model?.let { NewCardRequests.keep(it.front, it.back, it.deckFile) }
@@ -164,7 +166,8 @@ fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismi
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             modifier = Modifier.testTag("newCardSheet"),
         ) {
-            model?.let { NewCardContent(repository, it, close, Modifier.imePadding(), compact = true) }
+            if (current == null) org.inkstead.inkdesign.InkProgress(stringResource(R.string.library_loading), null)
+            else NewCardContent(repository, current, close, Modifier.imePadding(), compact = true)
         }
     } else {
         InkDialog(onDismissRequest = keep, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -174,7 +177,8 @@ fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismi
                 color = LocalInkColors.current.surfaceRaised,
                 modifier = Modifier.padding(Spacing.s6).widthIn(max = 600.dp).fillMaxWidth().testTag("newCardSheet"),
             ) {
-                model?.let { NewCardContent(repository, it, close, Modifier) }
+                if (current == null) org.inkstead.inkdesign.InkProgress(stringResource(R.string.library_loading), null)
+                else NewCardContent(repository, current, close, Modifier)
             }
         }
     }

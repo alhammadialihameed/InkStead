@@ -78,26 +78,39 @@ fun AiSettingsSection(service: AiService?) {
     val keys = remember(context) { AiKeyStore(context) }
     val managedOff = remember(context) { AiManaged.externalDisabled(context) }
     LaunchedEffect(service, managedOff) { service.setExternalAllowed(!managedOff) }
-    var config by remember { mutableStateOf(runCatching { service.engineConfig(null) }.getOrDefault(EngineConfig())) }
-    var values by remember { mutableStateOf(runCatching { service.settings }.getOrDefault(AiValues())) }
-    var rules by remember { mutableStateOf(runCatching { service.excludeRules }.getOrDefault(ExcludeRules())) }
+    val saved = remember(service) { VerifiedSettings { service.readPrivacy() } }
+    val current = saved.value
+    if (current == null) {
+        Group(stringResource(R.string.ai_privacy)) { PrivacyRetry(saved::retry) }
+        return
+    }
+    var draft by remember(service) { mutableStateOf<EngineConfig?>(null) }
+    val config = draft ?: current.config
+    val values = current.values
+    if (saved.failed) {
+        InkAlertDialog(
+            onDismissRequest = saved::dismiss,
+            title = { Text(stringResource(R.string.privacy_failed)) },
+            confirmButton = { InkButton(stringResource(R.string.library_retry), saved::retry) },
+            dismissButton = { InkButton(stringResource(R.string.ai_cancel), saved::dismiss) },
+        )
+    }
     val adapters = remember { runCatching { service.adapters() }.getOrDefault(emptyList()) }
     var showsLog by remember { mutableStateOf(false) }
     var localStatus by remember { mutableStateOf(LocalStatus()) }
     val localAvailable = service.localAvailable || (localStatus.runtime && localStatus.chat != null)
 
     fun saveConfig(next: EngineConfig) {
-        config = next
-        runCatching { service.setEngineConfig(null, next) }
+        draft = next.takeIf { it.engine.isExternal }
+        if (draft == null) saved.write { service.setEngineConfig(null, next) }
     }
 
     fun saveValues(next: AiValues) {
-        values = next
-        runCatching { service.setSettings(next) }
+        saved.write { service.setSettings(next) }
     }
 
     // The AI features switch comes first (AUD-22; Ali 2026-11-27, S1–S6).
-    AiFeaturesGroup(service, config.engine)
+    AiFeaturesGroup(service, current.config.engine)
     Group(stringResource(R.string.ai_speech_and_ai)) {
         if (managedOff) {
             Column(Modifier.padding(Spacing.s3)) { AiBanner(BannerTone.Info, stringResource(R.string.ai_managed_off)) }
@@ -108,15 +121,10 @@ fun AiSettingsSection(service: AiService?) {
         val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.System, EngineKind.OwnKey, EngineKind.OwnServer)
             .filter { it != EngineKind.System || config.engine == it }
             .filter { !managedOff || !it.isExternal || config.engine == it }
+        if (draft != null) Footer(stringResource(R.string.privacy_draft))
         Choices(R.string.ai_language_model, kinds.map { it.key to engineTitle(it) }, config.engine.key) { key ->
             val kind = EngineKind.of(key)
-            saveConfig(
-                if (kind.isExternal && !config.engine.isExternal) {
-                    runCatching { service.engineConfig(null) }.getOrDefault(config).copy(engine = kind)
-                } else {
-                    config.copy(engine = kind)
-                },
-            )
+            saveConfig(current.config.copy(engine = kind))
         }
         Footer(
             stringResource(
@@ -140,6 +148,12 @@ fun AiSettingsSection(service: AiService?) {
 
     if (config.engine.isExternal) {
         ConnectionGroup(service, keys, config, adapters, ::saveConfig)
+        if (draft != null) {
+            SaveDraft({
+                draft = null
+                saved.write { service.setEngineConfig(null, config) }
+            }, { draft = null })
+        }
         Group(stringResource(R.string.ai_consent_external)) {
             Choices(
                 R.string.ai_consent_external,
@@ -185,21 +199,7 @@ fun AiSettingsSection(service: AiService?) {
     }
 
     Group(stringResource(R.string.ai_privacy)) {
-        var tags by remember { mutableStateOf(rules.tags.joinToString(", ") { "#$it" }) }
-        var folders by remember { mutableStateOf(rules.folders.joinToString(", ")) }
-        Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
-            InkTextField(tags, {
-                    tags = it
-                    rules = rules.copy(tags = AiLogic.parseTags(it))
-                    runCatching { service.setExcludeRules(rules) }
-                }, stringResource(R.string.ai_tags_hint), modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
-            InkTextField(folders, {
-                    folders = it
-                    rules = rules.copy(folders = AiLogic.parseFolders(it))
-                    runCatching { service.setExcludeRules(rules) }
-                }, stringResource(R.string.ai_folders), modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
-        }
+        PrivacyFields(current.rules) { next -> saved.write { service.setExcludeRules(next) } }
         Toggle(R.string.ai_private_local, values.privateLocal) { saveValues(values.copy(privateLocal = it)) }
         Footer(stringResource(R.string.ai_never_send_footer))
     }
@@ -229,6 +229,100 @@ fun AiSettingsSection(service: AiService?) {
     }
 
     if (showsLog) AiLogDialog(service, onDismiss = { showsLog = false })
+}
+
+internal class VerifiedSettings<T : Any>(private val read: () -> T) {
+    var value by mutableStateOf(runCatching(read).getOrNull())
+        private set
+    private var pending by mutableStateOf<(() -> Unit)?>(null)
+    val failed get() = pending != null
+
+    fun write(save: () -> Unit) {
+        pending = null
+        if (runCatching(save).isFailure) {
+            pending = save
+            return
+        }
+        // Core normalizes exclusions and connection settings. Only show its stored values.
+        value = runCatching(read).getOrNull()
+    }
+
+    fun retry() = write(pending ?: {})
+    fun dismiss() { pending = null }
+}
+
+internal data class Privacy(val config: EngineConfig, val values: AiValues, val rules: ExcludeRules)
+
+// A malformed synced object can make the infallible assistant getters return defaults.
+// Compare only the stored privacy fields with the core's interpretation, without logging values.
+internal fun verifyStoredPrivacy(rawValues: String?, rawRules: String?, values: AiValues, rules: ExcludeRules) {
+    rawValues?.let {
+        val stored = org.json.JSONObject(it)
+        fun matches(key: String, actual: Any) {
+            check(!stored.has(key) || stored.get(key) == actual)
+        }
+        matches("consent", values.consent.name.lowercase())
+        matches("privateLocal", values.privateLocal)
+        matches("saveChats", values.saveChats)
+        matches("logContent", values.logContent)
+        matches("logDays", values.logDays)
+    }
+    rawRules?.let {
+        val stored = org.json.JSONObject(it)
+        fun matches(key: String, actual: List<String>) {
+            if (!stored.has(key)) return
+            val list = stored.getJSONArray(key)
+            check(list.length() == actual.size && actual.indices.all { i -> list.get(i) == actual[i] })
+        }
+        matches("tags", rules.tags)
+        matches("folders", rules.folders)
+    }
+}
+
+internal fun AiService.readPrivacy(): Privacy {
+    aiState
+    return Privacy(engineConfig(null), settings, excludeRules)
+}
+
+@Composable
+internal fun PrivacyRetry(retry: () -> Unit) {
+    AiBanner(BannerTone.Danger, stringResource(R.string.privacy_unavailable))
+    InkButton(stringResource(R.string.library_retry), retry, modifier = Modifier.testTag("privacyRetry"))
+}
+
+@Composable
+private fun SaveDraft(save: () -> Unit, cancel: () -> Unit) {
+    Column(Modifier.padding(Spacing.s3)) {
+        Footer(stringResource(R.string.privacy_draft))
+        InkButton(stringResource(R.string.save), save)
+        InkButton(stringResource(R.string.ai_cancel), cancel, style = InkButtonStyle.Quiet)
+    }
+}
+
+@Composable
+internal fun PrivacyFields(rules: ExcludeRules, save: (ExcludeRules) -> Unit) {
+    val ink = LocalInkColors.current
+    androidx.compose.runtime.key(rules) {
+        val savedTags = rules.tags.joinToString(", ") { "#$it" }
+        val savedFolders = rules.folders.joinToString(", ")
+        var tags by remember { mutableStateOf(savedTags) }
+        var folders by remember { mutableStateOf(savedFolders) }
+        Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            InkTextField(tags, { tags = it }, stringResource(R.string.ai_tags_hint),
+                modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
+            InkTextField(folders, { folders = it }, stringResource(R.string.ai_folders),
+                modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
+            if (tags != savedTags || folders != savedFolders) {
+                val reset = { tags = savedTags; folders = savedFolders }
+                SaveDraft({
+                    val next = ExcludeRules(AiLogic.parseTags(tags), AiLogic.parseFolders(folders))
+                    reset()
+                    save(next)
+                }, reset)
+            }
+        }
+    }
 }
 
 @Composable
@@ -309,32 +403,65 @@ private fun ConnectionGroup(
     }
 }
 
+internal data class LogState(
+    val rows: List<LogEntry>? = null,
+    val failure: Int? = null,
+) {
+    fun refresh(read: () -> List<LogEntry>, clear: (() -> Unit)? = null): LogState {
+        if (clear != null && runCatching(clear).isFailure) return copy(failure = R.string.log_clear_failed)
+        return runCatching { LogState(read().sortedByDescending { it.timeMs }) }
+            .getOrElse { LogState(failure = R.string.log_read_failed) }
+    }
+}
+
+@Composable
+internal fun LogRows(state: LogState, busy: Boolean, retry: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column {
+        if (busy) {
+            Text(stringResource(R.string.log_reading), modifier = Modifier.testTag("logReading"))
+        } else if (state.failure != null) {
+            AiBanner(BannerTone.Danger, stringResource(state.failure))
+            InkButton(stringResource(R.string.library_retry), retry, modifier = Modifier.testTag("logRetry"))
+        }
+        if (state.rows?.isEmpty() == true && !busy && state.failure == null) {
+            Text(stringResource(R.string.ai_log_empty), color = ink.onSurfaceMuted)
+        } else if (!state.rows.isNullOrEmpty()) {
+            LazyColumn(Modifier.heightIn(max = 480.dp).testTag("aiLog")) {
+                items(state.rows) { e -> LogRow(e) }
+            }
+        }
+    }
+}
+
 /** The AI log (AUD-20): every request to an external engine on this device, newest first. */
 @Composable
 fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
-    val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf<List<LogEntry>?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(service) {
-        entries = withContext(Dispatchers.IO) { runCatching { service.logEntries().sortedByDescending { it.timeMs } }.getOrDefault(emptyList()) }
+    var state by remember(service) { mutableStateOf(LogState()) }
+    var busy by remember(service) { mutableStateOf(true) }
+    var confirmClear by remember(service) { mutableStateOf(false) }
+    suspend fun refresh(clear: Boolean = false) {
+        busy = true
+        val previous = state
+        state = withContext(Dispatchers.IO) {
+            previous.refresh(service::logEntries, if (clear) service::clearLog else null)
+        }
+        busy = false
     }
+    LaunchedEffect(service) { refresh() }
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ai_log)) },
         text = {
-            val list = entries.orEmpty()
-            if (list.isEmpty()) {
-                Text(stringResource(R.string.ai_log_empty), color = ink.onSurfaceMuted)
-            } else {
-                LazyColumn(Modifier.heightIn(max = 480.dp).testTag("aiLog")) {
-                    items(list) { e -> LogRow(e) }
-                }
+            LogRows(state, busy) {
+                if (state.failure == R.string.log_clear_failed) confirmClear = true
+                else scope.launch { refresh() }
             }
         },
         confirmButton = { InkButton(stringResource(R.string.ai_close), onDismiss, style = InkButtonStyle.Quiet) },
         dismissButton = {
-            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !entries.isNullOrEmpty())
+            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !busy && !state.rows.isNullOrEmpty())
         },
     )
     if (confirmClear) {
@@ -344,10 +471,7 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
             confirmButton = {
                 InkButton(stringResource(R.string.ai_clear_log), {
                     confirmClear = false
-                    scope.launch {
-                        withContext(Dispatchers.IO) { runCatching { service.clearLog() } }
-                        entries = emptyList()
-                    }
+                    scope.launch { refresh(clear = true) }
                 }, style = InkButtonStyle.QuietDanger)
             },
             dismissButton = { InkButton(stringResource(R.string.ai_cancel), { confirmClear = false }, style = InkButtonStyle.Quiet) },

@@ -2,4 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_voice_conversations">Conversations</string>
+    <string name="recording_skips">Skipped sources · Locked: %1$d · Unreadable: %2$d</string>
+    <string name="recording_empty">No recordings</string>
+    <string name="recording_loading">Loading recordings…</string>
+    <string name="recording_retry">Could not load recordings. Try again</string>
+    <string name="recording_more">Load more recordings</string>
 </resources>

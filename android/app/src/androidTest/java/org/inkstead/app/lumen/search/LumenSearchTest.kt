@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -80,6 +81,26 @@ class LumenSearchTest {
         // The source tabs show with one source too: All and Typed text, each with its count.
         waitFor(hasTestTag("lumenSearchTab-All"))
         waitFor(hasTestTag("lumenSearchTab-Typed"))
+    }
+
+    @Test
+    fun pendingReplacesOldHitsDuringDebounce() {
+        val repository = show(lumen = true)
+        repository.library.createNote("", "Carnot cycle")
+        repository.changed()
+        compose.onNodeWithTag("searchField").performTextInput("carnot")
+        waitFor(hasTestTag("lumenSearchCount"))
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("searchField").performTextReplacement("xyzzy")
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithTag("searchPending").assertExists()
+            compose.onNodeWithTag("lumenSearchCount").assertDoesNotExist()
+            org.inkstead.app.holdRoundSevenShot("pending")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitFor(hasTestTag("lumenSearchNoResults"))
     }
 
     @Test

@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
@@ -96,7 +98,7 @@ fun LumenPagePill(index: Int, count: Int, onClick: () -> Unit, modifier: Modifie
         border = BorderStroke(1.dp, PagePositionPillTokens.edge(ink)),
         modifier = modifier
             .heightIn(min = 48.dp)
-            .semantics { contentDescription = spoken }
+            .semantics { role = Role.Button; contentDescription = spoken }
             .testTag("lumen.pagePill"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

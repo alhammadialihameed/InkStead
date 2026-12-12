@@ -196,8 +196,11 @@ fun MathSheets(screen: CanvasScreenState, show: (String) -> Unit) {
     }
 }
 
+internal fun parserDetail(detail: String, language: String, lumen: Boolean): String? =
+    detail.takeIf { it.isNotBlank() && (!lumen || language == "en") }
+
 @Composable
-private fun failureText(code: String, detail: String): String = when (code) {
+internal fun failureText(code: String, detail: String): String = when (code) {
     "undefined" -> stringResource(R.string.math_undefined)
     "no-solution" -> stringResource(R.string.math_no_solution)
     "always-true" -> stringResource(R.string.math_always_true)
@@ -206,7 +209,9 @@ private fun failureText(code: String, detail: String): String = when (code) {
     "no-unknown" -> stringResource(R.string.math_nothing_to_solve)
     "unsupported" -> stringResource(R.string.math_unsupported)
     // The parser's detail names the place in the formula; it is English.
-    else -> if (detail.isEmpty()) stringResource(R.string.math_check_formula) else stringResource(R.string.math_check_formula_detail, detail)
+    else -> parserDetail(detail, LocalConfiguration.current.locales[0].language, lumenMathOn())
+        ?.let { stringResource(R.string.math_check_formula_detail, it) }
+        ?: stringResource(R.string.math_check_formula)
 }
 
 /** Formulas are read left to right in every language (AUD-18). */

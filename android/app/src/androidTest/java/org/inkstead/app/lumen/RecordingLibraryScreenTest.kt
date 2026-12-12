@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -87,6 +88,8 @@ class RecordingLibraryScreenTest {
         if (compose.onAllNodesWithTag("showRecordings").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("showRecordings").performClick()
         }
+        // The overview loads separately from the phone sheet opening.
+        compose.waitUntil(10_000) { compose.onNodeWithTag("voiceRecording").isDisplayed() }
         compose.onNodeWithTag("voiceRecording").assertIsDisplayed()
         compose.waitForIdle()
         shot.save("shell-fixes", "voice")

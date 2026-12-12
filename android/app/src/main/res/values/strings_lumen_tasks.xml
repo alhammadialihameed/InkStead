@@ -9,4 +9,13 @@
     <string name="lumen_tasks_upcoming">Upcoming</string>
     <string name="lumen_tasks_flagged">Flagged</string>
     <string name="lumen_tasks_all">All</string>
+    <string name="task_steps">Steps</string>
+    <string name="task_steps_count">Steps: %1$d of %2$d</string>
+    <string name="step_add">Add step</string>
+    <string name="step_label">Step</string>
+    <string name="step_remove">Remove step</string>
+    <string name="step_keep_nested">Remove “%1$s”? Any lines nested under this step will stay in the note.</string>
+    <string name="task_steps_changed">The note changed. Reloading steps. Your edit was not applied.</string>
+    <string name="step_invalid">Enter a step on one line.</string>
+    <string name="lumen_task_files">Text files</string>
 </resources>

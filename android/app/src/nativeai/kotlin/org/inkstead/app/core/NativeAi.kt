@@ -29,6 +29,7 @@ import org.inkstead.app.ai.AiState
 import org.inkstead.app.ai.AiSwitch
 import org.inkstead.app.ai.AiSupport
 import org.inkstead.app.ai.AiValues
+import org.inkstead.app.ai.verifyStoredPrivacy
 import org.inkstead.app.ai.Anchor
 import org.inkstead.app.ai.AnchorKind
 import org.inkstead.app.ai.AskScope
@@ -97,7 +98,7 @@ object NativeAi : AiSupport {
     override fun service(library: InkLibraryHandle): AiService? {
         val lib = (library as? NativeLibrary)?.lib ?: return null
         return services.getOrPut(lib.id()) {
-            NativeAiService(lib.aiAssistant()).also { service ->
+            NativeAiService(lib.aiAssistant(), lib).also { service ->
                 // Loads the downloaded local models and brings the vectors up to date, off the
                 // main thread, once the library is on screen (#258). The memory is not known here:
                 // the models were checked on download.
@@ -299,9 +300,31 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
     override fun onPhase(done: UInt, total: UInt) = onPhaseBlock(done.toInt(), total.toInt())
 }
 
-private class NativeAiService(private val assistant: FfiAssistant) : AiService {
+private class NativeAiService(private val assistant: FfiAssistant, private val library: org.inkstead.core.InkLibrary) : AiService {
+    // The assistant getters default on storage errors. Use the throwing library read first.
+    private fun verifyPrivacy() {
+        check(library.setting("ai.enabled") in listOf(null, "true", "false"))
+        for (feature in AiSwitch.entries) {
+            check(library.setting("ai.feature.${feature.key}") in listOf(null, "true", "false"))
+        }
+        library.setting("ai.engine")?.let {
+            check(org.json.JSONObject(it).get("engine") == engineConfig(null).engine.key)
+        }
+        verifyStoredPrivacy(library.setting("ai.settings"), library.setting("ai.exclude"), settings, excludeRules)
+    }
+
+    private fun requireAllowed() {
+        val allowed = runCatching { aiState.let { it.enabled && !it.managedOff } }.getOrDefault(false)
+        if (!allowed) throw AiFailure(AiFailure.Kind.NotAvailable, "")
+    }
+
+    private inline fun prepare(body: () -> AiPlan): AiPlan = ai {
+        requireAllowed()
+        body()
+    }
+
     // LRN-16 cards from a note, always a draft first.
-    override fun prepareCards(path: String, key: String?): AiPlan = ai { NativePlan(assistant.prepareCards(path, key)) }
+    override fun prepareCards(path: String, key: String?): AiPlan = prepare { NativePlan(assistant.prepareCards(path, key)) }
 
     override fun cardDrafts(plan: AiPlan, deckFile: String?): CardDrafts = ai {
         val p = (plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a plan of the core")).plan
@@ -345,7 +368,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
 
     override fun removeCustomView(name: String) = ai { assistant.removeCustomView(name) }
 
-    override fun prepareView(path: String, spec: ViewSpec): AiPlan = ai {
+    override fun prepareView(path: String, spec: ViewSpec): AiPlan = prepare {
         NativePlan(assistant.prepareView(path, FfiViewSpec(spec.view, spec.name, spec.instruction)))
     }
 
@@ -360,6 +383,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     }
 
     override fun updateStaleViews(path: String, quietMs: Long, charging: Boolean): Int = ai {
+        requireAllowed()
         assistant.updateStaleViews(path, quietMs.coerceAtLeast(0).toULong(), charging, FfiCancel()).toInt()
     }
 
@@ -396,6 +420,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     // AUD-22 switches.
     override val aiState: AiState
         get() {
+            verifyPrivacy()
             val s = assistant.aiState()
             return AiState(
                 enabled = s.enabled,
@@ -479,7 +504,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
 
     override fun testConnection(config: EngineConfig, key: String?): String = ai { assistant.testConnection(config.ffi(), key) }
 
-    override fun prepareSummary(path: String, pages: IntRange?, format: SummaryFormat?, key: String?): AiPlan = ai {
+    override fun prepareSummary(path: String, pages: IntRange?, format: SummaryFormat?, key: String?): AiPlan = prepare {
         NativePlan(
             assistant.prepareSummary(
                 path,
@@ -491,13 +516,13 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         )
     }
 
-    override fun prepareSummaryOfSelection(path: String, text: String, format: SummaryFormat?, key: String?): AiPlan = ai {
+    override fun prepareSummaryOfSelection(path: String, text: String, format: SummaryFormat?, key: String?): AiPlan = prepare {
         NativePlan(assistant.prepareSummaryOfSelection(path, text, format?.ffi(), key))
     }
 
     override fun newChat(): AiChat = NativeChat()
 
-    override fun prepareAsk(chat: AiChat, question: String, scope: AskScope, path: String, key: String?): AiPlan = ai {
+    override fun prepareAsk(chat: AiChat, question: String, scope: AskScope, path: String, key: String?): AiPlan = prepare {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         NativePlan(assistant.prepareAsk(native.chat, question, scope.ffi(), path, key))
     }
@@ -507,7 +532,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         assistant.listenScript(path).map { org.inkstead.app.listen.ListenUtterance(it.text, it.lang, it.speaker.toInt(), it.heading) }
     }
 
-    override fun prepareListenConversation(path: String, key: String?): AiPlan = ai {
+    override fun prepareListenConversation(path: String, key: String?): AiPlan = prepare {
         NativePlan(assistant.prepareListenConversation(path, key))
     }
 
@@ -526,7 +551,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         org.inkstead.core.aiConversationVoices(lang, voices.map { org.inkstead.core.AiVoice(it.id, it.lang, it.quality.toUInt()) }, region)
 
     // AUD-24 and AUD-25.
-    override fun prepareAskSelection(chat: AiChat, path: String, text: String, picture: ByteArray?, question: String, key: String?): AiPlan = ai {
+    override fun prepareAskSelection(chat: AiChat, path: String, text: String, picture: ByteArray?, question: String, key: String?): AiPlan = prepare {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         NativePlan(assistant.prepareAskSelection(native.chat, path, text, picture, question, key))
     }
@@ -538,13 +563,13 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         lines: List<TranscriptLine>,
         question: String,
         key: String?,
-    ): AiPlan = ai {
+    ): AiPlan = prepare {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         val core = lines.map { FfiTranscriptLine(it.startMs.coerceAtLeast(0).toULong(), it.endMs.coerceAtLeast(0).toULong(), it.text) }
         NativePlan(assistant.prepareAskRecording(native.chat, notePath, recording, core, question, key))
     }
 
-    override fun prepareAskLive(chat: AiChat, notePath: String, recording: String, question: String, key: String?): AiPlan = ai {
+    override fun prepareAskLive(chat: AiChat, notePath: String, recording: String, question: String, key: String?): AiPlan = prepare {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         NativePlan(assistant.prepareAskLive(native.chat, notePath, recording, question, key))
     }
@@ -564,6 +589,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     override fun newCancel(): AiCancel = NativeCancel()
 
     override fun run(plan: AiPlan, send: Boolean, cancel: AiCancel, onText: (String) -> Unit, onPhase: (Int, Int) -> Unit): Outcome = ai {
+        if (send) requireAllowed()
         val p = plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a core plan")
         val c = cancel as? NativeCancel ?: throw AiFailure(AiFailure.Kind.Other, "not a core cancel")
         assistant.run(p.plan, if (send) FfiDecision.SEND else FfiDecision.CANCEL, Observer(onText, onPhase), c.token).app()

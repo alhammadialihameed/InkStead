@@ -37,6 +37,8 @@ import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.lumen.library.LumenLargeTitle
 import org.inkstead.app.lumen.library.lumenSegment
+import org.inkstead.app.speech.RecordingList
+import org.inkstead.app.speech.RecordingSummary
 import org.inkstead.app.speech.VoiceConversation
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.InkIconButton
@@ -61,8 +63,9 @@ internal fun LumenVoice(
     onQuery: (String) -> Unit,
     onNew: () -> Unit,
     onPick: (String) -> Unit,
-    recordings: List<VoiceRecording>,
-    open: ((org.inkstead.app.audio.TimeLink) -> Unit)?,
+    recordings: RecordingList,
+    more: () -> Unit,
+    open: (RecordingSummary) -> Unit,
     conversation: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -79,15 +82,7 @@ internal fun LumenVoice(
                         itemsIndexed(conversations, key = { _, c -> c.path }) { i, c ->
                             Conversation(c, current, onPick, Modifier.fillMaxWidth().lumenSegment(i, conversations.size))
                         }
-                        if (open != null && recordings.isNotEmpty()) {
-                            item {
-                                Text(stringResource(R.string.info_recordings), style = MaterialTheme.typography.titleMedium,
-                                    color = ink.onSurface, modifier = Modifier.padding(vertical = 12.dp))
-                            }
-                            itemsIndexed(recordings) { i, row ->
-                                RecordingRow(row, open, Modifier.fillMaxWidth().lumenSegment(i, recordings.size))
-                            }
-                        }
+                        recordingSection(recordings, more, open)
                     }
                 }
             }
@@ -97,16 +92,12 @@ internal fun LumenVoice(
                         Text(title, style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                     } else {
                         Heading(stringResource(R.string.voice_notes), onNew)
-                        if (open != null && recordings.isNotEmpty()) {
-                            org.inkstead.inkdesign.InkButton(stringResource(R.string.info_recordings), { showRecordings = true },
-                                style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("showRecordings"))
-                            if (showRecordings) {
-                                org.inkstead.app.design.InkBottomSheet(onDismissRequest = { showRecordings = false }) {
-                                    LazyColumn {
-                                        itemsIndexed(recordings) { i, row ->
-                                            RecordingRow(row, { showRecordings = false; open(it) }, Modifier.fillMaxWidth().lumenSegment(i, recordings.size))
-                                        }
-                                    }
+                        org.inkstead.inkdesign.InkButton(stringResource(R.string.info_recordings), { showRecordings = true },
+                            style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("showRecordings"))
+                        if (showRecordings) {
+                            org.inkstead.app.design.InkBottomSheet(onDismissRequest = { showRecordings = false }) {
+                                LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    recordingSection(recordings, more) { showRecordings = false; open(it) }
                                 }
                             }
                         }

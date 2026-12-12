@@ -276,6 +276,8 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theWriteHintStaysClearOfThePagePillAndTheTray() {
+        // Earlier tests can already have used the one tip allowed per app session.
+        org.inkstead.app.ui.TipSession.app.newOpen()
         open(lumen = true, at = LumenTrayDock.Top)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
         val hint = bounds("writeHint")

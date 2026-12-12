@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="privacy_unavailable">تعذّرت قراءة إعدادات الخصوصية.</string>
+    <string name="privacy_failed">تعذّر حفظ التغيير.</string>
+    <string name="privacy_draft">تغييرات غير محفوظة</string>
+    <string name="log_read_failed">تعذّرت قراءة السجل.</string>
+    <string name="log_clear_failed">تعذّر مسح السجل.</string>
+    <string name="log_reading">جارٍ قراءة السجل…</string>
+    <string name="voice_reading">جارٍ قراءة الملاحظات الصوتية…</string>
+    <string name="voice_read_failed">تعذّرت قراءة الملاحظات الصوتية.</string>
+    <string name="voice_seek_to">انتقل إلى %1$s</string>
+    <string name="privacy_exclusions">الاستثناءات</string>
+</resources>

@@ -908,7 +908,11 @@ private fun AppFrameBody(
     BackHandler(enabled = showSettings) { showSettings = false }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(docShown, showSettings) { if (!docShown) runCatching { focus.requestFocus() } }
+    // Search takes keyboard focus. Return it to the frame when the field leaves so Ctrl+F can reopen it.
+    val searching = place == Place.Search
+    LaunchedEffect(docShown, showSettings, searching) {
+        if (!docShown && !searching) runCatching { focus.requestFocus() }
+    }
     // An editor that closed held back touches (TouchGate); they go to the library once it has
     // been laid out, a frame after it was composed.
     LaunchedEffect(docShown) {
@@ -919,7 +923,6 @@ private fun AppFrameBody(
     }
     val shortcuts = Modifier
         .focusRequester(focus)
-        .focusable()
         .onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || docShown || syncCode != null || showBackup || showEncryption || showAppLock || showLocation) return@onPreviewKeyEvent false
             when {
@@ -930,6 +933,7 @@ private fun AppFrameBody(
                 else -> false
             }
         }
+        .focusable()
 
     // M9: the tabs at launch; a window from "Open in new window" shows its one item instead.
     LaunchedEffect(workspace) {
@@ -1137,7 +1141,7 @@ private fun AppFrameBody(
             },
             onShareLibrary = collab?.let { c ->
                 {
-                    c.shareSheetOpen = true
+                    if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true
                     onDone()
                 }
             },
@@ -1156,7 +1160,7 @@ private fun AppFrameBody(
                         railNew(kind)
                         onDone()
                     },
-                    onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
+                    onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
                 )
             },
         )
@@ -1302,7 +1306,12 @@ private fun AppFrameBody(
             }
         } else {
             libraryFrame()
-            preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
+            if (!appLocked) preview?.let { item ->
+                ImagePreview(repository, item, onDismiss = { preview = null }, onFailure = {
+                    preview = null
+                    scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+                })
+            }
             if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
         }
     }
@@ -1379,7 +1388,7 @@ private fun AppFrameBody(
                 startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
                 openAddDevice = shown.code == "add",
                 startPick = org.inkstead.app.library.SyncChoice.decode(shown.code),
-                onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
+                onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
             )
             AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(
                 repository = repository,
@@ -2053,17 +2062,18 @@ private fun FrameTopBar(
 
 /** A simple full-screen look at an image in the library. */
 @Composable
-private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit) {
-    var bitmap by remember(item.path) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(item.path) {
-        bitmap = withContext(Dispatchers.IO) {
+private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit, onFailure: () -> Unit) {
+    var bitmap by remember(repository, item.path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(repository, item.path) {
+        val decoded = withContext(Dispatchers.IO) {
             repository.fileOf(item.path)?.let { file -> runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull() }
         }
+        if (decoded == null) onFailure() else bitmap = decoded
     }
+    // Read in the parent composition. A new dialog can miss the first bitmap update while attaching its window.
+    val image = bitmap ?: return
     InkDialog(onDismissRequest = onDismiss) {
-        bitmap?.let {
-            Image(it, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
-        }
+        Image(image, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
     }
 }
 

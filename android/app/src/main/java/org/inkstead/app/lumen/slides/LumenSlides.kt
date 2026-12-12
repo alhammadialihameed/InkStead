@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -194,9 +197,11 @@ internal fun DeckOverview(count: Int, onPick: (Int) -> Unit, preview: @Composabl
             ) {
                 Box {
                     preview(index)
-                    Box(Modifier.matchParentSize().clickable(onClickLabel = stringResource(R.string.kb_slide_of, index + 1, count)) {
-                        onPick(index)
-                    }.testTag("slidePick$index"))
+                    val label = stringResource(R.string.kb_slide_of, index + 1, count)
+                    Box(
+                        Modifier.matchParentSize().clickable(role = Role.Button) { onPick(index) }
+                            .semantics { contentDescription = label }.testTag("slidePick$index"),
+                    )
                 }
                 InkButton(stringResource(R.string.kb_slide_of, index + 1, count), { onPick(index) },
                     Modifier.fillMaxWidth(), style = InkButtonStyle.Quiet)

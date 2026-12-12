@@ -74,6 +74,11 @@ object LumenShell {
         if (extraPlaces) listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Study, LumenTab.Tasks, LumenTab.Voice)
         else listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Search)
 
+    // With five tabs Search is a temporary pane. Keep the chosen tab underneath for Back.
+    fun phoneSelection(chosen: LumenTab, place: Place, tabs: List<LumenTab>): LumenTab =
+        if (place == Place.Search && LumenTab.Search !in tabs) LumenTab.Search
+        else chosen.takeIf { it in tabs } ?: START
+
     /** The rail's places: Today, Notes and Search, then the extra places when they show. */
     fun railTabs(extraPlaces: Boolean): List<LumenTab> =
         LumenTab.entries.filter { extraPlaces || !it.extra }

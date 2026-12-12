@@ -4,6 +4,7 @@ package org.inkstead.app.ui
 
 import org.inkstead.app.lumen.extras.LumenTrash
 import org.inkstead.app.lumen.extras.extrasOn
+import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.lumen.library.LumenEmptyBlock
 import org.inkstead.app.lumen.library.lumenSegment
 import androidx.compose.foundation.layout.PaddingValues
@@ -580,10 +581,32 @@ fun TagItemsScreen(
  */
 @Composable
 fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
+    if (extrasOn) {
+        if (org.inkstead.app.design.LocalAppLocked.current) return
+        androidx.compose.runtime.key(repository, repository.librarySwitches, repository.encryptionRevision) {
+            TrashContent(repository, snackbar, modifier)
+        }
+    } else TrashContent(repository, snackbar, modifier)
+}
+
+private data class RestoreReport(val restored: Int, val locked: Int, val failed: Int)
+
+internal fun restoreCandidates(entries: List<TrashEntry>) = entries.filterNot { it.locked }.map { it.id }
+
+@Composable
+private fun TrashContent(repository: InkRepository, snackbar: SnackbarHostState, modifier: Modifier) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
-    val entries = rememberLoaded<TrashEntry>(repository) { repository.io { listTrash() } } ?: return
+    var restoring by remember { mutableStateOf(false) }
+    val entries = if (extrasOn) {
+        val result = repository.overview { listTrash() } ?: return
+        result.getOrNull() ?: run {
+            Text(stringResource(R.string.toast_action_failed), modifier.padding(16.dp))
+            return
+        }
+    } else rememberLoaded<TrashEntry>(repository) { repository.io { listTrash() } } ?: return
+    var confirmRestore by remember(entries) { mutableStateOf(false) }
     var confirmEmpty by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<TrashEntry?>(null) }
     val ink = LocalInkColors.current
@@ -616,7 +639,46 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
         return
     }
     if (extrasOn) {
-        LumenTrash(entries, modifier, ::restore, onRequestDelete = { confirmDelete = it }, onRequestEmpty = { confirmEmpty = true })
+        LumenTrash(entries, modifier, ::restore, onRequestDelete = { confirmDelete = it },
+            onRequestEmpty = { confirmEmpty = true }, onRestoreAll = { if (!restoring) confirmRestore = true })
+        if (confirmRestore) {
+            val ids = restoreCandidates(entries)
+            val skipped = entries.size - ids.size
+            ConfirmDialog(
+                title = stringResource(R.string.trash_restore_all),
+                text = stringResource(R.string.trash_restore_plan, ids.size, skipped),
+                confirmLabel = stringResource(if (ids.isEmpty()) R.string.trash_close else R.string.trash_restore_all),
+                destructive = false,
+                onDismiss = { confirmRestore = false },
+            ) {
+                confirmRestore = false
+                if (ids.isNotEmpty()) {
+                    restoring = true
+                    val generation = repository.librarySwitches
+                    val protection = repository.encryptionRevision
+                    perform {
+                        try {
+                            val report = repository.io {
+                                check(generation == repository.librarySwitches && protection == repository.encryptionRevision)
+                                val current = listTrash().associateBy { it.id }
+                                var locked = skipped
+                                var restored = 0
+                                for (id in ids) {
+                                    if (generation != repository.librarySwitches || protection != repository.encryptionRevision) break
+                                    val entry = current[id] ?: continue
+                                    if (entry.locked) locked++
+                                    else if (runCatching { restoreTrash(id) }.isSuccess) restored++
+                                }
+                                RestoreReport(restored, locked, entries.size - restored - locked)
+                            }
+                            uiResources.getString(R.string.trash_restore_result, report.restored, report.locked, report.failed)
+                        } finally {
+                            restoring = false
+                        }
+                    }
+                }
+            }
+        }
     } else Column(modifier.fillMaxSize().testTag("trash")) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
