@@ -3,4 +3,8 @@
     <string name="lumen_board_empty">Een leeg bord</string>
     <string name="lumen_board_hint">Schrijf of teken waar je wilt. Knijp om te zoomen en sleep om te bewegen.</string>
     <string name="lumen_board_zoom">Zoom %1$s</string>
+    <string name="lumen_board_export">Bord exporteren</string>
+    <string name="lumen_board_all">Hele bord</string>
+    <string name="lumen_board_view">Huidige weergave</string>
+    <string name="lumen_board_paper">Papierkleur opnemen</string>
 </resources>

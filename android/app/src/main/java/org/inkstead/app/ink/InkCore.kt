@@ -327,6 +327,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 }
 
 interface InkNotebookHandle {
+    fun exportWhiteboard(page: String, area: InkRect?, background: Boolean, format: String): ByteArray =
+        throw UnsupportedOperationException()
+
     val id: String
     val title: String
 

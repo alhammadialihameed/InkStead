@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -84,6 +86,11 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.export").performClick()
         compose.onNodeWithTag("whiteboard.whole").assertIsDisplayed()
         boardShot("$variant-export")
+        compose.onNodeWithTag("whiteboard.png").performClick()
+        compose.onNodeWithTag("whiteboard.view").performClick().assertIsSelected()
+        compose.onNodeWithTag("whiteboard.paper").performScrollTo().performClick()
+        compose.onNodeWithTag("whiteboard.share").performScrollTo().assertIsDisplayed()
+        boardShot("$variant-export-view")
     }
 
     @Test fun lightEnglish() = shot("light-en")
