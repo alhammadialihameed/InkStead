@@ -4,7 +4,13 @@ package org.inkstead.app.lumen.whiteboard
 
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -74,14 +80,14 @@ class LumenWhiteboardScreenTest {
         val repo = notes.repository
         val id = if (board) {
             var created: String? = null
-            NewCanvasState(enabled).pick(NewCanvasKind.Whiteboard, "", if (language == "ar") "خطة البحث" else "Thesis plan") { create ->
+            NewCanvasState().pick(NewCanvasKind.Whiteboard, "", if (language == "ar") "خطة البحث" else "Thesis plan") { create ->
                 created = create(repo.library).notebookId
             }
             requireNotNull(created)
         } else repo.createNotebook("Paper").id
         val controller = compose.runOnIdle { repo.openEditor(id).also { editor = it } }
         if (board) compose.runOnIdle {
-            org.junit.Assert.assertEquals(if (enabled) "dotted" else "blank", controller.state.currentPage.template)
+            org.junit.Assert.assertEquals("blank", controller.state.currentPage.template)
             org.junit.Assert.assertFalse(controller.state.canUndo)
             val canvas = CanvasController(controller)
             val ar = language == "ar"
@@ -145,21 +151,45 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.$action").performClick()
     }
 
-    @Test fun insertingABoardChangesOnlyTheNewPage() {
+    @Test fun syncedDottedBoardAcceptsInkAndShowsItsThumbnail() {
         val repo = notes.repository
-        val id = repo.createNotebook("Experiments").id
+        val library = requireNotNull(org.inkstead.app.canvas.CanvasBridge.support.library(repo.library))
+        val id = requireNotNull(library.createWhiteboard("", "Synced").notebookId)
+        val book = repo.library.openNotebook(id)
+        val pageId = book.pages().single().id
+        book.setTemplate(pageId, "dotted")
+        val controller = compose.runOnIdle { repo.openEditor(id).also { editor = it } }
+        val page = controller.state.currentPage
+        check(page.isWhiteboard && page.template == "dotted")
         compose.runOnIdle {
-            val controller = repo.openEditor(id).also { editor = it }
-            val canvas = CanvasController(controller)
-            canvas.addWhiteboardPage(false)
-            val blank = controller.state.currentPage
-            org.junit.Assert.assertEquals("blank", blank.template)
-            canvas.addWhiteboardPage(true)
-            org.junit.Assert.assertEquals("dotted", controller.state.currentPage.template)
-            org.junit.Assert.assertFalse(controller.state.canUndo)
-            controller.goToPageId(blank.id)
-            org.junit.Assert.assertEquals("blank", controller.state.currentPage.template)
+            controller.selectTool(EditorTool.Fountain)
+            controller.setColor("#C8372DFF")
+            controller.setWidth(8f)
+            checkNotNull(controller.commitStroke(List(10) { i ->
+                InkPoint(20f + i * 40f, 30f + i * 35f, .8f, 1.2f, 0f, i * 8)
+            }))
+            check(controller.scene.strokes().isNotEmpty())
+            controller.saveAll()
         }
+        val svg = controller.pageSvg(pageId)
+        compose.setContent {
+            InksteadTheme {
+                org.inkstead.app.editor.PageThumbnail(
+                    page, 1, { svg }, Modifier.size(192.dp).testTag("boardThumbnail"),
+                )
+            }
+        }
+        val thumbnail = compose.onNodeWithTag("boardThumbnail").assertIsDisplayed()
+        // The preview loads asynchronously. Look for actual red ink, not just the paper.
+        compose.waitUntil(10_000) {
+            val pixels = thumbnail.captureToImage().toPixelMap()
+            val x = pixels.width / 3
+            (0 until pixels.height).any { y ->
+                val color = pixels[x, y]
+                color.red > color.green + .2f && color.red > color.blue + .2f
+            }
+        }
+        org.junit.Assert.assertEquals("dotted", book.pages().single().template)
     }
 
     @Test fun noteTextDrawsOnOpenAndAfterSheetDismissal() {

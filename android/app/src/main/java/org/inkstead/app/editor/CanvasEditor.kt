@@ -666,8 +666,7 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         // Tape, laser, measure, insert space and the aids are in More tools at the end of the tray
         // (flow 2 `e2-moretools`, #278).
         HorizontalDivider()
-        val lumenWhiteboard = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.whiteboard == true
-        item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage(lumenWhiteboard) }
+        item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
         // Flow 10 (Capture A3): scanned paper as new pages of this notebook.
         org.inkstead.app.scan.LocalScan.current?.let { scan ->
             val editor = canvas.editor
