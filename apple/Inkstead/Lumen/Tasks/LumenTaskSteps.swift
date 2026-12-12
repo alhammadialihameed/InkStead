@@ -129,7 +129,7 @@ private struct StepEditor: View {
                 Image(systemName: "ellipsis.circle")
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }
-            .accessibilityLabel(Text(verbatim: LumenTasksStrings.tr("Edit step \\(step.text)")))
+            .accessibilityLabel(Text(verbatim: LumenTasksStrings.tr("Edit step \(step.text)")))
             .accessibilityIdentifier("tasks.step.edit")
         }
     }
