@@ -832,13 +832,20 @@ private struct BaseContent: View {
             }
             if !model.result.readOnly {
                 InkTapArea { newCardGroup = "" } label: {
-                    Label { Text(k: "New note") } icon: { Image(systemName: "plus") }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.onAccent)
-                        .padding(.horizontal, Tokens.Spacing.s4)
-                        .frame(minHeight: 40)
-                        .background(RoundedRectangle(cornerRadius: lumen ? 20 : 12, style: .continuous).fill(colors.accent))
+                    ViewThatFits(in: .horizontal) {
+                        Label { Text(k: "New note") } icon: { Image(systemName: "plus") }
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .fixedSize(horizontal: true, vertical: false)
+                        // Distinguish this action from the plus that adds a view.
+                        Image(systemName: "square.and.pencil")
+                            .frame(width: Tokens.Size.hitTarget)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onAccent)
+                    .frame(minHeight: 40)
+                    .background(RoundedRectangle(cornerRadius: lumen ? 20 : 12, style: .continuous).fill(colors.accent))
                 }
+                .accessibilityLabel(Text(k: "New note"))
                 .padding(.leading, Tokens.Spacing.s1)
                 .accessibilityIdentifier("base.newNote")
             }

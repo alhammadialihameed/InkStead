@@ -154,8 +154,13 @@ final class LumenMathShotsUITests: XCTestCase {
         XCTAssertTrue(notebook.waitForExistence(timeout: 20))
         notebook.tap()
         XCTAssertTrue(app.descendants(matching: .any)["editor.mathMode"].firstMatch.waitForExistence(timeout: 20))
+        // Arabic formatting isolates the inserted number with FSI and PDI.
+        let numbers = ["11", "١١"]
+        let suffixes = numbers.flatMap { [" " + $0, "\u{2068}" + $0 + "\u{2069}"] }
         let answer = app.descendants(matching: .any).matching(identifier: "livemath.answer")
-            .matching(NSPredicate(format: "label ENDSWITH '11' OR label ENDSWITH '١١'")).firstMatch
+            .matching(NSCompoundPredicate(orPredicateWithSubpredicates: suffixes.map {
+                NSPredicate(format: "label ENDSWITH %@", $0)
+            })).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 60), "Handwriting recognition did not solve the demo line")
         try capture("live", app)
         answer.tap()
