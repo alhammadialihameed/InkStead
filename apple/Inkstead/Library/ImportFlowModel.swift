@@ -376,7 +376,8 @@ struct ImportSummary: Identifiable {
                 ? L10n.tr("notebooks")
                 : L10n.tr("notebooks, \(failed.count) skipped")
             tiles.append(Tile(value: notebookCount, label: label))
-            tiles.append(Tile(value: pages, label: L10n.tr("pages, ink kept as strokes")))
+            let copied = notebooks.contains { $0.format == "pdf-notebook" }
+            tiles.append(Tile(value: pages, label: copied ? LumenImportStrings.tr("Pages") : L10n.tr("pages, ink kept as strokes")))
         }
         if fileCount > 0 {
             let label = failed.isEmpty || notebookCount > 0
@@ -587,7 +588,26 @@ final class ImportRun {
     private(set) var skippedPasswordArchives: [String] = []
 
     /// True while the import is paused mid-way waiting for a duplicate or password decision.
-    var needsDecision: Bool { duplicateRequest != nil || passwordRequest != nil }
+    private(set) var pdfRequest: (name: String, recoverable: Bool)?
+    private var pdfContinuation: CheckedContinuation<PDFImportChoice?, Never>?
+    private(set) var requiresForeground = false
+
+    func resolvePDF(_ choice: PDFImportChoice?) {
+        let pending = pdfContinuation
+        pdfContinuation = nil
+        pdfRequest = nil
+        pending?.resume(returning: choice)
+    }
+
+    func leavePDFImport() {
+        guard requiresForeground else { return }
+        isStopping = true
+        resolvePDF(nil)
+        if duplicateRequest != nil { resolveDuplicate(.skip, applyToRemaining: false) }
+        if passwordRequest != nil { cancelPassword() }
+    }
+
+    var needsDecision: Bool { duplicateRequest != nil || passwordRequest != nil || pdfRequest != nil }
 
     /// The active import banner's status text.
     var bannerLabel: String {
@@ -751,14 +771,22 @@ final class ImportRun {
         return parts.dropFirst(base.count).joined(separator: "/")
     }
 
-    func start(_ urls: [URL], store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
+    func start(_ urls: [URL], store: LibraryStore, lumenPDF: Bool = false, onFinish: @escaping (ImportSummary) -> Void) {
         guard let backend = store.backend else { return }
         let app = app
+        requiresForeground = lumenPDF
+        let unlocked = store.encryption.isUnlocked
+        func current() -> Bool {
+            !requiresForeground || (store.backend === backend && store.importRun === self &&
+                store.encryption.isUnlocked == unlocked && AppLockController.shared.allowsSensitiveUI)
+        }
         Task { @MainActor in
             let scoped = urls.map { $0.startAccessingSecurityScopedResource() }
             defer { for (url, on) in zip(urls, scoped) where on { url.stopAccessingSecurityScopedResource() } }
             let box = UncheckedSendable(backend)
             let work = await Task.detached(priority: .userInitiated) { Self.work(for: urls, app: app) }.value
+            requiresForeground = lumenPDF && work.contains { $0.url.pathExtension.lowercased() == "pdf" }
+            guard current(), !isStopping else { return }
             total = work.count
             canStop = work.count > 1
             var folder = parent
@@ -766,10 +794,13 @@ final class ImportRun {
             if app.makesFolder, !work.isEmpty {
                 let name = L10n.tr("Imported from \(app.name)")
                 let candidate = LibraryPath.join(parent, name)
-                if (try? backend.item(candidate)) != nil {
-                    priorAppFolder = candidate
-                }
-                if let made = try? backend.createFolder(in: parent, name: name) { folder = made.path }
+                let destination = await Task.detached(priority: .userInitiated) { [parent] in
+                    let prior = (try? box.value.item(candidate)) != nil
+                    return (prior, try? box.value.createFolder(in: parent, name: name).path)
+                }.value
+                guard current() else { return }
+                if destination.0 { priorAppFolder = candidate }
+                if let path = destination.1 { folder = path }
             }
             var notebooks: [NotebookImportReport] = []
             var files: [LibraryEntry] = []
@@ -778,22 +809,31 @@ final class ImportRun {
             let choices = choices
             var made: [String: String] = [:]
             var existingByFolder: [String: Set<String>] = [:]
-            func knownNames(for targetFolder: String, subfolder: String) -> Set<String> {
+            func knownNames(for targetFolder: String, subfolder: String) async -> Set<String> {
                 if let cached = existingByFolder[targetFolder] { return cached }
-                var names = Self.existingNames(in: targetFolder, backend: backend)
-                if let priorAppFolder {
-                    let priorTarget = subfolder.isEmpty ? priorAppFolder : LibraryPath.join(priorAppFolder, subfolder)
-                    names.formUnion(Self.existingNames(in: priorTarget, backend: backend))
-                }
+                let names = await Task.detached(priority: .userInitiated) { [priorAppFolder] in
+                    var names = Self.existingNames(in: targetFolder, backend: box.value)
+                    if let priorAppFolder {
+                        let priorTarget = subfolder.isEmpty ? priorAppFolder : LibraryPath.join(priorAppFolder, subfolder)
+                        names.formUnion(Self.existingNames(in: priorTarget, backend: box.value))
+                    }
+                    return names
+                }.value
                 existingByFolder[targetFolder] = names
                 return names
             }
             var duplicateBatch = ImportDuplicateBatchState()
             for (index, item) in work.enumerated() {
+                guard current() else { return }
                 if isStopping { break }
                 var into = folder
                 if choices.keepFolders, !item.subfolder.isEmpty {
-                    into = Self.folder(item.subfolder, in: folder, made: &made, backend: backend)
+                    (into, made) = await Task.detached(priority: .userInitiated) { [folder, made] in
+                        var cache = made
+                        let path = Self.folder(item.subfolder, in: folder, made: &cache, backend: box.value)
+                        return (path, cache)
+                    }.value
+                    guard current() else { return }
                 }
                 let target = into
                 let checksDuplicate: Bool
@@ -802,19 +842,23 @@ final class ImportRun {
                 case .appExport, .folder, .backup, .encryptedArchive: checksDuplicate = false
                 }
                 if checksDuplicate {
-                    let existing = knownNames(for: target, subfolder: item.subfolder)
+                    let existing = await knownNames(for: target, subfolder: item.subfolder)
+                    guard current() else { return }
                     if Self.isDuplicate(item.url, existingNames: existing) {
-                        let remainingDuplicates = work[(index + 1)...].filter { next in
+                        var remainingDuplicates = 0
+                        for next in work[(index + 1)...] {
                             switch next {
                             case .notebook, .pdfExport, .file:
                                 let nextTarget = (choices.keepFolders && !next.subfolder.isEmpty)
                                     ? LibraryPath.join(folder, next.subfolder)
                                     : folder
-                                return Self.isDuplicate(next.url, existingNames: knownNames(for: nextTarget, subfolder: next.subfolder))
+                                let names = await knownNames(for: nextTarget, subfolder: next.subfolder)
+                                if Self.isDuplicate(next.url, existingNames: names) { remainingDuplicates += 1 }
                             case .appExport, .folder, .backup, .encryptedArchive:
-                                return false
+                                continue
                             }
-                        }.count
+                        }
+                        guard current() else { return }
                         let displayFolder = target.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(target)
                         let choice = await duplicateBatch.decision {
                             await requestDuplicateDecision(
@@ -829,6 +873,52 @@ final class ImportRun {
                             continue
                         }
                     }
+                }
+                if requiresForeground, item.url.pathExtension.lowercased() == "pdf" {
+                    guard current() else { return }
+                    if isStopping { break }
+                    let path = item.url.path(percentEncoded: false)
+                    do {
+                        let recoverable = try await Task.detached(priority: .userInitiated) {
+                            try PDFImportChoice.recoverable(at: path)
+                        }.value
+                        guard current() else { return }
+                        if isStopping { break }
+                        let choice = await withCheckedContinuation { pending in
+                            pdfContinuation = pending
+                            pdfRequest = (item.name, recoverable)
+                        }
+                        guard current() else { return }
+                        guard let choice else {
+                            if done == 0 { store.importRun = nil; return }
+                            break
+                        }
+                        let result = try await Task.detached(priority: .userInitiated) {
+                            if choice == .original {
+                                return PDFImportResult.file(try box.value.importFile(at: path, into: target))
+                            }
+                            return PDFImportResult.notebook(try choice.convert(
+                                path: path, parent: target, library: box.value, choices: choices
+                            ))
+                        }.value
+                        guard current() else { return }
+                        switch result {
+                        case .file(let entry):
+                            files.append(entry)
+                            arrived.append(entry)
+                        case .notebook(let report):
+                            notebooks.append(report)
+                            arrived += report.items
+                            pages += report.pages
+                        }
+                        existingByFolder[target, default: []].formUnion(Self.candidateNames(for: item.url))
+                        store.changed()
+                    } catch {
+                        guard current() else { return }
+                        failed.append(item.name + " — " + error.userMessage)
+                    }
+                    done += 1
+                    continue
                 }
                 switch item {
                 case .notebook(let url, _), .pdfExport(let url, _):
@@ -956,6 +1046,7 @@ final class ImportRun {
                 done += 1
                 store.changed()
             }
+            guard current() else { return }
             let summary = ImportSummary.make(
                 app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed,
                 skippedDuplicates: skippedDuplicates, skippedPassword: skippedPasswordArchives
@@ -966,7 +1057,7 @@ final class ImportRun {
 
     /// The folder for `sub` (a folder inside a picked backup folder) in
     /// `top`, made once.
-    private static func folder(_ sub: String, in top: String, made: inout [String: String], backend: LibraryBackend) -> String {
+    nonisolated private static func folder(_ sub: String, in top: String, made: inout [String: String], backend: LibraryBackend) -> String {
         if let done = made[sub] { return done }
         var path = top
         var key = ""

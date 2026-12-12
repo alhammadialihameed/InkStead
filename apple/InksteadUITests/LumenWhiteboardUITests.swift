@@ -18,6 +18,17 @@ final class LumenWhiteboardUITests: XCTestCase {
     }
 
     @MainActor
+    func testExportBoard() {
+        let (app, canvas) = LumenWhiteboard.open()
+        LumenWhiteboard.scribble(app, canvas)
+        LumenWhiteboard.exportSheet(app)
+        app.buttons["Visible area"].firstMatch.tap()
+        app.buttons["PDF"].firstMatch.tap()
+        app.buttons["export.action"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["export.share"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testANewBoardHasItsLumenChrome() {
         let (app, canvas) = LumenWhiteboard.open()
         let element = { (id: String) in app.descendants(matching: .any)[id].firstMatch }
@@ -80,6 +91,16 @@ enum LumenWhiteboard {
         return (app, canvas)
     }
 
+    @MainActor
+    static func exportSheet(_ app: XCUIApplication) {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        app.buttons[pad ? "editor.share" : "editor.more"].firstMatch.tap()
+        let item = app.buttons[pad ? "editor.share.exportPage" : "editor.exportThisPage"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(app.buttons["export.action"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// A few strokes in the upper half of the visible board.
     @MainActor
     static func scribble(_ app: XCUIApplication, _ canvas: XCUIElement) {
@@ -117,6 +138,14 @@ final class LumenWhiteboardShotsUITests: XCTestCase {
     override func tearDown() {
         MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
         super.tearDown()
+    }
+
+    @MainActor
+    func testCaptureBoardExport() throws {
+        let (app, canvas) = LumenWhiteboard.open(language: language, theme: theme)
+        LumenWhiteboard.scribble(app, canvas)
+        LumenWhiteboard.exportSheet(app)
+        try capture("4-board-export", app)
     }
 
     @MainActor

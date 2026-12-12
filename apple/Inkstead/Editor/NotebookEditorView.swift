@@ -1186,7 +1186,7 @@ private struct EditorTitleBar: View {
                         InkMenuItemButton {
                             model.canvasSheet = .exportPage
                         } label: {
-                            Label("Export this page…", systemImage: "doc.badge.arrow.up")
+                            Label { pageExportTitle } icon: { Image(systemName: "doc.badge.arrow.up") }
                         }
                         .accessibilityIdentifier("editor.share.exportPage")
                         InkMenuItemButton {
@@ -1449,6 +1449,13 @@ private struct EditorTitleBar: View {
         return aiService
     }
 
+    private var pageExportTitle: Text {
+        if LumenFlags.shared.whiteboard, model.currentPageIsWhiteboard {
+            return Text(verbatim: LumenNotebookStrings.tr("Export board"))
+        }
+        return Text("Export this page…")
+    }
+
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
         if lumen, isCompact, !model.readMode {
@@ -1569,7 +1576,7 @@ private struct EditorTitleBar: View {
             }))
         }
         if model.hasCanvas {
-            notebook.append(MoreRow(id: "editor.exportThisPage", title: Text("Export this page…"), symbol: "doc.badge.arrow.up",
+            notebook.append(MoreRow(id: "editor.exportThisPage", title: pageExportTitle, symbol: "doc.badge.arrow.up",
                                     kind: .action { model.canvasSheet = .exportPage }))
             notebook.append(MoreRow(id: "editor.exportPDF", title: Text("Export…"), symbol: "square.and.arrow.up",
                                     kind: .action { model.canvasSheet = .export }))
