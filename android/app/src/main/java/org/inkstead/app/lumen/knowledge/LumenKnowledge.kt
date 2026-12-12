@@ -24,7 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
-import org.inkstead.app.design.InkTokens
+import org.inkstead.inkdesign.LumenOrganise
+import org.inkstead.inkdesign.LumenTileHue
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.graph.GraphNodeKind
@@ -61,7 +62,7 @@ internal fun GraphGrid() {
         while (y < size.height) {
             var x = step / 2
             while (x < size.width) {
-                drawCircle(dot, 0.9.dp.toPx(), Offset(x, y))
+                drawCircle(dot, 1.dp.toPx(), Offset(x, y), alpha = 0.55f)
                 x += step
             }
             y += step
@@ -70,21 +71,20 @@ internal fun GraphGrid() {
 }
 
 @Composable
-internal fun GraphMark(kind: GraphNodeKind, centre: Boolean, legend: Boolean = false) {
+internal fun GraphMark(kind: GraphNodeKind, centre: Boolean, legend: Boolean = false, daily: Boolean = false) {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
-    val diameter = if (legend) 12f else graphRadius(centre) * 2
+    val diameter = if (legend) 10f else graphRadius(centre) * 2
     Canvas(Modifier.size(diameter.dp)) {
         val radius = size.minDimension / 2
-        if (!legend) drawCircle(ink.surfaceRaised, radius + 2.dp.toPx())
+        if (centre) {
+            drawCircle(if (eink) ink.onSurface else ink.accentContainer, radius + 7.dp.toPx())
+        }
+        if (!legend) drawCircle(ink.surfaceRaised, radius + 3.dp.toPx())
         when (kind) {
-            GraphNodeKind.Note -> {
-                if (centre) drawCircle(if (eink) ink.onSurface else ink.accentContainer)
-                drawCircle(ink.accent, if (centre) radius - 4.dp.toPx() else radius)
-                if (centre) drawCircle(ink.surfaceRaised, 3.dp.toPx())
-            }
-            GraphNodeKind.Notebook -> drawRoundRect(if (eink) ink.onSurface else InkTokens.Ink.inkOrange, cornerRadius = CornerRadius(radius / 2))
-            GraphNodeKind.File -> drawRect(ink.onSurfaceMuted)
+            GraphNodeKind.Note -> drawCircle(if (daily && !eink) LumenOrganise.daily else ink.accent)
+            GraphNodeKind.Notebook -> drawRoundRect(if (eink) ink.onSurface else LumenTileHue.Orange.fill, cornerRadius = CornerRadius(radius * 0.66f))
+            GraphNodeKind.File -> drawRoundRect(ink.onSurfaceMuted, cornerRadius = CornerRadius(radius * 0.4f))
             GraphNodeKind.Missing -> drawCircle(
                 ink.onSurfaceMuted, radius - 1.dp.toPx(),
                 style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))),
@@ -94,15 +94,16 @@ internal fun GraphMark(kind: GraphNodeKind, centre: Boolean, legend: Boolean = f
 }
 
 @Composable
-internal fun GraphLegend(kinds: Set<GraphNodeKind>) {
+internal fun GraphLegend() {
     val ink = LocalInkColors.current
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("lumenGraphLegend"),
-        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
     ) {
-        GraphNodeKind.entries.filter { it in kinds }.forEach { kind ->
+        val kinds = listOf(GraphNodeKind.Note, GraphNodeKind.Notebook, GraphNodeKind.File, null, GraphNodeKind.Missing)
+        kinds.forEach { kind ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GraphMark(kind, centre = false, legend = true)
-                Text(stringResource(kind.label()), color = ink.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
+                GraphMark(kind ?: GraphNodeKind.Note, centre = false, legend = true, daily = kind == null)
+                Text(stringResource(kind?.label() ?: R.string.lk_daily_kind), color = ink.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

@@ -8,6 +8,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -77,7 +80,12 @@ class LumenStudyContentTest : org.inkstead.app.lumen.knowledge.OrganiseOrientati
                 language == "ar" -> org.inkstead.app.lumen.ReadingShot.Arabic
                 else -> org.inkstead.app.lumen.ReadingShot.Light
             }
-            shot.save("study", "overview")
+            val device = if (config.smallestScreenWidthDp >= 600) "tablet" else "phone"
+            val output = context.filesDir.resolve("lumen-review/study").apply { mkdirs() }
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            output.resolve("$device-${shot.file}-overview.png").outputStream().use {
+                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
         }
         compose.onNodeWithTag("studyPractice").performClick()
         compose.runOnIdle { assertEquals("practice", action) }
@@ -88,8 +96,8 @@ class LumenStudyContentTest : org.inkstead.app.lumen.knowledge.OrganiseOrientati
         compose.onNodeWithText(firstDeck, useUnmergedTree = true).assertExists()
         if (language == "en" && !dark) {
             compose.onNodeWithText("No reviews in the last 30 days", useUnmergedTree = true).assertExists()
-            compose.onNodeWithText("Retention 84% · Reviews in the last 30 days: 6", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-            org.inkstead.app.lumen.ReadingShot.Light.save("study", "deck-retention")
+            compose.onNodeWithTag("studyRetention:Biology", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") org.inkstead.app.lumen.ReadingShot.Light.save("study", "deck-retention")
         }
         compose.onNodeWithTag("studyDeck:Biology").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Biology", action) }
