@@ -38,6 +38,34 @@ final class LumenImportTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    nonisolated func testCoreHistorySurvivesReopeningAndRecordsOnlyConfirmedMoves() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let device = newDeviceId()
+        func open() throws -> CoreLibraryBackend {
+            try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                   appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                   deviceID: device)
+        }
+        let source = temp.appending(path: "Field journal.md")
+        try "# Field journal".write(to: source, atomically: true, encoding: .utf8)
+        let id: String
+        do {
+            let backend = try open()
+            _ = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+            id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        }
+        let reopened = try open()
+        XCTAssertEqual(try reopened.library.previewImportUndo(id: id).moved, 1)
+        XCTAssertTrue(try reopened.listTrash().isEmpty)
+        XCTAssertEqual(try reopened.library.undoImport(id: id).moved, 1)
+        XCTAssertEqual(try reopened.listTrash().count, 1)
+        let report = try reopened.library.importRunReport(id: id)
+        XCTAssertEqual(report.run.state, "undone")
+        XCTAssertEqual(report.outcomes["moved"], 1)
+    }
+
     func testHistoryPagesKeepOrderWithoutRepeatingTheLookahead() {
         let rows = (0...12).map { index in
             InksteadCore.ImportRun(id: String(index), source: "folder", startedMs: Int64(100 - index),

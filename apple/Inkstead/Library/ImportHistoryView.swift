@@ -95,6 +95,7 @@ private extension ImportHistoryPage {
 
 private struct RunHeading: View {
     let run: InksteadCore.ImportRun
+    var showCounts = true
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -104,10 +105,12 @@ private struct RunHeading: View {
                 .formatted(.dateTime.day().month().year().hour().minute().locale(AppSettings.shared.locale)))
                 .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
             Text(verbatim: Words.tr(ImportHistoryLabels.state(run.state))).font(.subheadline.weight(.medium))
-            Text(verbatim: [(Words.tr("Notes"), run.notes), (Words.tr("Notebooks"), run.notebooks),
-                            (Words.tr("Files"), run.files), (Words.tr("Issues"), run.issueCount)]
-                .map { "\($0.0) \($0.1.formatted(.number.locale(AppSettings.shared.locale)))" }.joined(separator: " · "))
-                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+            if showCounts {
+                Text(verbatim: [(Words.tr("Notes"), run.notes), (Words.tr("Notebooks"), run.notebooks),
+                                (Words.tr("Files"), run.files), (Words.tr("Issues"), run.issueCount)]
+                    .map { "\($0.0) \($0.1.formatted(.number.locale(AppSettings.shared.locale)))" }.joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -120,6 +123,7 @@ private struct PastImportReport: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: ImportRunReport?
     @State private var preview: ImportUndo?
     @State private var result: ImportUndo?
@@ -137,7 +141,7 @@ private struct PastImportReport: View {
                     if let preview {
                         undoCard(preview.decisions, previewing: true, warning: preview.otherDevices)
                         Text(verbatim: Words.tr("Folders stay. Items are checked again before moving."))
-                        InkButton(variant: .primary, role: .destructive) { Task { await perform(.confirm) } } label: {
+                        InkButton(variant: .danger, role: .destructive) { Task { await perform(.confirm) } } label: {
                             Text(verbatim: Words.tr("Move to Trash"))
                         }
                         .accessibilityIdentifier("import.history.confirm")
@@ -145,6 +149,7 @@ private struct PastImportReport: View {
                     } else {
                         if let result {
                             undoCard(result.decisions, previewing: false, warning: result.otherDevices)
+                                .accessibilityElement(children: .contain)
                                 .accessibilityIdentifier("import.history.result")
                         }
                         if let report { details(report) }
@@ -175,12 +180,19 @@ private struct PastImportReport: View {
         VStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: run.state == "complete" ? "checkmark.circle.fill" : "clock.arrow.circlepath")
                 .font(.largeTitle).foregroundStyle(colors.accent).accessibilityHidden(true)
-            RunHeading(run: run)
+            RunHeading(run: run, showCounts: false)
         }
         .frame(maxWidth: .infinity).padding()
         .background { DottedPaper(dot: colors.outline, spacing: 22) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("import.history.heading")
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
+                            count: typeSize.isAccessibilitySize ? 1 : 3)
+        LazyVGrid(columns: columns, spacing: 10) {
+            ImportCountTile(value: Int(run.notes), label: Words.tr("Notes"), large: true)
+            ImportCountTile(value: Int(run.notebooks), label: Words.tr("Notebooks"), large: true)
+            ImportCountTile(value: Int(run.files), label: Words.tr("Files"), large: true)
+        }
         if result == nil, !report.outcomes.isEmpty || run.state == "undone" {
             undoCard(report.outcomes, previous: true)
         }
@@ -191,21 +203,25 @@ private struct PastImportReport: View {
         if !report.issues.isEmpty {
             card("Issues") {
                 ForEach(report.issues.keys.sorted(), id: \.self) { key in
-                    count(ImportHistoryLabels.issue(key), report.issues[key])
+                    if let format = NotebookImportReport.issueKey(key), let number = report.issues[key] {
+                        Text(verbatim: NotebookImportL10n.format(format, Int(number)))
+                    } else {
+                        count(ImportHistoryLabels.issue(key), report.issues[key])
+                    }
                 }
             }
         }
-        card("Import details") {
-            count("Notes", run.notes, includeZero: true)
-            count("Notebooks", run.notebooks, includeZero: true)
-            count("Files", run.files, includeZero: true)
-            count("Folders", report.folders)
-            count("Pages", report.pages)
-            count("Images", report.images)
-            count("Strokes", report.strokes)
-            count("Text blocks", report.texts)
-            count("Links repaired", report.relinked)
-            count("Links without a target", report.unresolvedLinks)
+        if [report.folders, report.pages, report.images, report.strokes, report.texts,
+            report.relinked, report.unresolvedLinks].contains(where: { $0 > 0 }) {
+            card("Import details") {
+                count("Folders", report.folders)
+                count("Pages", report.pages)
+                count("Images", report.images)
+                count("Strokes", report.strokes)
+                count("Text blocks", report.texts)
+                count("Links repaired", report.relinked)
+                count("Links without a target", report.unresolvedLinks)
+            }
         }
     }
 

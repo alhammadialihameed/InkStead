@@ -954,9 +954,9 @@ private struct ImportProgressView: View {
         let columns = typeSize.isAccessibilitySize ? 1 : 3
         if run.app.importer != .folder {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                CountTile(value: run.done, label: unit)
+                ImportCountTile(value: run.done, label: unit)
                 if run.app.importer == .notebooks {
-                    CountTile(value: run.pages, label: L10n.tr("pages as ink"))
+                    ImportCountTile(value: run.pages, label: L10n.tr("pages as ink"))
                 }
             }
         }
@@ -964,7 +964,7 @@ private struct ImportProgressView: View {
 }
 
 /// A number over its label, on the sunken surface.
-private struct CountTile: View {
+struct ImportCountTile: View {
     let value: Int
     let label: String
     var large = false
@@ -1043,7 +1043,7 @@ struct ImportReportView: View {
                             let columns = typeSize.isAccessibilitySize ? 1 : 3
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                 ForEach(summary.tiles) { tile in
-                                    CountTile(value: tile.value, label: tile.label, large: true)
+                                    ImportCountTile(value: tile.value, label: tile.label, large: true)
                                 }
                             }
                             issues
