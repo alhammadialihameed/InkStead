@@ -2,6 +2,9 @@
 
 import SwiftUI
 import XCTest
+#if canImport(InksteadCore)
+import func InksteadCore.newDeviceId
+#endif
 @testable import Inkstead
 
 /// The Lumen chrome of the Markdown editor: behind its own flag (off by default, so the editor stays as it was), its
@@ -275,6 +278,59 @@ final class LumenMarkdownTests: XCTestCase {
                        NSRange(location: 0, length: 8))
         XCTAssertEqual(join.shifted(NSRange(location: 5, length: 3)), NSRange(location: 3, length: 3))
     }
+
+    func testLiveTableCellCodecDecodesCoreEscapesWithoutTouchingMarkdown() {
+        XCTAssertEqual(LumenTableCellCodec.decode(#"a\|b&#10;c"#), "a|b\nc")
+        XCTAssertEqual(LumenTableCellCodec.decode(#"a\\b"#), #"a\b"#)
+        XCTAssertEqual(LumenTableCellCodec.decode("&#92;"), "\\")
+        XCTAssertEqual(LumenTableCellCodec.decode("**bold** `x` نص 🌿"), "**bold** `x` نص 🌿")
+        XCTAssertTrue(LumenTableCellCodec.looksNumeric("42.5 %"))
+        XCTAssertTrue(LumenTableCellCodec.looksNumeric("500"))
+        XCTAssertFalse(LumenTableCellCodec.looksNumeric("Carnot"))
+    }
+
+    #if canImport(InksteadCore)
+    func testLiveTablesRenderOnlyWithLumenFlagAndPatchCellsThroughCore() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: folder.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: folder.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let entry = try library.createNote(in: "", title: "Tables")
+        let note = try library.openNote(entry.path)
+        let original = "Intro 🌱\n\n| Name | Value |\n| :-- | --: |\n| Carnot | 0.40 |\n\n> | A | B |\n> |---|---|\n> | 1 | 2 |\n\nAfter"
+        try note.setText(original)
+        try note.save()
+
+        let tables = KnowledgeCore.markdownTables(original)
+        XCTAssertEqual(tables.count, 2)
+        XCTAssertTrue(tables[0].safeToDraw)
+        XCTAssertFalse(tables[1].safeToDraw, "nested table stays in source mode")
+        XCTAssertEqual(tables[0].alignments, [.left, .right])
+
+        let model = try MarkdownEditorModel(library: library, path: entry.path)
+        let tableBlocks = model.blocks.filter { $0.kind == .table }
+        XCTAssertEqual(tableBlocks.count, 1, "only safe tables merge as overlay blocks")
+
+        let block = try XCTUnwrap(tableBlocks.first)
+        XCTAssertFalse(RichBlockStyler.usesOverlay(block, settings: RichBlockSettings(renderTables: false)),
+                       "flag off leaves tables as classic text")
+        XCTAssertTrue(RichBlockStyler.usesOverlay(block, settings: RichBlockSettings(renderTables: true)))
+
+        let cell = try XCTUnwrap(block.table?.rows[1].cells[1])
+        let edit = try XCTUnwrap(KnowledgeCore.markdownCellPatch(model.text, start: cell.start, end: cell.end, value: "0.22|max\nline"))
+        model.applyCoreEdit(edit)
+        XCTAssertTrue(model.text.contains(#"| Carnot | 0.22\|max&#10;line |"#))
+        XCTAssertTrue(model.text.hasPrefix("Intro 🌱\n\n| Name | Value |"))
+        XCTAssertTrue(model.text.hasSuffix("\n\nAfter"))
+
+        model.undo()
+        XCTAssertEqual(model.text, original)
+        model.redo()
+        XCTAssertTrue(model.text.contains(#"0.22\|max&#10;line"#))
+    }
+    #endif
 
     func testItsStringsAreInEnglishDutchAndArabic() throws {
         let url = URL(fileURLWithPath: #filePath)

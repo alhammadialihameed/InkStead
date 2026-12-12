@@ -82,13 +82,26 @@ final class LumenSlidesTests: XCTestCase {
         XCTAssertEqual(SlideSplitMode.choices, [.heading1, .heading2, .singleScrolling], "the classic choices, unchanged")
     }
 
-    func testOverviewPrefersExplicitBreaksThenHeadings() {
+    #if canImport(InksteadCore)
+    func testSplitInfoAndStoredSplitPatchRespectCoreAndUnknownYaml() throws {
         XCTAssertEqual(SlideSplitter.previewMode(in: "# One\n---\n# Two"), .dividers)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B\n# C"), .heading1)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B"), .heading2)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "A paragraph"), .singleScrolling)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: h1\n---\n# A\n## B\n# C"), .heading1)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: h2\n---\n# A\n## B"), .heading2)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: scroll\n---\nA paragraph"), .singleScrolling)
         XCTAssertNil(SlideSplitter.previewMode(in: "---\ntheme: dark\n---\n"))
+
+        let source = "---\ntitle: Talk\n---\n# Intro\n\n## One\n\n## Two\n"
+        let edit = try XCTUnwrap(SlideSplitter.patch(in: source, mode: .heading2))
+        let updated = SlideSplitter.applying(edit, to: source)
+        XCTAssertTrue(updated.contains("title: Talk"))
+        XCTAssertEqual(SlideSplitter.info(in: updated).selected, .heading2)
+        XCTAssertEqual(SlideSplitter.info(in: updated).headingTwo, 3)
+
+        let custom = "---\nslides: future\n---\n# A\n---\n# B"
+        XCTAssertEqual(SlideSplitter.info(in: custom).selected, .dividers)
+        XCTAssertNil(SlideSplitter.patch(in: custom, mode: .heading1), "unknown slides YAML must never be overwritten")
     }
+    #endif
 
     func testCaptureOverridesEveryViewChoice() {
         for connected in [true, false] {
@@ -149,7 +162,7 @@ final class LumenSlidesTests: XCTestCase {
         ## Questions
         """
         let knowledge = try XCTUnwrap(library.knowledge)
-        let counts = await SlideSplitter.counts(notePath: note.path, text: text, knowledge: knowledge)
+        let counts = SlideSplitter.counts(in: text)
         XCTAssertEqual(counts[.singleScrolling], 1)
         XCTAssertEqual(counts[.dividers], 3)
         for mode in SlideSplitMode.allCases {

@@ -280,6 +280,7 @@ struct RichBlockSettings: Equatable {
     var renderMath = true
     var renderDiagrams = true
     var strikeChecked = true
+    var renderTables = false
 
     @MainActor static var current: RichBlockSettings {
         let s = KnowledgeSettings.shared
@@ -302,6 +303,7 @@ enum RichBlockStyler {
         case .math: settings.renderMath
         case .mermaid: settings.renderDiagrams
         case .code, .dataview, .columns, .base, .inkBlock: true
+        case .table: settings.renderTables && (block.table?.safeToDraw ?? false)
         case .callout, .div: false
         }
     }
@@ -450,6 +452,7 @@ enum RichBlockStyler {
         case .base: 280
         case .inkBlock: 200
         case .columns: 120
+        case .table: CGFloat(max(2, block.table?.rows.count ?? 2)) * 44
         default: 80
         }
     }

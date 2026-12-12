@@ -354,7 +354,9 @@ struct MarkdownEditorView: View {
             }
         }
         .fullScreenCover(isPresented: $presenting) {
-            SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
+            SlideShowView(library: model.library, notePath: model.path, text: model.text,
+                          onApplyEdit: { model.applyCoreEdit($0) },
+                          onClose: { presenting = false })
                 .inkThemed()
         }
         .sheet(item: Binding(get: { baseSource.map(BaseSheetItem.init) }, set: { baseSource = $0?.source })) { item in

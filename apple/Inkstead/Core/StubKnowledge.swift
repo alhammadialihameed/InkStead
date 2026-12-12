@@ -82,6 +82,17 @@ enum StubKnowledge {
     private static let calloutRegex = try? NSRegularExpression(pattern: #"^\[!([^\]]+)\]([+-]?)[ \t]*(.*)$"#)
     private static let widthRegex = try? NSRegularExpression(pattern: #"width\s*=\s*"?([0-9.]+)%"#)
 
+    static func markdownTables(_ text: String) -> [MarkdownTable] { [] }
+
+    static func markdownCellPatch(_ text: String, start: Int, end: Int, value: String) -> CoreTextEdit? { nil }
+
+    static func slideSplitInfo(_ text: String) -> SlideSplitSummary {
+        let count = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0 : 1
+        return SlideSplitSummary(selected: .dividers, breaks: count, headingOne: count, headingTwo: count, scroll: count)
+    }
+
+    static func slideSplitPatch(_ text: String, choice: SlideSplitMode) -> CoreTextEdit? { nil }
+
     static func markdownBlocks(_ text: String) -> [MarkdownBlock] {
         let ns = text as NSString
         let all = lines(ns)

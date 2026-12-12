@@ -35,7 +35,10 @@ struct MarkdownTheme {
     var liveFill: UIColor
     var accent: UIColor
     var accentContainer: UIColor
+    var surface: UIColor
     var sunken: UIColor
+    var outline: UIColor
+    var outlineStrong: UIColor
     var highlight: UIColor
     var danger: UIColor
     /// Font size multiplier from Dynamic Type.
@@ -60,7 +63,10 @@ struct MarkdownTheme {
         liveFill = UIColor(colors.onSurfaceMuted).withAlphaComponent(dark ? 0.24 : 0.15)
         accent = UIColor(colors.accent)
         accentContainer = UIColor(colors.accentContainer)
+        surface = UIColor(colors.surface)
         sunken = UIColor(colors.surfaceSunken)
+        outline = UIColor(colors.outline)
+        outlineStrong = UIColor(colors.outlineStrong)
         highlight = UIColor(Tokens.Ink.hlYellow).withAlphaComponent(0.45)
         danger = UIColor(colors.danger)
         self.scale = scale

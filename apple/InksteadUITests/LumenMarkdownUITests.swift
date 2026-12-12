@@ -116,4 +116,56 @@ final class LumenMarkdownUITests: XCTestCase {
         app.buttons["markdown.info"].firstMatch.tap()
         XCTAssertTrue(element(app, "markdown.infoPanel").waitForExistence(timeout: 5), "Note info not shown")
     }
+
+    @MainActor
+    func testLiveTableEditsCellInPlaceAndUndoes() throws {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh() + ["-markdown.editorMode", "advanced", "-lumen.all"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneTabs.tab(app, 1).tap()
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "All notes row not found")
+            allNotes.tap()
+        }
+        let new = element(app, "library.new")
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "New menu not found")
+        new.tap()
+        app.buttons["new.note"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10))
+
+        let editor = app.textViews["markdown.text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        editor.typeText("Summary\n\n| Name | Value |\n| :-- | --: |\n| Carnot | 0.40 |\n\nAfter")
+        // Move focus away from the table so the live table card draws.
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.05)).tap()
+
+        let cell = app.textViews["markdown.table.cell.1.1"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 10), "live table cell did not appear")
+        cell.tap()
+        cell.typeText("|max")
+
+        // Switch to Source to verify the core patched and escaped the pipe inside the cell only.
+        let picker = element(app, "markdown.mode")
+        if picker.buttons["Source"].firstMatch.exists {
+            picker.buttons["Source"].firstMatch.tap()
+        } else {
+            picker.tap()
+            app.buttons["Source"].firstMatch.tap()
+        }
+        let source = editor.value as? String ?? ""
+        XCTAssertTrue(source.contains(#"\|max"#), "cell patch did not escape pipe: \(source)")
+        XCTAssertTrue(source.contains("Summary") && source.contains("After"), "surrounding text changed: \(source)")
+
+        // Undo reverts the cell edit cleanly.
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        if !pad { app.buttons["markdown.more"].firstMatch.tap() }
+        app.buttons["markdown.undo"].firstMatch.tap()
+        let undone = editor.value as? String ?? ""
+        XCTAssertFalse(undone.contains(#"\|max"#), "undo did not revert cell edit: \(undone)")
+    }
 }

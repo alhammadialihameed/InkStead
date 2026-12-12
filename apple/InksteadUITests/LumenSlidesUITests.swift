@@ -40,6 +40,31 @@ final class LumenSlidesUITests: XCTestCase {
         app.buttons["slides.bar.end"].firstMatch.tap()
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "End did not return to the note")
     }
+
+    @MainActor
+    func testSplitChoicePersistsAcrossReopeningSlides() throws {
+        let app = LumenSlidesSteps.launch()
+        LumenSlidesSteps.present(app, note: "The pendulum")
+        LumenSlidesSteps.openSplit(app)
+        let chooser = app.descendants(matching: .any)["slides.splitChooser"].firstMatch
+        XCTAssertTrue(chooser.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["slides.split.strip"].firstMatch.exists, "no preview strip")
+        app.buttons["slides.split.heading2"].firstMatch.tap()
+        XCTAssertTrue(chooser.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["slides.deck.present"].firstMatch.waitForExistence(timeout: 10))
+
+        // Return to the note and open Slides again: the stored split stays selected.
+        app.buttons.matching(NSPredicate(format: "label == 'Edit the note'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["markdown.more"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["markdown.more"].firstMatch.tap()
+        let present = app.buttons["markdown.present"].firstMatch
+        XCTAssertTrue(present.waitForExistence(timeout: 5))
+        present.tap()
+        LumenSlidesSteps.openSplit(app)
+        let h2 = app.buttons["slides.split.heading2"].firstMatch
+        XCTAssertTrue(h2.waitForExistence(timeout: 10))
+        XCTAssertTrue(h2.isSelected, "stored slide split did not persist across reopening")
+    }
 }
 
 /// The review pictures of Slides in Lumen: the split chooser and the slide with its bar. Runs only with SCREENSHOT_DIR;

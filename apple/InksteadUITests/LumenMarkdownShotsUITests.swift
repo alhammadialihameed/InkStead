@@ -250,6 +250,45 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         try capture("library-recent", app)
     }
 
+    @MainActor
+    func testCaptureLiveTable() throws {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(language: language)
+            + ["-lumen.all", "-markdown.editorMode", "advanced", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneTabs.tab(app, 1).tap()
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(allNotes.waitForExistence(timeout: 10))
+            allNotes.tap()
+        }
+        let new = app.descendants(matching: .any)["library.new"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        app.buttons["new.note"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10))
+
+        let editor = app.textViews["markdown.text"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        let sample = language == "ar"
+            ? "# محركات كارنو\n\n| المحطة | الكفاءة | الملاحظة |\n| :-- | --: | :-- |\n| محطة بخارية | 36% | قريب من الحد |\n| توربين غازي | 40% | كفاءة عالية |\n\nالخلاصة"
+            : "# Power plants\n\n| Plant | Observed | Curzon-Ahlborn |\n| :-- | --: | --: |\n| West Thurrock | 36% | 40% |\n| CANDU | 30% | 28% |\n\nTakeaways"
+        editor.typeText(sample)
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.05)).tap()
+
+        let cell = app.textViews["markdown.table.cell.1.1"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 10))
+        sleep(1)
+        try capture("markdown-live-table", app)
+        cell.tap()
+        sleep(1)
+        try capture("markdown-live-table-edit", app)
+    }
+
     /// Opens the note whose tile's name starts with `title` from All notes, scrolling the grid.
     @MainActor
     private func openNote(_ app: XCUIApplication, _ title: String) -> Bool {

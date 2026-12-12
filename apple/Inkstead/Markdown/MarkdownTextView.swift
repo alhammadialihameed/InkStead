@@ -222,10 +222,12 @@ struct MarkdownTextView: UIViewRepresentable {
                     catalog = CalloutCatalog(styles)
                 }
             }
+            var settings = RichBlockSettings.current
+            settings.renderTables = theme.lumen
             return RichBlockInput(
                 blocks: model.blocks, keys: model.blockKeys, activeIndex: activeBlock,
                 reserved: overlayHost.reserved, foldOverrides: model.foldOverrides, catalog: catalog,
-                dark: theme.isDark, settings: RichBlockSettings.current, checked: model.checkedGroup,
+                dark: theme.isDark, settings: settings, checked: model.checkedGroup,
                 sourceOnly: sourceOnly
             )
         }
@@ -254,6 +256,14 @@ struct MarkdownTextView: UIViewRepresentable {
             return MarkdownText.lineRange(in: view.textStorage.string as NSString, at: view.selectedRange.location)
         }
 
+        private func resolvedActiveBlock(in view: UITextView) -> Int? {
+            guard let index = RichBlockStyler.activeIndex(model.blocks, selection: view.selectedRange) else { return nil }
+            // Keep a live table rendered when the main text view is not focused (for instance on open at offset 0
+            // or while a cell editor inside the table holds focus).
+            if live, model.blocks[index].kind == .table, !view.isFirstResponder { return nil }
+            return index
+        }
+
         func restyle(cursorOnly: Bool = false, forceFull: Bool = false) {
             guard let textView, !isStyling else { return }
             if live, textView.markedTextRange != nil {
@@ -264,7 +274,7 @@ struct MarkdownTextView: UIViewRepresentable {
             defer { isStyling = false }
             let oldLine = cursorLine
             cursorLine = editingLine(textView)
-            activeBlock = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
+            activeBlock = resolvedActiveBlock(in: textView)
             if model.blocks.count != model.blockKeys.count { model.restyle() }
             let input = blockInput
             let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
@@ -538,7 +548,7 @@ struct MarkdownTextView: UIViewRepresentable {
             if live {
                 guard pendingEdit == nil, pendingStyleEdit == nil, textView.markedTextRange == nil,
                       textView.textStorage.length == model.text.utf16.count else { return }
-                let next = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
+                let next = resolvedActiveBlock(in: textView)
                 if next != activeBlock, let previous = activeBlock, previous < model.blockKeys.count {
                     sourceOnly.remove(model.blockKeys[previous])
                 }

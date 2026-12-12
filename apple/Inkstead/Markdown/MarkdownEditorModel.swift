@@ -408,6 +408,8 @@ final class MarkdownEditorModel {
         if text.contains(".svg"), let refs = library.knowledge?.inkBlockRefs(notePath: path, text: text) {
             found = RichBlockMerge.merge(found, inkBlocks: refs)
         }
+        let tables = KnowledgeCore.markdownTables(text)
+        found = RichBlockMerge.merge(found, tables: tables)
         blocks = found
         blockKeys = RichBlockStyler.keys(found)
         // `checklist: true` is the format (tasks-format.md); `type: checklist` is read too.
@@ -425,7 +427,7 @@ final class MarkdownEditorModel {
     }
 
     /// Replaces text without moving the cursor of the main text view: an
-    /// edit made in a column editor (MD-17).
+    /// edit made in a column editor (MD-17), a live table cell, or the slide split sheet.
     func replaceQuietly(range: NSRange, with replacement: String) {
         let ns = text as NSString
         guard range.location >= 0, NSMaxRange(range) <= ns.length else { return }
@@ -439,6 +441,11 @@ final class MarkdownEditorModel {
         } catch {
             errorMessage = error.userMessage
         }
+    }
+
+    /// Applies a core-computed UTF-16 patch without moving the main text view's cursor.
+    func applyCoreEdit(_ edit: CoreTextEdit) {
+        replaceQuietly(range: edit.range, with: edit.text)
     }
 
     /// Moves the cursor after an edit the app made elsewhere in the text, without scrolling.

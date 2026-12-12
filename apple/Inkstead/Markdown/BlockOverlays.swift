@@ -110,6 +110,7 @@ final class BlockOverlayHost {
                 // retain absolute ranges, so refresh those when their offsets move.
                 let refresh = changed == nil || view.block == nil || view.blockIndex != index ||
                     (block.kind == .columns && view.block?.columns != block.columns) ||
+                    (block.kind == .table && view.block?.table != block.table) ||
                     changed?.contains(where: { NSIntersectionRange($0, block.range).length > 0 }) == true
                 view.block = block
                 view.blockIndex = index
@@ -164,6 +165,7 @@ final class BlockOverlayHost {
         case .columns: view = ColumnsOverlayView()
         case .base: view = BaseOverlayView()
         case .inkBlock: view = InkOverlayView()
+        case .table: view = LiveTableOverlayView()
         default: view = CodeOverlayView()
         }
         view.key = key
