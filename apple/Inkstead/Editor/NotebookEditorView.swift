@@ -143,6 +143,7 @@ struct NotebookEditorView: View {
     private var lumenWhiteboard: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
 
     /// The page area's width, for the whiteboard's zoom.
+    @State private var deskWidth: CGFloat = 0
     @State private var boardWidth: CGFloat = 0
 
     var body: some View {
@@ -217,6 +218,9 @@ struct NotebookEditorView: View {
                 // UI-06: the panel goes to the side away from the writing hand.
                 if !panelTrails { sidePanel }
                 pageArea
+                    .environment(showsLumenTray ? lumenTray : nil)
+                    .padding(.trailing, lumenInspectorRoom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { deskWidth = $0 }
                 if panelTrails { sidePanel }
             }
             // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
@@ -606,9 +610,29 @@ struct NotebookEditorView: View {
         lumen && !model.isReadOnly && model.strokeReplay == nil && !(isCompact && !model.selection.isEmpty)
     }
 
+    /// Lumen: the room a docked tray keeps at its edge, so the page beside it is never under the tray (review 2,
+    /// notebook must-fix 2). Only a floating tray lies over the page.
+    private var lumenPageInsets: EdgeInsets {
+        guard showsLumenTray, let tray = lumenTray else { return EdgeInsets() }
+        return LumenTrayLayout.pageInsets(tray.dock, tray: tray.traySize, margin: LumenTrayLayout.margin(compact: isCompact),
+                                          folded: tray.folded, direction: direction)
+    }
+
+    private var lumenInspectorRoom: CGFloat {
+        guard lumen, showsInspector, !isCompact, !focused else { return 0 }
+        return LumenTrayLayout.inspectorRoom(width: deskWidth, pageInsets: lumenPageInsets)
+    }
+
+    private var floatingInspector: Bool {
+        lumen && showsInspector && !isCompact && !focused && lumenInspectorRoom == 0
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
-            InkCanvas(model: model)
+            InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
+                floating: floatingInspector,
+                direction: direction))
+                .padding(LumenTrayLayout.visibleInsets(lumenPageInsets, floatingInspector: floatingInspector))
                 .ignoresSafeArea(edges: .bottom)
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
@@ -762,7 +786,7 @@ struct NotebookEditorView: View {
             }
             if showsLumenTray, let tray = lumenTray {
                 LumenTrayLayer(model: model, tray: tray, isCompact: isCompact,
-                               inspector: showsInspector && !isCompact ? inspectorFrame : nil)
+                               inspector: showsInspector && !isCompact ? inspectorFrame : nil, floatingInspector: floatingInspector)
                     .transition(.inkFade)
             }
         }
@@ -859,6 +883,7 @@ enum PaperSheet: Identifiable, Hashable {
 
 struct InkCanvas: UIViewRepresentable {
     let model: NotebookEditorModel
+    let inspectorInset: UIEdgeInsets
 
     @Environment(\.inkColors) private var colors
 
@@ -882,6 +907,7 @@ struct InkCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
+        view.inspectorInset = inspectorInset
         view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
         view.updateFingerMode()
@@ -893,12 +919,19 @@ struct InkCanvas: UIViewRepresentable {
 /// The title bar's two lines: "School · Page 2 of 5" and the notebook's title.
 private struct EditorTitleLines: View {
     let model: NotebookEditorModel
+    var compact = false
+
+    private var context: String {
+        guard compact, model.strokeReplay == nil, !model.pages.isEmpty else { return model.contextLine }
+        let page = (model.visiblePageIndex ?? model.currentIndex) + 1
+        return LumenNotebookStrings.tr("Page \(page) of \(model.pages.count)")
+    }
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: model.contextLine)
+            Text(verbatim: context)
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -907,7 +940,7 @@ private struct EditorTitleLines: View {
             // The bar doesn't grow: a long title ends in "…", and
             // VoiceOver reads it whole.
             Text(model.title)
-                .font(.reading(.headline))
+                .font(.reading(compact ? .subheadline : .headline))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(1)
                 .accessibilityIdentifier("editor.title")
@@ -978,18 +1011,33 @@ private struct EditorTitleBar: View {
 
     private var narrow: Bool { width < 1060 }
 
-    /// The bar's height: 60 classic; Lumen 52 on an iPad and 48 on an iPhone (board `ipadToolbar`, `iphoneNavBar`).
+    /// Lumen on an iPad: the title's least width in the bar.
+    static let lumenTitleWidth: CGFloat = 240
+
+    private var recordingOnPhone: Bool {
+        isCompact && LumenVoice.isOn && model.hasAudio && recorder.isRecording(in: model.notebookID)
+    }
+
+    /// The controls keep their height. While recording the title gets its own line below them.
     private var barHeight: CGFloat { lumen ? (isCompact ? 48 : 52) : 60 }
 
     var body: some View {
-        // The width the bar is offered, not the width its buttons would like.
-        GeometryReader { geo in
-            content
-                .frame(width: geo.size.width)
-                .onAppear { width = geo.size.width }
-                .onChange(of: geo.size.width) { _, next in width = next }
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.width)
+                    .onAppear { width = geo.size.width }
+                    .onChange(of: geo.size.width) { _, next in width = next }
+            }
+            .frame(height: barHeight)
+            if recordingOnPhone {
+                EditorTitleLines(model: model, compact: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.bottom, Tokens.Spacing.s2)
+                    .background(lumen ? colors.surfaceSunken : colors.surface)
+            }
         }
-        .frame(height: barHeight)
     }
 
     private var content: some View {
@@ -1000,19 +1048,40 @@ private struct EditorTitleBar: View {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
-            BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
-                // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
-                // language (HandLayout); the drawn icon has its bar on the left.
-                InkIconView(icon: .sidebar, size: 20)
-                    .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
-                                                            rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
-            }
-            // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
-            // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
-            EditorTitleLines(model: model)
-                .padding(.leading, Tokens.Spacing.s1)
-                .padding(.trailing, lumen ? Tokens.Spacing.s3 : 0)
+            if recordingOnPhone {
+                BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                    InkIconView(icon: .sidebar, size: 20)
+                }
+            } else if lumen && isCompact {
+                // The title opens Pages so the sidebar icon does not take another tap target.
+                InkTapArea(action: onPanel) {
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        EditorTitleLines(model: model, compact: true)
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }
+                    .padding(.trailing, Tokens.Spacing.s2)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text("Pages"))
+                .accessibilityIdentifier("editor.pages")
                 .layoutPriority(1)
+            } else {
+                BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                    // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
+                    // language (HandLayout); the drawn icon has its bar on the left.
+                    InkIconView(icon: .sidebar, size: 20)
+                        .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
+                                                                rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
+                }
+                EditorTitleLines(model: model)
+                    .padding(.leading, Tokens.Spacing.s1)
+                    .padding(.trailing, lumen && !narrow ? Tokens.Spacing.s3 : 0)
+                    // Lumen on a wide iPad bar: room for the title before the buttons take it (about 240 pt). Not on
+                    // a narrow bar (portrait, Split View), where a fixed width pushed the bar off the screen.
+                    .frame(minWidth: lumen && !isCompact && !narrow ? Self.lumenTitleWidth : nil, alignment: .leading)
+                    .layoutPriority(1)
+            }
             }
             .modifier(LumenBarGroup(isOn: lumen))
             .beforeFold()
@@ -1059,7 +1128,7 @@ private struct EditorTitleBar: View {
                         .padding(.vertical, Tokens.Spacing.s1)
                         .background(Capsule().fill(colors.surfaceSunken))
                         .accessibilityIdentifier("editor.readOnly")
-                } else {
+                } else if !(lumen && isCompact) {
                     writingButtons
                 }
                 // What goes onto the page, grouped on a sunken track (flow 2, Writing):
@@ -1095,7 +1164,7 @@ private struct EditorTitleBar: View {
                         model.toggleLassoCards()
                     }
                 }
-                if model.tapeStrips > 0, model.library.study != nil {
+                if model.tapeStrips > 0, model.library.study != nil, !(lumen && isCompact) {
                     StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape, iconOnly: narrow) {
                         model.toggleTapeCard()
                     }
@@ -1136,11 +1205,14 @@ private struct EditorTitleBar: View {
                     .accessibilityLabel(Text("Share"))
                     .accessibilityIdentifier("editor.share")
                 }
-                if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
+                if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty, !(lumen && isCompact) {
                     // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
                     BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
                         Image(systemName: "rectangle.stack").font(.body.weight(.medium))
                     }
+                }
+                if lumen, LumenFlags.shared.math, model.hasInkTools, !model.isReadOnly {
+                    LumenMathModeControl(model: model, segmented: !isCompact && width >= 1000)
                 }
                 if lumen, let onInspector {
                     // Lumen: Pen, Page and Info in one inspector.
@@ -1379,6 +1451,12 @@ private struct EditorTitleBar: View {
 
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
+        if lumen, isCompact, !model.readMode {
+            page.append(MoreRow(id: "editor.undo", title: Text("Undo"), symbol: "arrow.uturn.backward",
+                                enabled: model.canUndo, kind: .action(model.undo)))
+            page.append(MoreRow(id: "editor.redo", title: Text("Redo"), symbol: "arrow.uturn.forward",
+                                enabled: model.canRedo, kind: .action(model.redo)))
+        }
         if isCompact, model.hasCanvas, model.isPlanner {
             page.append(MoreRow(id: "editor.today", title: Text(verbatim: CanvasL10n.tr("Today")), symbol: "calendar",
                                 kind: .action { model.goToToday() }))
@@ -1400,6 +1478,16 @@ private struct EditorTitleBar: View {
                             enabled: PageMenuRules.canChangePage(readOnly: model.isReadOnly), kind: .action(onChangePaper)))
 
         var work: [MoreRow] = []
+        if lumen, isCompact {
+            if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
+                work.append(MoreRow(id: "editor.views", title: Text(verbatim: AIL10n.tr("Views")),
+                                    symbol: "rectangle.stack", kind: .action(onViews)))
+            }
+            if model.tapeStrips > 0, model.library.study != nil {
+                work.append(MoreRow(id: "editor.tape", title: Text(verbatim: SL.tr("Tape")),
+                                    symbol: "bandage", kind: .action(model.toggleTapeCard)))
+            }
+        }
         if model.hasAudio {
             if isCompact, !recorder.isRecording(in: model.notebookID) {
                 work.append(MoreRow(id: "editor.record", title: Text(verbatim: AudioL10n.tr("Record")), symbol: "mic",
@@ -1640,16 +1728,18 @@ struct ToastView: View {
         HStack(spacing: Tokens.Spacing.s3) {
             Text(toast.message)
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: LumenExtras.isOn)
             if let action = toast.actionTitle {
                 InkTapArea(action: onAction) { Text(action) }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.accentContainer)
+                    .foregroundStyle(LumenToastLook.action(colors, classic: colors.accentContainer))
                     .accessibilityIdentifier(actionID)
             }
         }
         .foregroundStyle(colors.surface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s3)
+        .lumenToastFrame()
         .background(Capsule().fill(colors.onSurface))
         // The message and its action (Undo) stay apart, so the action is a button of its own.
         .accessibilityElement(children: .contain)
@@ -1744,6 +1834,9 @@ private struct EditorPageHooks: ViewModifier {
 /// Lumen: the page pill ("3 / 12") over the page, its number rolling with the paging; a tap opens the overview. Its
 /// own view, so a page change while the flow scrolls draws only the pill again.
 private struct LumenEditorPagePill: View {
+    @Environment(LumenTrayState.self) private var tray: LumenTrayState?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     let model: NotebookEditorModel
     let onTap: () -> Void
     /// Whether the last change went forward, so the number rolls that way.
@@ -1752,11 +1845,13 @@ private struct LumenEditorPagePill: View {
     var body: some View {
         let index = model.visiblePageIndex ?? model.currentIndex
         let count = max(model.pages.count, 1)
+        let bottom = sizeClass == .regular && tray?.dock == .bottom
         InkPagePill(page: index + 1, of: count,
                     label: Text(verbatim: LumenNotebookStrings.tr("Page \(index + 1) of \(count)")),
                     rollsForward: forward, action: onTap)
             .onChange(of: index) { old, new in forward = new >= old }
             .accessibilityIdentifier("editor.pagePill")
+            .modifier(LumenCounterPosition(tray: tray, bottom: bottom))
     }
 }
 
@@ -1773,5 +1868,65 @@ private struct LumenTrayRoom: ViewModifier {
             0
         }
         content.padding(.bottom, room)
+    }
+}
+
+/// Keep the counter beside a bottom tray, or just above it in a narrow pane.
+private struct LumenCounterPosition: ViewModifier {
+    let tray: LumenTrayState?
+    let bottom: Bool
+    @State private var width: CGFloat = 0
+    @State private var counter: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let size = tray?.traySize ?? .zero
+        let lift = bottom && !LumenTrayLayout.counterFits(width: width, tray: size.width, counter: counter)
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { counter = $0 }
+            .padding(.bottom, lift ? min(size.height, size.width) + Tokens.Spacing.s4 : 0)
+            .frame(maxWidth: bottom ? .infinity : nil, maxHeight: bottom ? .infinity : nil, alignment: .bottomTrailing)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension LumenTrayLayout {
+    static func counterFits(width: CGFloat, tray: CGFloat, counter: CGFloat) -> Bool {
+        tray > 0 && counter > 0 && width >= tray + 2 * (counter + Tokens.Spacing.s2)
+    }
+}
+
+private struct LumenMathModeControl: View {
+    let model: NotebookEditorModel
+    let segmented: Bool
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let selection = Binding(get: { model.liveMathMode }, set: model.setLiveMathMode)
+        Group {
+            if segmented {
+                InkSegmentedControl(Text(math: "Live math"), selection: selection,
+                                    segments: LiveMathMode.allCases.map { mode in
+                    InkSegment(mode, Text(verbatim: mode.title),
+                               systemImage: mode == .off ? "power" : mode == .page ? "doc" : "book.closed")
+                })
+                .frame(width: 156)
+            } else {
+                InkMenuButton {
+                    InkPicker(selection: selection, kind: .inline) {
+                        ForEach(LiveMathMode.allCases, id: \.self) { mode in
+                            Text(verbatim: mode.title).tag(mode)
+                        }
+                    } label: { Text(math: "Live math") }
+                } label: {
+                    Image(systemName: "function")
+                        .foregroundStyle(model.liveMathMode == .off ? colors.onSurface : colors.accent)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(math: "Live math"))
+                .accessibilityValue(Text(verbatim: model.liveMathMode.title))
+            }
+        }
+        .accessibilityIdentifier("editor.mathMode")
     }
 }

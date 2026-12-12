@@ -56,9 +56,25 @@ enum StartupAction: Equatable {
 }
 
 enum StartupRules {
+    @MainActor static var coordinatesLaunchSheets: Bool {
+        LumenFlags.shared.firstRun || LumenFlags.shared.extras || TestSwitches.hostsUnitTests
+    }
+
+    @MainActor static var waitingForWelcome: Bool {
+        coordinatesLaunchSheets && FirstRun.shared.isShown
+    }
+
+    @MainActor static var launchSheetPending: Bool {
+        waitingForWelcome || (coordinatesLaunchSheets && CrashCenter.shared.promptDue)
+    }
+
     /// The startup choice applies once per launch, in the main window, and
     /// never over an item a window was opened for.
-    static func action(_ choice: StartupChoice, hasFrontTab: Bool, isMainWindow: Bool, firstLoad: Bool) -> StartupAction {
+    static func action(_ choice: StartupChoice, hasFrontTab: Bool, isMainWindow: Bool, firstLoad: Bool,
+                       launchSheetPending: Bool = false) -> StartupAction {
+        // A launch sheet already covers the main library. Keep restored tabs available
+        // without presenting an editor or capture sheet underneath it.
+        if isMainWindow && launchSheetPending { return .stayInLibrary }
         guard isMainWindow, firstLoad else { return hasFrontTab ? .openFrontTab : .stayInLibrary }
         switch choice {
         case .lastNotebook: return hasFrontTab ? .openFrontTab : .stayInLibrary
@@ -582,6 +598,8 @@ enum LumenFlagKey {
     static let importer = "lumen.import"
     static let slides = "lumen.slides"
     static let epub = "lumen.epub"
+    static let voice = "lumen.voice"
+    static let extras = "lumen.extras"
     static let extraPlaces = "lumen.extraPlaces"
 }
 

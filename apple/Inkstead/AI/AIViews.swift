@@ -634,6 +634,15 @@ struct AISummarySheet: View {
 /// "Ask" (AUD-17): questions about this note, this folder or everything,
 /// with source cards under each answer.
 struct AIAskSheet: View {
+    static func examples(language: String) -> [String] {
+        switch language {
+        case "nl": ["Wat zijn de belangrijkste punten?", "Welke deadlines staan er in mijn notities?", "Welke vragen moet ik nog beantwoorden?"]
+        case "ar": ["ما أهم النقاط؟", "ما المواعيد النهائية المذكورة في ملاحظاتي؟", "ما الأسئلة التي لم أجب عنها بعد؟"]
+        default: ["What are the main points?", "Which deadlines are in my notes?", "What questions do I still need to answer?"]
+        }
+    }
+
+    private var lumen: Bool { LumenFlags.shared.ai }
     @Bindable var model: AIAskModel
     let onOpen: (AIPassage) -> Void
 
@@ -644,16 +653,18 @@ struct AIAskSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                InkSegmentedControl(Text(ai: "Scope"), selection: $model.scope,
-                    segments: model.scopes.map { InkSegment($0, Text(verbatim: $0.title)) })
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .padding(.vertical, Tokens.Spacing.s2)
-                .accessibilityIdentifier("ai.ask.scope")
-                Divider()
+                if !lumen {
+                    InkSegmentedControl(Text(ai: "Scope"), selection: $model.scope,
+                        segments: model.scopes.map { InkSegment($0, Text(verbatim: $0.title)) })
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                    .accessibilityIdentifier("ai.ask.scope")
+                    Divider()
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                            AIEngineBadge(engine: nil, config: model.engineConfig)
+                            if !lumen { AIEngineBadge(engine: nil, config: model.engineConfig) }
                             if model.engineConfig.engine == .off {
                                 AIBanner(
                                     tone: .info, text: AIL10n.offText(model.service),
@@ -663,6 +674,7 @@ struct AIAskSheet: View {
                                 Text(ai: "Ask about your notes. Answers come only from your notes and show where they come from.")
                                     .font(.subheadline)
                                     .foregroundStyle(colors.onSurfaceMuted)
+                                if lumen, model.question.isEmpty { suggestions }
                             }
                             ForEach(model.notices, id: \.self) { notice in
                                 let text = AINoticeText.text(notice, summary: false)
@@ -683,6 +695,7 @@ struct AIAskSheet: View {
                 }
                 Divider()
                 inputBar
+                if lumen { contextBar }
             }
             .background(colors.surface)
             .navigationTitle(Text(ai: "Ask"))
@@ -692,14 +705,25 @@ struct AIAskSheet: View {
                     InkBarButton { model.stop(); dismiss() } label: { Text(ai: "Close") }
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    InkMenuButton {
-                        InkMenuItemButton { model.newChat() } label: { Label { Text(ai: "New chat") } icon: { Image(systemName: "square.and.pencil") } }
-                        InkMenuItemButton { model.save() } label: { Label { Text(ai: "Save as note") } icon: { Image(systemName: "square.and.arrow.down") } }
-                            .disabled(model.entries.isEmpty)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
+                    if lumen {
+                        InkBarButton { model.newChat() } label: { Image(systemName: "square.and.pencil") }
+                            .accessibilityLabel(Text(ai: "New chat"))
+                            .accessibilityIdentifier("ai.ask.new")
+                            .disabled(model.busy || model.entries.isEmpty)
+                        InkBarButton { model.save() } label: { Image(systemName: "square.and.arrow.down") }
+                            .accessibilityLabel(Text(ai: "Save as note"))
+                            .accessibilityIdentifier("ai.ask.save")
+                            .disabled(model.busy || model.entries.isEmpty)
+                    } else {
+                        InkMenuButton {
+                            InkMenuItemButton { model.newChat() } label: { Label { Text(ai: "New chat") } icon: { Image(systemName: "square.and.pencil") } }
+                            InkMenuItemButton { model.save() } label: { Label { Text(ai: "Save as note") } icon: { Image(systemName: "square.and.arrow.down") } }
+                                .disabled(model.entries.isEmpty)
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel(Text(ai: "More"))
                     }
-                    .accessibilityLabel(Text(ai: "More"))
                 }
             }
         }
@@ -732,6 +756,43 @@ struct AIAskSheet: View {
     private func entryView(_ entry: AIAskModel.Entry) -> some View {
         AIAskEntryView(question: entry.question, external: entry.external, failure: entry.failure,
                        outcome: entry.outcome, running: entry.running, streamed: entry.streamed, onOpen: onOpen)
+    }
+
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            ForEach(Array(Self.examples(language: AppSettings.shared.languageCode).enumerated()), id: \.offset) { index, example in
+                InkTapArea { model.question = example } label: {
+                    Text(verbatim: example)
+                        .font(.subheadline)
+                        .foregroundStyle(colors.accent)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .background(colors.tintSoft, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                }
+                .accessibilityIdentifier("ai.ask.example.\(index)")
+            }
+        }
+    }
+
+    private var contextBar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { contextControls }
+            VStack(alignment: .leading) { contextControls }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.bottom, Tokens.Spacing.s2)
+    }
+
+    @ViewBuilder private var contextControls: some View {
+        InkPicker(selection: $model.scope) {
+            ForEach(model.scopes, id: \.self) { scope in Text(verbatim: scope.title).tag(scope) }
+        } label: { Text(ai: "Scope") }
+        .accessibilityIdentifier("ai.ask.scope")
+        .disabled(model.busy)
+        AIEngineBadge(engine: nil, config: model.engineConfig)
     }
 
     private var inputBar: some View {

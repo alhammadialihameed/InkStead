@@ -8,6 +8,12 @@ import XCTest
 /// before.
 @MainActor
 final class LumenStudyTests: XCTestCase {
+    func testTodayAndStudyShareTheSameEstimate() {
+        XCTAssertEqual(StudyModel.minutes(waiting: 13, msPerCard: 0), 2)
+        XCTAssertEqual(StudyModel.minutes(waiting: 6, msPerCard: 30_000), 3)
+        XCTAssertEqual(StudyModel.minutes(waiting: 1, msPerCard: 400), 1)
+    }
+
     func testTheStudyFlagIsOffByDefault() {
         let suite = UserDefaults(suiteName: "LumenStudyTests")!
         suite.removePersistentDomain(forName: "LumenStudyTests")

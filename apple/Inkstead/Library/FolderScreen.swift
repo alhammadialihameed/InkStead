@@ -113,6 +113,7 @@ struct FolderScreen: View {
     @State private var moving: LibraryEntry?
     @State private var movingHere = false
     @State private var importing = false
+    @State private var libraryQuery = ""
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
@@ -177,6 +178,19 @@ struct FolderScreen: View {
     var body: some View {
         content
             .background(colors.surface)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isLumen, path.isEmpty, sizeClass == .regular {
+                    InkSearchField(Text("Search notes, notebooks and files"), text: $libraryQuery,
+                                   cancelLabel: Text("Cancel"), fieldIdentifier: "library.search") {
+                        store.openSearch(query: libraryQuery)
+                        libraryQuery = ""
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .frame(maxWidth: 480, minHeight: 52)
+                    .lumenGlass(in: Capsule())
+                    .padding(Tokens.Spacing.s3)
+                }
+            }
             .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
             // All notes says its name in the heading over the items, with the count: a large title said it twice.

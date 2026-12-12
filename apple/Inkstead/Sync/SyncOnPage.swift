@@ -44,7 +44,7 @@ struct SyncOnPage: View {
                     SyncStatusCard(info: info, devices: devices, diagram: diagram)
                 }
             }
-            .lumenSyncRow()
+            .modifier(LumenSyncRow(healthy: info.health == .upToDate))
             devicesSection
                 .lumenSyncRow()
             optionsSection

@@ -41,6 +41,13 @@ pub struct PdfOptions {
     pub tape: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct BoardRegion<'a> {
+    pub editor: &'a crate::edit::PageEditor,
+    pub area: [f64; 4],
+    pub background: bool,
+}
+
 struct Writer {
     out: Vec<u8>,
     offsets: Vec<usize>,
@@ -1416,10 +1423,22 @@ impl Ctx<'_> {
         c.ops.push_str("Q\n");
     }
 
-    fn page(&mut self, id: &PageId, opts: &PdfOptions) -> Result<PageOut> {
+    fn page(
+        &mut self,
+        id: &PageId,
+        opts: &PdfOptions,
+        region: Option<BoardRegion<'_>>,
+    ) -> Result<PageOut> {
         let summary = self.book.page_summary(id)?;
-        let editor = self.book.open_editor(id)?;
-        let ed = editor.lock().unwrap_or_else(|e| e.into_inner());
+        let editor;
+        let guard;
+        let ed = if let Some(board) = region {
+            board.editor
+        } else {
+            editor = self.book.open_editor(id)?;
+            guard = editor.lock().unwrap_or_else(|e| e.into_inner());
+            &*guard
+        };
         let wanted: Option<HashSet<String>> =
             (!opts.layers.is_empty()).then(|| opts.layers.iter().map(|l| l.to_string()).collect());
         let layer_ok = |layer: &str| {
@@ -1448,7 +1467,12 @@ impl Ctx<'_> {
             .filter(|o| layer_ok(&o.layer))
             .collect();
         let board = summary.kind == crate::whiteboard::SIZE;
-        let (origin, width, height) = if board {
+        let (origin, width, height) = if let Some(BoardRegion {
+            area: [x, y, w, h], ..
+        }) = region
+        {
+            ((x, y), w, h)
+        } else if board {
             let mut b: Option<[f64; 4]> = None;
             let mut grow = |r: [f64; 4]| {
                 b = Some(match b {
@@ -1487,6 +1511,21 @@ impl Ctx<'_> {
             num(-origin.0),
             num(height + origin.1)
         );
+        if let Some(BoardRegion {
+            area: [x, y, w, h],
+            background: true,
+            ..
+        }) = region
+        {
+            c.rect(
+                x,
+                y,
+                w,
+                h,
+                None,
+                Some(ed.paper_color().unwrap_or("#FFFFFFFF")),
+            );
+        }
         if !board {
             c.rect(0.0, 0.0, width, height, None, Some("#FFFFFFFF"));
             match self.book.template_art(id) {
@@ -1559,6 +1598,13 @@ impl Notebook {
 
     /// The PDF of [`Notebook::export_pdf`] as bytes.
     pub fn pdf_bytes(&self, opts: &PdfOptions) -> Result<Vec<u8>> {
+        self.pdf_region(opts, None)
+    }
+    pub(crate) fn pdf_region(
+        &self,
+        opts: &PdfOptions,
+        region: Option<BoardRegion<'_>>,
+    ) -> Result<Vec<u8>> {
         let live: Vec<PageId> = self.pages().into_iter().map(|p| p.id).collect();
         let pages: Vec<PageId> = if opts.pages.is_empty() {
             live.clone()
@@ -1580,7 +1626,7 @@ impl Notebook {
         };
         let mut outs = Vec::new();
         for p in &pages {
-            outs.push(ctx.page(p, opts)?);
+            outs.push(ctx.page(p, opts, region)?);
         }
 
         let mut w = Writer::new();

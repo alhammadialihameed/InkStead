@@ -22,6 +22,11 @@ struct LumenTrayLayer: View {
     let isCompact: Bool
     /// The open inspector panel on the screen (iPad), which the tray is drawn clear of; nil when it is closed.
     var inspector: CGRect?
+    var floatingInspector = false
+
+    private var visibleDock: LumenTrayDock {
+        LumenTrayLayout.visibleDock(tray.dock, floatingInspector: floatingInspector, direction: appDirection)
+    }
 
     @Environment(\.layoutDirection) private var appDirection
     @Environment(\.inkColors) private var colors
@@ -32,7 +37,9 @@ struct LumenTrayLayer: View {
     var body: some View {
         GeometryReader { geo in
             let area = geo.size
-            let shift = clearing(geo.frame(in: .global), area: area)
+            let desk = geo.frame(in: .global)
+            let shift = clearing(desk, area: area)
+            let limit = LumenTrayLayout.rowLimit(desk: desk, inspector: inspector, margin: margin)
             ZStack(alignment: .topLeading) {
                 if tray.isDragging { dropZones(area) }
                 Group {
@@ -42,6 +49,7 @@ struct LumenTrayLayer: View {
                         }
                     } else {
                         LumenPenTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                            .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
                 .environment(\.layoutDirection, appDirection)
@@ -106,6 +114,11 @@ struct LumenTrayLayer: View {
     /// How far the tray is drawn sideways to stay clear of the open inspector: from its dock's place, so a drag
     /// doesn't change it.
     private func clearing(_ frame: CGRect, area: CGSize) -> CGFloat {
+        if visibleDock != tray.dock {
+            let from = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)
+            let to = LumenTrayLayout.centre(of: visibleDock, area: area, tray: tray.traySize, margin: margin)
+            return to.x - from.x
+        }
         guard let inspector, !isCompact else { return 0 }
         let covered = inspector.offsetBy(dx: -frame.minX, dy: -frame.minY)
         let docked = LumenTrayLayout.centre(of: tray.dock, area: area, tray: tray.traySize, margin: margin)
@@ -119,7 +132,7 @@ struct LumenTrayLayer: View {
         let gap: CGFloat = Tokens.Spacing.s3
         let card = cardSize == .zero ? CGSize(width: 360, height: 300) : cardSize
         let x: CGFloat, y: CGFloat, anchor: UnitPoint
-        switch tray.dock {
+        switch visibleDock {
         case .top:
             x = centre.x; y = centre.y + traySize.height / 2 + gap + card.height / 2; anchor = .top
         case .left:
@@ -152,6 +165,8 @@ struct LumenPenTray: View {
 
     @Environment(\.inkEInk) private var eink
 
+    @Environment(\.inkColors) private var colors
+
     private var vertical: Bool { tray.dock.isVertical }
 
     var body: some View {
@@ -163,6 +178,8 @@ struct LumenPenTray: View {
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)
+        // Paper stays light in dark mode. Keep the idle tools on their own surface.
+        .background(colors.surfaceRaised, in: shape)
         .lumenGlass(in: shape, interactive: false)
         .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
                 y: tray.isDragging ? 16 : 10)

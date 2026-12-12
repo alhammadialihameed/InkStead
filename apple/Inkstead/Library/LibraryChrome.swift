@@ -72,7 +72,8 @@ private struct LibraryChrome: ViewModifier {
         }
         let action = StartupRules.action(
             AppSettings.shared.startup, hasFrontTab: workspace.active != nil,
-            isMainWindow: window.id == WorkspaceState.mainWindow, firstLoad: !Self.startupApplied
+            isMainWindow: window.id == WorkspaceState.mainWindow, firstLoad: !Self.startupApplied,
+            launchSheetPending: StartupRules.launchSheetPending
         )
         Self.startupApplied = true
         if let request = window.request {

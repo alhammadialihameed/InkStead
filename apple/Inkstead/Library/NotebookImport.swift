@@ -28,25 +28,28 @@ extension NotebookFileTypes {
 }
 
 extension NotebookImportReport {
+    static func issueKey(_ code: String) -> String? {
+        switch code {
+        case "shape-as-ink": "Shapes turned into lines: %lld"
+        case "shape-fill": "Shape fills left out: %lld"
+        case "unknown-element": "Items that could not be read: %lld"
+        case "unreadable-stroke": "Strokes that could not be read: %lld"
+        case "image-format": "Pictures in a format Inkstead cannot show: %lld"
+        case "missing-attachment": "Pictures or PDFs missing from the file: %lld"
+        case "audio": "Recordings not imported: %lld"
+        case "text-style": "Text boxes with simpler formatting: %lld"
+        case "template": "Colored papers made white: %lld"
+        case "pdf-split": "Pages written on a PDF, now in that PDF: %lld"
+        case "pdf-page-repeated": "Pages on the same PDF page, put together: %lld"
+        default: nil
+        }
+    }
+
     /// What was imported and what was not, one line each.
     var summary: String {
         var lines = [NotebookImportL10n.format("“%@”: %lld pages, %lld strokes", title, pages, strokes)]
         for issue in issues {
-            let key: String
-            switch issue.code {
-            case "shape-as-ink": key = "Shapes turned into lines: %lld"
-            case "shape-fill": key = "Shape fills left out: %lld"
-            case "unknown-element": key = "Items that could not be read: %lld"
-            case "unreadable-stroke": key = "Strokes that could not be read: %lld"
-            case "image-format": key = "Pictures in a format Inkstead cannot show: %lld"
-            case "missing-attachment": key = "Pictures or PDFs missing from the file: %lld"
-            case "audio": key = "Recordings not imported: %lld"
-            case "text-style": key = "Text boxes with simpler formatting: %lld"
-            case "template": key = "Colored papers made white: %lld"
-            case "pdf-split": key = "Pages written on a PDF, now in that PDF: %lld"
-            case "pdf-page-repeated": key = "Pages on the same PDF page, put together: %lld"
-            default: key = "Other things not imported: %lld"
-            }
+            let key = Self.issueKey(issue.code) ?? "Other things not imported: %lld"
             var line = NotebookImportL10n.format(key, issue.count)
             if !issue.pages.isEmpty {
                 let pages = issue.pages.map(String.init).joined(separator: ", ")

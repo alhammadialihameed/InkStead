@@ -16,7 +16,7 @@ enum LumenStudyStrings {
     }
 }
 
-/// Today's card (board `hero`): what waits and how long it takes, Start studying (and Practice once all is done), and
+/// Today's card (board `hero`): what waits and how long it takes, Start studying and Practice, and
 /// beside it the daily goal's ring and the streak. A card of content, so solid, never glass.
 struct LumenStudyHero<Actions: View>: View {
     let waiting: Int
@@ -43,11 +43,6 @@ struct LumenStudyHero<Actions: View>: View {
                              : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Spacing.s6))
         layout {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                Text(verbatim: LumenStudyStrings.tr("Today"))
-                    .font(.footnote.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                    .foregroundStyle(colors.onSurfaceMuted)
                 Group {
                     if waiting > 0 {
                         Text(SL.tr("\(waiting) cards are waiting, about \(minutes) minutes."))
@@ -66,20 +61,27 @@ struct LumenStudyHero<Actions: View>: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Tokens.Spacing.s3) { actions }
+                    HStack(spacing: Tokens.Spacing.s2) { actions }.labelStyle(.titleOnly)
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { actions }
                 }
                 .padding(.top, Tokens.Spacing.s2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if goal > 0 || (showsStreak && streak > 0) {
-                HStack(spacing: Tokens.Spacing.s4) {
-                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal) }
-                    if showsStreak, streak > 0 { streakFacts }
+            .padding(Tokens.Spacing.s5)
+            .background { LumenGlow() }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .lumenCard(radius: 28, padding: 0)
+            if goal > 0 || showsStreak {
+                let facts = typeSize.isAccessibilitySize || !stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3))
+                    : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+                facts {
+                    if showsStreak { streakFacts.frame(maxWidth: .infinity, alignment: .leading).lumenCard() }
+                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal).lumenCard() }
                 }
+                .frame(maxWidth: stacked ? .infinity : 220)
             }
         }
-        .padding(Tokens.Spacing.s5)
-        .lumenCard(radius: 28, padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("study.hero")
     }
@@ -107,7 +109,7 @@ struct LumenGoalRing: View {
     let goal: Int
 
     @Environment(\.inkColors) private var colors
-    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 76
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 56
 
     var body: some View {
         let share = goal > 0 ? min(1, Double(done) / Double(goal)) : 0

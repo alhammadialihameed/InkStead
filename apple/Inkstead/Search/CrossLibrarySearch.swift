@@ -222,11 +222,18 @@ enum CrossLibrarySearcher {
                 if let entry = try? backend.item(hit.path) { byPath[hit.path] = entry }
             }
 
+            // Title hits have no transcript. Resolve recording ownership inside this unlocked library only.
+            var recordings = Set<String>()
+            if filterSet.kind == .recording, let audio = backend as? AudioLibraryBackend,
+               rawResult.hits.contains(where: { $0.kind == .notebook && $0.source == .title }) {
+                recordings = Set(audio.audioUsage().filter { $0.recordings > 0 }.map(\.path))
+            }
             let filtered = filterSet.filterHits(
                 rawResult.hits,
                 query: rawQuery,
                 entriesByPath: byPath,
-                folderColors: folderColors
+                folderColors: folderColors,
+                recordings: recordings
             )
             pendingPages += rawResult.pendingPages
             allHits.append(contentsOf: filtered.map {

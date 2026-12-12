@@ -21,9 +21,10 @@ struct LockScreen<Footer: View>: View {
     @FocusState private var focused: Bool
     @ScaledMetric(relativeTo: .title) private var tile: CGFloat = 72
 
-    /// Lumen (LumenFlags.settings): the app lock's lock tile (design/elements/app-lock.json, Lock tile). Only the
-    /// picture changes; the field, the check and what shows are the same.
-    private var lumen: Bool { LumenFlags.shared.settings }
+    /// Lumen (LumenFlags.settings for the app lock, LumenFlags.extras for encrypted notes): the lock tile
+    /// (design/elements/app-lock.json, Lock tile). Only the picture changes; the field, the check and what shows are
+    /// the same.
+    private var lumen: Bool { LumenFlags.shared.settings || LumenExtras.isOn }
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.s4) {

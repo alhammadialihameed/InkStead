@@ -35,7 +35,7 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh(language: language)
-            + ["-markdown.editorMode", "advanced", "-lumen.markdown", "-ui.theme", theme]
+            + ["-markdown.editorMode", "advanced", "-lumen.markdown", "-lumen.shell", "-ui.theme", theme]
         UITestLaunch.silenceLogs(app)
         app.launch()
 
@@ -43,6 +43,10 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         XCTAssertTrue(openNote(app, title), "\(title) is not in All notes")
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
         sleep(2)
+        XCTAssertFalse(app.buttons["workspace.tab"].firstMatch.exists)
+        if language != "ar" {
+            XCTAssertTrue(app.buttons["note.addProperty"].firstMatch.waitForExistence(timeout: 5))
+        }
         try capture("1-live", app)
         // Right to left, Undo comes first from the right edge and Redo after it (design review of #1116), as the
         // bar's order mirrors; the arrows mirror with it (`arrow.uturn.backward` points to the right).
@@ -57,7 +61,7 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         sleep(1)
         try capture("2-info", app)
         // Closed again: Done on a phone's sheet, the same button beside the text on an iPad.
-        let done = app.buttons.matching(NSPredicate(format: "identifier == 'markdown.info.done' OR identifier == 'sheet.done'")).firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'info.done' OR identifier == 'markdown.info.done' OR identifier == 'sheet.done'")).firstMatch
         if done.exists { done.tap() } else if info.isHittable { info.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(1)
 
@@ -75,6 +79,54 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["markdown.reading"].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
         try capture("3-reading", app)
+    }
+
+    @MainActor
+    func testCaptureWelcomeAndPlace() throws {
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh(language: language, firstRunDone: false)
+            + ["-ui.onboarding.completed", "NO", "-lumen.firstRun", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        XCTAssertTrue(app.buttons["onboarding.returning"].firstMatch.waitForExistence(timeout: 15))
+        sleep(2)
+        try capture("welcome", app)
+        app.buttons["onboarding.start"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["onboarding.folder"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        try capture("place", app)
+    }
+
+    @MainActor
+    func testCaptureReadyAndRecentInPopulatedLibrary() throws {
+        let app = XCUIApplication()
+        var arguments = UITestLaunch.fresh(language: language)
+        let ready = try XCTUnwrap(arguments.firstIndex(of: "-library.readyCard"))
+        arguments[ready + 1] = "YES"
+        app.launchArguments = arguments + ["-demo.seed", "-lumen.shell", "-lumen.library", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        LibraryTestSteps.showAllNotes(app)
+        let hide = app.buttons["library.ready.gotIt"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["library.ready.sync"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["library.ready.import"].firstMatch.exists)
+        sleep(1)
+        try capture("library-ready", app)
+        hide.tap()
+        XCTAssertTrue(hide.waitForNonExistence(timeout: 5))
+        let note = app.buttons["library.note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        note.tap()
+        let back = app.buttons["markdown.back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(app.buttons["library.clearRecent"].firstMatch.waitForExistence(timeout: 10))
+        if PhoneLibrary.usesTabletShell(app) {
+            XCTAssertTrue(app.descendants(matching: .any)["library.search"].firstMatch.exists)
+        }
+        sleep(1)
+        try capture("library-recent", app)
     }
 
     /// Opens the note whose tile's name starts with `title` from All notes, scrolling the grid.

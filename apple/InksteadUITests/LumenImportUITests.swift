@@ -10,6 +10,66 @@ final class LumenImportUITests: XCTestCase {
     }
 
     @MainActor
+    func testReopenEarlierImportReport() throws {
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-lumen.importer", "-import.localDocument"])
+        func capture(_ name: String) throws {
+            guard let dir = env["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
+        func reveal(_ id: String) -> XCUIElement {
+            let button = app.buttons[id].firstMatch
+            for _ in 0..<7 where !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.isHittable, id)
+            return button
+        }
+        if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
+            LibraryTestSteps.showSidebar(app)
+        }
+        LibraryTestSteps.openImport(app)
+        let source = app.buttons["import.app.appleNotes"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        source.tap()
+        reveal("import.choose").tap()
+        reveal("import.start").tap()
+        let title = app.staticTexts["report.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        app.buttons["report.close"].firstMatch.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        LibraryTestSteps.openImport(app)
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let report = reveal("import.history.report")
+        try capture("history")
+        report.tap()
+        XCTAssertTrue(app.buttons["import.history.preview"].firstMatch.waitForExistence(timeout: 10))
+        try capture("earlier-import")
+        reveal("import.history.preview").tap()
+        XCTAssertTrue(app.buttons["import.history.confirm"].firstMatch.waitForExistence(timeout: 10))
+        try capture("undo-preview")
+        reveal("import.history.confirm").tap()
+        XCTAssertTrue(app.buttons["import.history.confirm"].firstMatch.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["import.history.result"].firstMatch.waitForExistence(timeout: 10))
+        try capture("undo-result")
+        app.buttons["import.history.done"].firstMatch.tap()
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["import.history.heading"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["import.history.preview"].firstMatch.exists)
+        try capture("earlier-undo")
+        app.buttons["import.history.done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["import.close"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["import.close"].firstMatch.tap()
+        LumenExtras.openTrash(app)
+        let journal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Field journal")).firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["trash.item"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(journal.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testTheSourceCardsAreTheAppsImportHas() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh() + ["-lumen.importer"]
@@ -23,7 +83,12 @@ final class LumenImportUITests: XCTestCase {
         LibraryTestSteps.openImport(app)
         // The cards are a lazy grid: the later groups are made once scrolled to.
         let onenote = app.buttons["import.app.onenote"].firstMatch
-        for id in ["goodnotes", "notability", "onenote", "obsidian", "evernote"] {
+        XCTAssertTrue(onenote.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "import-sources"
+        shot.lifetime = .keepAlways
+        add(shot)
+        for id in ["appleNotes", "onenote", "notebooks", "obsidian", "evernote"] {
             let card = app.buttons["import.app.\(id)"].firstMatch
             for _ in 0..<4 where !card.waitForExistence(timeout: 2) {
                 // In the sheet's margin beside the cards, never on a card (a drag that starts on one can open it).

@@ -53,18 +53,25 @@ final class TipsUITests: XCTestCase {
     /// box and puts the line away.
     @MainActor
     func testThePenLineShowsOverTheTray() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "()"]
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
+        PhoneLibrary.openNotebook(app)
         let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
-        XCTAssertTrue(line.label.contains("Tap the active pen again"), line.label)
+        if pad {
+            XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
+            XCTAssertTrue(line.label.contains("Tap the active pen again"), line.label)
+        } else {
+            // The compact bar keeps the active pen in the fan and has no room for a tip above it.
+            let fan = app.buttons["tool.fan"].firstMatch
+            XCTAssertTrue(fan.waitForExistence(timeout: 5))
+            XCTAssertFalse(line.waitForExistence(timeout: 1))
+            fan.tap()
+        }
 
         let ballpoint = app.buttons["tool.ballpoint"].firstMatch
         XCTAssertTrue(ballpoint.isSelected, "the ballpoint is the active pen")

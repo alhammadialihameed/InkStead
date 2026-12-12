@@ -3,12 +3,8 @@
 import SwiftUI
 import UIKit
 
-// The note's properties as a line of chips above its title in live view
-// (flow 3, Writing A1; Ali's M1), instead of the YAML. The front matter stays
-// in the text: the styler folds it away and leaves room where it was, and this
-// host puts the chips there. With the cursor in the front matter its YAML
-// shows again (Advanced only). A chip opens Note info and a tag its notes;
-// the status changes in Note info or a base, not with a tap here.
+// The styler reserves the overlay's measured height where it folds the front matter.
+// The classic chips open Note info. Lumen edits named rows through the same note model.
 
 @MainActor
 final class PropertiesOverlayHost {
@@ -47,12 +43,21 @@ final class PropertiesOverlayHost {
         self.anchor = anchor
         self.below = below
         let colors = dark ? Tokens.dark : Tokens.light
-        let key = properties.map { "\($0.key)=\($0.value)" }.joined(separator: "\n") + "|\(dark)|\(rightToLeft)"
+        let lumen = LumenMarkdown.isOn
+        let key = properties.map { "\($0.key)=\($0.value)" }.joined(separator: "\n") + "|\(dark)|\(rightToLeft)|\(lumen)"
         if key != self.key || hosting == nil {
             self.key = key
             let root = AnyView(
-                NotePropertyChips(properties: properties, onOpenInfo: { [weak self] in self?.onOpenInfo() },
-                                  onOpenTag: { [weak self] tag in self?.onOpenTag(tag) })
+                Group {
+                    if lumen {
+                        LumenPropertyRows(properties: properties, edit: { [weak self] in self?.edit($0) },
+                                          openTag: { [weak self] in self?.onOpenTag($0) })
+                            .environment(\.locale, AppSettings.shared.locale)
+                    } else {
+                        NotePropertyChips(properties: properties, onOpenInfo: { [weak self] in self?.onOpenInfo() },
+                                          onOpenTag: { [weak self] in self?.onOpenTag($0) })
+                    }
+                }
                     .environment(\.inkColors, colors)
                     // The chips follow the note's own direction, as its text does.
                     .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
@@ -71,6 +76,22 @@ final class PropertiesOverlayHost {
         let changed = measure(width: contentWidth(textView))
         textView.setNeedsLayout()
         return changed
+    }
+
+    /// The overlay is a subview of TextKit, outside the editor's SwiftUI presentation hierarchy.
+    private func edit(_ property: PropertyEntry?) {
+        guard let textView, let coordinator = textView.delegate as? MarkdownTextView.Coordinator else {
+            onOpenInfo()
+            return
+        }
+        var responder: UIResponder? = textView
+        while let current = responder, !(current is UIViewController) { responder = current.next }
+        guard let presenter = responder as? UIViewController else { onOpenInfo(); return }
+        let editor = LumenPropertyEditor(model: coordinator.model, property: property)
+        let sheet = UIHostingController(rootView: editor.inkThemed())
+        sheet.modalPresentationStyle = .formSheet
+        textView.resignFirstResponder()
+        presenter.present(sheet, animated: !UIAccessibility.isReduceMotionEnabled && !AppSettings.shared.reduceMotion)
     }
 
     /// Measures the chips at `width`; returns true when their height changed.
@@ -149,5 +170,137 @@ struct NotePropertyChips: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Properties"))
         .accessibilityIdentifier("note.properties")
+    }
+}
+
+private struct LumenPropertyRows: View {
+    let properties: [PropertyEntry]
+    let edit: (PropertyEntry?) -> Void
+    let openTag: (String) -> Void
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private func symbol(_ property: PropertyEntry) -> String {
+        if PropertyChip.isTags(property) { return "tag" }
+        if BaseColumns.day(property.value) != nil { return "calendar" }
+        return property.key.lowercased() == "status" ? "list.bullet" : "textformat"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(properties) { property in
+                let tags = PropertyChip.isTags(property) && !property.listValues.isEmpty
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+                layout {
+                    InkTapArea { edit(property) } label: {
+                        Label { Text(verbatim: property.key) } icon: { Image(systemName: symbol(property)) }
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .frame(width: typeSize.isAccessibilitySize ? nil : 112, alignment: .leading)
+                            .frame(minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    if tags {
+                        WordFlow(spacing: Tokens.Spacing.s2, lineSpacing: 4) {
+                            ForEach(property.listValues, id: \.self) { tag in
+                                InkTapArea { openTag(tag.hasPrefix("#") ? String(tag.dropFirst()) : tag) } label: {
+                                    TagChip(tag: tag).frame(minHeight: Tokens.Size.hitTarget)
+                                }
+                            }
+                        }
+                    } else {
+                        InkTapArea { edit(property) } label: {
+                            Group {
+                                if property.key.lowercased() == "status" {
+                                    PropertyChip(property: property)
+                                } else {
+                                    if let date = BaseColumns.day(property.value) {
+                                        Text(date, format: .dateTime.day().month().year())
+                                            .foregroundStyle(colors.onSurface)
+                                    } else {
+                                        Text(verbatim: property.displayValue).foregroundStyle(colors.onSurface)
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(Text(verbatim: property.key))
+                        .accessibilityValue(Text(verbatim: property.displayValue))
+                        .accessibilityIdentifier(property.key.lowercased() == "status" ? "note.status" : "note.property.value")
+                    }
+                }
+                Divider()
+            }
+            InkTapArea { edit(nil) } label: {
+                Label("Add property", systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityIdentifier("note.addProperty")
+        }
+        .font(.subheadline)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
+        .lumenCardShadow(in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
+        .padding(.vertical, Tokens.Spacing.s2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Properties"))
+        .accessibilityIdentifier("note.properties")
+    }
+}
+
+struct LumenPropertyEditor: View {
+    let model: MarkdownEditorModel
+    let property: PropertyEntry?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
+    @State private var name = ""
+    @State private var value: String
+
+    init(model: MarkdownEditorModel, property: PropertyEntry?) {
+        self.model = model
+        self.property = property
+        _value = State(initialValue: property?.value ?? "")
+    }
+
+    static func validName(_ key: String, existing: [PropertyEntry]) -> Bool {
+        !key.isEmpty && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            && !existing.contains { $0.key == key }
+    }
+
+    private var key: String { property?.key ?? name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Tokens.Spacing.s4) {
+                    if property == nil {
+                        InkTextField(Text("Name"), text: $name).textInputAutocapitalization(.never)
+                    }
+                    InkTextField(Text("Value"), text: $value)
+                }
+                .padding()
+            }
+            .background(colors.surface)
+            .navigationTitle(property.map { Text(verbatim: $0.key) } ?? Text("Add property"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    InkButton("Cancel", variant: .quiet) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    InkButton("Save", variant: .quiet) {
+                        model.setProperty(key, yamlValue: NoteProperties.yaml(value))
+                        dismiss()
+                    }
+                    .disabled(property == nil ? !Self.validName(key, existing: model.properties) : value == property?.value)
+                    .accessibilityIdentifier("note.property.save")
+                }
+            }
+        }
     }
 }

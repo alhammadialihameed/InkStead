@@ -960,7 +960,7 @@ final class ImportRun {
                 app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed,
                 skippedDuplicates: skippedDuplicates, skippedPassword: skippedPasswordArchives
             )
-            finish(summary, store: store, onFinish: onFinish)
+            finish(summary, onFinish: onFinish)
         }
     }
 
@@ -983,7 +983,7 @@ final class ImportRun {
         return path
     }
 
-    private func finish(_ summary: ImportSummary, store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
+    private func finish(_ summary: ImportSummary, onFinish: @escaping (ImportSummary) -> Void) {
         if summary.count > 0 { GetStarted.markImported() }
         if choices.recognizeNow {
             // The new notebooks go to the front of the handwriting queue.
@@ -1040,7 +1040,7 @@ final class ImportRun {
             let summary = ImportSummary.make(
                 app: app, folder: parent, notebooks: [], files: [], exchange: exchange, failed: failed
             )
-            finish(summary, store: store, onFinish: onFinish)
+            finish(summary, onFinish: onFinish)
         }
     }
 }

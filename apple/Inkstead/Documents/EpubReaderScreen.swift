@@ -884,23 +884,25 @@ struct EpubReaderView: View {
         }
     }
 
-    /// The Lumen bars (boards iPad-ePub, iPhone-ePub). iPad: back and Contents at the leading end, the title in the
-    /// middle, then Search, Text and display, Bookmark, Highlights and notes and More. iPhone: back, the title in the middle,
-    /// Search, Text and display and More at the top; Contents, Bookmark and Highlights and notes in the bottom bar.
+    // Keep both lines together in one custom item. Separate glass buttons compress the chapter.
     @ToolbarContentBuilder
     private var lumenTitleBarItems: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarLeading) {
-            backButton
-            if !isNarrow {
-                contentsButton
-            }
-            if foldOffset != nil {
-                lumenTitle(centred: false).beforeFold()
+        let leadingTitle = !isNarrow && foldOffset == nil && !typeSize.isAccessibilitySize && width >= 760
+        ToolbarItem(placement: .topBarLeading) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                backButton
+                if leadingTitle {
+                    // A flexible toolbar item can receive zero width between the two buttons.
+                    lumenTitle(centred: false)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: min(260, width * 0.25), alignment: .leading)
+                } else if foldOffset != nil {
+                    lumenTitle(centred: false).beforeFold()
+                }
+                if !isNarrow { contentsButton }
             }
         }
-        // The title in the middle on both: the bar's glass button group cuts a two-line label to one row, so the
-        // board's title beside Contents would lose its chapter line.
-        if foldOffset == nil {
+        if foldOffset == nil && !leadingTitle {
             ToolbarItem(placement: .principal) {
                 lumenTitle(centred: true)
             }
@@ -1868,10 +1870,9 @@ struct EpubTypographyPanel: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Tokens.Spacing.s2) {
                         ForEach(EpubLayout.Font.allCases) { font in
-                            InkChip(Text(font.title), isOn: Binding(
-                                get: { model.layout.font == font },
-                                set: { if $0 { model.layout.font = font } }
-                            ))
+                            LumenEpubFontChoice(title: Text(font.title), selected: model.layout.font == font) {
+                                model.layout.font = font
+                            }
                             .accessibilityIdentifier("epub.font.\(font.rawValue)")
                         }
                     }
@@ -1883,14 +1884,14 @@ struct EpubTypographyPanel: View {
                         lumenSizeButton(small: true)
                         InkSlider(
                             Text("Text size"), value: $size, in: EpubTextSize.range, step: EpubTextSize.step,
-                            valueText: Text(verbatim: EpubTextSize.percent(size)),
+                            valueText: Text(verbatim: LumenEpub.textSize(size)),
                             onValueEnd: { model.fontScale = EpubTextSize.clamped($0) },
                             labelHidden: true
                         )
                         .accessibilityIdentifier("epub.size")
                         lumenSizeButton(small: false)
                     }
-                    Text(verbatim: LumenEpubStrings.tr("Text size \(EpubTextSize.percent(size))"))
+                    Text(verbatim: LumenEpubStrings.tr("Text size \(LumenEpub.textSize(size))"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .monospacedDigit()
@@ -1910,7 +1911,7 @@ struct EpubTypographyPanel: View {
                     InkSegment(EpubLayout.Margins.wide, Text(verbatim: LumenEpubStrings.tr("Wide"))),
                 ])
                 .accessibilityIdentifier("epub.margins")
-                LumenEpubSettingsLabel(text: Text("Page color"))
+                LumenEpubSettingsLabel(text: Text(verbatim: LumenEpubStrings.tr("Theme")))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinWidth), spacing: Tokens.Spacing.s1)],
                           alignment: .center, spacing: Tokens.Spacing.s2) {
                     ForEach(LumenEpubThemeOrder.themes) { theme in
@@ -1920,7 +1921,7 @@ struct EpubTypographyPanel: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("Page color"))
+                .accessibilityLabel(Text(verbatim: LumenEpubStrings.tr("Theme")))
                 VStack(spacing: 0) {
                     InkToggle("Justify text", isOn: $model.layout.justify)
                         .frame(minHeight: Tokens.Size.hitTarget)

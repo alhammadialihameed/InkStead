@@ -17,6 +17,9 @@ struct ImportSheet: View {
     /// system's Back and the swipe from the edge go back.
     @State private var path: [ImportApp] = []
     @State private var query = ""
+    @State private var showSearch = false
+    @State private var appleNotes = false
+    @State private var gridWidth: CGFloat = 0
     @State private var picking = false
     @State private var fileChoice = ImportFileChoice.export
     @State private var picked: [URL] = []
@@ -52,13 +55,25 @@ struct ImportSheet: View {
                     pickStep
                         .background(colors.surfaceRaised)
                         .importTitle(Text("Import notes"))
-                        .toolbar { closeItem }
+                        .toolbar {
+                            closeItem
+                            if LumenImport.isOn {
+                                ToolbarItem(placement: .primaryAction) {
+                                    InkBarButton {
+                                        showSearch.toggle()
+                                        if !showSearch { query = "" }
+                                    } label: { Image(systemName: "magnifyingglass") }
+                                    .accessibilityLabel(Text("Search apps and file types"))
+                                    .accessibilityIdentifier("import.toggleSearch")
+                                }
+                            }
+                        }
                         // Lumen: a solid header, so the scrolled cards never show through the title.
                         .modifier(LumenImportHeader())
                         .navigationDestination(for: ImportApp.self) { app in
                             sourceStep(app)
                                 .background(colors.surfaceRaised)
-                                .importTitle(Text(verbatim: app.name))
+                                .importTitle(Text(verbatim: sourceName(app)))
                                 .toolbar { closeItem }
                                 .modifier(LumenImportHeader())
                         }
@@ -74,8 +89,7 @@ struct ImportSheet: View {
         }
         .background(colors.surfaceRaised)
         .frame(minWidth: 0, idealWidth: 640, maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
-        // The system's form sheet, sized to the window it is in.
-        .presentationSizing(.form)
+        .modifier(ImportPresentation())
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
             isPresented: $picking,
@@ -156,9 +170,15 @@ struct ImportSheet: View {
         let groups = ImportApp.groups(matching: query)
         return ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                banner
-                searchField
-                if groups.isEmpty {
+                if LumenImport.isOn {
+                    if showSearch { searchField } else { bannerText }
+                    lumenSources
+                    earlierImports
+                } else {
+                    banner
+                    searchField
+                }
+                if LumenImport.isOn ? LumenImportSource.matching(query).isEmpty : groups.isEmpty {
                     Text("No app with that name yet. Export your notes as PDF or Markdown and choose Other files.")
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -166,19 +186,16 @@ struct ImportSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("import.noMatch")
                 }
-                ForEach(groups, id: \.group) { entry in
+                ForEach(LumenImport.isOn ? [] : groups, id: \.group) { entry in
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                        // Lumen: a quiet group title in sentence case (board `label`).
-                        Text(verbatim: LumenImport.isOn ? LumenImport.groupTitle(entry.group) : entry.group.title.uppercased(with: AppSettings.shared.locale))
+                        Text(verbatim: entry.group.title.uppercased(with: AppSettings.shared.locale))
                             .font(.footnote.weight(.semibold))
-                            .tracking(LumenImport.isOn ? 0 : 0.4)
+                            .tracking(0.4)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .padding(.top, Tokens.Spacing.s1)
                             .accessibilityAddTraits(.isHeader)
                         AppGrid(apps: entry.apps) { app in
-                            picked = []
-                            choices = ImportChoices()
-                            path = [app]
+                            choose(app)
                         }
                     }
                 }
@@ -194,6 +211,52 @@ struct ImportSheet: View {
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func sourceName(_ app: ImportApp) -> String {
+        appleNotes && app == .other ? LumenImportStrings.tr("Apple Notes") : app.name
+    }
+
+    private func choose(_ app: ImportApp, apple: Bool = false) {
+        appleNotes = apple
+        picked = []
+        choices = ImportChoices()
+        path = [app]
+    }
+
+    private var lumenSources: some View {
+        let standing = gridWidth >= 520 && !typeSize.isAccessibilitySize
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: standing ? 3 : 1)
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(LumenImportSource.matching(query), id: \.self) { source in
+                if source == .notebooks {
+                    InkMenuButton {
+                        ForEach(source.routes) { app in
+                            InkMenuItemButton { choose(app) } label: { Text(verbatim: app.name) }
+                                .accessibilityIdentifier("import.app.\(app.id)")
+                        }
+                    } label: {
+                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source)
+                    }
+                    .accessibilityIdentifier("import.app.notebooks")
+                } else if let app = source.routes.first {
+                    InkTapArea { choose(app, apple: source == .appleNotes) } label: {
+                        LumenImportSourceCard(app: app, standing: standing, source: source)
+                    }
+                    .accessibilityIdentifier(source == .appleNotes ? "import.app.appleNotes" : "import.app.\(app.id)")
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+    }
+
+    @ViewBuilder private var earlierImports: some View {
+        #if canImport(InksteadCore)
+        if query.isEmpty, let backend = store.backend as? CoreLibraryBackend {
+            ImportHistoryView(library: backend.library)
+                .id(ObjectIdentifier(backend))
+        }
+        #endif
     }
 
     /// The tiles and the mark beside the words where there is room (iPad),
@@ -286,7 +349,7 @@ struct ImportSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 10) {
-                    sectionTitle(L10n.tr("1. Get your notes out of \(app.name)"))
+                    sectionTitle(L10n.tr("1. Get your notes out of \(sourceName(app))"))
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(steps(app).enumerated()), id: \.offset) { index, line in
                             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
@@ -413,6 +476,18 @@ struct ImportSheet: View {
     }
 
     private func pickFiles(_ choice: ImportFileChoice = .export) {
+        #if DEBUG
+        // Supply a local document in place of the system picker. The regular importer handles it.
+        if LumenImport.isOn, TestSwitches.has("-import.localDocument") {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Field journal.md")
+            do {
+                try "# Field journal".write(to: url, atomically: true, encoding: .utf8)
+                picked = [url]
+                pickedMeta = Self.meta(for: picked)
+            } catch { assertionFailure("Could not prepare the import document") }
+            return
+        }
+        #endif
         fileChoice = choice
         picking = true
     }
@@ -444,7 +519,11 @@ struct ImportSheet: View {
     private func usesAccount(_ app: ImportApp) -> Bool { app.signsIn && !oneNoteFile }
 
     private func steps(_ app: ImportApp) -> [String] {
-        usesAccount(app) ? app.signInSteps : app.steps
+        if appleNotes, app == .other {
+            return [LumenImportStrings.tr("Export your notes from Apple Notes and save them in Files."),
+                    LumenImportStrings.tr("Choose the exported files or folder.")]
+        }
+        return usesAccount(app) ? app.signInSteps : app.steps
     }
 
     // MARK: Step 3, options
@@ -657,17 +736,11 @@ private struct AppGrid: View {
     @State private var width: CGFloat = 600
 
     var body: some View {
-        // Lumen (LumenFlags.importer): standing source cards three across on a wide sheet, rows on a narrow one.
-        let lumen = LumenImport.isOn
-        let standing = lumen && !typeSize.isAccessibilitySize && width >= 520
-        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : (lumen ? (standing ? 3 : 1) : 2)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: lumen ? 12 : 10, alignment: .top), count: count),
-                  spacing: lumen ? 12 : 10) {
+        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : 2
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count),
+                  spacing: 10) {
             ForEach(apps) { app in
                 InkTapArea { onPick(app) } label: {
-                    if lumen {
-                        LumenImportSourceCard(app: app, standing: standing)
-                    } else {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Text(verbatim: app.initial)
                             .font(.callout.weight(.bold))
@@ -696,7 +769,6 @@ private struct AppGrid: View {
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("import.app.\(app.rawValue)")
@@ -882,9 +954,9 @@ private struct ImportProgressView: View {
         let columns = typeSize.isAccessibilitySize ? 1 : 3
         if run.app.importer != .folder {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                CountTile(value: run.done, label: unit)
+                ImportCountTile(value: run.done, label: unit)
                 if run.app.importer == .notebooks {
-                    CountTile(value: run.pages, label: L10n.tr("pages as ink"))
+                    ImportCountTile(value: run.pages, label: L10n.tr("pages as ink"))
                 }
             }
         }
@@ -892,7 +964,7 @@ private struct ImportProgressView: View {
 }
 
 /// A number over its label, on the sunken surface.
-private struct CountTile: View {
+struct ImportCountTile: View {
     let value: Int
     let label: String
     var large = false
@@ -971,7 +1043,7 @@ struct ImportReportView: View {
                             let columns = typeSize.isAccessibilitySize ? 1 : 3
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                 ForEach(summary.tiles) { tile in
-                                    CountTile(value: tile.value, label: tile.label, large: true)
+                                    ImportCountTile(value: tile.value, label: tile.label, large: true)
                                 }
                             }
                             issues
@@ -1318,6 +1390,13 @@ private struct ImportDuplicateSheet: View {
             }
         }
         .interactiveDismissDisabled(true)
+    }
+}
+
+private struct ImportPresentation: ViewModifier {
+    func body(content: Content) -> some View {
+        if LumenImport.isOn { content.presentationSizing(.page) }
+        else { content.presentationSizing(.form) }
     }
 }
 

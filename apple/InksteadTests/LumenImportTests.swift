@@ -2,6 +2,9 @@
 
 import SwiftUI
 import XCTest
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 @testable import Inkstead
 
 /// The Lumen look of Import: behind its own flag (off by default), presentation only. The cards are the apps Import
@@ -23,6 +26,99 @@ final class LumenImportTests: XCTestCase {
         XCTAssertTrue(flags.importer)
         XCTAssertEqual(LumenArea.importer.key, "lumen.import")
         XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).importer)
+    }
+
+    func testFirstSourcesKeepEveryExistingImporterReachable() {
+        let sources = LumenImportSource.matching(" ")
+        XCTAssertEqual(Array(sources.prefix(3)), [.appleNotes, .app(.onenote), .notebooks])
+        XCTAssertEqual(Set(sources.flatMap(\.routes)), Set(ImportApp.allCases))
+        XCTAssertEqual(LumenImportSource.notebooks.routes, [.goodnotes, .notability])
+        XCTAssertEqual(LumenImportSource.matching("notability"), [.notebooks])
+        XCTAssertTrue(LumenImportSource.matching("Apple Notes").contains(.appleNotes))
+    }
+
+    #if canImport(InksteadCore)
+    nonisolated func testCoreHistorySurvivesReopeningAndRecordsOnlyConfirmedMoves() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let device = newDeviceId()
+        func open() throws -> CoreLibraryBackend {
+            try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                   appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                   deviceID: device)
+        }
+        let source = temp.appending(path: "Field journal.md")
+        try "# Field journal".write(to: source, atomically: true, encoding: .utf8)
+        let id: String
+        do {
+            let backend = try open()
+            _ = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+            id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        }
+        let reopened = try open()
+        XCTAssertEqual(try reopened.library.previewImportUndo(id: id).moved, 1)
+        XCTAssertTrue(try reopened.listTrash().isEmpty)
+        XCTAssertEqual(try reopened.library.undoImport(id: id).moved, 1)
+        XCTAssertEqual(try reopened.listTrash().count, 1)
+        let report = try reopened.library.importRunReport(id: id)
+        XCTAssertEqual(report.run.state, "undone")
+        XCTAssertEqual(report.outcomes["moved"], 1)
+    }
+
+    nonisolated func testUndoReportsTheActualResultAfterARename() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Journal.md")
+        try "# Journal".write(to: source, atomically: true, encoding: .utf8)
+        let imported = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+        let id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        XCTAssertEqual(try backend.library.previewImportUndo(id: id).moved, 1)
+        let renamed = try backend.rename(imported.path, to: "Diary.md")
+        let result = try backend.library.undoImport(id: id)
+        XCTAssertEqual(result.moved, 0)
+        XCTAssertEqual(result.changed, 1)
+        XCTAssertEqual(try backend.library.importRunReport(id: id).outcomes, ["changed": 1])
+        XCTAssertTrue(try backend.listTrash().isEmpty)
+        XCTAssertEqual(try backend.item(renamed.path).path, renamed.path)
+    }
+
+    func testHistoryPagesKeepOrderWithoutRepeatingTheLookahead() {
+        let rows = (0...12).map { index in
+            InksteadCore.ImportRun(id: String(index), source: "folder", startedMs: Int64(100 - index),
+                                  endedMs: nil, state: "interrupted", notes: 1, notebooks: 0, files: 0, issueCount: 0)
+        }
+        var history = ImportHistoryPage()
+        XCTAssertTrue(history.rows.isEmpty)
+        history.append(Array(rows.prefix(11)))
+        XCTAssertEqual(history.rows.count, 10)
+        XCTAssertTrue(history.hasMore)
+        history.append(Array(rows.suffix(4)))
+        XCTAssertEqual(history.rows.map(\.id), rows.map(\.id))
+        XCTAssertFalse(history.hasMore)
+    }
+
+    func testUndoRequiresASettledImportOrAnInterruptedUndo() {
+        for state in ["running", "undone", "unknown"] { XCTAssertFalse(ImportHistoryPage.allowsUndo(state)) }
+        for state in ["complete", "interrupted", "undoing"] { XCTAssertTrue(ImportHistoryPage.allowsUndo(state)) }
+    }
+
+    func testUndoMappingKeepsLateEditsSeparate() {
+        let undo = ImportUndo(moved: 1, changed: 2, missing: 3, used: 4, uncertain: 5, changedInTrash: 6, otherDevices: true)
+        XCTAssertEqual(undo.decisions, ["moved": 1, "changed": 2, "missing": 3, "used": 4,
+                                        "uncertain": 5, "changed_in_trash": 6])
+    }
+    #endif
+
+    func testHistoryLabelsDoNotExposeRawCodes() {
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("encrypted_archive")), LumenImportStrings.tr("Encrypted archive"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.state("interrupted")), LumenImportStrings.tr("Interrupted"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("MissingAttachment")), LumenImportStrings.tr("Missing attachments"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("future_code")), LumenImportStrings.tr("Other issues"))
     }
 
     func testEveryAppHasItsCard() {
@@ -65,5 +161,25 @@ final class LumenImportTests: XCTestCase {
             let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
         }
+    }
+
+    /// The Arabic beside Latin names reads right to left: it starts with a right-to-left mark when it opens with a Latin
+    /// word, and no و is glued to a Latin name ("وePub" broke the line apart).
+    func testTheArabicKeepsItsOrderBesideLatinNames() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Inkstead/Lumen/Import/LumenImport.xcstrings")
+        let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        for (key, entry) in strings {
+            let ar = try XCTUnwrap(((entry["localizations"] as? [String: Any])?["ar"] as? [String: Any])?["stringUnit"] as? [String: Any])
+            let value = try XCTUnwrap(ar["value"] as? String, key)
+            XCTAssertNil(value.range(of: "و[A-Za-z]", options: .regularExpression), "و glued to a Latin name: \(key)")
+            if let first = value.unicodeScalars.first, ("A"..."z").contains(Character(first)) {
+                XCTFail("starts with a Latin word without a right-to-left mark: \(key)")
+            }
+        }
+        // Only "Other files" comes from this table; the other cards keep the shared words.
+        XCTAssertEqual(LumenImport.what(.goodnotes), ImportApp.goodnotes.what)
     }
 }
