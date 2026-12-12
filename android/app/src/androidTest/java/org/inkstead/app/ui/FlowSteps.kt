@@ -90,9 +90,9 @@ internal fun hasTagStarting(prefix: String) = SemanticsMatcher("tag starts with 
 /** All notes: the rail's place beside the sidebar, Notes' home row on a phone. */
 internal fun ComposeTestRule.openAllNotes() {
     waitOrSay("library, home-allNotes or rail-AllNotes") {
-        onAllNodesWithTag("library").fetchSemanticsNodes().isNotEmpty() ||
-            onAllNodesWithTag("home-allNotes").fetchSemanticsNodes().isNotEmpty() ||
-            onAllNodesWithTag("rail-AllNotes").fetchSemanticsNodes().isNotEmpty()
+        onAllNodesWithTag("library").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+            onAllNodesWithTag("home-allNotes").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+            onAllNodesWithTag("rail-AllNotes").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
     if (onAllNodesWithTag("home-allNotes").fetchSemanticsNodes().isNotEmpty()) {
         onNodeWithTag("home-allNotes").performClick()

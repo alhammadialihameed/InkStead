@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -9,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
@@ -28,11 +31,15 @@ import org.inkstead.app.lumen.today.TodayPlace
 import org.inkstead.app.lumen.today.weekOf
 import org.inkstead.app.study.StudyScreen
 import org.inkstead.app.tasks.TasksScreen
+import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.LocalNewAsFab
+import org.inkstead.app.ui.LocalNewInRail
 import org.inkstead.app.ui.SearchScreen
 import org.inkstead.app.ui.SearchState
+import org.inkstead.app.ui.TestWindow
 import org.inkstead.app.ui.waitForTag
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,15 +62,23 @@ class DailyDesignTest {
         val settings = AppSettings.inMemory().also { it.lumen.set(area, true) }
         var mode by mutableStateOf(ReadingShot.Light)
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            val tablet = TestWindow.layout == AppLayout.Sidebar
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalNewAsFab provides !tablet,
+                LocalNewInRail provides tablet,
+            ) {
                 key(mode) {
                     mode.Theme {
-                        when (area) {
-                            LumenArea.Tasks -> TasksScreen(repository, onOpenPath = { _, _ -> })
-                            LumenArea.Today -> TodayPlace(repository, onOpenPath = { _, _ -> })
-                            LumenArea.Search -> SearchScreen(repository, remember { SearchState("physics") }, onOpenHit = {}, onOpen = {})
-                            LumenArea.Study -> StudyScreen(repository, remember { SnackbarHostState() }, {}, { _, _ -> })
-                            else -> error("Unexpected screen")
+                        // The real frame owns the system insets and the New action.
+                        Box(Modifier.systemBarsPadding()) {
+                            when (area) {
+                                LumenArea.Tasks -> TasksScreen(repository, onOpenPath = { _, _ -> })
+                                LumenArea.Today -> TodayPlace(repository, onOpenPath = { _, _ -> })
+                                LumenArea.Search -> SearchScreen(repository, remember { SearchState("physics") }, onOpenHit = {}, onOpen = {})
+                                LumenArea.Study -> StudyScreen(repository, remember { SnackbarHostState() }, {}, { _, _ -> })
+                                else -> error("Unexpected screen")
+                            }
                         }
                     }
                 }
