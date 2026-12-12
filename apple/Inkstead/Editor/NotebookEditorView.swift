@@ -143,6 +143,7 @@ struct NotebookEditorView: View {
     private var lumenWhiteboard: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
 
     /// The page area's width, for the whiteboard's zoom.
+    @State private var deskWidth: CGFloat = 0
     @State private var boardWidth: CGFloat = 0
 
     var body: some View {
@@ -219,6 +220,7 @@ struct NotebookEditorView: View {
                 pageArea
                     .environment(showsLumenTray ? lumenTray : nil)
                     .padding(.trailing, lumenInspectorRoom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { deskWidth = $0 }
                 if panelTrails { sidePanel }
             }
             // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
@@ -616,10 +618,9 @@ struct NotebookEditorView: View {
                                           folded: tray.folded, direction: direction)
     }
 
-    /// Lumen: the open inspector takes its width from the page (iPad), which narrows beside it instead of lying under
-    /// it (review 2, notebook must-fix 6); the tray stays in what is left.
     private var lumenInspectorRoom: CGFloat {
-        lumen && showsInspector && !isCompact && !focused ? LumenNotebookInspector.width + 2 * Tokens.Spacing.s4 : 0
+        guard lumen, showsInspector, !isCompact, !focused else { return 0 }
+        return LumenTrayLayout.inspectorRoom(width: deskWidth, pageInsets: lumenPageInsets)
     }
 
     private var pageArea: some View {

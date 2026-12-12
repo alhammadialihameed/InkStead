@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import InkDesign
 import Observation
 import SwiftUI
 import UIKit
@@ -189,6 +190,14 @@ extension LumenTrayLayout {
     static func startDock(_ stored: LumenTrayDock) -> LumenTrayDock {
         guard case .floating(_, let y) = stored, y > edgeZone, y < 1 - edgeZone else { return stored }
         return .bottom
+    }
+
+    /// On a narrow desk the inspector floats. Measure the desk before applying
+    /// either inset so opening the panel cannot change its own threshold.
+    static func inspectorRoom(width: CGFloat, pageInsets: EdgeInsets) -> CGFloat {
+        let panel = LumenNotebookInspector.width + 2 * Tokens.Spacing.s4
+        let remaining = width - pageInsets.leading - pageInsets.trailing - panel
+        return remaining >= width / 2 ? panel : 0
     }
 
     /// The gap between a docked tray and the page beside it.

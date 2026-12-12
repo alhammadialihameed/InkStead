@@ -255,12 +255,20 @@ final class LumenNotebookShotsUITests: XCTestCase {
         // the left), drawn beside the panel.
         if pad {
             if language == "ar" { LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 0, dy: 0.5))) }
+            let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
+            XCTAssertTrue(counter.waitForExistence(timeout: 5))
+            let page = counter.label
+            let frame = canvas.frame
             app.buttons["editor.inspector"].firstMatch.tap()
             _ = app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5)
             Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(counter.label, page)
+            XCTAssertEqual(canvas.frame, frame, "The portrait inspector must float above the page")
             try capture("inspector", app)
             app.buttons["inspector.close"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertEqual(counter.label, page)
+            XCTAssertEqual(canvas.frame, frame)
         }
         LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.6))
         try capture("floating", app)

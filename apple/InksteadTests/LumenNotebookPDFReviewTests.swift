@@ -63,6 +63,16 @@ final class LumenNotebookPDFReviewTests: XCTestCase {
         XCTAssertEqual(LumenTrayLayout.reserved(by: .top, tray: rail, margin: 16, folded: false).top, room)
     }
 
+    func testInspectorFloatsWhenThePageWouldLoseMoreThanHalfTheDesk() {
+        let rail = CGSize(width: 84, height: 600)
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let insets = LumenTrayLayout.pageInsets(.left, tray: rail, margin: 16, folded: false, direction: direction)
+            XCTAssertEqual(LumenTrayLayout.inspectorRoom(width: 723, pageInsets: insets), 0)
+            XCTAssertEqual(LumenTrayLayout.inspectorRoom(width: 1083, pageInsets: insets),
+                           LumenNotebookInspector.width + 2 * Tokens.Spacing.s4)
+        }
+    }
+
     func testADockedTrayKeepsItsEdge() {
         let tray = CGSize(width: 520, height: 64)
         let margin: CGFloat = 16
