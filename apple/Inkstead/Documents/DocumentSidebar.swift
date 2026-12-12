@@ -436,10 +436,10 @@ private struct PageGrid: View {
 
     private var chapter: DocOutlineItem? { model.chapter(forPage: model.currentPage) }
 
-    private var pages: [Int] {
+    private func pages(_ annotated: Set<Int>) -> [Int] {
         switch filter {
         case .all: Array(0..<model.pageCount)
-        case .annotated: (0..<model.pageCount).filter(hasNotes)
+        case .annotated: LumenFlags.shared.pdf ? annotated.sorted() : (0..<model.pageCount).filter(hasNotes)
         case .bookmarked: model.bookmarkedPages.sorted()
         case .chapter: chapter.map { Array(model.pages(of: $0)) } ?? Array(0..<model.pageCount)
         }
@@ -466,46 +466,52 @@ private struct PageGrid: View {
             }
             .padding(.horizontal, Tokens.Spacing.s4)
             .padding(.bottom, Tokens.Spacing.s2)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
-                        if filter == .all {
-                            // In reading order, with the pages inserted after a page (Nav A2), under their chapter.
-                            let groups = ReaderPanels.chapterGroups(model.pageEntries) { page in
-                                model.chapter(forPage: page).map { PDFReaderModel.chapterHeading($0.title) }
-                            }
-                            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-                                Section {
-                                    ForEach(group.entries) { entry in
-                                        switch entry {
-                                        case .pdf(let index): thumbnail(index)
-                                        case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
-                                        }
-                                    }
-                                } header: {
-                                    if let heading = group.heading {
-                                        PanelHeading(text: heading)
-                                            .padding(.top, Tokens.Spacing.s2)
-                                    }
-                                }
-                            }
-                        } else {
-                            ForEach(pages, id: \.self) { index in
-                                thumbnail(index)
-                            }
-                        }
-                    }
-                    .padding(Tokens.Spacing.s4)
-                }
-                .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
-                .overlay {
-                    if pages.isEmpty { emptyState }
-                }
+            LumenAnnotatedPages(model: model, active: LumenFlags.shared.pdf && filter == .annotated) { annotated in
+                pageGrid(pages(annotated))
             }
         }
         .sheet(item: AppLockController.shared.protectedPresentation($shared, blocked: nil)) { file in
             ShareSheet(items: [file.url])
                 .ignoresSafeArea()
+        }
+    }
+
+    private func pageGrid(_ pages: [Int]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
+                    if filter == .all {
+                        // In reading order, with the pages inserted after a page (Nav A2), under their chapter.
+                        let groups = ReaderPanels.chapterGroups(model.pageEntries) { page in
+                            model.chapter(forPage: page).map { PDFReaderModel.chapterHeading($0.title) }
+                        }
+                        ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                            Section {
+                                ForEach(group.entries) { entry in
+                                    switch entry {
+                                    case .pdf(let index): thumbnail(index)
+                                    case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
+                                    }
+                                }
+                            } header: {
+                                if let heading = group.heading {
+                                    PanelHeading(text: heading)
+                                        .padding(.top, Tokens.Spacing.s2)
+                                }
+                            }
+                        }
+                    } else {
+                        ForEach(pages, id: \.self) { index in
+                            thumbnail(index)
+                        }
+                    }
+                }
+                .padding(Tokens.Spacing.s4)
+            }
+            .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
+            .overlay {
+                if pages.isEmpty { emptyState }
+            }
         }
     }
 

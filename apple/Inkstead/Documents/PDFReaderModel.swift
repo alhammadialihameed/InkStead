@@ -211,6 +211,7 @@ final class PDFReaderModel {
     @ObservationIgnored private var insertedKeys: [String: Int] = [:]
     /// Goes up when an inserted page's ink changed by undo or redo.
     private(set) var insertedInkRevision = 0
+    private(set) var annotationRevision = 0
     private var inkHistory: [Int] = []
     private var redoHistory: [Int] = []
     private(set) var canUndo = false
@@ -327,6 +328,7 @@ final class PDFReaderModel {
     }
 
     private func setHighlights(_ list: [DocHighlight]) {
+        annotationRevision += 1
         highlights = list.sorted { ($0.page ?? 0, $0.bounds.minY, $0.bounds.minX) < ($1.page ?? 0, $1.bounds.minY, $1.bounds.minX) }
         highlightsByPage = Dictionary(grouping: highlights.filter { $0.page != nil }) { $0.page ?? 0 }
     }
@@ -1222,6 +1224,7 @@ final class PDFReaderModel {
 
     /// Writes the `.md` and the ink a second after the last change.
     func scheduleSave() {
+        annotationRevision += 1
         RecentActivity.edited(path)
         saveTask?.cancel()
         saveTask = Task { [weak self] in

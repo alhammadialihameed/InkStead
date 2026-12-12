@@ -127,6 +127,12 @@ final class LumenPDFUITests: XCTestCase {
     }
 
     @MainActor
+    func testAnnotatedPageOverview() throws {
+        let app = try LumenPDF.open()
+        LumenPDF.showAnnotatedPages(app)
+    }
+
+    @MainActor
     func testThePagePillShowsWhileReading() throws {
         let app = try LumenPDF.open()
         XCTAssertTrue(app.buttons["pdf.pagePill"].firstMatch.waitForExistence(timeout: 5), "no page pill while reading")
@@ -150,6 +156,18 @@ enum LumenPDF {
         }
         XCTAssertTrue(opened, "PDF not opened")
         return app
+    }
+
+    @MainActor
+    static func showAnnotatedPages(_ app: XCUIApplication) {
+        app.buttons["pdf.sidebar"].firstMatch.tap()
+        let pages = app.buttons["pdf.sidebar.pages"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 5))
+        pages.tap()
+        let filter = app.descendants(matching: .any)["pdf.pages.filter"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.annotated.results"].firstMatch.waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -222,6 +240,14 @@ final class LumenPDFShotsUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureAnnotatedPages() throws {
+        let app = try LumenPDF.open(language: language, extra: ["-ui.theme", theme])
+        XCUIDevice.shared.orientation = .portrait
+        LumenPDF.showAnnotatedPages(app)
+        try capture("annotated-pages", app)
+    }
+
+    @MainActor
     func testCaptureLumenPDF() throws {
         let app = try LumenPDF.open(language: language, extra: ["-ui.theme", theme])
         // Portrait: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
@@ -234,6 +260,7 @@ final class LumenPDFShotsUITests: XCTestCase {
             let choices = filters.buttons
             XCTAssertEqual(choices.count, 3)
             choices.element(boundBy: 1).tap()
+            XCTAssertTrue(app.descendants(matching: .any)["pdf.annotated.results"].firstMatch.waitForExistence(timeout: 10))
             try capture("annotated", app)
             choices.element(boundBy: 2).tap()
             try capture("bookmarked", app)

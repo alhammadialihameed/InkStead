@@ -21,7 +21,7 @@ struct PDFPageStrip: View {
     private var grid: Bool { lumen && !horizontal }
     private var tileWidth: CGFloat { horizontal ? 44 : grid ? 94 : 64 }
 
-    private var entries: [ReaderPageEntry] { grid ? filter.entries(in: model) : model.pageEntries }
+
 
     @Environment(\.inkColors) private var colors
 
@@ -44,7 +44,9 @@ struct PDFPageStrip: View {
                         .padding(.horizontal, Tokens.Spacing.s3)
                 }
             }
-            strip
+            LumenAnnotatedPages(model: model, active: grid && filter == .annotated) { annotated in
+                strip(grid ? filter.entries(in: model, annotated: annotated) : model.pageEntries)
+            }
         }
         .background(colors.surface)
         .accessibilityElement(children: .contain)
@@ -52,20 +54,20 @@ struct PDFPageStrip: View {
         .accessibilityIdentifier("pdf.strip")
     }
 
-    private var strip: some View {
+    private func strip(_ entries: [ReaderPageEntry]) -> some View {
         ScrollViewReader { proxy in
             ScrollView(horizontal ? .horizontal : .vertical) {
                 if horizontal {
-                    LazyHStack(spacing: Tokens.Spacing.s3) { tiles }
+                    LazyHStack(spacing: Tokens.Spacing.s3) { tiles(entries) }
                         .padding(.horizontal, Tokens.Spacing.s4)
                         .padding(.vertical, Tokens.Spacing.s2)
                 } else if grid {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Tokens.Spacing.s4) {
-                        tiles
+                        tiles(entries)
                     }
                     .padding(Tokens.Spacing.s3)
                 } else {
-                    LazyVStack(spacing: Tokens.Spacing.s4) { tiles }
+                    LazyVStack(spacing: Tokens.Spacing.s4) { tiles(entries) }
                         .padding(.vertical, Tokens.Spacing.s4)
                 }
             }
@@ -86,8 +88,7 @@ struct PDFPageStrip: View {
     }
 
     @ViewBuilder
-    private var tiles: some View {
-        let visible = entries
+    private func tiles(_ visible: [ReaderPageEntry]) -> some View {
         if visible.isEmpty, grid, filter != .all {
             Text(verbatim: LumenPDFStrings.tr("No matching pages"))
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -737,16 +738,14 @@ enum LumenPageFilter: CaseIterable {
     case all, annotated, bookmarked
 
     @MainActor
-    func entries(in model: PDFReaderModel) -> [ReaderPageEntry] {
+    func entries(in model: PDFReaderModel, annotated: Set<Int> = []) -> [ReaderPageEntry] {
         guard self != .all else { return model.pageEntries }
         return model.pageEntries.filter { entry in
             switch entry {
             case .pdf(let index):
-                return self == .bookmarked ? model.isBookmarked(index) : model.hasPageNotes(index)
-            case .inserted(let id, _, _):
-                guard self == .annotated else { return false }
-                _ = model.insertedInkRevision
-                return !model.strokes(onPage: model.inkKey(inserted: id)).isEmpty
+                return self == .bookmarked ? model.isBookmarked(index) : annotated.contains(index)
+            case .inserted:
+                return false
             }
         }
     }

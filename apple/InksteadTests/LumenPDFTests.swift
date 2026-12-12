@@ -85,7 +85,15 @@ final class LumenPDFTests: XCTestCase {
             InkSample(x: 2, y: 3, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 0),
             InkSample(x: 12, y: 13, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 10)
         ]))
-        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model), [.inserted(id: id, after: 0, number: 1)])
+        XCTAssertTrue(LumenPageFilter.annotated.entries(in: model).isEmpty)
+        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model, annotated: [0]), [.pdf(0)])
+    }
+
+    func testAnnotationQueryRefreshesAfterRemoteChanges() throws {
+        let model = try stubReader()
+        let revision = model.annotationRevision
+        model.pullRemoteChanges()
+        XCTAssertGreaterThan(model.annotationRevision, revision)
     }
 
     private func stubReader() throws -> PDFReaderModel {
