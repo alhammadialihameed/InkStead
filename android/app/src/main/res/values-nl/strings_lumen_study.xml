@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <plurals name="lumen_study_decks">
+        <item quantity="one">%d deck</item>
+        <item quantity="other">%d decks</item>
+    </plurals>
+    <plurals name="lumen_study_new">
+        <item quantity="one">%d nieuw</item>
+        <item quantity="other">%d nieuw</item>
+    </plurals>
+    <plurals name="lumen_study_learning">
+        <item quantity="one">%d in de leerfase</item>
+        <item quantity="other">%d in de leerfase</item>
+    </plurals>
+    <plurals name="lumen_study_review">
+        <item quantity="one">%d te herhalen</item>
+        <item quantity="other">%d te herhalen</item>
+    </plurals>
+    <string name="lumen_study_ai">Maak met AI kaarten van een notitie</string>
+    <string name="lumen_study_handwriting">Omcirkel een vraag en het antwoord</string>
+    <string name="lumen_study_quiz">Meerkeuze, waar of onwaar, typen, koppelen</string>
+    <string name="lumen_study_timer">Concentreren, dan pauze</string>
+</resources>

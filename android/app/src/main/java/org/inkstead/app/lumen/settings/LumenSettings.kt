@@ -94,6 +94,7 @@ object LumenDeveloper {
         LumenArea.Settings -> R.string.lumen_area_settings
         LumenArea.Notebook -> R.string.lumen_area_notebook
         LumenArea.Pdf -> R.string.lumen_area_pdf
+        LumenArea.Study -> R.string.study
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }

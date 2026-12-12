@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <plurals name="lumen_study_decks">
+        <item quantity="zero">%d مجموعة</item>
+        <item quantity="one">مجموعة واحدة</item>
+        <item quantity="two">مجموعتان</item>
+        <item quantity="few">%d مجموعات</item>
+        <item quantity="many">%d مجموعة</item>
+        <item quantity="other">%d مجموعة</item>
+    </plurals>
+    <plurals name="lumen_study_new">
+        <item quantity="zero">%d بطاقة جديدة</item>
+        <item quantity="one">بطاقة جديدة واحدة</item>
+        <item quantity="two">بطاقتان جديدتان</item>
+        <item quantity="few">%d بطاقات جديدة</item>
+        <item quantity="many">%d بطاقة جديدة</item>
+        <item quantity="other">%d بطاقة جديدة</item>
+    </plurals>
+    <plurals name="lumen_study_learning">
+        <item quantity="zero">%d بطاقة قيد التعلم</item>
+        <item quantity="one">بطاقة واحدة قيد التعلم</item>
+        <item quantity="two">بطاقتان قيد التعلم</item>
+        <item quantity="few">%d بطاقات قيد التعلم</item>
+        <item quantity="many">%d بطاقة قيد التعلم</item>
+        <item quantity="other">%d بطاقة قيد التعلم</item>
+    </plurals>
+    <plurals name="lumen_study_review">
+        <item quantity="zero">%d بطاقة للمراجعة</item>
+        <item quantity="one">بطاقة واحدة للمراجعة</item>
+        <item quantity="two">بطاقتان للمراجعة</item>
+        <item quantity="few">%d بطاقات للمراجعة</item>
+        <item quantity="many">%d بطاقة للمراجعة</item>
+        <item quantity="other">%d بطاقة للمراجعة</item>
+    </plurals>
+    <string name="lumen_study_ai">إنشاء بطاقات من ملاحظة بالذكاء الاصطناعي</string>
+    <string name="lumen_study_handwriting">حدّد السؤال وجوابه بالحبل</string>
+    <string name="lumen_study_quiz">اختيار، صح أو خطأ، كتابة، مطابقة</string>
+    <string name="lumen_study_timer">تركيز ثم استراحة</string>
+</resources>

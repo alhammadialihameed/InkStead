@@ -89,6 +89,7 @@ object LumenShell {
         place is Place.Folder -> on(LumenArea.Library)
         place == TODAY -> on(LumenArea.Today)
         place == Place.Search -> on(LumenArea.Search)
+        place == Place.Study -> on(LumenArea.Study)
         else -> false
     }
 

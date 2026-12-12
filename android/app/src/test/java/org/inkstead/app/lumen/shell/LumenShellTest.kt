@@ -133,7 +133,7 @@ class LumenShellTest {
         val all: (LumenArea) -> Boolean = { true }
         // The Notes home always draws "Notes" large.
         assertTrue(LumenShell.ownsTitle(Place.Home, none))
-        for (place in listOf(Place.AllNotes, Place.Folder("a"), LumenShell.TODAY, Place.Search)) {
+        for (place in listOf(Place.AllNotes, Place.Folder("a"), LumenShell.TODAY, Place.Search, Place.Study)) {
             assertFalse(place.toString(), LumenShell.ownsTitle(place, none))
             assertTrue(place.toString(), LumenShell.ownsTitle(place, all))
         }
