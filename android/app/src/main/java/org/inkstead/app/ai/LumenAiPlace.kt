@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package org.inkstead.app.lumen.ai
+package org.inkstead.app.ai
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,7 +20,8 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkSearchField
 import androidx.compose.ui.platform.LocalContext
-import org.inkstead.app.ai.*
+import org.inkstead.app.lumen.ai.AssistantDashboard
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.app.audio.AudioBridge
 import org.inkstead.app.audio.AudioRecorder
 import org.inkstead.app.design.LocalAppLocked
