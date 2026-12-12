@@ -7,6 +7,9 @@
 //! starting `Note:` (to the end of the slide), an `<aside class="notes">`
 //! block, and an HTML comment.
 
+mod choice;
+pub use choice::{SlideSplit, SlideSplitInfo, slide_split, slide_split_info, slide_split_patch};
+
 use crate::error::Result;
 use crate::library::Library;
 use crate::markdown::props;
@@ -36,7 +39,10 @@ pub struct SlideDeck {
 
 /// Byte ranges of the slides (front matter left out).
 pub fn split(text: &str) -> Vec<std::ops::Range<usize>> {
-    let body_start = props::front_matter(text).map_or(0, |(_, b)| b.end);
+    choice::ranges(text, slide_split(text))
+}
+
+fn break_ranges(text: &str, body_start: usize) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = body_start;
     let mut pos = body_start;
@@ -68,6 +74,10 @@ pub fn split(text: &str) -> Vec<std::ops::Range<usize>> {
         pos += line.len();
     }
     out.push(start..text.len());
+    nonempty(text, out)
+}
+
+fn nonempty(text: &str, out: Vec<std::ops::Range<usize>>) -> Vec<std::ops::Range<usize>> {
     // Leading and trailing blank lines do not count; empty slides go.
     out.into_iter()
         .map(|r| {

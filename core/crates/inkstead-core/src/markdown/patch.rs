@@ -200,7 +200,12 @@ pub fn set_property(text: &str, key: &str, value: Option<&YamlValue>) -> String 
     let nl = newline_of(text);
     match front_matter(text) {
         Some((yaml, _)) => {
-            let new_yaml = set_yaml_key(&text[yaml.clone()], key, value);
+            // An empty YAML slice has no newline of its own to infer.
+            let new_yaml = if yaml.is_empty() {
+                value.map_or_else(String::new, |v| render_key(key, v, nl))
+            } else {
+                set_yaml_key(&text[yaml.clone()], key, value)
+            };
             format!("{}{}{}", &text[..yaml.start], new_yaml, &text[yaml.end..])
         }
         None => match value {
