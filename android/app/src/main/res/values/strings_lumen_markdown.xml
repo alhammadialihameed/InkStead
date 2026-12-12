@@ -9,4 +9,8 @@
     <string name="lumen_md_start_writing">Start writing</string>
     <string name="lumen_md_use_template">Use a template</string>
     <string name="lumen_md_hide_keyboard">Hide keyboard</string>
+    <string name="lumen_md_table_as_text">Edit table as text</string>
+    <string name="lumen_md_cell_edit">Edit cell</string>
+    <string name="lumen_md_cell_empty">Empty cell</string>
+    <string name="lumen_md_cell_refused">This does not fit in a table cell. Edit the table as text.</string>
 </resources>

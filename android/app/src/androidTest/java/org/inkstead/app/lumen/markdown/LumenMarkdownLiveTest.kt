@@ -8,7 +8,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
@@ -37,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class LumenMarkdownLiveTest {
     companion object {
@@ -75,6 +82,115 @@ class LumenMarkdownLiveTest {
         field.performTextInputSelection(range)
         field.performTextInput("Clausius")
         assertEquals("Read Clausius today.", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.trimEnd())
+    }
+
+    private fun open(name: String, text: String, shot: ReadingShot = ReadingShot.Light): java.io.File {
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Markdown, true)
+            editorModes.deviceDefault = EditorMode.Advanced
+        }
+        val file = library.root.resolve("$name.md").apply { writeText(text) }
+        val shown = mutableStateOf(true)
+        close = { compose.runOnIdle { shown.value = false }; compose.waitForNoTag("markdownEditor") }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
+                shot.Theme {
+                    if (shown.value) MarkdownEditorScreen(library.repository, settings, "$name.md", 7, shot == ReadingShot.Dark,
+                        NoteNavigation({}, { _, _ -> }, {}))
+                }
+            }
+        }
+        return file
+    }
+
+    private var close: () -> Unit = {}
+
+    private val mixed = "# Plan\n\n| Chapter | الحالة | Words |\n| --- | :-: | --: |\n| Intro | مسودة أولى | 10 |\n| **Theory** | draft مع شرح | a\\|b |\n\nAfter\n"
+
+    @Test fun aCellEditIsOneUndoAndLeavesTheRestOfTheNoteAlone() {
+        val file = open("Cells", mixed)
+        compose.waitForTag("liveTable")
+        compose.onNodeWithTag("cell-2-0").assertTextEquals("Theory")
+        compose.onNodeWithTag("cell-2-2").assertTextEquals("a|b")
+        compose.onNodeWithTag("cell-1-0").performClick()
+        compose.waitForTag("cellField")
+        compose.onNodeWithTag("cellField").performTextReplacement("Introduction")
+        // Enter goes down the column, Next along the row.
+        compose.onNodeWithTag("cellField").performTextInput("\n")
+        compose.onNodeWithTag("cellField").assertTextEquals("**Theory**")
+        compose.onNodeWithTag("cellField").performImeAction()
+        compose.onNodeWithTag("cellField").assertTextEquals("draft مع شرح")
+        compose.onNodeWithTag("cellField").performTextReplacement("جاهز ready | ok")
+        compose.onNodeWithTag("cellField").performImeAction()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("جاهز ready | ok") }.isSuccess }
+        compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
+        undo()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("draft مع شرح") }.isSuccess }
+        compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
+        close()
+        compose.waitUntil(5_000) { file.readText() == mixed.replace("Intro ", "Introduction ") }
+    }
+
+    private fun undo() {
+        compose.onNodeWithTag("markdownEditor").performKeyInput { withKeyDown(androidx.compose.ui.input.key.Key.CtrlLeft) { pressKey(androidx.compose.ui.input.key.Key.Z) } }
+        compose.waitForIdle()
+    }
+
+    @Test fun caretAndSelectionHoldInAMixedCell() {
+        open("Mixed", mixed)
+        compose.waitForTag("liveTable")
+        compose.onNodeWithTag("cell-2-1").performClick()
+        compose.waitForTag("cellField")
+        val field = compose.onNodeWithTag("cellField")
+        val words = "draft مع شرح"
+        val arabic = TextRange(words.indexOf("مع"), words.length)
+        field.performTextInputSelection(arabic)
+        assertEquals(arabic, field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        field.performTextInput("with notes")
+        field.assertTextEquals("draft with notes")
+        field.performTextInputSelection(TextRange(0))
+        field.performTextInput("أول ")
+        field.assertTextEquals("أول draft with notes")
+        assertEquals(TextRange(4), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+    }
+
+    @Test fun theTableOpensAsTextForANewRow() {
+        val file = open("Rows", mixed)
+        compose.waitForTag("liveTable")
+        compose.onNodeWithTag("cell-1-0").performClick()
+        compose.waitForTag("tableAsText")
+        compose.onNodeWithTag("tableAsText").performClick()
+        compose.waitForNoTag("liveTable")
+        close()
+        assertEquals(mixed, file.readText())
+    }
+
+    @Test fun anUnsafeTableStaysText() {
+        open("Ragged", "# T\n\n| A | B |\n| --- | --- |\n| one |\n| 1 | 2 | 3 |\n")
+        compose.waitForTag("noteText")
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(500)
+        compose.onNodeWithTag("liveTable").assertDoesNotExist()
+    }
+
+    @Test fun typingStaysSmoothInALongNoteWithATable() {
+        val long = mixed + "\n" + (1..2000).joinToString("\n") { if (it % 7 == 0) "سطر $it مع **كلمات**" else "Line $it with **bold** words." }
+        open("Long", long)
+        compose.waitForTag("liveTable", 20_000)
+        compose.onNodeWithTag("cell-1-0").performClick()
+        compose.waitForTag("cellField")
+        val took = ArrayList<Long>()
+        val field = compose.onNodeWithTag("cellField")
+        repeat(20) {
+            val start = android.os.SystemClock.uptimeMillis()
+            field.performTextInput("a")
+            compose.waitForIdle()
+            took += android.os.SystemClock.uptimeMillis() - start
+        }
+        // A cell's typing never touches the note around it. The median keeps one slow frame of a busy device out.
+        val median = took.sorted()[took.size / 2]
+        android.util.Log.i("LumenMarkdownLive", "cell typing in 2000 lines: median $median ms, all $took")
+        org.junit.Assert.assertTrue("median $median ms", median < 100)
     }
 
     @Test fun light() = checkLive(ReadingShot.Light)
@@ -137,6 +253,13 @@ class LumenMarkdownLiveTest {
             }
         }
         capture("active")
+        compose.waitForTag("liveTable")
+        compose.onNodeWithTag("cell-1-1").performScrollTo().performClick()
+        compose.waitForTag("cellField")
+        capture("cell")
+        compose.onNodeWithTag("cellField").performImeAction()
+        compose.waitForIdle()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.onNodeWithTag("toggleInfo").performClick()
         compose.waitForTag("infoTab-Links")
         compose.onNodeWithTag("infoTab-Links").performClick()
