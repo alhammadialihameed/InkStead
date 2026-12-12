@@ -115,6 +115,8 @@ import org.inkstead.app.lumen.tasks.taskSource
 import org.inkstead.app.lumen.tasks.LumenTasksEmpty
 import org.inkstead.app.lumen.tasks.LumenTasksHead
 import org.inkstead.app.lumen.tasks.LumenQuickAdd
+import org.inkstead.app.lumen.tasks.TaskPreview
+import org.inkstead.app.lumen.tasks.rememberTask
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.FabClearance
 import org.inkstead.app.ui.LocalNewAsFab
@@ -230,11 +232,16 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         }
     }
 
-    fun addTask(text: String, due: String?) {
+    fun addTask(line: String, reminder: Boolean, done: (Boolean) -> Unit) {
         val path = settings[KnowledgeSettings.TODO_PATH]
-        val line = text.trim() + (due?.let { " due:$it" } ?: "")
         scope.launch {
-            runCatching { repository.know { todoAdd(path, line) } }.onFailure { snackbar.showSnackbar(failed) }
+            val saved = runCatching { repository.know { todoAdd(path, line) } }.isSuccess
+            done(saved)
+            if (!saved) {
+                snackbar.showSnackbar(failed)
+                return@launch
+            }
+            if (reminder) Reminders.onReminderAdded(context, repository)
             repository.changed()
             revision++
         }
@@ -259,7 +266,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             onOpenView = { v -> TaskViews.current = v?.name },
             onAdd = { adding = true },
         )
-        if (lumen) LumenQuickAdd { addTask(it, today.toString()) }
+        if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
             NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
         }
@@ -400,9 +407,13 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     if (adding) {
         NewTaskDialog(
             onDismiss = { adding = false },
-            onAdd = { text, due ->
-                adding = false
-                addTask(text, due)
+            lumen = lumen,
+            onAdd = { line, reminder, done ->
+                if (!lumen) adding = false
+                addTask(line, reminder) { saved ->
+                    done(saved)
+                    if (saved && lumen) adding = false
+                }
             },
         )
     }
@@ -1145,18 +1156,21 @@ private fun TaskPickerFor(
 /** "New task" (flow 9): it goes to todo.txt; tasks in notes are written as checkboxes there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Unit) {
+private fun NewTaskDialog(lumen: Boolean, onDismiss: () -> Unit, onAdd: (String, Boolean, (Boolean) -> Unit) -> Unit) {
     val ink = LocalInkColors.current
     var text by remember { mutableStateOf("") }
     val today = LocalDate.now()
     var due by remember { mutableStateOf<LocalDate?>(today) }
+    val task = if (lumen) rememberTask(text, due) else null
+    var saving by remember { mutableStateOf(false) }
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.kb_new_task)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                InkTextField(text, { text = it }, stringResource(R.string.kb_task), modifier = Modifier.fillMaxWidth().testTag("newTaskText"), placeholder = stringResource(R.string.kb_what_needs_doing))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkTextField(text, { text = it }, stringResource(R.string.kb_task), enabled = !saving, modifier = Modifier.fillMaxWidth().testTag("newTaskText"), placeholder = stringResource(R.string.kb_what_needs_doing))
+                if (lumen && text.isNotBlank()) TaskPreview(task)
+                if (task?.inferred != true) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     KbChip(stringResource(R.string.kb_today), selected = due == today) { due = today }
                     KbChip(stringResource(R.string.kb_tomorrow), selected = due == today.plusDays(1)) { due = today.plusDays(1) }
                     KbChip(stringResource(R.string.kb_no_date), selected = due == null) { due = null }
@@ -1165,7 +1179,11 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
             }
         },
         confirmButton = {
-            InkButton(stringResource(R.string.kb_add_task), { onAdd(text, due?.toString()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank(), modifier = Modifier.testTag("addTask"))
+            InkButton(stringResource(R.string.kb_add_task), {
+                saving = true
+                val line = task?.line ?: (text.trim() + (due?.let { " due:$it" } ?: ""))
+                onAdd(line, task?.reminder != null) { saving = false }
+            }, style = InkButtonStyle.Quiet, enabled = !saving && text.isNotBlank() && (!lumen || task?.conflict == false), modifier = Modifier.testTag("addTask"))
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )

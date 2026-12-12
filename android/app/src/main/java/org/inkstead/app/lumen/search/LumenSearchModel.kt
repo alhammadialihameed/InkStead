@@ -52,3 +52,23 @@ object LumenSearchModel {
     /** A hit found by its name alone shows as its name; it has no line of its own to show. */
     fun nameOnly(hit: ScopedSearchHit): Boolean = hit.hit.source == HitSource.Title && hit.hit.snippet.isBlank()
 }
+
+internal enum class MediaFilter {
+    Pdf, Recording, HasAudio;
+
+    fun matches(scoped: ScopedSearchHit, audioPaths: Map<String, Set<String>>): Boolean {
+        val hit = scoped.hit
+        val embedded = hit.kind == ItemKind.Notebook && hit.path in audioPaths[scoped.libraryPath].orEmpty()
+        val recording = hit.source == HitSource.Transcript || (hit.kind == ItemKind.File &&
+            hit.path.substringAfterLast('.', "").lowercase() in audioExtensions)
+        return when (this) {
+            Pdf -> hit.source == HitSource.Pdf || hit.path.endsWith(".pdf", ignoreCase = true)
+            Recording -> recording || (embedded && hit.source == HitSource.Title)
+            HasAudio -> recording || embedded
+        }
+    }
+
+    private companion object {
+        val audioExtensions = setOf("aac", "m4a", "mp3", "ogg", "opus", "wav", "flac", "caf")
+    }
+}

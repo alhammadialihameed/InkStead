@@ -74,6 +74,8 @@ fun SearchFilters(
     onTab: (SearchTab) -> Unit,
     tags: List<TagCount>,
     shownCount: Int,
+    inlineMenus: Boolean = false,
+    knownFolders: Set<String> = emptySet(),
 ) {
     val all = hits.orEmpty()
     var customDateDialog by remember { mutableStateOf(false) }
@@ -133,8 +135,8 @@ fun SearchFilters(
             .mapValues { (_, list) -> list.map { it.path }.distinct().size }
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             .let { m -> if (folder != null && m.keys.none { it.equals(folder, ignoreCase = true) }) m + (folder to 0) else m }
-        if (folders.isNotEmpty()) {
-            val keys = listOf<String?>(null) + folders.keys
+        if (folders.isNotEmpty() || knownFolders.isNotEmpty()) {
+            val keys = listOf<String?>(null) + (folders.keys + knownFolders).sortedWith(String.CASE_INSENSITIVE_ORDER)
             add(
                 SearchFilter(
                     "folder",
@@ -208,7 +210,7 @@ fun SearchFilters(
             .padding(horizontal = Spacing.s4)
             .padding(bottom = Spacing.s2)
             .testTag("searchFilters")
-        if (maxWidth >= 600.dp) {
+        if (inlineMenus || maxWidth >= 600.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = row) {
                 filters.forEach { f ->
                     if (f.key == "titles") {
