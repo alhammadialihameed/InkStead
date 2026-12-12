@@ -15,11 +15,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +39,9 @@ class LumenShellFrameTest {
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
+    private val fixture = FlowLibrary("lumen-shell-frame")
+
+    @After fun cleanUp() = fixture.delete()
 
     private fun frame(layout: AppLayout, shell: Boolean, extraPlaces: Boolean = false, also: List<LumenArea> = emptyList()) {
         val settings = AppSettings.inMemory()
@@ -43,7 +49,7 @@ class LumenShellFrameTest {
         settings.lumen.set(LumenArea.ExtraPlaces, extraPlaces)
         also.forEach { settings.lumen.set(it, true) }
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides fixture.repository) {
                 InksteadTheme { AppFrame(layout) { version } }
             }
         }
