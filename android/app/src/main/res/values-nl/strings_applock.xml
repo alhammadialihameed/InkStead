@@ -6,6 +6,8 @@
     <string name="applock_toggle">Inkstead vergrendelen</string>
     <string name="applock_footer">Inkstead vraagt om je vingerafdruk, gezicht of schermvergrendeling als de app opent. Je bestanden blijven zoals ze zijn; vergrendel een notitieboek om het onleesbaar te houden.</string>
     <string name="applock_no_screen_lock">Stel een schermvergrendeling (pincode, patroon of wachtwoord) in voor deze tablet om de app-vergrendeling te gebruiken.</string>
+    <string name="applock_no_screen_lock_phone">Stel een schermvergrendeling (pincode, patroon of wachtwoord) in voor deze telefoon om de app-vergrendeling te gebruiken.</string>
+    <string name="applock_no_screen_lock_computer">Stel een schermvergrendeling (pincode, patroon of wachtwoord) in voor deze computer om de app-vergrendeling te gebruiken.</string>
     <string name="applock_immediately">Direct</string>
     <string name="applock_after_footer">Hoe lang Inkstead van het scherm weg mag zijn voordat de app vergrendelt.</string>
     <string name="applock_quick_capture">Snel noteren als vergrendeld</string>

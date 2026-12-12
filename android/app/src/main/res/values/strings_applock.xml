@@ -5,7 +5,10 @@
     <string name="applock_title">App lock</string>
     <string name="applock_toggle">Lock Inkstead</string>
     <string name="applock_footer">Inkstead asks for your fingerprint, face or screen lock when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook.</string>
+    <!-- The tablet's; _phone and _computer follow the device form. -->
     <string name="applock_no_screen_lock">Set a screen lock (PIN, pattern or password) for this tablet to use the app lock.</string>
+    <string name="applock_no_screen_lock_phone">Set a screen lock (PIN, pattern or password) for this phone to use the app lock.</string>
+    <string name="applock_no_screen_lock_computer">Set a screen lock (PIN, pattern or password) for this computer to use the app lock.</string>
     <string name="applock_immediately">Immediately</string>
     <string name="applock_after_footer">How long Inkstead may be away from the screen before it locks.</string>
     <string name="applock_quick_capture">Quick capture while locked</string>
