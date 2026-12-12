@@ -82,9 +82,10 @@ object LumenPill {
 
 /**
  * The selected look of a one-of-many item that lays itself out (a sidebar or drawer row, a settings group, a theme
- * card): the pill's fill with a short accent bar at the leading edge (board .m-di.on; no outline around the item). The
- * fill alone is too faint to show the state (1.15 to 1.57:1); the accent bar carries the 3:1 (WCAG 1.4.11), as the
- * 1.5 dp edge does on the selection pill row. The bar mirrors in right-to-left. Nothing when not [selected].
+ * card): the pill's tonal fill (board .m-di.on; no outline around the item). Where [needsSelectedEdge] asks for it (high
+ * contrast and e-ink) a short accent bar at the leading edge carries the 3:1 (WCAG 1.4.11), as the 1.5 dp edge does on
+ * the selection pill row. The bar mirrors in right-to-left. Nothing when not [selected]; the caller sets the selected
+ * semantics.
  */
 @Composable
 @ReadOnlyComposable
@@ -92,8 +93,10 @@ fun Modifier.lumenSelected(selected: Boolean, corner: Dp = 999.dp): Modifier {
     if (!selected) return this
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(corner)
+    val fill = background(SelectionPillTokens.fill(ink), shape)
+    if (!needsSelectedEdge(ink, LocalEink.current)) return fill
     val edge = SelectionPillTokens.edge(ink)
-    return background(SelectionPillTokens.fill(ink), shape).drawBehind {
+    return fill.drawBehind {
         val bar = LumenPill.leadingEdge.toPx()
         val (left, top, right, bottom) = LumenPill.leadingEdgeBounds(
             size.width,

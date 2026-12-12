@@ -90,6 +90,7 @@ fun ScopeLabel(scope: SettingScope, modifier: Modifier = Modifier) {
 @Composable
 fun SettingsSectionHeader(title: String, scope: SettingScope? = null, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.settings == true
     Row(
         verticalAlignment = Alignment.Bottom,
         modifier = modifier.fillMaxWidth().padding(start = Spacing.s1, end = Spacing.s1, top = Spacing.s6, bottom = Spacing.s2),
@@ -97,7 +98,7 @@ fun SettingsSectionHeader(title: String, scope: SettingScope? = null, modifier: 
         Text(
             title,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = ink.onSurfaceMuted,
+            color = if (lumen) ink.accent else ink.onSurfaceMuted,
             modifier = Modifier.weight(1f),
         )
         if (scope != null) ScopeLabel(scope)
