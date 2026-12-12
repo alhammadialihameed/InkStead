@@ -3,9 +3,9 @@
     <string name="lk_news">What’s new</string>
     <string name="lk_help">Help and tips</string>
     <string name="lk_mentions">Mentions</string>
-    <string name="lk_bases">Recent database views</string>
+    <string name="lk_bases">Databases</string>
     <string name="lk_no_notes">Open a Markdown note first to explore its links.</string>
-    <string name="lk_no_bases">Open a .base file in your library to see it here.</string>
+    <string name="lk_no_bases">No databases in this library.</string>
     <string name="lk_csv">Export as CSV</string>
     <string name="lk_csv_error">Could not save the CSV file.</string>
     <string name="lk_remove">Remove tag from all notes</string>
@@ -22,4 +22,14 @@
     <string name="lk_new_graph">Tap a linked note to centre the graph on it. Touch and hold it to open the menu.</string>
     <string name="lk_new_csv">Save the filtered rows of a database view as a CSV file.</string>
     <string name="lk_has_note">Daily note available</string>
+    <string name="lk_exact">Only this tag</string>
+    <string name="lk_subtree">Include subtags</string>
+    <string name="lk_changed">Changed · %1$s</string>
+    <string name="lk_locked">Locked · %1$s</string>
+    <string name="lk_failed">Failed · %1$s</string>
+    <string name="lk_skipped">Skipped · %1$d locked · %2$d unreadable</string>
+    <string name="lk_text">Open as text</string>
+    <string name="lk_day_counts">Tasks %1$d · Events %2$d</string>
+    <string name="lk_day_locked">Daily note locked</string>
+    <string name="lk_position_failed">Reading position unavailable</string>
 </resources>

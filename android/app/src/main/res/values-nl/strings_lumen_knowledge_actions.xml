@@ -3,9 +3,9 @@
     <string name="lk_news">Wat is er nieuw?</string>
     <string name="lk_help">Hulp en tips</string>
     <string name="lk_mentions">Vermeldingen</string>
-    <string name="lk_bases">Recente databaseweergaven</string>
+    <string name="lk_bases">Databases</string>
     <string name="lk_no_notes">Open eerst een Markdown-notitie om de koppelingen te bekijken.</string>
-    <string name="lk_no_bases">Open een .base-bestand in je bibliotheek om het hier te zien.</string>
+    <string name="lk_no_bases">Geen databases in deze bibliotheek.</string>
     <string name="lk_csv">Exporteren als CSV</string>
     <string name="lk_csv_error">Het CSV-bestand kon niet worden opgeslagen.</string>
     <string name="lk_remove">Tag uit alle notities verwijderen</string>
@@ -22,4 +22,14 @@
     <string name="lk_new_graph">Tik op een gekoppelde notitie om die centraal te zetten in de grafiek. Houd de notitie ingedrukt voor het menu.</string>
     <string name="lk_new_csv">Sla de gefilterde rijen van een databaseweergave op als CSV-bestand.</string>
     <string name="lk_has_note">Dagnotitie beschikbaar</string>
+    <string name="lk_exact">Alleen deze tag</string>
+    <string name="lk_subtree">Inclusief subtags</string>
+    <string name="lk_changed">Gewijzigd · %1$s</string>
+    <string name="lk_locked">Vergrendeld · %1$s</string>
+    <string name="lk_failed">Mislukt · %1$s</string>
+    <string name="lk_skipped">Overgeslagen · %1$d vergrendeld · %2$d onleesbaar</string>
+    <string name="lk_text">Als tekst openen</string>
+    <string name="lk_day_counts">Taken %1$d · Afspraken %2$d</string>
+    <string name="lk_day_locked">Dagnotitie vergrendeld</string>
+    <string name="lk_position_failed">Leespositie niet beschikbaar</string>
 </resources>

@@ -3,9 +3,9 @@
     <string name="lk_news">ما الجديد؟</string>
     <string name="lk_help">المساعدة والنصائح</string>
     <string name="lk_mentions">الإشارات</string>
-    <string name="lk_bases">طرق عرض قواعد البيانات الأخيرة</string>
+    <string name="lk_bases">قواعد البيانات</string>
     <string name="lk_no_notes">افتح ملاحظة Markdown أولًا لاستكشاف روابطها.</string>
-    <string name="lk_no_bases">افتح ملف ‎.base في مكتبتك ليظهر هنا.</string>
+    <string name="lk_no_bases">لا توجد قواعد بيانات في هذه المكتبة.</string>
     <string name="lk_csv">تصدير بصيغة CSV</string>
     <string name="lk_csv_error">تعذّر حفظ ملف CSV.</string>
     <string name="lk_remove">إزالة الوسم من كل الملاحظات</string>
@@ -22,4 +22,14 @@
     <string name="lk_new_graph">اضغط على ملاحظة مرتبطة لتوسيط الرسم حولها. اضغط مطوّلًا لفتح القائمة.</string>
     <string name="lk_new_csv">احفظ الصفوف المصفّاة من عرض قاعدة البيانات في ملف CSV.</string>
     <string name="lk_has_note">توجد ملاحظة يومية</string>
+    <string name="lk_exact">هذا الوسم فقط</string>
+    <string name="lk_subtree">تضمين الوسوم الفرعية</string>
+    <string name="lk_changed">عُدّلت · %1$s</string>
+    <string name="lk_locked">مقفلة · %1$s</string>
+    <string name="lk_failed">تعذّر التعديل · %1$s</string>
+    <string name="lk_skipped">تم التخطي · مقفلة %1$d · غير قابلة للقراءة %2$d</string>
+    <string name="lk_text">فتح كنص</string>
+    <string name="lk_day_counts">المهام %1$d · الأحداث %2$d</string>
+    <string name="lk_day_locked">الملاحظة اليومية مقفلة</string>
+    <string name="lk_position_failed">موضع القراءة غير متاح</string>
 </resources>
