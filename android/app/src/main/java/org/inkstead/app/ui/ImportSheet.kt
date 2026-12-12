@@ -2236,7 +2236,14 @@ private fun statLabel(context: Context, stat: ImportStat): String = when (stat.k
 @Composable
 private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean) {
     val ink = LocalInkColors.current
-    val context = LocalContext.current
+    val host = LocalContext.current
+    val sheetResources = androidx.compose.ui.platform.LocalResources.current
+    // A dialog can supply its own host context while the sheet uses the selected app language.
+    val context = remember(host, sheetResources, sheetResources.configuration.locales, lumen) {
+        if (lumen) object : android.content.ContextWrapper(host) {
+            override fun getResources() = sheetResources
+        } else host
+    }
     val rows = remember(outcome, context) { lookRows(context, outcome) }
     val title = headline(outcome)
     var unlockHelp by remember { mutableStateOf<String?>(null) }

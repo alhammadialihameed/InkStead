@@ -33,7 +33,8 @@
         <item quantity="many">%d بطاقة للمراجعة</item>
         <item quantity="other">%d بطاقة للمراجعة</item>
     </plurals>
-    <string name="lumen_study_ai">إنشاء بطاقات من ملاحظة بالذكاء الاصطناعي</string>
+    <string name="lumen_study_ai">بطاقات من ملاحظة</string>
+    <string name="lumen_study_ai_hint">مسودات بالذكاء الاصطناعي تراجعها أولًا</string>
     <string name="lumen_study_handwriting">حدّد السؤال وجوابه بالحبل</string>
     <string name="lumen_study_quiz">اختيار، صح أو خطأ، كتابة، مطابقة</string>
     <string name="lumen_study_timer">تركيز ثم استراحة</string>
