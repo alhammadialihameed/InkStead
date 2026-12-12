@@ -22,6 +22,12 @@ import org.inkstead.app.ui.WidthClass
 /** True inside the Lumen shell: the sidebar rows, the FAB and the bars take their Lumen look. */
 val LocalLumenShell = staticCompositionLocalOf { false }
 
+/** Today can open Study only when the destination is enabled in this frame. */
+val LocalOpenStudy = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** The library switcher shares its row with the frame's collapse or dismiss button. */
+internal val LocalDrawerAction = staticCompositionLocalOf<(@androidx.compose.runtime.Composable () -> Unit)?> { null }
+
 /** How a window moves between places in the Lumen shell, by its width class (the kit's frame). */
 enum class LumenNav {
     /** Compact (phones): the navigation bar at the bottom. */

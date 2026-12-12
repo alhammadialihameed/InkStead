@@ -132,7 +132,13 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 .testTag("newButton"),
         ) {
             Icon(
-                painterResource(if (open) R.drawable.ic_close else R.drawable.ic_plus),
+                painterResource(
+                    when {
+                        open -> R.drawable.ic_close
+                        org.inkstead.app.lumen.shell.LocalLumenShell.current -> R.drawable.ic_pencil
+                        else -> R.drawable.ic_plus
+                    },
+                ),
                 contentDescription = when {
                     single != null -> single.label
                     open -> stringResource(R.string.home_new_close)
@@ -152,7 +158,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
         shape = CircleShape,
         color = ink.accentContainer,
         contentColor = ink.onAccentContainer,
-        shadowElevation = 3.dp,
+        shadowElevation = if (org.inkstead.app.lumen.shell.LocalLumenShell.current && org.inkstead.app.design.LocalEink.current) 0.dp else 3.dp,
         modifier = Modifier.heightIn(min = 56.dp).testTag(tag),
     ) {
         Row(

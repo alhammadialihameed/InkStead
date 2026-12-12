@@ -3,4 +3,6 @@
 <resources>
     <string name="lumen_shell_open_drawer">Mappen en meer openen</string>
     <string name="lumen_shell_close_drawer">Mappen en meer sluiten</string>
+    <string name="lumen_shell_collapse_drawer">Zijbalk inklappen</string>
+    <string name="lumen_shell_search_hint">Zoek in notities en handschrift</string>
 </resources>

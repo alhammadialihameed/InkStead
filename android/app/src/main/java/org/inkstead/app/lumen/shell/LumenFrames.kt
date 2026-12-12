@@ -83,7 +83,9 @@ fun LumenFrame(
     onPlace: (Place) -> Unit,
     onQuickOpen: () -> Unit,
     onOpenSettings: () -> Unit,
-    newButton: @Composable () -> Unit,
+    newButton: @Composable (compact: Boolean) -> Unit,
+    openTabs: @Composable () -> Unit,
+    onOpenSync: () -> Unit,
     settings: AppSettings,
     repository: InkRepository,
 ) {
@@ -97,6 +99,7 @@ fun LumenFrame(
             placeContent = placeContent,
             overlays = overlays,
             home = home,
+            openTabs = openTabs,
             tabContent = { LumenPhoneTab(it, repository, snackbar) },
             snackbar = snackbar,
             backEnabled = backEnabled,
@@ -123,6 +126,17 @@ fun LumenFrame(
             onQuickOpen = onQuickOpen,
             onOpenSettings = onOpenSettings,
             newButton = newButton,
+            openTabs = openTabs,
+            syncButton = {
+                val status = repository.syncStatus
+                InkIconButton(
+                    painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
+                    org.inkstead.app.ui.sync.syncTitle(status),
+                    onOpenSync,
+                    modifier = Modifier.testTag("railSync"),
+                    tint = org.inkstead.app.ui.sync.syncTint(status),
+                )
+            },
             // + (New flashcard) on Study (#185, decision 11A).
             actions = { if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction() },
         )
@@ -171,6 +185,7 @@ fun LumenPhoneFrame(
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
     home: @Composable (toVoice: () -> Unit) -> Unit,
+    openTabs: @Composable () -> Unit,
     tabContent: @Composable (LumenTab) -> Unit,
     snackbar: SnackbarHostState,
     backEnabled: Boolean,
@@ -223,6 +238,7 @@ fun LumenPhoneFrame(
                 LumenTopBar(
                     title = if (notes) title(notesPlace) else stringResource(selected.label),
                     modifier = titles.bar,
+                    library = barPlace is Place.Folder,
                     titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
                     onBack = when {
                         temporarySearch -> ({ onPlace(notesPlace) })
@@ -241,6 +257,8 @@ fun LumenPhoneFrame(
         bottomBar = {
             // While the library selects, its action bar takes this place (#313).
             if (!PhoneBars.selecting) Column {
+                // Keep the tap target for returning to open tabs clear of the pencil.
+                openTabs()
                 // What keeps playing after leaving its notebook sits above the tabs (R11).
                 org.inkstead.app.audio.LibraryMiniPlayer(Modifier.fillMaxWidth().padding(horizontal = InkTokens.Spacing.s3).padding(bottom = InkTokens.Spacing.s2))
                 LumenNavigationBar(tabs, selected, onSelect = { tab ->
@@ -256,7 +274,8 @@ fun LumenPhoneFrame(
         containerColor = ink.surface,
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).
-        CompositionLocalProvider(LocalNewAsFab provides true) {
+        val openStudy: (() -> Unit)? = if (extraPlaces) ({ chosen = LumenTab.Study }) else null
+        CompositionLocalProvider(LocalNewAsFab provides true, LocalOpenStudy provides openStudy) {
             Box(Modifier.padding(padding).fillMaxSize()) {
                 AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
                     val current = page == shown
@@ -315,29 +334,51 @@ fun LumenTabletFrame(
     onPlace: (Place) -> Unit,
     onQuickOpen: () -> Unit,
     onOpenSettings: () -> Unit,
-    newButton: @Composable () -> Unit,
+    newButton: @Composable (compact: Boolean) -> Unit,
     actions: @Composable () -> Unit,
+    openTabs: @Composable () -> Unit = {},
+    syncButton: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val titles = rememberLumenTitleCollapses()
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    val expanded = nav == LumenNav.Drawer && !collapsed
+    val openStudy: (() -> Unit)? = if (extraPlaces) ({ onPlace(Place.Study) }) else null
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Scaffold(
             topBar = {
                 LumenTopBar(
                     title = title,
                     modifier = titles.bar,
+                    library = place is Place.Folder,
                     titleShown = !ownsTitle || titles.of(place).inBar,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
                     actions = actions,
                 )
             },
+            // Scaffold measures this row, including scaled text and system insets, before
+            // laying out the place. No list, selection toolbar or mini player sits under New.
+            bottomBar = {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 24.dp, vertical = if (expanded) 12.dp else 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    openTabs()
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        org.inkstead.app.audio.LibraryMiniPlayer(Modifier.padding(horizontal = 12.dp).widthIn(max = 520.dp).fillMaxWidth())
+                    }
+                    if (expanded) newButton(false)
+                }
+            },
             snackbarHost = { SnackbarHost(snackbar) },
-            containerColor = ink.surface,
+            containerColor = ink.surfaceGrouped,
             modifier = modifier,
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
-                CompositionLocalProvider(LocalNewInRail provides true) {
+                CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
                         LumenPredictiveBackPane(
@@ -349,15 +390,11 @@ fun LumenTabletFrame(
                     }
                 }
                 overlays()
-                // What keeps playing after leaving its notebook (R11).
-                org.inkstead.app.audio.LibraryMiniPlayer(
-                    Modifier.align(Alignment.BottomCenter).padding(InkTokens.Spacing.s4).widthIn(max = 520.dp).fillMaxWidth(),
-                )
             }
         }
     }
-    when (nav) {
-        LumenNav.Drawer -> Row(Modifier.fillMaxSize()) {
+    if (expanded) {
+        Row(Modifier.fillMaxSize()) {
             Column(
                 Modifier
                     .width(LumenShellSize.drawer)
@@ -366,10 +403,28 @@ fun LumenTabletFrame(
                     // The rail and the modal sheet keep clear of the system bars themselves; this column does not.
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
                     .testTag("sidebar"),
-            ) { sidebar {} }
+            ) {
+                val collapse: @Composable () -> Unit = {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_menu),
+                        stringResource(R.string.lumen_shell_collapse_drawer),
+                        { collapsed = true },
+                        modifier = Modifier.testTag("collapseDrawer"),
+                        tint = ink.onSurface,
+                    )
+                }
+                CompositionLocalProvider(LocalDrawerAction provides collapse) { sidebar {} }
+            }
             main(Modifier.weight(1f))
         }
-        else -> LumenRailFrame(place, extraPlaces, root, sidebar, onPlace, onOpenSettings, newButton, main)
+    } else {
+        LumenRailFrame(
+            place, extraPlaces, root, sidebar, onPlace, onOpenSettings,
+            newButton = { newButton(true) },
+            syncButton = syncButton,
+            expand = if (nav == LumenNav.Drawer) ({ collapsed = false }) else null,
+            main = main,
+        )
     }
 }
 
@@ -383,6 +438,8 @@ private fun LumenRailFrame(
     onPlace: (Place) -> Unit,
     onOpenSettings: () -> Unit,
     newButton: @Composable () -> Unit,
+    syncButton: @Composable () -> Unit,
+    expand: (() -> Unit)?,
     main: @Composable (Modifier) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -401,7 +458,7 @@ private fun LumenRailFrame(
                 drawerContainerColor = ink.surfaceGrouped,
             ) {
                 if (drawerShown || drawer.isAnimationRunning) {
-                    Row(Modifier.fillMaxWidth().padding(top = InkTokens.Spacing.s1, end = InkTokens.Spacing.s1), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                    val close: @Composable () -> Unit = {
                         InkIconButton(
                             painterResource(R.drawable.ic_close),
                             stringResource(R.string.lumen_shell_close_drawer),
@@ -410,7 +467,9 @@ private fun LumenRailFrame(
                             tint = ink.onSurface,
                         )
                     }
-                    sidebar { scope.launch { drawer.close() } }
+                    CompositionLocalProvider(LocalDrawerAction provides close) {
+                        sidebar { scope.launch { drawer.close() } }
+                    }
                 }
             }
         },
@@ -424,16 +483,16 @@ private fun LumenRailFrame(
                     InkIconButton(
                         painterResource(R.drawable.ic_menu),
                         stringResource(R.string.lumen_shell_open_drawer),
-                        { scope.launch { drawer.open() } },
+                        expand ?: { scope.launch { drawer.open() } },
                         modifier = Modifier.testTag("openDrawer"),
                         tint = ink.onSurface,
                     )
                     Spacer(Modifier.height(4.dp))
-                    // While the drawer shows, New is in its header instead.
-                    if (!drawerShown) newButton()
+                    newButton()
                     Spacer(Modifier.height(24.dp))
                 },
                 footer = {
+                    syncButton()
                     InkIconButton(
                         painterResource(R.drawable.ic_settings),
                         stringResource(R.string.settings),

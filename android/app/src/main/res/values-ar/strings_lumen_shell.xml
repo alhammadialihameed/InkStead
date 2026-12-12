@@ -3,4 +3,6 @@
 <resources>
     <string name="lumen_shell_open_drawer">فتح المجلدات والمزيد</string>
     <string name="lumen_shell_close_drawer">إغلاق المجلدات والمزيد</string>
+    <string name="lumen_shell_collapse_drawer">طي الشريط الجانبي</string>
+    <string name="lumen_shell_search_hint">البحث في الملاحظات والكتابة اليدوية</string>
 </resources>
